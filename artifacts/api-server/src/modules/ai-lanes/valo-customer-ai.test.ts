@@ -11,7 +11,8 @@ import {
   unsupportedCustomerInput,
   hashAI,
 } from "./valo-customer-ai-domain";
-import { organizeCustomerDraft } from "./valo-customer-ai-model";
+import { customerCompletionRequest, organizeCustomerDraft } from "./valo-customer-ai-model";
+import { standingCostNano, standingInputBound } from "../ai";
 import { documentInput } from "../../lib/valo-validation";
 const input = () => structuredClone(customerAICases[0]!.input);
 test("manual drafting preserves notes withheld from AI instead of silently dropping them", () => {
@@ -216,6 +217,51 @@ test("injected transport outage preserves manual fallback without logging privat
   assert.equal(r.failureCode, "AI_PROVIDER_UNAVAILABLE");
   assert.equal(r.runs.length, 1);
   assert.ok(!JSON.stringify(r.runs).includes(input().issuerName));
+});
+test("the largest request the drafting form can send reserves less than US$0.17 under the standing daily allowance (decision 0021)", () => {
+  // No character costs more than seven bytes as the request is sent: escaped once in the notes the
+  // assistant reads and again in the request that carries them. A control character or a lone surrogate
+  // costs seven; a pair of surrogates, two to each half.
+  let most = 0;
+  for (let unit = 0; unit <= 0xffff; unit++) {
+    const once = JSON.stringify(String.fromCharCode(unit)).slice(1, -1);
+    most = Math.max(most, Buffer.byteLength(JSON.stringify(once).slice(1, -1), "utf8"));
+  }
+  assert.equal(most, 7);
+  // The form takes at most 20 notes of 1,000 characters and an instruction of 1,000, 20,000 characters
+  // in all; and the assistant reads at most 1,000 characters of each.
+  const worst = "\u0001".repeat(1000);
+  const refused = (change: Record<string, unknown>) =>
+    !customerAIInput.safeParse({ ...input(), ...change }).success;
+  assert.ok(refused({ contextLines: Array.from({ length: 21 }, () => "note") }));
+  assert.ok(refused({ contextLines: ["x".repeat(1001)] }));
+  assert.ok(refused({ draftingInstruction: "x".repeat(1001) }));
+  assert.ok(refused({ contextLines: Array.from({ length: 20 }, () => worst), draftingInstruction: worst }));
+  assert.ok(!refused({ contextLines: Array.from({ length: 20 }, () => worst) }));
+  // So no request it accepts is larger than 20 such notes and such an instruction, each character at
+  // seven bytes, in the task with the longest name.
+  const largest = {
+    ...input(),
+    task: "business_proposal" as const,
+    tone: "neutral" as const,
+    contextLines: Array.from({ length: 20 }, () => worst),
+    draftingInstruction: worst,
+  };
+  const payload = customerProviderPayload(largest);
+  assert.ok(payload.notes.every((note) => note.text === worst));
+  assert.equal(payload.draftingInstruction, worst);
+  const request = customerCompletionRequest(payload);
+  assert.ok(Buffer.byteLength(JSON.stringify(request), "utf8") >= 21 * 7000);
+  const reservation = standingCostNano(standingInputBound(request), 8192);
+  assert.ok(reservation < 170_000_000, `${reservation} nano-dollars`);
+  // A typical request is far smaller: each of the 60 frozen cases reserves about US$0.045.
+  for (const c of customerAICases) {
+    const typical = standingCostNano(
+      standingInputBound(customerCompletionRequest(customerProviderPayload(c.input))),
+      8192,
+    );
+    assert.ok(typical >= 43_929_600 && typical < 46_000_000, `${c.id}: ${typical}`);
+  }
 });
 test("fixture source hash identifies exactly sixty separate customer cases", () => {
   assert.equal(customerAICases.length, 60);

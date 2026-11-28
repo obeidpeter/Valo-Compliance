@@ -220,6 +220,12 @@ Rules that apply now:
 - Only the operator commands in `FINITE_WORK_BINDING_ENTRIES` hand the inference
   dispatcher its work-binding checks (`provideFiniteWorkBindings`), and only the real
   `assertFiniteWorkBindings`; the `inference-bindings` repository rule enforces this.
+- A customer's own request asks the drafting assistant's model only under the owner's standing
+  daily allowance (decision 0021), through `standingDraftingCompletion`, which only the drafting
+  service calls; the `drafting-allowance` repository rule enforces this. Each attempt reserves just
+  before its call and settles, or is marked unknown, after it, each in a short transaction of the
+  customer's own workspace through the allowance's database functions; nothing is held during the
+  call. Only the owner records the daily amount, and its default is nought.
 - A message to a customer is never sent where its event happens. The event's transaction
   records it with `queueMessage` (`modules/messages`, `docs/architecture/messages.md`), and only
   the dispatcher hands it to a sender, after checking again whatever could stop it. A row of

@@ -48,19 +48,47 @@ Two migrations, the first made from the Drizzle schema and the second written by
   `modules/ai/inference-price-evidence.ts`, and changing them needs a migration); `valo_drafting_setting`
   reads the amount in effect; and `valo_drafting_committed` adds up a day's spending.
 
-Nothing calls the ledger yet. The drafting service still asks a model only within an owner-approved
-finite package.
+## Slice 2: the path (built)
 
-## Slice 2: the path (to build)
-
-The customer lane's standing dispatcher in `modules/ai`, which reserves just before each call, asks the
-managed transport with nothing held, and settles the attempt or marks it unknown. The drafting service
-uses it when no finite package is open, and a repository rule lets only the drafting service open it.
+- **The call** is `standingDraftingCompletion` (`modules/ai/standing-drafting.ts`). It takes the request
+  the finite path sends and refuses any other before anything is reserved: another model, another
+  output limit, a stream, tools, more than one answer or automatic retries
+  (`modules/ai/approved-request.ts`, which the finite path uses too). Outside development it refuses.
+  It loads the provider's client first, so a provider that cannot load reserves nothing and sends
+  nothing. It then asks the ledger to reserve the attempt with the request's input bound (one token
+  for each byte of the request as sent, plus 4,096), sends the request once with the attempt's
+  timeout and no retries, and gives the ledger the receipt. A refusal to reserve holds the attempt
+  with the ledger's own reason; a call that fails or times out, or a receipt without its usage,
+  identifier or model, marks the attempt unknown; a receipt the ledger records as exceeding its
+  reservation halts the allowance, and its answer is not used. Its prices are the finite allocation's
+  own (`tokenCost`), which the ledger's `valo_drafting_cost` copies.
+- **The ledger's steps** are the drafting service's: each is a short transaction of the customer's own
+  workspace (`workspaceTransaction`) that calls one of the ledger's functions. Nothing is held while the
+  model is asked.
+- **Which way a draft goes** (`draftingLane` in `modules/ai-lanes/valo-customer-ai.ts`): within an
+  operator command's approved finite package, as before; otherwise, for a customer's own request in
+  its workspace's database scope, under the standing allowance while the owner has recorded an amount
+  and it is not halted; otherwise not at all. Production, and a pause of all AI, of the assistant or
+  of the workspace, shut both ways. A request outside its workspace's scope, such as an operator
+  command's without a package, never uses the standing allowance.
+- **Before the draft is reserved**, the service checks that the day has room for this request's own
+  reservation. If it has none, or the allowance is halted, the draft is made from the customer's own
+  fields, with words that say so (`dailyAllowanceReachedNotice`, `dailyAllowanceHaltedNotice`), and the
+  manual editor stays open. The same words are used when the ledger refuses just before the call. The
+  usage the editor reads says the assistant is on only while the day has room for the smallest
+  reservation.
+- **A second attempt** follows a refused answer, as before, after the service has read the three
+  pauses again; the ledger reserves it only once the first has settled.
+- **The repository rule `drafting-allowance`** (`scripts/src/valo/architecture-check.ts`) lets only
+  `modules/ai/standing-drafting.ts`, where the call is defined, and the drafting service name it. Tests
+  may.
 
 ## Slice 3: the owner's setting and what customers read (to build)
 
-The setting on the owner's screen with the two draft allowances, the usage the editor shows, and the
-words of each refusal.
+The setting on the owner's screen with the two draft allowances, what the editor shows of the day's
+allowance, and the words for a draft refused because two attempts are already with the assistant.
+Until it is built, nothing records an amount but a test's own disposable database, so no customer
+request reaches a model.
 
 ## Tests
 
@@ -79,3 +107,31 @@ words of each refusal.
     caller's own workspace, waiting for its answer, reserves an attempt, and only that workspace
     settles or abandons it. Without a signed workspace each function refuses. The customer's role may
     call the four functions and none of the helpers.
+- `artifacts/api-server/src/modules/ai/standing-drafting.test.ts`, in the foundation job's finite inference
+  step, with stand-ins for the provider's client and the ledger: a standing attempt is priced as the finite
+  allocation prices it and as the ledger's function does, with the figures decision 0021 gives; its input
+  bound is the request's bytes as sent plus 4,096, up to the whole context; it reserves just before the
+  call, sends once with the attempt's timeout and no retries, and settles the receipt; a request the
+  allocation does not price, or a runtime that is not development, is refused before anything is
+  reserved; each of the ledger's refusals holds the attempt with its own reason, and any other failure to
+  reserve holds it too; a timeout or a failed call marks the attempt unknown and reports the call's own
+  error; a receipt without its usage, identifier or model, or one the ledger cannot settle, marks it
+  unknown; and a receipt the ledger records as exceeding its reservation halts it.
+- `artifacts/api-server/src/modules/ai/standing-drafting-unloaded.test.ts`, in the same step: a provider that
+  cannot load reserves nothing and sends nothing.
+- `artifacts/api-server/src/modules/ai-lanes/valo-customer-ai.test.ts`: no character costs more than seven
+  bytes as a request is sent, so the largest request the drafting form can send reserves less than US$0.17,
+  and each of the 60 frozen cases about US$0.045.
+- `artifacts/api-server/src/modules/ai-lanes/drafting-allowance.integration.test.ts`, in the PostgreSQL
+  job's customer controls step, through the drafting service's own path with a stand-in for the provider's
+  client and synthetic amounts in its own database: until an amount is recorded, no request reaches the
+  model; with room for one attempt a draft reaches it once, with its own input bound, the attempt's
+  timeout and no retries, and its receipt settles it; once the day's room is used up the next draft is
+  made from the customer's fields with the allowance's words, and the manual editor saves it; an answer
+  the service refuses brings a second attempt, reserved after the first settles; a timeout or a failed
+  call leaves the attempt unknown, keeping its reservation and no slot; a pause that begins during the
+  first attempt stops the second; a receipt from a model the allocation does not price halts the
+  allowance until the owner records it again; no customer connection is inside a transaction while the
+  model is asked; and the amount is closed again at the end.
+- `scripts/src/valo/architecture-check.test.ts`: only the drafting service asks the model under the
+  standing allowance.

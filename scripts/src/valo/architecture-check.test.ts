@@ -25,6 +25,9 @@ import {
   DRAFTER_CONNECTION_ENTRIES,
   drafterConnectionReport,
   drafterConnectionViolations,
+  DRAFTING_ALLOWANCE_ENTRIES,
+  draftingAllowanceReport,
+  draftingAllowanceViolations,
   REVIEWER_CONNECTION_ENTRIES,
   reviewerConnectionReport,
   reviewerConnectionViolations,
@@ -200,6 +203,45 @@ test("only the drafting paths name drafting's database connection", () => {
     [],
   );
   assert.deepEqual(drafterConnectionReport(), [], "the repository keeps the rule");
+});
+
+test("only the drafting service asks the model under the standing daily allowance (decision 0021)", () => {
+  const use =
+    "import { standingDraftingCompletion } from '../ai';\nawait standingDraftingCompletion(ledger, 1, request, options);\n";
+  for (const entry of DRAFTING_ALLOWANCE_ENTRIES)
+    assert.deepEqual(draftingAllowanceViolations(entry, use), []);
+  const elsewhere = draftingAllowanceViolations("artifacts/api-server/src/routes/valo-customer-ai.ts", use);
+  assert.equal(elsewhere.length, 2, "the import and the call are each reported");
+  assert.match(
+    elsewhere[0]!,
+    /^artifacts\/api-server\/src\/routes\/valo-customer-ai\.ts:1 drafting-allowance only the drafting service/,
+  );
+  // Not the drafting lane's other files, nor an operator command, nor the evaluation lane.
+  for (const path of [
+    "artifacts/api-server/src/modules/ai-lanes/valo-customer-ai-model.ts",
+    "artifacts/api-server/src/scripts/finite-customer-evaluation.ts",
+    "artifacts/api-server/src/modules/ai-lanes/inference-customer-runtime.ts",
+    "artifacts/api-server/src/modules/ai/managed-inference.ts",
+  ])
+    assert.equal(draftingAllowanceViolations(path, use).length, 2, path);
+  // Renaming it on the way in does not hide it.
+  assert.equal(
+    draftingAllowanceViolations(
+      "artifacts/api-server/src/lib/example.ts",
+      "import { standingDraftingCompletion as ask } from '../modules/ai';\nawait ask(ledger, 1, request, options);\n",
+    ).length,
+    1,
+  );
+  // A test may stand in for it, or check the boundary; the word in a comment or a string is not a use.
+  assert.deepEqual(draftingAllowanceViolations("artifacts/api-server/src/lib/example.test.ts", use), []);
+  assert.deepEqual(
+    draftingAllowanceViolations(
+      "artifacts/api-server/src/lib/example.ts",
+      "// standingDraftingCompletion asks the model\nconst name = 'standingDraftingCompletion';\n",
+    ),
+    [],
+  );
+  assert.deepEqual(draftingAllowanceReport(), [], "the repository keeps the rule");
 });
 
 test("only the review's record names review's database connection", () => {

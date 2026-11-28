@@ -17,6 +17,7 @@ import ts from "typescript";
  * - publisher-connection: see publisherConnectionViolations.
  * - drafter-connection: see drafterConnectionViolations.
  * - reviewer-connection: see reviewerConnectionViolations.
+ * - drafting-allowance: see draftingAllowanceViolations.
  * - module-boundary: see moduleBoundaryViolations.
  * - public-server: see publicServerViolations.
  * - web-formatting: see webFormattingViolations.
@@ -443,6 +444,37 @@ export function reviewerConnectionViolations(path: string, text: string): string
 export function reviewerConnectionReport(root = repositoryRoot): string[] {
   return sourceFiles(join(root, "artifacts/api-server/src"), isProductSource).flatMap((file) =>
     reviewerConnectionViolations(posixRelative(root, file), readFileSync(file, "utf8")),
+  );
+}
+
+/**
+ * The files that may name the drafting assistant's call under the standing daily allowance (decision
+ * 0021): where it is defined, and the drafting service, its one caller.
+ */
+export const DRAFTING_ALLOWANCE_ENTRIES = [
+  "artifacts/api-server/src/modules/ai/standing-drafting.ts",
+  "artifacts/api-server/src/modules/ai-lanes/valo-customer-ai.ts",
+];
+
+/**
+ * drafting-allowance (decision 0021): `standingDraftingCompletion` asks the drafting assistant's model
+ * under the owner's standing daily allowance, so it may be named only where it is defined and by the
+ * drafting service, which reserves each attempt for a draft of the customer's own workspace after that
+ * service's own checks. Any other caller could spend the allowance past them. Tests may name it, to
+ * stand in for it or to check the boundary.
+ */
+export function draftingAllowanceViolations(path: string, text: string): string[] {
+  return serviceConnectionViolations(path, text, {
+    rule: "drafting-allowance",
+    names: ["standingDraftingCompletion"],
+    entries: DRAFTING_ALLOWANCE_ENTRIES,
+    message: "only the drafting service may ask the model under the standing daily allowance",
+  });
+}
+
+export function draftingAllowanceReport(root = repositoryRoot): string[] {
+  return sourceFiles(join(root, "artifacts/api-server/src"), isProductSource).flatMap((file) =>
+    draftingAllowanceViolations(posixRelative(root, file), readFileSync(file, "utf8")),
   );
 }
 
@@ -1091,6 +1123,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     ...publisherConnectionReport(),
     ...drafterConnectionReport(),
     ...reviewerConnectionReport(),
+    ...draftingAllowanceReport(),
     ...moduleBoundaryViolations(),
     ...publicServerViolations(),
     ...webFormattingReport(),

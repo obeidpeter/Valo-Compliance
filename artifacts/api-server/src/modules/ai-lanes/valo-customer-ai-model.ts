@@ -71,12 +71,14 @@ export function customerCompletionRequest(payload: ReturnType<typeof customerPro
     },
   };
 }
+/** How long one attempt may take before it is given up as a timeout. */
+export const customerAttemptTimeout = 18000;
 async function providerCompletion(
   payload: ReturnType<typeof customerProviderPayload>,
   onOutbound: () => void,
 ): Promise<Completion> {
   return managedCompletion("customer", customerCompletionRequest(payload), {
-    timeout: 18000,
+    timeout: customerAttemptTimeout,
     maxRetries: 0,
     onOutbound,
   });
@@ -86,6 +88,18 @@ async function providerCompletion(
  * three pauses (all AI, the assistant, the workspace) for it; a caller without them passes none.
  */
 export type CustomerStillOn = () => Promise<boolean>;
+/**
+ * Why a held attempt was not drafted, as the draft records it: the standing daily allowance's own
+ * reasons (decision 0021), or else the finite budget's hold.
+ */
+const STANDING_FAILURES: Partial<Record<string, string>> = {
+  DRAFTING_DAILY_ALLOWANCE_REACHED: "AI_DAILY_ALLOWANCE_REACHED",
+  DRAFTING_ALLOWANCE_HALTED: "AI_DAILY_ALLOWANCE_HALTED",
+  DRAFTING_RECEIPT_EXCEEDED: "AI_DAILY_ALLOWANCE_HALTED",
+  DRAFTING_RECEIPT_UNREADABLE: "AI_PROVIDER_RECEIPT_UNREADABLE",
+  DRAFTING_PAUSED: "AI_PAUSED",
+  DRAFTING_CONCURRENCY_EXHAUSTED: "AI_DRAFTING_BUSY",
+};
 export async function organizeCustomerDraft(
   input: CustomerAIInput,
   invoke: CustomerTransport = providerCompletion,
@@ -149,7 +163,12 @@ export async function organizeCustomerDraft(
           usage: null,
           cost: null,
         });
-        return { plan: null, runs, providerInputHash, failureCode: "AI_MANAGED_BUDGET_HELD" };
+        return {
+          plan: null,
+          runs,
+          providerInputHash,
+          failureCode: STANDING_FAILURES[error.code] ?? "AI_MANAGED_BUDGET_HELD",
+        };
       }
       const timeout = error instanceof Error && /timeout|abort/i.test(error.name);
       runs.push({
