@@ -32,9 +32,13 @@ def web_build_digest(root):
 
 
 def files(root):
+    # The release's migrations, which its migration command applies (docs/architecture/packaging.md, slice
+    # 3), and the reviewed queue SQL beside them.
+    migrations = root / 'lib/db/drizzle'
+    require((migrations / 'meta/_journal.json').is_file() and (migrations / 'pg-boss-development.sql').is_file(), 'BUILT_RELEASE_REQUIRED')
     paths = [*sorted((root / 'artifacts/api-server/dist').glob('*.mjs')),
              *sorted((root / 'scripts/ops').glob('*.py')), *sorted((root / 'scripts/ops').glob('*.mjs')),
-             root / 'pnpm-lock.yaml', root / 'lib/db/drizzle/pg-boss-development.sql']
+             root / 'pnpm-lock.yaml', *sorted(migrations.glob('*.sql')), migrations / 'meta/_journal.json']
     require(all((root / 'artifacts/api-server/dist' / name).is_file() for name in
                 ('index.mjs', 'export-worker.mjs', 'export-supervisor.mjs', 'production-preflight.mjs')), 'BUILT_RELEASE_REQUIRED')
     require(all(p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(root) for p in paths), 'RELEASE_FILE_INVALID')

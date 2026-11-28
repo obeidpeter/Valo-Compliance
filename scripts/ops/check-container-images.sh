@@ -82,6 +82,24 @@ for entry in dist/index.mjs dist/export-worker.mjs; do
   fi
 done
 
+echo "The API image holds the release's migrations, the repository's own, and its migration command refuses to start without configuration."
+image_migrations=$(docker run --rm --network none "$api" sh -c 'cd /repo/lib/db/drizzle && sha256sum meta/_journal.json *.sql' | LC_ALL=C sort -k2)
+repo_migrations=$(cd lib/db/drizzle && sha256sum meta/_journal.json *.sql | LC_ALL=C sort -k2)
+if [ "$(wc -l <<<"$repo_migrations")" -lt 100 ] || [ "$image_migrations" != "$repo_migrations" ]; then
+  echo "The API image's migrations are not the repository's:" >&2
+  diff <(echo "$repo_migrations") <(echo "$image_migrations") | head -20 >&2
+  exit 1
+fi
+if output=$(docker run --rm --network none "$api" node dist/database-migrate.mjs 2>&1); then
+  echo "dist/database-migrate.mjs started without configuration" >&2
+  exit 1
+fi
+if ! grep -q "VALO_MIGRATION_DATABASE_URL must be set" <<<"$output"; then
+  echo "dist/database-migrate.mjs failed for an unexpected reason:" >&2
+  echo "$output" | tail -20 >&2
+  exit 1
+fi
+
 echo "The web image serves the home page with its security headers."
 container=$(docker run -d -p "127.0.0.1:$web_port:3000" "$web")
 trap 'docker rm -f "$container" >/dev/null' EXIT

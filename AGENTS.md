@@ -325,7 +325,9 @@ workflow run for the exact commit before reporting CI status.
   journal `idx` values on merge so they stay contiguous.
 - The Replit development database has no migration ledger. New migrations are
   applied there one file at a time, following `docs/valo/phase1-migration-plan.md`.
-  Never run the full migrator against it and never fabricate ledger rows.
+  Never run the full migrator against it and never fabricate ledger rows. The release's migration
+  command (`dist/database-migrate.mjs`, `docs/architecture/packaging.md`) refuses a database with tables
+  but no ledger; it is for a new database and for one it has migrated before.
 - Every table whose rows a trigger guards against deletion keeps a history digest (ADM-009,
   `docs/architecture/audit-trail.md`). A migration that adds, drops, renames or retypes one of its
   columns calls `valo_history_digest_reseed('<table>')` after the change, in the same migration; the

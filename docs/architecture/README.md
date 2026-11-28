@@ -45,6 +45,7 @@ flowchart LR
 | Worker | `artifacts/api-server/src/workers/export-worker.ts` | DOCX/PDF exports, workspace data exports, retention, payments, refunds, disputes, reminders. |
 | Supervisor | `artifacts/api-server/src/workers/export-supervisor.ts` | Restarts the worker within limits and reports health. |
 | Host manager | `scripts/ops/runtime_host.py` | Runs the web app, the API and the worker together on a single host (production rehearsal). |
+| Migration command | `artifacts/api-server/src/scripts/database-migrate.ts` | Applies or checks the release's own migrations on the database an operator names, and refuses one it did not make. |
 
 In production mode the API answers only `GET /api/healthz` and returns 503 for
 everything else. This is deliberate: no production launch is approved.

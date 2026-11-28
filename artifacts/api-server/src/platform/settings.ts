@@ -350,6 +350,12 @@ export const SETTINGS = {
     group: "Production rehearsal",
     description: "`private-rehearsal-v1` to start API and worker in the private production rehearsal.",
   },
+  VALO_MIGRATION_DATABASE_URL: {
+    group: "Database",
+    description:
+      "The database `dist/database-migrate.mjs` applies or checks the release's migrations on, as a login that may change the schema. Only that command reads it: never give it to the API or the worker. Unset, the command refuses.",
+    secret: true,
+  },
   VALO_RELEASE_SHA: {
     group: "Production rehearsal",
     description: "Commit the release manifest was built from.",

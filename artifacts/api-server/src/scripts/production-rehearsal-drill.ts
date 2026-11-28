@@ -108,11 +108,29 @@ try {
   } finally {
     await admin.end();
   }
-  await exec(
-    "pnpm",
-    ["--filter", "@workspace/db", "exec", "drizzle-kit", "migrate", "--config", "./drizzle.config.ts"],
-    options,
-  );
+  // The release's own migration command, as the API image carries it (docs/architecture/packaging.md,
+  // slice 3), migrates the empty database, and its check then finds nothing pending.
+  const migration = { ...options, env: { PATH: env.PATH, VALO_MIGRATION_DATABASE_URL: env.DATABASE_URL } };
+  const migrated = JSON.parse(
+    (await exec(process.execPath, [join(root, "artifacts/api-server/dist/database-migrate.mjs")], migration))
+      .stdout,
+  ) as { migrations: string; shipped: number; migrated: string[] };
+  assert.equal(migrated.migrations, "migrated");
+  assert.equal(migrated.migrated.length, migrated.shipped);
+  const checked = JSON.parse(
+    (
+      await exec(
+        process.execPath,
+        [join(root, "artifacts/api-server/dist/database-migrate.mjs"), "--check"],
+        migration,
+      )
+    ).stdout,
+  ) as { migrations: string; pending: string[] };
+  assert.deepEqual([checked.migrations, checked.pending], ["up to date", []]);
+  report.releaseMigrationCommand = {
+    migrated: migrated.migrated.length,
+    pendingAfter: checked.pending.length,
+  };
   const construction = await readFile(join(root, "lib/db/drizzle/pg-boss-development.sql"), "utf8");
   database = new Client({ host: directory, port: 58464, user, database: "valo_rehearsal" });
   database.on("error", () => {

@@ -115,7 +115,11 @@ migration is changed, never the register.
 
 1. Drain writes and the worker, as the migration plan describes.
 2. Apply the release's migrations, one transaction per file with lock and
-   statement timeouts.
+   statement timeouts, with the release's own command:
+   `VALO_MIGRATION_DATABASE_URL=<the database> node dist/database-migrate.mjs`, then the
+   same with `--check`, which must find nothing pending (`docs/architecture/packaging.md`).
+   The Replit development database is migrated by hand instead
+   (`docs/valo/phase1-migration-plan.md`); the command refuses it.
 3. Start the worker supervisor and the API from the same SHA.
 4. Check: `GET /api/healthz`, `pnpm --filter @workspace/api-server valo:production-preflight`,
    worker readiness, and the external worker and operations checks.
@@ -127,7 +131,7 @@ migration is changed, never the register.
 | Situation | Action |
 | --- | --- |
 | Code fault, schema fine | Redeploy the previous SHA. The expand-only rule keeps the new schema compatible; new objects stay in place, unused. |
-| Migration fails before commit | The transaction rolls back by itself. Keep writes drained, confirm the ledger and baseline are unchanged, fix the cause and rehearse again. |
+| Migration fails before commit | Its transaction rolls back by itself; the migrations before it stay applied and recorded, and the command says which failed and how many the ledger holds. Keep writes drained, confirm the ledger holds exactly those, fix the cause, rehearse again and run the command again. The expand-only rule keeps the previous SHA working on the migrations already applied. |
 | Migration committed but wrong | Fix forward with writes paused. Never drop new objects or remove an immutability trigger as a rollback shortcut. |
 | Data damaged | Restore the pinned checkpoint into a new, isolated target, replay newer privacy controls (erasures) before any access, then switch. Never overwrite the live database. |
 

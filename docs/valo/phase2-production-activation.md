@@ -80,7 +80,11 @@ not require a `.git` directory. Build the external native dependencies and Chrom
 needed by document rendering before attempting export canaries.
 
 Provision an empty, separate production DB; apply the reviewed full migration
-chain there. Read its new instance UUID. Configure deployment secrets with:
+chain there with the release's own command,
+`VALO_MIGRATION_DATABASE_URL=<that database> node dist/database-migrate.mjs`, and
+confirm with `--check`, which then finds nothing pending. The command takes a lock
+of its own and refuses a database with tables but no ledger, and a ledger holding
+a migration the release lacks or has changed. Read its new instance UUID. Configure deployment secrets with:
 
 - `NODE_ENV=production`, `VALO_RUNTIME_ACTIVATION=private-rehearsal-v1`;
 - `VALO_RELEASE_SHA` equal to the manifest commit;

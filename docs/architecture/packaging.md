@@ -7,13 +7,15 @@ deploys anything: building an image is not running it anywhere but CI.
 
 ## What there is
 
-- **Two images from one Dockerfile.** `api` runs the API by default and holds the worker and the operator
-  commands; `web` runs the Next.js app. Both are built from the same frozen install, run as a user that is
-  not root, and take their configuration only from the environment.
+- **Two images from one Dockerfile.** `api` runs the API by default and holds the worker, the operator
+  commands and the release's migrations with their command (slice 3); `web` runs the Next.js app. Both
+  are built from the same frozen install, run as a user that is not root, and take their configuration
+  only from the environment.
 - **A check in CI** (`scripts/ops/check-container-images.sh`, the container images job) builds both, and
   proves that each carries the commit it was built from, runs as a user that is not root and holds no
-  source control metadata; that the API image renders a PDF with its own Chromium; that the API and the
-  worker refuse to start without configuration; and that the web image serves the home page with its
+  source control metadata; that the API image renders a PDF with its own Chromium; that the API, the
+  worker and the migration command refuse to start without configuration; that the API image's
+  migrations are the repository's; and that the web image serves the home page with its
   security headers.
 - **The host supervisor** (`scripts/ops/runtime_host.py`, `valo-runtime.service`) starts the web app, the
   API and the worker on one host from a pinned release, and restarts each within its limits (slice 2).
@@ -57,11 +59,46 @@ deploys anything: building an image is not running it anywhere but CI.
   file fails startup as a server file does. Serving pages writes nothing into the build, which the test
   below checks.
 
-## Slice 3: the migrations and the operations commands in the API image (to build)
+## Slice 3: the release's migrations and their command in the API image (built)
 
-The migrations and the commands that apply and check them, and the operations commands a release needs,
-in the API image, so that a release is migrated and operated from the image it runs. Applying migrations
-with a login of their own belongs to the staging and launch profiles' row.
+- **The command.** `dist/database-migrate.mjs` applies the release's own migrations to the database named
+  by `VALO_MIGRATION_DATABASE_URL`, and with `--check` changes nothing and says what is pending. It never
+  reads the API's connection, and the host supervisor gives `VALO_MIGRATION_DATABASE_URL` to no serving
+  process. It prints one line of JSON and exits 0 when the database holds every migration of the release,
+  3 when `--check` finds some pending and 1 when it refuses or fails; the connection is printed nowhere.
+- **How it applies them** (`platform/database-migrations.ts`). It reads the migrations as Drizzle's
+  migrator does and keeps Drizzle's ledger (`drizzle.__drizzle_migrations`), so drizzle-kit and the
+  release record read what it records. Drizzle's migrator applies every migration newer than the last it
+  recorded in one transaction; two of the release's migrations (`0007_operational_publication` and
+  `0008_operational_authoring_budget`) hold their own `BEGIN` and `COMMIT`, whose `COMMIT` ends that
+  transaction, so on an empty database every later statement committed on its own. This command applies
+  each migration in a transaction of its own, with its ledger row, on a session with a 10-second lock
+  timeout and a 10-minute statement timeout. One of the two commits itself, and its ledger row follows at
+  once.
+- **When a migration fails**, or waits on a lock or runs a statement past its timeout, it is undone
+  whole, and those before it stay applied and recorded. The command prints
+  `{"migrations":"failed","at":"<migration>","recorded":<count>,"shipped":<count>}` and the database's own
+  error code and message, and exits 1. Once the cause is fixed, running it again applies what the ledger
+  still lacks. A first migration that fails leaves no ledger.
+- **What it refuses**, before anything is applied:
+  - a database with tables but no migration ledger, or an empty one, as the Replit development database
+    is, so that is never migrated from the start (`UNTRACKED_DATABASE_REFUSED`);
+  - a ledger that holds a migration the release does not have (`UNKNOWN_MIGRATION_APPLIED`), or one whose
+    file the release has changed, or recorded at another time (`APPLIED_MIGRATION_CHANGED`);
+  - a journal whose times do not rise, in which the migrator would pass a migration over
+    (`MIGRATION_ORDER_INVALID`);
+  - a second migration of the same database while one runs, which a PostgreSQL advisory lock held for the
+    whole session keeps out (`MIGRATION_ALREADY_RUNNING`).
+
+  After migrating it reads the ledger again and requires it to be the release's, whole.
+- **In the image.** The API image carries the migrations' SQL and their journal, at `lib/db/drizzle`
+  beside the command, without the schema snapshots, which only `drizzle-kit` reads. The release manifest
+  pins each migration and the journal with the server files, so a production start refuses a release
+  whose migrations changed.
+- **Not in the image.** The host's operations scripts in `scripts/ops` (the host supervisor, the release
+  manifest, the backup cycle and the restore) run on the host, outside the container they supervise or
+  back up, and stay there. Applying migrations with a login of their own belongs to the staging and launch
+  profiles' row; this command takes whatever connection the operator gives it.
 
 ## Tests
 
@@ -81,4 +118,19 @@ with a login of their own belongs to the staging and launch profiles' row.
   on the loopback address alone, asks a stand-in API at the loopback address it was given, runs with
   none of the host's secrets in its environment, and stops within its grace, leaving the journal
   empty and every file of the build as it was.
+- `artifacts/api-server/src/platform/database-migrations.test.ts` (slice 3, in the foundation job): the
+  release's migrations are in time order, each with the hash the migrator records; a plan applies only what
+  a ledger lacks and refuses an untracked database, a changed or unknown migration and a journal out of
+  time order; and the command finds the migrations beside it, as in the image.
+- `artifacts/api-server/src/platform/database-migrations.integration.test.ts` (slice 3, in the foundation
+  job, on a PostgreSQL cluster it starts empty and removes after, since the migrations create roles, which
+  belong to the whole cluster): the command brings an empty database to every migration, and then finds
+  nothing pending; it applies only what an earlier release's database lacks; it refuses an untracked,
+  changed, newer or busy database, and a journal out of order, without changing them; and a migration
+  that fails, or waits on a lock or runs a statement past its timeout, is undone alone, those before it
+  staying applied and recorded, as a migration with its own transaction is when it commits.
+- The production rehearsal (the foundation job) migrates its empty database with the built command, and
+  its check then finds nothing pending, before it runs the API and the worker in production mode.
+- The container images job checks that the API image's migrations are the repository's, byte for byte,
+  and that its migration command refuses to start without configuration.
 - The container images job builds both images from the pinned base and runs the checks above.

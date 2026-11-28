@@ -9,6 +9,8 @@
 # The API image runs the API by default and also holds the worker and operator
 # commands. Run the supervised worker with
 #   docker run ... valo-api:<commit> node --enable-source-maps dist/export-supervisor.mjs
+# and apply the release's migrations, or check them, with
+#   docker run -e VALO_MIGRATION_DATABASE_URL=... valo-api:<commit> node dist/database-migrate.mjs [--check]
 # See docs/valo/release-and-rollback.md before using an image anywhere but CI.
 #
 # Dependencies are only ever installed from the frozen lockfile, so the supply-chain
@@ -46,6 +48,10 @@ COPY --from=api-build /repo/node_modules /repo/node_modules
 COPY --from=api-build /repo/artifacts/api-server/package.json ./
 COPY --from=api-build /repo/artifacts/api-server/node_modules ./node_modules
 COPY --from=api-build /repo/artifacts/api-server/dist ./dist
+# The release's migrations, which dist/database-migrate.mjs applies and checks: the SQL and the journal,
+# not the schema snapshots, which only drizzle-kit reads.
+COPY --from=api-build /repo/lib/db/drizzle/*.sql /repo/lib/db/drizzle/
+COPY --from=api-build /repo/lib/db/drizzle/meta/_journal.json /repo/lib/db/drizzle/meta/_journal.json
 # Chromium and its system libraries for PDF rendering, matching the locked Playwright.
 RUN node node_modules/playwright/cli.js install --with-deps chromium \
  && apt-get update && apt-get install -y --no-install-recommends poppler-utils \
