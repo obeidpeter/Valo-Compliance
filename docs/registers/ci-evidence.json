@@ -1871,6 +1871,20 @@
       "proves": "With AI and checkout both paused by staff, the public catalogue and the free guidance resources read exactly as they did before the pauses."
     },
     {
+      "requirement": "AI-009",
+      "job": "postgres",
+      "file": "artifacts/api-server/src/modules/ai-lanes/drafting-pause.integration.test.ts",
+      "test": "the staff's pause of the drafting assistant stops new drafts in every workspace and nothing else, and removing it brings the assistant back",
+      "proves": "While a system staff member's pause of the drafting assistant is on, the assistant is off in two workspaces whose allowances still have room, and a complete draft request ends as the manual fallback without asking a stand-in for the assistant; a manual edit saves and reaches the data download, and once the pause is removed the next request asks the stand-in again."
+    },
+    {
+      "requirement": "AI-009",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/ai-lanes/inference-customer-runtime.test.ts",
+      "test": "existing actor, safety and exact historical uncertainty checks make no mutations or provider calls",
+      "proves": "Before each call, the customer evaluation lane reads the switch the staff's pause of the drafting assistant sets and the workspace's own switch, and refuses while either is off."
+    },
+    {
       "requirement": "CMP-002",
       "job": "foundation",
       "file": "artifacts/api-server/src/modules/rules/valo-checker-explanations.test.ts",
@@ -5551,6 +5565,20 @@
       "file": "artifacts/api-server/src/scripts/workspace-accessibility.test.ts",
       "test": "the owner's panel shows a Content editor's hold on a published guide and lifts it only with why",
       "proves": "In a browser, the owner's panel shows a Content editor's hold on a published regulatory guide with since when and why, lifts it only once why is given in 20 characters or more, sends the reason, and has no automated WCAG 2.2 AA failure."
+    },
+    {
+      "requirement": "ADM-007",
+      "job": "postgres",
+      "file": "artifacts/api-server/src/modules/ai-lanes/drafting-pause.integration.test.ts",
+      "test": "the staff's pause of the drafting assistant stops new drafts in every workspace and nothing else, and removing it brings the assistant back",
+      "proves": "Content staff are refused the drafting assistant's pause and the refusal records nothing; a system staff member's pause records the actor, the reason, the switch it set and what it refuses and leaves for customers, and while it is on the all-AI and checkout gates still admit work and the free catalogue and resources read as before."
+    },
+    {
+      "requirement": "ADM-007",
+      "job": "foundation",
+      "file": "artifacts/valo/src/components/source-safety-controls.test.tsx",
+      "test": "the system area pauses the drafting assistant apart from all AI: each service has its own card, says what its pause stops, and names itself on its button",
+      "proves": "The staff screen's system area shows all AI, the drafting assistant, new checkout and sending messages as four cards in that order, each saying what its pause stops, with a button that names its service and is unlike the others."
     },
     {
       "requirement": "ADM-008",

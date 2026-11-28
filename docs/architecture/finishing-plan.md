@@ -184,7 +184,7 @@ the owner approves a provider and a sender.
 | --- | --- | --- |
 | **A customer's own request.** A request from the site can never reach a model: approved AI work must be tied to one of the frozen evaluation cases. The known-issues record says only a budget is missing; the path is missing too. Write the decision record for a standing daily allowance, then build it, off until the owner records an amount ([delegated decision 4](#decisions-made-under-the-owners-delegation)) (checked twice) | AI-001, AI-007 | L |
 | Follow-up questions in plain words, with a way to answer and ask again; today they are field names. Wider recognition of a legal request the assistant must not take, with a reply that names where to go | AI-001 | M |
-| The assistant's notice in plain words (redesign decision 13); the provider's storage setting stated on each request; a staff switch for the customer assistant alone; the time a draft takes, measured; a paid download during an AI outage, tested | AI-009, PRV-002, NFR-004 | S to M |
+| The assistant's notice in plain words (redesign decision 13); the provider's storage setting stated on each request; a staff switch for the customer assistant alone; the time a draft takes, measured; a paid download during an AI outage, tested. Built: the staff switch ([design](drafting-pause.md)). In the system area a pause of the drafting assistant alone turns it off in every workspace, so a draft request ends as the manual fallback and no provider is asked, while the AI review of content, checkout, the editor and the data download go on; it records its actor, reason and what it stops for customers, and each of the four pauses' buttons names its service | AI-009, ADM-007, PRV-002, NFR-004 | S to M |
 
 ### Phase 7: privacy and security
 
