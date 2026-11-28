@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { readiness, requirements } from "@workspace/valo-records";
 import {
   FREE_JOURNEY,
+  GOLDEN_SAMPLES,
   acceptancePack,
   acceptanceSummary,
   evidenceParts,
@@ -105,6 +106,31 @@ test("UAT-01's recording is the free journey's test, and its part counts that te
   assert.ok("tests" in counted && counted.tests);
   assert.equal(counted.tests.cited, journey.length);
   assert.equal(counted.tests.pass, journey.length);
+});
+
+test("UAT-03's golden sample comparison is the golden samples' test, and its part counts that test alone", () => {
+  const part = evidenceParts["UAT-03"]![0]!;
+  assert.equal(part.text, "Golden sample comparison,");
+  assert.equal(part.by, "script");
+  assert.deepEqual(part.only, [GOLDEN_SAMPLES]);
+  const golden = citations.filter((c) => c.test === GOLDEN_SAMPLES);
+  assert.deepEqual(
+    golden.map((c) => c.requirement),
+    ["EDT-006"],
+  );
+  assert.ok(golden.every((c) => c.job === "foundation"));
+  // EDT-006 has other tests cited too, which the part does not count.
+  assert.ok(citations.filter((c) => c.requirement === "EDT-006").length > golden.length);
+  const records: TestRecord[] = golden.map((c) => ({
+    file: c.file,
+    path: [c.test],
+    status: "pass",
+    kind: "test",
+  }));
+  const counted = acceptancePack(citations, records).packs.find((p) => p.id === "UAT-03")!.parts[0]!;
+  assert.ok("tests" in counted && counted.tests);
+  assert.equal(counted.tests.cited, golden.length);
+  assert.equal(counted.tests.pass, golden.length);
 });
 
 test("the pack counts each part's cited tests by their results in a run, and accepts no pack", () => {

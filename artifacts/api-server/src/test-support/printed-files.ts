@@ -29,14 +29,16 @@ export async function assertFilesPrintPage(
 ) {
   const page = printedPage(document, 7, mode);
   const expected = letters(printedPageWords(page).join(" "));
-  const docx = unzipSync(await renderDocument(document, "docx", 7, mode));
+  const wordFile = await renderDocument(document, "docx", 7, mode);
+  const docx = unzipSync(wordFile);
   assert.equal(
     letters(wordText(strFromU8(docx["word/document.xml"]!))),
     expected,
     `the Word file of ${name}, ${mode}`,
   );
   const path = join(directory, "page.pdf");
-  await writeFile(path, await renderDocument(document, "pdf", 7, mode));
+  const pdf = await renderDocument(document, "pdf", 7, mode);
+  await writeFile(path, pdf);
   const text = (await promisify(execFile)("pdftotext", ["-raw", path, "-"], { maxBuffer: 1 << 24 })).stdout;
   // Each page's furniture is left out: the notice above it and its number below, a list's bullet
   // marks, which the PDF draws as text, and a table's heading row where it repeats at the top of
@@ -63,4 +65,6 @@ export async function assertFilesPrintPage(
     pages.length + 1,
     `the PDF's notices, ${name}, ${mode}`,
   );
+  /** The files it checked, how many pages the PDF has, and the PDF's text as `pdftotext -raw` reads it. */
+  return { docx: wordFile, pdf, pages: pages.length, text };
 }

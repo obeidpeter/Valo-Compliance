@@ -49,6 +49,11 @@ export type EvidencePart = {
 export const FREE_JOURNEY =
   "the free journey, recorded on a phone and on a desktop: a visitor finds the invoice, signs up, saves it and downloads its files, made from its stored revision";
 
+/** The test that compares each guided template's files with its kept golden samples (UAT-03,
+ * docs/architecture/acceptance-pack.md). */
+export const GOLDEN_SAMPLES =
+  "each guided template's page prints its kept golden sample line for line, and its Word file and PDF print that page word for word: its questions answered at length and with only what is required, an incomplete draft, and its v2 form";
+
 /**
  * Each pack's required evidence, placed part by part. The parts, joined with spaces, are the
  * specification's words exactly; the test checks it. This placing is a reading of what each part
@@ -85,8 +90,10 @@ export const evidenceParts: Readonly<Record<string, readonly EvidencePart[]>> = 
   "UAT-03": [
     {
       text: "Golden sample comparison,",
-      by: "not_scripted",
-      how: "A comparison with kept golden samples. Each guided template's Word file is compared with its page, not with a kept sample.",
+      by: "script",
+      how: "The comparison of each guided template's page with its kept golden samples, line for line, and of its Word file and PDF with that page, word for word: its questions answered at length, with only what is required and as an incomplete draft, and its v2 form. CI keeps the samples' pages and files as the run's uat-03-golden-samples artifact. The samples were printed by the code and are checked for their answers; no person has yet read them as correct.",
+      requirements: ["EDT-006"],
+      only: [GOLDEN_SAMPLES],
     },
     {
       text: "Word/PDF opening",

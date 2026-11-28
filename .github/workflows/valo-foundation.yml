@@ -179,6 +179,17 @@ jobs:
         run: pnpm --filter @workspace/api-server test:valo
       - name: Open every guided template's Word file in LibreOffice and compare its text with the page (EDT-006)
         run: pnpm --filter @workspace/api-server test:valo-word-files
+      - name: Compare every guided template's page and files with its kept golden samples (UAT-03)
+        env:
+          VALO_GOLDEN_FILES: ${{ github.workspace }}/generated-artifacts/golden-samples
+        run: pnpm --filter @workspace/api-server test:valo-golden-samples
+      - name: Retain the golden samples' pages, Word files and PDFs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: uat-03-golden-samples
+          path: generated-artifacts/golden-samples
+          if-no-files-found: ignore
       - name: Retain the draft guides' sample Word and PDF files
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

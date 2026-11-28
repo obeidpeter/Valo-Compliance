@@ -33,7 +33,7 @@ CI's evidence job runs it after the readiness report, keeps `acceptance-pack.jso
 | --- | --- | --- | --- | --- |
 | UAT-01 Free journey | the recorded journey, on a phone and a desktop; correct output and stored revision | | | |
 | UAT-02 Paid journey | | | sandbox tests (the test key); the live purchase and refund | |
-| UAT-03 Guided editing | Word/PDF opening; revision conflicts | the golden sample comparison | | |
+| UAT-03 Guided editing | the golden sample comparison; Word/PDF opening; revision conflicts | | | reading the kept samples as correct |
 | UAT-04 AI drafting | | | the 60-case rubric (the customer AI path's allowance and a budget) | |
 | UAT-05 Requirements | the 80-scenario suite and its results | | | |
 | UAT-06 Isolation | the negative test matrix | | | |
@@ -48,7 +48,7 @@ CI's evidence job runs it after the readiness report, keeps `acceptance-pack.jso
 | --- | --- | --- |
 | 1 | **The command and its report in CI** (built). Unit tests: every part of each pack's evidence is placed in the specification's words; a reference names families, ranges or both, and nothing else; each part a script gives names requirements with cited tests; a run's results are counted part by part, and no pack is accepted. | UAT-01 to UAT-10 |
 | 2 | **The recorded journey** (built, below): the free journey in a browser, on a phone and on a desktop, kept as recordings with its output and stored revision. | UAT-01 |
-| 3 | **Golden samples:** each guided template's files compared with kept samples. | UAT-03 |
+| 3 | **Golden samples** (built, below): each guided template's page compared with kept samples, and its files with that page. | UAT-03 |
 | 4 | **The restore drill,** with the finishing plan's backup row: capture, archive, restore and replay end to end, asserting the recovery point and time. | UAT-08 |
 
 ## The recorded free journey
@@ -89,3 +89,50 @@ sign-up, is the owner's to judge; the pack places this one as a script's and acc
 
 The readiness report and the status page list each pack as blocked; this command adds the evidence
 beside them, and nothing changes a pack's status.
+
+## The golden samples
+
+UAT-03's "golden sample comparison": for each of the twelve guided templates, four samples whose
+pages are kept as text in `artifacts/api-server/src/test-support/golden-samples/`, each the text
+"Copy text" copies from the page its Word file and PDF print. The answers are synthetic
+(`../golden-samples.ts` beside them):
+
+1. **Its questions answered at length.** Names as long as a name may be (160 characters), every
+   other answer given, written answers in full over two paragraphs, each table as long as it may be
+   (up to 40 rows), amounts in the millions of naira, and each choice the one that asks the most.
+   Printed as a finished file.
+2. **Only what its questions require.** Every optional answer left out, each table as short as it
+   may be, and each choice the one that asks the least. Printed as a finished file.
+3. **An incomplete draft.** Those answers with the first required one left out as well. Printed as a
+   draft, which is all a document missing a required answer can be (EDT-005).
+4. **Its v2 form** with every question answered, printed as a finished file.
+
+A test in CI's foundation job (`artifacts/api-server/src/lib/golden-samples.test.ts`) prints each
+sample's page and compares it with its kept text, line for line, and reads its Word file and PDF and
+compares their words with that page, as the editor's file checks do (docs/architecture/editor.md).
+Each long table runs over several pages of the PDF, and each amount or number alone in a table's cell
+prints whole, on one line of it. A second test checks the kept texts against the answers that made
+them: each long written answer whole, the longest name, every row of each table,
+amounts in naira, nothing printed for an answer left out, neither the question nor an invented
+answer, and the incomplete draft under the draft notice. CI keeps each sample's page, Word file and
+PDF as the run's `uat-03-golden-samples` artifact.
+
+A change to what a template prints fails the comparison until the samples are written again,
+`pnpm --filter @workspace/api-server run golden-samples:write`, and the difference is read before it
+is committed. The command never runs in CI. The samples were printed by the code: the tests show
+that the files print them and that they hold their answers, not that each is right. Reading them as
+correct is a person's part of the pack, and no person has done it yet.
+
+**What the samples found.** The first PDFs printed the long invoice's amounts broken over two lines
+of a narrow column, "₦1,234,568.8" above "9", where a reader could take the first line for the
+amount. Every cell may break anywhere, so that no long word overflows the page, and the long
+descriptions took the width. The checks that a file prints its page word for word leave out spaces and
+line breaks, so they had not seen it. A cell that holds only an amount in naira or another number, of
+up to 32 characters, now prints whole on one line, and its column gives it the room; every other cell
+breaks as before. The render version is raised to 8, and the printed HTML of the five question forms
+with such a cell changes; that of the other seven does not (EDT-006).
+
+What the samples show that a reader should judge: an incomplete draft leaves the missing answer out.
+It says, as every draft does, that it is an incomplete draft, but not which answer is missing; the
+editor lists that under "Still needed" before the file is made (EDT-005).
+

@@ -6678,6 +6678,27 @@
       "file": "artifacts/api-server/src/scripts/public-screens-accessibility.test.ts",
       "test": "a visitor who signs in or up from a template's page is handed back to that template's page afterwards, with the choice kept on the other form; an address that is not a template's is handed nowhere",
       "proves": "In a browser, the sign-in and sign-up pages hand the identity provider's form a template's own page to go to afterwards, and the other form's address with the template kept; for a made-up template address they hand it nothing. The provider's forms are stand-ins that show what they are handed, so the provider's own redirect is not exercised."
+    },
+    {
+      "requirement": "EDT-006",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/lib/golden-samples.test.ts",
+      "test": "each guided template's page prints its kept golden sample line for line, and its Word file and PDF print that page word for word: its questions answered at length and with only what is required, an incomplete draft, and its v2 form",
+      "proves": "For each of the twelve guided templates, four samples (its questions answered at length, with only what is required and as an incomplete draft, and its v2 form) print pages equal line for line to the texts kept in the repository, their Word files and PDFs print those pages word for word, each long table runs over several pages of the PDF, and each amount or number alone in a table's cell prints whole on one line of it."
+    },
+    {
+      "requirement": "EDT-006",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/lib/golden-samples.test.ts",
+      "test": "the kept golden samples print every answer given at length whole, the longest names, every row of each table, amounts in naira, nothing for an answer left out, and an incomplete draft as a draft",
+      "proves": "The kept samples print each long written answer whole, a 160-character name, every row of each table up to 40, and amounts in naira."
+    },
+    {
+      "requirement": "EDT-005",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/lib/golden-samples.test.ts",
+      "test": "the kept golden samples print every answer given at length whole, the longest names, every row of each table, amounts in naira, nothing for an answer left out, and an incomplete draft as a draft",
+      "proves": "In the kept samples a question left out prints nothing, neither the question nor an invented answer, and the document missing a required answer prints only as a draft, under the incomplete-draft notice."
     }
   ]
 }
