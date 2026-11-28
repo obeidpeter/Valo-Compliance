@@ -491,6 +491,12 @@ jobs:
         # whatever became of it.
         if: ${{ !cancelled() }}
         run: pnpm --filter @workspace/api-server test:valo-messages-db
+      - name: Prove reminders are delivered with no transaction or lock held while the provider is called, on its own
+        # This file counts every workspace session left inside a transaction while the provider is
+        # called, so no other file may run beside it: one that did failed it once. It was part of the
+        # step before the messages', and runs whatever became of it.
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @workspace/api-server test:valo-reminders-db
       - name: Prove actual HTTP privacy-role and session boundary
         if: ${{ !cancelled() }}
         run: pnpm --filter @workspace/api-server test:valo-privacy-http-db
