@@ -376,8 +376,9 @@ The store that held workspaces, documents and support tickets together is split
 There is no `identity` module: session verification and the workspace context are the identity
 context in `platform/`.
 
-`modules/operations` holds the scheduled queue the development worker runs the operational tasks
-on, the worker heartbeat, the operational sample and the internal alerts with the runbook each
+`modules/operations` holds the scheduled queue the worker runs the operational tasks on, each where
+its profile has the capabilities the task needs (development all eleven, staging eight), the worker
+heartbeat, the operational sample and the internal alerts with the runbook each
 names. `modules/recovery` holds the signed recovery controls that the isolated recovery and the
 separate-host replay apply, the checks that their target is a disposable recovery database, and the
 recovery erasure. Its index does not load the erasure, which brings its own database driver and the

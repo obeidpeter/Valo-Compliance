@@ -5066,8 +5066,8 @@
       "requirement": "OPS-001",
       "job": "foundation",
       "file": "artifacts/api-server/src/platform/profile-capabilities.test.ts",
-      "test": "staging has the customer features, payments in test mode, the stand-in sender and the request counts, and nothing else",
-      "proves": "Staging has exactly four capabilities, the customer features, payments in test mode, the stand-in sender and the request counts, and each refusal names its kind: one that only development has as development's own check refuses, any other with PROFILE_CAPABILITY_REQUIRED."
+      "test": "staging has the customer features, payments in test mode, the stand-in sender, the request counts and the operational jobs' schedule, and nothing else",
+      "proves": "Staging has exactly five capabilities, the customer features, payments in test mode, the stand-in sender, the request counts and the operational jobs' schedule, and each refusal names its kind: one that only development has as development's own check refuses, any other with PROFILE_CAPABILITY_REQUIRED."
     },
     {
       "requirement": "OPS-001",

@@ -16,6 +16,9 @@ export const PROFILE_CAPABILITIES = {
   "customer-features": ["development", "staging"],
   /** The request counts that the alerts read, wherever requests past the health check are served. */
   "request-counts": ["development", "staging"],
+  /** The operational jobs' schedule: the worker's timekeeper and its jobs, each only where the profile also
+   * has the capability that job's own code asks for (modules/operations, `OPERATIONAL_DOMAIN_NEEDS`). */
+  "operational-jobs": ["development", "staging"],
   /** Starting, resuming and reconciling an erasure. Staging's accounts are the identity provider's, whose
    * identifiers are not synthetic, so an erasure there waits for the owner (launch-profiles.md). */
   privacy: ["development"],

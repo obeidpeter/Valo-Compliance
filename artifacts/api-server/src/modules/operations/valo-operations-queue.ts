@@ -1,10 +1,13 @@
 import type { PgBoss } from "pg-boss";
 import { z } from "zod";
+import { allows, type Capability } from "../../platform/profile-capabilities";
+import { environment } from "../../platform/settings";
 
 /**
- * The background tasks the development worker runs once a minute. Each runs as its own scheduled
- * queue job, so one failing or slow task never stops another, a failed run stays visible as a
- * failed job, and with several workers each task still runs once a minute in all.
+ * The background tasks the worker runs once a minute, where its profile has the operational jobs
+ * (development and staging; docs/architecture/launch-profiles.md, slice 3). Each runs as its own
+ * scheduled queue job, so one failing or slow task never stops another, a failed run stays visible
+ * as a failed job, and with several workers each task still runs once a minute in all.
  */
 export const OPERATIONS_QUEUE = "valo-operations-v1";
 export const OPERATIONAL_DOMAINS = [
@@ -26,6 +29,41 @@ export const OPERATIONAL_DOMAINS = [
 ] as const;
 export type OperationalDomain = (typeof OPERATIONAL_DOMAINS)[number];
 /**
+ * What each task needs besides the schedule itself: the capability its own code asks for, or none. The
+ * sources' captures and checks, the guidance's daily check and the preparations are content tools; the
+ * payment tasks run only with payments in test mode; reminders hold each one with no mailer, and messages
+ * go to the configured sender or wait, so neither needs more than the schedule.
+ */
+export const OPERATIONAL_DOMAIN_NEEDS = {
+  sources: "content-tools",
+  reminders: null,
+  paymentEvents: "test-payments",
+  refunds: "test-payments",
+  disputes: "test-payments",
+  disputeActions: "test-payments",
+  paymentReconciliation: "test-payments",
+  guidance: "content-tools",
+  preparations: "content-tools",
+  historyIntegrity: null,
+  messages: null,
+} as const satisfies Record<OperationalDomain, Capability | null>;
+/**
+ * The tasks this process's profile schedules: none without the operational jobs, and otherwise each whose
+ * own capability the profile has too. Development schedules all eleven, staging the eight that are not
+ * content tools, and production none until the launch change gives it the operational jobs. `allowed` is
+ * a test's, to ask of a table other than the profiles'.
+ */
+export function scheduledDomains(
+  env: Record<string, string | undefined> = environment(),
+  allowed: (capability: Capability, env: Record<string, string | undefined>) => boolean = allows,
+): readonly OperationalDomain[] {
+  if (!allowed("operational-jobs", env)) return [];
+  return OPERATIONAL_DOMAINS.filter((domain) => {
+    const needs: Capability | null = OPERATIONAL_DOMAIN_NEEDS[domain];
+    return needs === null || allowed(needs, env);
+  });
+}
+/**
  * `stately` with each domain's name as the singleton key allows at most one queued and one active
  * job per domain: a slow run never piles up behind itself. There are no retries, because the next
  * minute's job runs the task again; a run that hangs expires after five minutes.
@@ -34,23 +72,73 @@ export const OPERATIONS_QUEUE_OPTIONS = { policy: "stately", retryLimit: 0, expi
 export const OPERATIONS_CRON = "* * * * *";
 const operationalJob = z.object({ domain: z.enum(OPERATIONAL_DOMAINS) }).strict();
 
+/** Each domain's schedule as pg-boss stores it: its data and options. */
+const scheduleOf = (domain: OperationalDomain) => ({
+  data: { domain },
+  options: { key: domain, singletonKey: domain },
+});
+
 /** Reviewed development setup only (queue-migration.ts): the queue and one schedule per domain. */
 export async function installOperationsQueue(boss: Pick<PgBoss, "createQueue" | "schedule">) {
   await boss.createQueue(OPERATIONS_QUEUE, { ...OPERATIONS_QUEUE_OPTIONS });
-  for (const domain of OPERATIONAL_DOMAINS)
-    await boss.schedule(OPERATIONS_QUEUE, OPERATIONS_CRON, { domain }, { key: domain, singletonKey: domain });
+  for (const domain of OPERATIONAL_DOMAINS) {
+    const { data, options } = scheduleOf(domain);
+    await boss.schedule(OPERATIONS_QUEUE, OPERATIONS_CRON, data, options);
+  }
+}
+
+type Query = (sql: string, values?: unknown[]) => Promise<unknown>;
+/**
+ * The same queue, and the schedules of the domains given, written in a deployed profile's bootstrap
+ * transaction before any worker starts (lib/valo-production-bootstrap.ts): the queue through the pinned
+ * construction's own function, as the export queues are, and each schedule as the row pg-boss's
+ * `schedule` writes for it. `name` is a test's, to write them beside the reviewed setup's own.
+ */
+export async function writeOperationsQueue(
+  query: Query,
+  domains: readonly OperationalDomain[],
+  name: string = OPERATIONS_QUEUE,
+) {
+  await query("SELECT valo_jobs.create_queue($1,$2::jsonb)", [
+    name,
+    JSON.stringify(OPERATIONS_QUEUE_OPTIONS),
+  ]);
+  for (const domain of domains) {
+    const { data, options } = scheduleOf(domain);
+    await query(
+      "INSERT INTO valo_jobs.schedule (name,key,kind,cron,timezone,data,options) VALUES ($1,$2,'cron',$3,'UTC',$4::jsonb,$5::jsonb)",
+      [name, domain, OPERATIONS_CRON, JSON.stringify(data), JSON.stringify(options)],
+    );
+  }
+}
+
+/**
+ * The worker's check of the schedules it found: one for each task its profile schedules, and none for a
+ * task it does not, whose job would ask for a capability the profile lacks and fail each minute.
+ */
+export function assertOperationsSchedules(keys: Iterable<string>, domains: readonly OperationalDomain[]) {
+  const found = new Set(keys);
+  if (domains.some((domain) => !found.has(domain))) throw Error("WORKER_SCHEDULES_MISSING");
+  const scheduled: ReadonlySet<string> = new Set(domains);
+  if ([...found].some((key) => !scheduled.has(key))) throw Error("WORKER_SCHEDULES_UNEXPECTED");
 }
 
 /**
  * Runs one scheduled job's task. The outcome is recorded for the worker's health; a failure is
- * then rethrown, so the queue keeps the job as failed. Other domains' jobs are unaffected.
+ * then rethrown, so the queue keeps the job as failed. Other domains' jobs are unaffected. A job for
+ * a task the profile does not schedule runs nothing and fails as one.
  */
 export function operationalJobRunner(
   runners: Record<OperationalDomain, () => Promise<unknown>>,
   record: (domain: OperationalDomain, healthy: boolean) => void,
+  scheduled: readonly OperationalDomain[] = OPERATIONAL_DOMAINS,
 ) {
   return async (data: unknown) => {
     const { domain } = operationalJob.parse(data);
+    if (!scheduled.includes(domain)) {
+      record(domain, false);
+      throw Error("OPERATIONAL_DOMAIN_NOT_SCHEDULED");
+    }
     try {
       await runners[domain]();
     } catch (error) {

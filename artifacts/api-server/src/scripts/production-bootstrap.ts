@@ -8,6 +8,7 @@ import {
   verifyRuntimeDatabase,
 } from "../platform/valo-runtime-activation";
 import { environment, setting } from "../platform/settings";
+import { scheduledDomains, writeOperationsQueue } from "../modules/operations";
 // The rehearsal's database, or staging's: each named by its own option, and only by a process of that profile.
 const profile = ({ "--assign-empty-rehearsal": "production", "--assign-empty-staging": "staging" } as const)[
   process.argv.slice(2).join(" ") as "--assign-empty-rehearsal" | "--assign-empty-staging"
@@ -29,7 +30,15 @@ try {
     new URL("../../../lib/db/drizzle/pg-boss-development.sql", import.meta.url),
     "utf8",
   );
-  await prepareEmptyQueue(profile, (sql, values) => client!.query(sql, values), environment(), construction);
+  // The operational jobs this profile schedules, with their queue: staging's eight, production's none.
+  const domains = scheduledDomains();
+  await prepareEmptyQueue(
+    profile,
+    (sql, values) => client!.query(sql, values),
+    environment(),
+    construction,
+    domains.length ? (query) => writeOperationsQueue(query, domains) : undefined,
+  );
   const result = await assignEmptyDatabase(
     profile,
     (sql, values) => client!.query(sql, values),

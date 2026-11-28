@@ -1,6 +1,10 @@
 import { rehearsalConfiguration, stagingConfiguration } from "../platform/valo-runtime-activation";
 import { createHash } from "node:crypto";
 type Query = (sql: string, values?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>;
+/** Writes the operational jobs' queue and its schedules in the bootstrap's transaction. The bootstrap command
+ * gives it for a profile that schedules any (modules/operations, `writeOperationsQueue`), so that this file
+ * loads no database module and the drills can call it in a process of their own. */
+export type OperationsInstall = (query: Query) => Promise<unknown>;
 /** The deployed profiles an empty database may be given to: each with its own approval word and marker. */
 export type BootstrapProfile = "staging" | "production";
 const APPROVAL = { production: "approved-empty-rehearsal", staging: "approved-empty-staging" } as const;
@@ -22,6 +26,7 @@ export async function prepareEmptyQueue(
   query: Query,
   env: Record<string, string | undefined>,
   construction: string,
+  installOperations?: OperationsInstall,
 ) {
   const config = configuration(profile, env);
   if (env.VALO_EMPTY_DATABASE_BOOTSTRAP !== APPROVAL[profile])
@@ -60,6 +65,9 @@ export async function prepareEmptyQueue(
     "valo-workspace-data-v1",
     JSON.stringify({ policy: "standard", retryLimit: 0, expireInSeconds: 360 }),
   ]);
+  // The operational jobs' queue and a schedule for each task the profile schedules: staging's eight
+  // (docs/architecture/launch-profiles.md, slice 3). Production schedules none before the launch change.
+  if (installOperations) await installOperations(query);
 }
 /** Caller owns a transaction. Never run automatically at process startup. */
 export async function assignEmptyRehearsalDatabase(query: Query, env: Record<string, string | undefined>) {

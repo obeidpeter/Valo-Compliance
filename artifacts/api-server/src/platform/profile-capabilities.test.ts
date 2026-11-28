@@ -40,11 +40,12 @@ test("development keeps every capability, and production has none until the laun
   }
 });
 
-test("staging has the customer features, payments in test mode, the stand-in sender and the request counts, and nothing else", () => {
+test("staging has the customer features, payments in test mode, the stand-in sender, the request counts and the operational jobs' schedule, and nothing else", () => {
   const staging = capabilities.filter((capability) => allows(capability, profiles.staging));
   assert.deepEqual(staging.sort(), [
     "customer-features",
     "message-stand-in",
+    "operational-jobs",
     "request-counts",
     "test-payments",
   ]);

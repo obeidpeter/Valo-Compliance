@@ -88,7 +88,7 @@ keeps everything it has today.
 | Payments | checkout, payment events, refunds, disputes and reconciliation | test mode | test mode | live, only after the owner approves live payments |
 | Messages | the outbox and its dispatcher | mailer or stand-in | stand-in | only after the owner approves a provider |
 | Customer AI | the drafting assistant | the standing allowance | only under an allowance the owner records for staging | only after the owner approves a budget |
-| Operational jobs | the eleven jobs above, on the queue's schedule | yes | yes, with the providers above | only those whose provider the owner approved, from the launch change |
+| Operational jobs | the eleven jobs above, on the queue's schedule | yes | yes, with the providers above; the sources', the guidance's and the preparations' jobs only with the content tools | only those whose provider the owner approved, from the launch change |
 | Content and owner tools | the publisher, the staff library, the owner's sign-offs and checks, prices, bundles and settings, the source register and reviews, acceptance reviews, retained drafts | yes | the owner's decision (below) | the owner's decision (below) |
 
 Content stays development-only because the owner's decisions 0014, 0017, 0018 and 0020 scope its gates
@@ -110,8 +110,10 @@ Until the owner decides, staging and production publish nothing and show an empt
 
 ## The scheduled jobs (OPS-002)
 
-In staging the worker runs the eleven operational jobs and the exports on the queue's schedule, as in
-development, with the providers staging allows. Before launch, production keeps the rehearsal's exports
+In staging the worker runs the exports and the operational jobs on the queue's schedule, as in
+development, with the providers staging allows: eight of the eleven, since the sources' captures and
+checks, the guidance's daily check and the preparations are content tools, which follow the owner's
+decision on content. Before launch, production keeps the rehearsal's exports
 only; the launch change adds each job whose provider the owner has approved. The worker's restarts and
 the web app's scaling are already tested apart from the profile (the supervisor's crash and drain tests);
 the staging slice runs each job once in the staging profile.
@@ -147,8 +149,8 @@ a staging process pointed at production's sign-in instance, or the reverse, does
 | 2a | The guards: the capability table in one module, each product guard in the API asking for its capability, and a repository rule against any other check of the profile in the API's code; no profile is given anything new | Built (below) |
 | 2b | Staging given payments in test mode, messages to the stand-in and the request counts, and the guards that still read `NODE_ENV` given their capabilities; privacy waits for the owner | Built (below) |
 | 2c | The API image carries the repository files its readers check against (the publication policies), and staging is given the customer features | Built (below) |
-| 3 | The scheduled jobs in staging (the operational jobs' capability), each run once in a test of the staging profile | Next |
-| 4 | One migration owner: the service login's migration, start-up's refusal of an owning login, the migration command's check, and the production rehearsal and a staging check run on the service login | |
+| 3 | The scheduled jobs in staging (the operational jobs' capability), each run once in a test of the staging profile | Built (below) |
+| 4 | One migration owner: the service login's migration, start-up's refusal of an owning login, the migration command's check, and the production rehearsal and a staging check run on the service login | Next |
 | 5 | Each environment's own identity keys: the record and start-up's refusal | |
 
 Content in staging and production waits for the owner's decision above.
@@ -287,6 +289,36 @@ Tests: the table's (staging has the customer features too); the library search i
 what its own database has released, and in production, which lists none of it; the release manifest's
 (a changed, added, removed, renamed or linked document, or none, is not the release); and the image
 check.
+
+## Slice 3, as built
+
+- **The operational jobs' capability.** The table gives development and staging a capability of its own,
+  the operational jobs' schedule. Each of the eleven tasks names what else it needs, the capability its own
+  code asks for (`OPERATIONAL_DOMAIN_NEEDS`, `modules/operations`): the sources' captures and checks, the
+  guidance's daily check and the preparations need the content tools; refunds, disputes, dispute actions,
+  payment events and payment reconciliation, payments in test mode; reminders, the history count and
+  messages, nothing more. A profile schedules a task only where it has both (`scheduledDomains`), so
+  development schedules all eleven, staging eight, and production none.
+- **The worker** asks for its profile's tasks, not for development: with any, it runs the schedule's
+  timekeeper and works the operations queue, with as many of them at once as it has tasks. Each round it
+  checks that every task it schedules has its schedule and that no other task has one
+  (`WORKER_SCHEDULES_UNEXPECTED`), since that task's job would ask for a capability the profile lacks and
+  fail each minute; a job for a task it does not schedule runs nothing and fails. It came off the
+  repository rule's list of files that read the profile.
+- **Staging's bootstrap installs them.** In the same transaction that installs the queue's schema and the
+  export queues, the operator's bootstrap writes the operations queue through the schema's own function
+  and a schedule for each task staging schedules, as the rows the reviewed development setup's
+  `schedule` writes. Production's bootstrap writes none.
+- **Each runs once in staging.** The drill's staging worker runs each of the eight on its schedule, on
+  the bootstrapped database, and each succeeds; none of the three content tools has a schedule or a job,
+  and the history count finds every history's digest whole. With nothing to do on an empty database, the
+  jobs show that staging schedules and runs them, not what each does with real work, which their own
+  tests show in development. Reminders there are held with no mailer, as in a development without one.
+
+Tests: the table's (staging has the operational jobs too); which tasks each profile schedules, and that a
+task needs both capabilities; the worker's check of the schedules and its refusal of a job it does not
+schedule; the bootstrap's queue and schedules against those the reviewed setup writes, in the database;
+and the staging drill.
 
 ## The owner's points
 

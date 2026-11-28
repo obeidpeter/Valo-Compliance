@@ -34,7 +34,11 @@ reconciliation), which the development worker runs as separate jobs. Run it agai
 set up before the operations queue existed: until then the worker's queue check refuses to
 dispatch (`WORKER_QUEUE_CONFIGURATION_INVALID` or `WORKER_SCHEDULES_MISSING`) and its health
 reports unhealthy. A failed task stays in the queue as a failed job; the next minute's job runs it
-again.
+again. Staging's bootstrap (`production-bootstrap --assign-empty-staging`) installs the same queue
+with a schedule for each of the eight tasks staging runs, the ones that are not content tools
+(docs/architecture/launch-profiles.md, slice 3). A staging worker that finds a schedule for one of
+the other three refuses to dispatch (`WORKER_SCHEDULES_UNEXPECTED`) until that schedule is
+removed; staging is not given the content tools to run it.
 Never run it against production. Normal workers cannot migrate at startup.
 The retained SQL order and current functions/permissions need a separate approved
 production path; changing publish/start commands to run DDL is prohibited.

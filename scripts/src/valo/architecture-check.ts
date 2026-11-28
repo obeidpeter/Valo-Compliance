@@ -772,9 +772,6 @@ export const PROFILE_CHECK_ENTRIES: Record<string, string> = {
     "the gate: a production build serves only the health check, unless it is staging",
   "artifacts/api-server/src/middlewares/clerkProxyMiddleware.ts":
     "the sign-in provider's proxy, which its production instances need, runs in a production build",
-  // It reads NODE_ENV as it always has, until slice 3 gives staging the operational jobs.
-  "artifacts/api-server/src/workers/export-worker.ts":
-    "the operational jobs' schedule, outside a production build",
 };
 
 /**

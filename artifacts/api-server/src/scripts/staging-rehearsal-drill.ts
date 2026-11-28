@@ -1,7 +1,8 @@
 /** The real API and worker started as staging (docs/architecture/launch-profiles.md, slice 1) on a disposable
  * Linux database of their own: the release's migrations, the operator's staging bootstrap command, and a
  * production build that serves past the health check because it names the staging profile, with a worker
- * that checks its database each round. No provider credentials. */
+ * that checks its database each round and runs each operational task staging schedules (slice 3). No
+ * provider credentials. */
 import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { promisify } from "node:util";
 import { mkdtemp, mkdir, readFile, writeFile, rm, open } from "node:fs/promises";
@@ -280,6 +281,56 @@ try {
   report.apiReady = true;
   report.workerReady = true;
   report.servesPastHealthCheck = true;
+  report.phase = "operational-jobs";
+  // The bootstrap left a schedule for each of the eight tasks staging runs and for no other: the sources',
+  // the guidance's and the preparations' are content tools, which staging does not have. The worker runs
+  // each on its schedule, once a minute, and each succeeds. The drill names them itself, and loads no
+  // database module of the API's (its own process has no DATABASE_URL).
+  const OPERATIONS_QUEUE = "valo-operations-v1";
+  const tasks = [
+    "reminders",
+    "paymentEvents",
+    "refunds",
+    "disputes",
+    "disputeActions",
+    "paymentReconciliation",
+    "historyIntegrity",
+    "messages",
+  ];
+  const schedules = await database.query("SELECT key FROM valo_jobs.schedule WHERE name=$1 ORDER BY key", [
+    OPERATIONS_QUEUE,
+  ]);
+  assert.deepEqual(
+    schedules.rows.map((row) => row.key),
+    [...tasks].sort(),
+  );
+  const ran = new Set<string>();
+  for (let n = 0; n < 300 && ran.size < tasks.length; n++) {
+    const jobs = await database.query(
+      "SELECT data->>'domain' AS domain, state FROM valo_jobs.job WHERE name=$1",
+      [OPERATIONS_QUEUE],
+    );
+    for (const job of jobs.rows) {
+      if (job.state === "failed") {
+        report.failedTask = String(job.domain);
+        throw Object.assign(Error("OPERATIONAL_JOB_FAILED"), { code: "OPERATIONAL_JOB_FAILED" });
+      }
+      if (job.state === "completed") ran.add(String(job.domain));
+    }
+    if (ran.size < tasks.length) await new Promise((r) => setTimeout(r, 500));
+  }
+  assert.deepEqual([...ran].sort(), [...tasks].sort(), "a task staging schedules did not run");
+  const others = await database.query(
+    "SELECT count(*)::int AS n FROM valo_jobs.job WHERE name=$1 AND NOT (data->>'domain' = ANY($2::text[]))",
+    [OPERATIONS_QUEUE, tasks],
+  );
+  assert.equal(others.rows[0].n, 0);
+  // The history count, one of the eight, found every history's digest whole.
+  const counted = await database.query("SELECT mismatched FROM valo_history_checks");
+  assert.equal(counted.rows.length, 1);
+  assert.deepEqual(counted.rows[0].mismatched, []);
+  report.operationalTasks = [...ran].sort();
+  report.historiesWhole = true;
   // The worker checks its database again each round: once the row is no longer staging's, as on a copy of
   // another database, it is out of service, and back when the row is staging's again.
   const fingerprint = stagingConfiguration(stage).storageFingerprint;
