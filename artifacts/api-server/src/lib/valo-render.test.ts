@@ -217,6 +217,59 @@ test("no PDF line is cut in two at a page break", async () => {
   assert.deepEqual(cut, [], "lines cut at a page break");
 });
 
+// EDT-006: "long names, multi-page tables and the naira symbol render correctly". The golden samples
+// (docs/architecture/acceptance-pack.md) found an invoice's amounts broken over two lines of a narrow
+// column, as "₦1,234,568.8" above "9": a reader could take the first line for the amount. An amount or
+// a number alone in a table's cell now prints whole, on one line; any other text may still break
+// anywhere, so that no long word overflows the page.
+test("an amount or a number alone in a table's cell prints whole, on one line, in the PDF, however much the row's other cells hold", async () => {
+  const { closeRenderer, printsWhole } = await import("./valo-render");
+  const { execFile } = await import("node:child_process");
+  const { mkdtemp, rm, writeFile } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { promisify } = await import("node:util");
+  const whole = ["1,234.567", "₦1,234,567,890.12", "₦12,345,678,901.23", "2.25"];
+  for (const cell of whole) assert.ok(printsWhole(cell), cell);
+  for (const cell of ["Two words", "₦1,500.00 paid", "2026-11-18", "1".repeat(33), "", "₦"])
+    assert.equal(printsWhole(cell), false, cell);
+  const input = structuredClone(syntheticDocument);
+  const description = "A long synthetic description of the goods supplied, written out at length. ".repeat(4);
+  input.content.blocks = [
+    {
+      id: "section-1",
+      type: "table" as const,
+      text: "",
+      rows: [
+        ["Description", "Quantity", "Unit price", "Line total"],
+        [description, whole[0]!, whole[1]!, whole[2]!],
+        [description, whole[3]!, whole[1]!, whole[2]!],
+      ],
+    },
+  ];
+  assert.match(
+    blocksHtml(input.content.blocks as PrintedBlock[]),
+    /<td class="whole">₦1,234,567,890\.12<\/td>/,
+  );
+  assert.match(blocksHtml(input.content.blocks as PrintedBlock[]), /<td>A long synthetic description/);
+  const directory = await mkdtemp(join(tmpdir(), "valo-render-whole-"));
+  try {
+    const path = join(directory, "table.pdf");
+    await writeFile(path, await renderDocument(input, "pdf", 1));
+    const lines = (
+      await promisify(execFile)("pdftotext", ["-raw", path, "-"], { maxBuffer: 1 << 24 })
+    ).stdout.split("\n");
+    for (const cell of whole)
+      assert.ok(
+        lines.some((line) => line.includes(cell)),
+        `${cell} prints on one line`,
+      );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+    await closeRenderer();
+  }
+});
+
 // PAY-009: "a generated business invoice is never confused with proof of payment or an official
 // government tax invoice."
 test("every page of a generated invoice and of a purchase receipt says it is not proof of payment or a government tax invoice", async () => {
@@ -354,14 +407,16 @@ test("document text that tries to fetch a URL, read a local file or run script d
 // hash, and must come with a new RENDER_VERSION. Version 6 left them unchanged: their lists have no
 // blank line. Version 7 prints the first row of their tables and of their totals as a heading row
 // (docs/architecture/editor.md), so the eight with a table changed; the four without one did not.
+// Version 8 keeps an amount or a number alone in a table's cell whole, on one line (found by the
+// golden samples, docs/architecture/acceptance-pack.md), so the five with one changed.
 const PRINTED_V1_HTML: Record<string, string> = {
-  "TPL-01": "6af1dcbd5232b133cd92063c3616762f72b1618a08cb2b4dd19a7e02a84504ea",
-  "TPL-02": "aa8805cc9eaa5f9c2be7722a3d262bce1f05ef46acc036a0430a66f0d69c3e6d",
+  "TPL-01": "9f8665c7166a6d53e0c91dae8b84fa0a996dda56229f0bec03dc8a6bb32e3f51",
+  "TPL-02": "9caa3954827ce6162c734bbf2311516a877cb2d5db5439fffaf86e08bc0efd44",
   "TPL-03": "628932ddbf8679db605b1b5f4dfe5bcdf954337988805771008604f85afe23e6",
-  "TPL-04": "c38bf7b93cdef277a987cf9e573b5a6cae6b1e11d7ea85ecc7372dcbdf09996c",
-  "TPL-05": "5360e934c43eaf025f070e97ff868c96c11e502f1eb2e482c780731c470a5338",
+  "TPL-04": "ab822e3b7ef79e5a4927e5e0ff4c86ac7f7fa13dc5989b2af588cc723f2d17a8",
+  "TPL-05": "2936179c92773f735a4426e8af493151ead2cb6fa0c7ab3718086a907f3dd3e7",
   "TPL-08": "f3f1cd497431114e674ef93377c77eb8d468fb1e30bdc3f48ac8737b0d68eacd",
-  "TPL-12": "cc0386fada6301119ea45db6f3a2a7679c2143570f882cdd2e8e7db6caf52374",
+  "TPL-12": "5a4d7d67a2a0ea74d526c6fffdbb083f3bbbd5690209c71c256788230c5cd2c6",
   "TPL-13": "9518c629af262a25ca3a6b9103e7e41feff266f1781ba37db5f08429a4617b65",
   "TPL-14": "1480394edfc7e3ff5e6d2bb5b3df485c64e41ce0349a85cc75e3d40ae51797c3",
   "TPL-15": "5854a68cc8cf39f87779d6d78d6449030704db8a8892a1f98881346deb68a666",
@@ -376,7 +431,7 @@ test("the twelve question forms' printed HTML is pinned with the render version 
     );
     assert.equal(createHash("sha256").update(html).digest("hex"), PRINTED_V1_HTML[id], id);
   }
-  assert.equal(RENDER_VERSION, "manual-draft-7");
+  assert.equal(RENDER_VERSION, "manual-draft-8");
 });
 test("a form's headings print as headings and its table's header row repeats on each page, in HTML and Word, with every text escaped", async () => {
   const blocks: PrintedBlock[] = [

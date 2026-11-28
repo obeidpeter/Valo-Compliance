@@ -48,7 +48,7 @@ export {
  * editor's preview does (docs/architecture/editor.md). Version 7: a table made from questions, a totals
  * table and a customer's table marked so print their first row as a heading row, repeated at the top of
  * each page, and a Word file keeps two tables in a row apart. */
-export const RENDER_VERSION = "manual-draft-7";
+export const RENDER_VERSION = "manual-draft-8";
 export const exportMime = {
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   pdf: "application/pdf",
@@ -60,10 +60,16 @@ export function escapeHtml(text: string) {
   );
 }
 /** The blocks' HTML, as the page and the PDF print them. Every text is escaped. */
+/**
+ * A table's cell that holds only an amount in naira or another number, of a length a column can
+ * hold: it prints whole, on one line, so that no reader takes part of it for all of it (EDT-006).
+ * Every other cell may break anywhere, as before, so that no long word overflows the page.
+ */
+export const printsWhole = (cell: string) => cell.length <= 32 && /^₦?\d[\d,]*(\.\d+)?$/.test(cell);
 export function blocksHtml(blocks: readonly PrintedBlock[], mode: RenderMode = "business_draft") {
   const e = escapeHtml;
   const cells = (row: string[], tag: "td" | "th") =>
-    row.map((cell) => `<${tag}>${e(cell)}</${tag}>`).join("");
+    row.map((cell) => `<${tag}${printsWhole(cell) ? ' class="whole"' : ""}>${e(cell)}</${tag}>`).join("");
   return blocks
     .map((block) =>
       block.type === "heading"
@@ -87,6 +93,8 @@ export function blocksHtml(blocks: readonly PrintedBlock[], mode: RenderMode = "
     )
     .join("");
 }
+/** The style that keeps a cell whole (`printsWhole`), added only to a document that has one. */
+const WHOLE_CELL_STYLE = ".whole{white-space:nowrap}";
 /** The styles a form's headings and header rows need, added only to a document that has them. */
 const FORM_LAYOUT_STYLE =
   "h2{font-size:14pt;margin:16pt 0 6pt}h3{font-size:12pt;margin:12pt 0 4pt}th{border:1px solid #aaa;padding:7pt;text-align:left;vertical-align:top;background:#f3f0e8}";
@@ -98,7 +106,9 @@ export function controlledHtml(raw: unknown, revision: number, mode: RenderMode 
   const font = content.formatting.font === "serif" ? "Georgia, serif" : "Arial, sans-serif";
   const colour = content.formatting.accent === "forest" ? "#214d3b" : "#292724";
   const blocks = blocksHtml(printed, mode);
-  const layout = usesFormLayout(printed) ? FORM_LAYOUT_STYLE : "";
+  const layout =
+    (usesFormLayout(printed) ? FORM_LAYOUT_STYLE : "") +
+    (blocks.includes(' class="whole"') ? WHOLE_CELL_STYLE : "");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>${e(title)}</title><style>
   @page{size:A4;margin:25mm 18mm}body{font:11pt/1.25 ${font};color:#292724;overflow-wrap:anywhere}h1{color:${colour};font-size:23pt}p,li,td{white-space:pre-wrap}table{width:100%;border-collapse:collapse;margin:14pt 0}td{border:1px solid #aaa;padding:7pt;vertical-align:top}tr{break-inside:avoid}.notice{border:1px solid #b6ac94;padding:10pt;color:#675c3b;font-size:9pt}.field{margin:5pt 0}thead{display:table-header-group}${layout}</style></head><body>
   <div class="notice">${notice}</div><h1>${e(title)}</h1><p>${savedLine}</p>
