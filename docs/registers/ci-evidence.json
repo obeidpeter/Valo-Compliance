@@ -671,7 +671,7 @@
       "job": "foundation",
       "file": "lib/db/scripts/phase1-migrations.test.mjs",
       "test": "phase 2 migration chain preserves applied phase 1 SQL, staff access and history",
-      "proves": "The price carries migration keeps every row and every price's terms, records that each price held before it carries to no later edition and was carried from none, reseeds the prices' history digest so that it still matches, and refuses a carried price that does not carry on; the carry migration keeps every row, its trigger is defined to run only when an edition of a premium template is released, and the customer role cannot run its function. The commercial settings migrations keep every row; a setting's value never changes in place or is removed, closes once from now or later, and is logged in an append-only change log; neither table can be emptied; and a customer request reads the value in effect through a function, never the tables. The order access rule migrations keep every row, and every order held before them records no rule and carries; a setting's rule is yes or no; a new order records the rule in effect when it is made, refuses any other, and keeps it; and each reader of a carried purchase and each writer of an edition's notices reads the order's own rule. The order terms migration keeps every row; each reader of a purchase's terms calls one function and reads no price of its own; the function holds only for the edition and licence its order names, and in a customer's scope only for that workspace's orders. The bundle migrations keep every row; a bundle's version holds two to ten templates, each once and each a released premium template of the staff library; it never changes in place, its templates included, or is removed, closes once from now or later, and is logged in an append-only change log; neither table can be emptied or read by a customer request, and both digests match their rows. The bundle order migrations keep every order as one that names its price; an order names exactly one of a price and a bundle and holds one grant for each edition, none twice; and a bundle's order passes the one check of a purchase's terms only for an edition its line names of the bundle's templates, under the bundle's licence."
+      "proves": "The price carries migration keeps every row and every price's terms, records that each price held before it carries to no later edition and was carried from none, reseeds the prices' history digest so that it still matches, and refuses a carried price that does not carry on; the carry migration keeps every row, its trigger is defined to run only when an edition of a premium template is released, and the customer role cannot run its function. The commercial settings migrations keep every row; a setting's value never changes in place or is removed, closes once from now or later, and is logged in an append-only change log; neither table can be emptied; and a customer request reads the value in effect through a function, never the tables. The order access rule migrations keep every row, and every order held before them records no rule and carries; a setting's rule is yes or no; a new order records the rule in effect when it is made, refuses any other, and keeps it; and each reader of a carried purchase and each writer of an edition's notices reads the order's own rule. The order terms migration keeps every row; each reader of a purchase's terms calls one function and reads no price of its own; the function holds only for the edition and licence its order names, and in a customer's scope only for that workspace's orders. The bundle migrations keep every row; a bundle's version holds two to ten templates, each once and each a released premium template of the staff library; it never changes in place, its templates included, or is removed, closes once from now or later, and is logged in an append-only change log; neither table can be emptied or read by a customer request, and both digests match their rows. The bundle order migrations keep every order as one that names its price; an order names exactly one of a price and a bundle and holds one grant for each edition, none twice; and a bundle's order passes the one check of a purchase's terms only for an edition its line names of the bundle's templates, under the bundle's licence. The drafting allowance migration then takes the owner's daily spending on customers' drafting only as a whole number of US cents from nought to 2,000."
     },
     {
       "requirement": "ADM-006",
@@ -1822,6 +1822,13 @@
       "proves": "On an isolated PostgreSQL ledger with a controlled transport, a customer AI work item is refused and nothing is sent while an earlier charge is unresolved, and again once the shared spending allocation is used up."
     },
     {
+      "requirement": "AI-007",
+      "job": "foundation",
+      "file": "lib/db/scripts/phase1-migrations.test.mjs",
+      "test": "phase 2 migration chain preserves applied phase 1 SQL, staff access and history",
+      "proves": "The drafting allowance migrations keep every row. Until the owner records a daily amount, or while it is nought, no customer's attempt is reserved; a customer's draft then reserves one only while the day's spending with its reservation stays within the amount, at most two in flight for two minutes each and a second attempt only after a settled first; a settled charge replaces its reservation, an unknown outcome keeps it without a slot, a receipt above its reservation, from an unpriced model or with too long an output halts the allowance until the owner records it again, and the next UTC day starts clean. Only a draft of the caller's own workspace reserves, settles or abandons an attempt, and the customer's role may call four functions and has no privilege on the ledger."
+    },
+    {
       "requirement": "AI-008",
       "job": "foundation",
       "file": "artifacts/api-server/src/modules/ai-lanes/inference-customer-evaluation.test.ts",
@@ -1960,6 +1967,13 @@
       "file": "artifacts/api-server/src/routes/valo-manual-library.integration.test.ts",
       "test": "manual publishing through staff HTTP routes and public readers",
       "proves": "With all AI and the drafting assistant paused through the system area's control, as staff pause them in a model outage, and AI refused, a workspace that bought a premium template still downloads its file with the same bytes and its owned editions still list it."
+    },
+    {
+      "requirement": "AI-009",
+      "job": "foundation",
+      "file": "lib/db/scripts/phase1-migrations.test.mjs",
+      "test": "phase 2 migration chain preserves applied phase 1 SQL, staff access and history",
+      "proves": "The drafting allowance's functions refuse to reserve a customer's attempt while all AI's pause, the drafting assistant's own or the workspace's is on, and another workspace's pause does not refuse it."
     },
     {
       "requirement": "CMP-002",
