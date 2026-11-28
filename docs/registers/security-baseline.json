@@ -2982,12 +2982,13 @@
       "bears_on": [
         "SEC-006"
       ],
-      "control": "Each process holds only the secrets it needs: only the publisher's code names the publisher's connection, only the drafting paths name drafting's, and only the review's record names review's. On a self-hosted machine the supervisor gives drafting's connection to the worker alone, and the publisher's and review's to neither the API nor the worker.",
+      "control": "Each process holds only the secrets it needs: only the publisher's code names the publisher's connection, only the drafting paths name drafting's, and only the review's record names review's. On a self-hosted machine the supervisor gives drafting's connection to the worker alone, the publisher's and review's to neither the API nor the worker, and the web app none of the host's secrets: it starts with only the settings its server reads.",
       "code": [
         "artifacts/api-server/src/modules/publication",
         "artifacts/api-server/src/modules/publication/drafting-login.ts",
         "artifacts/api-server/src/modules/editorial/operational-review.ts",
-        "scripts/ops/runtime_host.py#process_environment"
+        "scripts/ops/runtime_host.py#process_environment",
+        "scripts/ops/runtime_host.py#web_environment"
       ],
       "tests": [
         {
@@ -3013,6 +3014,10 @@
         {
           "file": "scripts/src/valo/architecture-check.test.ts",
           "test": "only the review's record names review's database connection"
+        },
+        {
+          "file": "scripts/ops/supervised_web.test.mjs",
+          "test": "the host supervisor starts the built web app on this machine's loopback address with its own configuration, and stops it within the web app's grace"
         }
       ],
       "gap": "Who may read the secret store itself is the host's to set. On Replit every workflow gets every secret, so there the API's process holds drafting's and review's connections, though no API code uses them."

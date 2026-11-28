@@ -4923,6 +4923,20 @@
       "proves": "Dependabot proposes the pinned base image's newer digest weekly, after the same seven-day cooldown as the npm and GitHub Actions updates."
     },
     {
+      "requirement": "OPS-002",
+      "job": "foundation",
+      "file": "scripts/ops/supervised_web.test.mjs",
+      "test": "the host supervisor starts the built web app on this machine's loopback address with its own configuration, and stops it within the web app's grace",
+      "proves": "The host supervisor's own command, environment and stop run the built web app as a process of its own on this machine's loopback address, where it serves the home page with its security headers and asks the API at the loopback address the supervisor gives it, and stop it within the web app's 15-second grace with the supervisor's process journal left empty and every file of the build unchanged."
+    },
+    {
+      "requirement": "SEC-006",
+      "job": "foundation",
+      "file": "scripts/ops/supervised_web.test.mjs",
+      "test": "the host supervisor starts the built web app on this machine's loopback address with its own configuration, and stops it within the web app's grace",
+      "proves": "The web app the host supervisor starts holds none of the host's database connections, identity secret or session secret: its running process's environment is the path, home, mode, trusted origin, telemetry switch and the API's loopback address, apart from the locale the exec guard's Python adds when none is set."
+    },
+    {
       "requirement": "RUL-001",
       "job": "web-performance",
       "file": "artifacts/api-server/src/scripts/public-screens-accessibility.test.ts",
