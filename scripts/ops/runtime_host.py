@@ -1,8 +1,9 @@
 """Outer web app, API and worker process supervision for one POSIX host.
 
 Production verifies the built release and database-bound private rehearsal gate
-before spawning services. Customer traffic stays closed: the web app listens on
-this host's loopback address only, and nothing here opens a public port.
+before spawning services, and staging the built release and its own gate. Customer
+traffic stays closed: the web app listens on this host's loopback address only, and
+nothing here opens a public port.
 """
 from collections import deque
 import json
@@ -29,23 +30,37 @@ MAX_RESTARTS = 3
 # The order the supervisor starts its processes in, and stops them in: the web app first, so that it
 # stops asking the API for pages before the API closes, and the API before the worker supervisor.
 SERVICES = ('web', 'api', 'worker')
+# The host's modes, each the profile it runs (docs/architecture/launch-profiles.md): NODE_ENV and
+# VALO_ENVIRONMENT must say the same, so a staging host cannot start production's processes or the reverse.
+MODE_NODE_ENV = {'development': 'development', 'staging': 'production', 'production': 'production'}
+MODE_PROFILE_NAMES = {'development': ('', 'development'), 'staging': ('staging',), 'production': ('', 'production')}
+# The activation each deployed mode runs before it starts anything, and the refusal it reports.
+GATES = {'production': ('--activate-rehearsal', 'PRODUCTION_ACTIVATION_NOT_APPROVED'),
+         'staging': ('--activate-staging', 'STAGING_ACTIVATION_REFUSED')}
+
+
+def require_mode(mode, env):
+    """The host's mode must be the profile its environment names, and development no deployment."""
+    require(mode in MODE_NODE_ENV, 'HOST_RELEASE_REQUIRED')
+    require(sys.platform == 'linux' and env.get('NODE_ENV') == MODE_NODE_ENV[mode] and
+            env.get('VALO_ENVIRONMENT', '') in MODE_PROFILE_NAMES[mode], 'EXPLICIT_LINUX_HOST_MODE_REQUIRED')
+    deployed = any(v for k, v in env.items() if k.startswith('REPLIT_DEPLOYMENT'))
+    require(mode != 'development' or not deployed, 'DEPLOYED_DEVELOPMENT_FORBIDDEN')
 
 
 def runtime_configuration(path, env):
     private_regular(path)
     config = json.loads(path.read_text())
     require(set(config) == {'version', 'sourceRoot', 'stateDirectory', 'releaseSha', 'mode'}, 'HOST_CONFIG_INVALID')
-    require(config['version'] == 1 and config['mode'] in ('development', 'production') and
+    require(config['version'] == 1 and config['mode'] in MODE_NODE_ENV and
             re.fullmatch(r'[a-f0-9]{40}', config['releaseSha']), 'HOST_RELEASE_REQUIRED')
-    require(sys.platform == 'linux' and env.get('NODE_ENV') == config['mode'], 'EXPLICIT_LINUX_HOST_MODE_REQUIRED')
-    deployed = any(v for k, v in env.items() if k.startswith('REPLIT_DEPLOYMENT'))
-    require(config['mode'] != 'development' or not deployed, 'DEPLOYED_DEVELOPMENT_FORBIDDEN')
+    require_mode(config['mode'], env)
     for name in ('sourceRoot', 'stateDirectory'):
         path = Path(config[name])
         require(path.is_absolute() and path == path.resolve() and path.is_dir(), 'CANONICAL_HOST_DIRECTORY_REQUIRED')
     state = Path(config['stateDirectory']).stat()
     require(state.st_uid == os.getuid() and not state.st_mode & 0o077, 'PRIVATE_HOST_STATE_REQUIRED')
-    if config['mode'] == 'production':
+    if config['mode'] in GATES:
         from release_manifest import verify
         verify(Path(config['sourceRoot']), config['releaseSha'])
         require(env.get('VALO_RELEASE_SHA') == config['releaseSha'], 'PINNED_HOST_RELEASE_REQUIRED')
@@ -114,12 +129,15 @@ def runtime_commands(root, env):
 
 
 def production_gate(config, env):
-    if config['mode'] != 'production': return
+    """A deployed mode's own activation, which checks its configuration and binds its database, before any
+    process starts. Development has none."""
+    if config['mode'] not in GATES: return
+    option, refusal = GATES[config['mode']]
     gate = Path(config['sourceRoot']) / 'artifacts/api-server/dist/production-preflight.mjs'
     require(gate.is_file() and not gate.is_symlink(), 'BUILT_PRODUCTION_GATE_REQUIRED')
-    result = subprocess.run(['node', str(gate), '--activate-rehearsal'], cwd=config['sourceRoot'], env=env, capture_output=True, timeout=30)
+    result = subprocess.run(['node', str(gate), option], cwd=config['sourceRoot'], env=env, capture_output=True, timeout=30)
     # Do not use --configuration-only, set NODE_ENV=development or invent an override.
-    require(result.returncode == 0, 'PRODUCTION_ACTIVATION_NOT_APPROVED')
+    require(result.returncode == 0, refusal)
 
 
 def group_alive(pid):

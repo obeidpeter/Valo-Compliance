@@ -53,7 +53,13 @@ test(
         locked: false,
         twoFactorEnabled: true,
         primaryEmailAddressId: "primary",
-        emailAddresses: [{ id: "primary", verification: { status: verified ? "verified" : "unverified" } }],
+        emailAddresses: [
+          {
+            id: "primary",
+            emailAddress: "synthetic-staff@example.invalid",
+            verification: { status: verified ? "verified" : "unverified" },
+          },
+        ],
       }),
     });
     const app = express();

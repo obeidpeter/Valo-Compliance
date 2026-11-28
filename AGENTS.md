@@ -363,6 +363,7 @@ A citation never accepts a requirement.
   (`assertDevelopmentRuntime`). Production mode serves only `/api/healthz`
   until a reviewed launch change exists. Staging (`VALO_ENVIRONMENT=staging`,
   `docs/architecture/launch-profiles.md`) is a production build that serves past the health
-  check, on a database and private files of its own and with no live key; what it may do beyond
-  that is each capability's to say. Check a deployment with `isDevelopmentRuntime` or
+  check, on a database and private files of its own and with no live key, and lets in only test
+  accounts (an address at a domain reserved for testing); what it may do beyond that is each
+  capability's to say. Check a deployment with `isDevelopmentRuntime` or
   `deploymentMarked`, never by reading one `REPLIT_DEPLOYMENT` variable.

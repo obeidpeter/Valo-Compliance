@@ -15,6 +15,8 @@ const nextConfig = {
       process.env.VITE_CLERK_PUBLISHABLE_KEY || process.env.CLERK_PUBLISHABLE_KEY || "",
     NEXT_PUBLIC_CLERK_PROXY_URL: process.env.VITE_CLERK_PROXY_URL || process.env.CLERK_PROXY_URL || "",
     NEXT_PUBLIC_BASE_PATH: (process.env.BASE_PATH || "/").replace(/\/$/, ""),
+    // The profile this build is for, which its banner names (docs/architecture/launch-profiles.md).
+    NEXT_PUBLIC_VALO_ENVIRONMENT: process.env.VALO_ENVIRONMENT || "",
   },
   transpilePackages: ["@workspace/api-client-react", "@workspace/api-zod"],
   async headers() {

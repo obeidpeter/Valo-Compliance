@@ -7,6 +7,7 @@ import {
   type ProviderSession,
   type ProviderUser,
 } from "./session-verification";
+import { admitsIdentity, reservedDomain, syntheticAddress } from "./synthetic-identities";
 
 const id = "11111111-1111-4111-8111-111111111111";
 
@@ -221,4 +222,52 @@ test("parallel everyday requests share one provider check and the cache is bound
   state.calls = 0;
   await sessions.verify(identity, "cached");
   assert.equal(state.calls, 1, "the oldest session was evicted and checks live again");
+});
+
+test("in staging only a test account signs in: one whose verified main address is at a domain reserved for testing", async () => {
+  for (const address of [
+    "owner@example.com",
+    "staff@team.example.org",
+    "jane+clerk_test@example.net",
+    "buyer@shop.test",
+    "synthetic@example.invalid",
+    "local@localhost",
+    "UPPER@EXAMPLE.COM",
+  ])
+    assert.equal(syntheticAddress(address), true, address);
+  // A domain that only looks reserved is not.
+  for (const domain of [
+    "example.com.ng",
+    "test.com",
+    "notexample.com",
+    "example.co",
+    "invalid.ng",
+    "localhost.com",
+  ])
+    assert.equal(reservedDomain(domain), false, domain);
+  for (const address of ["owner@gmail.com", "owner@example.com.", "@example.com", "example.com", "owner@"])
+    assert.equal(syntheticAddress(address), false, address);
+  // Outside staging everyone the provider verified signs in, as before.
+  for (const env of [{}, { VALO_ENVIRONMENT: "development" }, { VALO_ENVIRONMENT: "production" }])
+    assert.equal(admitsIdentity("owner@gmail.com", env), true, JSON.stringify(env));
+  assert.equal(admitsIdentity("owner@gmail.com", { VALO_ENVIRONMENT: "staging" }), false);
+
+  const state = provider(),
+    clock = { now: 0 },
+    sessions = makeSessionVerifier({
+      session: async () => ({ ...state.session }),
+      user: async () => structuredClone(state.user),
+      now: () => clock.now,
+      admits: (address) => admitsIdentity(address, { VALO_ENVIRONMENT: "staging" }),
+    });
+  state.user.emailAddresses[0]!.emailAddress = "owner@gmail.com";
+  for (const mode of ["live", "cached"] as const)
+    assert.deepEqual(await sessions.verify(identity, mode), {
+      ok: false,
+      status: 403,
+      error: "This copy of Valo is for testing. Only test accounts can sign in to it.",
+    });
+  // No refusal is kept: the same session with a test address passes at once.
+  state.user.emailAddresses[0]!.emailAddress = "owner@example.com";
+  assert.equal((await sessions.verify(identity, "cached")).ok, true);
 });

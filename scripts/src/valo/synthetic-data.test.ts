@@ -38,6 +38,10 @@ function seedingFiles() {
 const NOT_ADDRESSES: Record<string, string> = {
   "artifacts/api-server/src/platform/valo-external-monitor.test.ts hc-ping.com":
     "a monitor URL carrying credentials, which the external monitor check must refuse",
+  "artifacts/api-server/src/platform/session-verification.test.ts gmail.com":
+    "an address at a domain not reserved for testing, which staging's sign-in must refuse; it is only compared",
+  "artifacts/api-server/src/lib/valo-managed-session.test.ts gmail.com":
+    "an address at a domain not reserved for testing, which staging's staff sign-in must refuse; it is only compared",
 };
 
 test("development data is synthetic: every address in tests, fixtures, operator scripts and migrations uses a reserved domain", () => {

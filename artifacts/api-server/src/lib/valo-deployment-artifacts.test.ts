@@ -32,6 +32,36 @@ test("built preflight distinguishes configuration from launch and never echoes s
   assert.equal(configuration.status, 0, configuration.stderr);
   assert.equal(invoke("production-preflight", { NODE_ENV: "production" }).status, 1);
 });
+test("each built activation is for its own profile, and refuses the other before it connects", () => {
+  const staging = {
+    NODE_ENV: "production",
+    VALO_ENVIRONMENT: "staging",
+    VALO_STAGING_PRIVATE_OBJECT_DIR: "/synthetic-bucket/staging",
+    VALO_WORKER_TOPOLOGY: "replit-reserved-vm-same-app",
+    VALO_WORKER_REPLICAS: "1",
+    VALO_RELEASE_SHA: "a".repeat(40),
+    VALO_WORKER_HEALTH_PORT: "8082",
+    PORT: "8080",
+    DATABASE_URL: "postgresql://synthetic@127.0.0.1:1/must_not_connect",
+  };
+  // The host supervisor's production mode runs the rehearsal's activation: a staging process refuses it.
+  const rehearsal = invoke("production-preflight", staging, ["--activate-rehearsal"]);
+  assert.equal(rehearsal.status, 1);
+  assert.match(rehearsal.stderr, /PREFLIGHT_PROFILE_MISMATCH/);
+  // And its staging mode runs staging's: a production process refuses that.
+  const production = invoke("production-preflight", { ...candidate, DATABASE_URL: staging.DATABASE_URL }, [
+    "--activate-staging",
+  ]);
+  assert.equal(production.status, 1);
+  assert.match(production.stderr, /PREFLIGHT_PROFILE_MISMATCH/);
+  // Staging's own activation reads staging's configuration, finds its files apart, and refuses here only
+  // for what this configuration lacks; nothing it prints names the files' root.
+  const own = invoke("production-preflight", staging, ["--activate-staging"]);
+  assert.equal(own.status, 1);
+  assert.match(own.stderr, /STAGING_PREFLIGHT_FAILED/);
+  assert.equal(JSON.parse(own.stdout).configurationValid, true);
+  assert.ok(!own.stdout.includes("synthetic-bucket"));
+});
 test("shipped worker still refuses production before starting work and probe requires explicit opt-in", () => {
   const worker = invoke("export-worker", {
     ...candidate,

@@ -147,15 +147,19 @@ filesystem and control-group cleanup. See the upstream [systemd termination sema
 and [timer semantics](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html).
 
 Its private JSON config uses exactly `version`, `sourceRoot`, `stateDirectory`,
-`releaseSha`, and `mode` (`development` or `production`). Supply the appropriate
-environment privately; the configured mode must equal NODE_ENV. Start with:
+`releaseSha`, and `mode` (`development`, `staging` or `production`). Supply the appropriate
+environment privately; the configured mode must be the profile it names
+([launch profiles](../architecture/launch-profiles.md)): development with `NODE_ENV=development`,
+staging with `NODE_ENV=production` and `VALO_ENVIRONMENT=staging`, and production with
+`NODE_ENV=production` and no other profile named. Start with:
 
 ```sh
 python3 scripts/ops/runtime_host.py /private/runtime.json
 ```
 
 For production the manager executes the **full** built production preflight before
-starting any service, and the release manifest pins the web app's build with the server files. That gate currently declines activation. It never uses
+starting any service (`--activate-rehearsal`), and the release manifest pins the web app's build with the server files. That gate currently declines activation.
+For staging it executes staging's own activation (`--activate-staging`), which checks staging's configuration and binds its database, after the same check of the release; each activation refuses a process of the other profile. It never uses
 `--configuration-only`, changes the environment to development, or bypasses existing
 export/queue/privacy guards. The reference service is a supervision contract, not an
 installed or approved production deployment. The ingress in front of the web app and the API,

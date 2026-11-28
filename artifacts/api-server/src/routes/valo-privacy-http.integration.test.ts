@@ -87,7 +87,13 @@ test(
             banned: false,
             locked: false,
             primaryEmailAddressId: "primary",
-            emailAddresses: [{ id: "primary", verification: { status: "verified" } }],
+            emailAddresses: [
+              {
+                id: "primary",
+                emailAddress: "synthetic-staff@example.invalid",
+                verification: { status: "verified" },
+              },
+            ],
           }),
         }),
       ),
@@ -134,6 +140,7 @@ test(
             emailAddresses: [
               {
                 id: "controlled-primary",
+                emailAddress: "synthetic-staff@example.invalid",
                 verification: { status: emailVerified ? "verified" : "unverified" },
               },
             ],
@@ -529,7 +536,13 @@ test(
             locked: false,
             twoFactorEnabled: true,
             primaryEmailAddressId: "controlled-primary",
-            emailAddresses: [{ id: "controlled-primary", verification: { status: "verified" } }],
+            emailAddresses: [
+              {
+                id: "controlled-primary",
+                emailAddress: "synthetic-staff@example.invalid",
+                verification: { status: "verified" },
+              },
+            ],
           }),
         }),
       ),

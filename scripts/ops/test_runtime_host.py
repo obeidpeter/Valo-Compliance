@@ -49,6 +49,61 @@ class RuntimeConfigTest(unittest.TestCase):
             'CLERK_PUBLISHABLE_KEY': 'synthetic-publishable', 'NEXT_TELEMETRY_DISABLED': '1',
             'VALO_API_INTERNAL_ORIGIN': 'http://127.0.0.1:8080'})
 
+    def test_each_host_mode_runs_its_own_profile_and_no_other(self):
+        for mode, env in (('development', {'NODE_ENV': 'development'}),
+                          ('development', {'NODE_ENV': 'development', 'VALO_ENVIRONMENT': 'development'}),
+                          ('staging', {'NODE_ENV': 'production', 'VALO_ENVIRONMENT': 'staging', 'REPLIT_DEPLOYMENT': '1'}),
+                          ('production', {'NODE_ENV': 'production'}),
+                          ('production', {'NODE_ENV': 'production', 'VALO_ENVIRONMENT': 'production'})):
+            host.require_mode(mode, env)
+        # A staging host's environment must name staging, and a production or development host's must not.
+        for mode, env in (('staging', {'NODE_ENV': 'production'}),
+                          ('staging', {'NODE_ENV': 'development', 'VALO_ENVIRONMENT': 'staging'}),
+                          ('staging', {'NODE_ENV': 'staging'}),
+                          ('production', {'NODE_ENV': 'production', 'VALO_ENVIRONMENT': 'staging'}),
+                          ('production', {'NODE_ENV': 'production', 'VALO_ENVIRONMENT': 'Staging'}),
+                          ('production', {'NODE_ENV': 'staging'}),
+                          ('development', {'NODE_ENV': 'development', 'VALO_ENVIRONMENT': 'staging'})):
+            with self.assertRaisesRegex(Exception, 'EXPLICIT_LINUX_HOST_MODE_REQUIRED', msg=f'{mode} {env}'):
+                host.require_mode(mode, env)
+        with self.assertRaisesRegex(Exception, 'DEPLOYED_DEVELOPMENT_FORBIDDEN'):
+            host.require_mode('development', {'NODE_ENV': 'development', 'REPLIT_DEPLOYMENT_ID': 'synthetic'})
+        with self.assertRaisesRegex(Exception, 'HOST_RELEASE_REQUIRED'):
+            host.require_mode('preview', {'NODE_ENV': 'production'})
+
+    def test_a_staging_host_checks_its_release_as_production_does(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d).resolve(); source = root/'source'; state = root/'state'
+            source.mkdir(); state.mkdir(); state.chmod(0o700)
+            config, sha = root/'runtime.json', 'b' * 40
+            config.write_text(json.dumps({'version': 1, 'sourceRoot': str(source), 'stateDirectory': str(state),
+                                          'releaseSha': sha, 'mode': 'staging'}))
+            config.chmod(0o600)
+            env = {'NODE_ENV': 'production', 'VALO_ENVIRONMENT': 'staging', 'VALO_RELEASE_SHA': sha}
+            with patch('release_manifest.verify') as verify:
+                self.assertEqual(host.runtime_configuration(config, env)['mode'], 'staging')
+                verify.assert_called_once_with(source, sha)
+                with self.assertRaisesRegex(Exception, 'PINNED_HOST_RELEASE_REQUIRED'):
+                    host.runtime_configuration(config, {**env, 'VALO_RELEASE_SHA': 'c' * 40})
+                with self.assertRaisesRegex(Exception, 'EXPLICIT_LINUX_HOST_MODE_REQUIRED'):
+                    host.runtime_configuration(config, {**env, 'VALO_ENVIRONMENT': ''})
+
+    def test_each_deployed_mode_runs_its_own_activation_and_development_none(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d); gate = root/'artifacts/api-server/dist/production-preflight.mjs'
+            gate.parent.mkdir(parents=True); gate.write_text('')
+            for mode, option, refusal in (('production', '--activate-rehearsal', 'PRODUCTION_ACTIVATION_NOT_APPROVED'),
+                                          ('staging', '--activate-staging', 'STAGING_ACTIVATION_REFUSED')):
+                with patch.object(host.subprocess, 'run', return_value=subprocess.CompletedProcess([], 1)) as call:
+                    with self.assertRaisesRegex(Exception, refusal):
+                        host.production_gate({'mode': mode, 'sourceRoot': str(root)}, {'NODE_ENV': 'production'})
+                    self.assertEqual(call.call_args.args[0][1:], [str(gate), option])
+                with patch.object(host.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)):
+                    host.production_gate({'mode': mode, 'sourceRoot': str(root)}, {'NODE_ENV': 'production'})
+            with patch.object(host.subprocess, 'run') as call:
+                host.production_gate({'mode': 'development', 'sourceRoot': str(root)}, {'NODE_ENV': 'development'})
+                call.assert_not_called()
+
     def test_the_ports_are_whole_numbers_and_differ(self):
         for api, web in (('8080', '8080'), ('8080', None), (None, '3000'), ('8080', '0'), ('8080', '65536'),
                          ('8080', '03000'), ('8080', '3000 '), ('8080', '3_000'), ('8080', ''), ('80.8', '3000')):

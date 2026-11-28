@@ -143,8 +143,8 @@ a staging process pointed at production's sign-in instance, or the reverse, does
 | Slice | What | State |
 | --- | --- | --- |
 | 1 | The profile: `VALO_ENVIRONMENT`, one helper for the profile and the deployment markers that every guard's check goes through, the identity row's `staging`, staging's start-up checks (its own database and private files, test keys only, AI and the sandbox switches off) and the gate, open in staging and closed in production | Built (below) |
-| 1b | Staging's sign-in for synthetic identities only, the host supervisor's staging mode, and the web app's staging notice | Next |
-| 2 | The guards: the capability table in one module, each product guard asking for its capability, a repository rule against a bare development check in product code, and staging given the customer features, privacy, payments in test mode, messages to the stand-in and the operational jobs | |
+| 1b | Staging's sign-in for synthetic identities only, the host supervisor's staging mode, and the web app's staging notice | Built (below) |
+| 2 | The guards: the capability table in one module, each product guard asking for its capability, a repository rule against a bare development check in product code, and staging given the customer features, privacy, payments in test mode, messages to the stand-in and the operational jobs | Next |
 | 3 | The scheduled jobs in staging, each run once in a test of the staging profile | |
 | 4 | One migration owner: the service login's migration, start-up's refusal of an owning login, the migration command's check, and the production rehearsal and a staging check run on the service login | |
 | 5 | Each environment's own identity keys: the record and start-up's refusal | |
@@ -184,6 +184,30 @@ release's command, refuses to start staging on it until the operator's bootstrap
 command refuses the rehearsal's option in staging, and a second run), then starts the built API and worker
 as staging, finds them serving past the health check, and finds the worker out of service while the
 database's identity row is not staging's.
+
+## Slice 1b, as built
+
+- **Test accounts only.** In staging, a customer's or a member of staff's sign-in is refused (403) unless
+  the account's verified main address is at a domain reserved for testing (RFC 2606 and RFC 6761: the
+  `example` domains, `.test`, `.example`, `.invalid` and `localhost`), the same domains the tests and
+  fixtures must use (`platform/synthetic-identities.ts`, through the customers' session check and the
+  staff's). The identity provider's test instance gives such accounts a fixed code, so staging needs no
+  real mailbox. Every other profile lets in whoever the provider verified, as before. A refusal is never
+  kept, so the same session passes once its address is a test one.
+- **The host supervisor's staging mode** (`scripts/ops/runtime_host.py`). The host's `mode` may be
+  `staging`, and each mode must be the profile its environment names: development with
+  `NODE_ENV=development`, staging with `NODE_ENV=production` and `VALO_ENVIRONMENT=staging`, production
+  with `NODE_ENV=production` and no other profile named. Staging verifies the built release as production
+  does, then runs its own activation, `production-preflight --activate-staging`, which checks staging's
+  configuration and binds its database before anything starts. Each activation now refuses a process of
+  the other profile (`PREFLIGHT_PROFILE_MISMATCH`), so a production host cannot start staging's processes
+  through the rehearsal's gate, or the reverse.
+- **The web app's notice.** A web build names its profile as it names its sign-in key, from
+  `VALO_ENVIRONMENT` when it is built: staging's banner says "Staging" and asks for a test account and
+  made-up details, and leaves out the developer notes; every other build keeps the development banner.
+
+Tests: the session check's and the staff check's tests in staging, with test and real addresses; the
+built preflight's refusal of the other profile; the supervisor's modes and gates; and the banner's.
 
 ## The owner's points
 
