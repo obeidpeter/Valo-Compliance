@@ -1,5 +1,5 @@
 import { initializeApplicationRuntime } from "./platform/valo-runtime-activation";
-import { runtimeProfile } from "./platform/valo-development-runtime";
+import { allows } from "./platform/profile-capabilities";
 import app from "./app";
 import { logger } from "./platform/logger";
 import { setting } from "./platform/settings";
@@ -33,9 +33,9 @@ const server = app.listen(port, (err) => {
   logger.info({ port }, "Server listening");
 });
 
-// The request counts reach the database once a minute (docs/architecture/alerts.md, part 3). In
-// production, which serves only the health check, there is nothing to count.
-const stopCounting = runtimeProfile() === "production" ? async () => {} : startRequestCountWriter(logger);
+// The request counts reach the database once a minute (docs/architecture/alerts.md, part 3), wherever
+// customers' requests are served. Production, which serves only the health check, has nothing to count.
+const stopCounting = allows("request-counts") ? startRequestCountWriter(logger) : async () => {};
 
 for (const signal of ["SIGTERM", "SIGINT"] as const)
   process.once(signal, () => {

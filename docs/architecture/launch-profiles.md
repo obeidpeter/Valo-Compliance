@@ -83,8 +83,8 @@ keeps everything it has today.
 | Capability | What it covers | Development | Staging | Production |
 | --- | --- | --- | --- | --- |
 | Development tooling | the 57 operator scripts, the schema push, the development backup cycle, the development migration appliers, the crash harness, `/api/development/*` | yes | no | no |
-| Customer features | reading the catalogue, saved templates, documents, files and exports, the workspace's data download, tasks and reminders, support, the requirements check | yes | yes | after the launch change |
-| Privacy | starting, resuming and reconciling an erasure | yes | yes | from the launch change, before any customer signs up |
+| Customer features | reading the catalogue, saved templates, documents, files and exports, the workspace's data download, tasks and reminders, support, the requirements check | yes | yes, from slice 2c | after the launch change |
+| Privacy | starting, resuming and reconciling an erasure | yes | the owner's decision (below) | from the launch change, before any customer signs up |
 | Payments | checkout, payment events, refunds, disputes and reconciliation | test mode | test mode | live, only after the owner approves live payments |
 | Messages | the outbox and its dispatcher | mailer or stand-in | stand-in | only after the owner approves a provider |
 | Customer AI | the drafting assistant | the standing allowance | only under an allowance the owner records for staging | only after the owner approves a budget |
@@ -145,7 +145,8 @@ a staging process pointed at production's sign-in instance, or the reverse, does
 | 1 | The profile: `VALO_ENVIRONMENT`, one helper for the profile and the deployment markers that every guard's check goes through, the identity row's `staging`, staging's start-up checks (its own database and private files, test keys only, AI and the sandbox switches off) and the gate, open in staging and closed in production | Built (below) |
 | 1b | Staging's sign-in for synthetic identities only, the host supervisor's staging mode, and the web app's staging notice | Built (below) |
 | 2a | The guards: the capability table in one module, each product guard in the API asking for its capability, and a repository rule against any other check of the profile in the API's code; no profile is given anything new | Built (below) |
-| 2b | Staging given the customer features, privacy, payments in test mode and messages to the stand-in, and the guards that still read `NODE_ENV` given their capabilities | Next |
+| 2b | Staging given payments in test mode, messages to the stand-in and the request counts, and the guards that still read `NODE_ENV` given their capabilities; privacy waits for the owner | Built (below) |
+| 2c | The API image carries the repository files its readers check against (the publication policies), and staging is given the customer features | Next |
 | 3 | The scheduled jobs in staging (the operational jobs' capability), each run once in a test of the staging profile | |
 | 4 | One migration owner: the service login's migration, start-up's refusal of an owning login, the migration command's check, and the production rehearsal and a staging check run on the service login | |
 | 5 | Each environment's own identity keys: the record and start-up's refusal | |
@@ -239,6 +240,34 @@ Tests: the table's (development keeps every capability and production none; unti
 one, each is allowed exactly where development's own check allows it; settings that name no profile
 are refused every capability) and the rule's.
 
+## Slice 2b, as built
+
+- **Staging's first capabilities.** The table gives staging three: payments in test mode; the stand-in
+  sender, a new capability, which records a message as sent and sends nothing; and the request counts
+  that the alerts read, a capability of their own, which staging kept counting as before. A capability
+  that staging has is refused in production with `PROFILE_CAPABILITY_REQUIRED`; one that only development
+  has, as before.
+- **Payments in test mode.** Staging sets each of its three sandbox switches to `true` or `false`, and
+  one that is on needs Paystack's test key; a live key refuses to start, as in slice 1. With checkout's
+  switch on, staging asks Paystack for a checkout as development does. Customer AI stays off.
+- **The guards that read `NODE_ENV`** now ask for their capability: the development pages (development
+  tooling, so staging and production answer 404), the reconciliation of erased files (privacy), the
+  stand-in sender, the development site's address over http (development tooling) and the request
+  counts. Each answers as before in development, staging and production; settings that name no profile,
+  such as a test's, now get none of them. The operational jobs' schedule waits for slice 3.
+- **The customer features wait for slice 2c.** Given to staging, they made the drill's catalogue answer
+  503: the catalogue and the library check each released version against the publication policies' files
+  (`docs/specification/master-execution-prompt.txt` and `docs/valo/policies/`), which 14 of the API's files
+  read from the repository at run time, and the API image carries no `docs/` folder. A deployed API needs
+  them before it serves any content, staging now and production at launch.
+- **Privacy stays development's.** Staging's accounts are the identity provider's, whose identifiers do
+  not start `synthetic-` or `privacy-fixture-`, and an erasure refuses any other (AGENTS.md section 8), so
+  an erasure in staging needs the owner's decision (point 6).
+
+Tests: the table's (staging has exactly these three, and each refusal names its kind); staging's start-up
+with its switches and keys; a checkout in staging, refused with a live key, the switch off or in
+production; the stand-in in staging; and the drill's development pages, which staging does not serve.
+
 ## The owner's points
 
 1. **How content reaches staging and production:** A, B or C above. A is proposed.
@@ -250,3 +279,6 @@ are refused every capability) and the rule's.
    the system role and a second factor in each, once the owner decides how content and owner tools reach
    those environments.
 5. **Whether staging may use AI** under a small allowance of its own, counted apart from development's.
+6. **Whether an erasure may run in staging.** Its accounts are the identity provider's test accounts,
+   whose identifiers are not synthetic, and an erasure refuses any identifier that is not; letting it
+   erase them needs the owner to widen that rule for staging.

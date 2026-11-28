@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { environment } from "../../platform/settings";
+import { allows } from "../../platform/profile-capabilities";
 
 /**
  * What a sender is handed for one message (docs/architecture/messages.md, part 2). The recipient is an
@@ -98,6 +99,7 @@ export function configuredMessageSender(env: NodeJS.ProcessEnv = environment()):
   const choice = env.VALO_MESSAGE_SENDER;
   if (choice === undefined || choice === "") return null;
   if (choice !== STAND_IN_SENDER) throw Error("MessageSenderSettingInvalid: VALO_MESSAGE_SENDER");
-  if (env.NODE_ENV === "production") throw Error("MessageSenderStandInInProduction: VALO_MESSAGE_SENDER");
+  // Only a profile that may use the stand-in does: production, which would lose its messages, never.
+  if (!allows("message-stand-in", env)) throw Error("MessageSenderStandInInProduction: VALO_MESSAGE_SENDER");
   return standInSender();
 }

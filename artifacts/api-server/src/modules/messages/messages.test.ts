@@ -256,6 +256,22 @@ test("the worker's sender is the stand-in only when its setting says so, and nev
     () => configuredMessageSender({ NODE_ENV: "production", VALO_MESSAGE_SENDER: "stand-in" }),
     /MessageSenderStandInInProduction: VALO_MESSAGE_SENDER/,
   );
+  // Staging hands its messages to the stand-in as development does (docs/architecture/launch-profiles.md,
+  // slice 2b); production by its name, and settings that name no profile, never.
+  assert.equal(
+    configuredMessageSender({
+      NODE_ENV: "production",
+      VALO_ENVIRONMENT: "staging",
+      VALO_MESSAGE_SENDER: "stand-in",
+    })?.name,
+    "stand-in",
+  );
+  for (const env of [{ NODE_ENV: "production", VALO_ENVIRONMENT: "production" }, { NODE_ENV: "test" }])
+    assert.throws(
+      () => configuredMessageSender({ ...env, VALO_MESSAGE_SENDER: "stand-in" }),
+      /MessageSenderStandInInProduction: VALO_MESSAGE_SENDER/,
+      JSON.stringify(env),
+    );
   for (const value of ["resend", "Stand-in", " stand-in", "stand-in "])
     assert.throws(
       () => configuredMessageSender({ NODE_ENV: "development", VALO_MESSAGE_SENDER: value }),

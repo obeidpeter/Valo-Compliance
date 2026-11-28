@@ -19,7 +19,7 @@ export function trustedSiteOrigin(env: NodeJS.ProcessEnv = environment()): strin
       parsed.hash
     )
       return undefined;
-    if (env.NODE_ENV !== "development" && parsed.protocol !== "https:") return undefined;
+    if (!allows("development-tooling", env) && parsed.protocol !== "https:") return undefined;
     return parsed.origin;
   } catch {
     return undefined;

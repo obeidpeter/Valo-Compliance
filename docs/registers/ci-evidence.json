@@ -5045,8 +5045,8 @@
       "requirement": "OPS-001",
       "job": "foundation",
       "file": "artifacts/api-server/src/platform/profile-capabilities.test.ts",
-      "test": "until staging is given a capability, each is allowed exactly where development's own check allows it",
-      "proves": "Each capability is allowed, and refused with development's own error, in exactly the settings where development's own check passed and failed, so moving every guard onto the table changed nothing in any profile."
+      "test": "a capability that only development has is allowed exactly where development's own check allows it",
+      "proves": "Each capability that only development has is allowed, and refused with development's own error, in exactly the settings where development's own check passed and failed, so moving those guards onto the table changed nothing in any profile."
     },
     {
       "requirement": "OPS-001",

@@ -63,7 +63,7 @@ import {
 } from "@workspace/api-zod";
 import { listRuleNotices, markRuleNoticeRead } from "../modules/rules";
 import { publicDiscovery } from "../modules/catalogue";
-import { setting } from "../platform/settings";
+import { allows } from "../platform/profile-capabilities";
 import { supportCustomerRouter, supportOperationsRouter } from "./valo-support-lifecycle";
 
 import { customerPaymentConcernsRouter, financePaymentConcernsRouter } from "./valo-payment-concerns";
@@ -113,7 +113,7 @@ router.get("/public/resources/:slug", async (req, res) => {
   res.json(ReleasedResource.parse(item));
 });
 router.get("/development/source-evidence", async (_req, res): Promise<void> => {
-  if (setting("NODE_ENV") !== "development") {
+  if (!allows("development-tooling")) {
     res.status(404).json({ error: "This was not found." });
     return;
   }
@@ -155,7 +155,7 @@ router.get("/public/status", async (_req, res) => {
   });
 });
 router.get("/development/requirements", (_req, res) => {
-  if (setting("NODE_ENV") === "production") {
+  if (!allows("development-tooling")) {
     res.sendStatus(404);
     return;
   }
@@ -163,7 +163,7 @@ router.get("/development/requirements", (_req, res) => {
   res.json(readiness());
 });
 router.get("/development/proof", (_req, res) => {
-  if (setting("NODE_ENV") === "production") {
+  if (!allows("development-tooling")) {
     res.sendStatus(404);
     return;
   }
@@ -171,7 +171,7 @@ router.get("/development/proof", (_req, res) => {
   res.json(GetProofRegisterResponse.parse(readiness()));
 });
 router.get("/development/content", async (_req, res) => {
-  if (setting("NODE_ENV") === "production") {
+  if (!allows("development-tooling")) {
     res.sendStatus(404);
     return;
   }

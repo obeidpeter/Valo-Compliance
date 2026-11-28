@@ -12,7 +12,7 @@ import { assertRuntimeObjectScope } from "../../platform/valo-runtime-activation
 import { deletePrivateFile } from "../../platform/valo-private-storage";
 import { privateCleanupAuthority } from "../privacy";
 import { assertApplicationRuntime } from "../../platform/valo-runtime-activation";
-import { setting } from "../../platform/settings";
+import { allows } from "../../platform/profile-capabilities";
 
 export const EXPORT_LEASE_MS = 90_000;
 export const EXPORT_HEARTBEAT_MS = 10_000;
@@ -176,7 +176,7 @@ export async function reconcileExportOrphans(
   }
   // Completed privacy journals outlive the export-job FK chain. They must be
   // revisited by the same running worker, including after a killed uploader.
-  if (!jobId && setting("NODE_ENV") !== "production") {
+  if (!jobId && allows("privacy")) {
     const { reconcileErasedObjects } = await import("../privacy");
     const erased = await reconcileErasedObjects(remove, scope?.caseId);
     return {

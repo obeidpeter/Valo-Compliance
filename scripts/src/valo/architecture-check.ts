@@ -772,16 +772,9 @@ export const PROFILE_CHECK_ENTRIES: Record<string, string> = {
     "the gate: a production build serves only the health check, unless it is staging",
   "artifacts/api-server/src/middlewares/clerkProxyMiddleware.ts":
     "the sign-in provider's proxy, which its production instances need, runs in a production build",
-  "artifacts/api-server/src/index.ts": "production, which serves only the health check, counts no requests",
-  // These read NODE_ENV as they always have, until the next slice gives each its capability.
-  "artifacts/api-server/src/routes/valo.ts": "the development pages",
-  "artifacts/api-server/src/modules/exports/valo-export-recovery.ts":
-    "erased files are reconciled outside a production build",
+  // It reads NODE_ENV as it always has, until slice 3 gives staging the operational jobs.
   "artifacts/api-server/src/workers/export-worker.ts":
     "the operational jobs' schedule, outside a production build",
-  "artifacts/api-server/src/modules/messages/message-sender.ts":
-    "a production build refuses the stand-in sender",
-  "artifacts/api-server/src/lib/valo-site-origin.ts": "only development's site address may be http",
 };
 
 /**

@@ -269,7 +269,8 @@ export const SETTINGS = {
   },
   VALO_SANDBOX_CHECKOUT_ENABLED: {
     group: "Payments (test mode only)",
-    description: "`true` enables test-mode checkout and webhooks in development.",
+    description:
+      "`true` enables test-mode checkout and webhooks in development and staging, with Paystack's test key. Staging sets each of the three switches to `true` or `false`.",
     example: "false",
   },
   VALO_SANDBOX_REFUNDS_ENABLED: {

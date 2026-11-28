@@ -64,7 +64,7 @@ export function rehearsalConfiguration(env: Environment) {
 const uuid4 = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 /** Staging (docs/architecture/launch-profiles.md): a production build with its own database, private files
  * and identity, which opens to sign-in but holds no live key and calls no provider that costs money.
- * Customer AI and the sandbox switches stay off until the capabilities that use them are given to staging. */
+ * Customer AI stays off; payments run only in the provider's test mode, with its test key. */
 export function stagingConfiguration(env: Environment) {
   if (
     env.NODE_ENV !== "production" ||
@@ -86,13 +86,7 @@ export function stagingConfiguration(env: Environment) {
     env.VALO_PRODUCTION_PRIVATE_OBJECT_DIR
   )
     fail("STAGING_CARRIES_PRODUCTION_SETTING");
-  for (const name of [
-    "VALO_CUSTOMER_AI_ENABLED",
-    "VALO_SANDBOX_CHECKOUT_ENABLED",
-    "VALO_SANDBOX_REFUNDS_ENABLED",
-    "VALO_SANDBOX_DISPUTES_ENABLED",
-  ])
-    if (env[name] !== "false") fail("STAGING_EFFECTS_MUST_BE_DISABLED");
+  if (env.VALO_CUSTOMER_AI_ENABLED !== "false") fail("STAGING_EFFECTS_MUST_BE_DISABLED");
   // A live key of the payment provider or the sign-in provider never reaches staging.
   for (const [name, test] of [
     ["PAYSTACK_SECRET_KEY", "sk_test_"],
@@ -100,6 +94,16 @@ export function stagingConfiguration(env: Environment) {
     ["CLERK_PUBLISHABLE_KEY", "pk_test_"],
   ] as const)
     if (env[name] !== undefined && !env[name]!.startsWith(test)) fail("STAGING_LIVE_KEY_REFUSED");
+  // Staging takes payments in test mode only (its test-payments capability): each sandbox switch says
+  // whether it is on, and one that is on needs the provider's test key.
+  for (const name of [
+    "VALO_SANDBOX_CHECKOUT_ENABLED",
+    "VALO_SANDBOX_REFUNDS_ENABLED",
+    "VALO_SANDBOX_DISPUTES_ENABLED",
+  ]) {
+    if (env[name] !== "true" && env[name] !== "false") fail("STAGING_SANDBOX_SWITCH_REQUIRED");
+    if (env[name] === "true" && !env.PAYSTACK_SECRET_KEY) fail("STAGING_TEST_KEY_REQUIRED");
+  }
   if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) fail("STAGING_SIGNING_KEY_REQUIRED");
   externalMonitorConfiguration(env);
   if (env.VALO_ISOLATED_RECOVERY) fail("RECOVERY_CANNOT_ACTIVATE_STAGING");

@@ -263,6 +263,18 @@ try {
     assert.notEqual(body.code, "PRODUCTION_REHEARSAL_ONLY", path);
     assert.ok([401, 403].includes(r.status), `${path} answered ${r.status}`);
   }
+  // Staging is no copy of development: the development pages, which only development tooling serves,
+  // are not there.
+  for (const path of [
+    "/api/development/requirements",
+    "/api/development/proof",
+    "/api/development/content",
+    "/api/development/source-evidence",
+  ]) {
+    const r = await fetch(`http://127.0.0.1:${apiPort}${path}`);
+    assert.equal(r.status, 404, `${path} answered ${r.status}`);
+  }
+  report.noDevelopmentPages = true;
   report.apiReady = true;
   report.workerReady = true;
   report.servesPastHealthCheck = true;

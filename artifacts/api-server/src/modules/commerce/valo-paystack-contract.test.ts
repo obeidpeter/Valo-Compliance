@@ -11,6 +11,7 @@ import {
   PAYSTACK_API,
   paystack,
   paystackEventFamily,
+  sandboxPaymentsConfigured,
 } from "./valo-paystack-contract";
 const raw = Buffer.from('{"event":"charge.success","data":{"id":123, "amount":1.50}}'),
   secret = "whsec_synthetic_control_not_a_credential";
@@ -281,6 +282,69 @@ test("no merchant call is made with a live key, in production, in a deployment o
     configure({});
     assert.equal(await charge(), "https://checkout.paystack.com/synthetic");
     assert.equal(requests, 1);
+  } finally {
+    globalThis.fetch = realFetch;
+    restore();
+  }
+});
+
+// Staging takes payments in Paystack's test mode as development does (docs/architecture/launch-profiles.md,
+// slice 2b): with the sandbox switch and a test key, never a live one, and production takes none.
+test("staging asks Paystack for a checkout in test mode as development does, and production never does", async () => {
+  const saved = { ...process.env };
+  const realFetch = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = async (_input, init) => {
+    requests++;
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    return Response.json({
+      status: true,
+      data: { authorization_url: "https://checkout.paystack.com/synthetic", reference: body.reference },
+    });
+  };
+  const restore = () => {
+    for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
+    Object.assign(process.env, saved);
+  };
+  const configure = (change: Record<string, string | undefined>) => {
+    restore();
+    Object.assign(process.env, {
+      NODE_ENV: "production",
+      VALO_ENVIRONMENT: "staging",
+      VALO_SANDBOX_CHECKOUT_ENABLED: "true",
+      PAYSTACK_SECRET_KEY: "sk_test_synthetic_control_not_a_credential",
+    });
+    delete process.env.REPLIT_DEPLOYMENT;
+    delete process.env.VALO_ISOLATED_RECOVERY;
+    for (const [key, value] of Object.entries(change))
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+  };
+  const charge = () =>
+    paystack.initialise(
+      { reference: "synthetic-order-ref", amountKobo: 150000, id: randomUUID(), workspaceId: randomUUID() },
+      "synthetic-buyer@example.invalid",
+      "https://valo.example.invalid/return",
+    );
+  try {
+    for (const [why, change] of [
+      ["staging with a live key", { PAYSTACK_SECRET_KEY: "sk_live_synthetic_control_not_a_credential" }],
+      ["staging with sandbox checkout off", { VALO_SANDBOX_CHECKOUT_ENABLED: "false" }],
+      ["production by its name", { VALO_ENVIRONMENT: "production" }],
+      ["production", { VALO_ENVIRONMENT: undefined }],
+    ] as const) {
+      configure(change);
+      assert.equal(sandboxPaymentsConfigured(), false, why);
+      await assert.rejects(charge(), { status: 503 }, why);
+    }
+    assert.equal(requests, 0, "no request reached the merchant");
+    // A staging deployment is staging, whatever its host marks it.
+    for (const change of [{}, { REPLIT_DEPLOYMENT: "1" }]) {
+      configure(change);
+      assert.equal(sandboxPaymentsConfigured(), true);
+      assert.equal(await charge(), "https://checkout.paystack.com/synthetic");
+    }
+    assert.equal(requests, 2);
   } finally {
     globalThis.fetch = realFetch;
     restore();

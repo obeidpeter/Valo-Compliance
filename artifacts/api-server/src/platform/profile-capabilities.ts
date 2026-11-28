@@ -11,12 +11,19 @@ export const PROFILE_CAPABILITIES = {
   /** The test fixtures and crash harnesses, the stand-ins a test puts in place of a provider, the isolated
    * recovery drill, the editorial proof and the development site's own address. */
   "development-tooling": ["development"],
-  /** Reading the catalogue and the library's released entries, and what a customer can buy from them. */
+  /** Reading the catalogue and the library's released entries, and what a customer can buy from them.
+   * Each released version is checked against the publication policies' files, which the API image does not
+   * carry yet, so staging waits for them (launch-profiles.md, slice 2c). */
   "customer-features": ["development"],
-  /** Starting, resuming and reconciling an erasure. */
+  /** The request counts that the alerts read, wherever requests past the health check are served. */
+  "request-counts": ["development", "staging"],
+  /** Starting, resuming and reconciling an erasure. Staging's accounts are the identity provider's, whose
+   * identifiers are not synthetic, so an erasure there waits for the owner (launch-profiles.md). */
   privacy: ["development"],
   /** Checkout and the payment provider's events in test mode, with a test key and the sandbox switch. */
-  "test-payments": ["development"],
+  "test-payments": ["development", "staging"],
+  /** The stand-in sender, which records a message as sent and sends nothing. */
+  "message-stand-in": ["development", "staging"],
   /** The development mailer, which sends through the email provider's test mode, and its delivery reports. */
   "development-mailer": ["development"],
   /** The drafting assistant. */
@@ -43,12 +50,18 @@ export function allows(capability: Capability, env: Record<string, string | unde
   return (PROFILE_CAPABILITIES[capability] as readonly RuntimeProfile[]).includes(profile);
 }
 
-/** Refuses unless this process's profile has the capability. Every capability is development's alone
- * until the next slice gives staging its own, so it is refused as development's own check refuses
- * (`DEVELOPMENT_RUNTIME_REQUIRED`). */
+/** Refuses unless this process's profile has the capability. One that only development has is refused as
+ * development's own check refuses (`DEVELOPMENT_RUNTIME_REQUIRED`); any other, with
+ * `PROFILE_CAPABILITY_REQUIRED`. */
 export function assertCapability(
   capability: Capability,
   env: Record<string, string | undefined> = environment(),
 ): void {
-  if (!allows(capability, env)) assertDevelopmentRuntime(env);
+  if (allows(capability, env)) return;
+  const profiles: readonly RuntimeProfile[] = PROFILE_CAPABILITIES[capability];
+  if (profiles.length === 1) assertDevelopmentRuntime(env);
+  throw Object.assign(new Error(`This profile does not allow ${capability}`), {
+    code: "PROFILE_CAPABILITY_REQUIRED",
+    capability,
+  });
 }

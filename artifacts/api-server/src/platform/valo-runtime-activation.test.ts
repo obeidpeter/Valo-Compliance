@@ -147,7 +147,15 @@ test("staging starts only as itself: its own database, private files and test ke
       /STAGING_CARRIES_PRODUCTION_SETTING/,
     ],
     [{ VALO_CUSTOMER_AI_ENABLED: "true" }, /STAGING_EFFECTS_MUST_BE_DISABLED/],
-    [{ VALO_SANDBOX_CHECKOUT_ENABLED: undefined }, /STAGING_EFFECTS_MUST_BE_DISABLED/],
+    [{ VALO_SANDBOX_CHECKOUT_ENABLED: undefined }, /STAGING_SANDBOX_SWITCH_REQUIRED/],
+    [{ VALO_SANDBOX_REFUNDS_ENABLED: "yes" }, /STAGING_SANDBOX_SWITCH_REQUIRED/],
+    [{ VALO_SANDBOX_DISPUTES_ENABLED: "" }, /STAGING_SANDBOX_SWITCH_REQUIRED/],
+    [{ VALO_SANDBOX_CHECKOUT_ENABLED: "true", PAYSTACK_SECRET_KEY: undefined }, /STAGING_TEST_KEY_REQUIRED/],
+    [{ VALO_SANDBOX_DISPUTES_ENABLED: "true", PAYSTACK_SECRET_KEY: "" }, /STAGING_LIVE_KEY_REFUSED/],
+    [
+      { VALO_SANDBOX_CHECKOUT_ENABLED: "true", PAYSTACK_SECRET_KEY: "sk_live_synthetic" },
+      /STAGING_LIVE_KEY_REFUSED/,
+    ],
     [{ PAYSTACK_SECRET_KEY: "sk_live_synthetic" }, /STAGING_LIVE_KEY_REFUSED/],
     [{ CLERK_SECRET_KEY: "sk_live_synthetic" }, /STAGING_LIVE_KEY_REFUSED/],
     [{ CLERK_PUBLISHABLE_KEY: "pk_live_synthetic" }, /STAGING_LIVE_KEY_REFUSED/],
@@ -157,6 +165,15 @@ test("staging starts only as itself: its own database, private files and test ke
     assert.throws(() => stagingConfiguration({ ...staging, ...changed }), code, JSON.stringify(changed));
   // Without a key of a provider, staging still starts; the provider's features stay off.
   assert.doesNotThrow(() => stagingConfiguration({ ...staging, PAYSTACK_SECRET_KEY: undefined }));
+  // With the provider's test key it takes payments in test mode, as development does.
+  assert.doesNotThrow(() =>
+    stagingConfiguration({
+      ...staging,
+      VALO_SANDBOX_CHECKOUT_ENABLED: "true",
+      VALO_SANDBOX_REFUNDS_ENABLED: "true",
+      VALO_SANDBOX_DISPUTES_ENABLED: "true",
+    }),
+  );
   // Staging's files may not overlap another environment's this host names.
   assert.throws(
     () => stagingConfiguration({ ...staging, PRIVATE_OBJECT_DIR: "/synthetic-bucket/staging/inner" }),
