@@ -1,0 +1,163 @@
+# Staging and launch profiles (OPS-001, OPS-002, OPS-003)
+
+Design for the finishing plan's Phase 8 row "Staging and launch profiles". It is a proposal under the
+owner's delegation of 24 November. Nothing in it deploys anything, opens production to customers or
+spends money: building and testing a profile is not running it anywhere but CI.
+
+The requirements, verbatim from the specification:
+
+- OPS-001, "Separated environments": "Use development, staging and production with distinct databases,
+  storage namespaces/buckets, identity instances, PSP modes and secrets. Accept: no live personal data
+  is seeded into dev; integration tests cannot charge production accounts."
+- OPS-002, "Request and worker separation": "Propose Replit Autoscale for the web/API and a Reserved VM
+  for the queue worker. Accept: export, reminder and reconciliation jobs survive web-app scale-down and
+  worker restarts. Deployment behaviour must be proven, not assumed. [S10–S11]"
+- OPS-003, "Controlled schema deployment": "Review migration SQL and test against a production-shaped
+  staging database. Replit’s documented schema publishing has limits for functions, grants and other
+  objects, so validate ORM and queue migrations explicitly. Accept: one authorised migration owner; no
+  competing automatic schema-push paths. [S12]"
+
+## What there is
+
+- **Two ways to start, and no staging.** The API, the worker and the supervisor start either in
+  development (`NODE_ENV=development` and no `REPLIT_DEPLOYMENT*` variable set), or as the private
+  production rehearsal (`NODE_ENV=production`, `VALO_RUNTIME_ACTIVATION=private-rehearsal-v1` and every
+  check in `platform/valo-runtime-activation.ts` passing). Any other `NODE_ENV`, `staging` included,
+  refuses to start.
+- **The production gate** (`app.ts`) is switched by `NODE_ENV=production` alone: it answers
+  `GET /api/healthz` and 503 to everything else, before identity, the webhooks and every router.
+- **152 files guard on the runtime**: 83 in the API's own code, 57 operator scripts (none of them in the
+  API image), 5 in the web app, 6 host scripts and 1 in `lib/valo-core`. Most call
+  `assertDevelopmentRuntime` (`platform/valo-development-runtime.ts`) when used; a few wrap it, and a few
+  compare `NODE_ENV` themselves.
+- **Nothing can be published outside development.** The publisher (`developmentPublicationOnly`), the
+  staff library, the owner's sign-offs (`asDevelopmentOwner`) and the three publication policies are each
+  limited to development, and the database's publication roles are the development ones
+  (`valo_content_*_dev`). Outside development the catalogue and the public library are empty, and the
+  requirements check has no rule to run.
+- **The worker in production works only the two export queues.** The eleven operational jobs (sources,
+  reminders, payment events, refunds, disputes, dispute actions, payment reconciliation, guidance,
+  preparations, history integrity and messages) never run there.
+- **Providers.** Payments run only in development, with a Paystack test key and the sandbox switch.
+  Email goes out only through the development mailer, or to the stand-in, which production refuses.
+  Customer AI is off outside development.
+- **The application's login owns the tables** (`docs/architecture/service-logins.md`), so whatever holds
+  `DATABASE_URL` can change the schema or switch a guard off. The release's migration command now takes a
+  connection of its own (packaging, slice 3), but nothing says the API's login must not be the owner.
+- **Deployment checks differ.** The helper, the site origin, the web app's content security policy and
+  the host scripts refuse any `REPLIT_DEPLOYMENT*` variable; about a dozen places (the publisher's check,
+  the catalogue, the Paystack contract and webhook, refunds, disputes, the reminder mailer, the worker)
+  check only the exact name `REPLIT_DEPLOYMENT`, and a few look at `NODE_ENV` alone.
+- **The database's identity row** (`valo_runtime_identity`) allows `development` and
+  `production-rehearsal`.
+- **Sign-in.** No code tells the identity provider's test instance from its live one; the web app's
+  content security policy accepts both kinds of key.
+
+## The three profiles
+
+One setting names the profile, `VALO_ENVIRONMENT`, and start-up checks it against `NODE_ENV`, the
+deployment markers and the database's identity row. A mismatch refuses to start: staging with
+`NODE_ENV=development`, a staging process on a database whose row is not `staging`, a production process
+on a staging database, development with a deployment marker, or a value the code does not know.
+
+| | Development | Staging | Production |
+| --- | --- | --- | --- |
+| Named by | `NODE_ENV=development`; `VALO_ENVIRONMENT` unset or `development`; no deployment marker | `NODE_ENV=production`, `VALO_ENVIRONMENT=staging` | `NODE_ENV=production`, `VALO_ENVIRONMENT=production` |
+| Database | the Replit development database | its own; identity row `staging` | its own; identity row `production-rehearsal` until the launch change |
+| Private files | `valo/development/…` | `valo/staging/…`, under a root of its own | `valo/production/…` |
+| Sign-in | the provider's test instance | an instance of its own, in test mode; only synthetic identities may sign in | the provider's live instance |
+| Payments | Paystack test key with the sandbox switch | Paystack test key only; a live key refuses to start | none until the owner approves live payments |
+| Messages | the development mailer or the stand-in | the stand-in only | none until the owner approves an email provider |
+| Customer AI | the owner's standing allowance (decision 0021) | off, unless the owner records an allowance for staging | off until the owner approves a budget |
+| Who can reach it | the development site | everything, behind sign-in, kept out of search engines | the health check only, until the launch change |
+
+The private production rehearsal becomes the production profile before launch: the same checks, and the
+same health check only. The launch change (its own row, applied only on the owner's approval) is what
+opens it.
+
+## What each guard becomes
+
+Each product guard asks for one capability, and one table says which profile allows which. Development
+keeps everything it has today.
+
+| Capability | What it covers | Development | Staging | Production |
+| --- | --- | --- | --- | --- |
+| Development tooling | the 57 operator scripts, the schema push, the development backup cycle, the development migration appliers, the crash harness, `/api/development/*` | yes | no | no |
+| Customer features | reading the catalogue, saved templates, documents, files and exports, the workspace's data download, tasks and reminders, support, the requirements check | yes | yes | after the launch change |
+| Privacy | starting, resuming and reconciling an erasure | yes | yes | from the launch change, before any customer signs up |
+| Payments | checkout, payment events, refunds, disputes and reconciliation | test mode | test mode | live, only after the owner approves live payments |
+| Messages | the outbox and its dispatcher | mailer or stand-in | stand-in | only after the owner approves a provider |
+| Customer AI | the drafting assistant | the standing allowance | only under an allowance the owner records for staging | only after the owner approves a budget |
+| Operational jobs | the eleven jobs above, on the queue's schedule | yes | yes, with the providers above | only those whose provider the owner approved, from the launch change |
+| Content and owner tools | the publisher, the staff library, the owner's sign-offs and checks, prices, bundles and settings, the source register and reviews, acceptance reviews, retained drafts | yes | the owner's decision (below) | the owner's decision (below) |
+
+Content stays development-only because the owner's decisions 0014, 0017, 0018 and 0020 scope its gates
+to development, and changing where content may be released is the owner's to decide.
+
+## How content reaches staging and production (the owner's decision)
+
+- **A. Carry what development released** (proposed). A release package names exact versions with their
+  digests, their approvals and their source checks. Development exports it; staging or production imports
+  it on the publisher's own connection, which checks each digest and approval again and records where the
+  version came from. It adds a way to carry an approved version, not a way to approve one.
+- **B. Run the gates in each environment.** The staff library and the owner's sign-offs in staging and
+  production too, each with its own source checks and approvals: every piece of content is approved two
+  or three times.
+- **C. Production only through the reviewed route.** Decision 0014's publisher command in production,
+  with its AI reviews under a budget the owner approves.
+
+Until the owner decides, staging and production publish nothing and show an empty catalogue.
+
+## The scheduled jobs (OPS-002)
+
+In staging the worker runs the eleven operational jobs and the exports on the queue's schedule, as in
+development, with the providers staging allows. Before launch, production keeps the rehearsal's exports
+only; the launch change adds each job whose provider the owner has approved. The worker's restarts and
+the web app's scaling are already tested apart from the profile (the supervisor's crash and drain tests);
+the staging slice runs each job once in the staging profile.
+
+## One migration owner (OPS-003)
+
+- **Outside development, the API and the worker do not log in as the schema's owner.** They use a login
+  of their own, `valo_service_login`, through a role that holds what they use and owns nothing: insert,
+  update, delete and select on the tables they write, select only on the tables written only through
+  functions (the inference ledger among them), the functions they call, and default privileges so that
+  later tables follow. A reviewed migration creates it; each environment enables the login with a
+  password, as it does the other logins.
+- **Start-up refuses** a `DATABASE_URL` whose login is a superuser, owns the `public` schema or owns a
+  table, in staging and in production. The migration command refuses a connection whose login does not
+  own the `public` schema, unless the database is empty, where its login becomes the owner.
+- **Development is unchanged.** The Replit database's login owns the tables, and its migrations stay by
+  hand (`docs/valo/phase1-migration-plan.md`). The schema push already refuses outside development, so
+  the migration command is the one way to change a staging or production schema.
+
+## Each environment's own identity keys (OPS-001)
+
+The identity row records the environment's sign-in instance (the host its publishable key names) and its
+payment mode when the environment is first set up. Start-up refuses a configuration whose sign-in
+instance is not the one recorded, a live key in staging and, once launched, a test key in production. So
+a staging process pointed at production's sign-in instance, or the reverse, does not start.
+
+## Slices
+
+| Slice | What | State |
+| --- | --- | --- |
+| 1 | The profile: `VALO_ENVIRONMENT`, one helper for the profile and the deployment markers that every guard's check goes through, the identity row's `staging`, staging's start-up checks (its own database and private files, test keys only, the stand-in only, AI off, synthetic sign-in only) and the gate, open in staging and closed in production | Next |
+| 2 | The guards: the capability table in one module, each product guard asking for its capability, a repository rule against a bare development check in product code, and staging given the customer features, privacy, payments in test mode, messages to the stand-in and the operational jobs | |
+| 3 | The scheduled jobs in staging, each run once in a test of the staging profile | |
+| 4 | One migration owner: the service login's migration, start-up's refusal of an owning login, the migration command's check, and the production rehearsal and a staging check run on the service login | |
+| 5 | Each environment's own identity keys: the record and start-up's refusal | |
+
+Content in staging and production waits for the owner's decision above.
+
+## The owner's points
+
+1. **How content reaches staging and production:** A, B or C above. A is proposed.
+2. **Hosting staging is a cost** (AGENTS.md section 1). Every slice is built and tested in CI without it;
+   running staging anywhere needs the owner's approval of the host.
+3. **A sign-in instance for staging**, in test mode, with its keys in staging's secret store; and
+   production's live instance for launch. Both are accounts only the owner can create.
+4. **Who acts as the owner in staging and in production**, for prices and settings: a staff account with
+   the system role and a second factor in each, once the owner decides how content and owner tools reach
+   those environments.
+5. **Whether staging may use AI** under a small allowance of its own, counted apart from development's.
