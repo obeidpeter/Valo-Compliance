@@ -5035,6 +5035,34 @@
       "proves": "The web app's build configuration carries VALO_ENVIRONMENT to its pages when it is built for staging, and nothing when it names no profile."
     },
     {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/profile-capabilities.test.ts",
+      "test": "development keeps every capability, and production has none until the launch change",
+      "proves": "Every capability in the profiles' table is development's and none is production's, so a production build gains no feature before the reviewed launch change gives it one."
+    },
+    {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/profile-capabilities.test.ts",
+      "test": "until staging is given a capability, each is allowed exactly where development's own check allows it",
+      "proves": "Each capability is allowed, and refused with development's own error, in exactly the settings where development's own check passed and failed, so moving every guard onto the table changed nothing in any profile."
+    },
+    {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/profile-capabilities.test.ts",
+      "test": "settings that name no profile are refused every capability",
+      "proves": "A process whose settings name no valid profile, such as a test build, an unknown profile name or development with a deployment marker, is refused every capability."
+    },
+    {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "scripts/src/valo/architecture-check.test.ts",
+      "test": "the API's guards ask for a capability of the profile, never for the profile itself",
+      "proves": "The profile-capability repository rule fails on a check for development itself, a call of runtimeProfile or a read of NODE_ENV or VALO_ENVIRONMENT in the API's code outside the files it lists with their reasons, each listed file still reads the profile, and the repository has no such check."
+    },
+    {
       "requirement": "RUL-001",
       "job": "web-performance",
       "file": "artifacts/api-server/src/scripts/public-screens-accessibility.test.ts",
