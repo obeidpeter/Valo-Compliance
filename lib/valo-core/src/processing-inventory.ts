@@ -248,7 +248,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
     retention:
       "Not decided by the owner. No customer request reaches a model yet: none is approved. The AI provider's own retention has not been assessed.",
     consent: "Your agreement for each drafting request.",
-    tables: ["valo_ai_drafts", "valo_inference_budget_events"],
+    tables: ["valo_ai_drafts", "valo_inference_budget_events", "valo_drafting_attempts"],
   },
   {
     id: "support",

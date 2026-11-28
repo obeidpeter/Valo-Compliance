@@ -876,6 +876,20 @@
       "when": 1795821093270,
       "tag": "20261127231133_payment_lists",
       "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1795887681796,
+      "tag": "20261128174121_drafting_allowance",
+      "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1795887683729,
+      "tag": "20261128174123_drafting_allowance_functions",
+      "breakpoints": true
     }
   ]
 }
