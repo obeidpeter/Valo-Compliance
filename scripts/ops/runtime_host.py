@@ -1,7 +1,8 @@
-"""Outer API/worker process supervision for one POSIX host.
+"""Outer web app, API and worker process supervision for one POSIX host.
 
 Production verifies the built release and database-bound private rehearsal gate
-before spawning services. Customer traffic stays closed.
+before spawning services. Customer traffic stays closed: the web app listens on
+this host's loopback address only, and nothing here opens a public port.
 """
 from collections import deque
 import json
@@ -17,8 +18,17 @@ import time
 from recovery_archive import require, private_regular
 
 STOP_GRACE_SECONDS = 90
+# The web app renders pages and holds no work of its own, so it gets less time to finish what it is
+# answering (docs/architecture/packaging.md, slice 2).
+WEB_STOP_GRACE_SECONDS = 15
+STOP_GRACES = {'web': WEB_STOP_GRACE_SECONDS}
+# How long a stop waits for a group to end after killing it, before it says the exit is unconfirmed.
+KILL_CONFIRM_SECONDS = 5
 RESTART_WINDOW_SECONDS = 600
 MAX_RESTARTS = 3
+# The order the supervisor starts its processes in, and stops them in: the web app first, so that it
+# stops asking the API for pages before the API closes, and the API before the worker supervisor.
+SERVICES = ('web', 'api', 'worker')
 
 
 def runtime_configuration(path, env):
@@ -56,13 +66,50 @@ SERVICE_LOGIN_PASSWORDS = {'VALO_DRAFTER_LOGIN_PASSWORD', 'VALO_REVIEWER_LOGIN_P
 
 
 def process_environment(env, name=None):
-    """The environment one serving process starts with: `name` is 'api' or 'worker', or None for a
-    process that serves neither, such as the release check, which gets no service login's connection."""
+    """The environment the API or the worker starts with: `name` is 'api' or 'worker', or None for a
+    process that serves neither, such as the release check, which gets no service login's connection.
+    The web app's is web_environment's."""
     # Backup credentials and unsafe process startup hooks do not belong to serving processes.
     forbidden = {'VALO_RESTIC_PASSWORD', 'VALO_BACKUP_MONITOR_URL', 'NODE_OPTIONS', 'NODE_PATH', 'PYTHONPATH',
                  'PYTHONSTARTUP', 'LD_PRELOAD', 'BASH_ENV', 'ENV', *SERVICE_LOGIN_PASSWORDS}
     return {k: v for k, v in env.items() if k not in forbidden and not k.startswith(('AWS_', 'RESTIC_'))
             and name in SERVICE_LOGIN_CONNECTIONS.get(k, (name,))}
+
+
+# The web app's own configuration: what its server reads, and nothing else. It opens no database, signs
+# no session and calls no provider, so no connection string, key or password reaches it.
+WEB_ENVIRONMENT = ('PATH', 'HOME', 'LANG', 'LC_ALL', 'TZ', 'NODE_ENV', 'BASE_PATH', 'VALO_TRUSTED_ORIGIN',
+                   'CLERK_PUBLISHABLE_KEY', 'CLERK_PROXY_URL')
+
+
+def service_port(env, name):
+    value = env.get(name, '')
+    require(re.fullmatch(r'[1-9][0-9]{0,4}', value) is not None and int(value) <= 65535, 'HOST_PORTS_INVALID')
+    return int(value)
+
+
+def web_environment(env):
+    """The web app's environment: the names in WEB_ENVIRONMENT that are set, and the API's address on this
+    host's loopback, from PORT, which a page render reaches without crossing a network."""
+    api, web = service_port(env, 'PORT'), service_port(env, 'VALO_WEB_PORT')
+    require(api != web, 'HOST_PORTS_INVALID')
+    return {**{name: env[name] for name in WEB_ENVIRONMENT if name in env}, 'NEXT_TELEMETRY_DISABLED': '1',
+            'VALO_API_INTERNAL_ORIGIN': f'http://127.0.0.1:{api}'}
+
+
+def runtime_commands(root, env):
+    """Each process's command, in SERVICES' order, from the built release under `root`: the web app's
+    compiled build, and the API's and the worker supervisor's bundles. A missing or linked file refuses."""
+    dist, web = root / 'artifacts/api-server/dist', root / 'artifacts/valo'
+    for name in ('index.mjs', 'export-supervisor.mjs', 'export-worker.mjs'):
+        require((dist / name).is_file() and not (dist / name).is_symlink(), 'BUILT_RUNTIME_REQUIRED')
+    build = web / '.next/BUILD_ID'
+    require(build.is_file() and not build.is_symlink() and (web / '.next').resolve() == web / '.next', 'BUILT_WEB_REQUIRED')
+    next_bin = web / 'node_modules/next/dist/bin/next'
+    require(next_bin.is_file(), 'BUILT_WEB_REQUIRED')
+    port = str(service_port(env, 'VALO_WEB_PORT'))
+    return {'web': ['node', str(next_bin), 'start', str(web), '--hostname', '127.0.0.1', '--port', port],
+            'api': ['node', str(dist / 'index.mjs')], 'worker': ['node', str(dist / 'export-supervisor.mjs')]}
 
 
 def production_gate(config, env):
@@ -92,7 +139,7 @@ def recover_previous(state, grace=STOP_GRACE_SECONDS):
     if not journal.exists(): return
     private_regular(journal)
     records = json.loads(journal.read_text())
-    require(isinstance(records, list) and len(records) <= 2, 'HOST_PROCESS_JOURNAL_INVALID')
+    require(isinstance(records, list) and len(records) <= len(SERVICES), 'HOST_PROCESS_JOURNAL_INVALID')
     for record in records:
         require(set(record) == {'pid', 'startTicks', 'uid', 'group'} and type(record['pid']) is int and
                 record['pid'] > 1 and record['group'] == record['pid'] and record['uid'] == os.getuid(), 'HOST_PROCESS_JOURNAL_INVALID')
@@ -127,7 +174,7 @@ def stop_group(child, grace=STOP_GRACE_SECONDS):
         time.sleep(0.05)
     try: os.killpg(child.pid, signal.SIGKILL)
     except ProcessLookupError: pass
-    until = time.monotonic() + 5
+    until = time.monotonic() + KILL_CONFIRM_SECONDS
     while time.monotonic() < until:
         child.poll()
         if not group_alive(child.pid): return False  # Forced termination is not a clean drain.
@@ -136,7 +183,7 @@ def stop_group(child, grace=STOP_GRACE_SECONDS):
 
 
 def supervise(commands, cwd, env, state, stopped, grace=STOP_GRACE_SECONDS, restart_delay=5, poll=0.2,
-              environments=None):
+              environments=None, graces=None):
     children, history, logs, identities = {}, {name: deque() for name in commands}, {}, {}
     clean = True
     def start(name):
@@ -157,7 +204,7 @@ def supervise(commands, cwd, env, state, stopped, grace=STOP_GRACE_SECONDS, rest
             for name, child in list(children.items()):
                 if child.poll() is None: continue
                 # An orphaned worker must finish its drain before a replacement supervisor starts.
-                clean_exit = stop_group(child, grace)
+                clean_exit = stop_group(child, (graces or {}).get(name, grace))
                 require(clean_exit, 'HOST_DRAIN_FAILED')
                 logs.pop(name).close()
                 now = time.monotonic()
@@ -168,9 +215,10 @@ def supervise(commands, cwd, env, state, stopped, grace=STOP_GRACE_SECONDS, rest
                 if stopped.wait(restart_delay): break
                 start(name)
     finally:
-        # API closes before the worker supervisor, whose existing drain budget is 80 seconds.
+        # In the order they started: the web app, then the API, before the worker supervisor, whose
+        # existing drain budget is 80 seconds.
         for name, child in children.items():
-            try: clean = stop_group(child, grace) and clean
+            try: clean = stop_group(child, (graces or {}).get(name, grace)) and clean
             except Exception: clean = False
         for log in logs.values(): log.close()
         if clean: record_children(state, [])
@@ -188,14 +236,15 @@ def run(path, env, stopped):
     with lock_path.open('a') as lock:
         try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError: raise RuntimeError('RUNTIME_HOST_ALREADY_RUNNING') from None
+        root = Path(config['sourceRoot'])
+        # The ports and the build are checked before the release gate runs, and nothing starts without them.
+        environments = {'web': web_environment(env), 'api': process_environment(env, 'api'),
+                        'worker': process_environment(env, 'worker')}
+        commands = runtime_commands(root, env)
         production_gate(config, child_env)
         recover_previous(state)
-        dist = Path(config['sourceRoot']) / 'artifacts/api-server/dist'
-        for name in ('index.mjs', 'export-supervisor.mjs', 'export-worker.mjs'):
-            require((dist / name).is_file() and not (dist / name).is_symlink(), 'BUILT_RUNTIME_REQUIRED')
-        commands = {'api': ['node', str(dist / 'index.mjs')], 'worker': ['node', str(dist / 'export-supervisor.mjs')]}
-        supervise(commands, dist.parent, child_env, state, stopped,
-                  environments={name: process_environment(env, name) for name in commands})
+        supervise(commands, root / 'artifacts/api-server', child_env, state, stopped, environments=environments,
+                  graces=STOP_GRACES)
 
 
 if __name__ == '__main__':

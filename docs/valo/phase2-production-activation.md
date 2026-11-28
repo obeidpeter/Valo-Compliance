@@ -71,10 +71,11 @@ disabled. No production app or resources have been provisioned. Provider provisi
 new production credentials require owner approval. Database/storage usage must
 stay within separately approved limits; this compute quote is not a total bill.
 
-Use the existing frozen dependency installation and API build, then run
+Use the existing frozen dependency installation, API build and web app build
+(`pnpm --filter @workspace/valo run build`), then run
 `python3 scripts/ops/release_manifest.py .` in the clean checkout. The manifest pins
-the compiled API/worker/supervisor/operator files, host scripts, reviewed queue SQL
-and lockfile. A changed, missing or extra executable fails startup. Runtime does
+the compiled API/worker/supervisor/operator files, the web app's compiled build, host
+scripts, reviewed queue SQL and lockfile. A changed, missing or extra executable fails startup. Runtime does
 not require a `.git` directory. Build the external native dependencies and Chromium
 needed by document rendering before attempting export canaries.
 
@@ -87,7 +88,8 @@ chain there. Read its new instance UUID. Configure deployment secrets with:
 - `PRIVATE_OBJECT_DIR` for exclusion checking and a non-overlapping
   `VALO_PRODUCTION_PRIVATE_OBJECT_DIR`;
 - `VALO_WORKER_TOPOLOGY=replit-reserved-vm-same-app`, `VALO_WORKER_REPLICAS=1`;
-- public API `PORT` and a distinct internal `VALO_WORKER_HEALTH_PORT`;
+- public API `PORT`, a distinct internal `VALO_WORKER_HEALTH_PORT` and the web app's `VALO_WEB_PORT`,
+  which it listens on at this machine's loopback address;
 - separate production worker/operations Healthchecks capabilities;
 - `VALO_CUSTOMER_AI_ENABLED`, `VALO_SANDBOX_CHECKOUT_ENABLED`,
   `VALO_SANDBOX_REFUNDS_ENABLED` and `VALO_SANDBOX_DISPUTES_ENABLED` explicitly `false`.
@@ -104,8 +106,8 @@ and assigns the production storage binding **in one transaction**. Existing queu
 schemas are checked, never silently repaired. Remove the bootstrap opt-in afterward.
 
 Run `python3 scripts/ops/launch_rehearsal.py` as the Reserved VM command. It runs
-the full database-bound rehearsal preflight and supervises API and worker groups
-with bounded restarts and graceful shutdown. The worker health port stays internal.
+the full database-bound rehearsal preflight and supervises the web app, API and worker
+groups with bounded restarts and graceful shutdown. The worker health port stays internal.
 Require provider restart, real private storage/export canaries, external DOWN/UP
 delivery, deployment restart, off-host backup schedule and recovery evidence
 before considering public release. Replit's actual termination budget remains a

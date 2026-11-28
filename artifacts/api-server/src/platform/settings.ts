@@ -465,8 +465,14 @@ export const OTHER_PACKAGE_SETTINGS: Record<string, SettingDefinition> = {
   VALO_API_INTERNAL_ORIGIN: {
     group: "Runtime",
     description:
-      "The API's address on this machine for the web server's page renders, plain http to loopback or https (read by the web app). Unset, they use the configured public origin; dev:compiled sets http://127.0.0.1:8080.",
+      "The API's address on this machine for the web server's page renders, plain http to loopback or https (read by the web app). Unset, they use the configured public origin; dev:compiled sets http://127.0.0.1:8080, and the host supervisor sets the loopback address of PORT.",
     example: "http://127.0.0.1:8080",
+  },
+  VALO_WEB_PORT: {
+    group: "Runtime",
+    description:
+      "HTTP port the web app listens on, on this machine's loopback address only, when the host supervisor (scripts/ops/runtime_host.py) starts it; a whole number other than PORT. The supervisor refuses to start without it.",
+    example: "3000",
   },
   VALO_DEVELOPMENT_SITE: {
     group: "Runtime",

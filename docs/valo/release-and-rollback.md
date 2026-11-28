@@ -47,7 +47,7 @@ Everything that runs is tied to that SHA.
 
 - **Reserved VM path** (the current proposal): build in a clean checkout, then
   `python3 scripts/ops/release_manifest.py <root>` records hashes of the built
-  server files, operations scripts and lockfile in `dist/release.json`.
+  server files, the web app's build, operations scripts and lockfile in `dist/release.json`.
   `scripts/ops/launch_rehearsal.py` refuses to start unless `VALO_RELEASE_SHA`
   matches and every pinned file is unchanged.
 - **Container path** (prepared, not approved for production):

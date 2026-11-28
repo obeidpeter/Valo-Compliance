@@ -44,7 +44,7 @@ flowchart LR
 | API | `artifacts/api-server/src/index.ts` | All reads and writes, authentication, authorization, webhooks. |
 | Worker | `artifacts/api-server/src/workers/export-worker.ts` | DOCX/PDF exports, workspace data exports, retention, payments, refunds, disputes, reminders. |
 | Supervisor | `artifacts/api-server/src/workers/export-supervisor.ts` | Restarts the worker within limits and reports health. |
-| Host manager | `scripts/ops/runtime_host.py` | Runs API and worker together on a single host (production rehearsal). |
+| Host manager | `scripts/ops/runtime_host.py` | Runs the web app, the API and the worker together on a single host (production rehearsal). |
 
 In production mode the API answers only `GET /api/healthz` and returns 503 for
 everything else. This is deliberate: no production launch is approved.

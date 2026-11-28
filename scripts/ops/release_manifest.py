@@ -1,11 +1,34 @@
-"""Pin built server and supervisor files; deployment startup needs no .git directory."""
+"""Pin built server, web app and supervisor files; deployment startup needs no .git directory."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
 import sys
 from recovery_archive import require
+
+
+WEB_BUILD = 'artifacts/valo/.next'
+# Next.js's build cache: `next start` does not need it to serve, and may write to it.
+WEB_BUILD_UNPINNED = {'cache'}
+
+
+def web_build_digest(root):
+    """One digest of the web app's compiled build: each file's path within the build and the SHA-256 of
+    its bytes, in path order, apart from the build cache. A linked file or folder refuses."""
+    build = root / WEB_BUILD
+    require(build.is_dir() and not build.is_symlink() and (build / 'BUILD_ID').is_file(), 'BUILT_RELEASE_REQUIRED')
+    entries = []
+    for folder, folders, names in os.walk(build):
+        here = Path(folder)
+        if here == build: folders[:] = [name for name in folders if name not in WEB_BUILD_UNPINNED]
+        for name in folders: require(not (here / name).is_symlink(), 'RELEASE_FILE_INVALID')
+        for name in names:
+            path = here / name
+            require(path.is_file() and not path.is_symlink(), 'RELEASE_FILE_INVALID')
+            entries.append((path.relative_to(build).as_posix(), hashlib.sha256(path.read_bytes()).hexdigest()))
+    return hashlib.sha256(''.join(f'{name}\0{digest}\n' for name, digest in sorted(entries)).encode()).hexdigest()
 
 
 def files(root):
@@ -15,7 +38,9 @@ def files(root):
     require(all((root / 'artifacts/api-server/dist' / name).is_file() for name in
                 ('index.mjs', 'export-worker.mjs', 'export-supervisor.mjs', 'production-preflight.mjs')), 'BUILT_RELEASE_REQUIRED')
     require(all(p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(root) for p in paths), 'RELEASE_FILE_INVALID')
-    return {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
+    pinned = {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
+    # The web app's build, as one digest of its files, beside the files the API and the worker run.
+    return {**pinned, WEB_BUILD: web_build_digest(root)}
 
 
 def verify(root, sha):
