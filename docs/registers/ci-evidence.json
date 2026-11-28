@@ -5084,6 +5084,13 @@
       "proves": "Staging hands its messages to the stand-in, which sends nothing, as development does, while production, by its name or unnamed, and settings that name no profile are refused it."
     },
     {
+      "requirement": "OPS-001",
+      "job": "postgres",
+      "file": "artifacts/api-server/src/modules/catalogue/valo-catalogue-visibility.integration.test.ts",
+      "test": "public search lists what the staff library has released under its type and its industry, in a visitor's words, and never a draft, an unsigned guide, a held, withdrawn or replaced version or a customer's document",
+      "proves": "Against PostgreSQL, staging lists the entries its own database has released through the staff library's functions, as development does, and production lists none of them before the launch change."
+    },
+    {
       "requirement": "RUL-001",
       "job": "web-performance",
       "file": "artifacts/api-server/src/scripts/public-screens-accessibility.test.ts",
