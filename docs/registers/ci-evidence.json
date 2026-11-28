@@ -4972,6 +4972,34 @@
       "proves": "On databases of a PostgreSQL cluster the test starts empty, a migration that fails, waits on a lock past the lock timeout or runs a statement past the statement timeout is undone whole while those before it stay applied and recorded; the command names the failed migration, the ledger's count and the database's error, and not the connection; a migration holding its own transaction is recorded when it commits; and a first migration that fails leaves no ledger."
     },
     {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/valo-development-runtime.test.ts",
+      "test": "one setting names the profile, and NODE_ENV and the deployment markers must agree with it",
+      "proves": "VALO_ENVIRONMENT names the profile and NODE_ENV and the deployment markers must agree with it: a production build is staging only when it says so and production otherwise, development refuses a deployment marker or another profile's name, and any other combination refuses to start."
+    },
+    {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/valo-runtime-activation.test.ts",
+      "test": "staging starts only as itself: its own database, private files and test keys, and none of production's",
+      "proves": "Staging's start-up refuses, each on its own, a missing or malformed database identifier or private directory, files that overlap another environment's, a live Paystack or sign-in key, customer AI or a sandbox switch on, any of production's own settings, and a database whose identity row is not staging's with those files; production refuses staging's settings and a staging database in turn."
+    },
+    {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "scripts/src/valo/architecture-check.test.ts",
+      "test": "the API reads a deployment through the helper that reads every marker, never one marker by its name",
+      "proves": "The repository rule refuses API code that reads a REPLIT_DEPLOYMENT variable by its name outside the helper that reads them all, so no check of a deployment lets one that sets only another marker pass as development."
+    },
+    {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "scripts/src/valo/synthetic-data.test.ts",
+      "test": "a drill that starts the API gives it only a synthetic Clerk test key of its own, and none of the operator's environment",
+      "proves": "An operator script that names Clerk's secret key without reading the operator's own writes only a literal synthetic test key and passes none of its own environment to the processes it starts, so a drill cannot carry a live sign-in key."
+    },
+    {
       "requirement": "RUL-001",
       "job": "web-performance",
       "file": "artifacts/api-server/src/scripts/public-screens-accessibility.test.ts",
