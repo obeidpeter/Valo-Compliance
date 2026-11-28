@@ -25,3 +25,4 @@ never edited after acceptance; a later record supersedes an earlier one.
 | [0018](0018-manual-library-publishing.md) | Manual publishing for practical guides, industry introductions and templates | Accepted |
 | [0019](0019-reuse-sign-in-check-on-four-read-routes.md) | Reuse a passed sign-in check on four more read routes | Accepted |
 | [0020](0020-owner-signed-checker-rules.md) | Owner sign-off for requirements-checker rules | Accepted |
+| [0021](0021-standing-daily-drafting-allowance.md) | A standing daily allowance for customers' drafting | Accepted under the owner's delegation; no amount recorded |
