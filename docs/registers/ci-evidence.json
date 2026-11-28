@@ -1829,6 +1829,62 @@
       "proves": "The drafting allowance migrations keep every row. Until the owner records a daily amount, or while it is nought, no customer's attempt is reserved; a customer's draft then reserves one only while the day's spending with its reservation stays within the amount, at most two in flight for two minutes each and a second attempt only after a settled first; a settled charge replaces its reservation, an unknown outcome keeps it without a slot, a receipt above its reservation, from an unpriced model or with too long an output halts the allowance until the owner records it again, and the next UTC day starts clean. Only a draft of the caller's own workspace reserves, settles or abandons an attempt, and the customer's role may call four functions and has no privilege on the ledger."
     },
     {
+      "requirement": "AI-007",
+      "job": "postgres",
+      "file": "artifacts/api-server/src/modules/ai-lanes/drafting-allowance.integration.test.ts",
+      "test": "the standing daily allowance lets a customer's own request reach the drafting assistant only within the day's recorded amount, with nothing held during the call",
+      "proves": "Through the drafting service's own path, with a stand-in for the provider and synthetic amounts in a disposable database: until an amount is recorded no customer request reaches the model; with room for one attempt a draft reaches it once and its receipt settles it; once the day's room is used up the next draft makes no call, is made from the customer's own fields with the allowance's words, and the manual editor saves it as a document; a receipt from a model the allocation does not price halts the allowance until the owner records it again; and no customer connection is inside a transaction while the model is asked."
+    },
+    {
+      "requirement": "AI-007",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/ai/standing-drafting.test.ts",
+      "test": "the standing path reserves just before the call, sends once with nothing held, and settles the receipt or marks the attempt unknown",
+      "proves": "With stand-ins for the provider and the allowance's ledger, a standing attempt is reserved with its request's own input bound just before it is sent once; each of the ledger's refusals, and any other failure to reserve, holds it with nothing sent; a request the allocation does not price, or a runtime that is not development, is refused before anything is reserved; and a receipt the ledger records as exceeding its reservation is not used."
+    },
+    {
+      "requirement": "AI-007",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/ai/standing-drafting.test.ts",
+      "test": "a standing attempt is priced as the finite allocation prices it, and as the ledger's database function does",
+      "proves": "A standing attempt is priced as the finite allocation prices tokens and as the ledger's database function reckons, at the recorded prices with the 10% uplift, rounded up."
+    },
+    {
+      "requirement": "AI-007",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/ai/standing-drafting-unloaded.test.ts",
+      "test": "a provider that cannot load reserves nothing and sends nothing",
+      "proves": "A provider that cannot load reserves none of the day's standing allowance and sends nothing."
+    },
+    {
+      "requirement": "AI-007",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/ai-lanes/valo-customer-ai.test.ts",
+      "test": "the largest request the drafting form can send reserves less than US$0.17 under the standing daily allowance (decision 0021)",
+      "proves": "No request the drafting form accepts reserves more than US$0.17 of the standing daily allowance, and each of the 60 frozen cases reserves about US$0.045."
+    },
+    {
+      "requirement": "AI-007",
+      "job": "foundation",
+      "file": "scripts/src/valo/architecture-check.test.ts",
+      "test": "only the drafting service asks the model under the standing daily allowance (decision 0021)",
+      "proves": "Only the drafting service may ask the model under the standing daily allowance: any other product file that names its call fails the repository rules."
+    },
+    {
+      "requirement": "AI-002",
+      "job": "postgres",
+      "file": "artifacts/api-server/src/modules/ai-lanes/drafting-allowance.integration.test.ts",
+      "test": "the standing daily allowance lets a customer's own request reach the drafting assistant only within the day's recorded amount, with nothing held during the call",
+      "proves": "Under the standing daily allowance, an answer the drafting service refuses brings one second attempt, which the allowance's ledger reserves only after the first has settled."
+    },
+    {
+      "requirement": "AI-009",
+      "job": "postgres",
+      "file": "artifacts/api-server/src/modules/ai-lanes/drafting-allowance.integration.test.ts",
+      "test": "the standing daily allowance lets a customer's own request reach the drafting assistant only within the day's recorded amount, with nothing held during the call",
+      "proves": "Under the standing daily allowance each attempt is sent with the attempt's 18-second timeout and no automatic retries; a timeout or a failed call leaves the attempt unknown, keeping its reservation and no slot, and the draft is made from the customer's own fields; and a pause of the workspace that begins during the first attempt stops the second."
+    },
+    {
       "requirement": "AI-008",
       "job": "foundation",
       "file": "artifacts/api-server/src/modules/ai-lanes/inference-customer-evaluation.test.ts",
