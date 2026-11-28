@@ -15,7 +15,10 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
  *
  * A higher drafting allowance lets more drafts be asked for in a day. Spending on the AI provider is
  * still bounded by the owner's approved inference budget (decision 0008), which these settings never
- * change.
+ * change. The drafting assistant's daily spending is that budget for customers' own requests (decision
+ * 0021): what the owner allows those drafts to cost in a UTC day, in US cents. Its default is nought, so
+ * until the owner records a value no customer request reaches a model, and the database refuses any
+ * value above US$20 a day as well as the code.
  */
 type CountSetting = {
   kind: "count";
@@ -50,6 +53,15 @@ export const COMMERCIAL_SETTINGS = {
     unit: "drafts a day",
     defaultValue: 120,
     max: 1200,
+  },
+  // Decision 0021: the standing daily allowance's amount, which its ledger reads in the database.
+  drafting_daily_spend: {
+    kind: "count",
+    title: "The drafting assistant's daily spending on customers' drafts",
+    unit: "US cents a day",
+    defaultValue: 0,
+    // US$20 a day, as the database's check (migration drafting_allowance).
+    max: 2000,
   },
   // The access rule (slice 3b): each new order records the value in effect when it is made, and keeps it.
   purchase_carries_to_later_editions: {

@@ -695,6 +695,11 @@ export interface CustomerAIUsage {
   globalAvailable: boolean;
   manualFallbackAvailable: boolean;
   policyNotice: string;
+  /**
+     * Why the owner's daily drafting allowance (decision 0021) stops the assistant today: its room is used up, or it is stopped while its cost is checked. None otherwise.
+     * @nullable
+     */
+  allowanceNotice: string | null;
 }
 
 export type ReleasedResourceKind = typeof ReleasedResourceKind[keyof typeof ReleasedResourceKind];
@@ -1338,6 +1343,7 @@ export type OwnerSettingKey = typeof OwnerSettingKey[keyof typeof OwnerSettingKe
 export const OwnerSettingKey = {
   drafting_workspace_daily: 'drafting_workspace_daily',
   drafting_daily_in_all: 'drafting_daily_in_all',
+  drafting_daily_spend: 'drafting_daily_spend',
   purchase_carries_to_later_editions: 'purchase_carries_to_later_editions',
 } as const;
 

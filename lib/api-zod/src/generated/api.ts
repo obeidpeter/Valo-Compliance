@@ -999,7 +999,8 @@ export const GetCustomerAIUsageResponse = zod.object({
   "minuteLimit": zod.int(),
   "globalAvailable": zod.boolean(),
   "manualFallbackAvailable": zod.boolean(),
-  "policyNotice": zod.string()
+  "policyNotice": zod.string(),
+  "allowanceNotice": zod.string().nullable().describe('Why the owner\'s daily drafting allowance (decision 0021) stops the assistant today: its room is used up, or it is stopped while its cost is checked. None otherwise.')
 })
 
 
@@ -2615,7 +2616,7 @@ export const listOwnerSettingsResponseItemsMax = 20;
 
 export const ListOwnerSettingsResponse = zod.object({
   "items": zod.array(zod.object({
-  "key": zod.enum(['drafting_workspace_daily', 'drafting_daily_in_all', 'purchase_carries_to_later_editions']),
+  "key": zod.enum(['drafting_workspace_daily', 'drafting_daily_in_all', 'drafting_daily_spend', 'purchase_carries_to_later_editions']),
   "kind": zod.enum(['count', 'yes-no']).describe('A whole number, or yes or no'),
   "title": zod.string(),
   "unit": zod.string().nullable().describe('What a whole number counts; none for yes or no'),
@@ -2648,7 +2649,7 @@ export const recordOwnerSettingBodyConfirmRegExp = new RegExp('^[0-9a-f]{64}$');
 
 
 export const RecordOwnerSettingBody = zod.object({
-  "key": zod.enum(['drafting_workspace_daily', 'drafting_daily_in_all', 'purchase_carries_to_later_editions']),
+  "key": zod.enum(['drafting_workspace_daily', 'drafting_daily_in_all', 'drafting_daily_spend', 'purchase_carries_to_later_editions']),
   "value": zod.string().regex(recordOwnerSettingBodyValueRegExp),
   "from": zod.string().min(recordOwnerSettingBodyFromMin).max(recordOwnerSettingBodyFromMax),
   "reference": zod.string().min(recordOwnerSettingBodyReferenceMin).max(recordOwnerSettingBodyReferenceMax).describe('Where the owner\'s approval is written'),
@@ -2665,7 +2666,7 @@ export const recordOwnerSettingResponseClosedMax = 100;
 
 export const RecordOwnerSettingResponse = zod.object({
   "settingId": zod.uuid(),
-  "key": zod.enum(['drafting_workspace_daily', 'drafting_daily_in_all', 'purchase_carries_to_later_editions']),
+  "key": zod.enum(['drafting_workspace_daily', 'drafting_daily_in_all', 'drafting_daily_spend', 'purchase_carries_to_later_editions']),
   "value": zod.union([zod.int().min(recordOwnerSettingResponseValueMinOne),zod.boolean()]),
   "from": zod.coerce.date(),
   "closed": zod.array(zod.object({
@@ -2686,7 +2687,7 @@ export const previewOwnerSettingBodyFromMax = 40;
 
 
 export const PreviewOwnerSettingBody = zod.object({
-  "key": zod.enum(['drafting_workspace_daily', 'drafting_daily_in_all', 'purchase_carries_to_later_editions']),
+  "key": zod.enum(['drafting_workspace_daily', 'drafting_daily_in_all', 'drafting_daily_spend', 'purchase_carries_to_later_editions']),
   "value": zod.string().regex(previewOwnerSettingBodyValueRegExp).describe('A whole number, such as 30, or yes or no'),
   "from": zod.string().min(previewOwnerSettingBodyFromMin).max(previewOwnerSettingBodyFromMax).describe('now, or a time with its offset, such as 2026-12-01T00:00:00+01:00')
 })
@@ -2703,7 +2704,7 @@ export const PreviewOwnerSettingResponse = zod.object({
   "yes": zod.string().nullable(),
   "no": zod.string().nullable(),
   "terms": zod.object({
-  "key": zod.enum(['drafting_workspace_daily', 'drafting_daily_in_all', 'purchase_carries_to_later_editions']),
+  "key": zod.enum(['drafting_workspace_daily', 'drafting_daily_in_all', 'drafting_daily_spend', 'purchase_carries_to_later_editions']),
   "value": zod.union([zod.int().min(previewOwnerSettingResponseTermsValueMinOne),zod.boolean()]),
   "from": zod.string()
 }),

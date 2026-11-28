@@ -275,7 +275,7 @@ export const SETTINGS = {
   VALO_CUSTOMER_AI_ENABLED: {
     group: "AI",
     description:
-      "Must be `false` in the production rehearsal. Customer AI otherwise runs only inside an owner-approved finite budget context.",
+      "Must be `false` in the production rehearsal. Customer AI otherwise runs only inside an owner-approved finite budget context, or, in development, under the owner's standing daily drafting allowance (decision 0021).",
     example: "false",
   },
 

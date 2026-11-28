@@ -762,7 +762,7 @@ schemas:
         items: { $ref: "#/components/schemas/OwnerSetting" }
   OwnerSettingKey:
     type: string
-    enum: [drafting_workspace_daily, drafting_daily_in_all, purchase_carries_to_later_editions]
+    enum: [drafting_workspace_daily, drafting_daily_in_all, drafting_daily_spend, purchase_carries_to_later_editions]
   OwnerSettingKind:
     type: string
     description: A whole number, or yes or no

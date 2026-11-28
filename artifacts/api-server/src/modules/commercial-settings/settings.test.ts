@@ -22,6 +22,8 @@ test("each setting is listed with its kind, its default, the rule the code held,
     [
       ["drafting_workspace_daily", "count", 30, 300],
       ["drafting_daily_in_all", "count", 120, 1200],
+      // Decision 0021: nought, so no customer request reaches a model until the owner records an amount.
+      ["drafting_daily_spend", "count", 0, 2000],
       ["purchase_carries_to_later_editions", "yes-no", true, null],
     ],
   );
@@ -38,6 +40,15 @@ test("a value's terms are a listed setting, a whole number up to the setting's m
     { key: "drafting_daily_in_all", value: 0, from: "2026-12-01T00:00:00+01:00" },
   );
   assert.equal(commercialSettingTerms({ ...base, value: "300" }).value, 300);
+  // The drafting assistant's daily spending is in whole US cents, up to US$20 a day.
+  const spend = { key: "drafting_daily_spend", from: "now" };
+  assert.deepEqual(commercialSettingTerms({ ...spend, value: "5" }), {
+    key: "drafting_daily_spend",
+    value: 5,
+    from: "now",
+  });
+  assert.equal(commercialSettingTerms({ ...spend, value: "2000" }).value, 2000);
+  assert.equal(commercialSettingTerms({ ...spend, value: "0" }).value, 0);
   // The access rule is yes or no.
   const rule = { key: "purchase_carries_to_later_editions", from: "now" };
   assert.deepEqual(commercialSettingTerms({ ...rule, value: "no" }), {
@@ -62,6 +73,8 @@ test("a value's terms are a listed setting, a whole number up to the setting's m
     [{ value: "" }, /as a whole number/],
     [{ value: "301" }, /is at most 300 drafts a day/],
     [{ key: "drafting_daily_in_all", value: "1201" }, /is at most 1200 drafts a day/],
+    [{ key: "drafting_daily_spend", value: "2001" }, /is at most 2000 US cents a day/],
+    [{ key: "drafting_daily_spend", value: "0.05" }, /US cents a day as a whole number, such as 0/],
     [{ from: "tomorrow" }, /Give the start as now/],
     [{ from: "2026-12-01T00:00:00" }, /Give the start as now/],
   ] as const)

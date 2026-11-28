@@ -2808,7 +2808,7 @@ components:
         confirmBusinessDraft: { type: boolean }
     CustomerAIUsage:
       type: object
-      required: [enabled, workspaceUsed, workspaceDailyLimit, minuteLimit, globalAvailable, manualFallbackAvailable, policyNotice]
+      required: [enabled, workspaceUsed, workspaceDailyLimit, minuteLimit, globalAvailable, manualFallbackAvailable, policyNotice, allowanceNotice]
       properties:
         enabled: { type: boolean }
         workspaceUsed: { type: integer }
@@ -2817,6 +2817,7 @@ components:
         globalAvailable: { type: boolean }
         manualFallbackAvailable: { type: boolean }
         policyNotice: { type: string }
+        allowanceNotice: { type: [string, "null"], description: "Why the owner's daily drafting allowance (decision 0021) stops the assistant today: its room is used up, or it is stopped while its cost is checked. None otherwise." }
     ReleasedResource:
       type: object
       required: [id, slug, title, kind, industrySlugs, summary, body, reviewedAt, disclosure, scope, limitations, sources]
@@ -3229,7 +3230,7 @@ components:
           items: { $ref: "#/components/schemas/OwnerSetting" }
     OwnerSettingKey:
       type: string
-      enum: [drafting_workspace_daily, drafting_daily_in_all, purchase_carries_to_later_editions]
+      enum: [drafting_workspace_daily, drafting_daily_in_all, drafting_daily_spend, purchase_carries_to_later_editions]
     OwnerSettingKind:
       type: string
       description: A whole number, or yes or no

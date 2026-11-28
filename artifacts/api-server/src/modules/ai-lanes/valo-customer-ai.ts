@@ -125,14 +125,24 @@ export const dailyAllowanceReachedNotice =
 /** Said while a receipt above its reservation has halted the standing allowance. */
 export const dailyAllowanceHaltedNotice =
   "AI drafting is stopped while Valo checks what it has cost, so this draft is made from your own fields. The independent manual editor remains available.";
+/** Said when two attempts, from any workspace, are already with the assistant. */
+export const draftingBusyNotice =
+  "The drafting assistant is busy with other drafts just now, so this draft is made from your own fields. The independent manual editor remains available, and you can ask the assistant again in a minute.";
 /**
  * What a draft says when the standing allowance's ledger refused its attempt just before the call: the
- * day's room was taken meanwhile, or a receipt halted the allowance.
+ * day's room was taken meanwhile, a receipt halted the allowance, or two attempts were already in flight.
  */
 const standingNotices: Partial<Record<string, string>> = {
   AI_DAILY_ALLOWANCE_REACHED: dailyAllowanceReachedNotice,
   AI_DAILY_ALLOWANCE_HALTED: dailyAllowanceHaltedNotice,
+  AI_DRAFTING_BUSY: draftingBusyNotice,
 };
+/** What the editor's usage says while the day's allowance has no room for another draft. */
+export const allowanceUsedUpUsageNotice =
+  "Today's AI drafting allowance is used up. The independent manual editor remains available, and the assistant can be asked again after midnight UTC (1:00 in Lagos).";
+/** What the editor's usage says while the allowance is halted. */
+export const allowanceHaltedUsageNotice =
+  "AI drafting is stopped while Valo checks what it has cost. The independent manual editor remains available.";
 /** Said when a pause began while the draft was with the assistant, so nothing from it is used. */
 export const pausedDuringDraftNotice =
   "AI was paused while this draft was being prepared, so nothing from AI is used in it. Supplied fields remain editable; no successful AI completion is claimed.";
@@ -179,10 +189,9 @@ export async function customerAIUsage(actor: WorkspaceActor) {
     const b = await budget(tx, actor.workspaceId, actor.identityId),
       limits = await allowances(tx);
     const { lane, spend } = await draftingLane(tx, actor.workspaceId);
+    const room = lane === "standing" && spend!.committedNano + smallestReservation <= spend!.allowanceNano;
     return GetCustomerAIUsageResponse.parse({
-      enabled:
-        lane === "finite" ||
-        (lane === "standing" && spend!.committedNano + smallestReservation <= spend!.allowanceNano),
+      enabled: lane === "finite" || room,
       workspaceUsed: b.workspaceUsed,
       workspaceDailyLimit: limits.workspaceDailyLimit,
       minuteLimit: 5,
@@ -190,6 +199,13 @@ export async function customerAIUsage(actor: WorkspaceActor) {
       manualFallbackAvailable: true,
       policyNotice:
         "AI drafting runs only within an explicitly approved finite development work item, or within the owner's daily drafting allowance while it has room. Historical unknown charges are retained separately from any approved additional allowance. Existing daily ceilings and the independent manual editor are unchanged. Provider retention and production use are not approved.",
+      // The standing allowance's own reason, when it is the one that stops the assistant today.
+      allowanceNotice:
+        lane === "standing" && !room
+          ? allowanceUsedUpUsageNotice
+          : lane === "off" && !!spend?.halted && spend.allowanceNano > 0
+            ? allowanceHaltedUsageNotice
+            : null,
     });
   });
 }

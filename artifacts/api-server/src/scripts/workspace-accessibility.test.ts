@@ -483,6 +483,7 @@ const answers: Record<string, unknown> = {
     globalAvailable: false,
     manualFallbackAvailable: true,
     policyNotice: "Synthetic test fixture: AI drafting is not enabled.",
+    allowanceNotice: null,
   }),
   [`GET /workspace/ai-drafts/${DRAFT}`]: api.GetCustomerAIDraftResponse.parse({
     id: DRAFT,

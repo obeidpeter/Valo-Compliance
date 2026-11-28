@@ -94,7 +94,7 @@ schemas:
       confirmBusinessDraft: { type: boolean }
   CustomerAIUsage:
     type: object
-    required: [enabled, workspaceUsed, workspaceDailyLimit, minuteLimit, globalAvailable, manualFallbackAvailable, policyNotice]
+    required: [enabled, workspaceUsed, workspaceDailyLimit, minuteLimit, globalAvailable, manualFallbackAvailable, policyNotice, allowanceNotice]
     properties:
       enabled: { type: boolean }
       workspaceUsed: { type: integer }
@@ -103,3 +103,4 @@ schemas:
       globalAvailable: { type: boolean }
       manualFallbackAvailable: { type: boolean }
       policyNotice: { type: string }
+      allowanceNotice: { type: [string, "null"], description: "Why the owner's daily drafting allowance (decision 0021) stops the assistant today: its room is used up, or it is stopped while its cost is checked. None otherwise." }

@@ -83,12 +83,23 @@ Two migrations, the first made from the Drizzle schema and the second written by
   `modules/ai/standing-drafting.ts`, where the call is defined, and the drafting service name it. Tests
   may.
 
-## Slice 3: the owner's setting and what customers read (to build)
+## Slice 3: the owner's setting and what customers read (built)
 
-The setting on the owner's screen with the two draft allowances, what the editor shows of the day's
-allowance, and the words for a draft refused because two attempts are already with the assistant.
-Until it is built, nothing records an amount but a test's own disposable database, so no customer
-request reaches a model.
+- **The setting** is `drafting_daily_spend`, "The drafting assistant's daily spending on customers'
+  drafts", in US cents a day (`COMMERCIAL_SETTINGS` in `modules/commercial-settings`). Its default is
+  nought and its most 2,000, as the database's check. The owner records it on the screen where they
+  record prices and the two draft allowances, with the same preview, checksum and approval reference and
+  their own sign-in as the approval's author ([commercial settings](commercial-settings.md)). Recording
+  it is the owner's approval of that AI budget; nothing else records one. No value is recorded.
+- **What the editor shows.** The usage the editor reads carries `allowanceNotice`: when the day's room
+  is used up, "Today's AI drafting allowance is used up. The independent manual editor remains
+  available, and the assistant can be asked again after midnight UTC (1:00 in Lagos)."; while the
+  allowance is halted, "AI drafting is stopped while Valo checks what it has cost. The independent
+  manual editor remains available."; otherwise none. The usage panel shows it below whether AI drafting
+  and manual drafting are available.
+- **A draft refused because two attempts are already with the assistant** says so: "The drafting
+  assistant is busy with other drafts just now, so this draft is made from your own fields. The
+  independent manual editor remains available, and you can ask the assistant again in a minute."
 
 ## Tests
 
@@ -135,3 +146,11 @@ request reaches a model.
   model is asked; and the amount is closed again at the end.
 - `scripts/src/valo/architecture-check.test.ts`: only the drafting service asks the model under the
   standing allowance.
+- Slice 3: `modules/commercial-settings/settings.test.ts` lists the daily spending with its default of
+  nought and its most of 2,000, and takes a value only as whole US cents up to it; the staff library's
+  database test lists it on the owner's screen; the standing path's database test records its synthetic
+  amounts through the function the owner's route calls, finds the usage's reason when the day's room is
+  used up and while the allowance is halted, and none otherwise, and holds two drafts from two
+  workspaces with the assistant so that a third makes no call and says the assistant is busy, before
+  both finish; and `artifacts/valo/src/components/ai-draft-shared.test.tsx` shows the reason in the usage
+  panel, and nothing when there is none.

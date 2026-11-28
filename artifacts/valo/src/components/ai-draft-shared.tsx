@@ -85,6 +85,11 @@ export function UsageCard({
         </li>
         <li>Manual drafting {u.manualFallbackAvailable ? "available" : "unavailable"}</li>
       </ul>
+      {u.allowanceNotice && (
+        <p className="mt-3 text-xs leading-relaxed text-foreground" data-testid="text-ai-allowance">
+          {u.allowanceNotice}
+        </p>
+      )}
       {u.policyNotice && (
         <p className="mt-3 border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">
           {u.policyNotice}

@@ -184,9 +184,13 @@ takes no payment, and no sample price is carried into production.
   | --- | --- | --- |
   | The drafting assistant's daily allowance for each workspace | 30 | Each drafting request |
   | The drafting assistant's daily allowance in all | 120 | Each drafting request |
+  | The drafting assistant's daily spending on customers' drafts, in US cents a day | 0 | The standing allowance's ledger, before each call |
   | Whether a purchase carries to its template's later editions | yes | Each new order |
 
-  A value far above today's is refused as a likely typing error, as a price above ₦10,000,000 is.
+  A value far above today's is refused as a likely typing error, as a price above ₦10,000,000 is. The
+  daily spending is an AI budget (decision 0021): nought until the owner records a value, so no customer
+  request reaches a model, and at most 2,000 US cents (US$20) a day, which the database refuses beyond
+  as well as the code ([the drafting allowance](drafting-allowance.md)).
 - **Who.** Only the owner records a value, on the same screen as prices, with the same preview,
   checksum and approval reference. A higher drafting allowance can raise spending on the AI provider,
   which is the owner's to approve.
@@ -218,7 +222,9 @@ and 3b, the access rule that each order records.
   pages; a preview of the exact terms and their checksum; a recording given that checksum, with the
   owner's own sign-in as the approval's author. The System area shows the panel below the prices.
 - Spending on the AI provider stays bounded by the approved inference budget (decision 0008), which no
-  setting changes: a higher allowance only lets more drafts be asked for.
+  setting changes: a higher allowance only lets more drafts be asked for. The drafting assistant's daily
+  spending (decision 0021) is that budget for customers' own requests, and recording it is the owner's
+  approval of it.
 
 **Slice 3a: tests.**
 - **Unit:** each setting with its default and its most; a value is a whole number up to the most; the

@@ -12,8 +12,8 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 //
 // The provider's client is a stand-in, so nothing is sent and nothing is spent. The amounts are
 // synthetic, recorded in this test's own disposable database only, and closed again at the end. The
-// owner records the real amount on their screen (decision 0021, slice 3); until that screen knows the
-// setting, this test writes its synthetic versions as that screen will, closing the one before.
+// owner records the real amount on their screen; this test records its synthetic ones with the function
+// that screen's route calls, under a synthetic approval.
 test(
   "the standing daily allowance lets a customer's own request reach the drafting assistant only within the day's recorded amount, with nothing held during the call",
   { skip: process.env.VALO_RUN_DB_TESTS !== "synthetic-development-only" },
@@ -58,12 +58,17 @@ test(
     const { resolveWorkspace } = await import("../workspaces");
     const {
       acceptCustomerAIDraft,
+      allowanceHaltedUsageNotice,
+      allowanceUsedUpUsageNotice,
       createCustomerAIDraft,
       customerAIUsage,
       dailyAllowanceHaltedNotice,
       dailyAllowanceReachedNotice,
+      draftingBusyNotice,
       pausedDuringDraftNotice,
     } = await import("./valo-customer-ai");
+    const { commercialSettingTerms, commercialSettingTermsId, recordCommercialSettingIn } =
+      await import("../commercial-settings");
     const { customerCompletionRequest } = await import("./valo-customer-ai-model");
     const { customerProviderPayload } = await import("./valo-customer-ai-domain");
     const { standingCostNano, standingInputBound } = await import("../ai");
@@ -83,15 +88,19 @@ test(
     const inputBound = standingInputBound(request);
     const reservation = standingCostNano(inputBound, 8192);
 
-    /** The owner's daily spending, in US cents, as their screen records it: a new version closing the last. */
+    /** The owner's daily spending, in US cents, recorded as their screen records it: a new version closing the last. */
     const recordSpend = (cents: number) =>
       db.transaction(async (tx) => {
-        await tx.execute(
-          sql`update valo_commercial_settings set effective_to = now() where key = 'drafting_daily_spend' and (effective_to is null or effective_to > now())`,
-        );
-        await tx.execute(
-          sql`insert into valo_commercial_settings(id, key, value, approval_reference, effective_from) values (${randomUUID()}::uuid, 'drafting_daily_spend', ${String(cents)}::jsonb, ${`synthetic-ci-drafting-allowance-${run} (approved by synthetic-ci)`}, now())`,
-        );
+        const terms = commercialSettingTerms({
+          key: "drafting_daily_spend",
+          value: String(cents),
+          from: "now",
+        });
+        await recordCommercialSettingIn(tx, terms, {
+          approvedBy: "synthetic-ci",
+          reference: `synthetic-ci-drafting-allowance-${run}`,
+          confirm: commercialSettingTermsId(terms),
+        });
       });
     type Spend = { allowanceNano: number; committedNano: number; inFlight: number; halted: boolean };
     /** The day's totals, as a customer's request reads them, in its workspace's scope. */
@@ -204,7 +213,7 @@ test(
       const first = await person();
       const day = await spend(first);
       await recordSpend(centsFor(day.committedNano, reservation));
-      assert.equal((await usage(first)).enabled, true);
+      assert.deepEqual([(await usage(first)).enabled, (await usage(first)).allowanceNotice], [true, null]);
       const used = await draft(first, [{ usage: { prompt_tokens: 4096, completion_tokens: 8192 } }]);
       assert.equal(used.asked, 1);
       assert.equal(used.preview.status, "ready");
@@ -230,7 +239,11 @@ test(
       // The day's room is used up: no call, the allowance's own words, and the manual editor still saves
       // the supplied fields as a document.
       const second = await person();
-      assert.equal((await usage(second)).enabled, false);
+      // The editor's usage says why, in the allowance's own words.
+      assert.deepEqual(
+        [(await usage(second)).enabled, (await usage(second)).allowanceNotice],
+        [false, allowanceUsedUpUsageNotice],
+      );
       const reached = await draft(second);
       assert.equal(reached.asked, 0);
       assert.equal(reached.preview.status, "manual_fallback");
@@ -271,6 +284,49 @@ test(
           [2, "settled"],
         ],
       );
+
+      // Two drafts, from two workspaces, are with the assistant at once: a third finds no free slot, makes
+      // no call and is made from the customer's own fields with words that say the assistant is busy; the
+      // two then finish as usual.
+      {
+        const [one, two, third] = [await person(), await person(), await person()];
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => (release = resolve));
+        let entered = 0;
+        let bothIn!: () => void;
+        const both = new Promise<void>((resolve) => (bothIn = resolve));
+        answer = async () => {
+          if (++entered === 2) bothIn();
+          await gate;
+          return {
+            id: `synthetic-standing-response-${randomUUID()}`,
+            model: "gpt-5.4-mini-2026-03-17",
+            created: Math.floor(Date.now() / 1000),
+            choices: [{ finish_reason: "stop", message: { content: plan(true) } }],
+            usage: { prompt_tokens: 1200, completion_tokens: 60, total_tokens: 1260 },
+          };
+        };
+        const ask = (actor: Actor) =>
+          runInWorkspaceScope(actor.workspaceId, () =>
+            createCustomerAIDraft(actor, { ...input, idempotencyKey: randomUUID() }),
+          );
+        const held = [ask(one), ask(two)];
+        await both;
+        assert.equal((await spend(third)).inFlight, 2);
+        const busy = await draft(third);
+        assert.equal(busy.asked, 0);
+        assert.equal(busy.preview.status, "manual_fallback");
+        assert.equal(busy.row.failureCode, "AI_DRAFTING_BUSY");
+        assert.ok(busy.preview.limitations.includes(draftingBusyNotice));
+        assert.deepEqual(busy.ledger, []);
+        release();
+        const finished = await Promise.all(held);
+        assert.deepEqual(
+          finished.map((preview) => preview.status),
+          ["ready", "ready"],
+        );
+        assert.equal((await spend(third)).inFlight, 0);
+      }
 
       // A timeout, and a provider that fails: the attempt is marked unknown, keeps its reservation against
       // the day and holds no slot; the draft is the manual fallback.
@@ -339,7 +395,10 @@ test(
       );
       const stopped = await person();
       assert.equal((await spend(stopped)).halted, true);
-      assert.equal((await usage(stopped)).enabled, false);
+      assert.deepEqual(
+        [(await usage(stopped)).enabled, (await usage(stopped)).allowanceNotice],
+        [false, allowanceHaltedUsageNotice],
+      );
       const halted = await draft(stopped);
       assert.equal(halted.asked, 0);
       assert.equal(halted.row.failureCode, "AI_DAILY_ALLOWANCE_HALTED");
@@ -351,7 +410,10 @@ test(
       await recordSpend(centsFor((await spend(stopped)).committedNano, 2 * reservation));
       const resumed = await person();
       assert.equal((await spend(resumed)).halted, false);
-      assert.equal((await usage(resumed)).enabled, true);
+      assert.deepEqual(
+        [(await usage(resumed)).enabled, (await usage(resumed)).allowanceNotice],
+        [true, null],
+      );
       const again = await draft(resumed, [{ usable: true }]);
       assert.equal(again.preview.status, "ready");
       assert.deepEqual(
