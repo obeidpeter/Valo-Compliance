@@ -6650,6 +6650,34 @@
       "file": "artifacts/valo/src/components/library-exports.test.tsx",
       "test": "a file made from Valo's own questions, or from a released template's form, names where it came from",
       "proves": "The business library says a file made from Valo's own invoice questions was made from them, and one made from a released template's form was made from that release, by its title and version, where both had said they were made from no template."
+    },
+    {
+      "requirement": "DOC-005",
+      "job": "foundation",
+      "file": "artifacts/valo/src/lib/landing-tasks.test.ts",
+      "test": "a template page's sign-in returns the visitor to that template's page, and an address that is not a template's leads nowhere",
+      "proves": "The sign-in address a template's page links to carries the template, and once signed in or up the visitor is sent to that template's own page; an address that is not a template's, such as one with a slash, a query or a fragment, or a lone \".\" or \"..\", leads nowhere."
+    },
+    {
+      "requirement": "DOC-005",
+      "job": "foundation",
+      "file": "artifacts/valo/src/public-screens/template-detail.test.tsx",
+      "test": "a template's page sends a visitor who signs in from it back to that template's page",
+      "proves": "A free template's page and a premium template's page without a price, rendered as the server renders them before it knows the visitor, link \"Sign in to continue\" to the sign-in address that carries the template, which leads back to that page."
+    },
+    {
+      "requirement": "DOC-005",
+      "job": "web-performance",
+      "file": "artifacts/api-server/src/scripts/public-server-pages.test.ts",
+      "test": "a template's page leads a visitor who is not signed in through sign-in with that template chosen, in the server's HTML",
+      "proves": "In the compiled web app's HTML for a released template's page, the one sign-in link in the page's content reads \"Sign in to continue\" and goes to the sign-in page with that template chosen."
+    },
+    {
+      "requirement": "DOC-005",
+      "job": "web-performance",
+      "file": "artifacts/api-server/src/scripts/public-screens-accessibility.test.ts",
+      "test": "a visitor who signs in or up from a template's page is handed back to that template's page afterwards, with the choice kept on the other form; an address that is not a template's is handed nowhere",
+      "proves": "In a browser, the sign-in and sign-up pages hand the identity provider's form a template's own page to go to afterwards, and the other form's address with the template kept; for a made-up template address they hand it nothing. The provider's forms are stand-ins that show what they are handed, so the provider's own redirect is not exercised."
     }
   ]
 }
