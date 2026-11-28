@@ -15,9 +15,10 @@ import {
   missingCustomerFields,
   unsupportedCustomerInput,
   unsupportedLimitations,
+  type CustomerAIInput,
   type CustomerPreview,
 } from "./valo-customer-ai-domain";
-import { organizeCustomerDraft } from "./valo-customer-ai-model";
+import { organizeCustomerDraft, type CustomerStillOn } from "./valo-customer-ai-model";
 import type { WorkspaceTx } from "../rules";
 import { createDocumentInTransaction, getDocument } from "../documents";
 import type { WorkspaceActor } from "../workspaces";
@@ -59,8 +60,14 @@ async function enabled(tx: WorkspaceTx, workspaceId: string) {
   } catch {
     return false;
   }
-  // A workspace may be additionally paused; it can never override a global or
-  // production pause. Resolving this key uses the authorised server workspace.
+  return unpaused(tx, workspaceId);
+}
+/**
+ * Whether no pause stops the drafting assistant for this workspace: all AI, the assistant itself, or
+ * the workspace alone. A workspace may be additionally paused; it can never override a global or
+ * production pause. Resolving this key uses the authorised server workspace.
+ */
+async function unpaused(tx: WorkspaceTx, workspaceId: string) {
   const { valoSafetySwitches } = await runtime();
   const flags = await tx
     .select()
@@ -70,6 +77,9 @@ async function enabled(tx: WorkspaceTx, workspaceId: string) {
     );
   return flags.every((flag) => flag.enabled);
 }
+/** Said when a pause began while the draft was with the assistant, so nothing from it is used. */
+export const pausedDuringDraftNotice =
+  "AI was paused while this draft was being prepared, so nothing from AI is used in it. Supplied fields remain editable; no successful AI completion is claimed.";
 async function budget(tx: WorkspaceTx, workspaceId: string, identityId: string, now = new Date()) {
   const { valoAIDrafts } = await runtime();
   const start = new Date(now);
@@ -124,15 +134,20 @@ export async function customerAIUsage(actor: WorkspaceActor) {
     });
   });
 }
+/** How the drafting service asks for a draft: the request, and a check that no pause has begun since. */
+export type CustomerDraftAdapter = (
+  input: CustomerAIInput,
+  stillOn: CustomerStillOn,
+) => ReturnType<typeof organizeCustomerDraft>;
 export async function createCustomerAIDraft(
   actor: WorkspaceActor,
   raw: unknown,
-  adapter = organizeCustomerDraft,
+  adapter: CustomerDraftAdapter = (input, stillOn) => organizeCustomerDraft(input, undefined, stillOn),
 ) {
   const input = customerAIInput.parse(raw);
   const { idempotencyKey, ...facts } = input,
     inputHash = hashAI(facts);
-  const { valoAIDrafts, workspaceTransaction, workspaceEvent } = await runtime();
+  const { valoAIDrafts, workspaceReadTransaction, workspaceTransaction, workspaceEvent } = await runtime();
   const reserved = await workspaceTransaction(actor, async (tx) => {
     const [old] = await tx
       .select()
@@ -214,8 +229,10 @@ export async function createCustomerAIDraft(
   });
   if (!reserved.call) return serializeAIPreview(reserved.row);
   let result: Awaited<ReturnType<typeof organizeCustomerDraft>>;
+  // A short read of the three pauses for the assistant's next attempt; nothing is held during a call.
+  const stillOn = () => workspaceReadTransaction(actor, (tx) => unpaused(tx, actor.workspaceId));
   try {
-    result = await adapter(input);
+    result = await adapter(input, stillOn);
   } catch {
     result = { plan: null, runs: [], providerInputHash: "", failureCode: "AI_PROVIDER_UNAVAILABLE" };
   }
@@ -229,30 +246,37 @@ export async function createCustomerAIDraft(
     if (row.status !== "running") return serializeAIPreview(row);
     const calls = result.runs.filter((r) => r.outboundAttempted).length;
     const model = [...result.runs].reverse().find((r) => r.outboundAttempted && r.model)?.model ?? null;
+    // Pauses are rechecked in the transaction that saves the answer (AGENTS.md): a pause that began
+    // while the draft was with the assistant keeps its answer out. The attempts made are still recorded.
+    const paused = result.failureCode === "AI_PAUSED" || !(await unpaused(tx, actor.workspaceId));
+    const plan = paused ? null : result.plan;
+    const failureCode = paused ? "AI_PAUSED" : result.failureCode;
     const preview = customerPreview(
       row.id,
       input,
-      result.plan ? "ready" : "manual_fallback",
-      result.plan,
+      plan ? "ready" : "manual_fallback",
+      plan,
       inputHash,
       calls,
       model,
-      result.failureCode
-        ? [
-            `${result.failureCode}: AI did not provide a usable draft. Supplied fields remain editable; no successful AI completion is claimed.`,
-          ]
-        : [],
+      paused
+        ? [pausedDuringDraftNotice]
+        : result.failureCode
+          ? [
+              `${result.failureCode}: AI did not provide a usable draft. Supplied fields remain editable; no successful AI completion is claimed.`,
+            ]
+          : [],
     );
     const [updated] = await tx
       .update(valoAIDrafts)
       .set({
         status: preview.status,
         preview,
-        plan: result.plan,
+        plan,
         providerRuns: result.runs,
         providerCalls: calls,
         providerInputHash: result.providerInputHash || null,
-        failureCode: result.failureCode,
+        failureCode,
         updatedAt: new Date(),
       })
       .where(eq(valoAIDrafts.id, row.id))

@@ -81,14 +81,24 @@ async function providerCompletion(
     onOutbound,
   });
 }
+/**
+ * Whether no pause has begun since the draft went to the assistant. The drafting service reads its
+ * three pauses (all AI, the assistant, the workspace) for it; a caller without them passes none.
+ */
+export type CustomerStillOn = () => Promise<boolean>;
 export async function organizeCustomerDraft(
   input: CustomerAIInput,
   invoke: CustomerTransport = providerCompletion,
+  stillOn: CustomerStillOn = async () => true,
 ) {
   const payload = customerProviderPayload(input),
     providerInputHash = hashAI(payload),
     runs: CustomerProviderRun[] = [];
   for (let attempt = 1; attempt <= 2; attempt++) {
+    // The first attempt follows the drafting service's own check. Pauses are checked just before each
+    // call (AGENTS.md), so one that began during the first attempt stops the second.
+    if (attempt > 1 && !(await stillOn()))
+      return { plan: null, runs, providerInputHash, failureCode: "AI_PAUSED" };
     const start = Date.now();
     let outboundAttempted = false;
     try {

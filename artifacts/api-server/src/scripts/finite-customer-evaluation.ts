@@ -217,9 +217,9 @@ async function main() {
         const preview = await createCustomerAIDraft(
           workspaceActorFromRecord(actor),
           input,
-          async (current) => {
+          async (current, stillOn) => {
             newProviderAttempts = null;
-            const response = await organizeCustomerDraft(current);
+            const response = await organizeCustomerDraft(current, undefined, stillOn);
             newProviderAttempts = response.runs.filter((run) => run.outboundAttempted).length;
             return response;
           },

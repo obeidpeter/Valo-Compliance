@@ -45,6 +45,32 @@ manual editor remains available." No provider is asked. The editor, saved docume
 purchases and downloads work as before. When the pause is removed, the next request asks the assistant
 again.
 
+## A pause that begins during a draft
+
+AGENTS.md asks that pauses be checked just before each call, and checked again in the transaction that
+saves the call's result. A draft reads the three pauses (all AI's, the drafting assistant's own and the
+workspace's own switch) when it is reserved. The assistant is then asked outside any transaction, up to
+twice: a second time when its first answer is refused. Before this change nothing read the assistant's
+pause or the workspace's again once the draft was reserved. A pause that began while the draft was with
+the assistant did not stop the second attempt, and the answer was saved as the draft. All AI's pause was
+read again only by the gate inside each managed call.
+
+Now both lanes, which save their drafts through the drafting service, read the three pauses twice more:
+
+- Before the second attempt, `organizeCustomerDraft` (`modules/ai-lanes/valo-customer-ai-model.ts`) asks
+  the drafting service whether a pause has begun. The service reads the three switches in a short
+  transaction of its own, and nothing is held while the assistant is asked. If one is on, there is no
+  second attempt.
+- The transaction that saves the answer reads them again. If one is on, or the second attempt was
+  stopped, nothing from the assistant is used. The draft is the manual fallback made from the fields the
+  customer supplied. Its failure code is `AI_PAUSED`, and it carries the notice "AI was paused while this
+  draft was being prepared, so nothing from AI is used in it. Supplied fields remain editable; no
+  successful AI completion is claimed." The attempts made are still recorded.
+
+The two operator commands that ask the assistant with an adapter of their own,
+`scripts/finite-customer-evaluation.ts` and `scripts/customer-source-suite.ts`, pass the service's check
+on to it. No test runs those two commands.
+
 ## What it does not change
 
 - All AI's pause still stops everything, the drafting assistant included.
@@ -63,6 +89,16 @@ again.
   read as before. The record and the switch hold the actor, the reason and the customer impact, and the
   staff list shows the pause apart from all AI's. After the pause is removed, the assistant is on again
   in both workspaces and the next request asks the stand-in.
+- `modules/ai-lanes/drafting-pause-during-draft.integration.test.ts`, in the postgres job: each draft goes
+  through the drafting service's own path to a stand-in for the managed call. For each of the three
+  pauses, a pause that begins while the stand-in prepares a usable answer leaves the draft the manual
+  fallback made from the supplied fields. Its plan is discarded, its failure code is `AI_PAUSED`, its
+  limitations include the notice and its one attempt is recorded. A pause that begins during a first
+  attempt whose answer is refused stops the second. Without a pause the same stand-ins make the draft, and
+  a refused first answer brings a second attempt.
+- `modules/ai-lanes/valo-customer-ai.test.ts`, in the foundation job: the pause check is asked once,
+  after the first attempt and just before the second. When it says a pause has begun, no second attempt
+  is made and the result's failure code is `AI_PAUSED`.
 - `modules/ai-lanes/inference-customer-runtime.test.ts`: the evaluation lane reads `customer_ai` and the
   workspace's own switch, and refuses while either is off.
 - `components/source-safety-controls.test.tsx`, in the foundation job: the four cards in order, what

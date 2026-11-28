@@ -162,6 +162,52 @@ test("invalid provider structure gets one bounded retry, never fake success", as
   assert.equal(r.failureCode, "AI_SCHEMA_INVALID");
   assert.equal(r.runs.filter((run) => run.outboundAttempted).length, 0);
 });
+test("a pause that began during the first attempt stops the second, which is asked only just before it", async () => {
+  // AI-009 and AGENTS.md: pauses are checked just before each call. The check is asked once, before
+  // the second attempt; the first follows the drafting service's own check.
+  const refused = {
+    id: "injected-negative-only",
+    model: "not-a-model",
+    choices: [{ message: { content: "{}" } }],
+  };
+  let calls = 0,
+    checks = 0;
+  const paused = await organizeCustomerDraft(
+    input(),
+    async () => {
+      calls++;
+      return refused;
+    },
+    async () => {
+      checks++;
+      assert.equal(calls, 1, "the pause is checked after the first attempt, just before the second");
+      return false;
+    },
+  );
+  assert.deepEqual([calls, checks], [1, 1]);
+  assert.equal(paused.plan, null);
+  assert.equal(paused.failureCode, "AI_PAUSED");
+  assert.deepEqual(
+    paused.runs.map((run) => [run.attempt, run.outcome]),
+    [[1, "invalid_structured_plan"]],
+  );
+  // With no pause the second attempt is made, and the check is not asked again after it.
+  calls = 0;
+  checks = 0;
+  const retried = await organizeCustomerDraft(
+    input(),
+    async () => {
+      calls++;
+      return refused;
+    },
+    async () => {
+      checks++;
+      return true;
+    },
+  );
+  assert.deepEqual([calls, checks], [2, 1]);
+  assert.equal(retried.failureCode, "AI_SCHEMA_INVALID");
+});
 test("injected transport outage preserves manual fallback without logging private input", async () => {
   const r = await organizeCustomerDraft(input(), async () => {
     throw Error("Controlled synthetic outage");
