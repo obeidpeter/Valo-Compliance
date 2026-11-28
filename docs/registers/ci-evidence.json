@@ -5000,6 +5000,41 @@
       "proves": "An operator script that names Clerk's secret key without reading the operator's own writes only a literal synthetic test key and passes none of its own environment to the processes it starts, so a drill cannot carry a live sign-in key."
     },
     {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/session-verification.test.ts",
+      "test": "in staging only a test account signs in: one whose verified main address is at a domain reserved for testing",
+      "proves": "In staging a customer's sign-in is refused unless the account's verified main address is at a domain reserved for testing, a domain that only looks reserved or an address with no name is refused too, every other profile lets in whoever the provider verified, and no refusal is kept."
+    },
+    {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/lib/valo-managed-session.test.ts",
+      "test": "in staging a member of staff signs in only with a test account",
+      "proves": "In staging a member of staff's sign-in is refused unless their verified main address is at a domain reserved for testing, and outside staging the same account signs in."
+    },
+    {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/lib/valo-deployment-artifacts.test.ts",
+      "test": "each built activation is for its own profile, and refuses the other before it connects",
+      "proves": "The built rehearsal activation refuses a staging process and staging's activation a production one, each before it connects to a database, so neither host mode starts the other profile's processes."
+    },
+    {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "artifacts/valo/src/components/site-chrome.test.tsx",
+      "test": "the banner names the copy of Valo its build is for: staging asks for a test account, development keeps its notes",
+      "proves": "Staging's banner says it is staging and asks for a test account and made-up details, and every other build keeps the development banner with its notes."
+    },
+    {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "artifacts/valo/src/components/site-chrome.test.tsx",
+      "test": "a web build carries the profile it is built for to its pages, and none when it names none",
+      "proves": "The web app's build configuration carries VALO_ENVIRONMENT to its pages when it is built for staging, and nothing when it names no profile."
+    },
+    {
       "requirement": "RUL-001",
       "job": "web-performance",
       "file": "artifacts/api-server/src/scripts/public-screens-accessibility.test.ts",
