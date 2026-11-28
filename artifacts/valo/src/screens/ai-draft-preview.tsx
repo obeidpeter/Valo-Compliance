@@ -29,6 +29,7 @@ import { FinancialFields, FINANCIAL_BLOCK_IDS } from "@/components/financial-fie
 import { ErrorState, Notice, Skel } from "@/components/states";
 import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog";
 import { describeError } from "@/lib/api";
+import { followUpQuestions } from "@/lib/draft-follow-up";
 import { live } from "@/lib/checker";
 import { formatDocumentPlainText } from "@/lib/guided-prefill";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
@@ -187,10 +188,19 @@ export function AIDraftPreview({ id }: { id: string }) {
                   Still needed from you
                 </p>
                 <ul className="mt-2 grid gap-1 text-sm">
-                  {p.missingFields.map((m) => (
-                    <li key={m}>{m}</li>
+                  {followUpQuestions(p.missingFields).map((question) => (
+                    <li key={question}>{question}</li>
                   ))}
                 </ul>
+                {p.status === "needs_information" && (
+                  <Link
+                    href={"/workspace/ai?from=" + encodeURIComponent(p.id)}
+                    className="btn btn-primary btn-sm mt-3"
+                    data-testid="link-answer-follow-up"
+                  >
+                    Answer these and ask again
+                  </Link>
+                )}
               </div>
             )}
             {content && (

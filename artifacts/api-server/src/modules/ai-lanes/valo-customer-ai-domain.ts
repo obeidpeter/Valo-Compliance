@@ -68,8 +68,24 @@ export const customerPlanSchema = z
       .max(5),
   })
   .strict();
+/**
+ * Every answer a draft request can still need, by its field. The site asks each as a question of its
+ * own (artifacts/valo/src/lib/draft-follow-up.ts), and a test holds the two lists alike.
+ */
+export const CUSTOMER_MISSING_FIELDS = [
+  "issuerName",
+  "recipientName",
+  "documentNumber",
+  "issueDate",
+  "lineItems",
+  "amountDue",
+  "dueDate",
+  "balanceReconciliation",
+  "proposalPurposeAndScope",
+] as const;
+export type CustomerMissingField = (typeof CUSTOMER_MISSING_FIELDS)[number];
 export function missingCustomerFields(i: CustomerAIInput) {
-  const missing: string[] = [];
+  const missing: CustomerMissingField[] = [];
   for (const key of ["issuerName", "recipientName", "documentNumber", "issueDate"] as const)
     if (!i[key].trim()) missing.push(key);
   if (["invoice", "quotation"].includes(i.task) && !i.financialInput.lines.length) missing.push("lineItems");

@@ -4,6 +4,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { expect, type Page } from "@playwright/test";
 import * as api from "@workspace/api-zod";
 import { sha256 } from "@workspace/valo-core";
+import { buildBusinessDraft } from "@workspace/valo-core/customer-document";
 import { parseFormText } from "@workspace/valo-core/form-text";
 import { DRAFT_NOTICE } from "@workspace/valo-core/printed-page";
 import { GUIDED_TEMPLATE_IDS } from "@workspace/valo-core/guided";
@@ -53,6 +54,7 @@ const WORKSPACE = "00000000-0000-4000-8000-000000000001",
   DOCUMENT = "00000000-0000-4000-8000-00000000d001",
   ASSESSMENT = "00000000-0000-4000-8000-00000000a001",
   DRAFT = "00000000-0000-4000-8000-00000000e001",
+  NEEDS_DRAFT = "00000000-0000-4000-8000-00000000e002",
   TASK = "00000000-0000-4000-8000-00000000c001";
 const at = (day: number) => new Date(Date.UTC(2026, 10, day, 9)).toISOString();
 const profile = {
@@ -493,6 +495,39 @@ const answers: Record<string, unknown> = {
     providerCalls: 0,
     inputHash: "d".repeat(64),
     previewHash: "e".repeat(64),
+    acceptedDocumentId: null,
+  }),
+  // A quotation request that needs two more answers, with one note and the fixture's financial details,
+  // built as the server builds a draft it has not asked the assistant for. A quotation, not the form's
+  // first choice of an invoice, so that opening it again shows the request's own task.
+  [`GET /workspace/ai-drafts/${NEEDS_DRAFT}`]: api.GetCustomerAIDraftResponse.parse({
+    id: NEEDS_DRAFT,
+    task: "quotation",
+    status: "needs_information",
+    ...buildBusinessDraft(
+      {
+        task: "quotation",
+        tone: "neutral",
+        issuerName: "Synthetic Trading Ltd",
+        recipientName: "",
+        documentNumber: "QUO-0007",
+        issueDate: "",
+        dueDate: "2026-12-02",
+        contextLines: ["Synthetic delivery to the Ikeja shop."],
+        financialInput: {
+          ...content.financialInput,
+          kind: "quotation",
+          lines: [...content.financialInput.lines],
+        },
+      },
+      null,
+    ),
+    missingFields: ["recipientName", "issueDate"],
+    limitations: ["Synthetic test fixture limitation."],
+    modelUsed: null,
+    providerCalls: 0,
+    inputHash: "d".repeat(64),
+    previewHash: "f".repeat(64),
     acceptedDocumentId: null,
   }),
   [`GET /workspace/tasks/page`]: api.ListTasksPageResponse.parse({
@@ -1333,6 +1368,47 @@ test("the support form and the drafting assistant link the privacy notice beside
     } finally {
       await close();
     }
+  }
+});
+
+// AI-001: a draft request that needs more asks for it in plain words, and "Answer these and ask again"
+// opens the request with what was sent, at the first answer still needed (src/lib/draft-follow-up.ts).
+test("a draft that needs more asks for it in questions, and answering opens the request again with what was sent, at the first of them", async () => {
+  const { page, unknown, errors, close } = await phone(`/workspace/ai/${NEEDS_DRAFT}`);
+  try {
+    await ready(page);
+    const asked = page.getByTestId("list-missing");
+    await asked.waitFor({ state: "visible", timeout: 30_000 });
+    const text = await asked.innerText();
+    assert.match(text, /Who is it for\? Add your customer's name\./);
+    assert.match(text, /What date should it show\?/);
+    assert.doesNotMatch(text, /recipientName|issueDate/);
+    assert.deepEqual(await phoneProblems(page, "the questions of a draft that needs more"), []);
+    await page.setViewportSize({ width: 360, height: 640 });
+    const link = page.getByTestId("link-answer-follow-up");
+    assert.equal(await link.getAttribute("href"), `/workspace/ai?from=${NEEDS_DRAFT}`);
+    await link.click();
+    const again = page.getByTestId("list-follow-up");
+    await again.waitFor({ state: "visible", timeout: 30_000 });
+    assert.match(await again.innerText(), /Who is it for\?[\s\S]*What date should it show\?/);
+    await expect(page.getByTestId("radio-task-quotation")).toBeChecked();
+    assert.equal(await page.getByTestId("input-ai-issuerName").inputValue(), "Synthetic Trading Ltd");
+    assert.equal(await page.getByTestId("input-ai-documentNumber").inputValue(), "QUO-0007");
+    assert.equal(
+      await page.getByTestId("input-note-0").inputValue(),
+      "Synthetic delivery to the Ikeja shop.",
+    );
+    assert.equal(await page.getByTestId("input-ai-desc-0").inputValue(), "Synthetic item");
+    await expect(page.getByTestId("input-ai-recipientName")).toBeFocused({ timeout: 10_000 });
+    // The notice is agreed to again before anything is asked.
+    assert.equal(await page.getByTestId("checkbox-ai-consent").isChecked(), false);
+    // The keyboard round starts at the page's heading, as each screen's does: started from the field
+    // focused, it ends two stops later, at the date, whose parts Tab moves between.
+    await page.getByRole("heading", { level: 1 }).click();
+    assert.deepEqual(await phoneProblems(page, "the request opened again"), []);
+    assert.deepEqual([...unknown, ...errors], []);
+  } finally {
+    await close();
   }
 });
 

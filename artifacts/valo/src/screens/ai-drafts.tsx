@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Link, useLocation } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, FilePenLine, Loader2, Plus, Sparkles, UserCheck, X } from "lucide-react";
 import {
   useCreateCustomerAIDraft,
+  useGetCustomerAIDraft,
   useGetCustomerAIUsage,
   useGetWorkspace,
   useCreateDocument,
@@ -23,7 +24,9 @@ import { Section, TASKS, TASK_LABEL, Text, UsageCard } from "@/components/ai-dra
 import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { FinancialFields, emptyFinancial } from "@/components/financial-fields";
+import { Notice } from "@/components/states";
 import { describeError } from "@/lib/api";
+import { firstFollowUpTarget, followUpQuestions, reopenedRequest } from "@/lib/draft-follow-up";
 import { live } from "@/lib/checker";
 import { addCalendarDays } from "@/lib/date-shortcuts";
 import { lagosToday } from "@/lib/format";
@@ -61,6 +64,7 @@ export function AIDraftCompose() {
   const leavingRef = useRef(false);
   const [lines, setLines] = useState<{ text: string; send: boolean }[]>([{ text: "", send: true }]);
   const [fin, setFin] = useState<FinancialInput | null>(emptyFinancial("invoice"));
+  const [finStart, setFinStart] = useState<FinancialInput>(emptyFinancial("invoice"));
   const [finKey, setFinKey] = useState(0);
   const [consent, setConsent] = useState(false);
   const [draftingInstruction, setDraftingInstruction] = useState("");
@@ -76,6 +80,41 @@ export function AIDraftCompose() {
     setPrefilledIssuer(business);
     setFields((current) => (current.issuerName ? current : { ...current, issuerName: business }));
   }, [ws.isSuccess, ws.data?.profile]);
+
+  // "Answer these and ask again" (AI-001): a draft that needs more opens the request again with what was
+  // sent, says what is still needed, and puts the focus on the first of it. The notice is agreed to again.
+  const fromDraft = new URLSearchParams(useSearch()).get("from") ?? "";
+  const reopened = useGetCustomerAIDraft(fromDraft, {
+    query: { enabled: !!fromDraft, queryKey: getGetCustomerAIDraftQueryKey(fromDraft), retry: false },
+  });
+  const [followUps, setFollowUps] = useState<string[]>([]);
+  const reopenedRef = useRef(false);
+  useEffect(() => {
+    const p = reopened.data;
+    if (reopenedRef.current || !p || p.status !== "needs_information") return;
+    reopenedRef.current = true;
+    // The saved business name does not replace the name the reopened request was sent with.
+    prefilledRef.current = true;
+    const start = reopenedRequest(p);
+    setTask(start.task);
+    setFields(start.fields);
+    setLines(start.lines);
+    const financial = start.financial ?? emptyFinancial(start.task);
+    setFinStart(financial);
+    setFin(financial);
+    setFinKey((k) => k + 1);
+    keyRef.current = null;
+    setFollowUps(followUpQuestions(p.missingFields));
+    const target = firstFollowUpTarget(p.missingFields);
+    requestAnimationFrame(() => {
+      const el = target ? document.querySelector<HTMLElement>(target) : null;
+      const field = el?.matches("input, select, textarea")
+        ? el
+        : el?.querySelector<HTMLElement>("input, select, textarea");
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      field?.focus();
+    });
+  }, [reopened.data]);
 
   const emptyFinJson = useMemo(() => JSON.stringify(emptyFinancial(task)), [task]);
   const hasUnsavedWork =
@@ -99,6 +138,7 @@ export function AIDraftCompose() {
     if (t === task) return;
     setTask(t);
     setFin(emptyFinancial(t));
+    setFinStart(emptyFinancial(t));
     setFinKey((k) => k + 1);
     keyRef.current = null;
   }
@@ -215,6 +255,16 @@ export function AIDraftCompose() {
           are placed exactly as you typed them, and totals are worked out to the exact kobo.
         </p>
       </header>
+
+      {followUps.length > 0 && (
+        <Notice className="mt-8" title="Still needed before you ask again">
+          <ul className="mt-1 grid gap-1" data-testid="list-follow-up">
+            {followUps.map((question) => (
+              <li key={question}>{question}</li>
+            ))}
+          </ul>
+        </Notice>
+      )}
 
       <form onSubmit={submitAI} noValidate className="mt-10 grid gap-8 lg:grid-cols-[1fr_20rem]">
         <div className="grid min-w-0 gap-6">
@@ -471,12 +521,7 @@ export function AIDraftCompose() {
               title="Financial details"
               hint="Worked out by Valo to the exact kobo, never by the AI provider."
             >
-              <FinancialFields
-                key={task + finKey}
-                idPrefix="ai"
-                value={emptyFinancial(task)}
-                onChange={setFin}
-              />
+              <FinancialFields key={task + finKey} idPrefix="ai" value={finStart} onChange={setFin} />
             </Section>
           </div>
 
