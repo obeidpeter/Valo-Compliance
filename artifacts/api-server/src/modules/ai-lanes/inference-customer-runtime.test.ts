@@ -23,7 +23,7 @@ test("existing actor, safety and exact historical uncertainty checks make no mut
     paused = false,
     rows: Record<string, any>[] = [],
     reads = 0;
-  const read = async (sql: string) => {
+  const read = async (sql: string, values: unknown[] = []) => {
     reads++;
     assert.match(sql, /^select /);
     assert.doesNotMatch(sql, /insert|update|delete/i);
@@ -36,7 +36,12 @@ test("existing actor, safety and exact historical uncertainty checks make no mut
           : [],
       };
     }
-    if (sql.startsWith("select enabled")) return { rows: paused ? [{ enabled: false }] : [] };
+    if (sql.startsWith("select enabled")) {
+      // The lane reads the staff's pause of the drafting assistant and the workspace's own pause
+      // (docs/architecture/drafting-pause.md).
+      assert.deepEqual(values, [["customer_ai", `customer_ai_workspace:${actor.workspaceId}`]]);
+      return { rows: paused ? [{ enabled: false }] : [] };
+    }
     assert.doesNotMatch(
       sql,
       /prompt_version\s+(?:like|=)/i,

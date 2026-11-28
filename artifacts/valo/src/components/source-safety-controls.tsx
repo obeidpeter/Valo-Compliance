@@ -8,12 +8,34 @@ import { ErrorState, Skel } from "@/components/states";
 import { describeError } from "@/lib/api";
 import { formatDateTime, formatDay } from "@/lib/format";
 import { EditorialRecordPanel } from "@/components/editorial-record";
-/** The safety switch each service's pause sets, and what the screen calls the service. */
-const SERVICE_SWITCHES = { ai: "all_ai", checkout: "checkout", messages: "messages" } as const;
+/** The safety switch each service's pause sets, what the screen calls the service, and what its pause
+ * stops. The drafting assistant has a switch of its own, so it can be stopped while AI review goes on. */
+const SERVICE_SWITCHES = {
+  ai: "all_ai",
+  drafting: "customer_ai",
+  checkout: "checkout",
+  messages: "messages",
+} as const;
+const SERVICES = ["ai", "drafting", "checkout", "messages"] as const;
 const SERVICE_NAMES = {
-  ai: "AI assistance",
+  ai: "All AI",
+  drafting: "The drafting assistant",
   checkout: "New checkout",
   messages: "Sending messages",
+} as const;
+/** The service as its buttons name it, so that each of the four buttons says which pause it changes. */
+const SERVICE_LABELS = {
+  ai: "all AI",
+  drafting: "the drafting assistant",
+  checkout: "new checkout",
+  messages: "sending messages",
+} as const;
+const SERVICE_STOPS = {
+  ai: "Its pause stops every AI request: the drafting assistant and the AI review of content.",
+  drafting:
+    "Its pause stops new drafts from the drafting assistant alone. Customers can still write in the editor, and AI review goes on.",
+  checkout: "Its pause stops new orders and checkout. Completed purchases and downloads go on.",
+  messages: "Its pause stops sending messages. Each message waits until the pause is removed.",
 } as const;
 export function SourceSafetyControls({ area }: { area: "content" | "system" }) {
   const [page, setPage] = useState(1),
@@ -91,13 +113,14 @@ export function SourceSafetyControls({ area }: { area: "content" | "system" }) {
             </p>
           )}
           {area === "system" ? (
-            <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {(["ai", "checkout", "messages"] as const).map((service) => {
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              {SERVICES.map((service) => {
                 const flag = q.data.services.find((s) => s.key === SERVICE_SWITCHES[service]),
                   paused = flag?.enabled === false;
                 return (
-                  <div key={service} className="rounded-xl border p-4">
+                  <div key={service} className="rounded-xl border p-4" data-testid={`service-${service}`}>
                     <h3 className="font-medium">{SERVICE_NAMES[service]}</h3>
+                    <p className="mt-2 text-sm text-muted-foreground">{SERVICE_STOPS[service]}</p>
                     <p className="my-3 text-sm">
                       {paused ? "Safety pause on" : "Safety pause off"}. Financial and release permissions
                       still apply.
@@ -107,7 +130,9 @@ export function SourceSafetyControls({ area }: { area: "content" | "system" }) {
                       disabled={!valid}
                       onClick={() => act({ action: paused ? "resume_service" : "pause_service", service })}
                     >
-                      {paused ? "Remove safety pause" : "Pause service"}
+                      {paused
+                        ? `Remove the pause on ${SERVICE_LABELS[service]}`
+                        : `Pause ${SERVICE_LABELS[service]}`}
                     </button>
                   </div>
                 );
