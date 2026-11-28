@@ -142,13 +142,48 @@ a staging process pointed at production's sign-in instance, or the reverse, does
 
 | Slice | What | State |
 | --- | --- | --- |
-| 1 | The profile: `VALO_ENVIRONMENT`, one helper for the profile and the deployment markers that every guard's check goes through, the identity row's `staging`, staging's start-up checks (its own database and private files, test keys only, the stand-in only, AI off, synthetic sign-in only) and the gate, open in staging and closed in production | Next |
+| 1 | The profile: `VALO_ENVIRONMENT`, one helper for the profile and the deployment markers that every guard's check goes through, the identity row's `staging`, staging's start-up checks (its own database and private files, test keys only, AI and the sandbox switches off) and the gate, open in staging and closed in production | Built (below) |
+| 1b | Staging's sign-in for synthetic identities only, the host supervisor's staging mode, and the web app's staging notice | Next |
 | 2 | The guards: the capability table in one module, each product guard asking for its capability, a repository rule against a bare development check in product code, and staging given the customer features, privacy, payments in test mode, messages to the stand-in and the operational jobs | |
 | 3 | The scheduled jobs in staging, each run once in a test of the staging profile | |
 | 4 | One migration owner: the service login's migration, start-up's refusal of an owning login, the migration command's check, and the production rehearsal and a staging check run on the service login | |
 | 5 | Each environment's own identity keys: the record and start-up's refusal | |
 
 Content in staging and production waits for the owner's decision above.
+
+## Slice 1, as built
+
+- **The profile.** `runtimeProfile()` (`platform/valo-development-runtime.ts`) reads `VALO_ENVIRONMENT`
+  with `NODE_ENV` and the deployment markers: development, staging or production, and an unnamed
+  production build is production. An empty value is no name. Development is development only when the
+  profile says so too. Every check of a deployment in the API goes through `deploymentMarked`, which reads
+  every `REPLIT_DEPLOYMENT` variable; the repository rule `deployment-marker` refuses code that reads one
+  by its name.
+- **Staging's start-up** (`platform/valo-runtime-activation.ts`). `stagingConfiguration` requires the
+  rehearsal's own checks of a deployed build (a pinned release, one supervised worker, its own health port,
+  monitoring, trusted proxies, a signing key), staging's own database identifier and private files
+  (`VALO_STAGING_DATABASE_ID`, `VALO_STAGING_PRIVATE_OBJECT_DIR`, apart from any other environment's), no
+  live key of Paystack or the sign-in provider, customer AI and the sandbox switches off, and none of
+  production's own settings, its activation included. Production refuses staging's settings in turn.
+  `verifyStagingDatabase` requires the database's identity row to be staging's, with those files'
+  fingerprint, and its export queues. The API and the worker run these at start, and the worker checks the
+  database again on each round, as the rehearsal's does.
+- **The identity row** may say `staging` (migration `20261128204230_runtime_identity_staging`), and the
+  empty-database bootstrap marks a fresh database as staging's with `--assign-empty-staging` and
+  `VALO_EMPTY_DATABASE_BOOTSTRAP=approved-empty-staging`, once.
+- **The gate** (`app.ts`) stays shut for a production build unless it names staging; the request counts
+  are written in staging as in development.
+- **Not yet:** customer features, payments, messages and the operational jobs stay development-only in
+  staging until slices 2 and 3 give them their capabilities, so staging serves sign-in, the health check
+  and a catalogue that lists the repository's services and industries but no released template or guide.
+
+Tests: the profile's and the markers' unit tests; staging's configuration and database checks, each
+requirement refusing on its own; the migration's upgrade check; the rules' tests; and a drill
+(`src/scripts/staging-rehearsal-drill.ts`, the foundation job) that migrates an empty database with the
+release's command, refuses to start staging on it until the operator's bootstrap command marks it (the
+command refuses the rehearsal's option in staging, and a second run), then starts the built API and worker
+as staging, finds them serving past the health check, and finds the worker out of service while the
+database's identity row is not staging's.
 
 ## The owner's points
 

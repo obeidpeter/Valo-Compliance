@@ -9,6 +9,7 @@ import {
   assertDevelopmentRuntime,
   deployedEnvironmentMarkers,
   deploymentMarked,
+  runtimeProfile,
 } from "./valo-development-runtime";
 const testedMarkers = [...deployedEnvironmentMarkers, "REPLIT_DEPLOYMENT_FUTURE_MARKER"];
 
@@ -31,6 +32,38 @@ test("explicit development only; empty markers are absent, every nonempty marker
   for (const key of testedMarkers)
     for (const NODE_ENV of ["development", "production"])
       assert.equal(deploymentMarked({ NODE_ENV, [key]: "0" }), true, `${key} ${NODE_ENV}`);
+});
+
+test("one setting names the profile, and NODE_ENV and the deployment markers must agree with it", () => {
+  assert.equal(runtimeProfile({ NODE_ENV: "development" }), "development");
+  assert.equal(runtimeProfile({ NODE_ENV: "development", VALO_ENVIRONMENT: "development" }), "development");
+  assert.equal(runtimeProfile({ NODE_ENV: "production", VALO_ENVIRONMENT: "staging" }), "staging");
+  assert.equal(
+    runtimeProfile({ NODE_ENV: "production", VALO_ENVIRONMENT: "staging", REPLIT_DEPLOYMENT: "1" }),
+    "staging",
+  );
+  // An unnamed production build is production, the profile that opens least.
+  assert.equal(runtimeProfile({ NODE_ENV: "production" }), "production");
+  assert.equal(runtimeProfile({ NODE_ENV: "production", VALO_ENVIRONMENT: "production" }), "production");
+  // An empty value, as a copied example file leaves it, is no name.
+  assert.equal(runtimeProfile({ NODE_ENV: "production", VALO_ENVIRONMENT: "" }), "production");
+  assert.equal(runtimeProfile({ NODE_ENV: "development", VALO_ENVIRONMENT: "" }), "development");
+  for (const env of [
+    { NODE_ENV: "development", VALO_ENVIRONMENT: "staging" },
+    { NODE_ENV: "development", VALO_ENVIRONMENT: "production" },
+    { NODE_ENV: "development", REPLIT_DEPLOYMENT_ID: "1" },
+    { NODE_ENV: "production", VALO_ENVIRONMENT: "development" },
+    { NODE_ENV: "production", VALO_ENVIRONMENT: "Staging" },
+    { NODE_ENV: "production", VALO_ENVIRONMENT: " staging" },
+    { NODE_ENV: "staging" },
+    { NODE_ENV: "test" },
+    {},
+  ])
+    assert.throws(() => runtimeProfile(env), { code: "RUNTIME_PROFILE_INVALID" }, JSON.stringify(env));
+  // Development is development only when the profile says so too.
+  assert.throws(() => assertDevelopmentRuntime({ NODE_ENV: "development", VALO_ENVIRONMENT: "staging" }), {
+    code: "DEVELOPMENT_RUNTIME_REQUIRED",
+  });
 });
 
 test("actual export entries and worker startup reject before database, queue or storage effects", async (t) => {

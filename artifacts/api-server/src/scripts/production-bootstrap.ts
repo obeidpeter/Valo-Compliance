@@ -1,13 +1,22 @@
 import { Client } from "pg";
-import { assignEmptyRehearsalDatabase, prepareEmptyRehearsalQueue } from "../lib/valo-production-bootstrap";
+import { assignEmptyDatabase, prepareEmptyQueue } from "../lib/valo-production-bootstrap";
 import { readFile } from "node:fs/promises";
-import { rehearsalConfiguration, verifyRehearsalDatabase } from "../platform/valo-runtime-activation";
+import { runtimeProfile } from "../platform/valo-development-runtime";
+import {
+  rehearsalConfiguration,
+  stagingConfiguration,
+  verifyRuntimeDatabase,
+} from "../platform/valo-runtime-activation";
 import { environment, setting } from "../platform/settings";
+// The rehearsal's database, or staging's: each named by its own option, and only by a process of that profile.
+const profile = ({ "--assign-empty-rehearsal": "production", "--assign-empty-staging": "staging" } as const)[
+  process.argv.slice(2).join(" ") as "--assign-empty-rehearsal" | "--assign-empty-staging"
+];
 let client: Client | undefined;
 try {
-  if (process.argv.slice(2).join(" ") !== "--assign-empty-rehearsal")
-    throw Error("EXPLICIT_EMPTY_DATABASE_BOOTSTRAP_REQUIRED");
-  rehearsalConfiguration(environment());
+  if (!profile || runtimeProfile() !== profile) throw Error("EXPLICIT_EMPTY_DATABASE_BOOTSTRAP_REQUIRED");
+  if (profile === "staging") stagingConfiguration(environment());
+  else rehearsalConfiguration(environment());
   client = new Client({
     connectionString: setting("DATABASE_URL"),
     connectionTimeoutMillis: 5000,
@@ -20,18 +29,21 @@ try {
     new URL("../../../lib/db/drizzle/pg-boss-development.sql", import.meta.url),
     "utf8",
   );
-  await prepareEmptyRehearsalQueue((sql, values) => client!.query(sql, values), environment(), construction);
-  const result = await assignEmptyRehearsalDatabase(
+  await prepareEmptyQueue(profile, (sql, values) => client!.query(sql, values), environment(), construction);
+  const result = await assignEmptyDatabase(
+    profile,
     (sql, values) => client!.query(sql, values),
     environment(),
   );
-  await verifyRehearsalDatabase((sql) => client!.query(sql), environment());
+  await verifyRuntimeDatabase((sql) => client!.query(sql), environment());
   await client.query("COMMIT");
   console.log(JSON.stringify(result));
 } catch {
   // Best-effort rollback; the failure itself is reported below.
   await client?.query("ROLLBACK").catch(() => {});
-  console.error("EMPTY_REHEARSAL_BOOTSTRAP_FAILED");
+  console.error(
+    profile === "staging" ? "EMPTY_STAGING_BOOTSTRAP_FAILED" : "EMPTY_REHEARSAL_BOOTSTRAP_FAILED",
+  );
   process.exitCode = 1;
 } finally {
   await client?.end();

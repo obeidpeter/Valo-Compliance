@@ -22,6 +22,7 @@ type Group =
   | "Email"
   | "Worker and monitoring"
   | "Production rehearsal"
+  | "Staging"
   | "Recovery"
   | "Editorial"
   | "Operator commands"
@@ -42,8 +43,13 @@ export const SETTINGS = {
   NODE_ENV: {
     group: "Runtime",
     description:
-      "`development` enables development-only features. `production` serves only GET /api/healthz (private rehearsal).",
+      "`development` enables development-only features. `production` builds staging and production; production serves only GET /api/healthz (private rehearsal).",
     example: "development",
+  },
+  VALO_ENVIRONMENT: {
+    group: "Runtime",
+    description:
+      "The profile (docs/architecture/launch-profiles.md): `staging` with NODE_ENV=production; `production`, or unset, with NODE_ENV=production; `development`, or unset, with NODE_ENV=development. Anything else refuses to start.",
   },
   REPLIT_DEPLOYMENT: {
     group: "Runtime",
@@ -231,6 +237,11 @@ export const SETTINGS = {
     group: "Files and exports",
     description: "Separate, non-overlapping private directory for the production rehearsal.",
   },
+  VALO_STAGING_PRIVATE_OBJECT_DIR: {
+    group: "Files and exports",
+    description:
+      "Staging's own private directory, apart from development's and production's. Staging refuses to start without it.",
+  },
   CHROMIUM_EXECUTABLE_PATH: {
     group: "Files and exports",
     description: "Chromium used to render PDFs.",
@@ -364,9 +375,15 @@ export const SETTINGS = {
     group: "Production rehearsal",
     description: "Expected instance UUID in the rehearsal database's valo_runtime_identity row.",
   },
+  VALO_STAGING_DATABASE_ID: {
+    group: "Staging",
+    description:
+      "Expected instance UUID in the staging database's valo_runtime_identity row, which the empty-database bootstrap marks `staging`.",
+  },
   VALO_EMPTY_DATABASE_BOOTSTRAP: {
     group: "Production rehearsal",
-    description: "`approved-empty-rehearsal` for the one-time bootstrap of an empty rehearsal database.",
+    description:
+      "`approved-empty-rehearsal`, or `approved-empty-staging`, for the one-time bootstrap of an empty rehearsal or staging database.",
   },
 
   VALO_ISOLATED_RECOVERY: {

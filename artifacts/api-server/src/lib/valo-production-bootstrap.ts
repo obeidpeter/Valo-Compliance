@@ -1,6 +1,12 @@
-import { rehearsalConfiguration } from "../platform/valo-runtime-activation";
+import { rehearsalConfiguration, stagingConfiguration } from "../platform/valo-runtime-activation";
 import { createHash } from "node:crypto";
 type Query = (sql: string, values?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>;
+/** The deployed profiles an empty database may be given to: each with its own approval word and marker. */
+export type BootstrapProfile = "staging" | "production";
+const APPROVAL = { production: "approved-empty-rehearsal", staging: "approved-empty-staging" } as const;
+const MARKER = { production: "production-rehearsal", staging: "staging" } as const;
+const configuration = (profile: BootstrapProfile, env: Record<string, string | undefined>) =>
+  profile === "staging" ? stagingConfiguration(env) : rehearsalConfiguration(env);
 /** Install the reviewed, pinned pg-boss 46 construction only in a fresh empty
  * rehearsal database. The caller's transaction also covers identity assignment. */
 export async function prepareEmptyRehearsalQueue(
@@ -8,8 +14,17 @@ export async function prepareEmptyRehearsalQueue(
   env: Record<string, string | undefined>,
   construction: string,
 ) {
-  const config = rehearsalConfiguration(env);
-  if (env.VALO_EMPTY_DATABASE_BOOTSTRAP !== "approved-empty-rehearsal")
+  return prepareEmptyQueue("production", query, env, construction);
+}
+/** The same for a fresh, empty database of either deployed profile. */
+export async function prepareEmptyQueue(
+  profile: BootstrapProfile,
+  query: Query,
+  env: Record<string, string | undefined>,
+  construction: string,
+) {
+  const config = configuration(profile, env);
+  if (env.VALO_EMPTY_DATABASE_BOOTSTRAP !== APPROVAL[profile])
     throw Error("EXPLICIT_EMPTY_DATABASE_BOOTSTRAP_REQUIRED");
   await query("LOCK TABLE valo_workspaces,valo_privacy_cases,valo_orders IN SHARE ROW EXCLUSIVE MODE");
   const marker = await query(
@@ -48,8 +63,16 @@ export async function prepareEmptyRehearsalQueue(
 }
 /** Caller owns a transaction. Never run automatically at process startup. */
 export async function assignEmptyRehearsalDatabase(query: Query, env: Record<string, string | undefined>) {
-  const config = rehearsalConfiguration(env);
-  if (env.VALO_EMPTY_DATABASE_BOOTSTRAP !== "approved-empty-rehearsal")
+  return assignEmptyDatabase("production", query, env);
+}
+/** Marks a fresh, empty database as the given profile's, once; a copy of any other database is refused. */
+export async function assignEmptyDatabase(
+  profile: BootstrapProfile,
+  query: Query,
+  env: Record<string, string | undefined>,
+) {
+  const config = configuration(profile, env);
+  if (env.VALO_EMPTY_DATABASE_BOOTSTRAP !== APPROVAL[profile])
     throw Error("EXPLICIT_EMPTY_DATABASE_BOOTSTRAP_REQUIRED");
   await query(
     "LOCK TABLE valo_workspaces,valo_privacy_cases,valo_orders,valo_jobs.job IN SHARE ROW EXCLUSIVE MODE",
@@ -69,9 +92,9 @@ export async function assignEmptyRehearsalDatabase(query: Query, env: Record<str
     OR EXISTS(SELECT 1 FROM valo_orders) OR EXISTS(SELECT 1 FROM valo_jobs.job) AS populated`);
   if (contents.rows.length !== 1 || contents.rows[0]?.populated !== false)
     throw Error("EMPTY_DATABASE_REQUIRED");
-  await query(
-    "UPDATE valo_runtime_identity SET environment='production-rehearsal',storage_fingerprint=$1 WHERE singleton=true",
-    [config.storageFingerprint],
-  );
-  return { assigned: true, environment: "production-rehearsal", customerTrafficEnabled: false };
+  await query("UPDATE valo_runtime_identity SET environment=$2,storage_fingerprint=$1 WHERE singleton=true", [
+    config.storageFingerprint,
+    MARKER[profile],
+  ]);
+  return { assigned: true, environment: MARKER[profile], customerTrafficEnabled: false };
 }

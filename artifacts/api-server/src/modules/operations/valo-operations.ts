@@ -213,7 +213,7 @@ const SUPPORT_METRICS = [
 type Metric = { status: "ok" | "unavailable"; value: number | null; elapsedMs: number };
 export type OperationalSample = {
   checkedAt: string;
-  scope: "development-project-local" | "production-rehearsal-local";
+  scope: "development-project-local" | "staging-local" | "production-rehearsal-local";
   database: Metric;
   exports: Metric;
   cleanup: Metric;
@@ -360,7 +360,13 @@ export async function collectOperationalSample(
   return {
     ...Object.fromEntries(metrics),
     checkedAt: new Date().toISOString(),
-    scope: runtimeEnvironment() === "production" ? "production-rehearsal-local" : "development-project-local",
+    scope: (
+      {
+        development: "development-project-local",
+        staging: "staging-local",
+        production: "production-rehearsal-local",
+      } as const
+    )[runtimeEnvironment()],
     worker,
     limits: {
       exports: 100,

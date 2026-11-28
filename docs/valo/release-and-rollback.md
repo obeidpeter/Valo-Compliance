@@ -17,7 +17,7 @@ This page ties together procedures that already exist elsewhere:
 
 ## Environment profiles
 
-The code recognises three profiles. Every variable is registered, with its
+The code recognises four profiles. Every variable is registered, with its
 purpose, in `artifacts/api-server/src/platform/settings.ts`. `.env.example` is
 generated from that registry.
 
@@ -25,7 +25,8 @@ generated from that registry.
 | --- | --- | --- |
 | Development | `NODE_ENV=development`, no `REPLIT_DEPLOYMENT` | Development-only features behind `assertDevelopmentRuntime`; test-mode payments and test email only when their switches are set. |
 | CI and tests | `NODE_ENV=test` or `development` with synthetic `VALO_RUN_*` opt-ins | Synthetic records only; no real provider calls. |
-| Private production rehearsal | `NODE_ENV=production` and `VALO_RUNTIME_ACTIVATION=private-rehearsal-v1` | Serves `GET /api/healthz` only. Start-up fails closed unless the configuration and the database identity check pass (below). |
+| Staging | `NODE_ENV=production` and `VALO_ENVIRONMENT=staging` | Serves past the health check, on a database and private files of its own, with no live key, customer AI and the sandbox switches off, and none of production's settings. Start-up fails closed unless its configuration and its database's identity row (marked `staging` by the empty-database bootstrap) pass (`docs/architecture/launch-profiles.md`). |
+| Private production rehearsal | `NODE_ENV=production` and `VALO_RUNTIME_ACTIVATION=private-rehearsal-v1`, with `VALO_ENVIRONMENT` unset or `production` | Serves `GET /api/healthz` only. Start-up fails closed unless the configuration and the database identity check pass (below). |
 
 The rehearsal refuses to start unless all of these hold
 (`valo-runtime-activation.ts`, `valo-production-readiness.ts`):

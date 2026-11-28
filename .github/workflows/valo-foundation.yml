@@ -250,6 +250,8 @@ jobs:
           path: generated-artifacts/valo-retention-recovery/report.json
       - name: Activate real production-mode API and worker against an isolated empty database
         run: pnpm --filter @workspace/api-server test:valo-production-rehearsal
+      - name: Start the real API and worker as staging on a database of their own, serving past the health check that production keeps shut (OPS-001)
+        run: pnpm --filter @workspace/api-server test:valo-staging-rehearsal
       - name: Restore disposable synthetic database and fixture objects
         run: pnpm --filter @workspace/api-server test:valo-isolated-recovery
       - name: Validate phase 2 migrations, applied phase 1 bytes and existing staff preservation

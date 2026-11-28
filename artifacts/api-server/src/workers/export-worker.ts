@@ -1,4 +1,4 @@
-import { initializeApplicationRuntime, verifyRehearsalDatabase } from "../platform/valo-runtime-activation";
+import { initializeApplicationRuntime, verifyRuntimeDatabase } from "../platform/valo-runtime-activation";
 import { reconcileSourceMonitoring } from "../modules/sources";
 import { checkDueGuidance } from "../modules/manual-guidance";
 import { prepareRequestedCandidates } from "../modules/editorial";
@@ -222,11 +222,11 @@ async function dispatch() {
     finishDispatch = resolve;
   });
   try {
-    if (setting("NODE_ENV") === "production")
-      await verifyRehearsalDatabase((sql) => {
-        const query = { text: sql, query_timeout: 1500 };
-        return pool.query(query);
-      }, environment());
+    // Staging's and production's database is checked again each time; development has nothing to check.
+    await verifyRuntimeDatabase((sql) => {
+      const query = { text: sql, query_timeout: 1500 };
+      return pool.query(query);
+    }, environment());
     // An idle queue must still prove that every configured queue is reachable, and outside
     // production that each operational domain still has its schedule.
     const names = operationsEnabled

@@ -361,4 +361,8 @@ A citation never accepts a requirement.
   Configuration comes from the server secret store.
 - Development-only features check the runtime with the existing guards
   (`assertDevelopmentRuntime`). Production mode serves only `/api/healthz`
-  until a reviewed launch change exists.
+  until a reviewed launch change exists. Staging (`VALO_ENVIRONMENT=staging`,
+  `docs/architecture/launch-profiles.md`) is a production build that serves past the health
+  check, on a database and private files of its own and with no live key; what it may do beyond
+  that is each capability's to say. Check a deployment with `isDevelopmentRuntime` or
+  `deploymentMarked`, never by reading one `REPLIT_DEPLOYMENT` variable.

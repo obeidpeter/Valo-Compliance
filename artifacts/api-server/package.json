@@ -116,6 +116,7 @@
     "test:valo-acceptance-review": "NODE_ENV=development VALO_RUN_STAFF_ROLE_TESTS=synthetic-development-only tsx --test --test-concurrency=1 src/modules/acceptance-review/acceptance-review.integration.test.ts src/modules/acceptance-review/acceptance-runs.integration.test.ts src/modules/acceptance-review/reviewed-score.integration.test.ts",
     "test:valo-staff-role-browser": "NODE_ENV=development VALO_RUN_STAFF_ROLE_BROWSER=synthetic-development-only tsx src/scripts/staff-role-browser.ts",
     "test:valo-production-rehearsal": "tsx src/scripts/production-rehearsal-drill.ts",
+    "test:valo-staging-rehearsal": "tsx src/scripts/staging-rehearsal-drill.ts",
     "test:valo-database-migrate": "VALO_RUN_DATABASE_MIGRATE=synthetic-isolated-only node --import tsx --test src/platform/database-migrations.integration.test.ts",
     "content:preparation-readiness": "tsx src/scripts/content-preparation-readiness.ts",
     "test:valo-customer-controls-db": "VALO_RUN_DB_TESTS=synthetic-development-only NODE_ENV=development node --experimental-test-module-mocks --import tsx --test --test-concurrency=1 src/modules/ai-lanes/inference-customer-controls.integration.test.ts src/modules/ai-lanes/customer-rubric.integration.test.ts src/modules/ai-lanes/drafting-pause.integration.test.ts src/modules/ai-lanes/drafting-pause-during-draft.integration.test.ts src/modules/ai-lanes/drafting-allowance.integration.test.ts",

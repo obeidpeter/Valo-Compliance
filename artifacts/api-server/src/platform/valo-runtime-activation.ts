@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { assertDevelopmentRuntime } from "./valo-development-runtime";
+import { assertDevelopmentRuntime, runtimeProfile, type RuntimeProfile } from "./valo-development-runtime";
 import { externalMonitorConfiguration } from "./valo-external-monitor";
-import { productionPreflight } from "./valo-production-readiness";
+import { deployedPreflight, productionPreflight } from "./valo-production-readiness";
 import { privateStorageScope, privateObjectName } from "./valo-storage-scope";
 import { environment, setting } from "./settings";
 
@@ -42,6 +42,9 @@ export function rehearsalConfiguration(env: Environment) {
     !env.VALO_TRUSTED_PROXY_CIDRS?.trim()
   )
     fail("PRODUCTION_REHEARSAL_CONFIGURATION_REQUIRED");
+  // Production carries none of staging's own settings, so neither can be pointed at the other's.
+  if (env.VALO_STAGING_DATABASE_ID || env.VALO_STAGING_PRIVATE_OBJECT_DIR)
+    fail("PRODUCTION_CARRIES_STAGING_SETTING");
   for (const name of [
     "VALO_CUSTOMER_AI_ENABLED",
     "VALO_SANDBOX_CHECKOUT_ENABLED",
@@ -57,6 +60,103 @@ export function rehearsalConfiguration(env: Environment) {
     databaseId: env.VALO_PRODUCTION_DATABASE_ID,
     storageFingerprint: privateStorageScope("production", env).fingerprint,
   };
+}
+const uuid4 = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+/** Staging (docs/architecture/launch-profiles.md): a production build with its own database, private files
+ * and identity, which opens to sign-in but holds no live key and calls no provider that costs money.
+ * Customer AI and the sandbox switches stay off until the capabilities that use them are given to staging. */
+export function stagingConfiguration(env: Environment) {
+  if (
+    env.NODE_ENV !== "production" ||
+    env.VALO_ENVIRONMENT !== "staging" ||
+    !deployedPreflight(env, "staging").configurationValid ||
+    !/^[1-9][0-9]{0,4}$/.test(env.PORT ?? "") ||
+    Number(env.PORT) > 65535 ||
+    !uuid4.test(env.VALO_STAGING_DATABASE_ID ?? "") ||
+    env.VALO_EXTERNAL_MONITORING !== "healthchecks" ||
+    !env.VALO_WORKER_MONITOR_URL ||
+    !env.VALO_OPERATIONS_MONITOR_URL ||
+    !env.VALO_TRUSTED_PROXY_CIDRS?.trim()
+  )
+    fail("STAGING_CONFIGURATION_REQUIRED");
+  // Staging carries none of production's own settings, its activation included.
+  if (
+    env.VALO_RUNTIME_ACTIVATION ||
+    env.VALO_PRODUCTION_DATABASE_ID ||
+    env.VALO_PRODUCTION_PRIVATE_OBJECT_DIR
+  )
+    fail("STAGING_CARRIES_PRODUCTION_SETTING");
+  for (const name of [
+    "VALO_CUSTOMER_AI_ENABLED",
+    "VALO_SANDBOX_CHECKOUT_ENABLED",
+    "VALO_SANDBOX_REFUNDS_ENABLED",
+    "VALO_SANDBOX_DISPUTES_ENABLED",
+  ])
+    if (env[name] !== "false") fail("STAGING_EFFECTS_MUST_BE_DISABLED");
+  // A live key of the payment provider or the sign-in provider never reaches staging.
+  for (const [name, test] of [
+    ["PAYSTACK_SECRET_KEY", "sk_test_"],
+    ["CLERK_SECRET_KEY", "sk_test_"],
+    ["CLERK_PUBLISHABLE_KEY", "pk_test_"],
+  ] as const)
+    if (env[name] !== undefined && !env[name]!.startsWith(test)) fail("STAGING_LIVE_KEY_REFUSED");
+  if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) fail("STAGING_SIGNING_KEY_REQUIRED");
+  externalMonitorConfiguration(env);
+  if (env.VALO_ISOLATED_RECOVERY) fail("RECOVERY_CANNOT_ACTIVATE_STAGING");
+  return {
+    profile: "staging-v1",
+    databaseId: env.VALO_STAGING_DATABASE_ID,
+    storageFingerprint: privateStorageScope("staging", env).fingerprint,
+  };
+}
+async function verifyExportQueues(query: Query, prefix: "PRODUCTION" | "STAGING") {
+  const version = await query("SELECT version FROM valo_jobs.version");
+  if (version.rows.length !== 1 || version.rows[0]?.version !== 46) fail(`${prefix}_QUEUE_VERSION_MISMATCH`);
+  const queues = await query(
+    "SELECT name,policy,retry_limit,expire_seconds FROM valo_jobs.queue WHERE name IN ('valo-manual-export-v1','valo-workspace-data-v1')",
+  );
+  if (
+    queues.rows.length !== 2 ||
+    !queues.rows.some(
+      (q) =>
+        q.name === "valo-manual-export-v1" &&
+        q.policy === "standard" &&
+        q.retry_limit === 2 &&
+        q.expire_seconds === 120,
+    ) ||
+    !queues.rows.some(
+      (q) =>
+        q.name === "valo-workspace-data-v1" &&
+        q.policy === "standard" &&
+        q.retry_limit === 0 &&
+        q.expire_seconds === 360,
+    )
+  )
+    fail(`${prefix}_QUEUE_PREFLIGHT_FAILED`);
+}
+/** Read-only. Staging's marker is assigned once, to an empty database, by the bootstrap; a copy of another
+ * environment's database keeps that one's marker and is refused. */
+export async function verifyStagingDatabase(query: Query, env: Environment) {
+  const config = stagingConfiguration(env);
+  const marker = await query(
+    "SELECT instance_id,environment,storage_fingerprint FROM valo_runtime_identity WHERE singleton=true",
+  );
+  if (
+    marker.rows.length !== 1 ||
+    marker.rows[0]?.instance_id !== config.databaseId ||
+    marker.rows[0]?.environment !== "staging" ||
+    marker.rows[0]?.storage_fingerprint !== config.storageFingerprint
+  )
+    fail("STAGING_DATABASE_IDENTITY_MISMATCH");
+  await verifyExportQueues(query, "STAGING");
+  return { databaseBound: true, queuesVerified: true, launchReady: false, customerTrafficEnabled: false };
+}
+/** The database check for this process's profile: none in development. */
+export async function verifyRuntimeDatabase(query: Query, env: Environment = environment()) {
+  const profile = runtimeProfile(env);
+  if (profile === "staging") return verifyStagingDatabase(query, env);
+  if (profile === "production") return verifyRehearsalDatabase(query, env);
+  return undefined;
 }
 /** Read-only. The marker is assigned once by a separately reviewed fresh-DB bootstrap.
  * Restoring/copying development retains its development marker and is rejected. */
@@ -78,29 +178,7 @@ export async function verifyRehearsalDatabase(query: Query, env: Environment) {
     OR EXISTS(SELECT 1 FROM valo_privacy_cases WHERE kind='deletion') AS unsafe`);
   if (unsafe.rows.length !== 1 || unsafe.rows[0]?.unsafe !== false)
     fail("PRODUCTION_REHEARSAL_REQUIRES_FIXTURE_ONLY_DATABASE");
-  const version = await query("SELECT version FROM valo_jobs.version");
-  if (version.rows.length !== 1 || version.rows[0]?.version !== 46) fail("PRODUCTION_QUEUE_VERSION_MISMATCH");
-  const queues = await query(
-    "SELECT name,policy,retry_limit,expire_seconds FROM valo_jobs.queue WHERE name IN ('valo-manual-export-v1','valo-workspace-data-v1')",
-  );
-  if (
-    queues.rows.length !== 2 ||
-    !queues.rows.some(
-      (q) =>
-        q.name === "valo-manual-export-v1" &&
-        q.policy === "standard" &&
-        q.retry_limit === 2 &&
-        q.expire_seconds === 120,
-    ) ||
-    !queues.rows.some(
-      (q) =>
-        q.name === "valo-workspace-data-v1" &&
-        q.policy === "standard" &&
-        q.retry_limit === 0 &&
-        q.expire_seconds === 360,
-    )
-  )
-    fail("PRODUCTION_QUEUE_PREFLIGHT_FAILED");
+  await verifyExportQueues(query, "PRODUCTION");
   return {
     databaseBound: true,
     fixtureOnly: true,
@@ -109,12 +187,19 @@ export async function verifyRehearsalDatabase(query: Query, env: Environment) {
     customerTrafficEnabled: false,
   };
 }
+/** Outside a production build only development may start, and refuses as it always has; a production build
+ * is staging or production, or refuses. */
+const startingProfile = () => (setting("NODE_ENV") === "production" ? runtimeProfile() : "development");
 export async function initializeApplicationRuntime() {
-  if (setting("NODE_ENV") !== "production") {
+  const profile = startingProfile();
+  if (profile === "development") {
     assertDevelopmentRuntime();
     return;
   }
-  rehearsalConfiguration(environment()); // Fail before connecting if configuration is incomplete.
+  const prefix = profile === "staging" ? "STAGING_" : "PRODUCTION_";
+  // Fail before connecting if configuration is incomplete.
+  if (profile === "staging") stagingConfiguration(environment());
+  else rehearsalConfiguration(environment());
   const { Client } = await import("pg");
   const client = new Client({
     connectionString: setting("DATABASE_URL"),
@@ -124,27 +209,30 @@ export async function initializeApplicationRuntime() {
   try {
     await client.connect();
     await client.query("BEGIN READ ONLY");
-    await verifyRehearsalDatabase((sql) => client.query(sql), environment());
+    await verifyRuntimeDatabase((sql) => client.query(sql), environment());
     await client.query("ROLLBACK");
     verifiedBinding = binding(environment());
   } catch (error) {
     const code = (error as { code?: string }).code;
-    fail(code?.startsWith("PRODUCTION_") ? code : "PRODUCTION_DATABASE_PREFLIGHT_FAILED");
+    fail(code?.startsWith(prefix) ? code : `${prefix}DATABASE_PREFLIGHT_FAILED`);
   } finally {
     await client.end();
   }
 }
 export function assertApplicationRuntime() {
-  if (setting("NODE_ENV") !== "production") {
+  const profile = startingProfile();
+  if (profile === "development") {
     assertDevelopmentRuntime();
     return;
   }
-  rehearsalConfiguration(environment());
-  if (!verifiedBinding || verifiedBinding !== binding(environment())) fail("PRODUCTION_RUNTIME_NOT_VERIFIED");
+  if (profile === "staging") stagingConfiguration(environment());
+  else rehearsalConfiguration(environment());
+  if (!verifiedBinding || verifiedBinding !== binding(environment()))
+    fail(profile === "staging" ? "STAGING_RUNTIME_NOT_VERIFIED" : "PRODUCTION_RUNTIME_NOT_VERIFIED");
 }
-export function runtimeEnvironment(): "development" | "production" {
+export function runtimeEnvironment(): RuntimeProfile {
   assertApplicationRuntime();
-  return setting("NODE_ENV") === "production" ? "production" : "development";
+  return startingProfile();
 }
 export function runtimePrivateScope() {
   return privateStorageScope(runtimeEnvironment());

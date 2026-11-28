@@ -2,9 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   rehearsalConfiguration,
+  stagingConfiguration,
   verifyRehearsalDatabase,
+  verifyRuntimeDatabase,
+  verifyStagingDatabase,
   assertApplicationRuntime,
 } from "./valo-runtime-activation";
+import { privateStorageScope } from "./valo-storage-scope";
 const env = {
   NODE_ENV: "production",
   PRIVATE_OBJECT_DIR: "/synthetic-bucket/development",
@@ -94,6 +98,116 @@ test("production activation cannot be granted by configuration inspection or a d
     assert.throws(assertApplicationRuntime, /RUNTIME_NOT_VERIFIED/);
   } finally {
     for (const key of Object.keys(env))
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+  }
+});
+
+// Staging (docs/architecture/launch-profiles.md, slice 1): its own database, private files and identity.
+const staging = {
+  NODE_ENV: "production",
+  VALO_ENVIRONMENT: "staging",
+  VALO_STAGING_PRIVATE_OBJECT_DIR: "/synthetic-bucket/staging",
+  VALO_WORKER_TOPOLOGY: "replit-reserved-vm-same-app",
+  VALO_WORKER_REPLICAS: "1",
+  VALO_RELEASE_SHA: "b".repeat(40),
+  VALO_WORKER_HEALTH_PORT: "8082",
+  PORT: "8080",
+  VALO_STAGING_DATABASE_ID: "33333333-3333-4333-8333-333333333333",
+  VALO_EXTERNAL_MONITORING: "healthchecks",
+  VALO_WORKER_MONITOR_URL: "https://hc-ping.com/" + "33333333-3333-4333-8333-333333333333",
+  VALO_OPERATIONS_MONITOR_URL: "https://hc-ping.com/" + "44444444-4444-4444-8444-444444444444",
+  VALO_TRUSTED_PROXY_CIDRS: "10.0.0.0/8",
+  SESSION_SECRET: "synthetic-staging-only-signing-key",
+  VALO_CUSTOMER_AI_ENABLED: "false",
+  VALO_SANDBOX_CHECKOUT_ENABLED: "false",
+  VALO_SANDBOX_REFUNDS_ENABLED: "false",
+  VALO_SANDBOX_DISPUTES_ENABLED: "false",
+  CLERK_PUBLISHABLE_KEY: "pk_test_synthetic",
+  CLERK_SECRET_KEY: "sk_test_synthetic",
+  PAYSTACK_SECRET_KEY: "sk_test_synthetic",
+};
+test("staging starts only as itself: its own database, private files and test keys, and none of production's", async () => {
+  const config = stagingConfiguration(staging);
+  assert.equal(config.databaseId, staging.VALO_STAGING_DATABASE_ID);
+  assert.equal(config.storageFingerprint, privateStorageScope("staging", staging).fingerprint);
+  // Each requirement refuses on its own.
+  for (const [changed, code] of [
+    [{ VALO_ENVIRONMENT: undefined }, /STAGING_CONFIGURATION_REQUIRED/],
+    [{ NODE_ENV: "development" }, /STAGING_CONFIGURATION_REQUIRED/],
+    [{ VALO_STAGING_DATABASE_ID: undefined }, /STAGING_CONFIGURATION_REQUIRED/],
+    [{ VALO_STAGING_DATABASE_ID: "not-a-uuid" }, /STAGING_CONFIGURATION_REQUIRED/],
+    [{ VALO_STAGING_PRIVATE_OBJECT_DIR: undefined }, /STAGING_CONFIGURATION_REQUIRED/],
+    [{ VALO_RELEASE_SHA: "short" }, /STAGING_CONFIGURATION_REQUIRED/],
+    [{ VALO_TRUSTED_PROXY_CIDRS: " " }, /STAGING_CONFIGURATION_REQUIRED/],
+    [{ VALO_RUNTIME_ACTIVATION: "private-rehearsal-v1" }, /STAGING_CARRIES_PRODUCTION_SETTING/],
+    [{ VALO_PRODUCTION_DATABASE_ID: env.VALO_PRODUCTION_DATABASE_ID }, /STAGING_CARRIES_PRODUCTION_SETTING/],
+    [
+      { VALO_PRODUCTION_PRIVATE_OBJECT_DIR: "/synthetic-bucket/production" },
+      /STAGING_CARRIES_PRODUCTION_SETTING/,
+    ],
+    [{ VALO_CUSTOMER_AI_ENABLED: "true" }, /STAGING_EFFECTS_MUST_BE_DISABLED/],
+    [{ VALO_SANDBOX_CHECKOUT_ENABLED: undefined }, /STAGING_EFFECTS_MUST_BE_DISABLED/],
+    [{ PAYSTACK_SECRET_KEY: "sk_live_synthetic" }, /STAGING_LIVE_KEY_REFUSED/],
+    [{ CLERK_SECRET_KEY: "sk_live_synthetic" }, /STAGING_LIVE_KEY_REFUSED/],
+    [{ CLERK_PUBLISHABLE_KEY: "pk_live_synthetic" }, /STAGING_LIVE_KEY_REFUSED/],
+    [{ SESSION_SECRET: "short" }, /STAGING_SIGNING_KEY_REQUIRED/],
+    [{ VALO_ISOLATED_RECOVERY: "synthetic-local-only" }, /RECOVERY_CANNOT_ACTIVATE_STAGING/],
+  ] as const)
+    assert.throws(() => stagingConfiguration({ ...staging, ...changed }), code, JSON.stringify(changed));
+  // Without a key of a provider, staging still starts; the provider's features stay off.
+  assert.doesNotThrow(() => stagingConfiguration({ ...staging, PAYSTACK_SECRET_KEY: undefined }));
+  // Staging's files may not overlap another environment's this host names.
+  assert.throws(
+    () => stagingConfiguration({ ...staging, PRIVATE_OBJECT_DIR: "/synthetic-bucket/staging/inner" }),
+    /STAGING_CONFIGURATION_REQUIRED/,
+  );
+  // Nor does production carry staging's own settings.
+  for (const name of ["VALO_STAGING_DATABASE_ID", "VALO_STAGING_PRIVATE_OBJECT_DIR"])
+    assert.throws(
+      () => rehearsalConfiguration({ ...env, [name]: staging[name as keyof typeof staging] }),
+      /PRODUCTION_CARRIES_STAGING_SETTING/,
+    );
+
+  // Its database must be marked as staging's own, with these files, and hold the export queues.
+  const marker = {
+    instance_id: config.databaseId,
+    environment: "staging",
+    storage_fingerprint: config.storageFingerprint,
+  };
+  let actual: Record<string, unknown> = marker;
+  const query = async (sql: string) => ({
+    rows: sql.includes("valo_runtime_identity")
+      ? [actual]
+      : sql.includes("valo_jobs.version")
+        ? [{ version: 46 }]
+        : [
+            { name: "valo-manual-export-v1", policy: "standard", retry_limit: 2, expire_seconds: 120 },
+            { name: "valo-workspace-data-v1", policy: "standard", retry_limit: 0, expire_seconds: 360 },
+          ],
+  });
+  assert.equal((await verifyStagingDatabase(query, staging)).customerTrafficEnabled, false);
+  assert.equal((await verifyRuntimeDatabase(query, staging))?.customerTrafficEnabled, false);
+  for (const changed of [
+    { environment: "production-rehearsal" },
+    { environment: "development" },
+    { instance_id: env.VALO_PRODUCTION_DATABASE_ID },
+    { storage_fingerprint: "0".repeat(64) },
+  ]) {
+    actual = { ...marker, ...changed };
+    await assert.rejects(verifyStagingDatabase(query, staging), /STAGING_DATABASE_IDENTITY_MISMATCH/);
+  }
+  // A staging database is no production database, and the reverse.
+  actual = marker;
+  await assert.rejects(verifyRehearsalDatabase(query, env), /PRODUCTION_DATABASE_IDENTITY_MISMATCH/);
+  // Development checks no database.
+  assert.equal(await verifyRuntimeDatabase(query, { NODE_ENV: "development" }), undefined);
+  const saved = { ...process.env };
+  try {
+    Object.assign(process.env, staging);
+    assert.throws(assertApplicationRuntime, /STAGING_RUNTIME_NOT_VERIFIED/);
+  } finally {
+    for (const key of Object.keys(staging))
       if (saved[key] === undefined) delete process.env[key];
       else process.env[key] = saved[key];
   }

@@ -41,9 +41,11 @@ app.use((req, res, next) => {
   }) as typeof res.json;
   next();
 });
-// Rehearsal is deliberately non-serving, before auth, webhooks and request bodies.
+// A production build is deliberately non-serving, before auth, webhooks and request bodies, unless it
+// names the staging profile (docs/architecture/launch-profiles.md); whether staging may start at all is
+// start-up's to check.
 app.use((req, res, next) => {
-  if (setting("NODE_ENV") !== "production") return next();
+  if (setting("NODE_ENV") !== "production" || setting("VALO_ENVIRONMENT") === "staging") return next();
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
   if (req.method === "GET" && req.path === "/api/healthz")
