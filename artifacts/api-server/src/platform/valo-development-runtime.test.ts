@@ -5,7 +5,11 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
-import { assertDevelopmentRuntime, deployedEnvironmentMarkers } from "./valo-development-runtime";
+import {
+  assertDevelopmentRuntime,
+  deployedEnvironmentMarkers,
+  deploymentMarked,
+} from "./valo-development-runtime";
 const testedMarkers = [...deployedEnvironmentMarkers, "REPLIT_DEPLOYMENT_FUTURE_MARKER"];
 
 test("explicit development only; empty markers are absent, every nonempty marker rejects", () => {
@@ -21,6 +25,12 @@ test("explicit development only; empty markers are absent, every nonempty marker
       assert.throws(() => assertDevelopmentRuntime({ NODE_ENV: "development", [key]: value }), {
         code: "DEVELOPMENT_RUNTIME_REQUIRED",
       });
+  // The one check of a deployment every other check goes through reads each marker, in any profile.
+  assert.equal(deploymentMarked({ NODE_ENV: "development" }), false);
+  assert.equal(deploymentMarked({ NODE_ENV: "production", REPLIT_DEPLOYMENT: "" }), false);
+  for (const key of testedMarkers)
+    for (const NODE_ENV of ["development", "production"])
+      assert.equal(deploymentMarked({ NODE_ENV, [key]: "0" }), true, `${key} ${NODE_ENV}`);
 });
 
 test("actual export entries and worker startup reject before database, queue or storage effects", async (t) => {

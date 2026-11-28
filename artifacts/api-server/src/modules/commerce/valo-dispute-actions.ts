@@ -36,6 +36,7 @@ import {
   transition,
   type Order,
 } from "./valo-dispute-views";
+import { isDevelopmentRuntime } from "../../platform/valo-development-runtime";
 export {
   DISPUTE_POLICY,
   cancelUnsentDisputeWork,
@@ -215,8 +216,7 @@ export async function controlDisputeAction(
     );
     if (
       provider !== disputeTransport &&
-      (setting("NODE_ENV") !== "development" ||
-        setting("REPLIT_DEPLOYMENT") ||
+      (!isDevelopmentRuntime() ||
         setting("VALO_RUN_DISPUTE_TESTS") !== "synthetic-development-only" ||
         !order.requestedBy.startsWith("synthetic-dispute-"))
     )
@@ -557,8 +557,7 @@ export async function linkFinanceDispute(
   });
   if (
     provider !== disputeTransport &&
-    (setting("NODE_ENV") !== "development" ||
-      setting("REPLIT_DEPLOYMENT") ||
+    (!isDevelopmentRuntime() ||
       setting("VALO_RUN_DISPUTE_TESTS") !== "synthetic-development-only" ||
       !order.requestedBy.startsWith("synthetic-dispute-"))
   )
@@ -613,8 +612,7 @@ export async function reconcileDisputeActions(provider: DisputeTransport = dispu
     if (!saved || !provider.configured()) continue;
     if (
       provider !== disputeTransport &&
-      (setting("NODE_ENV") !== "development" ||
-        setting("REPLIT_DEPLOYMENT") ||
+      (!isDevelopmentRuntime() ||
         setting("VALO_RUN_DISPUTE_TESTS") !== "synthetic-development-only" ||
         !saved.order.requestedBy.startsWith("synthetic-dispute-"))
     )

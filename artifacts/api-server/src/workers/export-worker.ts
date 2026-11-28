@@ -52,6 +52,7 @@ import {
 import { environment, setting } from "../platform/settings";
 import { logConnectionFailures } from "../platform/database-failures";
 import { requestLimits } from "../lib/valo-quota-policy";
+import { isDevelopmentRuntime } from "../platform/valo-development-runtime";
 
 // The worker's alerts read each request limit's setting: a value outside its bounds stops it here, before it
 // works (SEC-005).
@@ -166,8 +167,7 @@ startup = (async () => {
       for (const entry of jobs) {
         const input = payload.parse(entry.data);
         const faultHarness =
-          setting("NODE_ENV") === "development" &&
-          !setting("REPLIT_DEPLOYMENT") &&
+          isDevelopmentRuntime() &&
           setting("VALO_RUN_EXPORT_CRASH_TESTS") === "synthetic-development-only" &&
           process.send &&
           setting("VALO_EXPORT_CRASH_JOB") === input.jobId;

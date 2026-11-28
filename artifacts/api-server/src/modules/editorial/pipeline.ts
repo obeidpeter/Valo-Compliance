@@ -20,6 +20,7 @@ import {
 import { logger } from "../../platform/logger";
 import { editorialDraftInput } from "./citation-selection";
 import { setting } from "../../platform/settings";
+import { isDevelopmentRuntime } from "../../platform/valo-development-runtime";
 
 async function sourceBundle(): Promise<EvidenceBundle> {
   const { db, valoSourceSnapshots } = await import("@workspace/db");
@@ -261,11 +262,7 @@ async function executeRun(row: ValoEditorialRun, input: unknown, candidateHash: 
 }
 export async function runDevelopmentEditorialProof() {
   const { db, valoEditorialRuns } = await import("@workspace/db");
-  if (
-    setting("NODE_ENV") !== "development" ||
-    setting("REPLIT_DEPLOYMENT") ||
-    setting("VALO_RUN_EDITORIAL_PROOF") !== "official-development-only"
-  )
+  if (!isDevelopmentRuntime() || setting("VALO_RUN_EDITORIAL_PROOF") !== "official-development-only")
     throw Error("EDITORIAL_DEVELOPMENT_ACK_REQUIRED");
   const bundle = await sourceBundle(),
     rows = await reserveRuns(bundle);

@@ -31,7 +31,6 @@ import {
   type CatalogueQuery,
   type ReleasedLibraryItem,
 } from "./valo-catalogue";
-import { setting } from "../../platform/settings";
 import { lockSourceState, sourceTargetAllowed } from "../sources";
 import { freeLibraryEdition, isManualTemplate, releasedManualEntries } from "../manual-library";
 import { libraryCopy } from "./library-copy";
@@ -43,6 +42,7 @@ import {
   isFreeBaselineTemplate,
   offerForReleasedEdition,
 } from "./template-prices";
+import { isDevelopmentRuntime } from "../../platform/valo-development-runtime";
 function parseVisibleBundle(
   row: typeof valoContentVersions.$inferSelect,
   policyHash: string,
@@ -80,7 +80,7 @@ export function guidePolicyStands(
 }
 export async function liveReleasedVersions() {
   const { db, valoContentVersions, valoPublicationPolicies } = await import("@workspace/db");
-  if (setting("NODE_ENV") !== "development" || setting("REPLIT_DEPLOYMENT")) return [];
+  if (!isDevelopmentRuntime()) return [];
   const [currentPolicy, rows, released] = await Promise.all([
     operationalPolicy(),
     db

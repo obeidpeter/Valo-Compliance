@@ -22,6 +22,7 @@ import ts from "typescript";
  * - public-server: see publicServerViolations.
  * - web-formatting: see webFormattingViolations.
  * - history-reseed: see historyReseedViolations.
+ * - deployment-marker: see deploymentMarkerViolations.
  */
 
 export const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -710,6 +711,47 @@ export function historyReseedReport(root = repositoryRoot): string[] {
   );
 }
 
+/** The files that may read the host's deployment markers by name: the helper that reads them all, the
+ * settings registry, and the activation's fingerprint of the configuration. */
+export const DEPLOYMENT_MARKER_ENTRIES = [
+  "artifacts/api-server/src/platform/valo-development-runtime.ts",
+  "artifacts/api-server/src/platform/settings.ts",
+  "artifacts/api-server/src/platform/valo-runtime-activation.ts",
+];
+
+/**
+ * deployment-marker: a deployment is told by any REPLIT_DEPLOYMENT variable, or one whose name starts
+ * REPLIT_DEPLOYMENT_, so the API's code asks `isDevelopmentRuntime` or `deploymentMarked`
+ * (platform/valo-development-runtime.ts), which read them all, and never reads one by its name: a check
+ * of the exact name alone lets a deployment that sets only another of them pass as development. The
+ * operator scripts in src/scripts are development tooling, outside the API image, and keep their own.
+ */
+export function deploymentMarkerViolations(path: string, text: string): string[] {
+  if (DEPLOYMENT_MARKER_ENTRIES.includes(path) || !text.includes("REPLIT_DEPLOYMENT")) return [];
+  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const violations: string[] = [];
+  const marker = /^REPLIT_DEPLOYMENT(_[A-Z0-9_]*)?$/;
+  const visit = (node: ts.Node) => {
+    if (
+      (ts.isPropertyAccessExpression(node) && marker.test(node.name.text)) ||
+      (ts.isStringLiteralLike(node) && marker.test(node.text))
+    )
+      violations.push(
+        `${path}:${lineOf(source, node.getStart(source))} deployment-marker read a deployment through isDevelopmentRuntime or deploymentMarked, which read every marker`,
+      );
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return violations;
+}
+
+export function deploymentMarkerReport(root = repositoryRoot): string[] {
+  return sourceFiles(
+    join(root, "artifacts/api-server/src"),
+    (path) => isProductSource(path) && !posixPath(path).includes("/src/scripts/"),
+  ).flatMap((file) => deploymentMarkerViolations(posixRelative(root, file), readFileSync(file, "utf8")));
+}
+
 export function silentCatchReport(root = repositoryRoot): string[] {
   const roots = [
     "artifacts/api-server/src",
@@ -1128,6 +1170,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     ...publicServerViolations(),
     ...webFormattingReport(),
     ...historyReseedReport(),
+    ...deploymentMarkerReport(),
     ...rawHtmlReport(),
     ...rawSqlReport(),
     ...noShellReport(),

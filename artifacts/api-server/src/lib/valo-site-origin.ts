@@ -1,15 +1,10 @@
 import { environment } from "../platform/settings";
+import { isDevelopmentRuntime } from "../platform/valo-development-runtime";
 /** Trust deployment configuration, never request Host/Forwarded headers. */
 export function trustedSiteOrigin(env: NodeJS.ProcessEnv = environment()): string | undefined {
   const raw =
     env.VALO_TRUSTED_ORIGIN ??
-    (env.NODE_ENV === "development" &&
-    !Object.keys(env).some(
-      (k) => (k === "REPLIT_DEPLOYMENT" || k.startsWith("REPLIT_DEPLOYMENT_")) && Boolean(env[k]?.length),
-    ) &&
-    env.REPLIT_DEV_DOMAIN
-      ? `https://${env.REPLIT_DEV_DOMAIN}`
-      : undefined);
+    (isDevelopmentRuntime(env) && env.REPLIT_DEV_DOMAIN ? `https://${env.REPLIT_DEV_DOMAIN}` : undefined);
   if (!raw) return undefined;
   try {
     const parsed = new URL(raw);

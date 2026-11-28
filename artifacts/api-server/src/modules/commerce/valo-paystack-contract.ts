@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { ValoProblem } from "../../platform/valo-problem";
 import { setting } from "../../platform/settings";
+import { isDevelopmentRuntime } from "../../platform/valo-development-runtime";
 
 export type WebhookConfiguration =
   { mode: "timestamped"; secrets: string[] } | { mode: "legacy"; apiSecret: string };
@@ -188,16 +189,14 @@ export function paystackEventFamily(event: string): "charge" | "refund" | "dispu
 }
 export function sandboxPaymentsConfigured() {
   return (
-    setting("NODE_ENV") === "development" &&
-    !setting("REPLIT_DEPLOYMENT") &&
+    isDevelopmentRuntime() &&
     setting("VALO_SANDBOX_CHECKOUT_ENABLED") === "true" &&
     Boolean(setting("PAYSTACK_SECRET_KEY")?.startsWith("sk_test_"))
   );
 }
 function testSecret() {
   if (
-    setting("NODE_ENV") !== "development" ||
-    setting("REPLIT_DEPLOYMENT") ||
+    !isDevelopmentRuntime() ||
     setting("VALO_SANDBOX_CHECKOUT_ENABLED") !== "true" ||
     !setting("PAYSTACK_SECRET_KEY")?.startsWith("sk_test_")
   )

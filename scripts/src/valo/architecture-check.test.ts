@@ -6,6 +6,9 @@ import { test } from "node:test";
 import {
   FINITE_WORK_BINDING_ENTRIES,
   HISTORY_RESEED,
+  DEPLOYMENT_MARKER_ENTRIES,
+  deploymentMarkerReport,
+  deploymentMarkerViolations,
   apiImportGraph,
   historyReseedReport,
   historyReseedViolations,
@@ -460,6 +463,30 @@ test("only a migration names the function that reseeds a history's digest", () =
   );
   // The migrations are SQL, outside the product source the rule reads; the repository keeps the rule.
   assert.deepEqual(historyReseedReport(), []);
+});
+
+test("the API reads a deployment through the helper that reads every marker, never one marker by its name", () => {
+  const file = "artifacts/api-server/src/modules/commerce/example.ts";
+  for (const code of [
+    'if (setting("REPLIT_DEPLOYMENT")) throw Error("no");',
+    'if (process.env.REPLIT_DEPLOYMENT) throw Error("no");',
+    "const id = env.REPLIT_DEPLOYMENT_ID;",
+    'const type = env["REPLIT_DEPLOYMENT_TYPE"];',
+  ])
+    assert.equal(deploymentMarkerViolations(file, `${code}\n`).length, 1, code);
+  assert.match(
+    deploymentMarkerViolations(file, 'if (setting("REPLIT_DEPLOYMENT")) throw Error("no");\n')[0]!,
+    /^artifacts\/api-server\/src\/modules\/commerce\/example\.ts:1 deployment-marker /,
+  );
+  // The helper, and words that only mention a marker, pass.
+  assert.deepEqual(deploymentMarkerViolations(file, 'if (!isDevelopmentRuntime()) throw Error("no");\n'), []);
+  assert.deepEqual(
+    deploymentMarkerViolations(file, 'const note = "NODE_ENV=development and no REPLIT_DEPLOYMENT";\n'),
+    [],
+  );
+  for (const entry of DEPLOYMENT_MARKER_ENTRIES)
+    assert.deepEqual(deploymentMarkerViolations(entry, "const a = env.REPLIT_DEPLOYMENT;\n"), [], entry);
+  assert.deepEqual(deploymentMarkerReport(), []);
 });
 
 test("product code puts no text into a page as HTML, and hands a browser HTML only where it is reviewed (SEC-003)", () => {

@@ -15,10 +15,10 @@ import { type FinanceActor } from "./valo-refunds";
 import { makeDisputeTransport } from "./valo-dispute-provider";
 import { setting } from "../../platform/settings";
 import { singleRow } from "../../platform/rows";
+import { isDevelopmentRuntime } from "../../platform/valo-development-runtime";
 export async function disputeFixture() {
   if (
-    setting("NODE_ENV") !== "development" ||
-    setting("REPLIT_DEPLOYMENT") ||
+    !isDevelopmentRuntime() ||
     setting("VALO_RUN_DISPUTE_TESTS") !== "synthetic-development-only" ||
     setting("PAYSTACK_SECRET_KEY")
   )

@@ -1,6 +1,7 @@
 import { Router, raw } from "express";
 import { authenticPaystackBody, recordPaymentEvent, type WebhookConfiguration } from "../modules/commerce";
 import { setting } from "../platform/settings";
+import { isDevelopmentRuntime } from "../platform/valo-development-runtime";
 /** Mounted before JSON, identity and browser-CSRF middleware. */
 export const paystackWebhookRouter = Router();
 paystackWebhookRouter.post(
@@ -8,11 +9,7 @@ paystackWebhookRouter.post(
   raw({ type: "application/json", limit: "128kb", inflate: false }),
   async (req, res) => {
     res.set("Cache-Control", "no-store");
-    if (
-      setting("NODE_ENV") !== "development" ||
-      setting("REPLIT_DEPLOYMENT") ||
-      setting("VALO_SANDBOX_CHECKOUT_ENABLED") !== "true"
-    ) {
+    if (!isDevelopmentRuntime() || setting("VALO_SANDBOX_CHECKOUT_ENABLED") !== "true") {
       res.status(503).json({ error: "Paystack test webhook is not enabled." });
       return;
     }

@@ -3,6 +3,7 @@ import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { createLifecycleSandbox, lifecycleSeedUrl } from "./editorial-lifecycle-sandbox";
 import { environment, setting } from "../../platform/settings";
+import { isDevelopmentRuntime } from "../../platform/valo-development-runtime";
 const execute = promisify(execFile);
 export const lifecycleCaseIds = [46, 47, 48, 49, 50, 55, 56, 57, 58, 59].map(
   (n) => `EVAL-EDP-C${String(n).padStart(3, "0")}`,
@@ -40,8 +41,7 @@ export async function dispatchEditorialLifecycle(
   if (!lifecycleCaseIds.includes(caseId) || !/^[a-f0-9-]{36}$/.test(evaluationRunId))
     throw Error("UNKNOWN_LIFECYCLE_CASE");
   const common = { formalCaseAccepted: false as const, actualProviderCalls: 0 as const };
-  if (setting("NODE_ENV") !== "development" || setting("REPLIT_DEPLOYMENT"))
-    throw Error("DEVELOPMENT_LIFECYCLE_ONLY");
+  if (!isDevelopmentRuntime()) throw Error("DEVELOPMENT_LIFECYCLE_ONLY");
   let seed: URL;
   try {
     seed = lifecycleSeedUrl(setting("VALO_EDITORIAL_LIFECYCLE_DATABASE_URL"), setting("DATABASE_URL"));
