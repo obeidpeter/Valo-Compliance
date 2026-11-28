@@ -4937,6 +4937,41 @@
       "proves": "The web app the host supervisor starts holds none of the host's database connections, identity secret or session secret: its running process's environment is the path, home, mode, trusted origin, telemetry switch and the API's loopback address, apart from the locale the exec guard's Python adds when none is set."
     },
     {
+      "requirement": "OPS-003",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/database-migrations.test.ts",
+      "test": "the release's migrations are in time order, each with the hash the migrator records for its file",
+      "proves": "Every migration in the release's journal is newer than the one before it, so Drizzle's migrator, which applies what is newer than the last migration it recorded, passes none over, and each carries the hash the migrator records for its file."
+    },
+    {
+      "requirement": "OPS-003",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/database-migrations.test.ts",
+      "test": "a migration plan applies only what the ledger lacks, and refuses an untracked database, a changed or unknown migration and a journal out of time order",
+      "proves": "The release's migration command plans only the migrations a database's ledger lacks, and refuses a database with tables but no ledger, a recorded migration whose hash or time is not the release's, a ledger holding more than the release, and a journal whose times do not rise."
+    },
+    {
+      "requirement": "OPS-003",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/database-migrations.integration.test.ts",
+      "test": "the release's migration command brings an empty database to every migration of the release, and finds nothing pending after",
+      "proves": "On a PostgreSQL cluster the test starts empty, the release's migration command refuses without its own connection; its check reports every migration pending and changes nothing; it then applies them all, recording each with the release's hash and time, up to the release's newest table; and afterwards it and its check find nothing pending."
+    },
+    {
+      "requirement": "OPS-003",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/database-migrations.integration.test.ts",
+      "test": "the release's migration command applies only what a database lacks, and refuses an untracked, changed, newer or busy database without changing it",
+      "proves": "On databases of a PostgreSQL cluster the test starts empty, the function the migration command runs applies to a database an earlier release migrated only what it lacks, and refuses, applying nothing, a ledger holding a migration the release lacks or a changed one, a journal out of time order and a second migration while another holds the lock; and the command itself refuses a database with tables beside no ledger or an empty one without creating one."
+    },
+    {
+      "requirement": "OPS-003",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/database-migrations.integration.test.ts",
+      "test": "when a migration fails, the release's migration command undoes it alone, keeps those before it applied and recorded, and says which failed",
+      "proves": "On databases of a PostgreSQL cluster the test starts empty, a migration that fails, waits on a lock past the lock timeout or runs a statement past the statement timeout is undone whole while those before it stay applied and recorded; the command names the failed migration, the ledger's count and the database's error, and not the connection; a migration holding its own transaction is recorded when it commits; and a first migration that fails leaves no ledger."
+    },
+    {
       "requirement": "RUL-001",
       "job": "web-performance",
       "file": "artifacts/api-server/src/scripts/public-screens-accessibility.test.ts",
