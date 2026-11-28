@@ -4930,6 +4930,41 @@
       "proves": "The host supervisor's own command, environment and stop run the built web app as a process of its own on this machine's loopback address, where it serves the home page with its security headers and asks the API at the loopback address the supervisor gives it, and stop it within the web app's 15-second grace with the supervisor's process journal left empty and every file of the build unchanged."
     },
     {
+      "requirement": "OPS-002",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/operations/valo-operations-queue.test.ts",
+      "test": "each profile schedules the tasks it has the capabilities for: development all eleven, staging the eight that are not content tools, production none",
+      "proves": "Development schedules all eleven operational tasks and staging the eight that are not content tools, the three it leaves out being those that need the content tools only development has, while production and settings that name no profile schedule none."
+    },
+    {
+      "requirement": "OPS-002",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/operations/valo-operations-queue.test.ts",
+      "test": "a task is scheduled only where the profile has the operational jobs' capability and the task's own",
+      "proves": "With every capability allowed all eleven tasks are scheduled; without the operational jobs' capability none is, whatever else is allowed; and without payments in test mode or the content tools only the tasks that need them are left out."
+    },
+    {
+      "requirement": "OPS-002",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/operations/valo-operations-queue.test.ts",
+      "test": "the worker refuses a task's missing schedule, and a schedule for a task its profile does not schedule",
+      "proves": "The worker's check of the schedules it finds accepts exactly staging's eight and development's eleven, and refuses a missing schedule for each of staging's tasks and a schedule for a content tool or an unknown task."
+    },
+    {
+      "requirement": "OPS-002",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/operations/valo-operations-queue.test.ts",
+      "test": "a job for a task the profile does not schedule runs nothing and fails as one",
+      "proves": "In a worker with staging's tasks, a job for a content tool runs nothing, fails with OPERATIONAL_DOMAIN_NOT_SCHEDULED and leaves the worker unhealthy, while a job for one of staging's tasks runs."
+    },
+    {
+      "requirement": "OPS-002",
+      "job": "postgres",
+      "file": "artifacts/api-server/src/modules/operations/valo-operations-queue.integration.test.ts",
+      "test": "a deployed profile's bootstrap writes the same queue and schedules as the reviewed setup",
+      "proves": "Written in a transaction without pg-boss, as staging's bootstrap writes them, the operations queue's settings and each task's schedule, its key, kind, cron, time zone, data and options, are the rows pg-boss's own queue creation and scheduling wrote in the reviewed development setup."
+    },
+    {
       "requirement": "SEC-006",
       "job": "foundation",
       "file": "scripts/ops/supervised_web.test.mjs",
