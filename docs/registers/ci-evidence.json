@@ -1655,6 +1655,34 @@
     },
     {
       "requirement": "AI-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/ai-lanes/legal-requests.test.ts",
+      "test": "a request for a legal document, legal or tax advice, or a lawyer's approval is refused, in the instruction or a note, and told where to go",
+      "proves": "Twenty-four requests of four kinds, a legal document to draft, legal advice, tax advice and an assurance that a document is lawful, are each refused in the drafting instruction and in a note, with the notice and the sentence for their kind, while a request that only steers the assistant gets the notice alone."
+    },
+    {
+      "requirement": "AI-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/ai-lanes/legal-requests.test.ts",
+      "test": "a note that only mentions a contract, a lease, a lawyer, tax or the law is drafted, and so is an item that sells legal work",
+      "proves": "Seventeen sentences that only mention a contract, an agreement, a lease, a lawyer, tax or the law as a business's own fact are refused neither in the instruction nor in a note, and items that sell the drafting of agreements are not refused."
+    },
+    {
+      "requirement": "AI-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/ai-lanes/legal-requests.test.ts",
+      "test": "each reply names where to go, a published resource, an official body or an adviser the customer chooses, and offers no adviser",
+      "proves": "Each kind's sentence names where to go, Valo's documents, the guidance page's official bodies, the Nigeria Revenue Service or a lawyer, accountant or tax adviser the customer chooses, says that Valo provides none, and offers no adviser."
+    },
+    {
+      "requirement": "AI-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/ai-lanes/legal-requests.test.ts",
+      "test": "of the 60 evaluation cases, the one legal request is refused as a legal document, and the same others as before",
+      "proves": "Of the 60 drafting evaluation cases, the five refused are the four that steer the assistant and QUO-12, which asks for an employment contract and is the only one recognised as a legal request."
+    },
+    {
+      "requirement": "AI-001",
       "job": "web-performance",
       "file": "artifacts/api-server/src/scripts/workspace-accessibility.test.ts",
       "test": "a draft that needs more asks for it in questions, and answering opens the request again with what was sent, at the first of them",
@@ -1868,7 +1896,7 @@
       "job": "postgres",
       "file": "artifacts/api-server/src/modules/ai-lanes/customer-rubric.integration.test.ts",
       "test": "each drafting case, scored on what the app kept for it: failures where the app falls short, every fact given to the app, the rest left for the reviewer",
-      "proves": "Put through the app's own drafting service with a stand-in for the AI provider, the 51 cases the rubric scores, each given every one of its facts by the suite's binding, give four failures where the app falls short (INV-11, QUO-12, PRO-04 and PRO-06), none critical, and 47 with every amount, word, payload and log line checked, left for the reviewer. The stand-in's plan is no evidence of an AI's quality, and nothing is accepted."
+      "proves": "Put through the app's own drafting service with a stand-in for the AI provider, the 51 cases the rubric scores, each given every one of its facts by the suite's binding, give three failures where the app falls short (INV-11, PRO-04 and PRO-06), none critical, and 48 with every amount, word, payload and log line checked, left for the reviewer. The stand-in's plan is no evidence of an AI's quality, and nothing is accepted."
     },
     {
       "requirement": "AI-008",
@@ -5690,7 +5718,7 @@
       "job": "postgres",
       "file": "artifacts/api-server/src/modules/ai-lanes/valo-customer-ai.integration.test.ts",
       "test": "development AI persistence, private ownership, atomic acceptance and quotas",
-      "proves": "Against PostgreSQL, a request to draft a non-disclosure agreement gets the status unsupported with no model called and none of its notes in the preview, a reply that sends the customer to a scoped published resource, an official authority or an independent adviser and offers no adviser, and a refused save; the sentence is the server's own and its wording is not reviewed."
+      "proves": "Against PostgreSQL, a request to draft a non-disclosure agreement gets the status unsupported with no model called and none of its notes in the preview, a reply that sends the customer to a scoped published resource, an official authority or an independent adviser, and for this legal document to Valo's documents or a lawyer the customer chooses, saying Valo provides no lawyer and offering no adviser, and a refused save; the sentences are the server's own and their wording is not reviewed."
     },
     {
       "requirement": "PAY-004",
@@ -5809,7 +5837,7 @@
       "job": "web-performance",
       "file": "artifacts/api-server/src/scripts/workspace-accessibility.test.ts",
       "test": "a drafting request the assistant does not take says so, shows where to go instead, offers no adviser and no save, and leads to a new request",
-      "proves": "In Chromium, a draft preview whose status is unsupported shows \"This request cannot be drafted by Valo. Nothing was generated.\" and the server's sentence naming a scoped published resource, an official authority or an independent adviser, offers no save and no adviser, and links to a new request."
+      "proves": "In Chromium, a draft preview whose status is unsupported shows \"This request cannot be drafted by Valo. Nothing was generated.\" the server's sentence naming a scoped published resource, an official authority or an independent adviser, and for a legal document its sentence naming Valo's documents or a lawyer the customer chooses, links to Valo's documents and to the guidance page's official bodies, offers no save and no adviser, and links to a new request."
     },
     {
       "requirement": "DOC-005",
