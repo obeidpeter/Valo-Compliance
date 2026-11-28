@@ -14,6 +14,41 @@ import { changeNote, libraryAction, templateDetails, withdrawalReason } from "./
 
 type Call = (path: string, body?: unknown, actor?: string) => Promise<Response>;
 
+/**
+ * Runs `check` with all AI and the drafting assistant paused through the system area's own control, as
+ * staff pause them in a model outage, after showing that AI is refused, and removes both pauses after.
+ */
+async function withAIPaused(tag: string, check: () => Promise<void>) {
+  const { db } = await import("@workspace/db");
+  const { actOnSourceControls, withSafetyDispatch } = await import("../modules/sources");
+  const identityId = "synthetic-premium-system-" + tag;
+  await db.execute(
+    sql`insert into valo_staff_assignments(id,identity_id,role,active,granted_by,reason) values(${randomUUID()}::uuid,${identityId},'system',true,'synthetic-ci','Controlled CI fixture only')`,
+  );
+  const set = (action: "pause_service" | "resume_service", service: "ai" | "drafting") =>
+    actOnSourceControls(
+      { identityId, recentMfa: true, verifiedAt: Date.now() },
+      {
+        action,
+        service,
+        requestKey: randomUUID(),
+        reason: "Synthetic pause of all AI during a model outage, for a CI test only.",
+      },
+    );
+  await set("pause_service", "ai");
+  try {
+    await set("pause_service", "drafting");
+    await assert.rejects(
+      withSafetyDispatch("ai", async () => "not reached"),
+      /temporarily paused/,
+    );
+    await check();
+  } finally {
+    await set("resume_service", "drafting");
+    await set("resume_service", "ai");
+  }
+}
+
 export async function exercisePremiumManualTemplate(call: Call, editor: string) {
   const { db, valoOrders, valoPrices, runInWorkspaceScope } = await import("@workspace/db");
   const { resolveWorkspace } = await import("../modules/workspaces");
@@ -308,6 +343,15 @@ export async function exercisePremiumManualTemplate(call: Call, editor: string) 
   assert.equal(file.headers.get("cache-control"), "private, no-store");
   assert.deepEqual(Buffer.from(await file.arrayBuffer()), bytes);
   assert.equal((await download(first.id, other)).status, 403);
+  // AI-009: "a model outage does not break paid downloads". With all AI and the drafting assistant
+  // paused, as system staff pause them in an outage, the bought file downloads the same and the
+  // workspace's editions still list it.
+  await withAIPaused(itemId, async () => {
+    const paused = await download(first.id, reader);
+    assert.equal(paused.status, 200);
+    assert.deepEqual(Buffer.from(await paused.arrayBuffer()), bytes);
+    assert.deepEqual(await owned(reader), [first.id]);
+  });
   await settleVerifiedOrder(order.id, { ...verified, status: "reversed" });
   // A reversal ends new starts of the form; the document already made stays the customer's and saves.
   await assert.rejects(startForm(account), refusedForm);
