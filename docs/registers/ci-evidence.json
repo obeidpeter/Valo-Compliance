@@ -1885,6 +1885,13 @@
       "proves": "Before each call, the customer evaluation lane reads the switch the staff's pause of the drafting assistant sets and the workspace's own switch, and refuses while either is off."
     },
     {
+      "requirement": "AI-009",
+      "job": "postgres",
+      "file": "artifacts/api-server/src/routes/valo-manual-library.integration.test.ts",
+      "test": "manual publishing through staff HTTP routes and public readers",
+      "proves": "With all AI and the drafting assistant paused through the system area's control, as staff pause them in a model outage, and AI refused, a workspace that bought a premium template still downloads its file with the same bytes and its owned editions still list it."
+    },
+    {
       "requirement": "CMP-002",
       "job": "foundation",
       "file": "artifacts/api-server/src/modules/rules/valo-checker-explanations.test.ts",
