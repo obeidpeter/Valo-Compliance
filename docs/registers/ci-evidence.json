@@ -1935,6 +1935,20 @@
     },
     {
       "requirement": "AI-009",
+      "job": "postgres",
+      "file": "artifacts/api-server/src/modules/ai-lanes/drafting-pause-during-draft.integration.test.ts",
+      "test": "a pause that begins while a draft is with the assistant keeps its answer out and stops a second attempt, for all AI, the assistant and the workspace alike",
+      "proves": "Through the drafting service's own path, for each of the three pauses (all AI's, the drafting assistant's own and one workspace's), a pause that begins while a stand-in for the assistant prepares a usable answer leaves the draft the manual fallback made from the supplied fields, with no plan, the failure code AI_PAUSED, the pause notice and its one attempt recorded, and a pause that begins during a first attempt whose answer is refused stops the second; without a pause the same stand-ins make the draft, and a refused first answer brings a second attempt."
+    },
+    {
+      "requirement": "AI-009",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/ai-lanes/valo-customer-ai.test.ts",
+      "test": "a pause that began during the first attempt stops the second, which is asked only just before it",
+      "proves": "The drafting assistant's pause check is asked once, after its first attempt and just before the second; when it says a pause has begun no second attempt is made and the result's failure code is AI_PAUSED, and when it does not the second attempt is made."
+    },
+    {
+      "requirement": "AI-009",
       "job": "foundation",
       "file": "artifacts/api-server/src/modules/ai-lanes/inference-customer-runtime.test.ts",
       "test": "existing actor, safety and exact historical uncertainty checks make no mutations or provider calls",
@@ -5635,6 +5649,13 @@
       "file": "artifacts/api-server/src/modules/ai-lanes/drafting-pause.integration.test.ts",
       "test": "the staff's pause of the drafting assistant stops new drafts in every workspace and nothing else, and removing it brings the assistant back",
       "proves": "Content staff are refused the drafting assistant's pause and the refusal records nothing; a system staff member's pause records the actor, the reason, the switch it set and what it refuses and leaves for customers, and while it is on the all-AI and checkout gates still admit work and the free catalogue and resources read as before."
+    },
+    {
+      "requirement": "ADM-007",
+      "job": "postgres",
+      "file": "artifacts/api-server/src/modules/ai-lanes/drafting-pause-during-draft.integration.test.ts",
+      "test": "a pause that begins while a draft is with the assistant keeps its answer out and stops a second attempt, for all AI, the assistant and the workspace alike",
+      "proves": "A system staff member's pause of all AI or of the drafting assistant alone, made while a draft is with a stand-in for the assistant, keeps the stand-in's answer out of that draft and stops its second attempt, and once each pause is removed the assistant is on again."
     },
     {
       "requirement": "ADM-007",
