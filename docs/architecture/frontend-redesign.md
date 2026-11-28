@@ -1603,6 +1603,26 @@ checks each of these and runs the automated accessibility checks. A second moves
 last control into the message, and out of it again. A third reaches the message with F8 and closes
 it from the keyboard.
 
+### Found on the way: signing in from a template's page
+
+A template's page shows a visitor who is not signed in "Sign in to continue". The link went to the
+sign-in page with nothing chosen, so once signed in the visitor started in their workspace, not on
+the template they had been reading, and had to find it again before downloading it. A free
+template's file is downloaded after signing in (DOC-005), so this was the step where the visitor
+was lost.
+
+The link now carries the template, as `/sign-in?start=template-<address>`, the way a free file's
+download link and a price's checkout link already carried theirs. The sign-in page hands the
+identity provider's form the template's own page to go to afterwards, and its link to the sign-up
+form keeps the choice. Only an address a template's page can have is passed on: one with a slash,
+a query, a fragment, or "." or ".." alone is handed to nobody, as with every other choice.
+
+New checks: the address the link carries and where it leads, in a unit test; the link on the page
+as it renders for a free and for a premium template without a price, and in the HTML of the
+compiled web server; and, with the stand-ins for the provider's forms, what the sign-in and sign-up
+pages hand on for a template's address and for made-up ones. The provider's own redirect after a
+real sign-in is not exercised here.
+
 ## How the ten heuristics are applied
 
 1. **Visibility of system status.** Keep "Saved"; add progress in the checker and on downloads.

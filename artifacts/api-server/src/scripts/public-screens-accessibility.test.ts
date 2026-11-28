@@ -763,6 +763,39 @@ test("what a visitor chose on the landing page is handed to sign-up and sign-in:
   }
 });
 
+// DOC-005: a free template is downloaded after the account gate. A template's page leads a visitor
+// who is not signed in to the sign-in page with the template chosen (public-server-pages.test.ts);
+// this checks that the sign-in and sign-up pages then hand the provider that template's own page.
+test("a visitor who signs in or up from a template's page is handed back to that template's page afterwards, with the choice kept on the other form; an address that is not a template's is handed nowhere", async () => {
+  const cases: [address: string, after: string, otherForm: string][] = [
+    [
+      "/sign-in?start=template-synthetic-free-invoice",
+      "/library/synthetic-free-invoice",
+      "/sign-up?start=template-synthetic-free-invoice",
+    ],
+    [
+      "/sign-up?start=template-manual-00000000-0000-4000-8000-000000000001",
+      "/library/manual-00000000-0000-4000-8000-000000000001",
+      "/sign-in?start=template-manual-00000000-0000-4000-8000-000000000001",
+    ],
+    ["/sign-in?start=template-..%2Fstaff", "", "/sign-up"],
+    ["/sign-in?start=template-%2F%2Fexample.test", "", "/sign-up"],
+    ["/sign-up?start=template-..", "", "/sign-in"],
+  ];
+  for (const [address, after, otherForm] of cases) {
+    const { page, errors, close } = await app.desktop(address, answer);
+    try {
+      const card = page.getByTestId("identity-card");
+      await card.waitFor({ state: "visible", timeout: 30_000 });
+      assert.equal(await card.getAttribute("data-after"), after, `${address}: where to go afterwards`);
+      assert.equal(await card.getAttribute("data-other-form"), otherForm, `${address}: the other form`);
+      assert.deepEqual(errors, [], address);
+    } finally {
+      await close();
+    }
+  }
+});
+
 /** The project's words for a result, none of which a result shows now. */
 const OLD_RESULT_WORDS =
   /\bruleset\b|\bas of\b|\bhash\b|coverage unavailable|source-backed|\breleased\b|known coverage gaps|official routes|question assessed/i;

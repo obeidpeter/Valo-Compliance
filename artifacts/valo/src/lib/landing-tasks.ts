@@ -2,6 +2,7 @@ import { GUIDED_TEMPLATE_IDS, type GuidedTemplateId } from "@workspace/valo-core
 import { ANY_DOCUMENT, CHECKER_START } from "./start";
 import { checkoutStartPath } from "./template-checkout";
 import { downloadStartPath } from "./template-download";
+import { templateStartPath } from "./template-return";
 
 /**
  * The everyday tasks the landing page offers, in the customer's words. Each names the documents it
@@ -58,7 +59,7 @@ export function startPath(start: string | null | undefined): string | undefined 
   const task = landingTask(start);
   return task
     ? "/workspace/documents/new?start=" + task.id
-    : (checkoutStartPath(start) ?? downloadStartPath(start));
+    : (checkoutStartPath(start) ?? downloadStartPath(start) ?? templateStartPath(start));
 }
 
 /** The documents the landing page's opening sentence names: invoices, quotations, receipts and

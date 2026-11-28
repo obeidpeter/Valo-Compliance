@@ -1217,6 +1217,21 @@ test("a page with nothing to list still offers 'Create a document', and its link
   }
 });
 
+// DOC-005: a free template is downloaded after the account gate. The server renders a template's
+// page the same for every visitor, so one not yet signed in sees its sign-in link, which carries the
+// template; the sign-in page then hands the provider that template's page to come back to
+// (public-screens-accessibility.test.ts).
+test("a template's page leads a visitor who is not signed in through sign-in with that template chosen, in the server's HTML", async () => {
+  const html = await (await fetch(web.origin + items[0]!.href)).text();
+  const main = html.slice(html.indexOf("<main"), html.indexOf("</main>"));
+  const signIn = [
+    ...main.matchAll(/<a\b[^>]*href="([^"]*)"[^>]*data-testid="link-sign-in"[^>]*>([\s\S]*?)<\/a>/g),
+  ];
+  assert.equal(signIn.length, 1, "one sign-in link in the page's content");
+  assert.equal(text(signIn[0]![2]!), "Sign in to continue");
+  assert.equal(signIn[0]![1]!.replace(/&amp;/g, "&"), `/sign-in?start=template-${items[0]!.slug}`);
+});
+
 // The redesign's word list (docs/architecture/frontend-redesign.md, "Words").
 test("no public page shows one of the project's own words that the word list replaced, or an industry by its address name", async () => {
   const problems: string[] = [];
