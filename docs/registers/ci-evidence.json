@@ -1833,7 +1833,7 @@
       "job": "postgres",
       "file": "artifacts/api-server/src/modules/ai-lanes/drafting-allowance.integration.test.ts",
       "test": "the standing daily allowance lets a customer's own request reach the drafting assistant only within the day's recorded amount, with nothing held during the call",
-      "proves": "Through the drafting service's own path, with a stand-in for the provider and synthetic amounts in a disposable database: until an amount is recorded no customer request reaches the model; with room for one attempt a draft reaches it once and its receipt settles it; once the day's room is used up the next draft makes no call, is made from the customer's own fields with the allowance's words, and the manual editor saves it as a document; a receipt from a model the allocation does not price halts the allowance until the owner records it again; and no customer connection is inside a transaction while the model is asked."
+      "proves": "Through the drafting service's own path, with a stand-in for the provider and synthetic amounts in a disposable database: until an amount is recorded no customer request reaches the model; with room for one attempt a draft reaches it once and its receipt settles it; once the day's room is used up the next draft makes no call, is made from the customer's own fields with the allowance's words, and the manual editor saves it as a document; a receipt from a model the allocation does not price halts the allowance until the owner records it again; no customer connection is inside a transaction while the model is asked; the editor's usage gives the allowance's own reason when the day's room is used up and while it is halted, and none otherwise; and with two drafts from two workspaces already with the assistant, a third makes no call and says the assistant is busy, and both of the first finish."
     },
     {
       "requirement": "AI-007",
@@ -1883,6 +1883,20 @@
       "file": "artifacts/api-server/src/modules/ai-lanes/drafting-allowance.integration.test.ts",
       "test": "the standing daily allowance lets a customer's own request reach the drafting assistant only within the day's recorded amount, with nothing held during the call",
       "proves": "Under the standing daily allowance each attempt is sent with the attempt's 18-second timeout and no automatic retries; a timeout or a failed call leaves the attempt unknown, keeping its reservation and no slot, and the draft is made from the customer's own fields; and a pause of the workspace that begins during the first attempt stops the second."
+    },
+    {
+      "requirement": "AI-007",
+      "job": "foundation",
+      "file": "artifacts/valo/src/components/ai-draft-shared.test.tsx",
+      "test": "the editor's usage gives the daily allowance's reason when it stops the assistant, and nothing when it does not",
+      "proves": "The editor's usage panel shows the daily drafting allowance's reason when it stops the assistant, beside the manual editor's being available, and nothing when there is none."
+    },
+    {
+      "requirement": "ADM-006",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/commercial-settings/settings.test.ts",
+      "test": "each setting is listed with its kind, its default, the rule the code held, and its most",
+      "proves": "The owner's settings list the drafting assistant's daily spending on customers' drafts, in US cents a day, with a default of nought and a most of 2,000."
     },
     {
       "requirement": "AI-008",

@@ -18,7 +18,7 @@
     },
     {
       "id": "KI-004",
-      "summary": "Customer AI drafting runs only inside an owner-approved finite AI allocation, and none is approved. The production preflight requires customer AI to be off.",
+      "summary": "Customer AI drafting runs only inside an owner-approved finite AI allocation, or under the owner's standing daily drafting allowance (decision 0021). No allocation is approved and no daily amount is recorded, so no customer request reaches a model. The production preflight requires customer AI to be off.",
       "requirements": []
     },
     {
