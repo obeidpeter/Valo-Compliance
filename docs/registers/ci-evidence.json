@@ -6699,6 +6699,13 @@
       "file": "artifacts/api-server/src/lib/golden-samples.test.ts",
       "test": "the kept golden samples print every answer given at length whole, the longest names, every row of each table, amounts in naira, nothing for an answer left out, and an incomplete draft as a draft",
       "proves": "In the kept samples a question left out prints nothing, neither the question nor an invented answer, and the document missing a required answer prints only as a draft, under the incomplete-draft notice."
+    },
+    {
+      "requirement": "EDT-006",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/lib/valo-render.test.ts",
+      "test": "an amount or a number alone in a table's cell prints whole, on one line, in the PDF, however much the row's other cells hold",
+      "proves": "A PDF of a table whose long description fills each row prints every amount in naira and every number of its other cells whole on one line, and only a cell that holds such an amount or number alone, of up to 32 characters, is kept whole."
     }
   ]
 }
