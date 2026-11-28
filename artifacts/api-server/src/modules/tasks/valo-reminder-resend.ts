@@ -1,5 +1,5 @@
 import { assertRecoveryEffectsAllowed } from "../../platform/valo-recovery-effects";
-import { assertDevelopmentRuntime, isDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { allows, assertCapability } from "../../platform/profile-capabilities";
 import { ReplitConnectors } from "@replit/connectors-sdk";
 import { clerkClient } from "@clerk/express";
 import { z } from "zod";
@@ -20,7 +20,7 @@ type Proxy = (
 ) => Promise<Response>;
 export function reminderEmailConfiguration(env: NodeJS.ProcessEnv = environment()): Config | null {
   // This adapter cannot enable production email or arbitrary-recipient sending.
-  if (!isDevelopmentRuntime(env) || env.VALO_EMAIL_MODE !== "development-test") return null;
+  if (!allows("development-mailer", env) || env.VALO_EMAIL_MODE !== "development-test") return null;
   const from = envelope.safeParse(env.VALO_EMAIL_FROM),
     to = envelope.safeParse(env.VALO_EMAIL_TEST_RECIPIENT);
   const origin = trustedSiteOrigin(env);
@@ -57,7 +57,7 @@ export function createResendMessageSender(
     async send(message) {
       assertRecoveryEffectsAllowed(env);
       try {
-        assertDevelopmentRuntime(env);
+        assertCapability("development-mailer", env);
       } catch {
         throw Error("EMAIL_DEVELOPMENT_ONLY");
       }

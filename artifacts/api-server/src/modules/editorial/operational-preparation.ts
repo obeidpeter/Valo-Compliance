@@ -35,7 +35,7 @@ import {
 } from "../publication";
 import { recordOriginalAuthoring } from "./operational-authoring";
 import { assertReviewerCanLogIn, reviewOperationalCandidate } from "./operational-review";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 import { supportsOperationalInferenceTemplate } from "../publication";
 import { setting } from "../../platform/settings";
 import { singleRow } from "../../platform/rows";
@@ -54,7 +54,7 @@ export async function prepareOperationalCandidate(templateId: string, terms: unk
   return prepareCandidate(templateId, termsInHand(terms));
 }
 async function prepareCandidate(templateId: string, terms: TermsCopy) {
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   if (!supportsOperationalInferenceTemplate(templateId) && !isPracticalGuideId(templateId))
     throw Error("CANDIDATE_REQUEST_PREPARER_UNAVAILABLE");
   return prepareRelease(templateId, terms, false);

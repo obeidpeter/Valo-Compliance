@@ -23,6 +23,7 @@ import ts from "typescript";
  * - web-formatting: see webFormattingViolations.
  * - history-reseed: see historyReseedViolations.
  * - deployment-marker: see deploymentMarkerViolations.
+ * - profile-capability: see profileCheckViolations.
  */
 
 export const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -721,8 +722,9 @@ export const DEPLOYMENT_MARKER_ENTRIES = [
 
 /**
  * deployment-marker: a deployment is told by any REPLIT_DEPLOYMENT variable, or one whose name starts
- * REPLIT_DEPLOYMENT_, so the API's code asks `isDevelopmentRuntime` or `deploymentMarked`
- * (platform/valo-development-runtime.ts), which read them all, and never reads one by its name: a check
+ * REPLIT_DEPLOYMENT_, so the API's code asks for a capability (`allows`, platform/profile-capabilities.ts)
+ * or `deploymentMarked` (platform/valo-development-runtime.ts), which read them all, and never reads one
+ * by its name: a check
  * of the exact name alone lets a deployment that sets only another of them pass as development. The
  * operator scripts in src/scripts are development tooling, outside the API image, and keep their own.
  */
@@ -737,7 +739,7 @@ export function deploymentMarkerViolations(path: string, text: string): string[]
       (ts.isStringLiteralLike(node) && marker.test(node.text))
     )
       violations.push(
-        `${path}:${lineOf(source, node.getStart(source))} deployment-marker read a deployment through isDevelopmentRuntime or deploymentMarked, which read every marker`,
+        `${path}:${lineOf(source, node.getStart(source))} deployment-marker read a deployment through a capability or deploymentMarked, which read every marker`,
       );
     ts.forEachChild(node, visit);
   };
@@ -750,6 +752,81 @@ export function deploymentMarkerReport(root = repositoryRoot): string[] {
     join(root, "artifacts/api-server/src"),
     (path) => isProductSource(path) && !posixPath(path).includes("/src/scripts/"),
   ).flatMap((file) => deploymentMarkerViolations(posixRelative(root, file), readFileSync(file, "utf8")));
+}
+
+/** The files of the API that may read the profile itself, each with why. Every other guard asks
+ * `allows` or `assertCapability` (platform/profile-capabilities.ts) for its capability. */
+export const PROFILE_CHECK_ENTRIES: Record<string, string> = {
+  "artifacts/api-server/src/platform/valo-development-runtime.ts":
+    "names the profile from NODE_ENV, VALO_ENVIRONMENT and the deployment markers",
+  "artifacts/api-server/src/platform/profile-capabilities.ts": "the table of each profile's capabilities",
+  "artifacts/api-server/src/platform/valo-runtime-activation.ts":
+    "start-up checks each profile's own configuration and database",
+  "artifacts/api-server/src/platform/valo-production-readiness.ts":
+    "the deployed preflight needs a production build",
+  "artifacts/api-server/src/platform/valo-storage-scope.ts":
+    "each profile keeps its private files under a root of its own",
+  "artifacts/api-server/src/platform/synthetic-identities.ts": "staging lets in only test accounts",
+  "artifacts/api-server/src/platform/logger.ts": "a production build writes its log without colour",
+  "artifacts/api-server/src/app.ts":
+    "the gate: a production build serves only the health check, unless it is staging",
+  "artifacts/api-server/src/middlewares/clerkProxyMiddleware.ts":
+    "the sign-in provider's proxy, which its production instances need, runs in a production build",
+  "artifacts/api-server/src/index.ts": "production, which serves only the health check, counts no requests",
+  // These read NODE_ENV as they always have, until the next slice gives each its capability.
+  "artifacts/api-server/src/routes/valo.ts": "the development pages",
+  "artifacts/api-server/src/modules/exports/valo-export-recovery.ts":
+    "erased files are reconciled outside a production build",
+  "artifacts/api-server/src/workers/export-worker.ts":
+    "the operational jobs' schedule, outside a production build",
+  "artifacts/api-server/src/modules/messages/message-sender.ts":
+    "a production build refuses the stand-in sender",
+  "artifacts/api-server/src/lib/valo-site-origin.ts": "only development's site address may be http",
+};
+
+/**
+ * profile-capability: what each profile may do is in one table, PROFILE_CAPABILITIES
+ * (platform/profile-capabilities.ts; docs/architecture/launch-profiles.md), so the API's code asks
+ * `allows` or `assertCapability` for a capability and never checks for development itself: it calls
+ * neither `assertDevelopmentRuntime`, `isDevelopmentRuntime` nor `runtimeProfile`, and reads neither
+ * NODE_ENV nor VALO_ENVIRONMENT, outside the files in PROFILE_CHECK_ENTRIES. A guard that checked for
+ * development alone would stay shut in staging, and open in production, whatever the table says. The
+ * operator scripts in src/scripts are development tooling, outside the API image, and keep their own.
+ */
+export function profileCheckViolations(path: string, text: string): string[] {
+  return path in PROFILE_CHECK_ENTRIES ? [] : profileReads(path, text);
+}
+
+/** Where a file reads the profile itself, whether or not PROFILE_CHECK_ENTRIES lets it. */
+export function profileReads(path: string, text: string): string[] {
+  if (!/DevelopmentRuntime|runtimeProfile|NODE_ENV|VALO_ENVIRONMENT/.test(text)) return [];
+  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const violations: string[] = [];
+  const checks = new Set(["assertDevelopmentRuntime", "isDevelopmentRuntime", "runtimeProfile"]);
+  const names = new Set(["NODE_ENV", "VALO_ENVIRONMENT"]);
+  const visit = (node: ts.Node) => {
+    const call =
+      ts.isCallExpression(node) &&
+      ((ts.isIdentifier(node.expression) && checks.has(node.expression.text)) ||
+        (ts.isPropertyAccessExpression(node.expression) && checks.has(node.expression.name.text)));
+    const read =
+      (ts.isPropertyAccessExpression(node) && names.has(node.name.text)) ||
+      (ts.isStringLiteralLike(node) && names.has(node.text));
+    if (call || read)
+      violations.push(
+        `${path}:${lineOf(source, node.getStart(source))} profile-capability ask allows or assertCapability for the capability (platform/profile-capabilities.ts), not for the profile itself`,
+      );
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return violations;
+}
+
+export function profileCheckReport(root = repositoryRoot): string[] {
+  return sourceFiles(
+    join(root, "artifacts/api-server/src"),
+    (path) => isProductSource(path) && !posixPath(path).includes("/src/scripts/"),
+  ).flatMap((file) => profileCheckViolations(posixRelative(root, file), readFileSync(file, "utf8")));
 }
 
 export function silentCatchReport(root = repositoryRoot): string[] {
@@ -1171,6 +1248,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     ...webFormattingReport(),
     ...historyReseedReport(),
     ...deploymentMarkerReport(),
+    ...profileCheckReport(),
     ...rawHtmlReport(),
     ...rawSqlReport(),
     ...noShellReport(),

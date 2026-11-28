@@ -28,7 +28,7 @@ import {
 import { quotaSubjectHash } from "../../lib/valo-quota";
 import { ValoProblem } from "../../platform/valo-problem";
 import { privacyKey, privacySigner } from "../../lib/valo-privacy-keys";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 import { removedPrivateText, verifiedPrivacyRedaction } from "./valo-privacy-redactions";
 import { workspaceUnderHold } from "./valo-workspace-hold";
 import {
@@ -560,7 +560,7 @@ export function availablePrivacyActions(row: PrivacyRow, identityId: string) {
     if (row.kind === "export") actions.push("prepare_export");
     if (row.kind === "correction") actions.push("record_correction");
     try {
-      assertDevelopmentRuntime();
+      assertCapability("privacy");
       if (row.kind === "deletion" && /^(synthetic-|privacy-fixture-)/.test(row.requesterIdentityId))
         actions.push("start_erasure");
     } catch {

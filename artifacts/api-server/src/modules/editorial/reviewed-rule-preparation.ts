@@ -10,7 +10,7 @@ import {
   ruleSchema,
 } from "@workspace/valo-core";
 import { renderDocument } from "../../lib/valo-render";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 import {
   assertDrafterCanLogIn,
   capturedGuidePassages,
@@ -115,7 +115,7 @@ type Options = {
  * Nothing here calls a model, approves anything or releases a rule.
  */
 export async function prepareReviewedRuleCandidate(ruleId: string, options: Options = {}) {
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   developmentPublicationOnly();
   const repository = (options.candidates ?? ownerRuleCandidates).find((c) => c.rule.id === ruleId);
   if (!repository || !isPreparedRuleId(repository.rule.requirementVersionId))

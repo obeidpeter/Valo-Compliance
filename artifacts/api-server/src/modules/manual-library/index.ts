@@ -29,7 +29,7 @@ import {
 import type { db, valoManualLibrary } from "@workspace/db";
 import type { SourceStaffActor } from "../sources";
 import { ValoProblem } from "../../platform/valo-problem";
-import { assertDevelopmentRuntime, isDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { allows, assertCapability } from "../../platform/profile-capabilities";
 import type { EditorialFile } from "./files";
 import { authorizeWorkspaceWrite, type WorkspaceActor } from "../workspaces";
 
@@ -217,7 +217,7 @@ export async function holdForReferral(
   tx: Tx,
   referral: { edition: string; digest: string; version: number; reason: string; placedBy: string },
 ) {
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   if (!(await holdsReady(tx)))
     throw new ValoProblem(503, "Apply the holds migration before holding a library entry.");
   const { valoManualLibrary: t, valoManualHolds } = await import("@workspace/db");
@@ -353,7 +353,7 @@ const notHeld = (rules: InUse, edition: Column) =>
 const notOverdue = (rules: InUse, edition: Column) =>
   rules === "none" ? undefined : sql`public.valo_manual_review_due(${edition}) > clock_timestamp()`;
 async function withEditor<T>(actor: SourceStaffActor, work: (tx: Tx) => Promise<T>, itemId?: string) {
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   const [{ db }, { requireSourceStaff }] = await Promise.all([import("@workspace/db"), import("../sources")]);
   try {
     return await db.transaction(async (tx) => {
@@ -907,7 +907,7 @@ export async function privateManualFile(actor: SourceStaffActor, itemId: string,
   });
 }
 export async function releasedManualFile(id: string, identityId: string) {
-  assertDevelopmentRuntime();
+  assertCapability("customer-features");
   const { assertAccountNotErasedOrSuspended } = await import("../workspaces");
   await assertAccountNotErasedOrSuspended(identityId);
   const { db, valoManualLibrary: t } = await import("@workspace/db");
@@ -929,7 +929,7 @@ export async function releasedManualFile(id: string, identityId: string) {
   return attachment((await underRules(read))[0]);
 }
 export async function purchasedManualFile(actor: WorkspaceActor, id: string) {
-  assertDevelopmentRuntime();
+  assertCapability("customer-features");
   const { db } = await import("@workspace/db");
   return db.transaction(async (tx) => {
     const { rows } = await tx.execute<{
@@ -1019,7 +1019,7 @@ export async function releasedManualEntries(
 async function releasedManualRows(
   slugOrOptions?: string | { slug?: string | undefined; summaryOnly?: boolean | undefined },
 ) {
-  if (!isDevelopmentRuntime()) return [];
+  if (!allows("customer-features")) return [];
   const options = typeof slugOrOptions === "string" ? { slug: slugOrOptions } : (slugOrOptions ?? {});
   const { guidancePolicy } = await import("../publication");
   const { policy } = await guidancePolicy();

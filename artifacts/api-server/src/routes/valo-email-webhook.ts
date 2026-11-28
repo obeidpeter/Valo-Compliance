@@ -1,6 +1,6 @@
 import { Router, raw } from "express";
 import { emailWebhookKeys, recordEmailEvent, resendEvents } from "../modules/messages";
-import { isDevelopmentRuntime } from "../platform/valo-development-runtime";
+import { allows } from "../platform/profile-capabilities";
 import { setting } from "../platform/settings";
 
 /**
@@ -20,7 +20,7 @@ emailWebhookRouter.post(
   async (req, res) => {
     res.set("Cache-Control", "no-store");
     // Only the development mailer sends through the provider, so only development takes its reports.
-    const keys = isDevelopmentRuntime() ? emailWebhookKeys(setting("VALO_EMAIL_WEBHOOK_SECRET")) : null;
+    const keys = allows("development-mailer") ? emailWebhookKeys(setting("VALO_EMAIL_WEBHOOK_SECRET")) : null;
     if (!keys) {
       res.status(503).json({ error: "Email delivery reports are not set up." });
       return;

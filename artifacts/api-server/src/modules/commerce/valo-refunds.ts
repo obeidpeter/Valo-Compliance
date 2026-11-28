@@ -29,7 +29,7 @@ import { UnmatchedPaymentEvent } from "./valo-paystack-contract";
 import { setting } from "../../platform/settings";
 import { singleRow } from "../../platform/rows";
 import { queueMessage } from "../messages";
-import { isDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { allows } from "../../platform/profile-capabilities";
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Refund = typeof valoRefundRequests.$inferSelect;
 export type FinanceActor = { identityId: string; recentMfa: boolean; verifiedAt: number };
@@ -296,7 +296,7 @@ export async function processRefund(
     const { row, order } = await refundLock(tx, id);
     if (
       provider !== refundProvider &&
-      (!isDevelopmentRuntime() ||
+      (!allows("development-tooling") ||
         setting("VALO_RUN_REFUND_TESTS") !== "synthetic-development-only" ||
         !order.requestedBy.startsWith("synthetic-refund-"))
     )

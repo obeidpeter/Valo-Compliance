@@ -17,7 +17,7 @@ import {
 } from "./inference-budget";
 import type { FiniteManifest, FiniteWork } from "./inference-types";
 import type { InferenceBudgetStore } from "./inference-budget-store";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 import {
   industryDraftPath,
   practicalDraftPath,
@@ -494,7 +494,7 @@ export async function readApprovedFiniteAllocationPackage(
   id: string,
   schema = "public",
 ) {
-  assertDevelopmentRuntime();
+  assertCapability("finite-ai");
   if (!/^[a-z_][a-z0-9_]*$/.test(schema)) throw Error("INVALID_LEDGER_SCHEMA");
   const c = await pool.connect();
   // PostgreSQL row locks require an ordinary transaction. This path performs
@@ -572,7 +572,7 @@ export async function registerPreparedInferenceSubmanifest(
   expiresAt: string,
   recheck: (work: FiniteWork) => Promise<void>,
 ) {
-  assertDevelopmentRuntime();
+  assertCapability("finite-ai");
   if (!manifest.packageId || store.allocationId() !== additionalInferenceAllocation.id)
     throw Error("DELEGATED_REGISTRATION_HELD");
   // Admitted exactly as checked: the caller cannot change the manifest while the checks wait.
@@ -703,7 +703,7 @@ export async function approveFiniteAllocationPackage(
   request: PackageApprovalRequest,
   schema = "public",
 ): Promise<RecordedPackageApproval> {
-  assertDevelopmentRuntime();
+  assertCapability("finite-ai");
   ledgerSchema(schema);
   validateAllocationPackage(pkg);
   const id = allocationPackageId(pkg);
@@ -755,7 +755,7 @@ export async function revokeFiniteAllocationPackage(
   confirmPackageId: string,
   schema = "public",
 ): Promise<RecordedPackageApproval & { wasEnabled: boolean }> {
-  assertDevelopmentRuntime();
+  assertCapability("finite-ai");
   ledgerSchema(schema);
   if (!/^finite-package:[a-f0-9]{64}$/.test(confirmPackageId)) throw Error("PACKAGE_ID_INVALID");
   return inTransaction(pool, async (c) => {
@@ -780,7 +780,7 @@ export async function listFiniteAllocationApprovals(
   pool: Pick<import("pg").Pool, "connect">,
   schema = "public",
 ): Promise<RecordedPackageApproval[]> {
-  assertDevelopmentRuntime();
+  assertCapability("finite-ai");
   ledgerSchema(schema);
   const c = await pool.connect();
   try {

@@ -6,7 +6,7 @@ import { lockSourceState, sourceTime, type SourceReader, type SourceTx } from ".
 import { closeWithdrawnReviewWork, recordSourceImpact } from "./valo-source-corrections";
 import { registerSourceWatch } from "./valo-source-monitor";
 import { ValoProblem } from "../../platform/valo-problem";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 import type { StaffActor } from "../staff";
 import type { WorkspaceActor } from "../../platform/workspace-context";
 export type SourceStaffActor = StaffActor;
@@ -253,7 +253,7 @@ async function serviceImpact(tx: SourceTx, service: keyof typeof SERVICE_SWITCHE
 }
 
 export async function actOnSourceControls(actor: SourceStaffActor, raw: unknown) {
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   const input = sourceControlInput.parse(raw),
     area = "service" in input ? "system" : "content";
   const hash = createHash("sha256").update(JSON.stringify(input)).digest("hex");

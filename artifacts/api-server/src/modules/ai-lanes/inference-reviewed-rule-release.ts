@@ -2,7 +2,7 @@ import { evaluatePublication, isPreparedRuleId } from "@workspace/valo-core";
 import { requestDigest } from "../ai";
 import type { RuleReleaseRequest } from "../editorial";
 import { getPublicationArtifact, putPublicationArtifact, type ArtifactRef } from "../publication";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 import {
   pairReviewParts,
   readReviewedPairBatch,
@@ -32,7 +32,7 @@ export async function assembleReviewedRuleRelease(input: {
   reason?: string;
   now?: Date;
 }) {
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   if (!/^[-a-zA-Z0-9_:]{1,160}$/.test(input.batchId) || input.reviews.length !== 2)
     throw Error("REVIEWED_PAIR_ARGUMENTS_INVALID");
   // Loaded only when a request is assembled, so that this module's index loads no database client.

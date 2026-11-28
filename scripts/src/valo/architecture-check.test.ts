@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -9,6 +9,11 @@ import {
   DEPLOYMENT_MARKER_ENTRIES,
   deploymentMarkerReport,
   deploymentMarkerViolations,
+  PROFILE_CHECK_ENTRIES,
+  profileCheckReport,
+  profileCheckViolations,
+  profileReads,
+  repositoryRoot,
   apiImportGraph,
   historyReseedReport,
   historyReseedViolations,
@@ -487,6 +492,39 @@ test("the API reads a deployment through the helper that reads every marker, nev
   for (const entry of DEPLOYMENT_MARKER_ENTRIES)
     assert.deepEqual(deploymentMarkerViolations(entry, "const a = env.REPLIT_DEPLOYMENT;\n"), [], entry);
   assert.deepEqual(deploymentMarkerReport(), []);
+});
+
+test("the API's guards ask for a capability of the profile, never for the profile itself", () => {
+  const file = "artifacts/api-server/src/modules/commerce/example.ts";
+  for (const code of [
+    "assertDevelopmentRuntime();",
+    "if (!isDevelopmentRuntime()) return [];",
+    "if (!runtime.isDevelopmentRuntime(env)) return [];",
+    'if (runtimeProfile() === "development") run();',
+    'if (setting("NODE_ENV") !== "production") run();',
+    'if (process.env.NODE_ENV === "development") run();',
+    'const staging = env.VALO_ENVIRONMENT === "staging";',
+    'const profile = env["VALO_ENVIRONMENT"];',
+  ])
+    assert.equal(profileCheckViolations(file, `${code}\n`).length, 1, code);
+  assert.match(
+    profileCheckViolations(file, "assertDevelopmentRuntime();\n")[0]!,
+    /^artifacts\/api-server\/src\/modules\/commerce\/example\.ts:1 profile-capability /,
+  );
+  // A capability, and words that only mention a setting, pass.
+  for (const code of [
+    'assertCapability("privacy");',
+    'if (!allows("content-tools", env)) throw Error("no");',
+    'const note = "NODE_ENV=development and no REPLIT_DEPLOYMENT";',
+  ])
+    assert.deepEqual(profileCheckViolations(file, `${code}\n`), [], code);
+  // Each listed file may read the profile, and still does: one that no longer does comes off the list.
+  for (const [entry, reason] of Object.entries(PROFILE_CHECK_ENTRIES)) {
+    assert.ok(reason.length > 0, entry);
+    assert.deepEqual(profileCheckViolations(entry, 'if (setting("NODE_ENV")) run();\n'), [], entry);
+    assert.ok(profileReads(entry, readFileSync(join(repositoryRoot, entry), "utf8")).length > 0, entry);
+  }
+  assert.deepEqual(profileCheckReport(), []);
 });
 
 test("product code puts no text into a page as HTML, and hands a browser HTML only where it is reviewed (SEC-003)", () => {

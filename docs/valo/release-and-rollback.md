@@ -23,7 +23,7 @@ generated from that registry.
 
 | Profile | How the code identifies it | What it allows |
 | --- | --- | --- |
-| Development | `NODE_ENV=development`, no `REPLIT_DEPLOYMENT` | Development-only features behind `assertDevelopmentRuntime`; test-mode payments and test email only when their switches are set. |
+| Development | `NODE_ENV=development`, no `REPLIT_DEPLOYMENT` | Every capability in `platform/profile-capabilities.ts`; test-mode payments and test email only when their switches are set. |
 | CI and tests | `NODE_ENV=test` or `development` with synthetic `VALO_RUN_*` opt-ins | Synthetic records only; no real provider calls. |
 | Staging | `NODE_ENV=production` and `VALO_ENVIRONMENT=staging` | Serves past the health check, on a database and private files of its own, with no live key, customer AI and the sandbox switches off, and none of production's settings. Only test accounts sign in: an address at a domain reserved for testing. Start-up fails closed unless its configuration and its database's identity row (marked `staging` by the empty-database bootstrap) pass (`docs/architecture/launch-profiles.md`). |
 | Private production rehearsal | `NODE_ENV=production` and `VALO_RUNTIME_ACTIVATION=private-rehearsal-v1`, with `VALO_ENVIRONMENT` unset or `production` | Serves `GET /api/healthz` only. Start-up fails closed unless the configuration and the database identity check pass (below). |

@@ -1,4 +1,4 @@
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 import { acceptedInferenceModels, requestDigest } from "../ai";
 import {
   customerPromptVersion,
@@ -26,7 +26,7 @@ const membership = `from valo_ai_drafts d join valo_memberships m on m.workspace
 export async function existingCustomerEvaluationActor(
   read: Query = query,
 ): Promise<CustomerEvaluationActor | null> {
-  assertDevelopmentRuntime();
+  assertCapability("finite-ai");
   const row = (
     await read(`select d.id,d.workspace_id,d.actor_id ${membership} order by d.created_at,d.id limit 1`, [])
   ).rows[0];
@@ -49,7 +49,7 @@ export async function assertCustomerEvaluationActor(
   entry: CustomerCasePreparation,
   read: Query = query,
 ) {
-  assertDevelopmentRuntime();
+  assertCapability("finite-ai");
   const actor = plan.actor;
   if (!actor || !entry.input || entry.classification !== "provider_ready")
     throw Error("CUSTOMER_EVALUATION_INPUT_HELD");
@@ -137,7 +137,7 @@ export async function executePreparedCustomerCase(
   plan: CustomerEvaluationPlan,
   deps: CustomerExecutionDependencies,
 ) {
-  assertDevelopmentRuntime();
+  assertCapability("finite-ai");
   const primary = manifest.works.find((w) => !w.retryOf),
     retry = manifest.works.find((w) => w.retryOf);
   if (

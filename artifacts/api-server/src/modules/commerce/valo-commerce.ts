@@ -32,7 +32,7 @@ import {
   type VerifiedTransaction,
 } from "./valo-paystack-contract";
 import { trustedSiteOrigin } from "../../lib/valo-site-origin";
-import { assertDevelopmentRuntime, isDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { allows, assertCapability } from "../../platform/profile-capabilities";
 import { CreateCommerceOrderBody } from "@workspace/api-zod";
 import { requestOrderRefund, refundView, handleRefundEvent } from "./valo-refunds";
 import { syncDispute } from "./valo-payment-disputes";
@@ -153,7 +153,7 @@ async function commercialCatalogue(ownedPrices: OwnedPrice[] = []) {
   // is not offered (docs/architecture/guidance-currency.md, slice 2).
   const manualIds = new Set<string>();
   const offeredManualIds = new Set<string>();
-  if ((prices.length || ownedPrices.length) && isDevelopmentRuntime()) {
+  if ((prices.length || ownedPrices.length) && allows("customer-features")) {
     const { rows } = await db.execute<PremiumEdition>(premiumEditions(null));
     for (const { edition, held } of rows) {
       manualIds.add(edition);
@@ -170,7 +170,7 @@ async function commercialCatalogue(ownedPrices: OwnedPrice[] = []) {
     { edition: string; version: number; boughtVersion: number; manual: boolean }
   >();
   const replaced = ownedPrices.filter(({ edition }) => !reviewedIds.has(edition) && !manualIds.has(edition));
-  if (replaced.length && isDevelopmentRuntime()) {
+  if (replaced.length && allows("customer-features")) {
     const { rows } = await db.execute<{
       bought: string;
       bought_version: number;
@@ -947,7 +947,7 @@ async function repairVerifiedFulfilment(
  * refuses to manufacture a missing grant or an actual settlement. No HTTP route.
  * Recovered messages stay held even if delivery is configured later. */
 export async function recoverSyntheticPurchaseReceipt(id: string) {
-  assertDevelopmentRuntime();
+  assertCapability("development-tooling");
   if (setting("VALO_SYNTHETIC_RECEIPT_RECOVERY") !== "owned-recorded-fixtures-only")
     throw new ValoProblem(403, "Explicit synthetic receipt maintenance is required.");
   return db.transaction(async (tx) => {

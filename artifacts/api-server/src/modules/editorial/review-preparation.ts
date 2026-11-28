@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { isPracticalGuideId } from "@workspace/valo-core";
 import { ValoProblem } from "../../platform/valo-problem";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 import { logger } from "../../platform/logger";
 import {
   captureProviderTerms,
@@ -48,7 +48,7 @@ const busy = () => new ValoProblem(409, "A new candidate is already being prepar
  * request waits for the worker; the queue it returns shows it.
  */
 export async function requestReviewPreparation(actor: SourceStaffActor, workId: string) {
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   const { db } = await import("@workspace/db");
   try {
     return await db.transaction(async (tx) => {
@@ -202,7 +202,7 @@ let running: Promise<boolean> | null = null;
 export async function prepareRequestedCandidates(
   options: { readPage?: Parameters<typeof captureProviderTerms>[0] } = {},
 ) {
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   // One at a time in this process, even if the queue lets a later run start.
   if (running) return false;
   const run = (async () => {

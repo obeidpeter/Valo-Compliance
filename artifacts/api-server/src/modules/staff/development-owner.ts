@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { db } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 import {
   activeStaffAssignment,
   assertStaffAssignmentCurrent,
@@ -22,7 +22,7 @@ export async function asDevelopmentOwner<T>(
   work: (tx: Tx) => Promise<T>,
   refusal = "Only the designated development owner can sign regulatory guidance.",
 ) {
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   requireFreshStaffSession(actor);
   const { db: store, valoStaffAssignments: a } = await import("@workspace/db");
   return store.transaction(async (tx) => {

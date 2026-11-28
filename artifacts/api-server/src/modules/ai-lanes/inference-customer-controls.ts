@@ -1,7 +1,7 @@
 import { organizeCustomerDraft, type CustomerTransport } from "./valo-customer-ai-model";
 import { customerPreview, hashAI } from "./valo-customer-ai-domain";
 import { requestDigest } from "../ai";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 import type { CustomerEvaluationPlan, CustomerCasePreparation } from "./inference-customer-evaluation";
 
 /** Only a controlled response generator, never a provider transport. The callback
@@ -43,7 +43,7 @@ export function controlledCustomerFault(entry: CustomerCasePreparation) {
 }
 
 export async function runCustomerFaultControls(plan: CustomerEvaluationPlan) {
-  assertDevelopmentRuntime();
+  assertCapability("finite-ai");
   const records = [];
   for (const entry of plan.cases.filter((c) => c.classification === "controlled_fault_hold")) {
     const base = {

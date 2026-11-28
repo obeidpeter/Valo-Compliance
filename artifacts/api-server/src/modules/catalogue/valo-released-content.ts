@@ -42,7 +42,7 @@ import {
   isFreeBaselineTemplate,
   offerForReleasedEdition,
 } from "./template-prices";
-import { isDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { allows } from "../../platform/profile-capabilities";
 function parseVisibleBundle(
   row: typeof valoContentVersions.$inferSelect,
   policyHash: string,
@@ -80,7 +80,7 @@ export function guidePolicyStands(
 }
 export async function liveReleasedVersions() {
   const { db, valoContentVersions, valoPublicationPolicies } = await import("@workspace/db");
-  if (!isDevelopmentRuntime()) return [];
+  if (!allows("customer-features")) return [];
   const [currentPolicy, rows, released] = await Promise.all([
     operationalPolicy(),
     db

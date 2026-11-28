@@ -14,14 +14,14 @@ import { sourceReference } from "./source-reference";
 import { extractSource, EXTRACTION_VERSION } from "./source-extract";
 import { storeSourceSnapshot } from "./source-storage";
 import { instrumentIdentity } from "./source-identity";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 
 /** A trusted operator may retain the two NDPC instruments from their official addresses.
  * The receipt records the original retrieval date. The amendment record supplies the independent,
  * pinned digest. Changed bytes, stale observations and a new edition cannot use the retained file.
  */
 export async function readRetainedOfficialPdf(leadId: string, dir: string, pinnedSha256: string, now: Date) {
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   if (!["S04", "S05"].includes(leadId) || !isAbsolute(dir) || !/^[a-f0-9]{64}$/.test(pinnedSha256))
     throw new SourceFailure("SOURCE_RETAINED_UNSUPPORTED");
   const file = join(dir, leadId + ".pdf"),
@@ -60,7 +60,7 @@ export async function readRetainedOfficialPdf(leadId: string, dir: string, pinne
 
 /** A one-off read for a manual source check. It neither registers a watch nor starts a worker. */
 export async function readManualOfficialSource(leadId: string, pinnedSha256?: string) {
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   const response = await fetchOfficialSource(leadId);
   const dir = setting("VALO_MANUAL_OFFICIAL_CAPTURE_DIR");
   if (response.status === 403 && pinnedSha256 && dir && ["S04", "S05"].includes(leadId))
@@ -85,7 +85,7 @@ export async function readManualOfficialSource(leadId: string, pinnedSha256?: st
  */
 export async function captureReference(id: string, send?: SourceTransport) {
   const { db, valoSourceSnapshots } = await import("@workspace/db");
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   const lead = await sourceReference(db, id);
   let identity: ReturnType<typeof instrumentIdentity> = null;
   const row: typeof valoSourceSnapshots.$inferInsert = {

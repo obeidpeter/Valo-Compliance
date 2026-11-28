@@ -144,8 +144,9 @@ a staging process pointed at production's sign-in instance, or the reverse, does
 | --- | --- | --- |
 | 1 | The profile: `VALO_ENVIRONMENT`, one helper for the profile and the deployment markers that every guard's check goes through, the identity row's `staging`, staging's start-up checks (its own database and private files, test keys only, AI and the sandbox switches off) and the gate, open in staging and closed in production | Built (below) |
 | 1b | Staging's sign-in for synthetic identities only, the host supervisor's staging mode, and the web app's staging notice | Built (below) |
-| 2 | The guards: the capability table in one module, each product guard asking for its capability, a repository rule against a bare development check in product code, and staging given the customer features, privacy, payments in test mode, messages to the stand-in and the operational jobs | Next |
-| 3 | The scheduled jobs in staging, each run once in a test of the staging profile | |
+| 2a | The guards: the capability table in one module, each product guard in the API asking for its capability, and a repository rule against any other check of the profile in the API's code; no profile is given anything new | Built (below) |
+| 2b | Staging given the customer features, privacy, payments in test mode and messages to the stand-in, and the guards that still read `NODE_ENV` given their capabilities | Next |
+| 3 | The scheduled jobs in staging (the operational jobs' capability), each run once in a test of the staging profile | |
 | 4 | One migration owner: the service login's migration, start-up's refusal of an owning login, the migration command's check, and the production rehearsal and a staging check run on the service login | |
 | 5 | Each environment's own identity keys: the record and start-up's refusal | |
 
@@ -208,6 +209,35 @@ database's identity row is not staging's.
 
 Tests: the session check's and the staff check's tests in staging, with test and real addresses; the
 built preflight's refusal of the other profile; the supervisor's modes and gates; and the banner's.
+
+## Slice 2a, as built
+
+- **One table.** `platform/profile-capabilities.ts` names eight capabilities and the profiles that have
+  each: development tooling (the test fixtures and crash harnesses, the stand-ins a test puts in place of
+  a provider, the isolated recovery drill, the editorial proof and the development site's own address),
+  customer features (reading the catalogue and the library's released entries, and what a customer can
+  buy from them), privacy (an erasure), test payments (checkout and the payment provider's events in test
+  mode), the development mailer, customer AI (the drafting assistant), finite AI (the finite allocation's
+  packages, the owner's approvals and its dispatcher) and content tools. Each is development's alone for
+  now: `allows` is true exactly where `isDevelopmentRuntime` was, and `assertCapability` refuses as
+  `assertDevelopmentRuntime` did, so nothing changes in any profile. Production has none until the
+  launch change, and a test refuses a table that gives it one.
+- **Every guard asks for its capability.** The 68 checks in 45 files of the API's code that called
+  `assertDevelopmentRuntime` or `isDevelopmentRuntime` now ask `allows` or `assertCapability`; the
+  sources' captures and checks and the guidance's daily check are content tools, so staging runs none of
+  them when it is given the operational jobs.
+- **A repository rule**, `profile-capability`: outside the files it lists, each with why, the API's code
+  calls neither `assertDevelopmentRuntime`, `isDevelopmentRuntime` nor `runtimeProfile`, and reads
+  neither `NODE_ENV` nor `VALO_ENVIRONMENT`. The list holds the profile's own helpers, start-up, the gate,
+  the private files' roots, the sign-in check and proxy, the logger and the request counts, and five
+  guards that read `NODE_ENV` as they always have until slice 2b gives each its capability: the
+  development pages, the reconciliation of erased files, the operational jobs' schedule, the stand-in
+  sender and the development site's address over http. A listed file that no longer reads the profile
+  comes off the list. The operator scripts, outside the API image, and the web app keep their own checks.
+
+Tests: the table's (development keeps every capability and production none; until staging is given
+one, each is allowed exactly where development's own check allows it; settings that name no profile
+are refused every capability) and the rule's.
 
 ## The owner's points
 

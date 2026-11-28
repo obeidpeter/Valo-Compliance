@@ -359,11 +359,14 @@ A citation never accepts a requirement.
   commit as published: no secrets, credentials, real customer data or private
   business details in source, logs, tests, docs or commit messages.
   Configuration comes from the server secret store.
-- Development-only features check the runtime with the existing guards
-  (`assertDevelopmentRuntime`). Production mode serves only `/api/healthz`
-  until a reviewed launch change exists. Staging (`VALO_ENVIRONMENT=staging`,
+- Development-only features check the runtime with the existing guards. In the API's own code a guard
+  asks for a capability of the profile (`allows` or `assertCapability`,
+  `platform/profile-capabilities.ts`), whose table says which profile has each, and production none until
+  the reviewed launch change; the `profile-capability` repository rule refuses any other check of the
+  profile there; the operator scripts and the web app keep their own checks. Production mode serves
+  only `/api/healthz` until a reviewed launch change exists. Staging (`VALO_ENVIRONMENT=staging`,
   `docs/architecture/launch-profiles.md`) is a production build that serves past the health
   check, on a database and private files of its own and with no live key, and lets in only test
   accounts (an address at a domain reserved for testing); what it may do beyond that is each
-  capability's to say. Check a deployment with `isDevelopmentRuntime` or
-  `deploymentMarked`, never by reading one `REPLIT_DEPLOYMENT` variable.
+  capability's to say. Check a deployment with a capability or `deploymentMarked`, never by reading
+  one `REPLIT_DEPLOYMENT` variable.

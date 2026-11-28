@@ -1,7 +1,7 @@
 import { and, asc, eq, gt, isNull, lte, or, sql } from "drizzle-orm";
 import { db, valoBundles } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
-import { isDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { allows } from "../../platform/profile-capabilities";
 import { premiumEditions, type PremiumEdition } from "./premium-editions";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -57,7 +57,7 @@ async function saleableTemplates(tx: Pick<Tx, "execute">, bundleId: string) {
  * library, whose premium templates bundles hold, runs only in development, and so do bundles.
  */
 export async function bundleOffers(reader: Reader = db): Promise<BundleOffer[]> {
-  if (!isDevelopmentRuntime()) return [];
+  if (!allows("customer-features")) return [];
   const b = valoBundles;
   const versions = await reader
     .select()
@@ -97,7 +97,7 @@ export async function bundleForOrder(tx: Tx, bundleId: string) {
     !version.approvalReference ||
     +version.effectiveFrom > Date.now() ||
     (version.effectiveTo && +version.effectiveTo <= Date.now()) ||
-    !isDevelopmentRuntime()
+    !allows("customer-features")
   )
     throw new ValoProblem(409, BUNDLE_UNAVAILABLE);
   const templates = await saleableTemplates(tx, version.id);

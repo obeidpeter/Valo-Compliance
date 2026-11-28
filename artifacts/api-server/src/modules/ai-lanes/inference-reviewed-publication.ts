@@ -21,7 +21,7 @@ import {
   type ReleaseAttestations,
 } from "../publication";
 import { readOperationalInferenceReadiness } from "./inference-operational-ready";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 
 /** A saved candidate that passes the gate goes to the publisher, which rechecks every gate; one that
  * fails is held, with the reasons the gate gives. */
@@ -211,7 +211,7 @@ export async function publishReviewedOperationalCandidate(input: {
   batchId: string;
   reviews: ArtifactRef[];
 }) {
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   if (!/^[-a-zA-Z0-9_:]{1,160}$/.test(input.batchId) || input.reviews.length !== 2)
     throw Error("REVIEWED_PAIR_ARGUMENTS_INVALID");
   const { db, drafterDb, valoContentVersions } = await import("@workspace/db");

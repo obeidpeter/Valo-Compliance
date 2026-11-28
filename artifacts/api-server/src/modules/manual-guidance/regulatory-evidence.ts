@@ -1,7 +1,7 @@
 import { digest, sha256 } from "@workspace/valo-core";
 import type { ManualRegulatorySource } from "@workspace/db";
 import { sql } from "drizzle-orm";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 import {
   buildGuideCandidate,
   AMENDMENT_RECORD_DAYS,
@@ -82,7 +82,7 @@ const neededLeads = (id: string) =>
 
 /** Fetch a shared instrument once per batch. Only fixed source-register IDs can select an address. */
 export async function checkManualRegulatorySources(ids: readonly string[]) {
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   const idsToCheck = [...new Set(ids)];
   if (!idsToCheck.length || idsToCheck.some((id) => !manualGuidanceIds.includes(id)))
     throw Error("MANUAL_REGULATORY_CANDIDATE_INVALID");

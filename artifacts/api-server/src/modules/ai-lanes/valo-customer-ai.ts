@@ -37,7 +37,7 @@ import {
   standingInputBound,
   type StandingDraftingLedger,
 } from "../ai";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 import { COMMERCIAL_SETTINGS, commercialSettingValue } from "../commercial-settings";
 /** The database schema and the workspace transaction load when a customer AI request runs, not
  * with every reader of this file: both load the database client. */
@@ -91,7 +91,7 @@ async function draftingLane(
   workspaceId: string,
 ): Promise<{ lane: "finite" | "standing" | "off"; spend: StandingSpend | null }> {
   try {
-    assertDevelopmentRuntime();
+    assertCapability("customer-ai");
   } catch {
     return { lane: "off", spend: null };
   }

@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { RecordAcceptanceDecisionBody } from "@workspace/api-zod";
 import { ValoProblem } from "../../platform/valo-problem";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 import {
   activeStaffAssignment,
   assertStaffAssignmentCurrent,
@@ -94,7 +94,7 @@ async function casesWithDecisions(tx: Tx, corpus: AcceptanceCorpus) {
 
 /** Work an active reviewer with recent MFA does, in one transaction that holds the reviewer's role. */
 export async function asReviewer<T>(actor: StaffActor, work: (tx: Tx) => Promise<T>) {
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   const { db } = await import("@workspace/db");
   try {
     return await db.transaction(async (tx) => {

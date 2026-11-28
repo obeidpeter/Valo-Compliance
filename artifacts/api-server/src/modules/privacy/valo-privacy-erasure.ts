@@ -16,7 +16,7 @@ import {
   valoExportObjects,
 } from "@workspace/db";
 import { ActOnStaffPrivacyCaseBody } from "@workspace/api-zod";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 import { deletePrivateFile } from "../../platform/valo-private-storage";
 import { privacyKey, privacySigner } from "../../lib/valo-privacy-keys";
 import { quotaSubjectHash } from "../../lib/valo-quota";
@@ -111,7 +111,7 @@ export async function closePrivacyErasureLocks() {
   await closing?.end();
 }
 async function withErasureLock<T>(caseId: string, fn: () => Promise<T>) {
-  assertDevelopmentRuntime();
+  assertCapability("privacy");
   if (!lockPool) {
     lockPool = new Pool({
       connectionString: setting("DATABASE_URL"),
@@ -802,7 +802,7 @@ export async function replayErasedApplication(caseId: string, remove: DeleteObje
 /** Existing export-worker reconciliation calls this bounded service. Tombstone
  * keys survive export-row deletion and are revisited even after process death. */
 export async function reconcileErasedObjects(remove: DeleteObject = deletePrivateFile, caseId?: string) {
-  assertDevelopmentRuntime();
+  assertCapability("privacy");
   const due = await db
     .select()
     .from(valoPrivacyTombstones)

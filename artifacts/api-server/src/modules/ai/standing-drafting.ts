@@ -3,7 +3,7 @@
  * from the finite allocation and its dispatcher. It is in a file of its own so that the tests that stand
  * in for managed-inference.ts keep the drafting service's imports whole.
  */
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 import { approvedRequest } from "./approved-request";
 import { tokenCost } from "./inference-budget";
 import { InferenceHeld } from "./managed-inference";
@@ -89,7 +89,7 @@ export async function standingDraftingCompletion(
 ): Promise<ManagedCompletionResult> {
   if (!approvedRequest("customer", request, options)) throw new InferenceHeld("UNAPPROVED_INFERENCE_REQUEST");
   try {
-    assertDevelopmentRuntime();
+    assertCapability("customer-ai");
   } catch {
     throw new InferenceHeld("INFERENCE_DEVELOPMENT_ONLY");
   }

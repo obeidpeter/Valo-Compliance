@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { renderDocument } from "../../lib/valo-render";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 import { singleRow } from "../../platform/rows";
 import {
   assembleLawTemplateBundle,
@@ -66,7 +66,7 @@ type LawTemplatePreparationOptions = { captures?: readonly GuideCapture[]; now?:
 const unique = <T>(values: readonly T[]) => [...new Set(values)];
 
 async function prepareLawTemplate(id: string, terms: TermsCopy, options: LawTemplatePreparationOptions) {
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   developmentPublicationOnly();
   if (!mappedLawTemplateIds.includes(id)) throw Error("TEMPLATE_CLAIM_MAP_MISSING");
   const { db, drafterDb, valoContentVersions, valoPublicationPolicies, valoPreparedCandidates } =

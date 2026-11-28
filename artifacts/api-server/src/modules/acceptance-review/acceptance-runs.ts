@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { digest } from "@workspace/valo-core";
 import { RecordAcceptanceRunDecisionBody } from "@workspace/api-zod";
 import { ValoProblem } from "../../platform/valo-problem";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 import type { StaffActor } from "../staff";
 import { corpusCases, corpusFileHash, type AcceptanceCorpus } from "./acceptance-cases";
 import { asReviewer, corpusOf, iso, type Tx } from "./acceptance-review";
@@ -26,7 +26,7 @@ export async function keepAcceptanceRun(input: {
   cases: KeptCase[];
   operator: string;
 }) {
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   if (!OPERATOR.test(input.operator))
     throw new Error("Name the operator who keeps the run with 3-80 letters, digits or . _ @ -.");
   if (input.summary.length > 20 || input.summary.some((line) => !line.trim() || line.length > 500))
@@ -97,7 +97,7 @@ async function scoreOf(
  * named, read in one snapshot. Operator commands only, in development; it writes nothing.
  */
 export async function acceptanceScore(corpus: AcceptanceCorpus, runId?: string) {
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   const { db } = await import("@workspace/db");
   return migrated(
     db.transaction(async (tx) => {
