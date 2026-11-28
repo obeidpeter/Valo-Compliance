@@ -4909,6 +4909,20 @@
       "proves": "Against PostgreSQL, the release record names the commit it is given; the latest migration the release ships and the latest the database has applied, and whether they match; every content and rule version with its status, a held synthetic content version as held; and the known issues exactly as committed. A database behind the shipped migrations is recorded as not matching, a malformed commit or a repeated known-issue ID is refused, and the command refuses a checkout that is not the named commit. It does not cover OPS-005's private repository, branch protection or human approval."
     },
     {
+      "requirement": "OPS-005",
+      "job": "foundation",
+      "file": "scripts/src/valo/container-base-images.test.ts",
+      "test": "each Dockerfile stage starts from an earlier stage or from the one base image, pinned by its digest",
+      "proves": "Every image stage starts from an earlier stage or from one base image pinned by its digest, so every build starts from the same bytes; a base without its digest, or stages from different bases, fail the check."
+    },
+    {
+      "requirement": "OPS-005",
+      "job": "foundation",
+      "file": "scripts/src/valo/container-base-images.test.ts",
+      "test": "Dependabot proposes the base image's newer digest weekly, after the same cooldown as the other updates",
+      "proves": "Dependabot proposes the pinned base image's newer digest weekly, after the same seven-day cooldown as the npm and GitHub Actions updates."
+    },
+    {
       "requirement": "RUL-001",
       "job": "web-performance",
       "file": "artifacts/api-server/src/scripts/public-screens-accessibility.test.ts",
