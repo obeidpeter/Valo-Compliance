@@ -18,3 +18,10 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+  # The Dockerfile's base image is pinned by digest; this proposes the tag's newer digest.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
