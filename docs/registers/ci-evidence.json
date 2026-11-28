@@ -1654,6 +1654,34 @@
       "proves": "Across the four drafting tasks, every adversarial note in the fixtures is flagged as unsupported, including requests for a legal opinion or an employment contract."
     },
     {
+      "requirement": "AI-001",
+      "job": "web-performance",
+      "file": "artifacts/api-server/src/scripts/workspace-accessibility.test.ts",
+      "test": "a draft that needs more asks for it in questions, and answering opens the request again with what was sent, at the first of them",
+      "proves": "In Chromium on a phone, with no automated WCAG 2.2 AA failure and a visible focus at each keyboard stop, a quotation's draft preview that needs two more answers asks \"Who is it for? Add your customer's name.\" and \"What date should it show?\" without naming a field, and \"Answer these and ask again\" opens the request form on a quotation with the business's name, the reference, the note and the financial details that were sent, lists the same questions, focuses the customer's name and leaves the notice to be agreed to again."
+    },
+    {
+      "requirement": "AI-001",
+      "job": "foundation",
+      "file": "artifacts/valo/src/lib/draft-follow-up.test.ts",
+      "test": "the drafting assistant asks for what it still needs in questions, never by a field's name, in the server's order",
+      "proves": "Each answer a draft request can still need is asked as a question that names no field, in the order the server gives them, any answer the site has no question for is asked about once in general words, and the request's form focuses the first answer it has a field for."
+    },
+    {
+      "requirement": "AI-001",
+      "job": "foundation",
+      "file": "artifacts/valo/src/lib/draft-follow-up.test.ts",
+      "test": "a draft that needs more opens the request again with its fields, its notes and its financial details, and nothing else",
+      "proves": "A request opened again from a draft that needs more starts with the draft's names, reference and dates, each of its notes that has words but none of the sentences Valo wrote about a payment, and its financial details, and with one empty note or fresh financial details when the draft has none."
+    },
+    {
+      "requirement": "AI-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/ai-lanes/follow-up-questions.test.ts",
+      "test": "every answer the drafting assistant can ask for has a question on the site, and the site has no other",
+      "proves": "The site has a question for exactly the answers in the server's list of what a draft request can still need, the list that types what missingCustomerFields returns."
+    },
+    {
       "requirement": "AI-002",
       "job": "foundation",
       "file": "artifacts/api-server/src/modules/ai-lanes/valo-customer-ai.test.ts",
