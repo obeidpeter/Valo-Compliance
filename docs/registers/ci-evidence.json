@@ -4983,7 +4983,7 @@
       "job": "foundation",
       "file": "artifacts/api-server/src/platform/valo-runtime-activation.test.ts",
       "test": "staging starts only as itself: its own database, private files and test keys, and none of production's",
-      "proves": "Staging's start-up refuses, each on its own, a missing or malformed database identifier or private directory, files that overlap another environment's, a live Paystack or sign-in key, customer AI or a sandbox switch on, any of production's own settings, and a database whose identity row is not staging's with those files; production refuses staging's settings and a staging database in turn."
+      "proves": "Staging's start-up refuses, each on its own, a missing or malformed database identifier or private directory, files that overlap another environment's, a live Paystack or sign-in key, customer AI on, a sandbox switch unset or on without Paystack's test key, any of production's own settings, and a database whose identity row is not staging's with those files; production refuses staging's settings and a staging database in turn."
     },
     {
       "requirement": "OPS-001",
@@ -5061,6 +5061,27 @@
       "file": "scripts/src/valo/architecture-check.test.ts",
       "test": "the API's guards ask for a capability of the profile, never for the profile itself",
       "proves": "The profile-capability repository rule fails on a check for development itself, a call of runtimeProfile or a read of NODE_ENV or VALO_ENVIRONMENT in the API's code outside the files it lists with their reasons, each listed file still reads the profile, and the repository has no such check."
+    },
+    {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/profile-capabilities.test.ts",
+      "test": "staging has payments in test mode, the stand-in sender and the request counts, and nothing else",
+      "proves": "Staging has exactly three capabilities, payments in test mode, the stand-in sender and the request counts, and each refusal names its kind: one that only development has as development's own check refuses, any other with PROFILE_CAPABILITY_REQUIRED."
+    },
+    {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/commerce/valo-paystack-contract.test.ts",
+      "test": "staging asks Paystack for a checkout in test mode as development does, and production never does",
+      "proves": "With the sandbox switch and Paystack's test key, staging asks Paystack for a checkout as development does, a staging deployment included, while staging with a live key or the switch off, and production, are refused before any request reaches Paystack."
+    },
+    {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/messages/messages.test.ts",
+      "test": "the worker's sender is the stand-in only when its setting says so, and never in production (WRK-003)",
+      "proves": "Staging hands its messages to the stand-in, which sends nothing, as development does, while production, by its name or unnamed, and settings that name no profile are refused it."
     },
     {
       "requirement": "RUL-001",
