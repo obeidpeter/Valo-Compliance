@@ -52,6 +52,10 @@ COPY --from=api-build /repo/artifacts/api-server/dist ./dist
 # not the schema snapshots, which only drizzle-kit reads.
 COPY --from=api-build /repo/lib/db/drizzle/*.sql /repo/lib/db/drizzle/
 COPY --from=api-build /repo/lib/db/drizzle/meta/_journal.json /repo/lib/db/drizzle/meta/_journal.json
+# The repository's documents, which the API reads at run time from the folder above its own: the
+# publication policies and the files beside them, against which the catalogue and the library check each
+# released version (docs/architecture/launch-profiles.md, slice 2c). Development reads the same files.
+COPY --from=api-build /repo/docs /repo/docs
 # Chromium and its system libraries for PDF rendering, matching the locked Playwright.
 RUN node node_modules/playwright/cli.js install --with-deps chromium \
  && apt-get update && apt-get install -y --no-install-recommends poppler-utils \

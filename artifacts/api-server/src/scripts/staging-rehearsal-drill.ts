@@ -50,8 +50,10 @@ const logs: Awaited<ReturnType<typeof open>>[] = [];
 async function child(name: string, vars: NodeJS.ProcessEnv) {
   const log = await open(join(directory, name + ".log"), "w", 0o600);
   logs.push(log);
+  // Each starts where the API image starts it, in the API's own folder, below the repository's documents
+  // that its readers check each released version against (launch-profiles.md, slice 2c).
   return spawn(process.execPath, [join(root, "artifacts/api-server/dist", name + ".mjs")], {
-    cwd: directory,
+    cwd: join(root, "artifacts/api-server"),
     env: vars,
     stdio: ["ignore", log.fd, log.fd],
   });

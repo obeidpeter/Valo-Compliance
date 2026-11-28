@@ -12,23 +12,40 @@ from recovery_archive import require
 WEB_BUILD = 'artifacts/valo/.next'
 # Next.js's build cache: `next start` does not need it to serve, and may write to it.
 WEB_BUILD_UNPINNED = {'cache'}
+# The repository's documents, which the API reads at run time: the publication policies and the files beside
+# them, against which the catalogue and the library check each released version
+# (docs/architecture/launch-profiles.md, slice 2c).
+DOCUMENTS = 'docs'
 
 
-def web_build_digest(root):
-    """One digest of the web app's compiled build: each file's path within the build and the SHA-256 of
-    its bytes, in path order, apart from the build cache. A linked file or folder refuses."""
-    build = root / WEB_BUILD
-    require(build.is_dir() and not build.is_symlink() and (build / 'BUILD_ID').is_file(), 'BUILT_RELEASE_REQUIRED')
+def tree_digest(top, unpinned=frozenset()):
+    """One digest of a folder's files: each file's path within the folder and the SHA-256 of its bytes, in
+    path order, apart from the named folders directly in it. A linked file or folder refuses."""
     entries = []
-    for folder, folders, names in os.walk(build):
+    for folder, folders, names in os.walk(top):
         here = Path(folder)
-        if here == build: folders[:] = [name for name in folders if name not in WEB_BUILD_UNPINNED]
+        if here == top: folders[:] = [name for name in folders if name not in unpinned]
         for name in folders: require(not (here / name).is_symlink(), 'RELEASE_FILE_INVALID')
         for name in names:
             path = here / name
             require(path.is_file() and not path.is_symlink(), 'RELEASE_FILE_INVALID')
-            entries.append((path.relative_to(build).as_posix(), hashlib.sha256(path.read_bytes()).hexdigest()))
+            entries.append((path.relative_to(top).as_posix(), hashlib.sha256(path.read_bytes()).hexdigest()))
     return hashlib.sha256(''.join(f'{name}\0{digest}\n' for name, digest in sorted(entries)).encode()).hexdigest()
+
+
+def web_build_digest(root):
+    """One digest of the web app's compiled build, apart from the build cache."""
+    build = root / WEB_BUILD
+    require(build.is_dir() and not build.is_symlink() and (build / 'BUILD_ID').is_file(), 'BUILT_RELEASE_REQUIRED')
+    return tree_digest(build, WEB_BUILD_UNPINNED)
+
+
+def documents_digest(root):
+    """One digest of the repository's documents, which the API reads at run time."""
+    documents = root / DOCUMENTS
+    require(documents.is_dir() and not documents.is_symlink() and
+            (documents / 'specification/master-execution-prompt.txt').is_file(), 'BUILT_RELEASE_REQUIRED')
+    return tree_digest(documents)
 
 
 def files(root):
@@ -43,8 +60,9 @@ def files(root):
                 ('index.mjs', 'export-worker.mjs', 'export-supervisor.mjs', 'production-preflight.mjs')), 'BUILT_RELEASE_REQUIRED')
     require(all(p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(root) for p in paths), 'RELEASE_FILE_INVALID')
     pinned = {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
-    # The web app's build, as one digest of its files, beside the files the API and the worker run.
-    return {**pinned, WEB_BUILD: web_build_digest(root)}
+    # The web app's build and the documents the API reads, each as one digest of its files, beside the files
+    # the API and the worker run.
+    return {**pinned, WEB_BUILD: web_build_digest(root), DOCUMENTS: documents_digest(root)}
 
 
 def verify(root, sha):

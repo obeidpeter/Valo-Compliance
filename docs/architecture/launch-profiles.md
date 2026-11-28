@@ -83,7 +83,7 @@ keeps everything it has today.
 | Capability | What it covers | Development | Staging | Production |
 | --- | --- | --- | --- | --- |
 | Development tooling | the 57 operator scripts, the schema push, the development backup cycle, the development migration appliers, the crash harness, `/api/development/*` | yes | no | no |
-| Customer features | reading the catalogue, saved templates, documents, files and exports, the workspace's data download, tasks and reminders, support, the requirements check | yes | yes, from slice 2c | after the launch change |
+| Customer features | reading the catalogue, saved templates, documents, files and exports, the workspace's data download, tasks and reminders, support, the requirements check | yes | yes | after the launch change |
 | Privacy | starting, resuming and reconciling an erasure | yes | the owner's decision (below) | from the launch change, before any customer signs up |
 | Payments | checkout, payment events, refunds, disputes and reconciliation | test mode | test mode | live, only after the owner approves live payments |
 | Messages | the outbox and its dispatcher | mailer or stand-in | stand-in | only after the owner approves a provider |
@@ -146,8 +146,8 @@ a staging process pointed at production's sign-in instance, or the reverse, does
 | 1b | Staging's sign-in for synthetic identities only, the host supervisor's staging mode, and the web app's staging notice | Built (below) |
 | 2a | The guards: the capability table in one module, each product guard in the API asking for its capability, and a repository rule against any other check of the profile in the API's code; no profile is given anything new | Built (below) |
 | 2b | Staging given payments in test mode, messages to the stand-in and the request counts, and the guards that still read `NODE_ENV` given their capabilities; privacy waits for the owner | Built (below) |
-| 2c | The API image carries the repository files its readers check against (the publication policies), and staging is given the customer features | Next |
-| 3 | The scheduled jobs in staging (the operational jobs' capability), each run once in a test of the staging profile | |
+| 2c | The API image carries the repository files its readers check against (the publication policies), and staging is given the customer features | Built (below) |
+| 3 | The scheduled jobs in staging (the operational jobs' capability), each run once in a test of the staging profile | Next |
 | 4 | One migration owner: the service login's migration, start-up's refusal of an owning login, the migration command's check, and the production rehearsal and a staging check run on the service login | |
 | 5 | Each environment's own identity keys: the record and start-up's refusal | |
 
@@ -267,6 +267,26 @@ are refused every capability) and the rule's.
 Tests: the table's (staging has exactly these three, and each refusal names its kind); staging's start-up
 with its switches and keys; a checkout in staging, refused with a live key, the switch off or in
 production; the stand-in in staging; and the drill's development pages, which staging does not serve.
+
+## Slice 2c, as built
+
+- **The API image carries the repository's documents** (`Dockerfile`): the `docs/` folder, beside the
+  migrations, so that the API, which starts in `artifacts/api-server`, finds the publication policies and
+  the files beside them in the folder above its own, as it does in development. The image check
+  (`scripts/ops/check-container-images.sh`, CI's container images job) compares every file of the image's
+  `docs/` with the repository's, as it compares the migrations, and the release manifest
+  (`scripts/ops/release_manifest.py`), which a host checks before it starts staging or production, pins
+  the documents as one digest, as it pins the web app's build.
+- **Staging is given the customer features**, so it reads what its own database has released, as
+  development does, each version checked against those files. Nothing is released there yet: content
+  reaches staging only by the owner's decision (point 1).
+- **The drill starts the API and the worker where the image does**, in the API's own folder below the
+  repository's documents, and staging's catalogue answers with nothing released.
+
+Tests: the table's (staging has the customer features too); the library search in staging, which lists
+what its own database has released, and in production, which lists none of it; the release manifest's
+(a changed, added, removed, renamed or linked document, or none, is not the release); and the image
+check.
 
 ## The owner's points
 

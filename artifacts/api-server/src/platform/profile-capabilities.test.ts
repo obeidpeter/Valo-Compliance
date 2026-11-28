@@ -40,9 +40,14 @@ test("development keeps every capability, and production has none until the laun
   }
 });
 
-test("staging has payments in test mode, the stand-in sender and the request counts, and nothing else", () => {
+test("staging has the customer features, payments in test mode, the stand-in sender and the request counts, and nothing else", () => {
   const staging = capabilities.filter((capability) => allows(capability, profiles.staging));
-  assert.deepEqual(staging.sort(), ["message-stand-in", "request-counts", "test-payments"]);
+  assert.deepEqual(staging.sort(), [
+    "customer-features",
+    "message-stand-in",
+    "request-counts",
+    "test-payments",
+  ]);
   for (const capability of capabilities)
     for (const [profile, env] of Object.entries(profiles)) {
       const named = `${capability} in ${profile}`;

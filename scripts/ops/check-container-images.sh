@@ -90,6 +90,14 @@ if [ "$(wc -l <<<"$repo_migrations")" -lt 100 ] || [ "$image_migrations" != "$re
   diff <(echo "$repo_migrations") <(echo "$image_migrations") | head -20 >&2
   exit 1
 fi
+echo "The API image holds the repository's documents, which its readers check each released version against."
+image_documents=$(docker run --rm --network none "$api" sh -c 'cd /repo/docs && find . -type f -exec sha256sum {} +' | LC_ALL=C sort -k2)
+repo_documents=$(cd docs && find . -type f -exec sha256sum {} + | LC_ALL=C sort -k2)
+if [ "$(wc -l <<<"$repo_documents")" -lt 100 ] || [ "$image_documents" != "$repo_documents" ]; then
+  echo "The API image's documents are not the repository's:" >&2
+  diff <(echo "$repo_documents") <(echo "$image_documents") | head -20 >&2
+  exit 1
+fi
 if output=$(docker run --rm --network none "$api" node dist/database-migrate.mjs 2>&1); then
   echo "dist/database-migrate.mjs started without configuration" >&2
   exit 1

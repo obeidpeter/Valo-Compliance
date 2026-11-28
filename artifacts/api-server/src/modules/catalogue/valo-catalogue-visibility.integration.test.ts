@@ -21,6 +21,20 @@ import { syntheticDocument } from "../../lib/valo-test-fixtures";
 import { draftSynthetic } from "../../test-support/drafted-content";
 import { templateDetails, withdrawalReason } from "../../test-support/template-details";
 
+/** Runs `work` with the process's settings naming a deployed profile, and puts them back. */
+async function asProfile<T>(profile: "staging" | "production", work: () => Promise<T>) {
+  const saved = { NODE_ENV: process.env.NODE_ENV, VALO_ENVIRONMENT: process.env.VALO_ENVIRONMENT };
+  process.env.NODE_ENV = "production";
+  process.env.VALO_ENVIRONMENT = profile;
+  try {
+    return await work();
+  } finally {
+    for (const [key, value] of Object.entries(saved))
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+  }
+}
+
 // WEB-003: public search, accepted when "unpublished content and customer drafts never appear".
 // The versions here are candidates and held items, never published rows: nothing in a test may
 // forge a release. A withdrawn version needs a published one first, so it is not made here.
@@ -251,6 +265,13 @@ test(
       // The three released entries, each under its own type and no other.
       const all = [`article:${checklist.id}`, `guidance:${signedDraft.id}`, `template:${form.id}`];
       assert.deepEqual(await ids({ q: marker }), all);
+      // Staging lists what its own database has released, as development does (docs/architecture/
+      // launch-profiles.md, slice 2b); production lists none of it until the launch change.
+      for (const [profile, expected] of [
+        ["staging", all],
+        ["production", []],
+      ] as const)
+        assert.deepEqual(await asProfile(profile, () => ids({ q: marker })), expected, profile);
       assert.deepEqual(await ids({ q: marker, type: "all" }), all);
       assert.deepEqual(await ids({ q: marker, type: "template" }), [`template:${form.id}`]);
       assert.deepEqual(await ids({ q: marker, type: "article" }), [`article:${checklist.id}`]);

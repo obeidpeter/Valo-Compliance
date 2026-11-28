@@ -11,10 +11,9 @@ export const PROFILE_CAPABILITIES = {
   /** The test fixtures and crash harnesses, the stand-ins a test puts in place of a provider, the isolated
    * recovery drill, the editorial proof and the development site's own address. */
   "development-tooling": ["development"],
-  /** Reading the catalogue and the library's released entries, and what a customer can buy from them.
-   * Each released version is checked against the publication policies' files, which the API image does not
-   * carry yet, so staging waits for them (launch-profiles.md, slice 2c). */
-  "customer-features": ["development"],
+  /** Reading the catalogue and the library's released entries, and what a customer can buy from them,
+   * each checked against the publication policies' files, which the API image carries (slice 2c). */
+  "customer-features": ["development", "staging"],
   /** The request counts that the alerts read, wherever requests past the health check are served. */
   "request-counts": ["development", "staging"],
   /** Starting, resuming and reconciling an erasure. Staging's accounts are the identity provider's, whose

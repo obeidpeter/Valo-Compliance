@@ -74,8 +74,9 @@ stay within separately approved limits; this compute quote is not a total bill.
 Use the existing frozen dependency installation, API build and web app build
 (`pnpm --filter @workspace/valo run build`), then run
 `python3 scripts/ops/release_manifest.py .` in the clean checkout. The manifest pins
-the compiled API/worker/supervisor/operator files, the web app's compiled build, host
-scripts, reviewed queue SQL and lockfile. A changed, missing or extra executable fails startup. Runtime does
+the compiled API/worker/supervisor/operator files, the web app's compiled build, the
+repository's documents that the API reads at run time, host scripts, reviewed queue SQL
+and lockfile. A changed, missing or extra executable fails startup. Runtime does
 not require a `.git` directory. Build the external native dependencies and Chromium
 needed by document rendering before attempting export canaries.
 
