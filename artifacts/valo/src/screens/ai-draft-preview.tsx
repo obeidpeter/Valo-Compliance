@@ -409,9 +409,23 @@ export function AIDraftPreview({ id }: { id: string }) {
               </div>
             )}
             {p.status === "unsupported" && (
-              <Link href="/workspace/ai" className="btn btn-ghost w-full" data-testid="link-new-request">
-                Start a new request
-              </Link>
+              // Where to go instead (AI-001): Valo's published documents and the official bodies the
+              // guidance page lists. The server's own sentence below says which suits the request.
+              <div className="grid gap-2" data-testid="unsupported-where-to-go">
+                <Link href="/library" className="btn btn-ghost w-full" data-testid="link-unsupported-library">
+                  Browse Valo's documents
+                </Link>
+                <Link
+                  href="/compliance"
+                  className="btn btn-ghost w-full"
+                  data-testid="link-unsupported-official-bodies"
+                >
+                  Official bodies to check with
+                </Link>
+                <Link href="/workspace/ai" className="btn btn-ghost w-full" data-testid="link-new-request">
+                  Start a new request
+                </Link>
+              </div>
             )}
             {p.limitations.length > 0 && (
               <div className="surface p-5">

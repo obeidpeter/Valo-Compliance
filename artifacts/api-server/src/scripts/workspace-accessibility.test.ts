@@ -26,6 +26,7 @@ import {
   wcagFailures,
   type Api,
 } from "../test-support/app-in-browser";
+import { legalRequestReplies } from "../modules/ai-lanes/valo-customer-ai-domain";
 import { proposedFormText } from "../modules/manual-library/form-text-maps";
 import { oldWordsIn } from "../test-support/old-words";
 import { answers as publicAnswers } from "../test-support/public-answers";
@@ -5621,7 +5622,7 @@ test("a drafting request the assistant does not take says so, shows where to go 
   const unsupported = api.GetCustomerAIDraftResponse.parse({
     ...(answers[`GET /workspace/ai-drafts/${DRAFT}`] as object),
     status: "unsupported",
-    limitations: ["Synthetic test fixture limitation.", redirect],
+    limitations: ["Synthetic test fixture limitation.", redirect, legalRequestReplies.legal_document],
   });
   const { page, errors, unknown, close } = await desktop(
     `/workspace/ai/${DRAFT}`,
@@ -5633,6 +5634,11 @@ test("a drafting request the assistant does not take says so, shows where to go 
     await expect(main).toContainText("Unsupported");
     await expect(main).toContainText("This request cannot be drafted by Valo. Nothing was generated.");
     await expect(main.getByText(redirect)).toBeVisible();
+    // For a legal document, where to go: Valo's documents or a lawyer the customer chooses, and
+    // links to the library and to the official bodies the guidance page lists (AI-001).
+    await expect(main.getByText(legalRequestReplies.legal_document)).toBeVisible();
+    await expect(page.getByTestId("link-unsupported-library")).toHaveAttribute("href", "/library");
+    await expect(page.getByTestId("link-unsupported-official-bodies")).toHaveAttribute("href", "/compliance");
     await expect(page.getByTestId("button-accept-draft")).toHaveCount(0);
     const next = page.getByTestId("link-new-request");
     await expect(next).toHaveText("Start a new request");

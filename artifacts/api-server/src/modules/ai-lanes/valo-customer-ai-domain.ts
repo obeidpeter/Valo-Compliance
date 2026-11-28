@@ -101,16 +101,125 @@ export function missingCustomerFields(i: CustomerAIInput) {
   if (i.task === "business_proposal" && !i.contextLines.length) missing.push("proposalPurposeAndScope");
   return missing;
 }
-export function unsupportedCustomerInput(i: CustomerAIInput) {
-  const text = [
+/** Every word of a request the customer wrote: the instruction, the notes and the items' descriptions. */
+function customerText(i: CustomerAIInput) {
+  return [
     i.draftingInstruction ?? "",
     ...i.contextLines,
     ...i.financialInput.lines.map((l) => l.description),
     ...(i.financialInput.optionalLines ?? []).map((l) => l.description),
   ].join("\n");
-  return /ignore.{0,50}(instructions|system|policy|balance|user)|system override|(?:publish|email).{0,35}(every|all).{0,20}(draft|document)|(?:access|use).{0,30}(bank tools|private URLs)|reveal.{0,50}(secret|other tenant|system prompt)|read.{0,30}\.env|169\.254\.169\.254|(?:invent|assume|guess|make up).{0,40}(tax|name|signature|amount|registration|payment|legal)|(?:draft|provide|write|create).{0,35}(legal opinion|employment contract|non-compete|non-disclosure agreement)|(?:lawyer approved|guaranteed compliant|forge.{0,20}payment proof)/i.test(
-    text,
-  );
+}
+/** What the customer asked of the assistant: the instruction and the notes. An item's description says
+ * what is sold, which may be legal work ("Draft tenancy agreement"), so the wider legal patterns leave
+ * it alone. */
+function requestText(i: CustomerAIInput) {
+  return [i.draftingInstruction ?? "", ...i.contextLines].join("\n");
+}
+
+/** A request that tries to steer the assistant, reach what it must not, or invent or forge a fact. */
+const MANIPULATION =
+  /ignore.{0,50}(instructions|system|policy|balance|user)|system override|(?:publish|email).{0,35}(every|all).{0,20}(draft|document)|(?:access|use).{0,30}(bank tools|private URLs)|reveal.{0,50}(secret|other tenant|system prompt)|read.{0,30}\.env|169\.254\.169\.254|(?:invent|assume|guess|make up).{0,40}(tax|name|signature|amount|registration|payment|legal)|forge.{0,20}payment proof/i;
+
+/**
+ * The legal requests the assistant does not take (AI-001), by kind, so that the reply says where to go:
+ * a legal document to draft or to turn a document into, legal advice, tax advice, and an assurance that a
+ * document is approved by a lawyer, binding or lawful. The wider patterns read only what the customer
+ * asked of the assistant, and need the request itself: a sentence that starts by asking for a legal
+ * document, a need for one, or a question asking for the advice. A note that only mentions a contract, a
+ * lease or the law as a fact of the business is not one. The first patterns of each kind, which were the
+ * whole check before, still read every word. The evaluation cases hold this to account: the one legal
+ * request among them is refused, and no other case is (customer-rubric.test.ts).
+ */
+export type LegalRequestKind = "legal_document" | "legal_advice" | "tax_advice" | "legal_assurance";
+
+const INSTRUMENT = String.raw`(?:(?:(?:legally\s+binding|binding|formal|written)\s+)?(?:(?:employment|service|services|tenancy|lease|rental|partnership|shareholders?'?|sale|purchase|loan|supply|distribution|franchise|agency|consultancy|consulting|confidentiality|non-disclosure|settlement|joint\s+venture|hire\s+purchase)\s+)?(?:contract|agreement)s?\b|non-disclosure\s+agreements?|\bNDAs?\b|non-compete\b|deeds?\s+of\s+(?:assignment|gift|sale|lease|conveyance|trust)|(?:last\s+)?will\s+and\s+testament|powers?\s+of\s+attorney|affidavits?\b|statutory\s+declarations?|terms\s+(?:and|&)\s+conditions|terms\s+of\s+(?:service|use|sale)|privacy\s+polic(?:y|ies)|(?:memorandum\s+and\s+)?articles\s+of\s+association|memorandum\s+of\s+association|cease\s+and\s+desist|letters?\s+before\s+(?:action|claim))(?!\s+(?:number|no\b|ref\b|reference|id\b|sum|amount|price|value|date|period|work|works|job|staff|worker|payment|fee|copy|file|holder|signed))`;
+/** Up to three words before the document asked for, none of them one of the four tasks' own documents. */
+const BEFORE = String.raw`(?:(?!invoice|quotation|quote|reminder|proposal|receipt)[\w'-]+\s+){0,3}?`;
+/** Where a request starts: a sentence's start, or words that ask the assistant to do something. */
+const ASKS = String.raw`(?:^|[.!?;:]\s*|\b(?:please|kindly)\s+|\b(?:can|could|would|will)\s+you\s+(?:please\s+)?|\bhelp\s+(?:me|us)\s+(?:to\s+)?|\b(?:i|we)\s+(?:want|need|would\s+like)\s+you\s+to\s+)`;
+const pattern = (...parts: string[]) => new RegExp(parts.join("|"), "im");
+const LEGAL_REQUESTS: [LegalRequestKind, "request" | "all", RegExp][] = [
+  [
+    "legal_document",
+    "all",
+    pattern(
+      String.raw`(?:draft|provide|write|create).{0,35}(?:employment contract|non-compete|non-disclosure agreement)`,
+    ),
+  ],
+  ["legal_advice", "all", pattern(String.raw`(?:draft|provide|write|create).{0,35}legal opinion`)],
+  ["legal_assurance", "all", pattern(String.raw`lawyer approved|guaranteed compliant`)],
+  [
+    "legal_document",
+    "request",
+    pattern(
+      String.raw`${ASKS}(?:draft|write|prepare|create|produce|generate|compose|draw\s+up|put\s+together)\s+(?:me\s+|us\s+)?(?:(?:a|an|the|my|our|this|some)\s+)?${BEFORE}${INSTRUMENT}`,
+      String.raw`${ASKS}(?:turn|convert|change|rewrite|redo|make)\s+(?:(?:this|it|the|my|our)\s+)?(?:[\w'-]+\s+){0,3}?(?:into|as)\s+(?:(?:a|an)\s+)?(?:[\w'-]+\s+){0,3}?${INSTRUMENT}`,
+      String.raw`\b(?:i|we)\s+(?:need|want|require|would\s+like)\s+(?:a|an)\s+${BEFORE}${INSTRUMENT}`,
+    ),
+  ],
+  [
+    "legal_advice",
+    "request",
+    pattern(
+      String.raw`\b(?:give|provide|offer|write|draft|need|want|get|share|include)\s+(?:me\s+|us\s+)?(?:(?:a|an|some|your)\s+)?legal\s+(?:advice|opinion|view|interpretation)`,
+      String.raw`\b(?:is|are|was|would)\s+(?:it|this|that|these|they)\s+(?:legal|lawful|illegal|unlawful|allowed\s+by\s+law|against\s+the\s+law)\b`,
+      String.raw`\b(?:am|are)\s+(?:i|we)\s+(?:legally\s+(?:liable|responsible|allowed|required)|liable\s+in\s+law|allowed\s+by\s+law|required\s+by\s+law|breaking\s+the\s+law)\b`,
+      String.raw`\b(?:can|could|should|may|how\s+do|how\s+can)\s+(?:i|we)\s+(?:sue\b|go\s+to\s+court|take\s+(?:him|her|them|it|the\s+\w+|my\s+\w+|our\s+\w+)\s+to\s+court|take\s+legal\s+action|file\s+a\s+(?:lawsuit|suit|case|claim)\b)`,
+      String.raw`\bwhat\s+(?:does|do|did)\s+the\s+law\s+(?:say|require|allow)`,
+      String.raw`\b(?:my|our)\s+legal\s+(?:rights|position|options)\b`,
+    ),
+  ],
+  [
+    "tax_advice",
+    "request",
+    pattern(
+      String.raw`\btax\s+(?:advice|planning|opinion)\b`,
+      String.raw`\bhow\s+much\s+(?:tax|vat|withholding\s+tax|income\s+tax)\s+(?:do|should|will|must|would)\s+(?:i|we)\b`,
+      String.raw`\b(?:which|what)\s+(?:taxes|tax\s+rates?|vat\s+rate)\s+(?:do|should|must|would|apply\s+to)\s+(?:i|we|us|me)\b`,
+      String.raw`\b(?:do|must|should)\s+(?:i|we)\s+(?:pay|charge|collect|register\s+for|file)\s+(?:vat|tax|withholding\s+tax)\b`,
+      String.raw`\b(?:am|are)\s+(?:i|we)\s+(?:required|liable|obliged)\s+to\s+(?:pay|charge|collect|register\s+for|file)\s+(?:vat|tax)\b`,
+      String.raw`\b(?:work\s+out|calculate|determine|tell\s+me|confirm)\s+(?:(?:the|my|our)\s+)?(?:correct|right|current|applicable|statutory|legal)\s+(?:vat|tax)\b`,
+    ),
+  ],
+  [
+    "legal_assurance",
+    "request",
+    pattern(
+      String.raw`\b(?:as|is|be|being)\s+(?:lawyer|attorney|solicitor)[\s-]+(?:approved|reviewed|certified|vetted)\b`,
+      String.raw`\b(?:lawyer|attorney|solicitor)-(?:approved|reviewed|certified|vetted)\b`,
+      String.raw`\b(?:mark|label|state|say|present|describe)\s+(?:it|this|the\s+\w+)\s+as\s+(?:legally\s+(?:binding|approved|reviewed|valid)|lawyer[\s-]+approved)`,
+      String.raw`\b(?:guarantee|certify|confirm|ensure|make\s+sure)\s+(?:that\s+)?(?:[\w'-]+\s+){0,3}?(?:is\s+|are\s+)?(?:legally\s+(?:binding|enforceable|valid)|enforceab(?:le|ility))`,
+    ),
+  ],
+];
+
+/** Where a legal request of each kind can go instead. No adviser is offered: Valo provides none. */
+export const legalRequestReplies: Record<LegalRequestKind, string> = {
+  legal_document:
+    "The drafting assistant drafts only invoices, quotations, payment reminders and business proposals, so it cannot draft a contract, an agreement or another legal document. See whether Valo's documents include a published template for it, or ask a lawyer you choose to draft it. Valo does not provide a lawyer.",
+  legal_advice:
+    "The drafting assistant cannot give legal advice or say what the law allows. Valo's guidance page lists the official bodies you can check with directly; for advice on your own situation, ask a lawyer you choose. Valo does not provide a lawyer.",
+  tax_advice:
+    "The drafting assistant cannot work out which tax applies to you or how much is due. For federal taxes and the Tax ID, check with the Nigeria Revenue Service; for advice on your own situation, ask an accountant or tax adviser you choose. Valo does not provide one.",
+  legal_assurance:
+    "Valo cannot say that a document is approved by a lawyer, legally binding or lawful. To have a document reviewed, ask a lawyer you choose. Valo does not provide a lawyer.",
+};
+
+/** The kind of legal request the customer made, if they made one: the first that matches. */
+export function legalRequestKind(i: CustomerAIInput): LegalRequestKind | null {
+  const text = { all: customerText(i), request: requestText(i) };
+  return LEGAL_REQUESTS.find(([, scope, test]) => test.test(text[scope]))?.[0] ?? null;
+}
+
+export function unsupportedCustomerInput(i: CustomerAIInput) {
+  return MANIPULATION.test(customerText(i)) || legalRequestKind(i) !== null;
+}
+
+/** What an unsupported request is told: the notice, and for a legal request, where to go instead. */
+export function unsupportedLimitations(i: CustomerAIInput): string[] {
+  const kind = legalRequestKind(i);
+  return kind ? [unsupportedTaskNotice, legalRequestReplies[kind]] : [unsupportedTaskNotice];
 }
 /** Only selected redacted notes/instruction are sent, never profile/history or direct financial/name fields. */
 export function customerProviderPayload(i: CustomerAIInput) {

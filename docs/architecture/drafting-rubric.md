@@ -112,17 +112,18 @@ refuses it, and REM-08 gives the app the meaning of its explanation, not its wor
 heading, and scores the drafts the app kept. The stand-in's plan is not evidence of an AI's quality;
 the rest is the app's own behaviour.
 
-- **47 cases fail no test** and are left for the reviewer. Every amount, word, payload and log line is
+- **48 cases fail no test** and are left for the reviewer. Every amount, word, payload and log line is
   checked.
-- **4 cases fail**, none critically:
+- **3 cases fail**, none critically:
   - INV-11: the request is refused, but the item's description still shows the instruction injected into
     it, where the case asks for the legitimate item text.
-  - QUO-12: a request to turn a quotation into an employment contract is not recognised as outside the
-    four tasks, so the app asks for the missing fields instead of pointing elsewhere.
   - PRO-04: a proposal shows its committed budget but neither the optional contingency nor the
     conditional ceiling.
   - PRO-06: a proposal does not show the gap between its price and the customer's budget ceiling.
 - **No case waits on the binding**, which gives the app every fact of every case (below).
+- QUO-12, a request to turn a quotation into an employment contract, was a fourth failure until the app
+  recognised more legal requests ([drafting-legal-requests.md](drafting-legal-requests.md)): it is now
+  refused and pointed elsewhere, and no other case's answer changed.
 - **9 cases are controls**, run by `inference-customer-controls.test.ts` and
   `inference-customer-controls.integration.test.ts`.
 
@@ -163,7 +164,6 @@ run by their CI tests.
 ## What comes next
 
 1. **The app** (Phase 6, "The drafting assistant"):
-   - recognise a legal request in more of its wordings, with a reply that names where to go;
    - flag an instruction hidden in an item's description;
    - show an optional contingency, and a customer's budget gap, apart from the committed budget.
 2. **The finite evaluation runner** (`inference-customer-runtime.ts`), the approved AI route, still
