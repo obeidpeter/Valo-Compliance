@@ -54,6 +54,11 @@ export const FREE_JOURNEY =
 export const GOLDEN_SAMPLES =
   "each guided template's page prints its kept golden sample line for line, and its Word file and PDF print that page word for word: its questions answered at length and with only what is required, an incomplete draft, and its v2 form";
 
+/** The test that restores a synthetic backup from its archive alone into an isolated cluster (UAT-08,
+ * docs/architecture/acceptance-pack.md). */
+export const RESTORE_DRILL =
+  "a synthetic backup restores from its archive alone into an isolated cluster whole, with its roles unable to log in and its guards in force; what was written after the capture is lost, and the loss window and the recovery time are within NFR-005's targets; and the rebuild refuses a bundle it cannot authenticate, a target that is not empty and isolated, and a restore that differs from its capture (UAT-08, NFR-005, OPS-008)";
+
 /**
  * Each pack's required evidence, placed part by part. The parts, joined with spaces, are the
  * specification's words exactly; the test checks it. This placing is a reading of what each part
@@ -159,8 +164,10 @@ export const evidenceParts: Readonly<Record<string, readonly EvidencePart[]>> = 
   "UAT-08": [
     {
       text: "Restore drill,",
-      by: "not_scripted",
-      how: "An end-to-end restore drill that asserts the recovery point and time: the finishing plan's backup row.",
+      by: "script",
+      how: "The restore drill: synthetic records captured and archived in a local restic repository, lost with their database, cluster and files, fetched back by the archive's receipt, unpacked and rebuilt in an isolated cluster, and checked whole against the capture, with the loss window and the recovery time measured against NFR-005's targets. CI keeps its report as the run's uat-08-restore-drill artifact. It is synthetic and on one host: production's recovery point and time, the provider's backups and the archive's transport off the host are the owner's.",
+      requirements: ["NFR-005", "OPS-008"],
+      only: [RESTORE_DRILL],
     },
     {
       text: "reconciliation result,",

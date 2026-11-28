@@ -1,5 +1,6 @@
-// What a recovery bundle records of its database, and what a restored database is compared with:
-// the schema, grants and roles, and each table's row count and digest. Read-only queries only.
+// What a recovery bundle records of its database, and what a restored database is compared with
+// (recovery_rebuild.mjs): the schema, grants, row-level security and roles, and each table's row count
+// and digest. Read-only queries only.
 const ident = (x) => '"' + x.replaceAll('"', '""') + '"';
 export async function snapshot(c, ownerNames) {
   const sql = {
@@ -12,6 +13,8 @@ export async function snapshot(c, ownerNames) {
     columnGrants: `SELECT grantee,table_name,column_name,privilege_type FROM information_schema.role_column_grants WHERE table_schema='public' ORDER BY grantee,table_name,column_name,privilege_type`,
     roles: `SELECT rolname,rolsuper,rolinherit,rolcreaterole,rolcreatedb,rolcanlogin,rolbypassrls FROM pg_roles WHERE rolname LIKE 'valo_content_%' ORDER BY rolname`,
     relations: `SELECT c.relname,c.relkind,c.relrowsecurity,c.relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' ORDER BY c.relname`,
+    // The row-level security that keeps each workspace to its own rows.
+    policies: `SELECT tablename,policyname,permissive,roles::text[] AS roles,cmd,qual,with_check FROM pg_policies WHERE schemaname='public' ORDER BY tablename,policyname`,
   };
   const result = {};
   for (const [key, q] of Object.entries(sql)) result[key] = (await c.query(q)).rows;

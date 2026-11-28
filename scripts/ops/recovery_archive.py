@@ -1,4 +1,5 @@
-"""Encrypt and verify a PREPARED recovery bundle using the installed restic CLI.
+"""Encrypt and verify a PREPARED recovery bundle using the installed restic CLI, and read a
+verified archive back out of its repository by the receipt that names it.
 
 Does not dump databases, copy live objects, capture/replay privacy controls, initialize
 repositories, schedule jobs or delete snapshots. Those are separate reviewed steps.
@@ -200,11 +201,52 @@ def backup_and_verify(bundle, receipt_path, env):
         return receipt
 
 
+def fetch(receipt_path, archive_path, env):
+    """The first step of a recovery: the archive a receipt names, read back out of its repository into
+    a NEW private file, whose hash must be the receipt's. recovery_restore.py then unpacks it against
+    that hash. The receipt is the operator's record of a verified backup; nothing else is trusted."""
+    require(receipt_path.is_absolute() and receipt_path == receipt_path.resolve(), "PRIVATE_RECEIPT_REQUIRED")
+    private_regular(receipt_path)
+    require(receipt_path.stat().st_size <= 100_000, "PRIVATE_RECEIPT_REQUIRED")
+    receipt = json.loads(receipt_path.read_text("utf-8"))
+    require(isinstance(receipt, dict) and receipt.get("version") == 1 and receipt.get("status") == "verified"
+            and receipt.get("scope") in ("synthetic", "development", "production")
+            and isinstance(receipt.get("snapshotId"), str) and re.fullmatch(r"[a-f0-9]{64}", receipt["snapshotId"])
+            and isinstance(receipt.get("bundleSha256"), str) and re.fullmatch(r"[a-f0-9]{64}", receipt["bundleSha256"])
+            and isinstance(receipt.get("releaseSha"), str) and re.fullmatch(r"[a-f0-9]{40}", receipt["releaseSha"]),
+            "RECEIPT_INVALID")
+    require(archive_path.is_absolute() and archive_path == archive_path.resolve() and not archive_path.exists()
+            and not archive_path.is_symlink() and archive_path.parent.is_dir(), "NEW_PRIVATE_ARCHIVE_PATH_REQUIRED")
+    if os.name == "posix":
+        info = archive_path.parent.stat()
+        require(info.st_uid == os.getuid() and not info.st_mode & 0o077, "PRIVATE_ARCHIVE_PARENT_REQUIRED")
+    mode, backend, child_env = configuration(env, archive_path.parent)
+    require(mode != "synthetic-local-only" or receipt["scope"] == "synthetic", "SYNTHETIC_BUNDLE_REQUIRED")
+    if mode == "approved-b2":
+        require(receipt["scope"] in ("development", "production") and
+                child_env["RESTIC_REPOSITORY"].endswith("/valo-" + receipt["scope"]), "B2_SCOPE_MISMATCH")
+    # --no-cache and a new directory: the archive comes from the repository, never from a local copy.
+    with tempfile.TemporaryDirectory(prefix="valo-archive-fetch-", dir=archive_path.parent) as scratch_name:
+        restored = Path(scratch_name) / "restore"
+        restic(["restore", receipt["snapshotId"], "--target", str(restored), "--verify"], child_env)
+        restored_tar = restored / "recovery-bundle.tar"
+        require(restored_tar.is_file() and not restored_tar.is_symlink(), "RESTORED_ARCHIVE_INVALID")
+        restored_tar.chmod(0o600)
+        private_regular(restored_tar)
+        require(digest(restored_tar) == receipt["bundleSha256"], "RESTORED_ARCHIVE_CHECKSUM_MISMATCH")
+        # A link, not a rename: it never replaces a file that appeared at the destination meanwhile.
+        os.link(restored_tar, archive_path)
+    return {"version": 1, "status": "fetched", "backend": backend, "scope": receipt["scope"],
+            "releaseSha": receipt["releaseSha"], "snapshotId": receipt["snapshotId"],
+            "bundleSha256": receipt["bundleSha256"], "databaseRestoreValidated": False}
+
+
 def main():
     try:
-        require(len(sys.argv) == 4 and sys.argv[1] == "backup-and-verify", "ARCHIVE_ARGUMENTS_INVALID")
-        receipt = backup_and_verify(Path(sys.argv[2]), Path(sys.argv[3]), dict(os.environ))
-        print(json.dumps(receipt))
+        require(len(sys.argv) == 4 and sys.argv[1] in ("backup-and-verify", "fetch"), "ARCHIVE_ARGUMENTS_INVALID")
+        # recovery_archive.py backup-and-verify <bundle> <new receipt> | fetch <receipt> <new archive>
+        command = backup_and_verify if sys.argv[1] == "backup-and-verify" else fetch
+        print(json.dumps(command(Path(sys.argv[2]), Path(sys.argv[3]), dict(os.environ))))
     except ArchiveError as error:
         print(str(error), file=sys.stderr)
         return 1

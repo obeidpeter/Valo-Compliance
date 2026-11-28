@@ -3131,6 +3131,13 @@
       "proves": "When a restore is planned, an export file from the backup that is missing from the current inventory, was replaced by a different file, still has no deadline or is not readable is planned for quarantine rather than given a deadline."
     },
     {
+      "requirement": "NFR-005",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/recovery/restore-drill.test.ts",
+      "test": "a synthetic backup restores from its archive alone into an isolated cluster whole, with its roles unable to log in and its guards in force; what was written after the capture is lost, and the loss window and the recovery time are within NFR-005's targets; and the rebuild refuses a bundle it cannot authenticate, a target that is not empty and isolated, and a restore that differs from its capture (UAT-08, NFR-005, OPS-008)",
+      "proves": "On PostgreSQL 16 clusters of its own, synthetic records captured by the recovery capture and archived in a local restic repository, then lost with their database, cluster and files, come back from the repository by the archive's receipt alone into a second, isolated cluster: every table's rows, the schema, grants, row-level security, roles and memberships match what the capture recorded, each exported file matches its hash, no restored role can log in, a guard still refuses, the record written after the capture is not restored, and this run's loss window and recovery time are within 1 hour and 4 hours. The rebuild refuses, writing no file, a bundle under another key, controls changed without the key, a changed dump, a bundle not marked synthetic, a database that is not empty, a cluster that already holds the bundle's roles, and a restore whose rows or row-level security differ from what its capture recorded; the capture's synthetic source refuses a database that holds a member of another identity."
+    },
+    {
       "requirement": "NFR-006",
       "job": "foundation",
       "file": "artifacts/valo/src/client-app.test.tsx",
@@ -3409,6 +3416,13 @@
       "file": "scripts/src/valo/rollback-failures.test.ts",
       "test": "the previous release runs on this schema only when every failure is one the register expects",
       "proves": "Run against a newer schema, the previous release's database job passes only when every test that failed is one the register of expected failures names, its evidence check fails only because of those, and every expected failure did fail."
+    },
+    {
+      "requirement": "OPS-008",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/recovery/restore-drill.test.ts",
+      "test": "a synthetic backup restores from its archive alone into an isolated cluster whole, with its roles unable to log in and its guards in force; what was written after the capture is lost, and the loss window and the recovery time are within NFR-005's targets; and the rebuild refuses a bundle it cannot authenticate, a target that is not empty and isolated, and a restore that differs from its capture (UAT-08, NFR-005, OPS-008)",
+      "proves": "The recovery plan is tested end to end: a synthetic backup is fetched by its receipt, unpacked under an operator's name and reason in the operator's journal, rebuilt in an isolated cluster and checked whole against its capture, with no application access opened."
     },
     {
       "requirement": "PAY-001",

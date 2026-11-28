@@ -38,7 +38,7 @@ CI's evidence job runs it after the readiness report, keeps `acceptance-pack.jso
 | UAT-05 Requirements | the 80-scenario suite and its results | | | |
 | UAT-06 Isolation | the negative test matrix | | | |
 | UAT-07 Content governance | no critical false release; immutable evidence and disclosure | | | the 60 editorial cases, judged by the independent reviewer |
-| UAT-08 Operations | the load report | the restore drill | the reconciliation result (the test merchant) | the on-call drill |
+| UAT-08 Operations | the restore drill; the load report | | the reconciliation result (the test merchant) | the on-call drill |
 | UAT-09 Privacy | the data-lifecycle test | | the processor checklist | |
 | UAT-10 Enquiry and reminders | support ticket, preference and retry records | | the delivered test email (an email provider) | |
 
@@ -49,7 +49,7 @@ CI's evidence job runs it after the readiness report, keeps `acceptance-pack.jso
 | 1 | **The command and its report in CI** (built). Unit tests: every part of each pack's evidence is placed in the specification's words; a reference names families, ranges or both, and nothing else; each part a script gives names requirements with cited tests; a run's results are counted part by part, and no pack is accepted. | UAT-01 to UAT-10 |
 | 2 | **The recorded journey** (built, below): the free journey in a browser, on a phone and on a desktop, kept as recordings with its output and stored revision. | UAT-01 |
 | 3 | **Golden samples** (built, below): each guided template's page compared with kept samples, and its files with that page. | UAT-03 |
-| 4 | **The restore drill,** with the finishing plan's backup row: capture, archive, restore and replay end to end, asserting the recovery point and time. | UAT-08 |
+| 4 | **The restore drill** (built, below), with the finishing plan's backup row: capture, archive, loss, fetch, unpack and rebuild end to end, in an isolated cluster, checking the recovery point and time. | UAT-08 |
 
 ## The recorded free journey
 
@@ -136,3 +136,65 @@ What the samples show that a reader should judge: an incomplete draft leaves the
 It says, as every draft does, that it is an incomplete draft, but not which answer is missing; the
 editor lists that under "Still needed" before the file is made (EDT-005).
 
+## The restore drill
+
+UAT-08's "restore drill", and the check NFR-005 asks for: "Restore into isolated environment, verify
+data/permissions". A test in CI's foundation job
+(`artifacts/api-server/src/modules/recovery/restore-drill.test.ts`) runs the recovery scripts end to
+end, on synthetic records:
+
+1. **The source.** A PostgreSQL 16 cluster of its own, with every migration applied, holds three
+   synthetic workspaces, each with a document and an exported Word file made through the API's own
+   services. The files' bytes are in portable private files, as the API's tests keep them.
+2. **The backup.** The recovery capture (`scripts/ops/recovery_capture.mjs snapshot`) takes its
+   read-only snapshot, its dump and its copies of the files, and the archive
+   (`recovery_archive.py backup-and-verify`) encrypts the bundle into a local restic repository,
+   reads it back and writes its receipt. The plaintext bundle is then removed, as a backup cycle
+   removes it.
+3. **The loss.** A fourth document and file are made after the capture. Then the source is lost
+   whole: its database, its cluster and its files.
+4. **The recovery,** from the repository, the receipt and the signing key alone.
+   `recovery_archive.py fetch` reads the archive the receipt names back out of the repository and
+   checks its hash. `recovery_restore.py` unpacks it under an operator's name and reason, which the
+   operator's journal keeps. `recovery_rebuild.mjs` rebuilds it in a second, isolated cluster.
+5. **The checks.** The rebuild authenticates the capture's controls and makes each of the source's
+   roles again, never able to log in and never a superuser, with their memberships. It restores the
+   dump in one transaction and compares the restored database with what the capture recorded: the
+   schema, constraints, indexes, triggers, functions, grants, row-level security, roles and
+   memberships, and every table's row count and digest. It writes each captured file to a new folder
+   and checks it against its hash and the restored database's record of it. The drill then reads the
+   restored records itself. Each record made before the capture is there with its file, and the one
+   made after it is not. No restored role can log in, even once given a password. The audit history
+   still refuses to be emptied, and the workspace scope's row-level security is in place.
+6. **The targets.** The loss window, from the capture's cutoff to the failure, must be within
+   NFR-005's hour. The recovery, from the failure to the checked rebuild, must be within its four
+   hours. The report gives both, with each phase's time, and CI keeps it as the run's
+   `uat-08-restore-drill` artifact.
+
+What was added for it:
+
+- **A synthetic source for the capture.** It reads the portable private files, for a loopback
+  database whose every workspace and membership belongs to a synthetic restore-drill identity, and
+  never while the native store is configured. Its bundle is marked synthetic, which the archive keeps
+  only in a local repository, never in B2. The development capture is unchanged.
+- **Two more things the capture records,** which a restore needs: the row-level security policies,
+  in the schema the rebuild compares, and which role is granted to which, which a dump does not hold.
+- **The archive's `fetch` command,** which reads an archive back out of its repository by its
+  receipt, into a new private file.
+- **The rebuild,** `recovery_rebuild.mjs`. It takes synthetic bundles only. A development or
+  production bundle holds real records, and restoring one is a reviewed procedure of its own: the
+  hand restore of 15 November checked the same things (docs/valo/phase2-scheduled-recovery.md).
+
+What it does not show:
+
+- **Production's recovery point and time.** The drill measures one backup of a small synthetic
+  database on one host. Backups an hour apart keep the loss window within the hour only while every
+  backup succeeds. The reference timer's random delay of up to two minutes can stretch the window to
+  62 minutes, and one failed backup to two hours. Production's recovery point and time need the
+  provider's point-in-time recovery or more frequent backups, and the owner's agreement
+  (docs/valo/phase2-scheduled-recovery.md, "Remaining launch gates", item 5).
+- **The provider's backups,** the archive's transport to B2, and a restore by the person on call on
+  another host.
+- **Replays after the restore.** The replay of newer privacy controls is shown by the retention drill
+  and the isolated recovery. The replay of payment reconciliation needs the owner's Paystack test
+  merchant, as UAT-08's "reconciliation result" does.
