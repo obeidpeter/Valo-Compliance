@@ -5,6 +5,7 @@ import { Notice } from "@/components/states";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { describeError } from "@/lib/api";
 import { basePath } from "@/lib/env";
+import { launchedSite } from "@/lib/launch";
 import { landingTask } from "@/lib/landing-tasks";
 import { useNewDocument } from "@/lib/use-new-document";
 
@@ -109,7 +110,8 @@ export default function NewDocumentPage() {
       </section>
       <Notice className="mt-10" tone="ink" title="These are your own documents">
         Nobody at Valo reviews what you write here. A document you make is not a published Valo template, and
-        making one is not proof of a payment or a signature. Please use made-up details only for now.
+        making one is not proof of a payment or a signature.
+        {launchedSite() ? null : " Please use made-up details only for now."}
       </Notice>
     </div>
   );

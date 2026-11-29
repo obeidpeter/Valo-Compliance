@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Notice, PageHeader } from "@/components/page-parts";
 import { PublicLink } from "@/components/public-link";
 import { formatDay } from "@/lib/format";
+import { launchedSite } from "@/lib/launch";
 import { fixedPageMetadata } from "@/server/page-metadata";
 import {
   privacyNotice,
@@ -69,9 +70,11 @@ export default function Privacy() {
       <p className="mt-3 text-sm text-muted-foreground" data-testid="text-privacy-version">
         Version {notice.version.slice(0, 12)}
       </p>
-      <Notice tone="ink" className="mt-6" title="Use made-up details only">
-        {notice.testData}
-      </Notice>
+      {launchedSite() ? null : (
+        <Notice tone="ink" className="mt-6" title="Use made-up details only">
+          {notice.testData}
+        </Notice>
+      )}
 
       <section aria-labelledby="privacy-needed" className="mt-12" data-testid="privacy-needed">
         <h2 id="privacy-needed" className="font-display text-2xl">

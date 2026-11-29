@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
+import { launchedSite } from "@/lib/launch";
 import { pageTitle, UNAVAILABLE_TITLE } from "@/lib/page-titles";
 import { metadataOrigin, publicPages } from "@/lib/public-metadata";
 import { publicDiscovery } from "./page-api";
+
+/** A public page's own robots: out of search engines until the owner's approval of the launch is in the
+ * code (docs/architecture/launch-change.md); then the page may be indexed. An unavailable page stays out. */
+const publicRobots = (): Metadata["robots"] => (launchedSite() ? undefined : { index: false, follow: false });
 
 /** The metadata of a fixed public page: its title and description from the list the sitemap and the
  * browser app also use, and its canonical address on the configured origin. Every page stays out of
@@ -14,8 +19,7 @@ export function fixedPageMetadata(path: string): Metadata {
     title: pageTitle(page.title),
     description: page.description,
     alternates: origin ? { canonical: origin + path } : undefined,
-    // Public launch is not approved. Preserve the existing no-index boundary.
-    robots: { index: false, follow: false },
+    robots: publicRobots(),
   };
 }
 
@@ -32,6 +36,6 @@ export async function detailPageMetadata(path: string): Promise<Metadata> {
     title: pageTitle(detail.title.charAt(0).toUpperCase() + detail.title.slice(1)),
     description: detail.description,
     alternates: origin ? { canonical: origin + path } : undefined,
-    robots: { index: false, follow: false },
+    robots: publicRobots(),
   };
 }

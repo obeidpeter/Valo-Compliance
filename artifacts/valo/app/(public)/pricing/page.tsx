@@ -2,6 +2,7 @@ import type { BuildStatus } from "@workspace/api-client-react";
 import { GetBuildStatusResponse } from "@workspace/api-zod";
 import { PageHeader } from "@/components/page-parts";
 import { PublicLink } from "@/components/public-link";
+import { launchedSite } from "@/lib/launch";
 import { PaymentsStatus } from "@/islands/payments-status";
 import { readForPage } from "@/server/page-api";
 import { fixedPageMetadata } from "@/server/page-metadata";
@@ -21,7 +22,7 @@ export default async function Pricing() {
           <p className="font-display mt-3 text-3xl">Make documents and check requirements</p>
           <p className="mt-3 text-muted-foreground">
             With an account you can make and save documents, and save the results of your requirements check.
-            Please use made-up details only for now.
+            {launchedSite() ? null : " Please use made-up details only for now."}
           </p>
           <PublicLink href="/sign-up" className="btn btn-primary mt-6">
             Create account

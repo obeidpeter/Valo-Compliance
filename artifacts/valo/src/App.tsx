@@ -12,6 +12,7 @@ import { ServerPage } from "@/components/server-page";
 import { RequireAuth } from "@/components/require-auth";
 import { Wordmark } from "@/components/brand";
 import { basePath } from "@/lib/env";
+import { launchedSite } from "@/lib/launch";
 import { useDocumentTitle } from "@/lib/document-title";
 import { publicPages } from "@/lib/public-pages";
 import { startPath } from "@/lib/landing-tasks";
@@ -150,7 +151,9 @@ function AuthFrame({ children, side }: { children: ReactNode; side: "in" | "up" 
             provider. Valo never sees your password.
           </p>
         </div>
-        <p className="text-xs text-primary-foreground/60">Development build. Use made-up details only.</p>
+        {launchedSite() ? null : (
+          <p className="text-xs text-primary-foreground/60">Development build. Use made-up details only.</p>
+        )}
         <div
           aria-hidden
           className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full border border-primary-foreground/10"

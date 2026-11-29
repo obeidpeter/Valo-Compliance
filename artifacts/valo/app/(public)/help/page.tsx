@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { PageHeader } from "@/components/page-parts";
 import { PublicLink } from "@/components/public-link";
 import { HelpFilter } from "@/islands/help-filter";
+import { launchedSite } from "@/lib/launch";
 import { fixedPageMetadata } from "@/server/page-metadata";
 
 /** A link inside an answer. */
@@ -12,6 +13,13 @@ function To({ href, children }: { href: string; children: ReactNode }) {
     </PublicLink>
   );
 }
+
+/** Asked until the launch (docs/architecture/launch-change.md): the launched site's privacy notice says what is
+ * kept of a business's information. */
+const REAL_DETAILS: [question: string, answer: ReactNode] = [
+  "Should I enter real business information?",
+  "Not yet. Valo is still being built, so please use made-up details only.",
+];
 
 /** The questions, grouped by what the visitor is trying to do. Every answer is true of this build. */
 const GROUPS: { title: string; questions: [question: string, answer: ReactNode][] }[] = [
@@ -91,10 +99,7 @@ const GROUPS: { title: string; questions: [question: string, answer: ReactNode][
         "How do I get a copy of my data, or ask for it to be corrected or deleted?",
         'Sign in and choose "Privacy and data". It is in the account menu at the top of the page, and in the menu on a phone. There you can download a copy of your workspace data and save a correction or deletion request for staff.',
       ],
-      [
-        "Should I enter real business information?",
-        "Not yet. Valo is still being built, so please use made-up details only.",
-      ],
+      ...(launchedSite() ? [] : [REAL_DETAILS]),
     ],
   },
   {

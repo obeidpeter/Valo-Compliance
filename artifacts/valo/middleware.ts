@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { contentSecurityPolicy } from "./src/lib/content-security-policy";
+import { indexablePath, launchedSite, NOINDEX } from "./src/lib/launch";
 
 export function middleware(request: NextRequest) {
   const bytes = crypto.getRandomValues(new Uint8Array(18));
@@ -16,6 +17,11 @@ export function middleware(request: NextRequest) {
   response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   // Browsers ignore HSTS on plain HTTP, so this is safe in local development.
   response.headers.set("Strict-Transport-Security", "max-age=31536000");
+  // Every page stays out of search engines until the owner's approval of the launch is in the code; then
+  // only the public pages may be indexed (docs/architecture/launch-change.md). next.config.mjs keeps the
+  // paths this does not see out.
+  if (!(launchedSite() && indexablePath(request.nextUrl.pathname)))
+    response.headers.set("X-Robots-Tag", NOINDEX);
   return response;
 }
 export const config = { matcher: ["/((?!api(?:/|$)|_next/static|_next/image|favicon\\.svg|logo\\.svg).*)"] };

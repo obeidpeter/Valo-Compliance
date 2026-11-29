@@ -11,6 +11,8 @@ payments are not enabled, and each needs the owner's approval."
 
 ## What there is
 
+Before this change:
+
 - **The production gate** (`artifacts/api-server/src/platform/production-gate.ts`): a production build that does not name staging
   answers `GET /api/healthz` with `{ status: "ok", mode: "production-rehearsal", customerTrafficEnabled: false }`
   and 503 `PRODUCTION_REHEARSAL_ONLY` to everything else, before identity, the webhooks and every router, with
@@ -39,12 +41,18 @@ Only in production, and only once the owner's approval is in the code:
    page timing (still behind its own setting). Not given: payments (live payments are their own row and switch),
    messages (an email provider the owner approves), customer AI (a budget the owner approves), the content and
    owner tools (the owner's decision on how content reaches production) and development tooling.
-3. **Search engines may index the public pages.** A launched production sends no `X-Robots-Tag` on the pages the
-   web server renders and serves a `robots.txt` that allows them and names the sitemap. The browser app's pages,
-   the API and every unavailable page keep `noindex`. Development, staging and an unlaunched production keep
-   every block.
+3. **Search engines may index the public pages.** The web app's middleware decides `X-Robots-Tag` for every page
+   (`artifacts/valo/src/lib/launch.ts`): a launched production sends none on the fixed public pages and the
+   released items' pages, whose own metadata then lets them be indexed too, and `robots.txt`, now a route, allows
+   them and names the sitemap. The browser app's pages, the API and every unavailable page keep `noindex`, and
+   `next.config.mjs` keeps it on the paths the middleware does not see. Development, staging and an unlaunched
+   production keep every block.
 4. **The development notices go.** A launched production shows no development banner, its metadata no "In
-   development; not launched.", and the home page no request for made-up details.
+   development; not launched.", and no page asks for made-up details: the home page's answer, the new document
+   screen's notice, the pricing page, the about page's "Still being built", the help page's question about real
+   details, the privacy page's notice and the sign-in page's line. The examples, which carry made-up details,
+   still say so. A test fails on a notice of that kind in a file that does not ask whether the site is
+   launched.
 5. **The database becomes production's.** The launch command (`production-bootstrap --launch-production`, with
    `VALO_PRODUCTION_LAUNCH=approved-production-launch` and the migration's own login), run once by the operator
    on a launched build with the API and the worker stopped, takes this configuration's rehearsal database, which
@@ -92,4 +100,4 @@ no other parameter of that type; each listed one defaults to `LAUNCH_APPROVAL`.
 | --- | --- | --- |
 | 1 | The approval and the checklist; the gate, the capabilities, the health answer and the probe's expectation, with tests | Built |
 | 2 | Start-up and the launch command for the database's identity, with a migration that allows `production` | Built |
-| 3 | The web app: headers, robots, banner and notices, with tests | Proposed |
+| 3 | The web app: headers, robots, banner and notices, with tests | Built |

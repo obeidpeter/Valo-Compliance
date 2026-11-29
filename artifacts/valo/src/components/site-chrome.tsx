@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode } from "react";
 import { QuickFinderTrigger } from "@/islands/quick-finder";
 import { ThemeToggle } from "@/islands/theme-toggle";
 import { basePath } from "@/lib/env";
+import { launchedSite } from "@/lib/launch";
 
 /**
  * The site's header links, footer and development banner, shared by the browser app's shell and the
@@ -83,8 +84,10 @@ export const sectionTab = (current: boolean) =>
 export const DOCK_BUTTON = "btn w-full px-2 text-center text-sm leading-tight whitespace-normal";
 
 /** The banner every page opens with. A build names its copy of Valo as it names its sign-in key: staging's
- * build says it is staging (docs/architecture/launch-profiles.md), and every other build what it has said. */
+ * build says it is staging (docs/architecture/launch-profiles.md), and every other build what it has said,
+ * until the launched site, which has none (docs/architecture/launch-change.md). */
 export function DevBanner({ profile = process.env.NEXT_PUBLIC_VALO_ENVIRONMENT }: { profile?: string } = {}) {
+  if (launchedSite()) return null;
   const staging = profile === "staging";
   return (
     <div
