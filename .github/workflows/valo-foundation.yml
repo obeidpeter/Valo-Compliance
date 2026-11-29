@@ -10,12 +10,27 @@ on:
   # only from the default branch, main, so this runs once the workflow reaches main.
   schedule:
     - cron: "41 5 * * 1"
+  # The requirement's 30-minute load run (NFR-003), started by hand from the Actions tab: the whole
+  # workflow runs, and the postgres job's load step sends its 20 requests a second for the time chosen.
+  # GitHub offers it only once this workflow is on the default branch, main, as with the schedule.
+  workflow_dispatch:
+    inputs:
+      load_seconds:
+        description: How long the NFR-003 load step runs, in seconds (1800 is the requirement's 30 minutes)
+        type: choice
+        options: ["1800", "600", "60"]
+        default: "1800"
 
 permissions:
   contents: read
 
+# The load step's length: the hand-started run's choice, otherwise the 60 seconds of every other run.
+env:
+  VALO_LOAD_SECONDS: ${{ inputs.load_seconds || '60' }}
+
+# Each event has its own group, so a push does not cancel a hand-started load run, nor it a push's run.
 concurrency:
-  group: valo-foundation-${{ github.ref }}
+  group: valo-foundation-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -347,8 +362,9 @@ jobs:
     runs-on: ubuntu-24.04
     # The NFR-011 coverage steps run the payment, auth and rules tests a second time and fail an
     # area below 80% branch coverage. The job takes 10 to 13 minutes, of which the Chromium
-    # download has taken up to 5, so 15 left too little room; 25 still stops a hang.
-    timeout-minutes: 25
+    # download has taken up to 5, so 15 left too little room; 25 still stops a hang. A hand-started
+    # run's load step may take its 30 minutes on top.
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 60 || 25 }}
     services:
       postgres:
         image: postgres:16
@@ -595,7 +611,8 @@ jobs:
       - name: Prove a rule version is released only after its plan, source check and confirmation (ADM-004)
         run: pnpm --filter @workspace/api-server test:valo-rule-release-db
       # Adds many synthetic workspaces and request counts, so it runs after every other suite. The
-      # requirement's 30-minute run is the same test with VALO_LOAD_SECONDS=1800.
+      # requirement's 30-minute run is the same test with VALO_LOAD_SECONDS=1800, which a run started
+      # by hand from the Actions tab sets (the workflow's env above).
       - name: Measure ordinary requests and catalogue search at 20 requests per second (NFR-003)
         run: pnpm --filter @workspace/api-server test:valo-load-db
       - name: Measure export times under five parallel jobs, queue time included (NFR-004)
@@ -669,6 +686,10 @@ jobs:
           pnpm --filter @workspace/api-server exec playwright install --with-deps chromium
           echo "CHROMIUM_EXECUTABLE_PATH=$(pnpm --filter @workspace/api-server exec node --input-type=module -e 'import {chromium} from "playwright"; process.stdout.write(chromium.executablePath())')" >> "$GITHUB_ENV"
       - name: Run the previous release's database job on this schema, when a migration was added since it (OPS-008)
+        # The previous release's load step runs its usual minute; a hand-started run's long load is this
+        # release's alone, in the postgres job.
+        env:
+          VALO_LOAD_SECONDS: "60"
         run: |
           if git diff --quiet "$VALO_PREVIOUS_RELEASE" HEAD -- lib/db/drizzle; then
             echo "No migration was added since $VALO_PREVIOUS_RELEASE: its schema is this one."

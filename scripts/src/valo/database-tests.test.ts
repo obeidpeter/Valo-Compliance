@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { parse } from "yaml";
 import { repositoryRoot } from "./architecture-check";
 import {
   LOCAL_SKIPS,
@@ -191,4 +192,38 @@ test("another release's job runs against this schema: only the steps that set up
   } finally {
     rmSync(other, { recursive: true, force: true });
   }
+});
+
+// NFR-003's 30-minute run: "p95 ≤1s ... at 20 requests/s for 30 minutes". CI's own runs measure a minute;
+// the workflow starts the requirement's half hour by hand.
+test("the workflow starts the requirement's 30-minute load run by hand, and every other run's load step takes its minute", () => {
+  type Step = { name?: string; run?: string; env?: Record<string, string> };
+  type Job = { steps: Step[]; "timeout-minutes"?: unknown };
+  const parsed = parse(workflow) as {
+    on: Record<string, { inputs?: Record<string, { type?: string; options?: string[]; default?: string }> }>;
+    env?: Record<string, string>;
+    concurrency: { group: string };
+    jobs: Record<string, Job>;
+  };
+  const input = parsed.on.workflow_dispatch?.inputs?.load_seconds;
+  assert.deepEqual(input && { type: input.type, options: input.options, default: input.default }, {
+    type: "choice",
+    options: ["1800", "600", "60"],
+    default: "1800",
+  });
+  // The load step reads the workflow's setting: the run's choice, or the minute of every other run.
+  assert.equal(parsed.env?.VALO_LOAD_SECONDS, "${{ inputs.load_seconds || '60' }}");
+  const postgres = parsed.jobs.postgres!;
+  const load = postgres.steps.filter((step) => step.run?.includes("test:valo-load-db"));
+  assert.equal(load.length, 1);
+  assert.equal(load[0]!.env?.VALO_LOAD_SECONDS, undefined, "the load step takes the workflow's setting");
+  assert.equal(postgres["timeout-minutes"], "${{ github.event_name == 'workflow_dispatch' && 60 || 25 }}");
+  // The previous release's load step, rerun by the rollback job, keeps its minute.
+  const previous = parsed.jobs.rollback!.steps.filter((step) => step.run?.includes("test:db --previous"));
+  assert.equal(previous.length, 1);
+  assert.equal(previous[0]!.env?.VALO_LOAD_SECONDS, "60");
+  // A push does not cancel a run started by hand, nor it a push's run.
+  assert.match(parsed.concurrency.group, /\$\{\{ github\.event_name \}\}/);
+  // The local command reads the same step and passes the length through from its own environment.
+  assert.ok(readDatabaseJob(workflow).steps.some((step) => step.run?.includes("test:valo-load-db")));
 });

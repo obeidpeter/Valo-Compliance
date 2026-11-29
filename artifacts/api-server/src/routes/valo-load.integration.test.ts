@@ -14,7 +14,9 @@ import type { NextFunction, Request, Response } from "express";
  * and workspace checks, the workspace scope and the queries. Only the identity provider is
  * controlled in this process. Requests leave on a fixed schedule, not one after another, so a slow
  * reply never lowers the rate. No request calls an AI model or renders a file. CI runs the test for
- * VALO_LOAD_SECONDS (60 by default); the requirement's 30-minute run is VALO_LOAD_SECONDS=1800.
+ * VALO_LOAD_SECONDS (60 by default); the requirement's 30-minute run is VALO_LOAD_SECONDS=1800, which
+ * a run of the workflow started by hand from the Actions tab sets (its "load_seconds" choice), once the
+ * workflow is on the default branch.
  * Synthetic records only.
  */
 const RATE = 20;
