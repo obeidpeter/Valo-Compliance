@@ -6901,7 +6901,7 @@
       "job": "foundation",
       "file": "artifacts/api-server/src/modules/operations/valo-operations.test.ts",
       "test": "messages waiting past their time, and a message that failed, raise their own alerts under the worker's runbook, past their limits only",
-      "proves": "With synthetic readings, any message waiting past its time and any message that failed raise their own alerts, each named in plain words and owned by the worker's runbook; a reading that cannot be taken raises an alert of its own, and none waiting or failed raises nothing. No alert reaches a person here."
+      "proves": "With synthetic readings, any message waiting past its time and any message that failed raise their own alerts, each named in plain words and owned by the worker's runbook; a reading that cannot be taken raises an alert of its own, and none waiting or failed raises nothing. No alert reaches a person here. Each reading counts support's emails with the customers' messages."
     },
     {
       "requirement": "SEC-008",
@@ -7896,6 +7896,90 @@
       "file": "artifacts/api-server/src/modules/operations/valo-operations-queue.test.ts",
       "test": "the payment jobs' schedules are taken off the queue, and only theirs",
       "proves": "Taking the payment jobs off removes their schedules from the operations queue and no other; a build without the approval of live payments then finds the schedules it expects, while it refuses them before, and a build with the approval finds them missing."
+    },
+    {
+      "requirement": "SRV-002",
+      "job": "postgres",
+      "file": "artifacts/api-server/src/modules/messages/valo-support-emails.integration.test.ts",
+      "test": "a reply by email to someone who could not sign in is saved on the case, sent to the address they typed and to no one else, limited for each address, and shows how it stands (SRV-002, IAM-001)",
+      "proves": "Against PostgreSQL, a reply to someone who could not sign in is emailed only while the owner's switch allows it and never on a workspace request, with nothing written when refused; it is saved on the case and queued in one step, handed to the sender once, as written, to the address the request gave, and read on the case as not emailed when the stand-in took it; an address gets three a day; the pause holds one, the switch turned off cancels one, one never taken fails after five attempts and is counted in the failed messages' reading, and the email service's reports are recorded on it."
+    },
+    {
+      "requirement": "IAM-001",
+      "job": "postgres",
+      "file": "artifacts/api-server/src/modules/messages/valo-support-emails.integration.test.ts",
+      "test": "a reply by email to someone who could not sign in is saved on the case, sent to the address they typed and to no one else, limited for each address, and shows how it stands (SRV-002, IAM-001)",
+      "proves": "Someone who cannot sign in is answered only at the address they typed, which nobody verified, and only in the words a member of staff wrote, saying that the address was not checked and holding nothing from any account; the person is told that no reply comes by email until a sender that sends real email is set up."
+    },
+    {
+      "requirement": "SRV-002",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/messages/messages.test.ts",
+      "test": "a reply to someone who could not sign in holds the staff's words as they wrote them, then says it answers a request to an address nobody checked, and holds nothing from any account (SRV-002, IAM-001)",
+      "proves": "A reply by email starts with the staff member's words as written, then says it answers a request sent from Valo's site, that nobody checked the address belongs to anyone, that nothing about any account changed, and how to write again; it names no workspace and claims no delivery."
+    },
+    {
+      "requirement": "SRV-002",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/messages/messages.test.ts",
+      "test": "support may email a reply to someone who could not sign in only while the owner's switch says so, and the person is told one may come only once a sender sends real email (SRV-002)",
+      "proves": "Replies by email are allowed only by the switch's exact word, and the person is told a reply may come by email only once a sender other than the stand-in is configured, which none is."
+    },
+    {
+      "requirement": "SRV-002",
+      "job": "foundation",
+      "file": "artifacts/valo/src/lib/support-email-words.test.ts",
+      "test": "every state of a reply sent by email has staff's words, and none calls it delivered without the email service's report",
+      "proves": "Each state of an emailed reply has staff's own words on its case, a failed one says Valo stopped trying, and none says delivered unless the email service reported it."
+    },
+    {
+      "requirement": "SRV-002",
+      "job": "foundation",
+      "file": "artifacts/valo/src/components/staff-support-case-detail.test.tsx",
+      "test": "each reply sent by email shows how it stands beside it in the conversation",
+      "proves": "On the staff case, a reply sent by email shows its state and what it means beside it in the conversation, so a failed dispatch is visible to staff."
+    },
+    {
+      "requirement": "SRV-002",
+      "job": "foundation",
+      "file": "artifacts/valo/src/components/staff-support-case-detail.test.tsx",
+      "test": "writing a reply by email names the address, says nobody verified it and that it should hold nothing from any account",
+      "proves": "Writing a reply by email names the address it goes to, says that Valo has not verified it and that the reply should hold nothing from any account, workspace or document."
+    },
+    {
+      "requirement": "SRV-002",
+      "job": "foundation",
+      "file": "artifacts/valo/src/components/staff-support-case-detail.test.tsx",
+      "test": "a reply is offered by email only on a request from someone who could not sign in, while replies by email are switched on",
+      "proves": "The staff case offers a reply by email only on a request from someone who could not sign in, and only while replies by email are switched on."
+    },
+    {
+      "requirement": "SRV-002",
+      "job": "postgres",
+      "file": "artifacts/api-server/src/modules/messages/valo-support-emails.integration.test.ts",
+      "test": "the daily message to support staff is owed from 08:00 Lagos time to each member of support staff while an enquiry waits, once a day, counts what the alerts count, and names no customer (SRV-002)",
+      "proves": "Against PostgreSQL, the daily message to support staff is owed from 08:00 on a Lagos clock to each active, unexpired member of the support role and to no one else, once a day however often it runs, and not on a day on which nothing waits; it goes to the member's identity with the counts the staff alerts' readings give as it is sent, naming no customer; the pause holds it, and a recipient no longer in support, a day that has ended and a moment when nothing waits cancel it; the worker's messages task owes it."
+    },
+    {
+      "requirement": "SRV-002",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/messages/messages.test.ts",
+      "test": "the daily message to support staff counts what waits as the staff alerts do, names no customer, and is never composed when nothing waits (SRV-002)",
+      "proves": "The daily message to support staff says how many enquiries nobody has taken and how many have waited on Valo for more than 48 hours, says where to find them, names no customer, says why it is sent and that it has no unsubscribe link, and is never composed when nothing waits."
+    },
+    {
+      "requirement": "SRV-002",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/messages/messages.test.ts",
+      "test": "the daily message to support staff is owed from 08:00 on a Lagos clock until that day ends (SRV-002)",
+      "proves": "The daily message to support staff is owed from 08:00 on a Lagos clock until that Lagos day ends, across a month's end and a year's turn."
+    },
+    {
+      "requirement": "SRV-002",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/operations/valo-operations.test.ts",
+      "test": "messages waiting past their time, and a message that failed, raise their own alerts under the worker's runbook, past their limits only",
+      "proves": "The readings of messages waiting past their time and of messages that failed count support's emails, a reply to someone who could not sign in and the daily message to support staff, with the customers' messages, so either one that failed raises the failed messages' alert, whose words name no customer."
     }
   ]
 }

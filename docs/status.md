@@ -30,7 +30,7 @@ No recorded evidence at all: none.
 
 ## Tests cited as evidence
 
-`docs/registers/ci-evidence.json` holds 1128 citations of 834 tests for 127 requirements (decision 0010).
+`docs/registers/ci-evidence.json` holds 1140 citations of 844 tests for 127 requirements (decision 0010).
 A CI job fails when a test cited for it does not pass, and each run's `readiness-report` artifact lists every citation's result.
 A citation is partial evidence: it never accepts a requirement.
 
@@ -94,7 +94,7 @@ A citation is partial evidence: it never accepts a requirement.
 | EDT-008 | 4 | postgres |
 | EDT-009 | 5 | foundation |
 | EDT-010 | 6 | foundation, postgres |
-| IAM-001 | 6 | foundation |
+| IAM-001 | 7 | foundation, postgres |
 | IAM-002 | 1 | foundation |
 | IAM-003 | 3 | postgres |
 | NFR-001 | 6 | foundation |
@@ -150,7 +150,7 @@ A citation is partial evidence: it never accepts a requirement.
 | SEC-007 | 12 | foundation |
 | SEC-008 | 11 | foundation, postgres |
 | SRV-001 | 1 | foundation |
-| SRV-002 | 8 | foundation, postgres, web-performance |
+| SRV-002 | 19 | foundation, postgres, web-performance |
 | SRV-003 | 1 | foundation |
 | SRV-004 | 1 | foundation |
 | WEB-001 | 8 | web-performance |
