@@ -304,6 +304,27 @@ export const SETTINGS = {
     description:
       "`approved-live-payments` turns on live payments, with their refunds, disputes and jobs, only in a launched production whose code holds the owner's approval of live payments (docs/architecture/live-payments.md). Start-up refuses it anywhere else, and the sandbox switches in production.",
   },
+  VALO_BUSINESS_NAME: {
+    group: "Payments",
+    description:
+      "The name Valo's business is registered under, which its receipts name as their seller (docs/architecture/live-payments.md, slice 2a). Read with VALO_BUSINESS_REGISTRATION, VALO_BUSINESS_ADDRESS and VALO_BUSINESS_CONTACT: all four, each one line, or none. Start-up refuses live payments without them.",
+    secret: true,
+  },
+  VALO_BUSINESS_REGISTRATION: {
+    group: "Payments",
+    description: "The business's registered number, as its receipts give it.",
+    secret: true,
+  },
+  VALO_BUSINESS_ADDRESS: {
+    group: "Payments",
+    description: "One line of the business's address, as its receipts give it.",
+    secret: true,
+  },
+  VALO_BUSINESS_CONTACT: {
+    group: "Payments",
+    description: "An email address or a telephone number its receipts give to reach the business.",
+    secret: true,
+  },
 
   VALO_CUSTOMER_AI_ENABLED: {
     group: "AI",

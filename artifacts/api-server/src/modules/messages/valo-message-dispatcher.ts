@@ -16,6 +16,7 @@ import { sha256 } from "@workspace/valo-core";
 import { trustedSiteOrigin } from "../../lib/valo-site-origin";
 import { environment } from "../../platform/settings";
 import { allows } from "../../platform/profile-capabilities";
+import { businessDetails, sellerLine } from "../../platform/business-details";
 import { configuredMessageSender, type MessageSender } from "./message-sender";
 import { noticesMessage, receiptMessage, refundMessage, type ComposedMessage } from "./message-text";
 import { MESSAGE_ATTEMPT_LIMIT, messageRetryAt } from "./message-policy";
@@ -36,6 +37,12 @@ const HOLD_MS = { paused: 5 * 60_000, noSender: 15 * 60_000 } as const;
  * message outside production says that no real money moved, and one in production says nothing of a test.
  */
 const paymentsInTestMode = () => allows("test-payments");
+/** The receipt message's seller line, from Valo's business details when they are set, without their contact
+ * (docs/architecture/live-payments.md, slice 2a). */
+const seller = () => {
+  const details = businessDetails();
+  return details ? sellerLine(details, false) : null;
+};
 
 type Stop = { status: "held" | "cancelled"; reason: string; retryAt?: Date };
 
@@ -104,6 +111,7 @@ async function check(tx: Tx, row: ValoMessage, origin: string | null): Promise<S
         amountKobo: order.amountKobo,
         recordedAt: order.lastCheckedAt ?? row.createdAt,
         testMode: paymentsInTestMode(),
+        seller: seller(),
       },
       origin,
     );

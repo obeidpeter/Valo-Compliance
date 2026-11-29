@@ -121,6 +121,39 @@ test(
           assert.ok(!kept[0]!.text.includes("@"));
         },
       );
+      // docs/architecture/live-payments.md, slice 2a: a receipt and its message name the same seller.
+      await t.test(
+        "with Valo's business details, a receipt message names its seller as the receipt does, and still holds no address (PAY-009)",
+        async () => {
+          const a = await workspace();
+          const details = {
+            VALO_BUSINESS_NAME: "Synthetic Receipts Ltd",
+            VALO_BUSINESS_REGISTRATION: "RC 0000000 (synthetic)",
+            VALO_BUSINESS_ADDRESS: "1 Synthetic Way, Lagos (synthetic)",
+            VALO_BUSINESS_CONTACT: "receipts@valo.example.test",
+          };
+          const before = Object.fromEntries(Object.keys(details).map((name) => [name, process.env[name]]));
+          Object.assign(process.env, details);
+          try {
+            const { message } = await settled(a);
+            const sender = standInSender({ keep: true });
+            await dispatchDueMessages(sender, new Date(), { workspaceId: a.workspaceId });
+            const sent = sender.kept.find((kept) => kept.messageId === message.id);
+            assert.ok(sent);
+            assert.ok(
+              sent.text.includes(
+                "Sold by Synthetic Receipts Ltd, registered number RC 0000000 (synthetic), 1 Synthetic Way, Lagos (synthetic).",
+              ),
+            );
+            // The contact is on the receipt: the message holds no address of any kind.
+            assert.ok(!sent.text.includes("@"));
+          } finally {
+            for (const [name, value] of Object.entries(before))
+              if (value === undefined) delete process.env[name];
+              else process.env[name] = value;
+          }
+        },
+      );
 
       await t.test(
         "a pause holds every message until it is removed, and then the message is offered",

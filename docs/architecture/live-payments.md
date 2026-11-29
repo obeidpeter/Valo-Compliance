@@ -101,19 +101,52 @@ allows and the legacy signature's key are checked through Paystack's own request
 mode. The live words are checked where they are made: the server's words for each mode, the order card and the
 purchases screen in a browser with an answer that says its orders are live. Which words the server chooses, and
 the refusal of a live order's refund, are checked in test mode, and the refusal under production's settings; no
-process in CI is a launched production with the approval, so none takes a live payment.
+process in CI is a launched production with the approval, so none takes a live payment. The receipt's seller
+(slice 2a) is checked in the receipt's document, in a rendered PDF read back by an independent reader, in the
+message the stand-in sender is handed, and in start-up's refusal of live payments without the details.
 
 ## The receipt and refunds (slice 2)
 
-- **Valo's business details** on the receipt and its messages: the owner's name for the business, its registered
-  number, address and contact, from the server's settings. Live mode is refused until they are set.
-- **The tax amount.** Each price and bundle version records, beside its words, the VAT its amount includes: none,
-  or the owner's rate in basis points. The order's line keeps it, and the receipt shows the VAT included and the
-  amount without it, worked out once in kobo. The receipt still says it is Valo's receipt, not an official tax
-  invoice; whether a tax invoice is needed is the owner's to confirm with their accountant, in the checklist.
-- **The refund policy.** Valo's own refund policy, recorded by the owner as a version of its own, which a live
-  order's refund request accepts as a test order's accepts the test policy; finance's screen then says "Authorize
-  refund" for it.
+In three parts, each behind the same approval as slice 1.
+
+### 2a. Valo's business details on the receipt (PAY-009), built
+
+- Four settings, in the server's secret store and never in the repository: `VALO_BUSINESS_NAME`, the name the
+  business is registered under; `VALO_BUSINESS_REGISTRATION`, its registered number; `VALO_BUSINESS_ADDRESS`,
+  one line of its address; and `VALO_BUSINESS_CONTACT`, an email address or a telephone number. They are read
+  together (`businessDetails`): all four, each one line of 2 to 200 printable characters, or none.
+- With them, a receipt names its seller: the PDF's issuer is the business's name, and its first line says "Sold by
+  <name>, registered number <number>, <address>. Contact: <contact>." The receipt's message names the seller in
+  the same words but for the contact, since a message holds no address of any kind; the receipt it points to
+  gives the contact. Without them, a receipt is as it was: Valo is its issuer and no seller is named.
+- Start-up refuses `VALO_LIVE_PAYMENTS` without all four (`LIVE_PAYMENTS_BUSINESS_DETAILS_REQUIRED`), so no live
+  receipt is made without them. Test payments do not need them.
+
+### 2b. The VAT a price includes (PAY-009), proposed
+
+- Each price and bundle version records, beside its tax words, the VAT its amount includes, in basis points:
+  nought when it includes none, as every price recorded before it does, up to 10,000. It is part of the terms,
+  which the price book's guards keep as written.
+- An order copies it from the price or the bundle version it is made from, the price book's guard checks the copy
+  as it checks the amount and the line, and the order's terms guard keeps it.
+- The owner's price and bundle screens, and the price-recording command, take it as a percentage with up to two
+  decimals, and the confirmation names it with the VAT it makes of the amount.
+- When it is more than nought, the receipt and the order card show the VAT included and the amount without it,
+  worked out once in kobo from the order's amount and its rate, half a kobo up. The receipt still says it is
+  Valo's receipt, not an official tax invoice; whether Valo must issue one is the owner's to confirm with their
+  accountant, in the checklist.
+- The previous release still runs on this schema: its prices and orders name no rate, and take nought.
+
+### 2c. Valo's refund policy (PAY-008, PAY-009), proposed
+
+- The refund policy is a version of its own: its words, recorded by the development owner, recently verified,
+  with the approval's reference and the checksum of exactly those words, from a moment on; a new version closes
+  the one before, and none changes in place.
+- A live order's refund form shows the version in effect, and a request names it; the server takes the request
+  only under that version, and records it. Until a version is recorded, a live order's refund is not asked for,
+  as in slice 1.
+- Finance approves a live order's refund only under a recorded version, and its screen says "Authorize refund"
+  for it. A test order's refund stays under the test policy.
 
 ## The runbook (slice 3)
 
@@ -128,5 +161,7 @@ off again.
 | Slice | What | State |
 | --- | --- | --- |
 | 1 | The approval and the checklist; the capability; the mode, its keys, domains and webhook; the words by mode; the requests R1 allows; the payment jobs' schedules | Built, behind the owner's approval |
-| 2 | The receipt: Valo's business details and the VAT it includes; the refund policy | Proposed |
+| 2a | The receipt's seller: Valo's business details, and start-up's refusal of live payments without them | Built, behind the owner's approval |
+| 2b | The VAT a price includes, on the order and the receipt | Proposed |
+| 2c | Valo's refund policy, and live orders' refunds under it | Proposed |
 | 3 | The runbook, and the records | Proposed |

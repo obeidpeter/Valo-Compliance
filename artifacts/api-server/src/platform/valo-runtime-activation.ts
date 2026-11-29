@@ -5,6 +5,7 @@ import {
   LIVE_PAYMENTS_APPROVAL,
   type LivePaymentsApproval,
 } from "@workspace/valo-core/live-payments-approval";
+import { businessDetails } from "./business-details";
 import { launchedProduction, LIVE_PAYMENTS_WORD, livePayments } from "./profile-capabilities";
 import { assertDevelopmentRuntime, runtimeProfile, type RuntimeProfile } from "./valo-development-runtime";
 import { externalMonitorConfiguration } from "./valo-external-monitor";
@@ -65,12 +66,13 @@ export function rehearsalConfiguration(
     "VALO_SANDBOX_DISPUTES_ENABLED",
   ])
     if (env[name] !== "false") fail("PRODUCTION_REHEARSAL_EFFECTS_MUST_BE_DISABLED");
-  // Live payments only in a launched production whose code holds the owner's approval of them, and only with a
-  // live key (docs/architecture/live-payments.md).
+  // Live payments only in a launched production whose code holds the owner's approval of them, only with a live
+  // key, and only with the business details a live receipt names its seller with (docs/architecture/live-payments.md).
   if (env.VALO_LIVE_PAYMENTS !== undefined && env.VALO_LIVE_PAYMENTS !== "") {
     if (env.VALO_LIVE_PAYMENTS !== LIVE_PAYMENTS_WORD || !livePayments(env, approval, payments))
       fail("LIVE_PAYMENTS_APPROVAL_REQUIRED");
     if (!env.PAYSTACK_SECRET_KEY?.startsWith("sk_live_")) fail("LIVE_PAYMENTS_KEY_REQUIRED");
+    if (!businessDetails(env)) fail("LIVE_PAYMENTS_BUSINESS_DETAILS_REQUIRED");
   }
   if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) fail("PRODUCTION_SIGNING_KEY_REQUIRED");
   externalMonitorConfiguration(env);

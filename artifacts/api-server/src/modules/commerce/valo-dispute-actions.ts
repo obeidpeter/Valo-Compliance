@@ -24,6 +24,7 @@ import { setting } from "../../platform/settings";
 import { singleRow } from "../../platform/rows";
 import { testOrders } from "./valo-refund-provider";
 import { purchaseReceiptDocument } from "./purchase-receipt-document";
+import { businessDetails } from "../../platform/business-details";
 import {
   DISPUTE_POLICY,
   cancelUnsentDisputeWork,
@@ -161,7 +162,12 @@ export async function prepareDisputeAction(actor: FinanceActor, id: string, raw:
   });
 }
 export async function renderPurchaseReceipt(order: Order) {
-  return renderDocument(purchaseReceiptDocument(order, testOrders()), "pdf", 1, "purchase_receipt");
+  return renderDocument(
+    purchaseReceiptDocument(order, testOrders(), businessDetails()),
+    "pdf",
+    1,
+    "purchase_receipt",
+  );
 }
 /** No scheduler invokes this method. Each mutation is a separately authorised,
  * single-attempt intent; a crash or unknown response requires GET reconciliation. */

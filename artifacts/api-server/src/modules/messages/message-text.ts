@@ -59,7 +59,11 @@ const link = (
 const necessaryFooter = (why: string) =>
   `You receive this message because ${why}. It is a necessary message about your account, so it has no unsubscribe link.`;
 
-/** A settled order's receipt message (PAY-009). The receipt itself is on the purchases screen. */
+/**
+ * A settled order's receipt message (PAY-009). The receipt itself is on the purchases screen. With Valo's business
+ * details, it names its seller as the receipt does, but for the contact, which the receipt gives
+ * (docs/architecture/live-payments.md, slice 2a).
+ */
 export function receiptMessage(
   order: {
     reference: string;
@@ -67,6 +71,8 @@ export function receiptMessage(
     amountKobo: number;
     recordedAt: Date;
     testMode: boolean;
+    /** The seller line, without its contact, or null without Valo's business details. */
+    seller: string | null;
   },
   origin: string | null,
 ): ComposedMessage {
@@ -79,6 +85,7 @@ export function receiptMessage(
       `Bought: ${order.title}`,
       `Amount: ${naira(order.amountKobo)}`,
       `Recorded: ${lagosTime(order.recordedAt)} (Lagos time)`,
+      ...(order.seller ? [order.seller] : []),
       "",
       link(origin, "/workspace/purchases", "Your receipt is on your purchases page"),
       "",

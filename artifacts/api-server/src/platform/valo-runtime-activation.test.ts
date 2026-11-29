@@ -735,11 +735,19 @@ const paymentsApproval = {
   approvedOn: "2026-11-29",
   checklistSha256: "1".repeat(64),
 };
+/** Business details as a live receipt names its seller with, for the tests; none is a real business's. */
+const business = {
+  VALO_BUSINESS_NAME: "Synthetic Receipts Ltd",
+  VALO_BUSINESS_REGISTRATION: "RC 0000000 (synthetic)",
+  VALO_BUSINESS_ADDRESS: "1 Synthetic Way, Lagos (synthetic)",
+  VALO_BUSINESS_CONTACT: "receipts@valo.example.test",
+};
 
 // docs/architecture/live-payments.md: the switch, its approvals and its key (PAY-002).
 test("start-up takes the live payments switch only in a launched production whose code holds the owner's approval of them, with a live key, and staging never", () => {
   const live = {
     ...env,
+    ...business,
     VALO_LIVE_PAYMENTS: "approved-live-payments",
     PAYSTACK_SECRET_KEY: "sk_live_synthetic",
   };
@@ -782,6 +790,38 @@ test("start-up takes the live payments switch only in a launched production whos
     () => stagingConfiguration({ ...staging, VALO_LIVE_PAYMENTS: "approved-live-payments" }),
     /STAGING_CARRIES_PRODUCTION_SETTING/,
   );
+});
+
+// docs/architecture/live-payments.md, slice 2a: a live receipt names its seller (PAY-009).
+test("start-up refuses live payments without all four of the business details a live receipt names its seller with", () => {
+  const live = {
+    ...env,
+    ...business,
+    VALO_LIVE_PAYMENTS: "approved-live-payments",
+    PAYSTACK_SECRET_KEY: "sk_live_synthetic",
+  };
+  assert.doesNotThrow(() => rehearsalConfiguration(live, approval, paymentsApproval));
+  for (const [label, settings] of [
+    [
+      "none of them",
+      { ...env, VALO_LIVE_PAYMENTS: live.VALO_LIVE_PAYMENTS, PAYSTACK_SECRET_KEY: "sk_live_synthetic" },
+    ],
+    ["no registered number", { ...live, VALO_BUSINESS_REGISTRATION: undefined }],
+    ["no address", { ...live, VALO_BUSINESS_ADDRESS: "" }],
+    ["a blank name", { ...live, VALO_BUSINESS_NAME: "   " }],
+    [
+      "a contact over two lines",
+      { ...live, VALO_BUSINESS_CONTACT: "receipts@valo.example.test\nsecond line" },
+    ],
+    ["an address over 200 characters", { ...live, VALO_BUSINESS_ADDRESS: "x".repeat(201) }],
+  ] as const)
+    assert.throws(
+      () => rehearsalConfiguration(settings, approval, paymentsApproval),
+      /LIVE_PAYMENTS_BUSINESS_DETAILS_REQUIRED/,
+      label,
+    );
+  // Without the switch, the details are not needed.
+  assert.doesNotThrow(() => rehearsalConfiguration({ ...env }));
 });
 
 test("the payment jobs are scheduled on a launched production's own database, on a build with both approvals, with the operator's word", async () => {

@@ -398,6 +398,46 @@ test(
           );
         },
       );
+      // docs/architecture/live-payments.md, slice 2a: with Valo's business details a receipt names its seller.
+      await t.test(
+        "with Valo's business details the generated receipt PDF names its seller and how to reach it, and without them names none (PAY-009)",
+        async () => {
+          const f = await fixture();
+          const order = (await db.select().from(valoOrders).where(eq(valoOrders.id, f.order)))[0]!;
+          const pdfText = (bytes: Buffer | Uint8Array) => {
+            const extracted = spawnSync("pdftotext", ["-", "-"], {
+              input: bytes,
+              encoding: "utf8",
+              maxBuffer: 100000,
+            });
+            assert.equal(extracted.status, 0);
+            // The reader breaks lines where the page does; the words are compared as one line.
+            return extracted.stdout.replace(/\s+/g, " ");
+          };
+          const details = {
+            VALO_BUSINESS_NAME: "Synthetic Receipts Ltd",
+            VALO_BUSINESS_REGISTRATION: "RC 0000000 (synthetic)",
+            VALO_BUSINESS_ADDRESS: "1 Synthetic Way, Lagos (synthetic)",
+            VALO_BUSINESS_CONTACT: "receipts@valo.example.test",
+          };
+          const before = Object.fromEntries(Object.keys(details).map((name) => [name, process.env[name]]));
+          Object.assign(process.env, details);
+          try {
+            assert.ok(
+              pdfText(await renderPurchaseReceipt(order)).includes(
+                "Sold by Synthetic Receipts Ltd, registered number RC 0000000 (synthetic), 1 Synthetic Way, Lagos (synthetic). Contact: receipts@valo.example.test.",
+              ),
+            );
+          } finally {
+            for (const [name, value] of Object.entries(before))
+              if (value === undefined) delete process.env[name];
+              else process.env[name] = value;
+          }
+          const unnamed = pdfText(await renderPurchaseReceipt(order));
+          assert.ok(unnamed.includes(order.reference));
+          assert.ok(!unnamed.includes("Sold by"));
+        },
+      );
       await t.test(
         "timeout after acceptance remains unknown, is never re-sent and reconciles exact merchant state",
         async () => {

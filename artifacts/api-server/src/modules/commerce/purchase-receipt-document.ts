@@ -1,3 +1,4 @@
+import { sellerLine, type BusinessDetails } from "../../platform/business-details";
 import { orderWords } from "./payment-words";
 
 /** What a receipt is made from: the order as it was recorded. */
@@ -12,12 +13,14 @@ export type ReceiptOrder = {
 /**
  * The receipt's document, made from the order alone (docs/architecture/messages.md, part 5): its title, fields
  * and paragraphs, which the renderer makes into the PDF. A test order's receipt says it is one; a live order's
- * does not (docs/architecture/live-payments.md).
+ * does not (docs/architecture/live-payments.md). With Valo's business details, it names them as its seller and
+ * issuer (slice 2a); without them, Valo is its issuer and no seller is named.
  */
-export function purchaseReceiptDocument(order: ReceiptOrder, test: boolean) {
+export function purchaseReceiptDocument(order: ReceiptOrder, test: boolean, seller: BusinessDetails | null) {
   const words = orderWords(test);
   const amount = BigInt(order.amountKobo),
     text = [
+      ...(seller ? [sellerLine(seller)] : []),
       "Order reference: " + order.reference,
       words.transaction + order.providerTransactionId,
       "Original purchase: " + order.line.title,
@@ -31,7 +34,7 @@ export function purchaseReceiptDocument(order: ReceiptOrder, test: boolean) {
     title: words.receiptTitle,
     content: {
       fields: {
-        issuerName: "Valo",
+        issuerName: seller?.name ?? "Valo",
         recipientName: "",
         documentNumber: order.reference,
         issueDate: "",

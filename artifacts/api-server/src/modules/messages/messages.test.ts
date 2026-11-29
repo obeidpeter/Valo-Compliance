@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { lagosDate, lagosTime, naira, noticesMessage, receiptMessage, refundMessage } from "./message-text";
+import { sellerLine } from "../../platform/business-details";
 import { configuredMessageSender, standInSender, type OutgoingMessage } from "./message-sender";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -42,6 +43,7 @@ test("a receipt message names the order and what it is not, links to the purchas
     amountKobo: 250000,
     recordedAt: new Date("2026-11-18T08:00:00Z"),
     testMode: true,
+    seller: null,
   };
   const message = receiptMessage(order, "https://valo.example.test");
   assert.equal(message.subject, "Your Valo receipt for order valo-test-synthetic-order");
@@ -69,6 +71,42 @@ test("a receipt message names the order and what it is not, links to the purchas
     assert.ok(!text.includes("@"));
     assert.doesNotMatch(text, /deliver/i);
   }
+});
+
+// docs/architecture/live-payments.md, slice 2a: a receipt and its message name the same seller.
+test("with Valo's business details, a receipt message names its seller as the receipt does, and without them names none (PAY-009)", () => {
+  const order = {
+    reference: "valo-synthetic-order",
+    title: "Synthetic premium template",
+    amountKobo: 250000,
+    recordedAt: new Date("2026-11-18T08:00:00Z"),
+    testMode: false,
+  };
+  // A message names its seller as the receipt does, but for the contact: it holds no address of any kind.
+  const seller = sellerLine(
+    {
+      name: "Synthetic Receipts Ltd",
+      registration: "RC 0000000 (synthetic)",
+      address: "1 Synthetic Way, Lagos (synthetic)",
+      contact: "receipts@valo.example.test",
+    },
+    false,
+  );
+  assert.equal(
+    seller,
+    "Sold by Synthetic Receipts Ltd, registered number RC 0000000 (synthetic), 1 Synthetic Way, Lagos (synthetic).",
+  );
+  const named = receiptMessage({ ...order, seller }, null).text.split("\n");
+  // The seller follows the order's own lines, and the receipt still says what it is not.
+  assert.equal(named[named.indexOf("Recorded: 18 Nov 2026, 09:00 (Lagos time)") + 1], seller);
+  assert.ok(
+    named.includes(
+      "This is Valo's receipt for your purchase. It is not a business invoice, a government receipt or an official tax invoice.",
+    ),
+  );
+  assert.ok(!receiptMessage({ ...order, seller: null }, null).text.includes("Sold by"));
+  // It holds no address of any kind, with its seller or without.
+  assert.ok(!named.join("\n").includes("@"));
 });
 
 test("a refund message says a processed refund is not yet the bank's credit, and an unconfirmed amount is not guessed (PAY-008)", () => {
@@ -293,6 +331,7 @@ test("the design note shows the owner each message's words as the code composes 
         amountKobo: 1500000,
         recordedAt: new Date("2026-11-18T08:00:00Z"),
         testMode: true,
+        seller: null,
       },
       origin,
     ),
