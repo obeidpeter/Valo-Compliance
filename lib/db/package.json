@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./pool-sizes": "./src/pool-sizes.ts",
     "./schema": "./src/schema/index.ts"
   },
   "scripts": {
