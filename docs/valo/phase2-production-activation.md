@@ -116,7 +116,8 @@ then refuse a configuration that names others (`PRODUCTION_SIGNIN_INSTANCE_MISMA
 `PRODUCTION_PAYMENT_MODE_MISMATCH`; docs/architecture/launch-profiles.md, slice 5). After a
 key is added or changed, record it on the same login with `production-bootstrap.mjs
 --record-rehearsal-keys` and `VALO_IDENTITY_KEYS_RECORD=approved-rehearsal-keys`, then remove
-that opt-in too.
+that opt-in too. Live payments, which open only in a launched production and only on the owner's
+approval of their own checklist, follow the [live payments runbook](live-payments-runbook.md).
 
 The launch is the owner's ([the launch change](../architecture/launch-change.md)): only a build
 that carries the owner's approval of the launch (`LAUNCH_APPROVAL`) serves customers, and only on

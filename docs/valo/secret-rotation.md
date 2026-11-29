@@ -146,9 +146,11 @@ no restart is needed.
 - **`CLERK_SECRET_KEY`** (the API): the identity provider's backend key. To rotate, make a new key in
   the provider's dashboard, store it, restart the API, then delete the old key there. In an emergency,
   delete the old key first; until the new one is stored, what needs the provider's backend fails.
-- **`PAYSTACK_SECRET_KEY`** (the API and the worker): the payment provider's test key; a live key is
-  refused. To rotate, roll it in the provider's dashboard, store the new one and restart. In the legacy
-  webhook mode it also checks the webhooks' signatures.
+- **`PAYSTACK_SECRET_KEY`** (the API and the worker): the payment provider's key: a test key (`sk_test_`) in
+  development and staging, and a live key (`sk_live_`) only in a launched production whose code holds the
+  owner's approval of live payments, with their switch on ([live payments runbook](live-payments-runbook.md));
+  a key of the other mode takes no payment. To rotate, roll it in the provider's dashboard, store the new one
+  and restart. In the legacy webhook mode it also checks the webhooks' signatures.
 - **A key of another instance or mode.** In staging and production the database records the sign-in
   instance the configuration signs in with (a test key's own, or for a live key the one of the site's own
   host) and the payment mode of `PAYSTACK_SECRET_KEY`, and the API and the worker refuse a configuration

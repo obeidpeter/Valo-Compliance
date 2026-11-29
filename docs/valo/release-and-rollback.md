@@ -141,6 +141,7 @@ migration is changed, never the register.
 | Migration fails before commit | Its transaction rolls back by itself; the migrations before it stay applied and recorded, and the command says which failed and how many the ledger holds. Keep writes drained, confirm the ledger holds exactly those, fix the cause, rehearse again and run the command again. The expand-only rule keeps the previous SHA working on the migrations already applied. |
 | Migration committed but wrong | Fix forward with writes paused. Never drop new objects or remove an immutability trigger as a rollback shortcut. |
 | Data damaged | Restore the pinned checkpoint into a new, isolated target, replay newer privacy controls (erasures) before any access, then switch. Never overwrite the live database. |
+| Back past the build that first held the approval of live payments | Its worker refuses the payment jobs' schedules (`WORKER_SCHEDULES_UNEXPECTED`). Switch live payments off, stop the worker and take the schedules off first, on the newer build, with `production-bootstrap --unschedule-live-payments` ([live payments runbook](live-payments-runbook.md)). Switching live payments off is usually enough, and needs no rollback. |
 
 During any rollback keep older backups, the restic password and the signing keys
 unchanged.
