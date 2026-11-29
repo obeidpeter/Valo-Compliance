@@ -8,6 +8,7 @@ import {
 } from "@workspace/db/pool-sizes";
 import { closeRenderer, renderDocument } from "../../lib/valo-render";
 import { chromiumLaunchPath, REPLIT_CHROMIUM } from "../../platform/chromium";
+import { codeOf } from "./error-code";
 
 /**
  * OPS-007's checks of a host (docs/architecture/host-compatibility.md), each answered with numbers,
@@ -22,13 +23,6 @@ export type CheckResult = {
 };
 type Environment = Record<string, string | undefined>;
 type Query = (sql: string) => Promise<{ rows: Record<string, unknown>[] }>;
-
-/** The code an error carries, or its kind: never its message, which may name a path or an address. */
-function codeOf(error: unknown) {
-  const code = (error as { code?: unknown } | null)?.code;
-  if (typeof code === "string" && /^[0-9A-Z_]{1,64}$/.test(code)) return code;
-  return error instanceof Error ? error.name : "UNKNOWN";
-}
 
 /** A page the renderer prints, with nothing of a customer's in it. */
 const PROBE_DOCUMENT = {
