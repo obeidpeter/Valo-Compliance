@@ -391,6 +391,11 @@ export const SETTINGS = {
     description:
       "`approved-empty-rehearsal`, or `approved-empty-staging`, for the one-time bootstrap of an empty rehearsal or staging database.",
   },
+  VALO_IDENTITY_KEYS_RECORD: {
+    group: "Production rehearsal",
+    description:
+      "`approved-rehearsal-keys`, or `approved-staging-keys`, to record on that database the sign-in instance and payment mode its configuration names, after a key is added or changed.",
+  },
 
   VALO_ISOLATED_RECOVERY: {
     group: "Recovery",

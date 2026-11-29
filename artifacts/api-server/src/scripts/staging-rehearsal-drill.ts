@@ -257,6 +257,59 @@ try {
   assert.notEqual(ownerOutcome, 0, "staging started on a login that owns the schema");
   assert.match(await readFile(join(directory, "index.log"), "utf8"), /STAGING_DATABASE_LOGIN_OWNS_SCHEMA/);
   report.owningLoginRefused = true;
+  report.phase = "identity-keys";
+  // The bootstrap recorded the sign-in instance staging was set up with, and no payment mode, as its
+  // configuration names no payment key (launch-profiles.md, slice 5).
+  assert.deepEqual(
+    (await database.query("SELECT signin_instance, payment_mode FROM valo_runtime_identity")).rows[0],
+    { signin_instance: "clerk.example.invalid", payment_mode: null },
+  );
+  // Pointed at another sign-in instance, staging does not start, and says why.
+  const elsewhere = await child("index", {
+    ...stage,
+    CLERK_PUBLISHABLE_KEY: "pk_test_" + Buffer.from("clerk.elsewhere.invalid$").toString("base64"),
+  });
+  const elsewhereOutcome = await within(exited(elsewhere), 30000);
+  if (elsewhereOutcome === "timed-out") {
+    elsewhere.kill("SIGKILL");
+    throw Object.assign(Error("OTHER_SIGNIN_INSTANCE_ACCEPTED"), { code: "OTHER_SIGNIN_INSTANCE_ACCEPTED" });
+  }
+  assert.notEqual(elsewhereOutcome, 0, "staging started on another sign-in instance");
+  assert.match(await readFile(join(directory, "index.log"), "utf8"), /STAGING_SIGNIN_INSTANCE_MISMATCH/);
+  report.otherSigninInstanceRefused = true;
+  // A payment key added later is refused until the operator's command records it, with staging's own
+  // approval word, on the migration's login; taken away again, it is recorded as none.
+  const record = (vars: NodeJS.ProcessEnv) =>
+    exec(
+      process.execPath,
+      [join(root, "artifacts/api-server/dist/production-bootstrap.mjs"), "--record-staging-keys"],
+      { ...options, env: { ...vars, VALO_MIGRATION_DATABASE_URL: env.DATABASE_URL } },
+    );
+  const paying = { ...stage, PAYSTACK_SECRET_KEY: "sk_test_synthetic-staging-drill" };
+  await assert.rejects(
+    verifyStagingDatabase((s) => database!.query(s), paying),
+    /STAGING_PAYMENT_MODE_MISMATCH/,
+  );
+  await assert.rejects(
+    record(paying),
+    refused("STAGING_KEYS_RECORD_FAILED: EXPLICIT_IDENTITY_KEYS_RECORD_REQUIRED"),
+  );
+  const approved = { VALO_IDENTITY_KEYS_RECORD: "approved-staging-keys" };
+  const recorded = JSON.parse((await record({ ...paying, ...approved })).stdout.trim().split("\n").at(-1)!);
+  assert.deepEqual(recorded, {
+    recorded: true,
+    environment: "staging",
+    before: { signinInstance: "clerk.example.invalid", paymentMode: null },
+    after: { signinInstance: "clerk.example.invalid", paymentMode: "test" },
+  });
+  await verifyStagingDatabase((s) => database!.query(s), paying);
+  await assert.rejects(
+    verifyStagingDatabase((s) => database!.query(s), stage),
+    /STAGING_PAYMENT_MODE_MISMATCH/,
+  );
+  await record({ ...stage, ...approved });
+  await verifyStagingDatabase((s) => database!.query(s), stage);
+  report.identityKeysRecorded = true;
   report.phase = "staging-runtime";
   api = await child("index", stage);
   worker = await child("export-worker", stage);

@@ -149,6 +149,14 @@ no restart is needed.
 - **`PAYSTACK_SECRET_KEY`** (the API and the worker): the payment provider's test key; a live key is
   refused. To rotate, roll it in the provider's dashboard, store the new one and restart. In the legacy
   webhook mode it also checks the webhooks' signatures.
+- **A key of another instance or mode.** In staging and production the database records the sign-in
+  instance the configuration signs in with (a test key's own, or for a live key the one of the site's own
+  host) and the payment mode of `PAYSTACK_SECRET_KEY`, and the API and the worker refuse a configuration
+  that names others (docs/architecture/launch-profiles.md, slice 5). A key rotated within the same instance
+  and mode needs nothing more. A key of another instance or mode, one added or taken away, or a site moved
+  to another host, is recorded before the restart, on the migration's login, with
+  `production-bootstrap --record-staging-keys` and `VALO_IDENTITY_KEYS_RECORD=approved-staging-keys`
+  (`--record-rehearsal-keys` and `approved-rehearsal-keys` for the rehearsal).
 - **`PAYSTACK_WEBHOOK_SECRET`** (the API): a comma-separated list of `whsec_` secrets, any of which a
   webhook may be signed with, so it rotates with an overlap. Add the new secret to the list, restart,
   move the provider to it, then remove the old one. In an emergency, remove the old one at once:

@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
+import { isPublishableKey, parsePublishableKey, publishableKeyFromHost } from "@clerk/shared/keys";
 import { assertDevelopmentRuntime, runtimeProfile, type RuntimeProfile } from "./valo-development-runtime";
 import { externalMonitorConfiguration } from "./valo-external-monitor";
 import { deployedPreflight, productionPreflight } from "./valo-production-readiness";
 import { privateStorageScope, privateObjectName } from "./valo-storage-scope";
+import { parseSiteOrigin } from "./site-origin";
 import { environment, setting } from "./settings";
 
 type Environment = Record<string, string | undefined>;
@@ -138,12 +140,54 @@ async function verifyExportQueues(query: Query, prefix: "PRODUCTION" | "STAGING"
   )
     fail(`${prefix}_QUEUE_PREFLIGHT_FAILED`);
 }
+/**
+ * The sign-in provider's instance a configuration signs in with, or null without a key: the host its
+ * publishable key encodes, for a test key; for a live key, the one the provider derives from the site's
+ * own host, as the API's identity middleware and the web app do. The empty-database bootstrap records it
+ * on the identity row (launch profiles, slice 5).
+ */
+export function signinInstance(env: Environment): string | null {
+  const configured = env.CLERK_PUBLISHABLE_KEY;
+  if (!configured) return null;
+  if (!isPublishableKey(configured)) return fail("SIGNIN_KEY_INVALID");
+  let key = configured;
+  if (configured.startsWith("pk_live_")) {
+    // Outside development the site's origin is VALO_TRUSTED_ORIGIN, over https (lib/valo-site-origin).
+    const origin = parseSiteOrigin(env.VALO_TRUSTED_ORIGIN, false);
+    if (!origin) return fail("SIGNIN_SITE_ORIGIN_REQUIRED");
+    key = publishableKeyFromHost(new URL(origin).host, configured);
+  }
+  const host = parsePublishableKey(key)?.frontendApi.toLowerCase();
+  if (host && /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(host)) return host;
+  return fail("SIGNIN_KEY_INVALID");
+}
+/** Whether a configuration takes payments in Paystack's test or live mode, or null without a key. */
+export function paymentMode(env: Environment): "test" | "live" | null {
+  const key = env.PAYSTACK_SECRET_KEY;
+  if (!key) return null;
+  if (key.startsWith("sk_test_")) return "test";
+  if (key.startsWith("sk_live_")) return "live";
+  return fail("PAYMENT_KEY_INVALID");
+}
+/**
+ * The sign-in instance and payment mode the database recorded when it was set up must be this
+ * configuration's, so that a process pointed at another environment's sign-in provider, or at another
+ * payment mode, does not start. A key added or changed later needs its record changed with it.
+ */
+function verifyRecordedKeys(
+  row: Record<string, unknown>,
+  env: Environment,
+  prefix: "STAGING" | "PRODUCTION",
+) {
+  if (row.signin_instance !== signinInstance(env)) fail(`${prefix}_SIGNIN_INSTANCE_MISMATCH`);
+  if (row.payment_mode !== paymentMode(env)) fail(`${prefix}_PAYMENT_MODE_MISMATCH`);
+}
 /** Read-only. Staging's marker is assigned once, to an empty database, by the bootstrap; a copy of another
  * environment's database keeps that one's marker and is refused. */
 export async function verifyStagingDatabase(query: Query, env: Environment) {
   const config = stagingConfiguration(env);
   const marker = await query(
-    "SELECT instance_id,environment,storage_fingerprint FROM valo_runtime_identity WHERE singleton=true",
+    "SELECT instance_id,environment,storage_fingerprint,signin_instance,payment_mode FROM valo_runtime_identity WHERE singleton=true",
   );
   if (
     marker.rows.length !== 1 ||
@@ -152,6 +196,7 @@ export async function verifyStagingDatabase(query: Query, env: Environment) {
     marker.rows[0]?.storage_fingerprint !== config.storageFingerprint
   )
     fail("STAGING_DATABASE_IDENTITY_MISMATCH");
+  verifyRecordedKeys(marker.rows[0]!, env, "STAGING");
   await verifyExportQueues(query, "STAGING");
   return { databaseBound: true, queuesVerified: true, launchReady: false, customerTrafficEnabled: false };
 }
@@ -197,7 +242,7 @@ export async function verifyRuntimeDatabase(query: Query, env: Environment = env
 export async function verifyRehearsalDatabase(query: Query, env: Environment) {
   const config = rehearsalConfiguration(env);
   const marker = await query(
-    "SELECT instance_id,environment,storage_fingerprint FROM valo_runtime_identity WHERE singleton=true",
+    "SELECT instance_id,environment,storage_fingerprint,signin_instance,payment_mode FROM valo_runtime_identity WHERE singleton=true",
   );
   if (
     marker.rows.length !== 1 ||
@@ -206,6 +251,7 @@ export async function verifyRehearsalDatabase(query: Query, env: Environment) {
     marker.rows[0]?.storage_fingerprint !== config.storageFingerprint
   )
     fail("PRODUCTION_DATABASE_IDENTITY_MISMATCH");
+  verifyRecordedKeys(marker.rows[0]!, env, "PRODUCTION");
   const unsafe =
     await query(`SELECT EXISTS(SELECT 1 FROM valo_workspaces WHERE owner_identity_id NOT LIKE 'synthetic-production-%')
     OR EXISTS(SELECT 1 FROM valo_orders) OR EXISTS(SELECT 1 FROM valo_privacy_tombstones)

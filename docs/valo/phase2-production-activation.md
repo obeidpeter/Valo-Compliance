@@ -110,7 +110,13 @@ only when absent, creates the two reviewed queues, verifies their configuration
 and assigns the production storage binding **in one transaction**. Existing queue
 schemas are checked, never silently repaired. Remove the bootstrap opt-in afterward.
 It runs, as the release's migration command does, on `VALO_MIGRATION_DATABASE_URL`, the
-login that owns the schema, and refuses without it.
+login that owns the schema, and refuses without it. It also records the sign-in instance and
+the payment mode the configuration names, none without their keys, and the API and the worker
+then refuse a configuration that names others (`PRODUCTION_SIGNIN_INSTANCE_MISMATCH`,
+`PRODUCTION_PAYMENT_MODE_MISMATCH`; docs/architecture/launch-profiles.md, slice 5). After a
+key is added or changed, record it on the same login with `production-bootstrap.mjs
+--record-rehearsal-keys` and `VALO_IDENTITY_KEYS_RECORD=approved-rehearsal-keys`, then remove
+that opt-in too.
 
 Then give the API's and the worker's own login a password: store at least 24 printable
 ASCII characters as `VALO_SERVICE_LOGIN_PASSWORD`, run

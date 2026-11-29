@@ -39,7 +39,11 @@ login, `VALO_MIGRATION_DATABASE_URL`) installs the same queue with a schedule fo
 tasks staging runs, the ones that are not content tools (docs/architecture/launch-profiles.md,
 slice 3), and gives the service login, staging's `DATABASE_URL`, the queue's rows (slice 4). A staging worker that finds a schedule for one of
 the other three refuses to dispatch (`WORKER_SCHEDULES_UNEXPECTED`) until that schedule is
-removed; staging is not given the content tools to run it.
+removed; staging is not given the content tools to run it. The same bootstrap records the sign-in
+instance and payment mode staging is set up with, and staging then refuses to start with another
+(`STAGING_SIGNIN_INSTANCE_MISMATCH`, `STAGING_PAYMENT_MODE_MISMATCH`) until
+`production-bootstrap --record-staging-keys`, with `VALO_IDENTITY_KEYS_RECORD=approved-staging-keys`
+on the same login, records the new one (slice 5).
 Never run it against production. Normal workers cannot migrate at startup.
 The retained SQL order and current functions/permissions need a separate approved
 production path; changing publish/start commands to run DDL is prohibited.

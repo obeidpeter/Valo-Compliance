@@ -151,7 +151,7 @@ a staging process pointed at production's sign-in instance, or the reverse, does
 | 2c | The API image carries the repository files its readers check against (the publication policies), and staging is given the customer features | Built (below) |
 | 3 | The scheduled jobs in staging (the operational jobs' capability), each run once in a test of the staging profile | Built (below) |
 | 4 | One migration owner: the service login's migration, start-up's refusal of an owning login, the migration command's check, and the production rehearsal and a staging check run on the service login | Built (below) |
-| 5 | Each environment's own identity keys: the record and start-up's refusal | Next |
+| 5 | Each environment's own identity keys: the record and start-up's refusal | Built (below) |
 
 Content in staging and production waits for the owner's decision above.
 
@@ -369,6 +369,47 @@ eighteen differences, and the row-security check against a dropped, a narrowed a
 policy; start-up's refusal, and the plan's, as unit tests; the migration command's refusal of a login that
 does not own the tables, against PostgreSQL; the login's rotation, revocation and restoring; the host
 supervisor's; the postgres job's check of its own database; and the two drills.
+
+## Slice 5, as built
+
+- **The record** (migration `20261129011235_runtime_identity_keys`). The identity row has two more
+  columns: `signin_instance`, the sign-in provider's instance the configuration signs in with
+  (`signinInstance`, `platform/valo-runtime-activation.ts`), and `payment_mode`, `test` or `live` from
+  Paystack's secret key (`paymentMode`, which refuses any other key, `PAYMENT_KEY_INVALID`); each is empty
+  without its key. A test key's instance is the host it names, read with the provider's own parser; a live
+  key's is the one the provider derives from the site's own host, `clerk.` and the host of
+  `VALO_TRUSTED_ORIGIN`, as the API's identity middleware and the web app do, whatever host the configured
+  key names. A key that is not a publishable key or names no host is refused (`SIGNIN_KEY_INVALID`), and so
+  is a live key without the site's https origin (`SIGNIN_SITE_ORIGIN_REQUIRED`).
+  The row's new check takes only a lower-case host name and those two modes, keeps both empty on a
+  development row and refuses `live` on a staging row. The empty-database bootstrap fills both when it
+  marks a database as staging's or the rehearsal's.
+- **Start-up refuses another instance or mode.** `verifyStagingDatabase` and `verifyRehearsalDatabase`
+  compare the row's two keys with the configuration's, after its identity, with
+  `STAGING_SIGNIN_INSTANCE_MISMATCH` and `STAGING_PAYMENT_MODE_MISMATCH` (`PRODUCTION_…` for the
+  rehearsal). The API checks them at start and the worker on each round, as it checks the rest of the
+  row, so a staging process given production's sign-in key, or the reverse, does not start, and neither
+  does one whose payment key was added, taken away or moved to the other mode, nor production once its
+  site has moved to another host, until the new instance is recorded.
+- **The operator records a key added or changed later**, with the bootstrap command on the migration's
+  login: `--record-staging-keys` with `VALO_IDENTITY_KEYS_RECORD=approved-staging-keys`, or
+  `--record-rehearsal-keys` with `approved-rehearsal-keys`. It checks the configuration as start-up does,
+  so a live key never reaches staging's record, records its two keys only on a database already marked as
+  that environment's own, with its files, and verifies the database as start-up will, in one transaction;
+  it prints the keys it replaced and the ones it recorded. A failure prints the command's own reason after
+  its code, for the bootstrap's options too, and never a driver's message.
+- **Not done here:** refusing a test key in production once launched belongs to the reviewed launch
+  change; until then production serves only the health check, and the rehearsal records the mode it is
+  given. A key rotated within the same instance and mode needs nothing recorded.
+
+Tests: the keys' parsing and start-up's refusals, each on its own, for staging and the rehearsal; the
+bootstrap's record and the operator's command, refused without its approval word or with the other
+environment's, with a live key, with a key that names no instance and on a database that is not the
+environment's own; the migration's upgrade check, tracked and unjournalled, which finds every row kept,
+each malformed or forbidden pair refused and the service login reading the keys and changing neither; and
+the staging drill, which finds the bootstrap's record, staging refused at start on another sign-in
+instance, and a payment key added later refused until the command records it, and recorded as none once
+taken away.
 
 ## The owner's points
 

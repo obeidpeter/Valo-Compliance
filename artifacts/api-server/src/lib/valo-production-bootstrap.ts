@@ -1,4 +1,9 @@
-import { rehearsalConfiguration, stagingConfiguration } from "../platform/valo-runtime-activation";
+import {
+  paymentMode,
+  rehearsalConfiguration,
+  signinInstance,
+  stagingConfiguration,
+} from "../platform/valo-runtime-activation";
 import { createHash } from "node:crypto";
 type Query = (sql: string, values?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>;
 /** Writes the operational jobs' queue and its schedules in the bootstrap's transaction. The bootstrap command
@@ -112,9 +117,49 @@ export async function assignEmptyDatabase(
     OR EXISTS(SELECT 1 FROM valo_orders) OR EXISTS(SELECT 1 FROM valo_jobs.job) AS populated`);
   if (contents.rows.length !== 1 || contents.rows[0]?.populated !== false)
     throw Error("EMPTY_DATABASE_REQUIRED");
-  await query("UPDATE valo_runtime_identity SET environment=$2,storage_fingerprint=$1 WHERE singleton=true", [
-    config.storageFingerprint,
-    MARKER[profile],
-  ]);
+  // The sign-in instance and payment mode this environment is set up with, which start-up then requires
+  // (launch profiles, slice 5).
+  await query(
+    "UPDATE valo_runtime_identity SET environment=$2,storage_fingerprint=$1,signin_instance=$3,payment_mode=$4 WHERE singleton=true",
+    [config.storageFingerprint, MARKER[profile], signinInstance(env), paymentMode(env)],
+  );
   return { assigned: true, environment: MARKER[profile], customerTrafficEnabled: false };
+}
+const KEYS_APPROVAL = { production: "approved-rehearsal-keys", staging: "approved-staging-keys" } as const;
+/**
+ * Records, on a database already marked as the profile's own, the sign-in instance and payment mode its
+ * configuration now names: after a key is added or changed, start-up refuses the configuration until this
+ * is run (launch profiles, slice 5). Caller owns a transaction. Never run automatically at process startup.
+ */
+export async function recordIdentityKeys(
+  profile: BootstrapProfile,
+  query: Query,
+  env: Record<string, string | undefined>,
+) {
+  const config = configuration(profile, env);
+  if (env.VALO_IDENTITY_KEYS_RECORD !== KEYS_APPROVAL[profile])
+    throw Error("EXPLICIT_IDENTITY_KEYS_RECORD_REQUIRED");
+  const recorded = { signinInstance: signinInstance(env), paymentMode: paymentMode(env) };
+  const marker = await query(
+    "SELECT instance_id,environment,storage_fingerprint,signin_instance,payment_mode FROM valo_runtime_identity WHERE singleton=true FOR UPDATE",
+  );
+  const row = marker.rows[0];
+  if (
+    !row ||
+    marker.rows.length !== 1 ||
+    row.instance_id !== config.databaseId ||
+    row.environment !== MARKER[profile] ||
+    row.storage_fingerprint !== config.storageFingerprint
+  )
+    throw Error("ENVIRONMENT_DATABASE_REQUIRED");
+  await query("UPDATE valo_runtime_identity SET signin_instance=$1,payment_mode=$2 WHERE singleton=true", [
+    recorded.signinInstance,
+    recorded.paymentMode,
+  ]);
+  return {
+    recorded: true,
+    environment: MARKER[profile],
+    before: { signinInstance: row.signin_instance ?? null, paymentMode: row.payment_mode ?? null },
+    after: recorded,
+  };
 }
