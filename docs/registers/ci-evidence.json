@@ -6558,7 +6558,7 @@
       "job": "postgres",
       "file": "artifacts/api-server/src/modules/messages/valo-messages.integration.test.ts",
       "test": "messages wait in the outbox and are offered to the sender once, after every check is made again (WRK-003, WRK-004, PAY-008, PAY-009)",
-      "proves": "Against PostgreSQL, a settled order owes one receipt message to whoever placed it however often its settlement is replayed, an order only created owes none, and the message handed to the stand-in sender names the order's reference, what was bought and the amount. The stand-in sends nothing, so no receipt reaches a customer by email yet."
+      "proves": "Against PostgreSQL, a settled order owes one receipt message to whoever placed it however often its settlement is replayed, an order only created owes none, and the message handed to the stand-in sender names the order's reference, what was bought and the amount. The stand-in sends nothing, so no receipt reaches a customer by email yet. With Valo's four business settings set, the message names its seller as the receipt does, and holds no address."
     },
     {
       "requirement": "PAY-009",
@@ -7658,6 +7658,48 @@
       "file": "artifacts/api-server/src/modules/commerce/valo-paystack-http.integration.test.ts",
       "test": "isolated real HTTP signature/durability controls — synthetic signing key, NOT Paystack delivery",
       "proves": "Over real HTTP, with payments switched off the webhook refuses an event before reading it and stores nothing, and in the legacy signature mode test mode refuses a signature made with a live key and takes one made with its own test key."
+    },
+    {
+      "requirement": "PAY-009",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/business-details.test.ts",
+      "test": "Valo's business details are read from their four settings together, each one line, or not at all",
+      "proves": "Valo's business details are read from their four settings only all together, each one line of 2 to 200 printable characters, trimmed; any one missing, blank, too short or too long, or holding a control character, a format character or a line break, leaves none."
+    },
+    {
+      "requirement": "PAY-009",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/business-details.test.ts",
+      "test": "a receipt names its seller in one sentence of the four details, and a message the same without the contact",
+      "proves": "A receipt's seller line gives the business's name, registered number, address and contact in one sentence, and a message's line the same without the contact."
+    },
+    {
+      "requirement": "PAY-009",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/commerce/purchase-receipt-document.test.ts",
+      "test": "with Valo's business details a receipt names them as its seller and issuer, and without them Valo issues it and names no seller",
+      "proves": "With Valo's business details a receipt's issuer is the business and its first line names the seller, before the order's own lines; without them Valo is the issuer and no seller is named; a test order's receipt says it is one either way."
+    },
+    {
+      "requirement": "PAY-009",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/messages/messages.test.ts",
+      "test": "with Valo's business details, a receipt message names its seller as the receipt does, and without them names none (PAY-009)",
+      "proves": "A receipt message names its seller after the order's own lines, still says what the receipt is not, holds no address of any kind, and names no seller without the details."
+    },
+    {
+      "requirement": "PAY-009",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/valo-runtime-activation.test.ts",
+      "test": "start-up refuses live payments without all four of the business details a live receipt names its seller with",
+      "proves": "Start-up takes the live payments switch with all four business details and refuses it with none of them, any one missing or blank, or one that is two lines or over 200 characters; without the switch none is needed."
+    },
+    {
+      "requirement": "PAY-009",
+      "job": "postgres",
+      "file": "artifacts/api-server/src/modules/commerce/valo-dispute-actions.integration.test.ts",
+      "test": "durable dispute intents: development PostgreSQL, controlled PSP and actual receipt PDF",
+      "proves": "Against PostgreSQL, a generated receipt PDF read back by an independent reader names the order and its amount, and with Valo's four business settings set it names the business, its registered number, address and contact as its seller, and none without them."
     }
   ]
 }
