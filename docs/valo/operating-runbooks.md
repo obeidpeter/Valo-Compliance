@@ -191,6 +191,21 @@ with the release's records, outside customer logs. A failed check is not cleared
 configuration until it passes: record the output and write the change it needs as a decision for the
 owner's approval, as OPS-007 asks, before the environment scales.
 
+## The monthly availability report (NFR-001)
+
+On the first working day of each month, make the previous month's report from the synthetic checks'
+lines, the incident log and the announced maintenance windows, as
+[availability](availability.md) describes:
+
+```sh
+pnpm --filter @workspace/api-server exec tsx src/scripts/availability-report.ts --month <YYYY-MM> \
+  --checks <check lines> --incidents <incident log> --maintenance <windows>
+```
+
+It reads only the files it is given and changes nothing. Keep the report with the incident log in the
+owner's private operations store, not in this repository. The definition it counts by is still a
+proposal for the owner's approval, and no checker runs against production until a reviewed launch.
+
 ## Recovery/launch/handover
 
 Use development checkpoints or the supported production recovery pane, never

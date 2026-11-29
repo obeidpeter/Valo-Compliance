@@ -6,8 +6,9 @@ denominator and planned-maintenance treatment".
 
 **Status.** Everything below is a proposal: the owner approves or changes it before launch.
 Nothing measures production availability yet. Until a reviewed launch, production answers only
-`/api/healthz`, and no external checker runs. The calculation and the check runner exist and are
-tested (`artifacts/api-server/src/lib/valo-availability.ts` and its tests).
+`/api/healthz`, and no external checker runs. The calculation, the check runner and the monthly
+report exist and are tested (`artifacts/api-server/src/lib/valo-availability.ts`,
+`valo-availability-report.ts` and their tests).
 
 ## Core journeys
 
@@ -59,6 +60,27 @@ VALO_SYNTHETIC_CHECK_URL=https://<deployed origin> pnpm --filter @workspace/api-
 This prints one JSON line per journey and sends no account, cookie or customer data. An external
 scheduler runs it every minute and keeps the lines. `monthlyAvailability` then computes the month's
 figures from those lines, the incident log and the announced maintenance windows.
+
+## The monthly report
+
+On the first working day of each month, the operator makes the previous month's report from the
+check lines, the incident log and the announced maintenance windows, and keeps it with the incident
+log:
+
+```sh
+pnpm --filter @workspace/api-server exec tsx src/scripts/availability-report.ts --month 2026-12 \
+  --checks <check lines> [--checks <more check lines>] --incidents <incident log> --maintenance <windows>
+```
+
+Every input is required, so that no figure is made without the log or the windows: an empty log or
+window list is the file `[]`. The incident log is a JSON list whose entries the report reads only
+for their id, group, start and end; the windows are a JSON list of start, end and the time customers
+were told. The report refuses a month that has not ended. It prints, as JSON, how many check lines it
+read and how many in the month failed, how many incidents of each group and maintenance windows touch
+the month, and each group's figures from the calculation: the counted minutes, the down minutes, the
+planned maintenance and the unmeasured minutes, the availability and, for the core journeys, whether
+it meets 99.5%. A line, an entry or a window it cannot read is refused by where it is, its file's name
+and line or its entry's number, never by what it says, because the log can describe customers.
 
 ## Decisions the owner needs to make
 
