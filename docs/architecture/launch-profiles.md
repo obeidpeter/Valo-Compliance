@@ -150,8 +150,8 @@ a staging process pointed at production's sign-in instance, or the reverse, does
 | 2b | Staging given payments in test mode, messages to the stand-in and the request counts, and the guards that still read `NODE_ENV` given their capabilities; privacy waits for the owner | Built (below) |
 | 2c | The API image carries the repository files its readers check against (the publication policies), and staging is given the customer features | Built (below) |
 | 3 | The scheduled jobs in staging (the operational jobs' capability), each run once in a test of the staging profile | Built (below) |
-| 4 | One migration owner: the service login's migration, start-up's refusal of an owning login, the migration command's check, and the production rehearsal and a staging check run on the service login | Next |
-| 5 | Each environment's own identity keys: the record and start-up's refusal | |
+| 4 | One migration owner: the service login's migration, start-up's refusal of an owning login, the migration command's check, and the production rehearsal and a staging check run on the service login | Built (below) |
+| 5 | Each environment's own identity keys: the record and start-up's refusal | Next |
 
 Content in staging and production waits for the owner's decision above.
 
@@ -319,6 +319,56 @@ Tests: the table's (staging has the operational jobs too); which tasks each prof
 task needs both capabilities; the worker's check of the schedules and its refusal of a job it does not
 schedule; the bootstrap's queue and schedules against those the reviewed setup writes, in the database;
 and the staging drill.
+
+## Slice 4, as built
+
+- **The service login** (migrations `20261128233056_service_login` and `20261128233320_service_rows`).
+  `valo_service` holds what the API and the worker use and owns nothing: reading and writing the rows of
+  every table in `public`, except the inference ledger's two tables and the database's identity row, which
+  it only reads, since the ledger is written through its functions, which run as their owner, and the row
+  only by the bootstrap; the sequences; calling every function, as the owner can; and, by default
+  privileges, the same on what later migrations create. `valo_service_login` is a member of it and of
+  nothing else, uses its privileges without switching roles, and cannot log in until an environment gives
+  it a password with `lib/db/scripts/service-login.mjs`; with `--check` that script changes nothing and
+  lists every way the login could administer the database, own or change the schema, or miss what the API
+  and the worker use. The migration stops if either role exists already: roles belong to the whole
+  cluster, and one environment's service login must not be another's. Row security lets the role reach
+  every row through a policy of its own beside each
+  workspace policy, `serviceRowPolicy` in the schema, rather than by bypassing row security, which not
+  every provider lets a role do. The scoped role of customer requests is no member of it, and the
+  row-security check now refuses a table with row security that lacks that policy, and any policy other
+  than the workspace one and the service role's own.
+- **Start-up refuses an owning login** in staging and production (`verifyRuntimeLogin`,
+  `platform/valo-runtime-activation.ts`): one that administers the database or bypasses row security,
+  can create schemas or objects in `public`, or is a member of the owner of `public` or of any table, with
+  `STAGING_DATABASE_LOGIN_OWNS_SCHEMA` or `PRODUCTION_DATABASE_LOGIN_OWNS_SCHEMA`. The API checks it before
+  the database's identity row, and the worker each round. Development keeps its owning login.
+- **The migration command refuses a login that does not own every table there is**
+  (`MIGRATION_LOGIN_NOT_OWNER`), before it reads the ledger, so the API's own login never migrates; on an
+  empty database its login becomes the owner. The design above named the `public` schema; every table is
+  the closer test, since PostgreSQL 15 and later give `public` to the database's owner, whoever owns the
+  tables.
+- **The bootstrap runs on the migration's login** (`VALO_MIGRATION_DATABASE_URL`, refused while unset)
+  and, in the transaction that installs the queue's schema, gives the service role the rows, sequences and
+  functions of `valo_jobs`, and the same on the tables later made there by that login.
+- **The drills run on it.** The production rehearsal and the staging drill enable the login with its
+  script and start the built API and worker on its connection string; each first starts the API on the
+  owning login and finds it refused with its profile's code. The staging worker runs its eight jobs on it,
+  and goes out of service once the login is let create databases, until that right is taken away.
+- **Its password reaches no serving process.** The host supervisor keeps `VALO_SERVICE_LOGIN_PASSWORD`,
+  and the workspace login's password, which it did not before, from the API, the worker and the web app,
+  as it does the other logins' passwords.
+- **Not changed:** development and its login, the other logins, and the Replit development database,
+  which takes the two migrations by hand ([their note](../valo/migration-service-login.md)).
+
+Tests: the two migrations' upgrade checks, tracked and unjournalled, which find the service login reading
+every row the owner reads, writing a workspace's rows, reading the ledger and the identity row and
+writing neither, and unable to create a table or a schema, switch a trigger or row security off, drop a
+policy, skip the triggers in replica mode or become another role; the service login's check against
+eighteen differences, and the row-security check against a dropped, a narrowed and a widened service
+policy; start-up's refusal, and the plan's, as unit tests; the migration command's refusal of a login that
+does not own the tables, against PostgreSQL; the login's rotation, revocation and restoring; the host
+supervisor's; the postgres job's check of its own database; and the two drills.
 
 ## The owner's points
 

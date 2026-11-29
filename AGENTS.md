@@ -116,6 +116,13 @@ Rules that apply now:
   that returns only that total, like `valo_customer_ai_reservations`. The shared
   inference ledger is written only through its functions
   (`valo_inference_budget_commit` and the others in decision 0008).
+- Outside development the API and the worker connect as `valo_service_login`, their `DATABASE_URL`
+  there, which may use `valo_service`'s privileges and owns nothing (docs/architecture/launch-profiles.md,
+  slice 4): start-up refuses a login that owns or can change the schema, and the migration command a
+  login that does not own every table, so only the migration's own login (`VALO_MIGRATION_DATABASE_URL`)
+  changes the schema. Never give either role another privilege or membership, or ownership of anything,
+  outside a reviewed migration; `lib/db/scripts/service-login.mjs --check` and the migration tests fail
+  on any difference. Development keeps its owning login.
 - A content version is released only on the publisher's own connection (`publisherDb`,
   `VALO_PUBLISHER_DATABASE_URL`): the database publishes a version only in a session that logged
   in as `valo_publisher_login`, which may become the publisher role and nothing else. Only
@@ -314,7 +321,11 @@ workflow run for the exact commit before reporting CI status.
   migration tests fail on any difference.
 - A table that holds workspace rows needs `workspaceRowPolicy` (or a policy
   through its parent row) in the schema, created in the same migration. The
-  migration tests fail on any `workspace_id` table without it.
+  migration tests fail on any `workspace_id` table without it. Every table with row
+  security also needs `serviceRowPolicy` beside it, or the API and the worker find none of
+  its rows outside development; the migration tests fail on any table without it. A new
+  table the service role may only read revokes its writes in the migration that creates it,
+  and is added to `SERVICE_READ_ONLY_TABLES` (`lib/db/scripts/service-login.mjs`).
 - The scoped role holds only the privileges in `WORKSPACE_SCOPE_PRIVILEGES`
   (`lib/db/scripts/workspace-row-security.mjs`), and new tables give it nothing.
   When customer requests start using a table, command or column, grant exactly

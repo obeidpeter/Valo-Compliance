@@ -4996,8 +4996,8 @@
       "requirement": "OPS-003",
       "job": "foundation",
       "file": "artifacts/api-server/src/platform/database-migrations.integration.test.ts",
-      "test": "the release's migration command applies only what a database lacks, and refuses an untracked, changed, newer or busy database without changing it",
-      "proves": "On databases of a PostgreSQL cluster the test starts empty, the function the migration command runs applies to a database an earlier release migrated only what it lacks, and refuses, applying nothing, a ledger holding a migration the release lacks or a changed one, a journal out of time order and a second migration while another holds the lock; and the command itself refuses a database with tables beside no ledger or an empty one without creating one."
+      "test": "the release's migration command applies only what a database lacks, and refuses an untracked, changed, newer or busy database, or a login that does not own its tables, without changing it",
+      "proves": "On databases of a PostgreSQL cluster the test starts empty, the function the migration command runs applies to a database an earlier release migrated only what it lacks, and refuses, applying nothing, a ledger holding a migration the release lacks or a changed one, a journal out of time order, a second migration while another holds the lock and a login that does not own the tables, which the command refuses too; and the command itself refuses a database with tables beside no ledger or an empty one without creating one."
     },
     {
       "requirement": "OPS-003",

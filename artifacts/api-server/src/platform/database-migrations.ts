@@ -12,7 +12,9 @@ import pg from "pg";
  * to commit on its own. Before anything is applied it checks that the journal's migrations are in time
  * order, so that none is skipped for being older than the last one applied; that each migration the
  * database recorded is the release's own and unchanged; that a database with tables but no ledger, as the
- * Replit development database is, is never migrated from the start; and that no other migration runs.
+ * Replit development database is, is never migrated from the start; that its login owns the tables there
+ * are, so that the API's own login, which owns nothing outside development, never migrates, and the schema
+ * keeps one owner (docs/architecture/launch-profiles.md, slice 4); and that no other migration runs.
  */
 export type ShippedMigration = { tag: string; when: number; hash: string };
 export type AppliedMigration = { hash: string; created_at: string | number | null };
@@ -21,7 +23,8 @@ export type MigrationRefusal =
   | "UNTRACKED_DATABASE_REFUSED"
   | "UNKNOWN_MIGRATION_APPLIED"
   | "APPLIED_MIGRATION_CHANGED"
-  | "MIGRATION_ALREADY_RUNNING";
+  | "MIGRATION_ALREADY_RUNNING"
+  | "MIGRATION_LOGIN_NOT_OWNER";
 export type MigrationPlan =
   { ok: true; applied: number; pending: string[] } | { ok: false; refusal: MigrationRefusal; at?: string };
 export type MigrationOutcome = MigrationPlan & { shipped: number; migrated: string[] };
@@ -88,10 +91,13 @@ export function planMigrations(
   shipped: readonly ShippedMigration[],
   ledger: readonly AppliedMigration[] | null,
   tables: number,
+  foreignTables = 0,
 ): MigrationPlan {
   for (let i = 1; i < shipped.length; i++)
     if (!(shipped[i]!.when > shipped[i - 1]!.when))
       return { ok: false, refusal: "MIGRATION_ORDER_INVALID", at: shipped[i]!.tag };
+  // Tables this login does not own, itself or through a role it uses, are another owner's schema.
+  if (foreignTables > 0) return { ok: false, refusal: "MIGRATION_LOGIN_NOT_OWNER" };
   // An empty ledger is what a first migration that failed leaves; tables beside it are not the release's.
   if (ledger === null || ledger.length === 0)
     return tables > 0
@@ -108,6 +114,19 @@ export function planMigrations(
 }
 
 async function inspect(client: pg.Client) {
+  const [counted] = (
+    await client.query<{ tables: number; foreign: number }>(
+      `select count(*)::int as tables,
+          count(*) filter (where not pg_has_role(current_user, t.tableowner, 'USAGE'))::int as foreign
+        from pg_catalog.pg_tables t
+        where t.schemaname not in ('pg_catalog', 'information_schema', 'drizzle')`,
+    )
+  ).rows;
+  const tables = counted?.tables ?? 0,
+    foreign = counted?.foreign ?? 0;
+  // A login that does not own every table is refused (planMigrations) before it reads the ledger, which
+  // such a login, as the API's own is outside development, may not read.
+  if (foreign > 0) return { ledger: null, tables, foreign };
   const [present] = (
     await client.query<{ present: boolean }>(
       "select to_regclass('drizzle.__drizzle_migrations') is not null as present",
@@ -120,13 +139,7 @@ async function inspect(client: pg.Client) {
         )
       ).rows
     : null;
-  const [counted] = (
-    await client.query<{ tables: number }>(
-      `select count(*)::int as tables from pg_catalog.pg_tables
-        where schemaname not in ('pg_catalog', 'information_schema', 'drizzle')`,
-    )
-  ).rows;
-  return { ledger, tables: counted?.tables ?? 0 };
+  return { ledger, tables, foreign };
 }
 
 /** Applies the release's pending migrations to the database at `url`, each in a transaction of its own,
@@ -160,7 +173,7 @@ export async function runMigrations({
     ).rows;
     if (!lock?.locked) return { ok: false, refusal: "MIGRATION_ALREADY_RUNNING", shipped, migrated: [] };
     const before = await inspect(client);
-    const plan = planMigrations(migrations, before.ledger, before.tables);
+    const plan = planMigrations(migrations, before.ledger, before.tables, before.foreign);
     if (!plan.ok || check || plan.pending.length === 0) return { ...plan, shipped, migrated: [] };
     let ledger = before.ledger !== null;
     for (const migration of migrations.slice(plan.applied)) {
@@ -186,7 +199,7 @@ export async function runMigrations({
       }
     }
     const after = await inspect(client);
-    const confirmed = planMigrations(migrations, after.ledger, after.tables);
+    const confirmed = planMigrations(migrations, after.ledger, after.tables, after.foreign);
     if (!confirmed.ok || confirmed.pending.length > 0) throw new Error("MIGRATION_NOT_CONFIRMED");
     return { ...confirmed, shipped, migrated: plan.pending };
   } finally {

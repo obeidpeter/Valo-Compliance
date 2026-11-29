@@ -10,7 +10,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import { workspaceRowPolicy } from "./valo-workspace-scope";
+import { workspaceRowPolicy, serviceRowPolicy } from "./valo-workspace-scope";
 import { valoWorkspaces } from "./valo-workspaces";
 
 /**
@@ -54,5 +54,6 @@ export const valoEditionNotices = pgTable(
     ),
     check("valo_edition_notice_carries", sql`${t.carries} IS NULL OR (${t.kind} = 'replaced' AND ${t.held})`),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );

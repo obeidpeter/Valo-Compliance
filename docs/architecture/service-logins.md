@@ -118,7 +118,10 @@ permission; automation cannot grant roles, change policy or suppress its own aud
 - The publisher's login, its checks and who holds it.
 - Staff actions, people's reviews among them, stay on the API under staff roles.
 - The application's login still owns the tables, so it can still switch a guard off. A login of its own
-  for migrations waits for Phase 8 ([audit trail](audit-trail.md)).
+  for migrations waits for Phase 8 ([audit trail](audit-trail.md)). Since launch profiles' slice 4
+  ([launch profiles](launch-profiles.md)) this holds in development only: in staging and production the
+  API and the worker log in as `valo_service_login`, which owns nothing, and only the migration's login
+  owns the schema.
 - No AI model is called, and nothing is published.
 
 ## Slices

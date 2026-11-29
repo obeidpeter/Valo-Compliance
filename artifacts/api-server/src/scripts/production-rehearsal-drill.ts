@@ -47,6 +47,25 @@ async function child(name: string, vars: NodeJS.ProcessEnv) {
     stdio: ["ignore", log.fd, log.fd],
   });
 }
+/** The process's exit code, once it has exited. */
+async function exited(child: ChildProcess) {
+  if (child.exitCode !== null) return child.exitCode;
+  return new Promise<number | null>((done) => child.once("exit", (code) => done(code)));
+}
+/** The promise's value, or "timed-out" once `ms` have passed. */
+async function within<T>(promise: Promise<T>, ms: number): Promise<T | "timed-out"> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<"timed-out">((done) => {
+        timer = setTimeout(() => done("timed-out"), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 async function stop(child: ChildProcess | undefined) {
   if (!child || child.exitCode !== null) return;
   child.kill("SIGTERM");
@@ -131,6 +150,19 @@ try {
     migrated: migrated.migrated.length,
     pendingAfter: checked.pending.length,
   };
+  // The API and the worker log in as the service login, which owns nothing (docs/architecture/
+  // launch-profiles.md, slice 4); the migration command above and the bootstrap below use the owner's.
+  const serviceUrl = (
+    await exec(process.execPath, [join(root, "lib/db/scripts/service-login.mjs"), "--print-url"], {
+      ...options,
+      env: {
+        PATH: env.PATH,
+        DATABASE_URL: env.DATABASE_URL,
+        VALO_SERVICE_LOGIN_PASSWORD: randomBytes(24).toString("hex"),
+      },
+    })
+  ).stdout.trim();
+  assert.match(serviceUrl, /^postgresql:\/\/valo_service_login:/);
   const construction = await readFile(join(root, "lib/db/drizzle/pg-boss-development.sql"), "utf8");
   database = new Client({ host: directory, port: 58464, user, database: "valo_rehearsal" });
   database.on("error", () => {
@@ -199,9 +231,21 @@ try {
       .storage_fingerprint,
     scoped.storageFingerprint,
   );
+  report.phase = "owning-login";
+  // Production refuses to start as a login that owns the schema: the owner's, as the API's own would be.
+  const owning = await child("index", prod);
+  const refusal = await within(exited(owning), 30000);
+  if (refusal === "timed-out") {
+    owning.kill("SIGKILL");
+    throw Object.assign(Error("OWNING_LOGIN_ACCEPTED"), { code: "OWNING_LOGIN_ACCEPTED" });
+  }
+  assert.notEqual(refusal, 0, "production started on a login that owns the schema");
+  assert.match(await readFile(join(directory, "index.log"), "utf8"), /PRODUCTION_DATABASE_LOGIN_OWNS_SCHEMA/);
+  report.owningLoginRefused = true;
   report.phase = "production-runtime";
-  api = await child("index", prod);
-  worker = await child("export-worker", prod);
+  const service = { ...prod, DATABASE_URL: serviceUrl };
+  api = await child("index", service);
+  worker = await child("export-worker", service);
   await ready(8095, "/api/healthz", api);
   await ready(8096, "/readyz", worker);
   for (const [path, method] of [
@@ -221,6 +265,7 @@ try {
   }
   report.apiReady = true;
   report.realProductionWorkerReady = true;
+  report.serviceLoginRuntime = true;
   report.customerAndWebhookRoutesClosed = true;
   await stop(api);
   await stop(worker);

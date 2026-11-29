@@ -1,6 +1,6 @@
 import { check, index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import { workspaceRowPolicy } from "./valo-workspace-scope";
+import { workspaceRowPolicy, serviceRowPolicy } from "./valo-workspace-scope";
 import { valoWorkspaces } from "./valo-workspaces";
 
 /** What an email provider can report about a message it took, as Valo records it. */
@@ -143,6 +143,7 @@ export const valoMessageDeliveries = pgTable(
         AND (${t.detail} IS NULL OR ${t.detail} ~ '^[A-Z][A-Z0-9_]{2,63}$')`,
     ),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export type ValoMessageDelivery = typeof valoMessageDeliveries.$inferSelect;

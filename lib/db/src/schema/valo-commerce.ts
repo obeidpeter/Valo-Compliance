@@ -13,7 +13,12 @@ import {
   check,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
-import { currentWorkspace, linkedRowPolicy, workspaceRowPolicy } from "./valo-workspace-scope";
+import {
+  currentWorkspace,
+  linkedRowPolicy,
+  workspaceRowPolicy,
+  serviceRowPolicy,
+} from "./valo-workspace-scope";
 import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { valoWorkspaces } from "./valo-workspaces";
@@ -236,6 +241,7 @@ export const valoOrders = pgTable(
       sql`${t.status} IN ('created', 'pending', 'abandoned', 'failed', 'verified_success', 'needs_review', 'reversed')`,
     ),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const valoPaymentEvents = pgTable(
@@ -273,6 +279,7 @@ export const valoPaymentEvents = pgTable(
         sql` union `,
       )})`,
     ),
+    serviceRowPolicy(),
   ],
 );
 /**
@@ -353,6 +360,7 @@ export const valoEntitlements = pgTable(
     }),
     check("valo_entitlements_status_check", sql`${t.status} IN ('active', 'suspended')`),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const valoPurchaseOutbox = pgTable(
@@ -375,6 +383,7 @@ export const valoPurchaseOutbox = pgTable(
       foreignColumns: [valoOrders.workspaceId, valoOrders.id],
     }),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const valoRefundRequests = pgTable(
@@ -424,6 +433,7 @@ export const valoRefundRequests = pgTable(
     ),
     check("valo_refund_requests_version_check", sql`${t.version} > 0`),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const valoRefundTransitions = pgTable(
@@ -447,6 +457,7 @@ export const valoRefundTransitions = pgTable(
       foreignColumns: [valoOrders.workspaceId, valoOrders.id],
     }),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const valoPaymentDisputes = pgTable(
@@ -478,6 +489,7 @@ export const valoPaymentDisputes = pgTable(
     }),
     check("valo_payment_disputes_amount_kobo_check", sql`${t.amountKobo} >= 0`),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const insertValoOrderSchema = createInsertSchema(valoOrders);
@@ -512,6 +524,7 @@ export const valoDisputeInformation = pgTable(
       foreignColumns: [valoPaymentDisputes.workspaceId, valoPaymentDisputes.orderId, valoPaymentDisputes.id],
     }),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const valoDisputeActions = pgTable(
@@ -577,6 +590,7 @@ export const valoDisputeActions = pgTable(
       sql`${t.status} IN ('prepared', 'dispatching', 'acknowledged', 'observed', 'unknown', 'cancelled')`,
     ),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const insertValoDisputeActionSchema = createInsertSchema(valoDisputeActions);
@@ -600,6 +614,7 @@ export const valoDisputeTransitions = pgTable(
       foreignColumns: [valoOrders.workspaceId, valoOrders.id],
     }),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const valoPaymentReconciliations = pgTable(
@@ -645,5 +660,6 @@ export const valoPaymentReconciliations = pgTable(
       sql`(${t.status} = 'resolved') = (${t.outcome} IS NOT NULL AND ${t.resolvedBy} IS NOT NULL AND ${t.resolvedAt} IS NOT NULL)`,
     ),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );

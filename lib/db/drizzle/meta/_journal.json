@@ -897,6 +897,20 @@
       "when": 1795898550688,
       "tag": "20261128204230_runtime_identity_staging",
       "breakpoints": true
+    },
+    {
+      "idx": 128,
+      "version": "7",
+      "when": 1795908656607,
+      "tag": "20261128233056_service_login",
+      "breakpoints": true
+    },
+    {
+      "idx": 129,
+      "version": "7",
+      "when": 1795908800016,
+      "tag": "20261128233320_service_rows",
+      "breakpoints": true
     }
   ]
 }

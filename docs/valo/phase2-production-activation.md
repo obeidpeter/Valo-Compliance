@@ -109,6 +109,15 @@ business tables, verifies the new database identity, installs the pinned queue S
 only when absent, creates the two reviewed queues, verifies their configuration
 and assigns the production storage binding **in one transaction**. Existing queue
 schemas are checked, never silently repaired. Remove the bootstrap opt-in afterward.
+It runs, as the release's migration command does, on `VALO_MIGRATION_DATABASE_URL`, the
+login that owns the schema, and refuses without it.
+
+Then give the API's and the worker's own login a password: store at least 24 printable
+ASCII characters as `VALO_SERVICE_LOGIN_PASSWORD`, run
+`node lib/db/scripts/service-login.mjs --print-url` with the migration's connection string
+as `DATABASE_URL`, and store the printed string as the deployment's `DATABASE_URL`. The API
+and the worker refuse to start on a login that owns or can change the schema
+(`PRODUCTION_DATABASE_LOGIN_OWNS_SCHEMA`; docs/architecture/launch-profiles.md, slice 4).
 
 Run `python3 scripts/ops/launch_rehearsal.py` as the Reserved VM command. It runs
 the full database-bound rehearsal preflight and supervises the web app, API and worker

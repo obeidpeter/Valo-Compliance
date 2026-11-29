@@ -10,7 +10,7 @@ import {
   foreignKey,
   check,
 } from "drizzle-orm/pg-core";
-import { workspaceRowPolicy } from "./valo-workspace-scope";
+import { workspaceRowPolicy, serviceRowPolicy } from "./valo-workspace-scope";
 import { sql } from "drizzle-orm";
 import { valoOrders } from "./valo-commerce";
 const time = (name: string) => timestamp(name, { withTimezone: true });
@@ -45,6 +45,7 @@ export const valoPaymentConcerns = pgTable(
       sql`${t.status} IN ('open', 'needs_information', 'responded', 'closed')`,
     ),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 
@@ -74,6 +75,7 @@ export const valoPaymentConcernEvents = pgTable(
       sql`${t.actorType} IN ('customer', 'finance', 'worker')`,
     ),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const valoConcernMessages = pgTable(
@@ -96,5 +98,6 @@ export const valoConcernMessages = pgTable(
     }),
     check("valo_concern_messages_body_check", sql`length(${t.body}) BETWEEN 10 AND 2000`),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );

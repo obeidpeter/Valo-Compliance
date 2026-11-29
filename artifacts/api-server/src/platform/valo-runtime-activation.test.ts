@@ -5,6 +5,7 @@ import {
   stagingConfiguration,
   verifyRehearsalDatabase,
   verifyRuntimeDatabase,
+  verifyRuntimeLogin,
   verifyStagingDatabase,
   assertApplicationRuntime,
 } from "./valo-runtime-activation";
@@ -228,4 +229,44 @@ test("staging starts only as itself: its own database, private files and test ke
       if (saved[key] === undefined) delete process.env[key];
       else process.env[key] = saved[key];
   }
+});
+
+test("staging and production refuse a login that owns or can change the schema, and development keeps its own", async () => {
+  const service = {
+    administers: false,
+    creates_schemas: false,
+    creates_objects: false,
+    owns_public: false,
+    owns_tables: false,
+  };
+  const answering = (row: Record<string, unknown> | undefined) => async () => ({ rows: row ? [row] : [] });
+  const staging = { NODE_ENV: "production", VALO_ENVIRONMENT: "staging" };
+  const production = { NODE_ENV: "production" };
+  for (const profile of [staging, production]) {
+    assert.deepEqual(await verifyRuntimeLogin(answering(service), profile), { ownsNothing: true });
+    const code =
+      profile === staging ? "STAGING_DATABASE_LOGIN_OWNS_SCHEMA" : "PRODUCTION_DATABASE_LOGIN_OWNS_SCHEMA";
+    // Each way of owning or changing the schema is refused on its own, and so is an answer that is not the login's.
+    for (const field of Object.keys(service))
+      await assert.rejects(
+        verifyRuntimeLogin(answering({ ...service, [field]: true }), profile),
+        { code },
+        field,
+      );
+    await assert.rejects(verifyRuntimeLogin(answering({ ...service, owns_tables: null }), profile), { code });
+    await assert.rejects(verifyRuntimeLogin(answering(undefined), profile), { code });
+  }
+  // Development is not asked.
+  let asked = false;
+  assert.equal(
+    await verifyRuntimeLogin(
+      async () => {
+        asked = true;
+        return { rows: [] };
+      },
+      { NODE_ENV: "development" },
+    ),
+    undefined,
+  );
+  assert.equal(asked, false);
 });

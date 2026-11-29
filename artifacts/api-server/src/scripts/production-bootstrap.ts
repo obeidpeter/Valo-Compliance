@@ -18,8 +18,12 @@ try {
   if (!profile || runtimeProfile() !== profile) throw Error("EXPLICIT_EMPTY_DATABASE_BOOTSTRAP_REQUIRED");
   if (profile === "staging") stagingConfiguration(environment());
   else rehearsalConfiguration(environment());
+  // The migration's own login, the schema's owner, installs the queue's schema and marks the database; the
+  // API's own, which owns nothing outside development, could do neither (launch-profiles.md, slice 4).
+  const url = setting("VALO_MIGRATION_DATABASE_URL");
+  if (!url) throw Error("VALO_MIGRATION_DATABASE_URL_REQUIRED");
   client = new Client({
-    connectionString: setting("DATABASE_URL"),
+    connectionString: url,
     connectionTimeoutMillis: 5000,
     query_timeout: 10000,
   });

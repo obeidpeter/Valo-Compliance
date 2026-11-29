@@ -10,7 +10,7 @@ import {
   check,
   foreignKey,
 } from "drizzle-orm/pg-core";
-import { supportCaseRowPolicy, workspaceRowPolicy } from "./valo-workspace-scope";
+import { supportCaseRowPolicy, workspaceRowPolicy, serviceRowPolicy } from "./valo-workspace-scope";
 import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { valoWorkspaces } from "./valo-workspaces";
@@ -37,6 +37,7 @@ export const valoSupportTickets = pgTable(
   (t) => [
     uniqueIndex("valo_support_ticket_workspace").on(t.id, t.workspaceId),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const insertValoTicketSchema = createInsertSchema(valoSupportTickets);
@@ -82,6 +83,7 @@ export const valoSupportCases = pgTable(
     OR (${t.sourceKind}='access' AND ${t.accessId} IS NOT NULL AND ${t.ticketId} IS NULL AND ${t.workspaceId} IS NULL)`,
     ),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const valoSupportMessages = pgTable(
@@ -104,6 +106,7 @@ export const valoSupportMessages = pgTable(
     check("valo_support_messages_author_kind_check", sql`${t.authorKind} IN ('customer','staff')`),
     check("valo_support_messages_visibility_check", sql`${t.visibility} IN ('customer','internal')`),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const valoSupportActions = pgTable(
@@ -121,6 +124,7 @@ export const valoSupportActions = pgTable(
   (t) => [
     uniqueIndex("valo_support_action_request").on(t.caseId, t.actorId, t.idempotencyKey),
     supportCaseRowPolicy(t.caseId),
+    serviceRowPolicy(),
   ],
 );
 export const valoSupportEvents = pgTable(
@@ -134,7 +138,7 @@ export const valoSupportEvents = pgTable(
     action: text("action").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [supportCaseRowPolicy(t.caseId)],
+  (t) => [supportCaseRowPolicy(t.caseId), serviceRowPolicy()],
 );
 export const valoSupportEscalations = pgTable(
   "valo_support_escalations",
@@ -178,5 +182,6 @@ export const valoSupportEscalations = pgTable(
       foreignColumns: [valoManualHolds.id],
     }),
     supportCaseRowPolicy(t.caseId),
+    serviceRowPolicy(),
   ],
 );

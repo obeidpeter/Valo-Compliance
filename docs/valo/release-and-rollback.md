@@ -122,7 +122,9 @@ migration is changed, never the register.
    same with `--check`, which must find nothing pending (`docs/architecture/packaging.md`).
    The Replit development database is migrated by hand instead
    (`docs/valo/phase1-migration-plan.md`); the command refuses it.
-3. Start the worker supervisor and the API from the same SHA.
+3. Start the worker supervisor and the API from the same SHA, with the service login's connection
+   string as their `DATABASE_URL` (`lib/db/scripts/service-login.mjs`), never the migration's: staging
+   and production refuse to start on a login that owns or can change the schema.
 4. Check: `GET /api/healthz`, `pnpm --filter @workspace/api-server valo:production-preflight`,
    worker readiness, and the external worker and operations checks.
 5. Watch the alerts below until both external checks have reported success at

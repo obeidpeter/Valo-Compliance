@@ -1,4 +1,8 @@
-import { initializeApplicationRuntime, verifyRuntimeDatabase } from "../platform/valo-runtime-activation";
+import {
+  initializeApplicationRuntime,
+  verifyRuntimeDatabase,
+  verifyRuntimeLogin,
+} from "../platform/valo-runtime-activation";
 import { reconcileSourceMonitoring } from "../modules/sources";
 import { checkDueGuidance } from "../modules/manual-guidance";
 import { prepareRequestedCandidates } from "../modules/editorial";
@@ -227,11 +231,14 @@ async function dispatch() {
     finishDispatch = resolve;
   });
   try {
-    // Staging's and production's database is checked again each time; development has nothing to check.
-    await verifyRuntimeDatabase((sql) => {
+    // Staging's and production's database, and that the login owns nothing, are checked again each time;
+    // development has nothing to check.
+    const runtimeQuery = (sql: string) => {
       const query = { text: sql, query_timeout: 1500 };
       return pool.query(query);
-    }, environment());
+    };
+    await verifyRuntimeLogin(runtimeQuery, environment());
+    await verifyRuntimeDatabase(runtimeQuery, environment());
     // An idle queue must still prove that every configured queue is reachable, and, where the profile
     // schedules tasks, that each of them still has its schedule and no other task has one.
     const names = operationsEnabled

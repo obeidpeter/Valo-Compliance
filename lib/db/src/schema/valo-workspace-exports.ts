@@ -12,7 +12,7 @@ import {
   foreignKey,
   check,
 } from "drizzle-orm/pg-core";
-import { workspaceRowPolicy } from "./valo-workspace-scope";
+import { workspaceRowPolicy, serviceRowPolicy } from "./valo-workspace-scope";
 import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { valoWorkspaces } from "./valo-workspaces";
@@ -69,6 +69,7 @@ export const valoWorkspaceExports = pgTable(
     ),
     check("valo_workspace_exports_version_check", sql`${t.version} > 0`),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const valoWorkspaceExportAttempts = pgTable(
@@ -107,6 +108,7 @@ export const valoWorkspaceExportAttempts = pgTable(
       sql`${t.status} IN ('reserved', 'uploading', 'ready', 'cleanup')`,
     ),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const insertWorkspaceExportSchema = createInsertSchema(valoWorkspaceExports);

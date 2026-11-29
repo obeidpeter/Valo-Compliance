@@ -26,7 +26,8 @@ class RuntimeConfigTest(unittest.TestCase):
                'VALO_DRAFTER_DATABASE_URL': 'synthetic-drafting', 'VALO_REVIEWER_DATABASE_URL': 'synthetic-review',
                'VALO_PUBLISHER_DATABASE_URL': 'synthetic-publishing', 'VALO_MIGRATION_DATABASE_URL': 'synthetic-migrating',
                'VALO_DRAFTER_LOGIN_PASSWORD': 'private',
-               'VALO_REVIEWER_LOGIN_PASSWORD': 'private', 'VALO_PUBLISHER_LOGIN_PASSWORD': 'private'}
+               'VALO_REVIEWER_LOGIN_PASSWORD': 'private', 'VALO_PUBLISHER_LOGIN_PASSWORD': 'private',
+               'VALO_WORKSPACE_LOGIN_PASSWORD': 'private', 'VALO_SERVICE_LOGIN_PASSWORD': 'private'}
         serving = {'NODE_ENV': 'production', 'DATABASE_URL': 'synthetic-db'}
         # Drafting's connection reaches the worker alone; review's, the publisher's and the migration
         # command's, and any login's password, neither.

@@ -101,6 +101,31 @@ test("a migration plan applies only what the ledger lacks, and refuses an untrac
   });
 });
 
+test("a migration plan refuses a login that does not own every table there is, so the schema keeps one owner", () => {
+  const a = { tag: "0001_a", when: 1000, hash: "a".repeat(64) },
+    b = { tag: "0002_b", when: 2000, hash: "b".repeat(64) };
+  const row = (m: ShippedMigration) => ({ hash: m.hash, created_at: String(m.when) });
+  // The API's own login outside development owns no table, so every table is another's to it.
+  assert.deepEqual(planMigrations([a, b], [row(a)], 40, 40), {
+    ok: false,
+    refusal: "MIGRATION_LOGIN_NOT_OWNER",
+  });
+  assert.deepEqual(planMigrations([a, b], [row(a)], 40, 1), {
+    ok: false,
+    refusal: "MIGRATION_LOGIN_NOT_OWNER",
+  });
+  assert.deepEqual(planMigrations([a, b], null, 3, 3), { ok: false, refusal: "MIGRATION_LOGIN_NOT_OWNER" });
+  // The owner migrates; on an empty database there is no table to own, and its login creates them all.
+  assert.deepEqual(planMigrations([a, b], [row(a)], 40, 0), { ok: true, applied: 1, pending: [b.tag] });
+  assert.deepEqual(planMigrations([a, b], null, 0, 0), { ok: true, applied: 0, pending: [a.tag, b.tag] });
+  // A journal out of time order is the release's own fault, refused before anything is asked of the login.
+  assert.deepEqual(planMigrations([b, a], [row(a)], 40, 40), {
+    ok: false,
+    refusal: "MIGRATION_ORDER_INVALID",
+    at: a.tag,
+  });
+});
+
 test("the command finds the release's migrations beside it, as in the API image, and refuses without them", () => {
   const root = mkdtempSync(join(tmpdir(), "valo-migrations-folder-"));
   try {

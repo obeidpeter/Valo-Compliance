@@ -68,7 +68,19 @@ export async function prepareEmptyQueue(
   // The operational jobs' queue and a schedule for each task the profile schedules: staging's eight
   // (docs/architecture/launch-profiles.md, slice 3). Production schedules none before the launch change.
   if (installOperations) await installOperations(query);
+  // The service login works the queues and owns none of them (slice 4): it uses the schema, its rows, its
+  // sequences and its functions, as the migration gave it public's.
+  for (const statement of QUEUE_SERVICE_GRANTS) await query(statement);
 }
+/** What the service role, through which the API and the worker log in outside development, may do in the
+ * queue's schema. */
+export const QUEUE_SERVICE_GRANTS = [
+  "GRANT USAGE ON SCHEMA valo_jobs TO valo_service",
+  "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA valo_jobs TO valo_service",
+  "GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA valo_jobs TO valo_service",
+  "GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA valo_jobs TO valo_service",
+  "ALTER DEFAULT PRIVILEGES IN SCHEMA valo_jobs GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO valo_service",
+] as const;
 /** Caller owns a transaction. Never run automatically at process startup. */
 export async function assignEmptyRehearsalDatabase(query: Query, env: Record<string, string | undefined>) {
   return assignEmptyDatabase("production", query, env);

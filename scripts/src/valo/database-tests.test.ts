@@ -144,7 +144,8 @@ test("the checkout's root stands in for github.workspace, and any other expressi
 });
 
 test("another release's job runs against this schema: only the steps that set up the database come from this checkout", () => {
-  // The steps of CI's database job that make its schema, its logins and its queue.
+  // The steps of CI's database job that make its schema, its logins and its queue, and the check of the
+  // service login, which reads the schema they make and so comes from the same checkout.
   const setup = readDatabaseJob(workflow)
     .steps.filter((step) => !step.skip && setsUpTheDatabase(step))
     .map((step) => step.name);
@@ -154,6 +155,7 @@ test("another release's job runs against this schema: only the steps that set up
     "Let the publisher connect as the publisher login",
     "Let drafting connect as the drafting login",
     "Let review connect as the review login",
+    "Check the service login owns nothing and holds what the API and the worker use (OPS-003)",
     "Install reviewed durable queue before payload and erasure tests",
   ]);
   const other = mkdtempSync(join(tmpdir(), "valo-previous-release-"));

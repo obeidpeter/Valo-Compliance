@@ -227,7 +227,12 @@ export const SETTINGS = {
     example: "10",
   },
 
-  DATABASE_URL: { group: "Database", description: "PostgreSQL connection string.", secret: true },
+  DATABASE_URL: {
+    group: "Database",
+    description:
+      "PostgreSQL connection string. In staging and production, the service login's (lib/db/scripts/service-login.mjs), which owns nothing; start-up refuses one that owns the schema.",
+    secret: true,
+  },
 
   PRIVATE_OBJECT_DIR: {
     group: "Files and exports",
@@ -365,7 +370,7 @@ export const SETTINGS = {
   VALO_MIGRATION_DATABASE_URL: {
     group: "Database",
     description:
-      "The database `dist/database-migrate.mjs` applies or checks the release's migrations on, as a login that may change the schema. Only that command reads it: never give it to the API or the worker. Unset, the command refuses.",
+      "The database `dist/database-migrate.mjs` applies or checks the release's migrations on, and `dist/production-bootstrap.mjs` bootstraps, as the login that owns the schema. Only those commands read it: never give it to the API or the worker, which log in as `valo_service_login` outside development. Unset, both refuse.",
     secret: true,
   },
   VALO_RELEASE_SHA: {
@@ -562,6 +567,12 @@ export const OTHER_PACKAGE_SETTINGS: Record<string, SettingDefinition> = {
     group: "Database",
     description:
       "Password lib/db/scripts/reviewer-login.mjs gives valo_reviewer_login when an operator enables it; at least 24 printable ASCII characters. The application never reads it.",
+    secret: true,
+  },
+  VALO_SERVICE_LOGIN_PASSWORD: {
+    group: "Database",
+    description:
+      "Password lib/db/scripts/service-login.mjs gives valo_service_login, the login the API and the worker use as DATABASE_URL in staging and production, when an operator enables it with the migration's own connection string; at least 24 printable ASCII characters. The application never reads it.",
     secret: true,
   },
 };

@@ -14,12 +14,15 @@ import {
   runMigrations,
   shippedMigrations,
 } from "./database-migrations";
+import { verifyRuntimeLogin } from "./valo-runtime-activation";
 
 /**
  * Packaging, slice 3 (docs/architecture/packaging.md): the release's migration command against a
  * PostgreSQL cluster of its own, made empty for this file and removed after it. The release's migrations
  * create roles, which belong to the whole cluster, so only one database here takes them all; the others
- * stop before the first migration that creates one.
+ * stop before the first migration that creates one. Launch profiles, slice 4
+ * (docs/architecture/launch-profiles.md): on that database, the API's own login owns nothing, and
+ * start-up's check of the login refuses the schema's owner.
  */
 const run = promisify(execFile);
 const folder = releaseMigrationsFolder(import.meta.dirname);
@@ -187,7 +190,65 @@ test(
 );
 
 test(
-  "the release's migration command applies only what a database lacks, and refuses an untracked, changed, newer or busy database without changing it",
+  "on the release's schema the API's own login owns nothing, and start-up refuses the schema's owner, a member of it or of a table's owner, a login that may create in public and one that may create roles or bypass row security, and lets the API's login in, in staging and in production",
+  { timeout: 120_000 },
+  async () => {
+    // The database the test above brought to every migration: the roles belong to the whole cluster, so
+    // only that database has them all.
+    const url = urlOf("synthetic_full");
+    const check = await run(process.execPath, ["lib/db/scripts/service-login.mjs", "--check"], {
+      cwd: resolve(import.meta.dirname, "../../../.."),
+      env: { PATH: process.env.PATH, DATABASE_URL: url },
+    });
+    assert.equal(check.stdout.trim(), "no gaps");
+    await query(url, "ALTER ROLE valo_service_login LOGIN");
+    await query(url, "CREATE ROLE synthetic_owner_member LOGIN IN ROLE synthetic_owner");
+    // A login that belongs to the owner of one table, and one that may create objects in public: neither
+    // owns the schema or administers the database, so only those conditions refuse them.
+    await query(url, "CREATE ROLE synthetic_table_owner NOLOGIN");
+    await query(url, "CREATE TABLE public.synthetic_owned (id integer)");
+    await query(url, "ALTER TABLE public.synthetic_owned OWNER TO synthetic_table_owner");
+    await query(url, "CREATE ROLE synthetic_table_member LOGIN IN ROLE synthetic_table_owner");
+    await query(url, "CREATE ROLE synthetic_creator LOGIN");
+    await query(url, "GRANT CREATE ON SCHEMA public TO synthetic_creator");
+    // And logins that own nothing but may administer: create roles, or read past row security.
+    await query(url, "CREATE ROLE synthetic_role_maker LOGIN CREATEROLE");
+    await query(url, "CREATE ROLE synthetic_row_bypasser LOGIN BYPASSRLS");
+    const as = (login: string) => {
+      const other = new URL(url);
+      other.username = login;
+      return other.toString();
+    };
+    const profiles = [
+      [{ NODE_ENV: "production", VALO_ENVIRONMENT: "staging" }, "STAGING_DATABASE_LOGIN_OWNS_SCHEMA"],
+      [{ NODE_ENV: "production" }, "PRODUCTION_DATABASE_LOGIN_OWNS_SCHEMA"],
+    ] as const;
+    for (const [login, owns] of [
+      [url, true],
+      [as("synthetic_owner_member"), true],
+      [as("synthetic_table_member"), true],
+      [as("synthetic_creator"), true],
+      [as("synthetic_role_maker"), true],
+      [as("synthetic_row_bypasser"), true],
+      [as("valo_service_login"), false],
+    ] as const) {
+      const client = new pg.Client({ connectionString: login });
+      await client.connect();
+      try {
+        for (const [profile, code] of profiles) {
+          const verified = verifyRuntimeLogin((sql) => client.query(sql), profile);
+          if (owns) await assert.rejects(verified, { code }, login);
+          else assert.deepEqual(await verified, { ownsNothing: true });
+        }
+      } finally {
+        await client.end();
+      }
+    }
+  },
+);
+
+test(
+  "the release's migration command applies only what a database lacks, and refuses an untracked, changed, newer or busy database, or a login that does not own its tables, without changing it",
   { timeout: 120_000 },
   async () => {
     // A database an earlier release migrated, here to its first three migrations, takes only what it
@@ -253,6 +314,26 @@ test(
       shipped: shipped.length,
       migrated: [],
     });
+    assert.equal((await ledgerOf(url)).length, ROLE_FREE);
+
+    // A login that does not own every table, as the API's and the worker's own login is outside
+    // development, is refused before it reads the ledger, and nothing is applied: the schema keeps one
+    // owner (docs/architecture/launch-profiles.md, slice 4).
+    await query(url, "CREATE ROLE synthetic_not_owner LOGIN");
+    const notOwner = new URL(url);
+    notOwner.username = "synthetic_not_owner";
+    assert.deepEqual(await runMigrations({ url: notOwner.toString(), folder, check: false }), {
+      ok: false,
+      refusal: "MIGRATION_LOGIN_NOT_OWNER",
+      shipped: shipped.length,
+      migrated: [],
+    });
+    const notOwnerCommand = await command(notOwner.toString());
+    assert.equal(notOwnerCommand.code, 1);
+    assert.equal(
+      (JSON.parse(notOwnerCommand.stdout) as { refusal: string }).refusal,
+      "MIGRATION_LOGIN_NOT_OWNER",
+    );
     assert.equal((await ledgerOf(url)).length, ROLE_FREE);
 
     // A database with tables but no ledger, as the Replit development database is, is never migrated.

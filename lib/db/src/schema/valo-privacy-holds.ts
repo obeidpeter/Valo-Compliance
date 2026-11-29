@@ -1,6 +1,6 @@
 import { check, index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import { workspaceRowPolicy } from "./valo-workspace-scope";
+import { workspaceRowPolicy, serviceRowPolicy } from "./valo-workspace-scope";
 import { valoWorkspaces } from "./valo-workspaces";
 
 /**
@@ -36,6 +36,7 @@ export const valoPrivacyHolds = pgTable(
       sql`char_length(${t.reason}) BETWEEN 10 AND 1000 AND ((${t.releasedBy} IS NULL AND ${t.releasedAt} IS NULL AND ${t.releaseReason} IS NULL) OR (${t.releasedBy} IS NOT NULL AND ${t.releasedAt} IS NOT NULL AND char_length(${t.releaseReason}) BETWEEN 10 AND 1000))`,
     ),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export type ValoPrivacyHold = typeof valoPrivacyHolds.$inferSelect;

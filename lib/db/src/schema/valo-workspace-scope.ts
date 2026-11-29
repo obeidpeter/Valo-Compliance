@@ -40,6 +40,28 @@ export const valoScopeKeys = pgTable(
   ],
 );
 
+/**
+ * The role the API and the worker act as outside development, through valo_service_login
+ * (docs/architecture/launch-profiles.md, slice 4). It owns nothing; the migration that creates it
+ * grants what it holds, and drizzle-kit manages neither the role nor its grants.
+ */
+export const serviceRole = pgRole("valo_service").existing();
+
+/**
+ * Lets the service role read and write every row of a table with row security, as the schema's owner,
+ * whom row security does not limit, does. Every table with a workspace policy has this one beside it
+ * (lib/db/scripts/workspace-row-security.mjs); the scoped role is no member of the service role, so it
+ * widens nothing for customer requests.
+ */
+export const serviceRowPolicy = () =>
+  pgPolicy("valo_service", {
+    as: "permissive",
+    for: "all",
+    to: serviceRole,
+    using: sql`true`,
+    withCheck: sql`true`,
+  });
+
 /** Limits the scoped role to rows whose `workspace` column is the current workspace. */
 export const workspaceRowPolicy = (workspace: PgColumn) =>
   pgPolicy("valo_workspace_scope", {

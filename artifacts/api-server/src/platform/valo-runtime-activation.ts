@@ -155,6 +155,36 @@ export async function verifyStagingDatabase(query: Query, env: Environment) {
   await verifyExportQueues(query, "STAGING");
   return { databaseBound: true, queuesVerified: true, launchReady: false, customerTrafficEnabled: false };
 }
+/**
+ * Staging and production log in as a login that owns nothing (docs/architecture/launch-profiles.md, slice
+ * 4): no superuser or role that administers the database, no member of a role that owns a table or the
+ * public schema, and unable to create schemas or objects in public. Only the migration's own login changes
+ * the schema. Development keeps its owning login.
+ */
+export async function verifyRuntimeLogin(query: Query, env: Environment = environment()) {
+  const profile = runtimeProfile(env);
+  if (profile === "development") return undefined;
+  const login =
+    await query(`SELECT r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication AS administers,
+      has_database_privilege(current_user, current_database(), 'CREATE') AS creates_schemas,
+      has_schema_privilege(current_user, 'public', 'CREATE') AS creates_objects,
+      pg_has_role(current_user, (SELECT nspowner FROM pg_namespace WHERE nspname = 'public'), 'USAGE') AS owns_public,
+      EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_(toast|temp_|toast_temp_)'
+          AND pg_has_role(current_user, c.relowner, 'USAGE')) AS owns_tables
+    FROM pg_roles r WHERE r.rolname = current_user`);
+  const row = login.rows[0];
+  if (
+    login.rows.length !== 1 ||
+    row?.administers !== false ||
+    row.creates_schemas !== false ||
+    row.creates_objects !== false ||
+    row.owns_public !== false ||
+    row.owns_tables !== false
+  )
+    fail(`${profile === "staging" ? "STAGING" : "PRODUCTION"}_DATABASE_LOGIN_OWNS_SCHEMA`);
+  return { ownsNothing: true };
+}
 /** The database check for this process's profile: none in development. */
 export async function verifyRuntimeDatabase(query: Query, env: Environment = environment()) {
   const profile = runtimeProfile(env);
@@ -213,6 +243,7 @@ export async function initializeApplicationRuntime() {
   try {
     await client.connect();
     await client.query("BEGIN READ ONLY");
+    await verifyRuntimeLogin((sql) => client.query(sql), environment());
     await verifyRuntimeDatabase((sql) => client.query(sql), environment());
     await client.query("ROLLBACK");
     verifiedBinding = binding(environment());

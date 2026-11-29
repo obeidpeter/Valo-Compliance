@@ -11,7 +11,7 @@ import {
   index,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
-import { workspaceRowPolicy } from "./valo-workspace-scope";
+import { workspaceRowPolicy, serviceRowPolicy } from "./valo-workspace-scope";
 import { createInsertSchema } from "drizzle-zod";
 import { valoWorkspaces } from "./valo-workspaces";
 import { valoContentVersions } from "./valo-publication";
@@ -67,6 +67,7 @@ export const valoDocuments = pgTable(
       sql`${t.libraryEdition} IS NULL OR (${t.formEdition} IS NULL AND ${t.templateVersionId} IS NULL)`,
     ),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const insertValoDocumentSchema = createInsertSchema(valoDocuments);

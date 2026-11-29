@@ -425,6 +425,8 @@ jobs:
         run: |
           url=$(node lib/db/scripts/reviewer-login.mjs --print-url)
           echo "VALO_REVIEWER_DATABASE_URL=$url" >> "$GITHUB_ENV"
+      - name: Check the service login owns nothing and holds what the API and the worker use (OPS-003)
+        run: node lib/db/scripts/service-login.mjs --check
       - name: Record pooled connections taken inside transactions in every later step
         run: |
           echo "VALO_NESTED_PRELOAD=file://$PWD/artifacts/api-server/src/test-support/nested-connection-preload.mjs" >> "$GITHUB_ENV"

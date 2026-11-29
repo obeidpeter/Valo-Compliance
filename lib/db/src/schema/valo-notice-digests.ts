@@ -1,6 +1,6 @@
 import { check, date, pgTable, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import { workspaceRowPolicy } from "./valo-workspace-scope";
+import { workspaceRowPolicy, serviceRowPolicy } from "./valo-workspace-scope";
 import { valoWorkspaces } from "./valo-workspaces";
 
 /**
@@ -30,6 +30,7 @@ export const valoNoticeDigests = pgTable(
     uniqueIndex("valo_notice_digest_once").on(t.workspaceId, t.day),
     check("valo_notice_digest_day_ended", sql`${t.day} < (${t.createdAt} AT TIME ZONE 'Africa/Lagos')::date`),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export type ValoNoticeDigest = typeof valoNoticeDigests.$inferSelect;

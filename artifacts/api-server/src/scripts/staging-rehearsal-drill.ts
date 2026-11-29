@@ -145,6 +145,19 @@ try {
   ) as { migrations: string; shipped: number; migrated: string[] };
   assert.equal(migrated.migrations, "migrated");
   assert.equal(migrated.migrated.length, migrated.shipped);
+  // The API and the worker log in as the service login, which owns nothing (launch-profiles.md, slice 4);
+  // the migration command and the bootstrap use the owner's.
+  const serviceUrl = (
+    await exec(process.execPath, [join(root, "lib/db/scripts/service-login.mjs"), "--print-url"], {
+      ...options,
+      env: {
+        PATH: env.PATH,
+        DATABASE_URL: env.DATABASE_URL,
+        VALO_SERVICE_LOGIN_PASSWORD: randomBytes(24).toString("hex"),
+      },
+    })
+  ).stdout.trim();
+  assert.match(serviceUrl, /^postgresql:\/\/valo_service_login:/);
   database = new Client({ host: directory, port: pgPort, user, database: "valo_staging" });
   database.on("error", () => {
     report.databaseConnectionFailed = true;
@@ -155,6 +168,7 @@ try {
   assert.equal(marker.environment, "development");
   const stage: NodeJS.ProcessEnv = {
     ...env,
+    DATABASE_URL: serviceUrl,
     NODE_ENV: "production",
     VALO_ENVIRONMENT: "staging",
     PORT: String(apiPort),
@@ -200,7 +214,7 @@ try {
   const bootstrap = (option: string) =>
     exec(process.execPath, [join(root, "artifacts/api-server/dist/production-bootstrap.mjs"), option], {
       ...options,
-      env: stage,
+      env: { ...stage, VALO_MIGRATION_DATABASE_URL: env.DATABASE_URL },
     });
   const refused = (code: string) => (error: { stderr?: string }) => (error.stderr ?? "").includes(code);
   await assert.rejects(bootstrap("--assign-empty-rehearsal"), refused("EMPTY_REHEARSAL_BOOTSTRAP_FAILED"));
@@ -232,6 +246,17 @@ try {
     /PRODUCTION_DATABASE_IDENTITY_MISMATCH/,
   );
   report.bootstrapVerified = true;
+  report.phase = "owning-login";
+  // Staging refuses to start as a login that owns the schema, as the owner's is, on its own database too.
+  const owning = await child("index", { ...stage, DATABASE_URL: env.DATABASE_URL });
+  const ownerOutcome = await within(exited(owning), 30000);
+  if (ownerOutcome === "timed-out") {
+    owning.kill("SIGKILL");
+    throw Object.assign(Error("OWNING_LOGIN_ACCEPTED"), { code: "OWNING_LOGIN_ACCEPTED" });
+  }
+  assert.notEqual(ownerOutcome, 0, "staging started on a login that owns the schema");
+  assert.match(await readFile(join(directory, "index.log"), "utf8"), /STAGING_DATABASE_LOGIN_OWNS_SCHEMA/);
+  report.owningLoginRefused = true;
   report.phase = "staging-runtime";
   api = await child("index", stage);
   worker = await child("export-worker", stage);
@@ -278,6 +303,7 @@ try {
     assert.equal(r.status, 404, `${path} answered ${r.status}`);
   }
   report.noDevelopmentPages = true;
+  report.serviceLoginRuntime = true;
   report.apiReady = true;
   report.workerReady = true;
   report.servesPastHealthCheck = true;
@@ -341,6 +367,13 @@ try {
   await mark(fingerprint);
   await ready(workerPort, "/readyz", worker);
   report.workerRechecksDatabase = true;
+  // And its login: once the login it runs as could change the schema, as after a grant that lets it create
+  // databases, it is out of service, and back once the grant is taken away.
+  await database.query("ALTER ROLE valo_service_login CREATEDB");
+  await ready(workerPort, "/readyz", worker, 503);
+  await database.query("ALTER ROLE valo_service_login NOCREATEDB");
+  await ready(workerPort, "/readyz", worker);
+  report.workerRechecksLogin = true;
   await stop(api);
   await stop(worker);
   report.cleanDrain = true;

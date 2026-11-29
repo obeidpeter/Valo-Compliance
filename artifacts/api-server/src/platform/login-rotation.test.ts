@@ -11,7 +11,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import pg from "pg";
 
 // SEC-002 ("rotation tests pass") and OPS-004 ("rotation and emergency revocation are rehearsed"), for
-// the four database logins (docs/valo/secret-rotation.md). On a cluster of its own that asks for
+// the database logins (docs/valo/secret-rotation.md). On a cluster of its own that asks for
 // passwords, with every migration applied, each login is rotated with its own script, revoked in an
 // emergency and restored, and the work that needs it is watched throughout. Nothing else is touched:
 // the cluster is made and removed here, and no setting from the environment is read.
@@ -250,6 +250,27 @@ test("each database login is rotated, revoked in an emergency and restored, and 
             await run();
           });
         }
+        // The API's and the worker's own login outside development (docs/architecture/launch-profiles.md,
+        // slice 4), which is their DATABASE_URL there. This process runs as development, on the schema's
+        // owner, so the login is rotated, revoked and restored with its script and checked by logging in.
+        await t.test(
+          "valo_service_login: rotated with its script, the old password is refused and the new one works; revoked in an emergency, it is refused; restored, it logs in again",
+          async () => {
+            const service = (password: string) =>
+              runScript("service-login.mjs", "VALO_SERVICE_LOGIN_PASSWORD", databaseUrl, password);
+            const first = synthetic(),
+              second = synthetic();
+            const before = await service(first);
+            assert.equal(await logIn(before), "valo_service_login");
+            const after = await service(second);
+            assert.equal(await logIn(before), "refused:28P01");
+            assert.equal(await logIn(after), "valo_service_login");
+            await ownerClient.query("ALTER ROLE valo_service_login NOLOGIN");
+            assert.equal(await logIn(after), "refused:28000");
+            assert.equal(await service(second), after);
+            assert.equal(await logIn(after), "valo_service_login");
+          },
+        );
       } finally {
         stopReporting();
         await pool.end();
