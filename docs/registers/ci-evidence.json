@@ -7202,7 +7202,28 @@
       "job": "foundation",
       "file": "artifacts/api-server/src/lib/valo-deployment-artifacts.test.ts",
       "test": "the built host probe runs only in a deployed profile's own configuration, and a failed check fails it, named by its code alone",
-      "proves": "The built probe command refuses development, an unknown check or option, and a deployed profile's configuration that its processes would refuse, each with its own code and nothing on standard output; given a database it cannot reach, it reports the database check failed with ECONNREFUSED alone, counts no check passed, exits with 1, and prints nothing of the connection string."
+      "proves": "The built probe command refuses development, an unknown check or option, and a deployed profile's configuration that its processes would refuse, each with its own code and nothing on standard output; given a database it cannot reach, it reports the database check failed with ECONNREFUSED alone, and given a site origin where nothing answers and no sign-in key, the domain check failed with ECONNREFUSED and the sign-in check with SIGNIN_KEY_REQUIRED; it counts no check passed, exits with 1, and prints nothing of the connection string."
+    },
+    {
+      "requirement": "OPS-007",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/compatibility/host-network.test.ts",
+      "test": "the domain check passes only when the site's own origin answers its health path with this profile's answer",
+      "proves": "The probe's domain check asks only the site's own https origin for /api/healthz, with one GET that carries no credential and follows no redirect within ten seconds, and passes only on a 200 that is this profile's own health answer; another profile's answer, a server error, a redirect, a body too long or not JSON, a refused connection and a timeout each fail it, with a detail that names only the host and the status, the kind of answer or the error code, and an origin that is not the bare https one is refused before any request."
+    },
+    {
+      "requirement": "OPS-007",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/compatibility/host-network.test.ts",
+      "test": "the sign-in check asks the frontend host this deployment uses, without its key, and passes on any answer below 500",
+      "proves": "The probe's sign-in check asks the test instance's own frontend host, or for a live key the Frontend API that the site's proxy forwards to, without sending the key, passes on any answer below 500 and fails on a server error, a refused connection or a timeout; no key, a key that is not one, or a live key without the site's origin is refused before any request."
+    },
+    {
+      "requirement": "OPS-007",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/compatibility/host-network.test.ts",
+      "test": "the providers check asks each provider the configuration names at its API's root, never a monitor check's own address",
+      "proves": "The probe's providers check asks Paystack's API, at the address its contract names, the sign-in provider's backend at the address its SDK uses for a production instance, and the monitoring service's host, each at its root and only when the configuration names it, never with a key or at a monitor check's own address; it reports each host's status or error code, fails when one cannot be reached or answers with a server error, and fails when the configuration names none or a monitor address that is not one."
     }
   ]
 }
