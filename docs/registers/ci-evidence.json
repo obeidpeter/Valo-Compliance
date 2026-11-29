@@ -7245,6 +7245,13 @@
       "file": "artifacts/api-server/src/lib/valo-availability-report.test.ts",
       "test": "the report command needs every input, reads the files it is given, and prints the report or a refusal's code alone",
       "proves": "The operator's report command prints the month's report from the files it is given, refuses to run without the check lines, the incident log or the maintenance windows, with a repeated month or an unknown option, and reports an unreadable file or input by its code and place alone, with nothing on standard output."
+    },
+    {
+      "requirement": "NFR-003",
+      "job": "foundation",
+      "file": "scripts/src/valo/database-tests.test.ts",
+      "test": "the workflow starts the requirement's 30-minute load run by hand, and every other run's load step takes its minute",
+      "proves": "The workflow can be started by hand with a choice of 1800, 600 or 60 seconds for the load step, 1800 by default; the load step takes the workflow's setting, which every other run sets to 60; a hand-started run gives the postgres job 60 minutes and has its own concurrency group; the rollback job's rerun of the previous release keeps its minute; and the local database command still reads the load step."
     }
   ]
 }
