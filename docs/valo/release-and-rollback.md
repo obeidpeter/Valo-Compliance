@@ -84,7 +84,10 @@ Everything that runs is tied to that SHA.
    - the known issues in `docs/valo/known-issues.json` as committed.
 
    It only reads. Update the known issues before the release commit.
-6. The owner has approved the deployment.
+6. The real-device browser checks in [supported browsers](supported-browsers.md) are made, with
+   synthetic details only, and recorded with the release notes; each problem they find is a known
+   issue (NFR-007).
+7. The owner has approved the deployment.
 
 ## Schema compatibility rule: expand, then contract
 

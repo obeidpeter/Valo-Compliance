@@ -702,7 +702,8 @@ jobs:
     name: Public pages on an emulated phone (NFR-002 lab check)
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
-    # The same Playwright download as the foundation job; a run has taken 13 minutes.
+    # The same Playwright download as the foundation job, and Playwright's Firefox and WebKit besides;
+    # a run with Chromium alone has taken 13 minutes.
     timeout-minutes: 30
     env:
       # How each test ends, for the requirement evidence register (decision 0010).
@@ -736,6 +737,10 @@ jobs:
         run: |
           pnpm --filter @workspace/api-server exec playwright install --with-deps chromium
           echo "CHROMIUM_EXECUTABLE_PATH=$(pnpm --filter @workspace/api-server exec node --input-type=module -e 'import {chromium} from "playwright"; process.stdout.write(chromium.executablePath())')" >> "$GITHUB_ENV"
+      # The other two engines the locked Playwright pins, for the checks in Firefox and WebKit
+      # (NFR-007, docs/valo/supported-browsers.md).
+      - name: Install the locked Playwright Firefox and WebKit
+        run: pnpm --filter @workspace/api-server exec playwright install --with-deps firefox webkit
       - name: Measure public pages on an emulated mid-range phone over slow 4G (NFR-002)
         run: pnpm --filter @workspace/api-server test:valo-page-performance
       - name: Check the public pages' keyboard, loading, empty, error and phone states and automated accessibility (WEB-002, NFR-006)
@@ -750,6 +755,8 @@ jobs:
         run: pnpm --filter @workspace/api-server test:valo-component-styles
       - name: Prove both journeys are one tap from the home page's hero, the mobile menu and the dock (WEB-001)
         run: pnpm --filter @workspace/api-server test:valo-primary-journeys-browser
+      - name: Check the public pages in Firefox and WebKit, on a phone with touch and at desktop width (NFR-007)
+        run: pnpm --filter @workspace/api-server test:valo-other-browsers
       # The harness the browser tests above share. A page they close, or an answer that fails, must
       # not fail whichever test is running at the time.
       - name: Check that a page closed while its answers are on their way, or an answer that fails, fails no other browser test

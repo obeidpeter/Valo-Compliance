@@ -5,10 +5,41 @@ import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { chromium, devices, type BrowserContextOptions } from "playwright";
+import { chromium, devices, firefox, webkit, type Browser, type BrowserContextOptions } from "playwright";
 import { startSyntheticApi, type SyntheticAnswer } from "./synthetic-api";
 
 const front = resolve(import.meta.dirname, "../../../valo");
+
+/** The three browser engines: Chromium, the engine of Chrome and Edge; Firefox; and WebKit, the
+ * engine of Safari. */
+export type Engine = "chromium" | "firefox" | "webkit";
+
+/** Launches an engine's browser. Chromium may be one this machine provides (CHROMIUM_EXECUTABLE_PATH);
+ * Firefox and WebKit are always Playwright's own builds, which `playwright install` puts in place. */
+export function launchEngine(engine: Engine): Promise<Browser> {
+  if (engine === "firefox") return firefox.launch();
+  if (engine === "webkit") return webkit.launch();
+  return chromium.launch({
+    ...(process.env.CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.CHROMIUM_EXECUTABLE_PATH } : {}),
+    args: ["--no-sandbox"],
+  });
+}
+
+/**
+ * A phone 360 pixels wide with a touch screen, as each engine can be one: Chromium as Chrome on an
+ * Android phone (Moto G4), WebKit with an iPhone's Safari settings (its browser name, screen density,
+ * mobile layout and touch) at that width, and Firefox, which has no phone mode, as a window that narrow
+ * with a touch screen.
+ */
+export const PHONES: Record<Engine, BrowserContextOptions> = {
+  chromium: { ...devices["Moto G4"] },
+  webkit: {
+    ...devices["iPhone 15"],
+    viewport: { width: 360, height: 640 },
+    screen: { width: 360, height: 640 },
+  },
+  firefox: { viewport: { width: 360, height: 640 }, hasTouch: true },
+};
 
 /** Answers an API request from the web server or from the browser, as `from` says. */
 type Answer = (
@@ -55,15 +86,17 @@ export async function startWebServer(answer: Answer) {
     if (!ready) await delay(250);
   }
   assert.ok(ready, "the compiled web app answers; build it first: pnpm --filter @workspace/valo run build");
-  const browser = await chromium.launch({
-    ...(process.env.CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.CHROMIUM_EXECUTABLE_PATH } : {}),
-    args: ["--no-sandbox"],
-  });
+  /** Each engine's browser, launched when a page first asks for it. */
+  const browsers = new Map<Engine, Promise<Browser>>();
+  const browserFor = (engine: Engine) => {
+    if (!browsers.has(engine)) browsers.set(engine, launchEngine(engine));
+    return browsers.get(engine)!;
+  };
 
-  /** A page in a browser context of its own; its API calls get the same answers, and any other host
-   * is unreachable. */
-  async function open(path: string, options: BrowserContextOptions) {
-    const context = await browser.newContext(options);
+  /** A page in a browser context of its own, in the engine asked for; its API calls get the same
+   * answers, and any other host is unreachable. */
+  async function open(path: string, options: BrowserContextOptions, engine: Engine = "chromium") {
+    const context = await (await browserFor(engine)).newContext(options);
     const page = await context.newPage();
     const unknown: string[] = [],
       errors: string[] = [],
@@ -100,12 +133,14 @@ export async function startWebServer(answer: Answer) {
     api,
     /** A page on the screen `options` describes, such as a phone or a desktop that is recorded. */
     open,
-    /** A phone-sized page (Moto G4). */
-    phone: (path: string) => open(path, { ...devices["Moto G4"] }),
+    /** A phone-sized page: in Chromium, a Moto G4; in another engine, its phone in PHONES. */
+    phone: (path: string, engine: Engine = "chromium") => open(path, PHONES[engine], engine),
     /** A page as wide as a desktop screen, where the site lays itself out in full. */
-    desktop: (path: string) => open(path, { viewport: { width: 1440, height: 900 } }),
+    desktop: (path: string, engine: Engine = "chromium") =>
+      open(path, { viewport: { width: 1440, height: 900 } }, engine),
     async close() {
-      await browser.close();
+      // A browser that could not launch has nothing to close, and the servers stop all the same.
+      await Promise.allSettled([...browsers.values()].map(async (browser) => (await browser).close()));
       server.kill("SIGTERM");
       await api.close();
     },
