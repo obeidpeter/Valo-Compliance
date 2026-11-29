@@ -7252,6 +7252,83 @@
       "file": "scripts/src/valo/database-tests.test.ts",
       "test": "the workflow starts the requirement's 30-minute load run by hand, and every other run's load step takes its minute",
       "proves": "The workflow can be started by hand with a choice of 1800, 600 or 60 seconds for the load step, 1800 by default; the load step takes the workflow's setting, which every other run sets to 60; a hand-started run gives the postgres job 60 minutes and has its own concurrency group; the rollback job's rerun of the previous release keeps its minute; and the local database command still reads the load step."
+    },
+    {
+      "requirement": "NFR-007",
+      "job": "web-performance",
+      "file": "artifacts/api-server/src/scripts/other-browsers.test.ts",
+      "test": "the supported-browser list names the browser builds these checks run, as the locked Playwright pins them",
+      "proves": "docs/valo/supported-browsers.md names the Playwright version the lockfile installs and the Chromium, Firefox and WebKit builds that version pins in its browsers.json, so the list of what CI runs changes with an upgrade; it does not show that those builds are the browsers' latest releases."
+    },
+    {
+      "requirement": "NFR-007",
+      "job": "web-performance",
+      "file": "artifacts/api-server/src/scripts/other-browsers.test.ts",
+      "test": "in Firefox, on a phone 360 pixels wide with touch, each server-rendered public page shows its heading, opens and closes its menu at a tap and then still has the server's title, with no page error or hydration mismatch, and scrolls sideways neither at 360 nor at 320 pixels wide",
+      "proves": "In Playwright's Firefox build on Linux, as a window 360 by 640 pixels with a touch screen, since it has no phone mode, each of the fifteen pages the compiled web server renders shows its main heading and opens and closes its menu at a tap, so its scripts have run; it then still has the title in the server's HTML, has reported no page error, hydration mismatch or unanswered API call, and does not scroll sideways at 360 or at 320 pixels wide; branded Firefox, a preceding version and a real device are not tested."
+    },
+    {
+      "requirement": "NFR-007",
+      "job": "web-performance",
+      "file": "artifacts/api-server/src/scripts/other-browsers.test.ts",
+      "test": "in Firefox, on a phone with touch, a tap opens the menu and another closes it, and a tap on one of its links opens that page, whose menu opens and leads on in turn",
+      "proves": "In Playwright's Firefox build on Linux, as a window 360 by 640 pixels with a touch screen, since it has no phone mode, a tap on the home page's menu button opens the menu with the header's five links and another tap closes it, a tap on Documents opens the library, and there a tap opens the menu again and a tap on Help opens the help page; no real device is tested."
+    },
+    {
+      "requirement": "NFR-007",
+      "job": "web-performance",
+      "file": "artifacts/api-server/src/scripts/other-browsers.test.ts",
+      "test": "in Firefox, on a phone with touch, one tap on either of the home page's hero links opens its journey",
+      "proves": "In Playwright's Firefox build on Linux, as a window 360 by 640 pixels with a touch screen, since it has no phone mode, one tap on the home page's “Create a document” opens sign-up with that choice and one tap on “Check my requirements” opens the requirements check, each titled for itself; no real device is tested."
+    },
+    {
+      "requirement": "NFR-007",
+      "job": "web-performance",
+      "file": "artifacts/api-server/src/scripts/other-browsers.test.ts",
+      "test": "in Firefox, on a phone with touch, the library's search lists only what the words typed into it find, and a tap on that card opens its page",
+      "proves": "In Playwright's Firefox build on Linux, as a window 360 by 640 pixels with a touch screen, since it has no phone mode, the library lists the six synthetic templates; a template's name typed into its search box goes into the page's address and leaves that template's card alone in the list, and a tap on the card opens its page with its name as the heading; no real device is tested."
+    },
+    {
+      "requirement": "NFR-007",
+      "job": "web-performance",
+      "file": "artifacts/api-server/src/scripts/other-browsers.test.ts",
+      "test": "in Firefox, at desktop width, each server-rendered page shows the header's five links in place of the menu button and does not scroll sideways",
+      "proves": "In Playwright's Firefox build on Linux at 1440 by 900 pixels, each of the fifteen pages the compiled web server renders shows the header's five links, each visible, hides the menu button, does not scroll sideways and reports no page error; branded Firefox is not tested."
+    },
+    {
+      "requirement": "NFR-007",
+      "job": "web-performance",
+      "file": "artifacts/api-server/src/scripts/other-browsers.test.ts",
+      "test": "in WebKit, on a phone 360 pixels wide with touch, each server-rendered public page shows its heading, opens and closes its menu at a tap and then still has the server's title, with no page error or hydration mismatch, and scrolls sideways neither at 360 nor at 320 pixels wide",
+      "proves": "In Playwright's WebKit build on Linux, with an iPhone's Safari settings at 360 by 640 pixels, each of the fifteen pages the compiled web server renders shows its main heading and opens and closes its menu at a tap, so its scripts have run; it then still has the title in the server's HTML, has reported no page error, hydration mismatch or unanswered API call, and does not scroll sideways at 360 or at 320 pixels wide; branded Safari, a preceding version and a real device are not tested."
+    },
+    {
+      "requirement": "NFR-007",
+      "job": "web-performance",
+      "file": "artifacts/api-server/src/scripts/other-browsers.test.ts",
+      "test": "in WebKit, on a phone with touch, a tap opens the menu and another closes it, and a tap on one of its links opens that page, whose menu opens and leads on in turn",
+      "proves": "In Playwright's WebKit build on Linux, with an iPhone's Safari settings at 360 by 640 pixels, a tap on the home page's menu button opens the menu with the header's five links and another tap closes it, a tap on Documents opens the library, and there a tap opens the menu again and a tap on Help opens the help page; no real device is tested."
+    },
+    {
+      "requirement": "NFR-007",
+      "job": "web-performance",
+      "file": "artifacts/api-server/src/scripts/other-browsers.test.ts",
+      "test": "in WebKit, on a phone with touch, one tap on either of the home page's hero links opens its journey",
+      "proves": "In Playwright's WebKit build on Linux, with an iPhone's Safari settings at 360 by 640 pixels, one tap on the home page's “Create a document” opens sign-up with that choice and one tap on “Check my requirements” opens the requirements check, each titled for itself; no real device is tested."
+    },
+    {
+      "requirement": "NFR-007",
+      "job": "web-performance",
+      "file": "artifacts/api-server/src/scripts/other-browsers.test.ts",
+      "test": "in WebKit, on a phone with touch, the library's search lists only what the words typed into it find, and a tap on that card opens its page",
+      "proves": "In Playwright's WebKit build on Linux, with an iPhone's Safari settings at 360 by 640 pixels, the library lists the six synthetic templates; a template's name typed into its search box goes into the page's address and leaves that template's card alone in the list, and a tap on the card opens its page with its name as the heading; no real device is tested."
+    },
+    {
+      "requirement": "NFR-007",
+      "job": "web-performance",
+      "file": "artifacts/api-server/src/scripts/other-browsers.test.ts",
+      "test": "in WebKit, at desktop width, each server-rendered page shows the header's five links in place of the menu button and does not scroll sideways",
+      "proves": "In Playwright's WebKit build on Linux at 1440 by 900 pixels, each of the fifteen pages the compiled web server renders shows the header's five links, each visible, hides the menu button, does not scroll sideways and reports no page error; branded Safari is not tested."
     }
   ]
 }

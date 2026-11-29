@@ -45,6 +45,11 @@
       "id": "KI-009",
       "summary": "No requirement is accepted. Cited CI tests are partial evidence, and acceptance needs the owner's review of each requirement.",
       "requirements": []
+    },
+    {
+      "id": "KI-011",
+      "summary": "Browsers are checked only in Playwright's own builds of Chromium, Firefox and WebKit on Linux, with phones emulated: no branded Edge, Firefox or Safari, no preceding major version and no real Android phone or iPhone has been checked. The real-device checks in docs/valo/supported-browsers.md wait on a person with the devices before a release.",
+      "requirements": ["NFR-007"]
     }
   ]
 }
