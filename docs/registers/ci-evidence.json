@@ -7406,6 +7406,132 @@
       "file": "artifacts/api-server/src/scripts/other-browsers.test.ts",
       "test": "in WebKit, at desktop width, each server-rendered page shows the header's five links in place of the menu button and does not scroll sideways",
       "proves": "In Playwright's WebKit build on Linux at 1440 by 900 pixels, each of the fifteen pages the compiled web server renders shows the header's five links, each visible, hides the menu button, does not scroll sideways and reports no page error; branded Safari is not tested."
+    },
+    {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/production-gate.test.ts",
+      "test": "a production build serves only its health check until the owner's approval of the launch is in the code",
+      "proves": "Without the owner's approval of the launch, a production build, with or without VALO_ENVIRONMENT=production, answers its health check as the rehearsal and 503 PRODUCTION_REHEARSAL_ONLY to every other request, each answer kept out of search engines and out of caches."
+    },
+    {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/production-gate.test.ts",
+      "test": "a launched production serves as staging does, its health check answering as staging's, and keeps its answers out of search engines",
+      "proves": "With an approval given in the test, a production build passes every request to the app's own routes as staging does, its health check answering as staging's, every answer still kept out of search engines, while a production build that names another profile stays shut."
+    },
+    {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/production-gate.test.ts",
+      "test": "staging and development pass the gate untouched, with or without the approval",
+      "proves": "Staging's and development's requests pass the production gate untouched, with no search-engine header added, whether or not an approval of the launch is given."
+    },
+    {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/profile-capabilities.test.ts",
+      "test": "the owner's approval of the launch gives production its launch capabilities and nothing else",
+      "proves": "The launch capabilities are exactly the customer features, privacy, the request counts, the operational jobs' schedule and page timing; with an approval production has those and no other, refused as before otherwise, without one it has none, and no other profile's capabilities change."
+    },
+    {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/profile-capabilities.test.ts",
+      "test": "only production is launched, and only with the owner's approval",
+      "proves": "Of every combination of settings the test knows, only production's two are launched, and only when an approval is given; none is launched without one."
+    },
+    {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/valo-runtime-activation.test.ts",
+      "test": "a launched production starts only on the database the launch made production's, and a build without the approval refuses it",
+      "proves": "Start-up on a launched build accepts only this configuration's database marked production, with its private files, keys and export queues, without asking for fixtures only, refuses a rehearsal's own database as waiting for the launch command and any other database, and a build without the approval refuses the launched database."
+    },
+    {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/valo-runtime-activation.test.ts",
+      "test": "the launch makes the rehearsal's own database production's, once, on a launched build with the operator's word, when it holds no fixture",
+      "proves": "The launch command asks nothing of the database without an approval, outside production or without the operator's own word, refuses any database but this configuration's rehearsal one and one that holds a fixture, locks the customers' tables, schedules the operational jobs before it marks the database production, cannot run twice, and keys are then recorded only on the launched database by a launched build."
+    },
+    {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/valo-runtime-activation.test.ts",
+      "test": "a rehearsal's database is set up with no operational job: only the launch schedules a production's",
+      "proves": "The empty-database bootstrap refuses to schedule operational jobs on a production database before asking it anything, so a rehearsal's database has none until the launch."
+    },
+    {
+      "requirement": "OPS-007",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/compatibility/host-network.test.ts",
+      "test": "the domain check expects a launched production to answer as staging does, and only once the launch is approved",
+      "proves": "The probe's domain check expects production's rehearsal answer without the approval and staging's answer from a launched production, so it fails a launched build that still rehearses, or an unlaunched one that does not, and the approval changes nothing for staging."
+    },
+    {
+      "requirement": "OPS-005",
+      "job": "foundation",
+      "file": "scripts/src/valo/launch-approval.test.ts",
+      "test": "an approval of the launch names the day and the checklist's own text, so a changed checklist is approved again",
+      "proves": "An approval of the launch passes only with a real day and the SHA-256 of the launch checklist's exact text; one of a changed checklist, a checksum in capitals or a day that is not one fails, and the approval in the code passes."
+    },
+    {
+      "requirement": "OPS-005",
+      "job": "foundation",
+      "file": "scripts/src/valo/launch-approval.test.ts",
+      "test": "the launch is not approved: production serves only its health check until the owner approves the checklist",
+      "proves": "The approval of the launch in the code is null, so no build opens production until the owner's approval of the checklist's exact text is put there."
+    },
+    {
+      "requirement": "OPS-005",
+      "job": "foundation",
+      "file": "scripts/src/valo/architecture-check.test.ts",
+      "test": "product code makes no approval of the launch and passes none, so production opens only on the one in the code",
+      "proves": "The launch-approval repository rule fails on product code that writes an approval's checksum, makes a value an approval by assertion, passes an approval other than its caller's or the code's to a function that takes one, or declares another parameter of its type, each listed function takes it where the list says, and the repository has none."
+    },
+    {
+      "requirement": "WEB-004",
+      "job": "foundation",
+      "file": "artifacts/valo/src/lib/launch.test.tsx",
+      "test": "a launched site lets search engines index the public pages and the released items' pages, and nothing else",
+      "proves": "Only the fixed public pages and the released items' pages may be indexed on the launched site; accounts, drafts, staff pages, sign-in, the API and other paths may not."
+    },
+    {
+      "requirement": "WEB-004",
+      "job": "foundation",
+      "file": "artifacts/valo/src/lib/launch.test.tsx",
+      "test": "until the launch every page stays out of search engines, and the pages ask for made-up details",
+      "proves": "Without the owner's approval of the launch the middleware keeps every page out of search engines, the robots route disallows the whole site, and the help, about and privacy pages ask for made-up details."
+    },
+    {
+      "requirement": "WEB-004",
+      "job": "foundation",
+      "file": "artifacts/valo/src/lib/launch.test.tsx",
+      "test": "every development notice in the web app's own words is kept from the launched site",
+      "proves": "Every file of the web app that asks for made-up details or says the site is not launched or still being built asks whether the site is launched, and the list of them is the expected one."
+    },
+    {
+      "requirement": "WEB-004",
+      "job": "foundation",
+      "file": "artifacts/valo/src/lib/launched-site.test.tsx",
+      "test": "the launched site lets search engines index its public pages and keeps the rest out",
+      "proves": "With an approval given in a process of its own, the middleware sends no search-engine header on public pages and released items' pages and keeps it on accounts, staff pages, sign-in and development pages, robots allows the public pages and names the sitemap, and a public page's metadata lets it be indexed while an unavailable one stays out."
+    },
+    {
+      "requirement": "WEB-004",
+      "job": "foundation",
+      "file": "artifacts/valo/src/lib/launched-site.test.tsx",
+      "test": "the launched site shows no development banner and asks no one for made-up details",
+      "proves": "With an approval given in a process of its own, the development banner renders nothing, the help page drops its question about real details and keeps the others, the about and privacy pages ask for no made-up details, and the site's description no longer says it is not launched."
+    },
+    {
+      "requirement": "WEB-004",
+      "job": "foundation",
+      "file": "artifacts/valo/src/lib/launch.test.tsx",
+      "test": "the paths the middleware does not see stay out of search engines, and the pages' header is the middleware's",
+      "proves": "The web build's configuration keeps the API's paths, the build's static files and the two icons out of search engines and leaves the pages' own header to the middleware, and the root layout describes the site as the build is."
     }
   ]
 }

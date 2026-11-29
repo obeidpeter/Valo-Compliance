@@ -30,7 +30,7 @@ No recorded evidence at all: none.
 
 ## Tests cited as evidence
 
-`docs/registers/ci-evidence.json` holds 1058 citations of 770 tests for 127 requirements (decision 0010).
+`docs/registers/ci-evidence.json` holds 1076 citations of 788 tests for 127 requirements (decision 0010).
 A CI job fails when a test cited for it does not pass, and each run's `readiness-report` artifact lists every citation's result.
 A citation is partial evidence: it never accepts a requirement.
 
@@ -108,13 +108,13 @@ A citation is partial evidence: it never accepts a requirement.
 | NFR-009 | 8 | postgres, web-performance |
 | NFR-010 | 10 | foundation, web-performance |
 | NFR-011 | 2 | foundation |
-| OPS-001 | 24 | foundation, postgres |
+| OPS-001 | 32 | foundation, postgres |
 | OPS-002 | 8 | foundation, postgres |
 | OPS-003 | 9 | foundation |
 | OPS-004 | 5 | foundation, postgres |
-| OPS-005 | 3 | foundation, postgres |
+| OPS-005 | 6 | foundation, postgres |
 | OPS-006 | 1 | foundation |
-| OPS-007 | 7 | foundation |
+| OPS-007 | 8 | foundation |
 | OPS-008 | 10 | foundation |
 | PAY-001 | 4 | foundation, postgres |
 | PAY-002 | 3 | foundation, postgres |
@@ -156,7 +156,7 @@ A citation is partial evidence: it never accepts a requirement.
 | WEB-001 | 8 | web-performance |
 | WEB-002 | 15 | foundation, web-performance |
 | WEB-003 | 10 | foundation, postgres, web-performance |
-| WEB-004 | 3 | foundation |
+| WEB-004 | 9 | foundation |
 | WRK-001 | 6 | postgres, web-performance |
 | WRK-002 | 2 | foundation |
 | WRK-003 | 17 | foundation, postgres, web-performance |

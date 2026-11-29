@@ -3,7 +3,7 @@
   "issues": [
     {
       "id": "KI-001",
-      "summary": "Production mode serves only /api/healthz until a reviewed launch change exists. Public launch, production deployment and live payments are not enabled, and each needs the owner's approval.",
+      "summary": "Production mode serves only /api/healthz until the owner approves the launch: the launch change is built (docs/architecture/launch-change.md) but applies only once LAUNCH_APPROVAL names the owner's approval of the launch checklist's exact text, which it does not. Public launch, production deployment and live payments are not enabled, and each needs the owner's approval.",
       "requirements": []
     },
     {
