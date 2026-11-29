@@ -768,7 +768,7 @@ export const PROFILE_CHECK_ENTRIES: Record<string, string> = {
     "each profile keeps its private files under a root of its own",
   "artifacts/api-server/src/platform/synthetic-identities.ts": "staging lets in only test accounts",
   "artifacts/api-server/src/platform/logger.ts": "a production build writes its log without colour",
-  "artifacts/api-server/src/app.ts":
+  "artifacts/api-server/src/platform/production-gate.ts":
     "the gate: a production build serves only the health check, unless it is staging",
   "artifacts/api-server/src/middlewares/clerkProxyMiddleware.ts":
     "the sign-in provider's proxy, which its production instances need, runs in a production build",

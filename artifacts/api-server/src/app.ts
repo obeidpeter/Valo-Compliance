@@ -3,7 +3,7 @@ import { requestLogging } from "./platform/http-logging";
 import { requestComplexityLimit } from "./platform/request-complexity";
 import { notFound, onError } from "./platform/http-errors";
 import { securityHeaders } from "./platform/security-headers";
-import { setting } from "./platform/settings";
+import { productionGate } from "./platform/production-gate";
 export { onError } from "./platform/http-errors";
 import { CLERK_PROXY_PATH, clerkProxyMiddleware } from "./middlewares/clerkProxyMiddleware";
 import { identityMiddleware } from "./middlewares/identity";
@@ -42,18 +42,8 @@ app.use((req, res, next) => {
   next();
 });
 // A production build is deliberately non-serving, before auth, webhooks and request bodies, unless it
-// names the staging profile (docs/architecture/launch-profiles.md); whether staging may start at all is
-// start-up's to check.
-app.use((req, res, next) => {
-  if (setting("NODE_ENV") !== "production" || setting("VALO_ENVIRONMENT") === "staging") return next();
-  res.setHeader("Cache-Control", "no-store");
-  res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
-  if (req.method === "GET" && req.path === "/api/healthz")
-    return res.json({ status: "ok", mode: "production-rehearsal", customerTrafficEnabled: false });
-  return res
-    .status(503)
-    .json({ error: "Valo is undergoing private launch validation.", code: "PRODUCTION_REHEARSAL_ONLY" });
-});
+// names the staging profile (platform/production-gate.ts).
+app.use(productionGate);
 // Each of the API's own requests is counted for the alerts on failures and time (NFR-003); production,
 // which answers only the health check, counts nothing.
 app.use(requestCounting());

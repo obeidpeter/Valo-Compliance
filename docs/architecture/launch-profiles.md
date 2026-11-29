@@ -24,7 +24,7 @@ The requirements, verbatim from the specification:
   production rehearsal (`NODE_ENV=production`, `VALO_RUNTIME_ACTIVATION=private-rehearsal-v1` and every
   check in `platform/valo-runtime-activation.ts` passing). Any other `NODE_ENV`, `staging` included,
   refuses to start.
-- **The production gate** (`app.ts`) is switched by `NODE_ENV=production` alone: it answers
+- **The production gate** (`platform/production-gate.ts`) is switched by `NODE_ENV=production` alone: it answers
   `GET /api/healthz` and 503 to everything else, before identity, the webhooks and every router.
 - **152 files guard on the runtime**: 83 in the API's own code, 57 operator scripts (none of them in the
   API image), 5 in the web app, 6 host scripts and 1 in `lib/valo-core`. Most call
@@ -176,7 +176,7 @@ Content in staging and production waits for the owner's decision above.
 - **The identity row** may say `staging` (migration `20261128204230_runtime_identity_staging`), and the
   empty-database bootstrap marks a fresh database as staging's with `--assign-empty-staging` and
   `VALO_EMPTY_DATABASE_BOOTSTRAP=approved-empty-staging`, once.
-- **The gate** (`app.ts`) stays shut for a production build unless it names staging; the request counts
+- **The gate** (`platform/production-gate.ts`) stays shut for a production build unless it names staging; the request counts
   are written in staging as in development.
 - **Not yet:** customer features, payments, messages and the operational jobs stay development-only in
   staging until slices 2 and 3 give them their capabilities, so staging serves sign-in, the health check
