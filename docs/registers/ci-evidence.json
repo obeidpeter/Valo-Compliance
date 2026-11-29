@@ -7224,6 +7224,27 @@
       "file": "artifacts/api-server/src/modules/compatibility/host-network.test.ts",
       "test": "the providers check asks each provider the configuration names at its API's root, never a monitor check's own address",
       "proves": "The probe's providers check asks Paystack's API, at the address its contract names, the sign-in provider's backend at the address its SDK uses for a production instance, and the monitoring service's host, each at its root and only when the configuration names it, never with a key or at a monitor check's own address; it reports each host's status or error code, fails when one cannot be reached or answers with a server error, and fails when the configuration names none or a monitor address that is not one."
+    },
+    {
+      "requirement": "NFR-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/lib/valo-availability-report.test.ts",
+      "test": "a finished month's report counts the checks' lines, the incident log and the maintenance windows it was given, with the calculation's figures",
+      "proves": "The monthly report reads a month's check lines from one file or several, the incident log and the maintenance windows, says how many lines it read and how many failed, how many incidents of each group and windows touch the month, and gives each group's figures exactly as the availability calculation makes them from the same inputs, and puts nothing of an incident in the report, its id and its other fields included."
+    },
+    {
+      "requirement": "NFR-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/lib/valo-availability-report.test.ts",
+      "test": "an input that is not what the report reads is refused by where it is, never by what it says",
+      "proves": "The report refuses a check line, an incident or a maintenance window it cannot read, naming its file and line or its entry's number and never its content, and refuses a month that has not ended, a month that is not one, and a report without check lines."
+    },
+    {
+      "requirement": "NFR-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/lib/valo-availability-report.test.ts",
+      "test": "the report command needs every input, reads the files it is given, and prints the report or a refusal's code alone",
+      "proves": "The operator's report command prints the month's report from the files it is given, refuses to run without the check lines, the incident log or the maintenance windows, with a repeated month or an unknown option, and reports an unreadable file or input by its code and place alone, with nothing on standard output."
     }
   ]
 }
