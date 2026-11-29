@@ -5039,7 +5039,28 @@
       "job": "foundation",
       "file": "artifacts/api-server/src/platform/valo-runtime-activation.test.ts",
       "test": "staging starts only as itself: its own database, private files and test keys, and none of production's",
-      "proves": "Staging's start-up refuses, each on its own, a missing or malformed database identifier or private directory, files that overlap another environment's, a live Paystack or sign-in key, customer AI on, a sandbox switch unset or on without Paystack's test key, any of production's own settings, and a database whose identity row is not staging's with those files; production refuses staging's settings and a staging database in turn."
+      "proves": "Staging's start-up refuses, each on its own, a missing or malformed database identifier or private directory, files that overlap another environment's, a live Paystack or sign-in key, customer AI on, a sandbox switch unset or on without Paystack's test key, any of production's own settings, and a database whose identity row is not staging's with those files, or records another sign-in instance or payment mode than the configuration's, or a sign-in key that names no instance; production refuses staging's settings and a staging database in turn, and a rehearsal another sign-in instance or payment mode than its own row records, a live key without the site's origin, and the site moved to another host."
+    },
+    {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/valo-runtime-activation.test.ts",
+      "test": "a configuration signs in with its test key's instance, or with a live key the instance of the site's own host, and its payment mode is its key's",
+      "proves": "The sign-in instance a configuration signs in with is a test key's own host, read with the provider's own parser and in lower case, whatever the site's origin, and for a live key the instance of the site's own host, whatever host the key names, as the API's identity middleware derives it; none without a key; a key that is not a publishable key or names no host, or a host with a path, a doubled dot or a leading hyphen, is refused, and so is a live key without the site's https origin; the payment mode is Paystack's test or live mode from its secret key, none without one, and any other key is refused."
+    },
+    {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/valo-runtime-activation.test.ts",
+      "test": "the bootstrap records staging's sign-in instance and payment mode, and only the operator's approved command changes them, on staging's own database",
+      "proves": "The empty-database bootstrap records staging's sign-in instance and payment mode with its marker; the operator's command records changed keys only with staging's own approval word, only from a configuration staging would start with and only on a database already marked as staging's with its files, reports the keys it replaced and records a key taken away as none, and each refusal leaves the record as it was."
+    },
+    {
+      "requirement": "OPS-001",
+      "job": "foundation",
+      "file": "lib/db/scripts/phase1-migrations.test.mjs",
+      "test": "phase 2 migration chain preserves applied phase 1 SQL, staff access and history",
+      "proves": "The runtime identity migrations keep every row; the identity row may then say staging with its own private files' fingerprint, and record the sign-in instance and payment mode an environment was set up with: a lower-case host and a test or live mode, neither on a development row and never a live mode on staging's, which the API's own login reads and cannot change."
     },
     {
       "requirement": "OPS-001",
