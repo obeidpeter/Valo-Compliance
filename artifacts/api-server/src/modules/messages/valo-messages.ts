@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
-import { valoMessages, type db } from "@workspace/db";
+import { eq, sql } from "drizzle-orm";
+import { valoMessages, valoSafetySwitches, type db } from "@workspace/db";
 import { MESSAGE_KINDS, type MessageKind } from "./message-policy";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -16,6 +16,15 @@ export async function messagesReady(tx: Pick<Tx, "execute">) {
     await tx.execute<{ present: boolean }>(sql`select to_regclass('valo_messages') is not null as present`)
   ).rows;
   return table?.present === true;
+}
+
+/** Whether staff have paused every message (the safety switch `messages`): a paused message waits. */
+export async function messagesPaused(tx: Pick<Tx, "select">) {
+  const [pause] = await tx
+    .select({ enabled: valoSafetySwitches.enabled })
+    .from(valoSafetySwitches)
+    .where(eq(valoSafetySwitches.key, "messages"));
+  return pause !== undefined && !pause.enabled;
 }
 
 /**

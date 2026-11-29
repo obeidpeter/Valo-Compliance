@@ -89,6 +89,44 @@ export function standInSender(options: { keep?: boolean; refuse?: () => boolean 
   return sender;
 }
 
+/** How long a sender has to answer one attempt, within the attempt's lease. */
+export const SEND_TIMEOUT_MS = 18_000;
+
+/**
+ * Hands one message to a sender and answers with the sender's reference for it, or undefined when the
+ * sender refused it, did not answer within `timeoutMs`, or answered without a reference. Past the time,
+ * the sender's call is told to stop.
+ *
+ * Only an optional message is answered as one to an address Valo has stopped sending to, so for a necessary
+ * message an answer without a reference is no answer either. Undefined never means the message was not
+ * sent: the sender may still have taken it, so a retry offers it again with the same idempotency key.
+ */
+export async function offerToSender(
+  sender: MessageSender,
+  message: Omit<OutgoingMessage, "signal">,
+  timeoutMs = SEND_TIMEOUT_MS,
+): Promise<string | undefined> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(Error("MESSAGE_SENDER_TIMEOUT"));
+      }, timeoutMs);
+    });
+    const taken = await Promise.race([sender.send({ ...message, signal: controller.signal }), timeout]);
+    if (!("providerMessageId" in taken) || !taken.providerMessageId?.trim())
+      throw Error("MESSAGE_SENDER_REFERENCE_MISSING");
+    return taken.providerMessageId.slice(0, 200);
+  } catch {
+    // A refusal, a timeout or no answer: the caller records that the attempt was not taken.
+    return undefined;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 /**
  * The sender the worker uses, from `VALO_MESSAGE_SENDER`. Only the stand-in exists: a real sender waits for
  * the owner's approval of a provider and a sender address (part 2). Unset, there is none, and every message

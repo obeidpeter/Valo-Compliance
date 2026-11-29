@@ -20,6 +20,11 @@ export type MessageKind = keyof typeof MESSAGE_KINDS;
 /** How many times a message is offered to a sender before it fails. The table holds it to this. */
 export const MESSAGE_ATTEMPT_LIMIT = 5;
 
+/** How long an attempt holds its message: no other attempt is made at it meanwhile. */
+export const MESSAGE_LEASE_MS = 30_000;
+/** How long a message waits before it is looked at again when something stops it for now. */
+export const MESSAGE_HOLD_MS = { paused: 5 * 60_000, noSender: 15 * 60_000 } as const;
+
 /** When a message whose attempt was not taken is offered again, or null once its attempts are spent. */
 export function messageRetryAt(attempt: number, now: Date) {
   if (!Number.isInteger(attempt) || attempt < 1) throw Error("INVALID_MESSAGE_ATTEMPT");
