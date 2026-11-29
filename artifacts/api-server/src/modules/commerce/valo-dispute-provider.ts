@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { ValoProblem } from "../../platform/valo-problem";
 import { verifiedDispute } from "./valo-dispute-schema";
-import { paystackRequest, sandboxPaymentsConfigured } from "./valo-paystack-contract";
+import { paystackRequest, paymentsConfigured } from "./valo-paystack-contract";
 import { assertRecoveryEffectsAllowed } from "../../platform/valo-recovery-effects";
 import { setting } from "../../platform/settings";
 
@@ -272,5 +272,5 @@ export function makeDisputeTransport(
 export const disputeTransport = makeDisputeTransport(
   paystackRequest,
   fetch,
-  () => sandboxPaymentsConfigured() && setting("VALO_SANDBOX_DISPUTES_ENABLED") === "true",
+  () => paymentsConfigured() && setting("VALO_SANDBOX_DISPUTES_ENABLED") === "true",
 );

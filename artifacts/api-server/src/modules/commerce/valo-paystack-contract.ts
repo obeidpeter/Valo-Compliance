@@ -187,7 +187,7 @@ export function paystackEventFamily(event: string): "charge" | "refund" | "dispu
   if (/^charge\.dispute\.(create|remind|resolve)$/.test(event)) return "dispute";
   return undefined;
 }
-export function sandboxPaymentsConfigured() {
+export function paymentsConfigured() {
   return (
     allows("test-payments") &&
     setting("VALO_SANDBOX_CHECKOUT_ENABLED") === "true" &&

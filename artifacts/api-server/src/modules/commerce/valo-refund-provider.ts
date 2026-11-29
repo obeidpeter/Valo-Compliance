@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { paystackRequest, sandboxPaymentsConfigured } from "./valo-paystack-contract";
+import { paystackRequest, paymentsConfigured } from "./valo-paystack-contract";
 import { ValoProblem } from "../../platform/valo-problem";
 import { setting } from "../../platform/settings";
 const providerId = z
@@ -28,7 +28,7 @@ export type RefundProvider = {
   }): Promise<unknown>;
 };
 export const refundProvider: RefundProvider = {
-  configured: () => sandboxPaymentsConfigured() && setting("VALO_SANDBOX_REFUNDS_ENABLED") === "true",
+  configured: () => paymentsConfigured() && setting("VALO_SANDBOX_REFUNDS_ENABLED") === "true",
   async find(reference) {
     const data = z
       .array(z.unknown())

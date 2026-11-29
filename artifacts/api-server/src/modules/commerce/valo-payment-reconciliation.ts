@@ -14,7 +14,7 @@ import { ValoProblem } from "../../platform/valo-problem";
 import { singleRow } from "../../platform/rows";
 import { orderEditions } from "./checkout-editions";
 import { settleVerifiedOrder } from "./valo-commerce";
-import { orderDifferences, paystack, sandboxPaymentsConfigured } from "./valo-paystack-contract";
+import { orderDifferences, paystack, paymentsConfigured } from "./valo-paystack-contract";
 import { refundBalance } from "./valo-refund-provider";
 import { requireFinance, type FinanceActor } from "./valo-refunds";
 
@@ -111,7 +111,7 @@ async function orderFindings(job: Check) {
 /** Durable daily reconciliation queue (docs/architecture/reconciliation.md). A worker restart cannot
  * erase the day/order key. Missing credentials do not consume attempts or manufacture matched results. */
 export async function reconcilePayments() {
-  if (!sandboxPaymentsConfigured()) return;
+  if (!paymentsConfigured()) return;
   await db.execute(sql`insert into valo_payment_reconciliations(id,workspace_id,order_id,day)
     select gen_random_uuid(),workspace_id,id,to_char(now() at time zone 'UTC','YYYY-MM-DD')
     from valo_orders where status <> 'created'

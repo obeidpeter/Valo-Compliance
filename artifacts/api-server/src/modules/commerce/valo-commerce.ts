@@ -28,7 +28,7 @@ import {
   paystackEventFamily,
   UnmatchedPaymentEvent,
   verifiedTransaction,
-  sandboxPaymentsConfigured,
+  paymentsConfigured,
   type VerifiedTransaction,
 } from "./valo-paystack-contract";
 import { trustedSiteOrigin } from "../../lib/valo-site-origin";
@@ -396,7 +396,7 @@ class EndedOrdersUnchecked extends Error {
  * merchant there is nobody to ask, and no payment can be started either.
  */
 async function endedOrdersLookedAt(tx: Tx, actor: WorkspaceActor, editions: string[], looked: boolean) {
-  if (looked || !sandboxPaymentsConfigured()) return;
+  if (looked || !paymentsConfigured()) return;
   const ended = await endedEditionOrders(tx, actor, editions);
   if (ended.length) throw new EndedOrdersUnchecked(ended);
 }
@@ -719,7 +719,7 @@ async function checkoutOrder(
     await endedOrdersLookedAt(tx, actor, orderEditions(order.line), looked);
     if (order.checkoutUrl) return order;
     if (!origin) throw new ValoProblem(503, "The trusted checkout return address is not configured.");
-    if (!sandboxPaymentsConfigured())
+    if (!paymentsConfigured())
       throw new ValoProblem(503, "Sandbox checkout needs a configured test merchant.");
     const recent = await tx
       .select({ id: valoEvents.id })
@@ -1079,7 +1079,7 @@ export async function recordPaymentEvent(raw: Buffer) {
   return { received: true, duplicate: !inserted };
 }
 export async function processPaymentEvents() {
-  if (!sandboxPaymentsConfigured()) return;
+  if (!paymentsConfigured()) return;
   const events = await db
     .select()
     .from(valoPaymentEvents)

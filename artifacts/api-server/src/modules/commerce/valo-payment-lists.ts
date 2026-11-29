@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { db, valoOrders, valoPaymentEvents, valoPaymentLists } from "@workspace/db";
-import { paystack, sandboxPaymentsConfigured, type ListedTransactions } from "./valo-paystack-contract";
+import { paystack, paymentsConfigured, type ListedTransactions } from "./valo-paystack-contract";
 import { reconcilePayments } from "./valo-payment-reconciliation";
 
 /** How long a day's list that could not be read is left alone before it is asked for again. */
@@ -60,7 +60,7 @@ async function recordEndedDays(last: string) {
  * Paystack is asked outside any transaction, and nothing about an order, a payment or a grant changes.
  */
 export async function listProviderTransactions(now = new Date()) {
-  if (!sandboxPaymentsConfigured()) return null;
+  if (!paymentsConfigured()) return null;
   const last = previousUtcDay(now);
   await recordEndedDays(last);
   // A day is listed only once it has ended, so its list is whole.

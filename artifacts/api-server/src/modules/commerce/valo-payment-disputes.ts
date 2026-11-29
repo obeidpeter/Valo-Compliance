@@ -1,7 +1,7 @@
 import { randomUUID, createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { db, valoOrders, valoEntitlements, valoPaymentDisputes, valoEvents } from "@workspace/db";
-import { paystackRequest, sandboxPaymentsConfigured } from "./valo-paystack-contract";
+import { paystackRequest, paymentsConfigured } from "./valo-paystack-contract";
 import { ValoProblem } from "../../platform/valo-problem";
 import { verifiedDispute } from "./valo-dispute-schema";
 import { singleRow } from "../../platform/rows";
@@ -108,13 +108,13 @@ export async function storeVerifiedDispute(providerId: string, raw: unknown) {
   });
 }
 export async function syncDispute(providerId: string) {
-  if (!sandboxPaymentsConfigured()) return false;
+  if (!paymentsConfigured()) return false;
   verifiedDispute.shape.id.parse(providerId);
   await storeVerifiedDispute(providerId, await paystackRequest("/dispute/" + encodeURIComponent(providerId)));
   return true;
 }
 export async function reconcileKnownDisputes() {
-  if (!sandboxPaymentsConfigured()) return;
+  if (!paymentsConfigured()) return;
   const rows = await db
     .select()
     .from(valoPaymentDisputes)

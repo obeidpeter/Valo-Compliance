@@ -11,7 +11,7 @@ import {
   PAYSTACK_API,
   paystack,
   paystackEventFamily,
-  sandboxPaymentsConfigured,
+  paymentsConfigured,
 } from "./valo-paystack-contract";
 const raw = Buffer.from('{"event":"charge.success","data":{"id":123, "amount":1.50}}'),
   secret = "whsec_synthetic_control_not_a_credential";
@@ -334,14 +334,14 @@ test("staging asks Paystack for a checkout in test mode as development does, and
       ["production", { VALO_ENVIRONMENT: undefined }],
     ] as const) {
       configure(change);
-      assert.equal(sandboxPaymentsConfigured(), false, why);
+      assert.equal(paymentsConfigured(), false, why);
       await assert.rejects(charge(), { status: 503 }, why);
     }
     assert.equal(requests, 0, "no request reached the merchant");
     // A staging deployment is staging, whatever its host marks it.
     for (const change of [{}, { REPLIT_DEPLOYMENT: "1" }]) {
       configure(change);
-      assert.equal(sandboxPaymentsConfigured(), true);
+      assert.equal(paymentsConfigured(), true);
       assert.equal(await charge(), "https://checkout.paystack.com/synthetic");
     }
     assert.equal(requests, 2);
