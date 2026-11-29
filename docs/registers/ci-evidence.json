@@ -3716,7 +3716,7 @@
       "job": "foundation",
       "file": "artifacts/api-server/src/modules/commerce/valo-paystack-contract.test.ts",
       "test": "no merchant call is made with a live key, in production, in a deployment or in a recovery run",
-      "proves": "Checkout with a live secret key, no key, production mode, a deployment, sandbox checkout switched off or an isolated recovery run is refused before any request reaches Paystack, while the same call with a test key in the development sandbox reaches the controlled transport."
+      "proves": "Checkout with a live secret key, no key, production mode, a deployment, sandbox checkout switched off or an isolated recovery run is refused before any request reaches Paystack, while the same call with a test key in the development sandbox reaches the controlled transport. Each refusal is in its mode's words: test mode's in development, and in production words that name no test."
     },
     {
       "requirement": "PAY-003",
@@ -6173,7 +6173,7 @@
       "job": "postgres",
       "file": "artifacts/api-server/src/routes/valo-manual-library.integration.test.ts",
       "test": "manual publishing through staff HTTP routes and public readers",
-      "proves": "Through the API, with Paystack stood in for, checkout for a released premium edition is created on the server, which sends Paystack the order's own reference and amount and the account's address and no card detail, and returns Paystack's hosted page; starting it again returns the same page without asking Paystack again, and nothing is granted until the server's own check. No real Paystack call is made."
+      "proves": "Through the API, with Paystack stood in for, checkout for a released premium edition is created on the server, which sends Paystack the order's own reference and amount and the account's address and no card detail, and returns Paystack's hosted page; starting it again returns the same page without asking Paystack again, and nothing is granted until the server's own check. No real Paystack call is made. While payments are switched off, or have no key, that page is not offered again and Paystack is not asked, and once they are on the same page is offered, which the order kept."
     },
     {
       "requirement": "PAY-006",
@@ -7566,7 +7566,7 @@
       "job": "foundation",
       "file": "artifacts/api-server/src/modules/commerce/payment-words.test.ts",
       "test": "the purchases screen's message says test mode's words only where test payments are taken",
-      "proves": "The purchases answer's message speaks of test transactions only where test payments are taken, and in a launched production says whether payments are taken by Paystack or not open yet, with no word of a test, and that a saved order does not prove payment."
+      "proves": "The purchases answer's message speaks of test transactions only where test payments are taken, and in a launched production says whether payments are taken by Paystack or that no payment page is offered until they open again, with no word of a test, and that a saved order does not prove payment."
     },
     {
       "requirement": "PAY-009",
@@ -7861,6 +7861,41 @@
       "file": "lib/db/scripts/phase1-migrations.test.mjs",
       "test": "phase 2 migration chain preserves applied phase 1 SQL, staff access and history",
       "proves": "After the sale policy migrations Valo's refund policy starts empty, a version keeps its words with their own checksum and a label that is never the test policy's, never changes in place or goes, closes once, from now or later, keeps its history digest, and reaches a customer request only through its reader, which returns no version until one is in effect."
+    },
+    {
+      "requirement": "PAY-002",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/commerce/valo-paystack-contract.test.ts",
+      "test": "while payments are not on with their key, a request is told so in test mode's words where test payments are taken, and in words that name no test in production",
+      "proves": "While payments are not switched on with their key, a request that would ask Paystack is refused in test mode's words in development and staging, and in production, launched or not, in words that name no test, sandbox, merchant or approval."
+    },
+    {
+      "requirement": "PAY-002",
+      "job": "foundation",
+      "file": "artifacts/valo/src/components/purchase-order-card.test.tsx",
+      "test": "while payments are not open, a live order's card offers no payment page or status check and says why, and a test order's card offers both",
+      "proves": "While live payments are not on, a live order's card offers no payment page and no status check and says the order cannot be paid or checked now and stays in the purchases, and offers both once they are on; a test order's card offers both."
+    },
+    {
+      "requirement": "PAY-002",
+      "job": "web-performance",
+      "file": "artifacts/api-server/src/scripts/workspace-accessibility.test.ts",
+      "test": "in a launched production, while payments are not open, the purchases screen says so and a live order's card offers no payment page or status check",
+      "proves": "In a browser, a launched production's purchases screen shows the server's words in a notice that payments are not open, and a pending live order's card offers no payment page or status check and says why, with nothing of a test; once payments are on, the notice goes and both are offered."
+    },
+    {
+      "requirement": "OPS-008",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/valo-runtime-activation.test.ts",
+      "test": "the payment jobs' schedules are taken off a launched production's own database only with the operator's word for it",
+      "proves": "Before production goes back to a build without the approval of live payments, the payment jobs' schedules are taken off only with the removal's own word, which neither the schedule's nor any other command's stands in for, and only on this configuration's launched database, whose identity row is read and held first."
+    },
+    {
+      "requirement": "OPS-008",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/operations/valo-operations-queue.test.ts",
+      "test": "the payment jobs' schedules are taken off the queue, and only theirs",
+      "proves": "Taking the payment jobs off removes their schedules from the operations queue and no other; a build without the approval of live payments then finds the schedules it expects, while it refuses them before, and a build with the approval finds them missing."
     }
   ]
 }
