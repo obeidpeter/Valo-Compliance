@@ -8,8 +8,9 @@ import {
   noticesMessage,
   receiptMessage,
   refundMessage,
+  supportDigestMessage,
 } from "./message-text";
-import { accessRepliesAllowed } from "./message-policy";
+import { accessRepliesAllowed, lagosDay, SUPPORT_DIGEST_HOUR, supportDigestDay } from "./message-policy";
 import { sellerLine } from "../../platform/business-details";
 import {
   configuredMessageSender,
@@ -371,6 +372,66 @@ test("support may email a reply to someone who could not sign in only while the 
     assert.equal(senderSendsEmail(env), false, JSON.stringify(env));
 });
 
+test("the daily message to support staff counts what waits as the staff alerts do, names no customer, and is never composed when nothing waits (SRV-002)", () => {
+  const digest = supportDigestMessage(
+    { day: "2026-11-30", untaken: 2, overdue: 1, overdueHours: 48 },
+    "https://valo.example",
+  );
+  assert.equal(digest.subject, "Enquiries waiting for Valo support on 30 Nov 2026");
+  assert.equal(
+    digest.text.split("\n").slice(0, 3).join("\n"),
+    [
+      "On 30 Nov 2026, enquiries are waiting for Valo's support staff:",
+      "- not yet taken by anyone: 2",
+      "- waiting on Valo for more than 48 hours: 1",
+    ].join("\n"),
+  );
+  assert.match(digest.text, /They are under Support on the staff page: https:\/\/valo\.example\/staff/);
+  assert.match(digest.text, /because you are a member of Valo's support staff/);
+  assert.match(digest.text, /names no one who sent them/);
+  assert.match(digest.text, /stops when your support role ends, so it has no unsubscribe link/);
+  assert.doesNotMatch(digest.text, /delivered|workspace|@/i);
+  // A count of none is said as such, and without the site's address it says how to find the page.
+  const quiet = supportDigestMessage({ day: "2026-11-30", untaken: 0, overdue: 3, overdueHours: 48 }, null);
+  assert.match(quiet.text, /- not yet taken by anyone: 0\n/);
+  assert.match(quiet.text, /on the staff page: open Valo, choose Staff, then Support\./);
+  // Nothing waiting is never a message, and a count or a day that is not one is refused.
+  assert.throws(
+    () => supportDigestMessage({ day: "2026-11-30", untaken: 0, overdue: 0, overdueHours: 48 }, null),
+    /MESSAGE_NOTHING_WAITS/,
+  );
+  for (const counts of [
+    { untaken: -1, overdue: 1, overdueHours: 48 },
+    { untaken: 1.5, overdue: 1, overdueHours: 48 },
+    { untaken: 1, overdue: Number.NaN, overdueHours: 48 },
+    { untaken: 1, overdue: 1, overdueHours: 0 },
+  ])
+    assert.throws(
+      () => supportDigestMessage({ day: "2026-11-30", ...counts }, null),
+      /MESSAGE_COUNT_INVALID/,
+      JSON.stringify(counts),
+    );
+  assert.throws(
+    () => supportDigestMessage({ day: "30/11/2026", untaken: 1, overdue: 0, overdueHours: 48 }, null),
+    /MESSAGE_DAY_INVALID/,
+  );
+});
+
+test("the daily message to support staff is owed from 08:00 on a Lagos clock until that day ends (SRV-002)", () => {
+  assert.equal(SUPPORT_DIGEST_HOUR, 8);
+  // Lagos is an hour ahead of UTC all year.
+  assert.equal(supportDigestDay(new Date("2026-11-30T06:59:59Z")), null);
+  assert.equal(supportDigestDay(new Date("2026-11-30T07:00:00Z")), "2026-11-30");
+  assert.equal(supportDigestDay(new Date("2026-11-30T22:59:59Z")), "2026-11-30");
+  assert.equal(supportDigestDay(new Date("2026-11-30T23:00:00Z")), null);
+  assert.equal(lagosDay(new Date("2026-11-30T23:00:00Z")), "2026-12-01");
+  assert.equal(supportDigestDay(new Date("2026-12-01T07:00:00Z")), "2026-12-01");
+  // A year's turn and a month's end are days like any other.
+  assert.equal(supportDigestDay(new Date("2026-12-31T23:30:00Z")), null);
+  assert.equal(supportDigestDay(new Date("2027-01-01T12:00:00Z")), "2027-01-01");
+  assert.equal(supportDigestDay(new Date("2027-02-28T23:30:00Z")), null);
+});
+
 test("the design note shows the owner each message's words as the code composes them (WRK-003)", () => {
   const page = readFileSync(
     fileURLToPath(new URL("../../../../../docs/architecture/messages.md", import.meta.url)),
@@ -420,6 +481,7 @@ test("the design note shows the owner each message's words as the code composes 
       },
       origin,
     ),
+    supportDigestMessage({ day: "2026-11-30", untaken: 2, overdue: 1, overdueHours: 48 }, origin),
   ];
   for (const message of shown)
     assert.ok(

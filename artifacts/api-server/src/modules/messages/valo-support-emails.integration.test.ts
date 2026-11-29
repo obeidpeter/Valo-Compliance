@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import {
   db,
   pool,
@@ -18,8 +18,14 @@ import { createTicket } from "../support";
 import * as support from "../support/valo-support-lifecycle";
 import { resolveWorkspace } from "../workspaces";
 import { standInSender, type MessageSender } from "./message-sender";
+import { runMessagesJob } from "./messages-job";
 import { recordDeliveryReports, recordEmailEvent } from "./valo-email-events";
-import { dispatchDueSupportEmails, dispatchSupportEmail } from "./valo-support-emails";
+import {
+  dispatchDueSupportEmails,
+  dispatchSupportEmail,
+  oweSupportDigests,
+  waitingEnquiries,
+} from "./valo-support-emails";
 
 /**
  * A reply by email to someone who could not sign in (docs/architecture/messages.md, slice 4b), against the real
@@ -308,6 +314,228 @@ test(
       await restorePause();
       if (switchBefore === undefined) delete process.env.VALO_ACCESS_REPLIES;
       else process.env.VALO_ACCESS_REPLIES = switchBefore;
+    }
+  },
+);
+
+/**
+ * The daily message to support staff (docs/architecture/messages.md, slice 4c), against the real database:
+ * synthetic staff assignments and requests, the stand-in, and no real message to anyone. Other tests leave
+ * enquiries and members of support staff in the database, so it reads only its own staff's rows, on days of
+ * its own far from today, says what waits itself where the words must be exact, and removes those days' rows
+ * when it ends.
+ */
+test(
+  "the daily message to support staff is owed from 08:00 Lagos time to each member of support staff while an enquiry waits, once a day, counts what the alerts count, and names no customer (SRV-002)",
+  { skip: process.env.VALO_RUN_DB_TESTS !== "synthetic-development-only", timeout: 120000 },
+  async (t) => {
+    assert.equal(process.env.NODE_ENV, "development");
+    assert.ok(!process.env.REPLIT_DEPLOYMENT);
+    const { setPause, restorePause } = await messagesFixture();
+    const prefix = `synthetic-support-digest-${randomUUID()}`;
+    /** A member of staff of the test's own, in one role, as the table allows. */
+    const assign = async (
+      name: string,
+      role: "support" | "content",
+      set: Partial<typeof valoStaffAssignments.$inferInsert> = {},
+    ) => {
+      const identityId = `${prefix}-${name}`;
+      await db.insert(valoStaffAssignments).values({
+        id: randomUUID(),
+        identityId,
+        role,
+        grantedBy: "synthetic-ci",
+        reason: "Isolated support digest test",
+        ...set,
+      });
+      return identityId;
+    };
+    const first = await assign("first", "support");
+    const second = await assign("second", "support");
+    const ended = await assign("ended", "support", { active: false });
+    const expired = await assign("expired", "support", {
+      grantMode: "break_glass",
+      grantedAt: new Date(Date.now() - 2 * 60 * 60_000),
+      expiresAt: new Date(Date.now() - 60 * 60_000),
+    });
+    const content = await assign("content", "content");
+    const ours = [first, second, ended, expired, content];
+    // Days of the test's own; the owe step and the dispatcher are handed the time on a Lagos clock.
+    const days = ["2031-03-10", "2031-03-11", "2031-03-12", "2031-03-14"];
+    const at = (day: string, time: string) => new Date(`${day}T${time}+01:00`);
+    const rowsOf = (day: string) =>
+      db
+        .select()
+        .from(valoSupportEmails)
+        .where(and(eq(valoSupportEmails.day, day), inArray(valoSupportEmails.recipientIdentityId, ours)));
+    /** Whom of the test's own staff a day's messages are owed to, in order. */
+    const owedTo = async (day: string) =>
+      (await rowsOf(day)).flatMap((row) => (row.recipientIdentityId ? [row.recipientIdentityId] : [])).sort();
+    const rowFor = async (day: string, identityId: string) =>
+      (await rowsOf(day)).find((row) => row.recipientIdentityId === identityId)!;
+    const nothing = async () => ({ untaken: 0, overdue: 0 });
+    // Something waits whatever other tests left: a request nobody has taken yet, from an address of its own.
+    const address = `synthetic-digest-${randomUUID().slice(0, 12)}@example.invalid`;
+    await saveAccessSupport(
+      {
+        idempotencyKey: randomUUID(),
+        email: address,
+        topic: "account_access",
+        message: "Synthetic request that waits for support staff.",
+      },
+      `socket-${randomUUID()}`,
+    );
+    const guard = guardNestedConnections({ db, pool });
+    try {
+      await setPause(false);
+      await t.test(
+        "nothing is owed before 08:00; from 08:00 the day's message is owed once to each member of support staff, and to no one else",
+        async () => {
+          const [day] = days as [string];
+          assert.deepEqual(await oweSupportDigests(at(day, "07:59:59")), { owed: 0 });
+          assert.deepEqual(await owedTo(day), []);
+          const owed = await oweSupportDigests(at(day, "08:00:00"));
+          // Other tests' support staff are owed theirs too.
+          assert.ok(owed.owed >= 2, JSON.stringify(owed));
+          assert.deepEqual(await owedTo(day), [first, second].sort());
+          for (const row of await rowsOf(day))
+            assert.deepEqual(
+              [row.kind, row.status, row.caseId, row.supportMessageId, row.attempts],
+              ["support_digest", "queued", null, null, 0],
+            );
+          // A second run, later that day, adds none; a member who joins later that day is owed theirs.
+          await oweSupportDigests(at(day, "08:05:00"));
+          assert.deepEqual(await owedTo(day), [first, second].sort());
+          const late = await assign("late", "support");
+          ours.push(late);
+          await oweSupportDigests(at(day, "12:00:00"));
+          assert.deepEqual(await owedTo(day), [first, late, second].sort());
+        },
+      );
+      await t.test("a day on which nothing waits owes no one, until something waits that day", async () => {
+        const day = days[1]!;
+        await oweSupportDigests(at(day, "09:00:00"), nothing);
+        assert.deepEqual(await owedTo(day), []);
+        await oweSupportDigests(at(day, "15:00:00"));
+        assert.deepEqual(await owedTo(day), [first, `${prefix}-late`, second].sort());
+      });
+      await t.test(
+        "the day's message counts what waits as it is sent, as the alerts' readings do, goes to the member's identity alone, and names no customer",
+        async () => {
+          const [day] = days as [string];
+          const sender = standInSender({ keep: true });
+          const stated = async () => ({ untaken: 2, overdue: 1 });
+          const row = await rowFor(day, first);
+          assert.equal(
+            await dispatchSupportEmail(row.id, sender, at(day, "08:01:00"), process.env, stated),
+            "accepted",
+          );
+          assert.equal(sender.kept.length, 1);
+          const kept = sender.kept[0]!;
+          assert.deepEqual(kept.recipient, { identityId: first });
+          assert.equal(kept.kind, "support_digest");
+          assert.equal(kept.subject, "Enquiries waiting for Valo support on 10 Mar 2031");
+          assert.ok(
+            kept.text.startsWith(
+              "On 10 Mar 2031, enquiries are waiting for Valo's support staff:\n- not yet taken by anyone: 2\n- waiting on Valo for more than 48 hours: 1\n",
+            ),
+          );
+          assert.ok(!kept.text.includes(address) && !kept.text.includes("synthetic-"));
+          assert.deepEqual(
+            [(await rowFor(day, first)).status, (await rowFor(day, first)).sender],
+            ["accepted", "stand-in"],
+          );
+          // Counted as it is sent: the same counts as the alerts' two readings at that moment.
+          const real = standInSender({ keep: true });
+          assert.equal(
+            await dispatchSupportEmail((await rowFor(day, second)).id, real, at(day, "08:02:00")),
+            "accepted",
+          );
+          const counts = await waitingEnquiries(db);
+          const reading = async (query: string) => (await pool.query(query)).rows[0]!.value as number;
+          assert.deepEqual(counts, {
+            untaken: await reading(readinessQueries.newEnquiries),
+            overdue: await reading(readinessQueries.waitingEnquiries),
+          });
+          assert.ok(counts.untaken >= 1);
+          assert.match(real.kept[0]!.text, new RegExp(`- not yet taken by anyone: ${counts.untaken}\\n`));
+          assert.match(
+            real.kept[0]!.text,
+            new RegExp(`- waiting on Valo for more than 48 hours: ${counts.overdue}\\n`),
+          );
+        },
+      );
+      await t.test(
+        "the pause holds it; a recipient no longer in support, a day that has ended and a moment when nothing waits cancel it, with nothing sent",
+        async () => {
+          const [day] = days as [string];
+          const sender = standInSender({ keep: true });
+          const late = `${prefix}-late`;
+          await setPause(true);
+          assert.equal(
+            await dispatchSupportEmail((await rowFor(day, late)).id, sender, at(day, "08:03:00")),
+            "held",
+          );
+          assert.equal((await rowFor(day, late)).reason, "MESSAGES_PAUSED");
+          await setPause(false);
+          await db
+            .update(valoStaffAssignments)
+            .set({ active: false })
+            .where(eq(valoStaffAssignments.identityId, late));
+          assert.equal(
+            await dispatchSupportEmail((await rowFor(day, late)).id, sender, at(day, "08:20:00")),
+            "cancelled",
+          );
+          assert.equal((await rowFor(day, late)).reason, "RECIPIENT_NOT_SUPPORT_STAFF");
+          const next = days[2]!;
+          await oweSupportDigests(at(next, "08:00:00"));
+          assert.deepEqual(await owedTo(next), [first, second].sort());
+          assert.equal(
+            await dispatchSupportEmail((await rowFor(next, first)).id, sender, at("2031-03-13", "08:00:00")),
+            "cancelled",
+          );
+          assert.equal((await rowFor(next, first)).reason, "DAY_PASSED");
+          assert.equal(
+            await dispatchSupportEmail(
+              (await rowFor(next, second)).id,
+              sender,
+              at(next, "08:01:00"),
+              process.env,
+              nothing,
+            ),
+            "cancelled",
+          );
+          assert.equal((await rowFor(next, second)).reason, "NOTHING_WAITS");
+          assert.equal(sender.kept.length, 0);
+        },
+      );
+      await t.test("the worker's messages task owes the day's message with its other parts", async () => {
+        const day = days[3]!;
+        const ran = await runMessagesJob(standInSender(), at(day, "08:30:00"), undefined, {
+          owe: async () => ({ owed: 0 }),
+          offer: async () => ({ checked: 0, offered: 0, senderConfigured: true }),
+          support: async () => ({ checked: 0, offered: 0 }),
+          record: async () => ({
+            applied: 0,
+            waiting: 0,
+            unmatched: 0,
+            removed: 0,
+            suppressed: 0,
+            lifted: 0,
+          }),
+        });
+        assert.ok(ran.digests && ran.digests.owed >= 2, JSON.stringify(ran.digests));
+        assert.deepEqual(await owedTo(day), [first, second].sort());
+      });
+    } finally {
+      guard.restore();
+      await restorePause();
+      // The days are the test's own, and so is every row on them.
+      await db.delete(valoSupportEmails).where(inArray(valoSupportEmails.day, days));
+      await db
+        .update(valoStaffAssignments)
+        .set({ active: false })
+        .where(inArray(valoStaffAssignments.identityId, ours));
     }
   },
 );

@@ -329,7 +329,7 @@ const PRIVATE_TABLES: Record<string, { cases: readonly string[] } | { reason: st
   },
   valo_support_emails: {
     reason:
-      "The emails support sends that belong to no workspace, such as a reply by email to someone who could not sign in, which the worker sends; customer requests have no privilege on the table, and none names a row.",
+      "The emails support sends that belong to no workspace, a reply by email to someone who could not sign in and the daily message to support staff, which the worker sends; customer requests have no privilege on the table, and none names a row.",
   },
   valo_support_escalations: { reason: "Staff escalations of a support case; no customer request names one." },
   valo_support_events: { cases: ["GET /workspace/support-cases/{id}"] },

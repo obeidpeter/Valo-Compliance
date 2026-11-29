@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import {
   db,
   valoAccessSupport,
+  valoStaffAssignments,
   valoSupportCases,
   valoSupportEmails,
   valoSupportMessages,
@@ -11,19 +12,23 @@ import {
 import { sha256 } from "@workspace/valo-core";
 import { trustedSiteOrigin } from "../../lib/valo-site-origin";
 import { environment } from "../../platform/settings";
+import { ENQUIRY_WAIT_HOURS } from "../operations";
+import { activeStaffAssignment } from "../staff";
 import {
   configuredMessageSender,
   offerToSender,
   STAND_IN_SENDER,
   type MessageSender,
 } from "./message-sender";
-import { accessReplyMessage, type ComposedMessage } from "./message-text";
+import { accessReplyMessage, supportDigestMessage, type ComposedMessage } from "./message-text";
 import {
   accessRepliesAllowed,
+  lagosDay,
   MESSAGE_ATTEMPT_LIMIT,
   MESSAGE_HOLD_MS,
   MESSAGE_LEASE_MS,
   messageRetryAt,
+  supportDigestDay,
 } from "./message-policy";
 import { messagesPaused } from "./valo-messages";
 import { isDelivery, type Delivery } from "./email-events";
@@ -32,9 +37,11 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * The emails support sends that belong to no workspace (docs/architecture/messages.md, part 6): a reply by
- * email to someone who could not sign in. They wait in `valo_support_emails`, not with a workspace's
- * messages: such a request has no workspace and no verified identity. The dispatcher here offers each to the
- * same sender as the workspaces' messages, the same number of times, and records its result the same way.
+ * email to someone who could not sign in, and the daily message to each member of support staff counting
+ * the enquiries waiting. They wait in `valo_support_emails`, not with a workspace's messages: such a request
+ * has no workspace and no verified identity, and support staff belong to no workspace. The dispatcher here
+ * offers each to the same sender as the workspaces' messages, the same number of times, and records its
+ * result the same way.
  */
 
 /**
@@ -63,23 +70,117 @@ export async function queueAccessReply(
 }
 
 type Stop = { status: "held" | "cancelled"; reason: string; retryAt?: Date };
-type Composed = ComposedMessage & { address: string };
+type Composed = ComposedMessage & { recipient: { address: string } | { identityId: string } };
+
+/**
+ * How many enquiries wait for Valo's support staff, as the staff alerts' two readings count them
+ * (docs/architecture/messages.md, part 6): those nobody has taken, their case open, and those waiting on Valo,
+ * open or in progress, that nobody there has touched for longer than Valo's aim. An enquiry waiting on its
+ * customer, and a resolved one, wait on no one at Valo.
+ */
+export async function waitingEnquiries(tx: Pick<Tx, "select">) {
+  const [counts] = await tx
+    .select({
+      untaken: sql<number>`count(*) filter (where ${valoSupportCases.status} = 'open')::int`,
+      overdue: sql<number>`count(*) filter (where ${valoSupportCases.updatedAt}
+        < now() - make_interval(hours => ${ENQUIRY_WAIT_HOURS}::int))::int`,
+    })
+    .from(valoSupportCases)
+    .where(inArray(valoSupportCases.status, ["open", "in_progress"]));
+  return { untaken: Number(counts?.untaken ?? 0), overdue: Number(counts?.overdue ?? 0) };
+}
+
+/** A member of support staff now: an active, unexpired assignment to the support role. */
+const supportStaff = () => and(eq(valoStaffAssignments.role, "support"), activeStaffAssignment());
+
+/**
+ * Records that the day's message is owed to each member of support staff who has none for the day
+ * (docs/architecture/messages.md, part 6): from 08:00 on a Lagos clock, and only while an enquiry waits. A
+ * member has one for a day, so a second run, or a second worker, adds none, and a day on which nothing waits
+ * owes none. Nothing is sent here. Support staff belong to no workspace, so this runs outside any workspace's
+ * scope. `waiting` lets a test say what waits.
+ */
+export async function oweSupportDigests(now = new Date(), waiting = waitingEnquiries) {
+  const day = supportDigestDay(now);
+  if (!day || !(await supportEmailsReady(db))) return { owed: 0 };
+  return db.transaction(async (tx) => {
+    const members = await tx
+      .selectDistinct({ identityId: valoStaffAssignments.identityId })
+      .from(valoStaffAssignments)
+      .where(
+        and(
+          supportStaff(),
+          sql`not exists (select 1 from valo_support_emails e where e.kind = 'support_digest'
+            and e.recipient_identity_id = ${valoStaffAssignments.identityId} and e.day = ${day}::date)`,
+        ),
+      );
+    if (!members.length) return { owed: 0 };
+    const counts = await waiting(tx);
+    if (!counts.untaken && !counts.overdue) return { owed: 0 };
+    const made = await tx
+      .insert(valoSupportEmails)
+      .values(
+        members.map(({ identityId }) => ({
+          id: randomUUID(),
+          kind: "support_digest",
+          recipientIdentityId: identityId,
+          day,
+        })),
+      )
+      .onConflictDoNothing()
+      .returning({ id: valoSupportEmails.id });
+    return { owed: made.length };
+  });
+}
+
+/**
+ * Everything that could stop the day's message to a member of support staff now, read just before it is sent:
+ * a day that has ended, since the next day has its own; a recipient who is no longer support staff; and a
+ * moment when nothing waits. A message that may go counts what waits now, and goes to that member's identity.
+ */
+async function digestCheck(
+  tx: Tx,
+  row: ValoSupportEmail,
+  now: Date,
+  origin: string | null,
+  waiting: typeof waitingEnquiries,
+): Promise<Stop | Composed> {
+  if (!row.recipientIdentityId || !row.day) return { status: "cancelled", reason: "RECORD_NOT_FOUND" };
+  if (lagosDay(now) !== row.day) return { status: "cancelled", reason: "DAY_PASSED" };
+  const [member] = await tx
+    .select({ id: valoStaffAssignments.id })
+    .from(valoStaffAssignments)
+    .where(and(eq(valoStaffAssignments.identityId, row.recipientIdentityId), supportStaff()))
+    .limit(1);
+  if (!member) return { status: "cancelled", reason: "RECIPIENT_NOT_SUPPORT_STAFF" };
+  const counts = await waiting(tx);
+  if (!counts.untaken && !counts.overdue) return { status: "cancelled", reason: "NOTHING_WAITS" };
+  return {
+    ...supportDigestMessage({ day: row.day, ...counts, overdueHours: ENQUIRY_WAIT_HOURS }, origin),
+    recipient: { identityId: row.recipientIdentityId },
+  };
+}
 
 /** The provider idempotency key of a support email: the same on every attempt, and naming nothing about it. */
 const providerKey = (id: string) => `valo-support-email-v1-${sha256(id)}`;
 
 /**
- * Everything that could stop a reply now, read in the transaction that claims it, just before it is sent: the
- * messages' pause, the owner's switch for replies by email, and a request or a message that is no longer
- * there. A reply that may go is composed from its staff message, to the address its request gave.
+ * Everything that could stop a support email now, read in the transaction that claims it, just before it is
+ * sent: the messages' pause, and then what stops its kind. For the daily message to support staff, that is
+ * what `digestCheck` reads. For a reply, it is the owner's switch for replies by email, and a request or a
+ * message that is no longer there; a reply that may go is composed from its staff message, to the address its
+ * request gave.
  */
 async function check(
   tx: Tx,
   row: ValoSupportEmail,
   origin: string | null,
   env: NodeJS.ProcessEnv,
+  now: Date,
+  waiting: typeof waitingEnquiries,
 ): Promise<Stop | Composed> {
   if (await messagesPaused(tx)) return { status: "held", reason: "MESSAGES_PAUSED" };
+  if (row.kind === "support_digest") return digestCheck(tx, row, now, origin, waiting);
   // A reply names its case and the staff message it carries. A row of any other kind is not sent here.
   if (row.kind !== "access_reply" || !row.caseId || !row.supportMessageId)
     return { status: "cancelled", reason: "RECORD_NOT_FOUND" };
@@ -98,7 +199,7 @@ async function check(
   if (!found || found.sourceKind !== "access") return { status: "cancelled", reason: "RECORD_NOT_FOUND" };
   return {
     ...accessReplyMessage({ reference: `VALO-ACCESS-${found.accessId}`, body: found.body }, origin),
-    address: found.address,
+    recipient: { address: found.address },
   };
 }
 
@@ -109,13 +210,15 @@ const unleased = { leaseToken: null, leaseUntil: null } as const;
  * the attempt is committed before the sender is called, so a process that dies cannot lose it, and its lease
  * keeps other attempts away meanwhile. No transaction, lock or pooled connection is held while the sender
  * works, and the result is recorded in a transaction of its own. A support email belongs to no workspace, so
- * this runs outside any workspace's scope.
+ * this runs outside any workspace's scope. `waiting` lets a test say what waits for the daily message to
+ * support staff.
  */
 export async function dispatchSupportEmail(
   id: string,
   sender: MessageSender | null,
   now = new Date(),
   env: NodeJS.ProcessEnv = environment(),
+  waiting = waitingEnquiries,
 ): Promise<string> {
   const origin = trustedSiteOrigin(env) ?? null;
   const mine = eq(valoSupportEmails.id, id);
@@ -141,7 +244,7 @@ export async function dispatchSupportEmail(
         .where(mine);
       return to.status;
     };
-    const composed = await check(tx, row, origin, env);
+    const composed = await check(tx, row, origin, env, now, waiting);
     if ("status" in composed) return stop(composed);
     if (!sender)
       return stop({
@@ -191,7 +294,7 @@ export async function dispatchSupportEmail(
     messageId: claim.row.id,
     idempotencyKey: providerKey(claim.row.id),
     kind: claim.row.kind,
-    recipient: { address: claim.composed.address },
+    recipient: claim.composed.recipient,
     subject: claim.composed.subject,
     text: claim.composed.text,
   });

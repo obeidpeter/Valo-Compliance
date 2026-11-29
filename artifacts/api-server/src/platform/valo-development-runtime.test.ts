@@ -164,11 +164,12 @@ test("actual export entries and worker startup reject before database, queue or 
       "valo-notice-digests",
       "export const oweNoticeDigests=async()=>{globalThis.guardEffects.services++},noticeDigestsReady=oweNoticeDigests,dayNotices=oweNoticeDigests;",
     ],
-    // The job's support part offers the emails support sends that belong to no workspace, a case's reply
-    // queues its email, and the staff case reads how each stands: each is a service effect here too.
+    // The job's support part owes support staff their daily message and offers the emails support sends
+    // that belong to no workspace, a case's reply queues its email, and the staff case reads how each
+    // stands: each is a service effect here too.
     [
       "valo-support-emails",
-      "export const dispatchDueSupportEmails=async()=>{globalThis.guardEffects.services++},dispatchSupportEmail=dispatchDueSupportEmails,queueAccessReply=dispatchDueSupportEmails,supportEmailsOf=dispatchDueSupportEmails,supportEmailsReady=dispatchDueSupportEmails;",
+      "export const dispatchDueSupportEmails=async()=>{globalThis.guardEffects.services++},dispatchSupportEmail=dispatchDueSupportEmails,oweSupportDigests=dispatchDueSupportEmails,queueAccessReply=dispatchDueSupportEmails,supportEmailsOf=dispatchDueSupportEmails,supportEmailsReady=dispatchDueSupportEmails;",
     ],
     // Whether an address is suppressed is a question put to the database, which a reminder's sender asks.
     [

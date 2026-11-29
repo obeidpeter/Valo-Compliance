@@ -340,6 +340,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
     basisReason: "Needed to run Valo safely and to show who did what.",
     data: [
       "each member of staff's sign-in identifier and roles",
+      "for the daily message to each member of support staff counting the enquiries waiting, whether it is waiting, was taken for sending or why it stopped",
       "what they read in customers' areas, and why",
       "the checks, sign-offs, notes, prices, settings and releases they record",
     ],

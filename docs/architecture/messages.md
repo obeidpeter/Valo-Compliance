@@ -580,8 +580,48 @@ To write to Valo again, use the contact page: https://valo.example/contact
 You receive this message because a request was sent to Valo with this address. It is a reply to that request, so it has no unsubscribe link.
 ```
 
-Not built (slice 4c):
-- **The daily message to the support role's members.** That is slice 4c.
+Built (slice 4c), the daily message to the support role's members, against the stand-in sender. No
+message reaches anyone:
+- **Who is owed it.** Each member of support staff: an active, unexpired assignment to the support role,
+  as a support action needs. Content, finance, privacy and system staff are not.
+- **When** (`oweSupportDigests`, in the worker's messages task each minute). From 08:00 on a Lagos clock,
+  the start of a working day (`SUPPORT_DIGEST_HOUR`, a proposal: the owner's point 9), at most once a day,
+  and only while an enquiry waits. A day on which nothing waits owes none; if nothing waits at 08:00 and an
+  enquiry comes in later that day, the message is owed then. A member has one row for a day in
+  `valo_support_emails` (`support_digest`, the table's second kind), so a second run, or a second worker,
+  adds none.
+- **What it counts.** What the staff alerts' two readings count (slice 4a): enquiries nobody has taken, and
+  enquiries waiting on Valo that nobody there has touched for more than 48 hours. An enquiry can be in
+  both. They are counted as the message is sent, not when it was owed, and a test holds the message's
+  counts to the readings'.
+- **What stops it**, read just before it is sent: the messages' pause holds it; a day that has ended
+  cancels it (`DAY_PASSED`), since the next day has its own; so does a recipient who is no longer support
+  staff (`RECIPIENT_NOT_SUPPORT_STAFF`), and a moment when nothing waits any more (`NOTHING_WAITS`). The
+  rest is the dispatcher's, as for a reply: attempts, lease, replay window, and a failure counted for the
+  alerts.
+- **To whom.** The sender is handed the member's identity, as for a customer's message (part 2), so it
+  goes only to that identity's verified address.
+- **The words** say how many wait and where to find them, and name no customer and nothing from any
+  enquiry (below). The message is necessary for the role, so it has no unsubscribe link, and it stops when
+  the role ends. They are among the messages' words in the owner's point 3.
+- **The alerts' words.** The alerts on messages that wait or fail say "Messages are waiting past their time
+  to be sent" and "A message failed to be sent in the last day", naming no customer, since their readings
+  count messages to support staff too.
+- **The processing inventory** lists the daily message with the staff's own data.
+
+What the daily message reads, as the code composes it (`supportDigestMessage`):
+
+```text
+Subject: Enquiries waiting for Valo support on 30 Nov 2026
+
+On 30 Nov 2026, enquiries are waiting for Valo's support staff:
+- not yet taken by anyone: 2
+- waiting on Valo for more than 48 hours: 1
+
+They are under Support on the staff page: https://valo.example/staff
+
+You receive this message because you are a member of Valo's support staff. It counts the enquiries and names no one who sent them. It comes at most once a day, only while an enquiry waits, and stops when your support role ends, so it has no unsubscribe link.
+```
 
 ### 7. Notices by email (EDP-011)
 
@@ -685,7 +725,7 @@ You receive this message because these changes affect what you saved, made or bo
 | 3b | The reminders on the shared sender. Consent read by the dispatcher waits for the first optional kind in the outbox, and R1 has none | Built |
 | 4a | Support: alerts on an enquiry nobody has taken, and on one waiting on Valo past its time | Built |
 | 4b | Support: a reply by email to someone who cannot sign in, and its states on the case | Built, behind the owner's switch |
-| 4c | Support: the daily message to the support role's members | Not built |
+| 4c | Support: the daily message to the support role's members | Built |
 | 5 | Material notices by email: one message a day to a workspace about the changes that affect it | Built |
 
 ## The tests and the pause
@@ -743,3 +783,6 @@ a helper of another name would not be found.
    - that it is a necessary message, which nobody can unsubscribe from.
 8. **How long an enquiry may wait** on Valo before its alert: 48 hours with nobody touching it. A
    proposal, and Valo's own aim: no reply time is promised to anyone.
+9. **The daily message to support staff**: from 08:00 Lagos time, at most once a day and only while an
+   enquiry waits, to each member of the support role, as a necessary message for the role. All are
+   proposals, and its words are among those in point 3.

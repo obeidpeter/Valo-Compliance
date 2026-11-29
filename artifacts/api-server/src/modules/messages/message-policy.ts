@@ -65,6 +65,27 @@ export function noticesOpenDay(now: Date) {
   );
   return `${part.year}-${part.month}-${part.day}`;
 }
+/** The Lagos day it is at `now`, as YYYY-MM-DD. */
+export function lagosDay(now: Date) {
+  const part = Object.fromEntries(lagosCalendar.formatToParts(now).map((p) => [p.type, p.value]));
+  return `${part.year}-${part.month}-${part.day}`;
+}
+
+/**
+ * The daily message to support staff is owed from this hour on a Lagos clock (docs/architecture/messages.md,
+ * part 6), at the start of a working day. A proposal for the owner.
+ */
+export const SUPPORT_DIGEST_HOUR = 8;
+/**
+ * The Lagos day whose daily message to support staff is owed at `now`, as YYYY-MM-DD, or null before the hour
+ * above. Lagos keeps one offset all year, so `now` is past the hour exactly when, that many hours earlier, it
+ * was already the same Lagos day.
+ */
+export function supportDigestDay(now: Date) {
+  const day = lagosDay(now);
+  return lagosDay(new Date(+now - SUPPORT_DIGEST_HOUR * 60 * 60_000)) === day ? day : null;
+}
+
 /**
  * How many days back a day's notices still owe their message. A worker that was stopped for a few days
  * catches up; notices older than this stay where they have been since they were made, in the app.

@@ -579,8 +579,8 @@ test("messages waiting past their time, and a message that failed, raise their o
       { code: "FAILED_MESSAGES_DETECTED", ...owner },
     ]);
     // Each says in plain words what it is about, and what Valo could not read when its reading fails.
-    assert.equal(alertTitle("MESSAGES_BACKLOG"), "Messages to customers are waiting past their time");
-    assert.equal(alertTitle("FAILED_MESSAGES_DETECTED"), "A message to a customer failed in the last day");
+    assert.equal(alertTitle("MESSAGES_BACKLOG"), "Messages are waiting past their time to be sent");
+    assert.equal(alertTitle("FAILED_MESSAGES_DETECTED"), "A message failed to be sent in the last day");
     assert.equal(
       alertTitle("MESSAGES_PROBE_UNAVAILABLE"),
       "Valo cannot read the messages waiting to be sent",

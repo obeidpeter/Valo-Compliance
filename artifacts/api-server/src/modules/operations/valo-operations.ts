@@ -64,10 +64,10 @@ export const readinessQueries = {
     AND COALESCE(next_attempt_at, scheduled_at) < now() - interval '15 minutes' LIMIT 10001) bounded`,
   jobQueue: `SELECT count(*)::int AS value FROM (SELECT 1 FROM valo_jobs.job WHERE state IN ('created','retry')
     AND start_after < now() - interval '10 minutes' LIMIT 10001) bounded`,
-  // docs/architecture/messages.md, part 1: messages to customers, and support's emails to someone who could
-  // not sign in (part 6), still waiting fifteen minutes past their time, or still marked as being sent fifteen
-  // minutes after their attempt's lease ended. One held is held on purpose, by the pause or for want of a
-  // sender.
+  // docs/architecture/messages.md, part 1: messages to customers, and support's emails (part 6) to someone who
+  // could not sign in and to support staff, still waiting fifteen minutes past their time, or still marked as
+  // being sent fifteen minutes after their attempt's lease ended. One held is held on purpose, by the pause or
+  // for want of a sender.
   messages: `SELECT count(*)::int AS value FROM (SELECT 1 FROM valo_messages
     WHERE (status='queued' AND COALESCE(next_attempt_at, created_at) < now() - interval '15 minutes')
       OR (status='sending' AND lease_until < now() - interval '15 minutes')
@@ -75,7 +75,8 @@ export const readinessQueries = {
     WHERE (status='queued' AND COALESCE(next_attempt_at, created_at) < now() - interval '15 minutes')
       OR (status='sending' AND lease_until < now() - interval '15 minutes') LIMIT 10001) bounded`,
   // Messages and support's emails that failed in the last day: offered five times and not taken, or past the
-  // time a retry could be told from a second message. A failed reply is SRV-002's failed dispatch.
+  // time a retry could be told from a second message. A failed reply, or a failed daily message to support
+  // staff, is SRV-002's failed dispatch.
   failedMessages: `SELECT count(*)::int AS value FROM (SELECT 1 FROM valo_messages
     WHERE status='failed' AND updated_at > now() - interval '1 day'
     UNION ALL SELECT 1 FROM valo_support_emails
@@ -508,11 +509,11 @@ export const ALERT_WORDS = {
   REMINDERS: { raised: "Reminder emails are waiting past their time", reading: "reminder emails" },
   JOB_QUEUE: { raised: "Scheduled jobs are waiting past their start", reading: "the job queue" },
   MESSAGES: {
-    raised: "Messages to customers are waiting past their time",
+    raised: "Messages are waiting past their time to be sent",
     reading: "the messages waiting to be sent",
   },
   FAILED_MESSAGES: {
-    raised: "A message to a customer failed in the last day",
+    raised: "A message failed to be sent in the last day",
     reading: "the messages that failed",
   },
   NEW_ENQUIRIES: {

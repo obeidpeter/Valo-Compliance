@@ -229,3 +229,46 @@ export function accessReplyMessage(reply: { reference: string; body: string }, o
     ].join("\n"),
   } satisfies ComposedMessage;
 }
+
+/**
+ * The daily message to a member of support staff (docs/architecture/messages.md, part 6): how many enquiries
+ * wait for Valo's support staff, as the staff alerts count them. An enquiry can be in both counts. It names no
+ * customer and holds nothing from any enquiry: the enquiries are on the staff page.
+ */
+export function supportDigestMessage(
+  digest: {
+    /** The Lagos day it is sent on, as YYYY-MM-DD. */
+    day: string;
+    /** Enquiries nobody at Valo has taken. */
+    untaken: number;
+    /** Enquiries waiting on Valo that nobody there has touched for longer than Valo's aim. */
+    overdue: number;
+    /** That aim, in hours. */
+    overdueHours: number;
+  },
+  origin: string | null,
+): ComposedMessage {
+  for (const count of [digest.untaken, digest.overdue])
+    if (!Number.isSafeInteger(count) || count < 0) throw Error("MESSAGE_COUNT_INVALID");
+  if (!Number.isSafeInteger(digest.overdueHours) || digest.overdueHours < 1)
+    throw Error("MESSAGE_COUNT_INVALID");
+  if (!digest.untaken && !digest.overdue) throw Error("MESSAGE_NOTHING_WAITS");
+  const date = lagosDate(digest.day);
+  return {
+    subject: `Enquiries waiting for Valo support on ${date}`,
+    text: [
+      `On ${date}, enquiries are waiting for Valo's support staff:`,
+      `- not yet taken by anyone: ${digest.untaken}`,
+      `- waiting on Valo for more than ${digest.overdueHours} hours: ${digest.overdue}`,
+      "",
+      link(
+        origin,
+        "/staff",
+        "They are under Support on the staff page",
+        "open Valo, choose Staff, then Support",
+      ),
+      "",
+      "You receive this message because you are a member of Valo's support staff. It counts the enquiries and names no one who sent them. It comes at most once a day, only while an enquiry waits, and stops when your support role ends, so it has no unsubscribe link.",
+    ].join("\n"),
+  };
+}
