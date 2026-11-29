@@ -238,6 +238,17 @@ export async function scheduleLivePayments(
   const config = rehearsalConfiguration(env, approval, payments);
   if (env.VALO_PAYMENT_JOBS_SCHEDULE !== PAYMENT_JOBS_WORD)
     throw Error("EXPLICIT_PAYMENT_JOBS_SCHEDULE_REQUIRED");
+  await holdLaunchedDatabase(query, config);
+  return { scheduled: await installSchedules(query) };
+}
+/**
+ * Holds the identity row of this configuration's launched production database until the transaction ends, and
+ * refuses any other: the rehearsal's, staging's, development's, another database or one with other private files.
+ */
+async function holdLaunchedDatabase(
+  query: Query,
+  config: Pick<ReturnType<typeof rehearsalConfiguration>, "databaseId" | "storageFingerprint">,
+) {
   const marker = await query(
     "SELECT instance_id,environment,storage_fingerprint FROM valo_runtime_identity WHERE singleton=true FOR UPDATE",
   );
@@ -248,5 +259,4 @@ export async function scheduleLivePayments(
     marker.rows[0]?.storage_fingerprint !== config.storageFingerprint
   )
     throw Error("LAUNCHED_DATABASE_REQUIRED");
-  return { scheduled: await installSchedules(query) };
 }
