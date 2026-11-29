@@ -461,6 +461,9 @@ test(
             await connection.query("BEGIN");
             await connection.query("SELECT id FROM valo_orders WHERE id=$1 FOR UPDATE", [waiting!.id]);
             const write = commerce.settleVerifiedOrder(waiting!.id, data, a);
+            // The refusal can come while the test still waits on its own connection, before the assertion below
+            // awaits it; a handler now keeps it from counting as unhandled, and the assertion still reads it.
+            void write.catch(() => undefined);
             let observed = false;
             for (let n = 0; n < 60; n++) {
               const r = await pool.query(
