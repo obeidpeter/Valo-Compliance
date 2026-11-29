@@ -1234,6 +1234,83 @@
       "proves": "On the same emulated phone and connection, five fresh loads of each of the seven public pages the lab check measures, the home page included, reach p75 largest contentful paint within 2.5 seconds; it is a lab measurement with synthetic data, not a real-user one, which needs a deployed instance and a sufficient sample."
     },
     {
+      "requirement": "NFR-002",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/operations/page-timings.test.ts",
+      "test": "page timings are counted only where the profile allows them and VALO_PAGE_TIMING is on",
+      "proves": "Page timing is counted only in development and only with VALO_PAGE_TIMING set to on: staging, production, a deployment and any other value of the setting refuse it, so no real visit is counted before the launch change gives production the capability and the owner turns the setting on."
+    },
+    {
+      "requirement": "NFR-002",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/operations/page-timings.test.ts",
+      "test": "each measure's value falls in the first bucket whose bound it does not exceed, and each target is a bound",
+      "proves": "Each LCP, INP and CLS value a page reports is counted in one bucket of fixed bounds, and NFR-002's targets of 2,500 milliseconds, 200 milliseconds and 0.1 are among the bounds, so whether a 75th percentile meets its target is read from the buckets alone; no browser or database is involved."
+    },
+    {
+      "requirement": "NFR-002",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/operations/page-timings.test.ts",
+      "test": "the report gives each measure's 75th percentile as a bucket by nearest rank, and whether it is within the target only with enough visits",
+      "proves": "From synthetic counts, the report gives each measure's 75th percentile as the bucket that holds the nearest-rank visit, always with the number of visits, as NFR-002 asks to disclose, and says whether it is within the target only from 200 visits, the proposed minimum; no real visit is measured."
+    },
+    {
+      "requirement": "NFR-002",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/operations/page-timings.test.ts",
+      "test": "a report may name only the pages the web server renders, and a released item's page by its section, as the web app's list has them",
+      "proves": "The contract's schema takes as a report's page only the web app's own list of server-rendered pages and three released-item sections, and refuses an item's own address, a device other than a phone or a computer, and a measure out of its range."
+    },
+    {
+      "requirement": "NFR-002",
+      "job": "postgres",
+      "file": "artifacts/api-server/src/modules/operations/page-timings.integration.test.ts",
+      "test": "page timing reports: refused and counted nowhere while page timing is off; once on, only a page's own report is counted, within its limits, by bucket, added to the database's daily counts, and the old days are removed; the report gives each 75th percentile's bucket with its visits",
+      "proves": "Over real HTTP, with the real API and a database of its own: while page timing is off a page's own report is answered 404 and another site's is refused with 403, as on every change, and neither is counted; once on, a report from another site, not sent as JSON, naming another page or device, out of range, holding more than a report holds or no measure is refused and counted nowhere, and the accepted ones are counted by bucket and added to the day's counts in the database, a second process's added to the first's; a report over one address's limit is refused with 429 and counted nowhere; days older than 400 are removed; and the report reads only the days asked for. Synthetic reports only; no browser and no real visit."
+    },
+    {
+      "requirement": "NFR-002",
+      "job": "web-performance",
+      "file": "artifacts/api-server/src/scripts/page-timing-browser.test.ts",
+      "test": "with page timing on, in Chromium on a phone, a public page sends one report of its own load when the visitor moves to another page: its place in the site, a phone, and the measures Chromium reports, layout shifts among them",
+      "proves": "With page timing on, on the compiled web server in Playwright's Chromium build as an emulated Moto G4, a visit that opens the pricing page, taps its menu open and closed and moves to the help page sends one report, naming the pricing page and a phone, with its LCP, INP and CLS and nothing else, and sends nothing while it stays, nor when it moves on to a third page; the report goes to a stand-in for the API, and no real device or visit is measured."
+    },
+    {
+      "requirement": "NFR-002",
+      "job": "web-performance",
+      "file": "artifacts/api-server/src/scripts/page-timing-browser.test.ts",
+      "test": "with page timing on, in Firefox on a phone, a public page sends one report of its own load when the visitor moves to another page: its place in the site, a phone, and the measures Firefox reports, which hold no layout shift",
+      "proves": "The same visit in Playwright's Firefox build, as a window as narrow as a phone with a touch screen, sends one report naming the pricing page and a phone with its LCP and INP, this build reporting no layout shift; branded Firefox and a real device are not tested."
+    },
+    {
+      "requirement": "NFR-002",
+      "job": "web-performance",
+      "file": "artifacts/api-server/src/scripts/page-timing-browser.test.ts",
+      "test": "with page timing on, in WebKit on a phone, a public page sends one report of its own load when the visitor moves to another page: its place in the site, a phone, and the measures WebKit reports, which hold no layout shift",
+      "proves": "The same visit in Playwright's WebKit build, with an iPhone's Safari settings at 360 by 640 pixels, sends one report naming the pricing page and a phone with its LCP and INP, this build reporting no layout shift; Safari itself and a real iPhone are not tested."
+    },
+    {
+      "requirement": "NFR-002",
+      "job": "web-performance",
+      "file": "artifacts/api-server/src/scripts/page-timing-browser.test.ts",
+      "test": "with page timing on, a released item's page is named by its section and never by the item, a computer's window says so, and hiding the page sends its report as moving on does",
+      "proves": "In Chromium at desktop width, a released template's page told that it is hidden sends one report naming /library/* and a computer, never the template, with its LCP and CLS and no INP, as nothing was tapped."
+    },
+    {
+      "requirement": "NFR-002",
+      "job": "web-performance",
+      "file": "artifacts/api-server/src/scripts/page-timing-browser.test.ts",
+      "test": "with page timing off, a public page sends no report, whether the visitor moves on or the page is hidden",
+      "proves": "With the setting off, as it is everywhere until the owner turns it on, the compiled web server's pages send no report when the visitor moves to another page or the page is hidden."
+    },
+    {
+      "requirement": "NFR-002",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/lib/valo-deployment-artifacts.test.ts",
+      "test": "the built page timing report refuses any other usage by its code alone, and a database it cannot reach by the error's code, never the connection",
+      "proves": "The page timing report command as built into the API image refuses anything but two days or none, an impossible day, a reversed span or one longer than 400 days and a repeated flag, printing only its code, and a database it cannot reach by the error's code alone, never the login or the connection string."
+    },
+    {
       "requirement": "NFR-001",
       "job": "foundation",
       "file": "artifacts/api-server/src/lib/valo-availability.test.ts",
