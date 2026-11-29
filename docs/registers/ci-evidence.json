@@ -3842,7 +3842,7 @@
       "job": "postgres",
       "file": "artifacts/api-server/src/modules/commerce/valo-refunds.integration.test.ts",
       "test": "refund lifecycle: actual development PostgreSQL and controlled provider, not a real refund",
-      "proves": "A finance-approved refund stays pending with no completion time while the controlled provider reports it pending, a needs-attention result is not completed either, and the refund is marked processed, with a completion time, when the provider reports it processed; a partial refund keeps the template entitlement active, a full refund suspends it, and the customer's saved draft still exists afterwards."
+      "proves": "A finance-approved refund stays pending with no completion time while the controlled provider reports it pending, a needs-attention result is not completed either, and the refund is marked processed, with a completion time, when the provider reports it processed; a partial refund keeps the template entitlement active, a full refund suspends it, and the customer's saved draft still exists afterwards. Until a version of Valo's refund policy is in effect a live order's refund is not asked for; once one is, a live request is taken only under that version, records it with a reference that names no test, keeps it when the next version starts, and finance approves a live refund only under a recorded version, never under the test policy or an unrecorded one, nor a live version's request where test payments are taken."
     },
     {
       "requirement": "PAY-008",
@@ -7798,6 +7798,69 @@
       "file": "artifacts/api-server/src/scripts/workspace-accessibility.test.ts",
       "test": "the owner's bundle panel previews a bundle's exact terms and records only what was previewed",
       "proves": "In a browser, the owner's bundle panel takes the VAT a bundle includes with its terms, says in the preview when it includes none, and records it with the terms previewed."
+    },
+    {
+      "requirement": "PAY-008",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/commerce/refund-policy.test.ts",
+      "test": "a version of Valo's refund policy is checked before anything is read or written: its label, its words and its start",
+      "proves": "A version of Valo's refund policy is taken only with a label of 2 to 63 small letters, digits, dots or hyphens that never names the test policy's version or the legacy one, words of 20 to 20,000 characters, counted as characters, with no control character but line breaks and tabs, and a start of now or a time with its offset."
+    },
+    {
+      "requirement": "PAY-008",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/commerce/refund-policy.test.ts",
+      "test": "a refund policy's label names no version of the test policy, nor the legacy one an old request holds",
+      "proves": "No version of Valo's refund policy takes the test policy's label or the legacy one, so a refund request's version always says which policy it was asked under."
+    },
+    {
+      "requirement": "PAY-008",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/commerce/refund-policy.test.ts",
+      "test": "the checksum the owner confirms changes with the label, every word and the start of a version, and the words' checksum is the SHA-256 of their UTF-8 bytes",
+      "proves": "The checksum the owner confirms for a version of the refund policy changes with its label, any change to its words and its start, and the words' checksum is the SHA-256 of their UTF-8 bytes."
+    },
+    {
+      "requirement": "PAY-008",
+      "job": "postgres",
+      "file": "artifacts/api-server/src/routes/valo-owner-refund-policy.integration.test.ts",
+      "test": "only the recently verified development owner reads, previews and records a version of Valo's refund policy, from Valo's own pages; a label is used once, the open version closes when the next one starts, and a customer request reads the version in effect",
+      "proves": "Against PostgreSQL over HTTP, only the recently verified development owner, from Valo's own pages, reads, previews and records a version of Valo's refund policy, only with the preview's checksum of exactly those terms; the approval names the owner's sign-in, a label is used once, a version that would start before a scheduled one is refused, the open version closes when the next one starts, and a customer request reads the version in effect through the database's reader and cannot read the table."
+    },
+    {
+      "requirement": "PAY-008",
+      "job": "foundation",
+      "file": "artifacts/valo/src/components/purchase-order-card.test.tsx",
+      "test": "a live order's card asks for a refund under the version of Valo's refund policy in effect, with its words, and a test order's under the test policy",
+      "proves": "A live order's card asks for a refund under the version of Valo's refund policy in effect, showing its label and its words in a box that scrolls with the keyboard and asking for that version to be accepted, while a test order's card keeps the test policy."
+    },
+    {
+      "requirement": "PAY-008",
+      "job": "foundation",
+      "file": "artifacts/valo/src/screens/finance-refunds.test.tsx",
+      "test": "finance reads the test policy where test payments are taken, and in a launched production the version of Valo's refund policy in effect, or that none is yet",
+      "proves": "Finance's refund queue shows the test policy and the development notice where test payments are taken, and in a launched production the version of Valo's refund policy in effect, or that none is yet, with nothing of a test."
+    },
+    {
+      "requirement": "PAY-008",
+      "job": "web-performance",
+      "file": "artifacts/api-server/src/scripts/workspace-accessibility.test.ts",
+      "test": "in a launched production a live order's refund is asked for under the version of Valo's refund policy in effect, which the customer accepts, and a version that changed since is read and accepted again",
+      "proves": "In a browser, a launched production's purchases screen shows a live order's refund form with the words of the version of Valo's refund policy in effect, sends the version the customer accepted, and, when the server refuses it because the policy changed, reads the version now in effect and asks for it to be accepted before a new request with a key of its own."
+    },
+    {
+      "requirement": "PAY-008",
+      "job": "web-performance",
+      "file": "artifacts/api-server/src/scripts/workspace-accessibility.test.ts",
+      "test": "the owner's refund policy panel lists each version, previews a new version's exact words and records only what was previewed",
+      "proves": "In a browser, the owner's refund policy panel lists each version with its start, where its approval is written, its words and their checksum, previews a new version's exact words with both checksums, asks for a new preview when a word changes, and records only the terms previewed with the preview's checksum."
+    },
+    {
+      "requirement": "PAY-008",
+      "job": "foundation",
+      "file": "lib/db/scripts/phase1-migrations.test.mjs",
+      "test": "phase 2 migration chain preserves applied phase 1 SQL, staff access and history",
+      "proves": "After the sale policy migrations Valo's refund policy starts empty, a version keeps its words with their own checksum and a label that is never the test policy's, never changes in place or goes, closes once, from now or later, keeps its history digest, and reaches a customer request only through its reader, which returns no version until one is in effect."
     }
   ]
 }
