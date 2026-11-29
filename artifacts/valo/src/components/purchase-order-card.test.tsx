@@ -38,10 +38,10 @@ const bought: OwnedCheckoutDownload = {
   title: order.title,
   downloadPath: "/api/workspace/manual-premium-templates/00000000-0000-4000-8000-00000000a201/download",
 };
-const render = (download: OwnedCheckoutDownload | undefined, shown: CommerceOrder = order) =>
+const render = (download: OwnedCheckoutDownload | undefined, shown: CommerceOrder = order, test = true) =>
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
-      <OrderCard order={shown} download={download} changed={async () => undefined} />
+      <OrderCard order={shown} download={download} test={test} changed={async () => undefined} />
     </QueryClientProvider>,
   );
 
@@ -107,6 +107,7 @@ test("a bundle's order lists each template it grants, with each one's download w
           order={{ ...bundle, status }}
           download={undefined}
           bundleFiles={files(held)}
+          test
           changed={async () => undefined}
         />
       </QueryClientProvider>,
@@ -125,4 +126,34 @@ test("a bundle's order lists each template it grants, with each one's download w
   assert.match(one, new RegExp(`/api/workspace/manual-premium-templates/${first}/download`));
   // Before the payment is verified, nothing downloads.
   assert.doesNotMatch(shown(true, "pending"), /bundle-template-download/);
+});
+
+// docs/architecture/live-payments.md: a launched production's orders are live ones, and their card says nothing of a
+// test; a live order's refund waits for Valo's own refund policy, and its card says where to go instead.
+test("a live order's card says nothing of a test, and offers no refund form until Valo's refund policy is recorded", () => {
+  const waiting = { ...order, refundPolicy: "Synthetic words for a refund that waits." };
+  const tested = render(bought, waiting, true);
+  const live = render(bought, waiting, false);
+  assert.match(tested, /Test receipt \(PDF\)/);
+  assert.match(tested, /This is Valo&#x27;s receipt for a test purchase\. It is not a live payment/);
+  assert.match(tested, /Request refund review/);
+  assert.match(tested, /I accept this test-only refund policy/);
+  assert.doesNotMatch(tested, /order-refund-wait/);
+  assert.doesNotMatch(live, /\btest\b/i);
+  assert.match(live, /aria-label="Download receipt \(PDF\) for order ORD-SYNTH-1"/);
+  assert.match(live, /<\/svg> Receipt \(PDF\)<\/a>/);
+  assert.match(
+    live,
+    /This is Valo&#x27;s receipt for this purchase\. It is not a business invoice, a government receipt or an official tax invoice\./,
+  );
+  assert.doesNotMatch(live, /Request refund review|refund-amount-/);
+  assert.match(live, /data-testid="order-refund-wait">Synthetic words for a refund that waits\.</);
+  // An order not yet paid offers its checkout in its own mode's words.
+  assert.match(
+    render(undefined, { ...order, status: "created", receiptReference: null }, true),
+    /Continue hosted test checkout/,
+  );
+  const unpaid = render(undefined, { ...order, status: "created", receiptReference: null }, false);
+  assert.match(unpaid, /Continue to Paystack&#x27;s checkout/);
+  assert.doesNotMatch(unpaid, /\btest\b/i);
 });

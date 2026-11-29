@@ -570,6 +570,7 @@ const answers: Record<string, unknown> = {
     available: true,
     message: "Synthetic test fixture: payments run in test mode only.",
     livePaymentsEnabled: false,
+    ordersInTestMode: true,
     purchaseCarriesToLaterEditions: true,
     bundles: [],
     orders: [
@@ -4741,6 +4742,7 @@ test("a direct checkout shows only the chosen price and leaves an obsolete link 
           { offerId: retiredId, edition: ownedEdition, title: "Previously purchased template", downloadPath },
         ],
         livePaymentsEnabled: false,
+        ordersInTestMode: true,
         purchaseCarriesToLaterEditions: true,
         bundles: [],
         orders: [],
@@ -4842,6 +4844,7 @@ test("a bundle on sale lists its templates and terms, and a bundle's order downl
       available: true,
       message: "Synthetic bundles.",
       livePaymentsEnabled: false,
+      ordersInTestMode: true,
       purchaseCarriesToLaterEditions: true,
       bundles: [bundle],
       orders: [paid],
@@ -4932,6 +4935,83 @@ test("a bundle on sale lists its templates and terms, and a bundle's order downl
   }
 });
 
+// docs/architecture/live-payments.md: a launched production's orders are live ones, and the purchases screen and
+// their cards say nothing of a test; a live order's refund waits for Valo's own refund policy (PAY-009).
+test("in a launched production the purchases screen and an order's card say nothing of a test, and a live order's refund waits for Valo's refund policy", async () => {
+  const edition = "00000000-0000-4000-8000-00000000f301";
+  const product = {
+    id: "00000000-0000-4000-8000-00000000f302",
+    title: "Synthetic agreement",
+    currency: "NGN",
+    amountKobo: 250000,
+    licenceVersion: "synthetic-licence-1",
+    licenceText: "Synthetic licence.",
+    taxTreatment: "Synthetic tax treatment.",
+  };
+  const waits = "Synthetic words for a live order's refund, which waits for Valo's refund policy.";
+  const paid = {
+    id: "00000000-0000-4000-8000-00000000f303",
+    reference: "ORD-SYNTH-LIVE",
+    title: "Synthetic letter",
+    amountKobo: 250000,
+    currency: "NGN",
+    status: "verified_success" as const,
+    createdAt: at(20),
+    lastCheckedAt: at(20),
+    licenceVersion: "synthetic-licence-1",
+    licenceText: "Synthetic licence.",
+    taxTreatment: "Synthetic tax treatment.",
+    contentVersionId: edition,
+    editions: [{ contentVersionId: edition, title: "Synthetic letter" }],
+    carriesToLaterEditions: true,
+    refundStatus: null,
+    receiptReference: "VALO-ORD-SYNTH-LIVE",
+    refunds: [],
+    refundableKobo: 250000,
+    refundedKobo: 0,
+    refundPolicy: waits,
+    disputeStatus: null,
+  };
+  const { page, errors, unknown, close } = await phone(
+    "/workspace/purchases",
+    except({
+      "GET /workspace/purchases": api.GetCustomerPurchasesResponse.parse({
+        available: true,
+        message: "Payments are taken by Paystack. A saved order does not prove payment.",
+        livePaymentsEnabled: true,
+        ordersInTestMode: false,
+        purchaseCarriesToLaterEditions: true,
+        bundles: [],
+        orders: [paid],
+        products: [product],
+        ownedDownloads: [],
+      }),
+    }),
+  );
+  try {
+    await ready(page);
+    await expect(page.getByRole("button", { name: "Save order", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /test order/i })).toHaveCount(0);
+    await expect(page.getByText("Real payments are switched off")).toHaveCount(0);
+    await expect(page.getByTestId("order-receipt-download")).toHaveAccessibleName(
+      "Download receipt (PDF) for order ORD-SYNTH-LIVE",
+    );
+    await expect(page.getByTestId("order-receipt-note")).toContainText(
+      "This is Valo's receipt for this purchase. It is not a business invoice, a government receipt or an official tax invoice.",
+    );
+    await expect(page.getByTestId("order-refund-wait")).toHaveText(waits);
+    await expect(page.getByRole("button", { name: "Request refund review" })).toHaveCount(0);
+    // Nothing on the screen speaks of a test.
+    assert.doesNotMatch(await page.locator("main").innerText(), /\btest\b/i);
+    await settled(page);
+    assert.deepEqual(await phoneProblems(page, "the purchases screen in a launched production"), []);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unknown, []);
+  } finally {
+    await close();
+  }
+});
+
 // PAY-006 (docs/architecture/order-safety.md, slice 3): coming back from the payment page is not proof of
 // payment. The purchases screen asks the server once about the workspace's own order named in the address,
 // says what the server found, and takes the reference out of the address.
@@ -4992,6 +5072,7 @@ test("back from the payment page, the purchases screen asks once for the status 
           available: true,
           message: "Synthetic purchases.",
           livePaymentsEnabled: false,
+          ordersInTestMode: true,
           purchaseCarriesToLaterEditions: true,
           bundles: [],
           orders: [order(1, waiting.reference, waiting.title, server.paid), earlier],
@@ -5129,6 +5210,7 @@ test("My Templates lists owned editions once, including older purchases and clos
     available: true,
     message: "Test purchases.",
     livePaymentsEnabled: false,
+    ordersInTestMode: true,
     purchaseCarriesToLaterEditions: true,
     bundles: [],
     orders: [],
@@ -5567,6 +5649,7 @@ test("with nothing for sale and no order, the purchases screen says so in plain 
         message: "Synthetic test fixture: a note in the server's own words.",
         ownedDownloads: [],
         livePaymentsEnabled: false,
+        ordersInTestMode: true,
         purchaseCarriesToLaterEditions: true,
         bundles: [],
         orders: [],

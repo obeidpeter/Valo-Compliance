@@ -4,8 +4,12 @@ import {
   signinInstance,
   stagingConfiguration,
 } from "../platform/valo-runtime-activation";
-import { launchedProduction } from "../platform/profile-capabilities";
+import { launchedProduction, livePayments } from "../platform/profile-capabilities";
 import { LAUNCH_APPROVAL, type LaunchApproval } from "@workspace/valo-core/launch-approval";
+import {
+  LIVE_PAYMENTS_APPROVAL,
+  type LivePaymentsApproval,
+} from "@workspace/valo-core/live-payments-approval";
 import { createHash } from "node:crypto";
 type Query = (sql: string, values?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>;
 /** Writes the operational jobs' queue and its schedules in the bootstrap's transaction. The bootstrap command
@@ -188,7 +192,7 @@ export async function launchProductionDatabase(
   approval: LaunchApproval | null = LAUNCH_APPROVAL,
 ) {
   if (!launchedProduction(env, approval)) throw Error("LAUNCH_APPROVAL_REQUIRED");
-  const config = rehearsalConfiguration(env);
+  const config = rehearsalConfiguration(env, approval);
   if (env.VALO_PRODUCTION_LAUNCH !== LAUNCH_WORD) throw Error("EXPLICIT_PRODUCTION_LAUNCH_REQUIRED");
   await query(
     "LOCK TABLE valo_workspaces,valo_privacy_cases,valo_privacy_tombstones,valo_orders IN SHARE ROW EXCLUSIVE MODE",
@@ -211,4 +215,38 @@ export async function launchProductionDatabase(
   if (installOperations) await installOperations(query);
   await query("UPDATE valo_runtime_identity SET environment='production' WHERE singleton=true");
   return { launched: true, environment: "production", customerTrafficEnabled: true };
+}
+
+const PAYMENT_JOBS_WORD = "approved-payment-jobs";
+/**
+ * Schedules the payment jobs on a launched production's database once the owner has approved live payments
+ * (docs/architecture/live-payments.md): `production-bootstrap --schedule-live-payments`, with
+ * `VALO_PAYMENT_JOBS_SCHEDULE=approved-payment-jobs` and the migration's own login, run once by the operator on
+ * the first build with both approvals, with the worker stopped: from that build on the worker expects the payment
+ * jobs' schedules, and refuses to start without them. A launch on a build that already holds both schedules them
+ * itself. Only this configuration's launched database, and only the jobs it does not hold yet. The jobs take no
+ * payment until live payments are switched on (VALO_LIVE_PAYMENTS), and none once they are switched off.
+ */
+export async function scheduleLivePayments(
+  query: Query,
+  env: Record<string, string | undefined>,
+  installSchedules: OperationsInstall,
+  approval: LaunchApproval | null = LAUNCH_APPROVAL,
+  payments: LivePaymentsApproval | null = LIVE_PAYMENTS_APPROVAL,
+) {
+  if (!livePayments(env, approval, payments)) throw Error("LIVE_PAYMENTS_APPROVAL_REQUIRED");
+  const config = rehearsalConfiguration(env, approval, payments);
+  if (env.VALO_PAYMENT_JOBS_SCHEDULE !== PAYMENT_JOBS_WORD)
+    throw Error("EXPLICIT_PAYMENT_JOBS_SCHEDULE_REQUIRED");
+  const marker = await query(
+    "SELECT instance_id,environment,storage_fingerprint FROM valo_runtime_identity WHERE singleton=true FOR UPDATE",
+  );
+  if (
+    marker.rows.length !== 1 ||
+    marker.rows[0]?.instance_id !== config.databaseId ||
+    marker.rows[0]?.environment !== "production" ||
+    marker.rows[0]?.storage_fingerprint !== config.storageFingerprint
+  )
+    throw Error("LAUNCHED_DATABASE_REQUIRED");
+  return { scheduled: await installSchedules(query) };
 }

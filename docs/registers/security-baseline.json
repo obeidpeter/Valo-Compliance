@@ -428,7 +428,7 @@
       "tests": [
         {
           "file": "artifacts/api-server/src/modules/commerce/valo-paystack-contract.test.ts",
-          "test": "server verification rejects live domain, unsafe amounts and mismatched immutable order facts"
+          "test": "server verification rejects a domain of no mode, unsafe amounts and mismatched immutable order facts"
         },
         {
           "file": "artifacts/api-server/src/modules/commerce/valo-commerce.integration.test.ts",
@@ -531,7 +531,7 @@
         },
         {
           "file": "artifacts/api-server/src/modules/commerce/valo-paystack-contract.test.ts",
-          "test": "server verification rejects live domain, unsafe amounts and mismatched immutable order facts"
+          "test": "server verification rejects a domain of no mode, unsafe amounts and mismatched immutable order facts"
         }
       ],
       "gap": "No document lists the combinations each form checks."
@@ -627,7 +627,7 @@
       "tests": [
         {
           "file": "artifacts/api-server/src/modules/commerce/valo-paystack-contract.test.ts",
-          "test": "server verification rejects live domain, unsafe amounts and mismatched immutable order facts"
+          "test": "server verification rejects a domain of no mode, unsafe amounts and mismatched immutable order facts"
         },
         {
           "file": "artifacts/api-server/src/lib/valo-validation.test.ts",
@@ -4011,7 +4011,7 @@
       "tests": [
         {
           "file": "artifacts/api-server/src/modules/commerce/valo-paystack-contract.test.ts",
-          "test": "server verification rejects live domain, unsafe amounts and mismatched immutable order facts"
+          "test": "server verification rejects a domain of no mode, unsafe amounts and mismatched immutable order facts"
         },
         {
           "file": "artifacts/api-server/src/platform/http-logging.test.ts",

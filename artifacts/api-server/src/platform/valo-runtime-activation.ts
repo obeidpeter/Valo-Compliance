@@ -1,7 +1,11 @@
 import { createHash } from "node:crypto";
 import { isPublishableKey, parsePublishableKey, publishableKeyFromHost } from "@clerk/shared/keys";
 import { LAUNCH_APPROVAL, type LaunchApproval } from "@workspace/valo-core/launch-approval";
-import { launchedProduction } from "./profile-capabilities";
+import {
+  LIVE_PAYMENTS_APPROVAL,
+  type LivePaymentsApproval,
+} from "@workspace/valo-core/live-payments-approval";
+import { launchedProduction, LIVE_PAYMENTS_WORD, livePayments } from "./profile-capabilities";
 import { assertDevelopmentRuntime, runtimeProfile, type RuntimeProfile } from "./valo-development-runtime";
 import { externalMonitorConfiguration } from "./valo-external-monitor";
 import { deployedPreflight, productionPreflight } from "./valo-production-readiness";
@@ -29,8 +33,13 @@ function binding(env: Environment) {
     .digest("hex");
 }
 /** A rehearsal can run the real export worker; it cannot open customer HTTP traffic.
- * Development flags, an arbitrary NODE_ENV or storage canary cannot activate it. */
-export function rehearsalConfiguration(env: Environment) {
+ * Development flags, an arbitrary NODE_ENV or storage canary cannot activate it. Only a test passes an approval;
+ * everything else reads the ones in the code. */
+export function rehearsalConfiguration(
+  env: Environment,
+  approval: LaunchApproval | null = LAUNCH_APPROVAL,
+  payments: LivePaymentsApproval | null = LIVE_PAYMENTS_APPROVAL,
+) {
   if (
     !productionPreflight(env).configurationValid ||
     env.VALO_RUNTIME_ACTIVATION !== profile ||
@@ -56,6 +65,13 @@ export function rehearsalConfiguration(env: Environment) {
     "VALO_SANDBOX_DISPUTES_ENABLED",
   ])
     if (env[name] !== "false") fail("PRODUCTION_REHEARSAL_EFFECTS_MUST_BE_DISABLED");
+  // Live payments only in a launched production whose code holds the owner's approval of them, and only with a
+  // live key (docs/architecture/live-payments.md).
+  if (env.VALO_LIVE_PAYMENTS !== undefined && env.VALO_LIVE_PAYMENTS !== "") {
+    if (env.VALO_LIVE_PAYMENTS !== LIVE_PAYMENTS_WORD || !livePayments(env, approval, payments))
+      fail("LIVE_PAYMENTS_APPROVAL_REQUIRED");
+    if (!env.PAYSTACK_SECRET_KEY?.startsWith("sk_live_")) fail("LIVE_PAYMENTS_KEY_REQUIRED");
+  }
   if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) fail("PRODUCTION_SIGNING_KEY_REQUIRED");
   externalMonitorConfiguration(env);
   if (env.VALO_ISOLATED_RECOVERY) fail("RECOVERY_CANNOT_ACTIVATE_PRODUCTION");
@@ -87,7 +103,8 @@ export function stagingConfiguration(env: Environment) {
   if (
     env.VALO_RUNTIME_ACTIVATION ||
     env.VALO_PRODUCTION_DATABASE_ID ||
-    env.VALO_PRODUCTION_PRIVATE_OBJECT_DIR
+    env.VALO_PRODUCTION_PRIVATE_OBJECT_DIR ||
+    env.VALO_LIVE_PAYMENTS
   )
     fail("STAGING_CARRIES_PRODUCTION_SETTING");
   if (env.VALO_CUSTOMER_AI_ENABLED !== "false") fail("STAGING_EFFECTS_MUST_BE_DISABLED");

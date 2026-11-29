@@ -31,17 +31,18 @@ export type OperationalDomain = (typeof OPERATIONAL_DOMAINS)[number];
 /**
  * What each task needs besides the schedule itself: the capability its own code asks for, or none. The
  * sources' captures and checks, the guidance's daily check and the preparations are content tools; the
- * payment tasks run only with payments in test mode; reminders hold each one with no mailer, and messages
- * go to the configured sender or wait, so neither needs more than the schedule.
+ * payment tasks run where payments are taken, in test mode or, once the owner approves them, in live mode;
+ * reminders hold each one with no mailer, and messages go to the configured sender or wait, so neither needs
+ * more than the schedule.
  */
 export const OPERATIONAL_DOMAIN_NEEDS = {
   sources: "content-tools",
   reminders: null,
-  paymentEvents: "test-payments",
-  refunds: "test-payments",
-  disputes: "test-payments",
-  disputeActions: "test-payments",
-  paymentReconciliation: "test-payments",
+  paymentEvents: "payments",
+  refunds: "payments",
+  disputes: "payments",
+  disputeActions: "payments",
+  paymentReconciliation: "payments",
   guidance: "content-tools",
   preparations: "content-tools",
   historyIntegrity: null,
@@ -88,6 +89,17 @@ export async function installOperationsQueue(boss: Pick<PgBoss, "createQueue" | 
 }
 
 type Query = (sql: string, values?: unknown[]) => Promise<unknown>;
+/** The tasks of payments, which a launched production schedules only once the owner approves live payments. */
+export const PAYMENT_DOMAINS = OPERATIONAL_DOMAINS.filter(
+  (domain) => OPERATIONAL_DOMAIN_NEEDS[domain] === "payments",
+);
+const insertSchedule = (query: Query, name: string, domain: OperationalDomain) => {
+  const { data, options } = scheduleOf(domain);
+  return query(
+    "INSERT INTO valo_jobs.schedule (name,key,kind,cron,timezone,data,options) VALUES ($1,$2,'cron',$3,'UTC',$4::jsonb,$5::jsonb)",
+    [name, domain, OPERATIONS_CRON, JSON.stringify(data), JSON.stringify(options)],
+  );
+};
 /**
  * The same queue, and the schedules of the domains given, written in a deployed profile's bootstrap
  * transaction before any worker starts (lib/valo-production-bootstrap.ts): the queue through the pinned
@@ -103,13 +115,26 @@ export async function writeOperationsQueue(
     name,
     JSON.stringify(OPERATIONS_QUEUE_OPTIONS),
   ]);
-  for (const domain of domains) {
-    const { data, options } = scheduleOf(domain);
-    await query(
-      "INSERT INTO valo_jobs.schedule (name,key,kind,cron,timezone,data,options) VALUES ($1,$2,'cron',$3,'UTC',$4::jsonb,$5::jsonb)",
-      [name, domain, OPERATIONS_CRON, JSON.stringify(data), JSON.stringify(options)],
-    );
-  }
+  for (const domain of domains) await insertSchedule(query, name, domain);
+}
+
+/**
+ * The schedules of the domains given that the queue does not hold yet, written as the bootstrap writes them: live
+ * payments' jobs, added to a launched production's queue once the owner approves them
+ * (docs/architecture/live-payments.md). Returns the domains it scheduled.
+ */
+export async function addOperationsSchedules(
+  query: Query,
+  domains: readonly OperationalDomain[],
+  name: string = OPERATIONS_QUEUE,
+): Promise<OperationalDomain[]> {
+  const { rows } = (await query("SELECT key FROM valo_jobs.schedule WHERE name=$1", [name])) as {
+    rows: { key: string }[];
+  };
+  const held = new Set(rows.map((row) => row.key));
+  const added = domains.filter((domain) => !held.has(domain));
+  for (const domain of added) await insertSchedule(query, name, domain);
+  return added;
 }
 
 /**

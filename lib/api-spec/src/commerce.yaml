@@ -33,7 +33,7 @@ paths:
             schema: { $ref: "#/components/schemas/CommerceOrderInput" }
       responses:
         "201":
-          description: A server-priced test order. Repeated requests for the same open edition and terms return its existing order.
+          description: A server-priced order, a test one wherever payments are taken in test mode. Repeated requests for the same open edition and terms return its existing order.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/CommerceOrder" }
@@ -51,7 +51,7 @@ paths:
             schema: { $ref: "#/components/schemas/CommerceActionInput" }
       responses:
         "200":
-          description: Validated hosted test checkout
+          description: Validated hosted checkout, in Paystack's test mode or, in a launched production with the owner's approval of live payments, its live mode
           content:
             application/json:
               schema:
@@ -85,7 +85,7 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         "200":
-          description: Test receipt available only after server verification
+          description: The receipt, available only after server verification; a test order's says it is one
           content:
             application/json:
               schema:
@@ -853,11 +853,16 @@ schemas:
             value: { type: [integer, boolean], minimum: 0 }
   CustomerPurchases:
     type: object
-    required: [available, message, orders, products, bundles, ownedDownloads, livePaymentsEnabled, purchaseCarriesToLaterEditions]
+    required: [available, message, orders, products, bundles, ownedDownloads, livePaymentsEnabled, ordersInTestMode, purchaseCarriesToLaterEditions]
     properties:
       available: { type: boolean }
       message: { type: string }
-      livePaymentsEnabled: { type: boolean }
+      livePaymentsEnabled:
+        type: boolean
+        description: "Whether payments are taken in Paystack's live mode: only in a launched production whose code holds the owner's approval of live payments, with its switch on and a live key (docs/architecture/live-payments.md)."
+      ordersInTestMode:
+        type: boolean
+        description: "Whether the orders here are made in Paystack's test mode, as every order is wherever test payments are taken: in development and staging. A launched production's orders are live ones, whether live payments are on now or not, and its screens say nothing of a test."
       purchaseCarriesToLaterEditions:
         type: boolean
         description: "The access rule a purchase made now records: whether it carries to its template's later editions at no further charge, or covers only the edition bought, while it stays released (docs/architecture/commercial-settings.md, slice 3b). An order is made only with this rule accepted."

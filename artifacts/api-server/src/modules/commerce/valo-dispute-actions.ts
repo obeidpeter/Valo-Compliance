@@ -22,6 +22,8 @@ import { assertRecoveryEffectsAllowed } from "../../platform/valo-recovery-effec
 import { renderDocument } from "../../lib/valo-render";
 import { setting } from "../../platform/settings";
 import { singleRow } from "../../platform/rows";
+import { testOrders } from "./valo-refund-provider";
+import { orderWords } from "./payment-words";
 import {
   DISPUTE_POLICY,
   cancelUnsentDisputeWork,
@@ -159,10 +161,12 @@ export async function prepareDisputeAction(actor: FinanceActor, id: string, raw:
   });
 }
 export async function renderPurchaseReceipt(order: Order) {
+  // A test order's receipt says it is one; a live order's does not (docs/architecture/live-payments.md).
+  const words = orderWords(testOrders());
   const amount = BigInt(order.amountKobo),
     text = [
       "Order reference: " + order.reference,
-      "Provider test transaction: " + order.providerTransactionId,
+      words.transaction + order.providerTransactionId,
       "Original purchase: " + order.line.title,
       "Original amount NGN " + amount / 100n + "." + (amount % 100n).toString().padStart(2, "0"),
       "Licence version: " + order.line.licenceVersion,
@@ -172,7 +176,7 @@ export async function renderPurchaseReceipt(order: Order) {
     ];
   return renderDocument(
     {
-      title: "Valo purchase receipt — development",
+      title: words.receiptTitle,
       content: {
         fields: {
           issuerName: "Valo",

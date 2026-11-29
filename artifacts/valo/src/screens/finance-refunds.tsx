@@ -12,6 +12,8 @@ import {
 import { ErrorState, Skel } from "@/components/states";
 import { describeError } from "@/lib/api";
 import { formatDateTime, formatNaira } from "@/lib/format";
+import { launchedSite } from "@/lib/launch";
+import { siteOrdersInTestMode } from "@/lib/order-status-words";
 function RefundCard({ row, refresh }: { row: RefundRecord; refresh: () => Promise<unknown> }) {
   const [reason, setReason] = useState(""),
     [busy, setBusy] = useState(false),
@@ -80,7 +82,11 @@ function RefundCard({ row, refresh }: { row: RefundRecord; refresh: () => Promis
                   )
                 }
               >
-                {decision === "approve" ? "Authorize test refund" : "Reject request"}
+                {decision === "approve"
+                  ? siteOrdersInTestMode(launchedSite())
+                    ? "Authorize test refund"
+                    : "Authorize refund"
+                  : "Reject request"}
               </button>
             ))}
           </div>

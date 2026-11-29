@@ -1,7 +1,12 @@
 import { Router, raw } from "express";
-import { authenticPaystackBody, recordPaymentEvent, type WebhookConfiguration } from "../modules/commerce";
+import {
+  authenticPaystackBody,
+  PAYMENTS_KEY_PREFIX,
+  paymentsSwitchedOn,
+  recordPaymentEvent,
+  type WebhookConfiguration,
+} from "../modules/commerce";
 import { setting } from "../platform/settings";
-import { allows } from "../platform/profile-capabilities";
 /** Mounted before JSON, identity and browser-CSRF middleware. */
 export const paystackWebhookRouter = Router();
 paystackWebhookRouter.post(
@@ -9,8 +14,11 @@ paystackWebhookRouter.post(
   raw({ type: "application/json", limit: "128kb", inflate: false }),
   async (req, res) => {
     res.set("Cache-Control", "no-store");
-    if (!allows("test-payments") || setting("VALO_SANDBOX_CHECKOUT_ENABLED") !== "true") {
-      res.status(503).json({ error: "Paystack test webhook is not enabled." });
+    // Events are taken while payments are switched on, in their mode and in no other, whether or not the key is set:
+    // a timestamped signature is checked with the webhook's own secret (docs/architecture/live-payments.md).
+    const payments = paymentsSwitchedOn();
+    if (payments === null) {
+      res.status(503).json({ error: "The Paystack webhook is not enabled." });
       return;
     }
     let config: WebhookConfiguration;
@@ -19,7 +27,8 @@ paystackWebhookRouter.post(
       apiSecret = setting("PAYSTACK_SECRET_KEY");
     if (mode === "timestamped" && webhookSecret)
       config = { mode: "timestamped", secrets: webhookSecret.split(",") };
-    else if (mode === "legacy" && apiSecret?.startsWith("sk_test_")) config = { mode: "legacy", apiSecret };
+    else if (mode === "legacy" && apiSecret?.startsWith(PAYMENTS_KEY_PREFIX[payments]))
+      config = { mode: "legacy", apiSecret, payments };
     else {
       res.status(503).json({ error: "The merchant webhook signature mode is not configured." });
       return;

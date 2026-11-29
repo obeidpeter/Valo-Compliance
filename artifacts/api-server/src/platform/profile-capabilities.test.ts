@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 import { LAUNCH_APPROVAL } from "@workspace/valo-core/launch-approval";
 import {
   LAUNCH_CAPABILITIES,
+  LIVE_PAYMENTS_CAPABILITIES,
   PROFILE_CAPABILITIES,
   allows,
   assertCapability,
   launchedProduction,
+  livePayments,
   type Capability,
 } from "./profile-capabilities";
 import { isDevelopmentRuntime, type RuntimeProfile } from "./valo-development-runtime";
@@ -34,6 +36,12 @@ const profiles: Record<RuntimeProfile, Record<string, string>> = {
 };
 /** An approval as the owner's would read, for the tests of what the launch opens; the code's own is null. */
 const approval = { approvedOn: "2026-11-29", checklistSha256: "0".repeat(64) };
+/** The same for live payments (docs/architecture/live-payments.md); the code's own is null. */
+const paymentsApproval = {
+  approves: "live-payments" as const,
+  approvedOn: "2026-11-29",
+  checklistSha256: "1".repeat(64),
+};
 /** The settings above that name production: a production build that names no other profile. */
 const productionSettings = settings.filter(
   (env) =>
@@ -62,6 +70,7 @@ test("staging has the customer features, payments in test mode, the stand-in sen
     "customer-features",
     "message-stand-in",
     "operational-jobs",
+    "payments",
     "request-counts",
     "test-payments",
   ]);
@@ -158,4 +167,37 @@ test("the capabilities and the launch read the approval in the code unless a tes
     for (const capability of capabilities)
       assert.equal(allows(capability, env), allows(capability, env, LAUNCH_APPROVAL), capability);
   }
+});
+
+test("the owner's approval of live payments gives a launched production the payment jobs and live payments, and nothing without the launch", () => {
+  assert.deepEqual([...LIVE_PAYMENTS_CAPABILITIES], ["payments"]);
+  for (const env of productionSettings) {
+    const named = JSON.stringify(env);
+    assert.equal(livePayments(env, approval, paymentsApproval), true, named);
+    assert.equal(livePayments(env, null, paymentsApproval), false, named);
+    assert.equal(livePayments(env, approval, null), false, named);
+    assert.equal(allows("payments", env, approval, paymentsApproval), true, named);
+    assert.equal(allows("payments", env, approval, null), false, named);
+    assert.equal(allows("payments", env, null, paymentsApproval), false, named);
+    // Test payments never run in production, and the approval adds nothing but the payment jobs.
+    assert.equal(allows("test-payments", env, approval, paymentsApproval), false, named);
+    for (const capability of capabilities.filter((c) => c !== "payments"))
+      assert.equal(
+        allows(capability, env, approval, paymentsApproval),
+        allows(capability, env, approval, null),
+        `${capability} ${named}`,
+      );
+  }
+  // Development and staging never take live payments, approved or not, and keep their own capabilities.
+  for (const env of settings.filter((env) => !productionSettings.includes(env))) {
+    assert.equal(livePayments(env, approval, paymentsApproval), false, JSON.stringify(env));
+    for (const capability of capabilities)
+      assert.equal(
+        allows(capability, env, approval, paymentsApproval),
+        allows(capability, env, approval, null),
+      );
+  }
+  // The code holds neither approval.
+  assert.equal(livePayments({ NODE_ENV: "production" }), false);
+  assert.equal(allows("payments", { NODE_ENV: "production" }), false);
 });

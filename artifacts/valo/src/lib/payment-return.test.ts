@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ORDER_STATUS_LABELS } from "./order-status-words";
+import { ORDER_STATUS_LABELS, orderStatusLabel, siteOrdersInTestMode } from "./order-status-words";
 import { returnStep, returnWords, returnedReference, withoutReturn } from "./payment-return";
 
 // PAY-006 (docs/architecture/order-safety.md, slice 3).
@@ -99,6 +99,19 @@ test("each status is said in words that claim only what the provider reported, a
   assert.equal(Object.keys(ORDER_STATUS_LABELS).length, 7);
   for (const [status, label] of Object.entries(ORDER_STATUS_LABELS))
     assert.equal(said(status).title, label, status);
+  // A live order's verified payment says nothing of a test, and every other status reads as a test order's
+  // does; the card names each the same way (docs/architecture/live-payments.md).
+  for (const status of Object.keys(ORDER_STATUS_LABELS)) {
+    const live = returnWords("Synthetic agreement", status, false);
+    assert.equal(live.title, orderStatusLabel(status, false), status);
+    assert.equal(live.text, said(status).text, status);
+    assert.doesNotMatch(live.title, /\btest\b/i, status);
+    assert.equal(orderStatusLabel(status, true), ORDER_STATUS_LABELS[status], status);
+  }
+  assert.equal(orderStatusLabel("verified_success", false), "Purchase verified");
+  // The staff screens, which no answer tells, read the site's own launch: only the launched site's are live.
+  assert.equal(siteOrdersInTestMode(false), true);
+  assert.equal(siteOrdersInTestMode(true), false);
   // Nothing but a verified payment is said to be verified.
   for (const status of [
     "created",

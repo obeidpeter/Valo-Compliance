@@ -13,11 +13,13 @@ import {
 } from "./valo-runtime-activation";
 import { privateStorageScope } from "./valo-storage-scope";
 import { LAUNCH_APPROVAL } from "@workspace/valo-core/launch-approval";
+import { LIVE_PAYMENTS_APPROVAL } from "@workspace/valo-core/live-payments-approval";
 import {
   assignEmptyDatabase,
   launchProductionDatabase,
   prepareEmptyQueue,
   recordIdentityKeys,
+  scheduleLivePayments,
 } from "../lib/valo-production-bootstrap";
 /** A publishable key of the sign-in provider for a host, in its format: no credential, built here. */
 const publishableKey = (mode: "test" | "live", host: string) =>
@@ -725,4 +727,139 @@ test("a rehearsal's database is set up with no operational job: only the launch 
   );
   assert.equal(scheduled, 0);
   assert.deepEqual(asked, []);
+});
+
+/** An approval of live payments as the owner's would read, for the tests of what it opens; the code's own is null. */
+const paymentsApproval = {
+  approves: "live-payments" as const,
+  approvedOn: "2026-11-29",
+  checklistSha256: "1".repeat(64),
+};
+
+// docs/architecture/live-payments.md: the switch, its approvals and its key (PAY-002).
+test("start-up takes the live payments switch only in a launched production whose code holds the owner's approval of them, with a live key, and staging never", () => {
+  const live = {
+    ...env,
+    VALO_LIVE_PAYMENTS: "approved-live-payments",
+    PAYSTACK_SECRET_KEY: "sk_live_synthetic",
+  };
+  assert.equal(
+    rehearsalConfiguration(live, approval, paymentsApproval).databaseId,
+    env.VALO_PRODUCTION_DATABASE_ID,
+  );
+  // Without both approvals, as the code is today, or with another word, it is refused.
+  for (const [label, settings, launch, payments] of [
+    ["the code's approvals", live, LAUNCH_APPROVAL, LIVE_PAYMENTS_APPROVAL],
+    ["no approval of live payments", live, approval, null],
+    ["the rehearsal, before the launch", live, null, paymentsApproval],
+    ["another word", { ...live, VALO_LIVE_PAYMENTS: "true" }, approval, paymentsApproval],
+  ] as const)
+    assert.throws(
+      () => rehearsalConfiguration(settings, launch, payments),
+      /LIVE_PAYMENTS_APPROVAL_REQUIRED/,
+      label,
+    );
+  assert.throws(() => rehearsalConfiguration(live), /LIVE_PAYMENTS_APPROVAL_REQUIRED/);
+  assert.equal(LIVE_PAYMENTS_APPROVAL, null);
+  // Live payments take only a live key.
+  for (const key of [undefined, "", "sk_test_synthetic"])
+    assert.throws(
+      () => rehearsalConfiguration({ ...live, PAYSTACK_SECRET_KEY: key }, approval, paymentsApproval),
+      /LIVE_PAYMENTS_KEY_REQUIRED/,
+      String(key),
+    );
+  // Unset or empty, the switch changes nothing.
+  for (const VALO_LIVE_PAYMENTS of [undefined, ""])
+    assert.doesNotThrow(() => rehearsalConfiguration({ ...env, VALO_LIVE_PAYMENTS }));
+  // The sandbox switches stay off in production, with live payments or without.
+  assert.throws(
+    () =>
+      rehearsalConfiguration({ ...live, VALO_SANDBOX_CHECKOUT_ENABLED: "true" }, approval, paymentsApproval),
+    /PRODUCTION_REHEARSAL_EFFECTS_MUST_BE_DISABLED/,
+  );
+  // Staging never carries it.
+  assert.throws(
+    () => stagingConfiguration({ ...staging, VALO_LIVE_PAYMENTS: "approved-live-payments" }),
+    /STAGING_CARRIES_PRODUCTION_SETTING/,
+  );
+});
+
+test("the payment jobs are scheduled on a launched production's own database, on a build with both approvals, with the operator's word", async () => {
+  const config = rehearsalConfiguration(env);
+  const launched = {
+    instance_id: config.databaseId,
+    environment: "production",
+    storage_fingerprint: config.storageFingerprint,
+  };
+  let row: Record<string, unknown> = launched;
+  const asked: string[] = [];
+  const nothingAsked: string[] = [];
+  const query = async (sql: string) => {
+    asked.push(sql);
+    return { rows: sql.includes("FROM valo_runtime_identity") ? [row] : [] };
+  };
+  let installs = 0;
+  const install = async () => {
+    installs += 1;
+    return ["paymentEvents"];
+  };
+  const word = { ...env, VALO_PAYMENT_JOBS_SCHEDULE: "approved-payment-jobs" };
+  // Without both approvals in the code, nothing is asked of the database.
+  for (const [label, launch, payments] of [
+    ["the code's approvals", LAUNCH_APPROVAL, LIVE_PAYMENTS_APPROVAL],
+    ["no approval of live payments", approval, null],
+    ["no launch", null, paymentsApproval],
+  ] as const)
+    await assert.rejects(
+      scheduleLivePayments(query, word, install, launch, payments),
+      /LIVE_PAYMENTS_APPROVAL_REQUIRED/,
+      label,
+    );
+  await assert.rejects(scheduleLivePayments(query, word, install), /LIVE_PAYMENTS_APPROVAL_REQUIRED/);
+  // Nor without the operator's own word for it, which no other command's word stands in for.
+  for (const VALO_PAYMENT_JOBS_SCHEDULE of [
+    undefined,
+    "",
+    "approved-live-payments",
+    "approved-production-launch",
+  ])
+    await assert.rejects(
+      scheduleLivePayments(
+        query,
+        { ...env, VALO_PAYMENT_JOBS_SCHEDULE },
+        install,
+        approval,
+        paymentsApproval,
+      ),
+      /EXPLICIT_PAYMENT_JOBS_SCHEDULE_REQUIRED/,
+      String(VALO_PAYMENT_JOBS_SCHEDULE),
+    );
+  assert.deepEqual(asked, nothingAsked);
+  // Only this configuration's launched database: not the rehearsal's, staging's, development's, another database
+  // or one with other private files.
+  for (const other of [
+    { environment: "production-rehearsal" },
+    { environment: "staging" },
+    { environment: "development", storage_fingerprint: null },
+    { instance_id: "33333333-3333-4333-8333-333333333334" },
+    { storage_fingerprint: "0".repeat(64) },
+  ]) {
+    row = { ...launched, ...other };
+    await assert.rejects(
+      scheduleLivePayments(query, word, install, approval, paymentsApproval),
+      /LAUNCHED_DATABASE_REQUIRED/,
+      JSON.stringify(other),
+    );
+  }
+  assert.equal(installs, 0);
+  row = launched;
+  asked.length = 0;
+  assert.deepEqual(await scheduleLivePayments(query, word, install, approval, paymentsApproval), {
+    scheduled: ["paymentEvents"],
+  });
+  assert.equal(installs, 1);
+  // The identity row is read, and held, before the schedules are written.
+  assert.deepEqual(asked, [
+    "SELECT instance_id,environment,storage_fingerprint FROM valo_runtime_identity WHERE singleton=true FOR UPDATE",
+  ]);
 });

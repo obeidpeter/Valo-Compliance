@@ -17,7 +17,7 @@ type Group =
   | "Request limits"
   | "Database"
   | "Files and exports"
-  | "Payments (test mode only)"
+  | "Payments"
   | "AI"
   | "Email"
   | "Worker and monitoring"
@@ -269,34 +269,40 @@ export const SETTINGS = {
   },
 
   PAYSTACK_SECRET_KEY: {
-    group: "Payments (test mode only)",
-    description: "Paystack key. Must start with sk_test_; live keys are refused.",
+    group: "Payments",
+    description:
+      "Paystack key: a test key (`sk_test_`) in development and staging, and a live key (`sk_live_`) only in a launched production whose code holds the owner's approval of live payments (docs/architecture/live-payments.md). A key of the other mode takes no payment.",
     secret: true,
   },
   PAYSTACK_WEBHOOK_MODE: {
-    group: "Payments (test mode only)",
+    group: "Payments",
     description: "`timestamped` or `legacy` webhook signature mode.",
   },
   PAYSTACK_WEBHOOK_SECRET: {
-    group: "Payments (test mode only)",
+    group: "Payments",
     description: "Secret for timestamped webhook signatures.",
     secret: true,
   },
   VALO_SANDBOX_CHECKOUT_ENABLED: {
-    group: "Payments (test mode only)",
+    group: "Payments",
     description:
       "`true` enables test-mode checkout and webhooks in development and staging, with Paystack's test key. Staging sets each of the three switches to `true` or `false`.",
     example: "false",
   },
   VALO_SANDBOX_REFUNDS_ENABLED: {
-    group: "Payments (test mode only)",
+    group: "Payments",
     description: "`true` enables test-mode refunds.",
     example: "false",
   },
   VALO_SANDBOX_DISPUTES_ENABLED: {
-    group: "Payments (test mode only)",
+    group: "Payments",
     description: "`true` enables test-mode dispute actions.",
     example: "false",
+  },
+  VALO_LIVE_PAYMENTS: {
+    group: "Payments",
+    description:
+      "`approved-live-payments` turns on live payments, with their refunds, disputes and jobs, only in a launched production whose code holds the owner's approval of live payments (docs/architecture/live-payments.md). Start-up refuses it anywhere else, and the sandbox switches in production.",
   },
 
   VALO_CUSTOMER_AI_ENABLED: {
@@ -415,6 +421,11 @@ export const SETTINGS = {
     group: "Production rehearsal",
     description:
       "`approved-production-launch`, for the one-time launch command that makes the rehearsal's database production's, on a build with the owner's approval of the launch (docs/architecture/launch-change.md).",
+  },
+  VALO_PAYMENT_JOBS_SCHEDULE: {
+    group: "Production rehearsal",
+    description:
+      "`approved-payment-jobs`, for the one-time command that adds the payment jobs' schedules to a launched production's database, on the first build with the owner's approval of live payments (docs/architecture/live-payments.md).",
   },
 
   VALO_ISOLATED_RECOVERY: {

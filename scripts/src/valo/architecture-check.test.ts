@@ -12,6 +12,8 @@ import {
   PROFILE_CHECK_ENTRIES,
   profileCheckReport,
   LAUNCH_APPROVAL_PARAMETERS,
+  LIVE_PAYMENTS_APPROVAL_PARAMETERS,
+  OWNER_APPROVALS,
   launchApprovalDeclarations,
   launchApprovalReport,
   launchApprovalViolations,
@@ -592,6 +594,88 @@ test("product code makes no approval of the launch and passes none, so productio
   // makes and passes none.
   assert.deepEqual(launchApprovalDeclarations(), LAUNCH_APPROVAL_PARAMETERS);
   assert.deepEqual(launchApprovalReport(), []);
+});
+
+// docs/architecture/live-payments.md: the owner's approval of live payments is kept as the launch's is.
+test("product code makes no approval of live payments and passes none, so a real payment is taken only on the one in the code", () => {
+  assert.deepEqual(
+    OWNER_APPROVALS.map((approval) => [approval.constant, approval.file]),
+    [
+      ["LAUNCH_APPROVAL", "lib/valo-core/src/launch-approval.ts"],
+      ["LIVE_PAYMENTS_APPROVAL", "lib/valo-core/src/live-payments-approval.ts"],
+    ],
+  );
+  const file = "artifacts/api-server/src/modules/example/example.ts";
+  const live = "reads the approval of live payments in the code";
+  for (const [code, what] of [
+    [
+      'const approval = { approves: "live-payments", approvedOn: "2026-11-29", checklistSha256: "1".repeat(64) };',
+      "writes an approval",
+    ],
+    [
+      "const approval = JSON.parse(text) as LivePaymentsApproval;",
+      "makes no value an approval of live payments",
+    ],
+    ["const approval = <LivePaymentsApproval | null>value;", "makes no value an approval of live payments"],
+    ['if (allows("payments", env, LAUNCH_APPROVAL, approval)) charge();', `allows() ${live}`],
+    ['assertCapability("payments", env, LAUNCH_APPROVAL, opened);', `assertCapability() ${live}`],
+    [
+      "const on = livePayments(env, LAUNCH_APPROVAL, { ...LIVE_PAYMENTS_APPROVAL });",
+      `livePayments() ${live}`,
+    ],
+    // One approval never stands for the other.
+    ["const on = livePayments(env, LAUNCH_APPROVAL, LAUNCH_APPROVAL);", `livePayments() ${live}`],
+    [
+      "const on = livePayments(env, LIVE_PAYMENTS_APPROVAL, LIVE_PAYMENTS_APPROVAL);",
+      "livePayments() reads the approval in the code",
+    ],
+    ["const mode = paymentsMode(env, LAUNCH_APPROVAL, JSON.parse(text));", `paymentsMode() ${live}`],
+    [
+      "const config = rehearsalConfiguration(env, LAUNCH_APPROVAL, approved);",
+      `rehearsalConfiguration() ${live}`,
+    ],
+    [
+      "await scheduleLivePayments(query, env, install, LAUNCH_APPROVAL, approved);",
+      `scheduleLivePayments() ${live}`,
+    ],
+    [
+      "function open(approval: LivePaymentsApproval | null) { return livePayments(env, LAUNCH_APPROVAL, approval); }",
+      "listed in LIVE_PAYMENTS_APPROVAL_PARAMETERS",
+    ],
+    [
+      "export function paymentsMode(env = environment(), approval = LAUNCH_APPROVAL, payments: LivePaymentsApproval | null = null) {}",
+      "defaults to LIVE_PAYMENTS_APPROVAL",
+    ],
+  ] as const) {
+    const found = launchApprovalViolations(file, `${code}\n`);
+    assert.equal(found.length, 1, code);
+    assert.match(
+      found[0]!,
+      new RegExp(`^${file}:1 launch-approval .*${what.replace(/[()|]/g, "\\$&")}`),
+      code,
+    );
+  }
+  for (const code of [
+    'if (allows("payments", env)) charge();',
+    "const mode = paymentsMode();",
+    "const on = livePayments(env, LAUNCH_APPROVAL, LIVE_PAYMENTS_APPROVAL);",
+    "export function livePayments(env = environment(), approval: LaunchApproval | null = LAUNCH_APPROVAL, payments: LivePaymentsApproval | null = LIVE_PAYMENTS_APPROVAL) {\n  return payments !== null && launchedProduction(env, approval);\n}",
+    "export function scheduleLivePayments(query: Query, env: Settings, install: Install, approval: LaunchApproval | null = LAUNCH_APPROVAL, payments: LivePaymentsApproval | null = LIVE_PAYMENTS_APPROVAL) {\n  return rehearsalConfiguration(env, approval, payments);\n}",
+  ])
+    assert.deepEqual(launchApprovalViolations(file, `${code}\n`), [], code);
+  // The approval's own file writes it.
+  assert.deepEqual(
+    launchApprovalViolations(
+      "lib/valo-core/src/live-payments-approval.ts",
+      'export const LIVE_PAYMENTS_APPROVAL: LivePaymentsApproval | null = { approves: "live-payments", approvedOn: "2026-11-29", checklistSha256: "1" };\n',
+    ),
+    [],
+  );
+  // Every listed function takes the approval of live payments at that place, and no other function takes one.
+  assert.deepEqual(
+    launchApprovalDeclarations(repositoryRoot, OWNER_APPROVALS[1]),
+    LIVE_PAYMENTS_APPROVAL_PARAMETERS,
+  );
 });
 
 test("product code puts no text into a page as HTML, and hands a browser HTML only where it is reviewed (SEC-003)", () => {

@@ -3729,8 +3729,8 @@
       "requirement": "PAY-003",
       "job": "foundation",
       "file": "artifacts/api-server/src/modules/commerce/valo-paystack-contract.test.ts",
-      "test": "server verification rejects live domain, unsafe amounts and mismatched immutable order facts",
-      "proves": "The Paystack transaction schema refuses data that carries the live domain, a fractional, zero or out-of-range amount, US dollars, an unrecognised status or no order metadata, and the order check refuses a successful transaction whose amount, reference, workspace or order ID differs from the order with a conflict."
+      "test": "server verification rejects a domain of no mode, unsafe amounts and mismatched immutable order facts",
+      "proves": "The Paystack transaction schema reads a transaction of either payment mode and refuses one of no mode Valo knows, a fractional, zero or out-of-range amount, US dollars, an unrecognised status or no order metadata, and the order check refuses a successful transaction whose amount, reference, workspace or order ID differs from the order with a conflict; which mode is used is the payment contract's other tests'."
     },
     {
       "requirement": "PAY-003",
@@ -3835,7 +3835,7 @@
       "job": "foundation",
       "file": "artifacts/api-server/src/modules/commerce/valo-paystack-contract.test.ts",
       "test": "a day's list of successful payments is asked for by its UTC day and a page, with no page size and only with a test key, and a page is read only as far as Valo uses it",
-      "proves": "The list of a day's successful payments is asked for from the day's first moment to the next day's, by page, with no page size; a day that is not a calendar date, or a page that is not a whole number from one, is refused; a page is kept as each payment's id, test domain, status and reference and its page count, and one naming a payment outside test mode, or missing a reference or its page count, is not used; and with a live key no request is made."
+      "proves": "The list of a day's successful payments is asked for from the day's first moment to the next day's, by page, with no page size; a day that is not a calendar date, or a page that is not a whole number from one, is refused; a page is kept as each payment's id, domain, status and reference and its page count, and one naming a payment of no mode, or missing a reference or its page count, is not used, nor in test mode one naming a live payment; and with a live key no request is made."
     },
     {
       "requirement": "PAY-008",

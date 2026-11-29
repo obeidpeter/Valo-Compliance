@@ -33,7 +33,12 @@ import {
   financeRefunds,
   type FinanceActor,
 } from "./valo-refunds";
-import { assertRefundMatch, refundBalance, type RefundProvider } from "./valo-refund-provider";
+import {
+  assertRefundMatch,
+  LIVE_REFUNDS_WAIT,
+  refundBalance,
+  type RefundProvider,
+} from "./valo-refund-provider";
 import { storeVerifiedDispute } from "./valo-payment-disputes";
 import { purchases } from "./valo-commerce";
 import { financePaymentChecks, settlePaymentCheck } from "./valo-payment-reconciliation";
@@ -223,6 +228,19 @@ test(
           for (const amountKobo of [0, -1, 0.5, 2147483648])
             await assert.rejects(requestOrderRefund(a, order, { ...p, amountKobo }));
           await assert.rejects(requestOrderRefund(a, order, { ...p, amountKobo: 10001 }), { status: 409 });
+          // A launched production's orders are live ones, whose refunds wait for Valo's own refund policy (live
+          // payments, slice 2): none is taken there, whatever is asked, and nothing is written.
+          const node = process.env.NODE_ENV;
+          process.env.NODE_ENV = "production";
+          try {
+            await assert.rejects(requestOrderRefund(a, order, p), {
+              status: 409,
+              message: LIVE_REFUNDS_WAIT,
+            });
+          } finally {
+            process.env.NODE_ENV = node;
+          }
+          assert.deepEqual((await purchases(a)).orders.find((o) => o.id === order)?.refunds, []);
           const first = await requestOrderRefund(a, order, p);
           assert.deepEqual(await requestOrderRefund(a, order, p), first);
           await assert.rejects(requestOrderRefund(a, order, { ...p, amountKobo: 3001 }), { status: 409 });
@@ -495,6 +513,17 @@ test(
             storeVerifiedDispute(disputeId, { ...raw, transaction: { ...raw.transaction, amount: 10001 } }),
             { status: 409 },
           );
+          // A dispute of another payment mode than this process's orders is never stored, whether the dispute or
+          // its transaction names it (docs/architecture/live-payments.md).
+          for (const other of [
+            { ...raw, domain: "live" },
+            { ...raw, transaction: { ...raw.transaction, domain: "live" } },
+          ])
+            await assert.rejects(storeVerifiedDispute(disputeId, other), {
+              status: 409,
+              message:
+                "Paystack's answer is about another payment mode's records. No successful payment is assumed.",
+            });
           await storeVerifiedDispute(disputeId, raw);
           await assert.rejects(requestOrderRefund(b, order, payload(1000)), { status: 409 });
           assert.equal(

@@ -21,8 +21,10 @@ import {
   refundProvider,
   assertRefundMatch,
   refundBalance,
+  LIVE_REFUNDS_WAIT,
   TEST_REFUND_POLICY,
   TEST_REFUND_POLICY_VERSION,
+  testOrders,
   type RefundProvider,
 } from "./valo-refund-provider";
 import { UnmatchedPaymentEvent } from "./valo-paystack-contract";
@@ -143,6 +145,9 @@ async function openDispute(tx: Tx, orderId: string) {
 }
 export async function requestOrderRefund(actor: WorkspaceActor, id: string, raw: unknown) {
   const input = RequestCommerceRefundBody.strict().parse(raw);
+  // A live order's refund is asked for under Valo's own refund policy, which waits for the owner (live payments,
+  // slice 2); until it is recorded none is taken here, whatever is asked.
+  if (!testOrders()) throw new ValoProblem(409, LIVE_REFUNDS_WAIT);
   return db.transaction(async (tx) => {
     const order = await orderLock(tx, id, actor.workspaceId);
     await authorizeWorkspaceWrite(tx, actor);

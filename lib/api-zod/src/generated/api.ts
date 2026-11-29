@@ -1632,7 +1632,8 @@ export const getCustomerPurchasesResponseBundlesItemTemplatesMax = 10;
 export const GetCustomerPurchasesResponse = zod.object({
   "available": zod.boolean(),
   "message": zod.string(),
-  "livePaymentsEnabled": zod.boolean(),
+  "livePaymentsEnabled": zod.boolean().describe('Whether payments are taken in Paystack\'s live mode: only in a launched production whose code holds the owner\'s approval of live payments, with its switch on and a live key (docs/architecture/live-payments.md).'),
+  "ordersInTestMode": zod.boolean().describe('Whether the orders here are made in Paystack\'s test mode, as every order is wherever test payments are taken: in development and staging. A launched production\'s orders are live ones, whether live payments are on now or not, and its screens say nothing of a test.'),
   "purchaseCarriesToLaterEditions": zod.boolean().describe('The access rule a purchase made now records: whether it carries to its template\'s later editions at no further charge, or covers only the edition bought, while it stays released (docs/architecture/commercial-settings.md, slice 3b). An order is made only with this rule accepted.'),
   "hasMoreOrders": zod.boolean().optional(),
   "orders": zod.array(zod.object({

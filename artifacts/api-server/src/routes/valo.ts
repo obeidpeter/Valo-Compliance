@@ -45,6 +45,7 @@ import {
   createPrivacyRequesterRouter,
 } from "./valo-customer-access";
 import { commerceRouter } from "./valo-commerce";
+import { paymentsMode } from "../modules/commerce";
 import { messagesRouter } from "./valo-messages";
 import {
   listDocumentEditions,
@@ -151,7 +152,8 @@ router.get("/public/status", async (_req, res) => {
     publishedTemplates: await publishedTemplateCount(),
     p0Passed: false,
     r2Unlocked: false,
-    livePaymentsEnabled: false,
+    // Only a launched production takes live payments, once the owner approves them (docs/architecture/live-payments.md).
+    livePaymentsEnabled: paymentsMode() === "live",
     notice:
       "Development only. Synthetic data only. R1 gates have not passed; unreviewed content, live payments and public launch remain disabled.",
   });

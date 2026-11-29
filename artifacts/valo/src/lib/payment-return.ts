@@ -1,5 +1,5 @@
 import type { CommerceOrder } from "@workspace/api-client-react";
-import { ORDER_STATUS_LABELS } from "./order-status-words";
+import { orderStatusLabel } from "./order-status-words";
 
 /**
  * PAY-006 (docs/architecture/order-safety.md, slice 3). The purchases screen reads an order's reference
@@ -47,11 +47,11 @@ export function returnStep<Order extends ReturnedOrder>(
 
 /**
  * What the screen says of an order once its status is known. The title is the order card's own name for
- * the status, so the notice and the order below it read alike.
+ * the status, in the order's mode, so the notice and the order below it read alike.
  */
-export function returnWords(title: string, status: string): { title: string; text: string } {
+export function returnWords(title: string, status: string, test = true): { title: string; text: string } {
   return {
-    title: ORDER_STATUS_LABELS[status] ?? "Payment not confirmed yet",
+    title: orderStatusLabel(status, test) ?? "Payment not confirmed yet",
     text: returnText(title, status),
   };
 }

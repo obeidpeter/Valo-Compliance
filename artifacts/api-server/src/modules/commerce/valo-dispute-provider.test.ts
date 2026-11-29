@@ -15,6 +15,7 @@ const context = {
   transactionId: "5991760",
   reference: "synthetic-selected-order",
   amountKobo: 10000,
+  mode: "test" as const,
 };
 const canonical = () => ({
   id: 624,
@@ -58,6 +59,8 @@ test("dispute transport: official operations with controlled HTTP, not merchant 
     for (const mutation of [
       { id: 625 },
       { domain: "live" },
+      { transaction: { ...canonical().transaction, domain: "live" } },
+      { domain: "sandbox" },
       { currency: "USD" },
       { transaction: { ...canonical().transaction, reference: "another-order" } },
       { transaction: { ...canonical().transaction, id: 2 } },
@@ -67,6 +70,22 @@ test("dispute transport: official operations with controlled HTTP, not merchant 
     ]) {
       assert.throws(() => matchDispute(context, { ...canonical(), ...mutation }));
     }
+    // A live order's dispute is matched only when Paystack names it live, and its transaction too
+    // (docs/architecture/live-payments.md).
+    const live = { ...context, mode: "live" as const };
+    const liveDispute = {
+      ...canonical(),
+      domain: "live",
+      transaction: { ...canonical().transaction, domain: "live" },
+    };
+    assert.equal(matchDispute(live, liveDispute).domain, "live");
+    for (const other of [
+      canonical(),
+      { ...liveDispute, domain: "test" },
+      { ...liveDispute, transaction: { ...liveDispute.transaction, domain: "test" } },
+    ])
+      assert.throws(() => matchDispute(live, other), { status: 409 });
+    assert.equal(matchDispute(context, canonical()).domain, "test");
   });
   await t.test("full and partial accept are exact integer-subunit requests, not outcome assertions", () => {
     for (const amountKobo of [1, 4500, 10000]) {

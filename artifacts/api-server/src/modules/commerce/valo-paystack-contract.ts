@@ -2,11 +2,17 @@ import { assertRecoveryEffectsAllowed } from "../../platform/valo-recovery-effec
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { ValoProblem } from "../../platform/valo-problem";
-import { setting } from "../../platform/settings";
-import { allows } from "../../platform/profile-capabilities";
+import { environment, setting } from "../../platform/settings";
+import { LAUNCH_APPROVAL, type LaunchApproval } from "@workspace/valo-core/launch-approval";
+import {
+  LIVE_PAYMENTS_APPROVAL,
+  type LivePaymentsApproval,
+} from "@workspace/valo-core/live-payments-approval";
+import { allows, LIVE_PAYMENTS_WORD, livePayments } from "../../platform/profile-capabilities";
 
+/** The webhook's signature mode, and for the legacy one the key of the payment mode the event must be in. */
 export type WebhookConfiguration =
-  { mode: "timestamped"; secrets: string[] } | { mode: "legacy"; apiSecret: string };
+  { mode: "timestamped"; secrets: string[] } | { mode: "legacy"; apiSecret: string; payments: PaymentsMode };
 /** The merchant's configured mode is explicit. A bad new signature never downgrades. */
 export function authenticPaystackBody(
   raw: Buffer,
@@ -19,7 +25,7 @@ export function authenticPaystackBody(
     /^[a-f0-9]{128}$/.test(hex) && timingSafeEqual(expected, Buffer.from(hex, "hex"));
   if (config.mode === "legacy")
     return (
-      config.apiSecret.startsWith("sk_test_") &&
+      config.apiSecret.startsWith(PAYMENTS_KEY_PREFIX[config.payments]) &&
       compare(createHmac("sha512", config.apiSecret).update(raw).digest(), header)
     );
   if (config.secrets.length === 0 || config.secrets.some((s) => !s.startsWith("whsec_"))) return false;
@@ -52,7 +58,7 @@ export const verifiedTransaction = z.object({
   id: z
     .union([z.string().regex(/^\d{1,40}$/), z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)])
     .transform(String),
-  domain: z.literal("test"),
+  domain: z.enum(["test", "live"]),
   reference: z.string().min(1).max(150),
   status: z.enum([
     "abandoned",
@@ -72,9 +78,9 @@ export type VerifiedTransaction = z.infer<typeof verifiedTransaction>;
 /**
  * One page of Paystack's list of transactions (`GET /transaction`), as far as Valo reads it
  * (docs/architecture/reconciliation.md, slice 3b, and "What was read about the provider"): each
- * transaction's id, its test domain, its status and its reference, and the page count the list's `meta`
- * gives. Anything else the provider sends is not read. A page that names a transaction outside test mode
- * is not used.
+ * transaction's id, its domain, its status and its reference, and the page count the list's `meta`
+ * gives. Anything else the provider sends is not read. A page that names a transaction outside the mode
+ * payments are taken in is not used (`paystackAnswer`).
  */
 export const listedTransactions = z.object({
   data: z
@@ -86,7 +92,7 @@ export const listedTransactions = z.object({
             z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
           ])
           .transform(String),
-        domain: z.literal("test"),
+        domain: z.enum(["test", "live"]),
         status: z.string().min(1).max(40),
         reference: z.string().min(1).max(150),
       }),
@@ -187,24 +193,98 @@ export function paystackEventFamily(event: string): "charge" | "refund" | "dispu
   if (/^charge\.dispute\.(create|remind|resolve)$/.test(event)) return "dispute";
   return undefined;
 }
-export function paymentsConfigured() {
-  return (
-    allows("test-payments") &&
-    setting("VALO_SANDBOX_CHECKOUT_ENABLED") === "true" &&
-    Boolean(setting("PAYSTACK_SECRET_KEY")?.startsWith("sk_test_"))
-  );
+export { LIVE_PAYMENTS_WORD };
+export type PaymentsMode = "test" | "live";
+/** Each mode's key: a live key never takes a test payment, nor a test key a live one (PAY-002). */
+export const PAYMENTS_KEY_PREFIX: Record<PaymentsMode, string> = { test: "sk_test_", live: "sk_live_" };
+
+/**
+ * The mode payments are switched on in (docs/architecture/live-payments.md), whether or not a key is set: Paystack's
+ * test mode where the profile has test payments (development and staging) and the sandbox switch is on; its live mode
+ * in a launched production whose code holds the owner's approval of live payments, with VALO_LIVE_PAYMENTS set to its
+ * word; otherwise none. No process has both. The webhook takes events in this mode, since an event's timestamped
+ * signature is checked with the webhook's own secret. Only a test passes settings or an approval; everything else
+ * reads its own and the ones in the code.
+ */
+export function paymentsSwitchedOn(
+  env: Record<string, string | undefined> = environment(),
+  approval: LaunchApproval | null = LAUNCH_APPROVAL,
+  payments: LivePaymentsApproval | null = LIVE_PAYMENTS_APPROVAL,
+): PaymentsMode | null {
+  if (allows("test-payments", env, approval, payments))
+    return env.VALO_SANDBOX_CHECKOUT_ENABLED === "true" ? "test" : null;
+  if (livePayments(env, approval, payments))
+    return env.VALO_LIVE_PAYMENTS === LIVE_PAYMENTS_WORD ? "live" : null;
+  return null;
 }
-function testSecret() {
-  if (
-    !allows("test-payments") ||
-    setting("VALO_SANDBOX_CHECKOUT_ENABLED") !== "true" ||
-    !setting("PAYSTACK_SECRET_KEY")?.startsWith("sk_test_")
-  )
+/**
+ * The mode this process takes payments in, or none: the mode payments are switched on in, with that mode's key, a
+ * test key for test payments and a live key for live ones. Without a mode Paystack is asked nothing.
+ */
+export function paymentsMode(
+  env: Record<string, string | undefined> = environment(),
+  approval: LaunchApproval | null = LAUNCH_APPROVAL,
+  payments: LivePaymentsApproval | null = LIVE_PAYMENTS_APPROVAL,
+): PaymentsMode | null {
+  const mode = paymentsSwitchedOn(env, approval, payments);
+  return mode !== null && (env.PAYSTACK_SECRET_KEY ?? "").startsWith(PAYMENTS_KEY_PREFIX[mode]) ? mode : null;
+}
+export function paymentsConfigured() {
+  return paymentsMode() !== null;
+}
+/**
+ * The mode of the orders this process holds (docs/architecture/live-payments.md): Paystack's test mode wherever test
+ * payments are taken, in development and staging, and its live mode in production, which never takes a test
+ * payment, whether live payments are on now or not. A transaction, refund or dispute Paystack names in the other mode
+ * is never used for them (PAY-002).
+ */
+export function ordersMode(env: Record<string, string | undefined> = environment()): PaymentsMode {
+  return allows("test-payments", env) ? "test" : "live";
+}
+/** The refusal of a transaction, refund or dispute of another payment mode than this process's orders. */
+export const OTHER_MODE =
+  "Paystack's answer is about another payment mode's records. No successful payment is assumed.";
+function modeSecret(): { mode: PaymentsMode; key: string } {
+  const mode = paymentsMode();
+  if (mode === null)
     throw new ValoProblem(
       503,
-      "Sandbox checkout needs a configured Paystack test merchant and explicit enablement. No charge or entitlement was created.",
+      allows("test-payments")
+        ? "Sandbox checkout needs a configured Paystack test merchant and explicit enablement. No charge or entitlement was created."
+        : "Payments need the owner's approval, a configured Paystack merchant and explicit enablement. No charge or entitlement was created.",
     );
-  return setting("PAYSTACK_SECRET_KEY");
+  return { mode, key: setting("PAYSTACK_SECRET_KEY") ?? "" };
+}
+
+/**
+ * The requests Valo makes of Paystack, and no other (PAY-010): a checkout, a transaction's verification, a day's list
+ * of successful payments, a refund and its look-up, and a dispute, its evidence, an upload address for it and its
+ * answer. Subscriptions, plans, transfers, split payments, sub-accounts and every other endpoint are refused before
+ * a request is sent.
+ */
+const PAYSTACK_REQUESTS: readonly { method: "GET" | "POST" | "PUT"; path: RegExp }[] = [
+  { method: "POST", path: /^\/transaction\/initialize$/ },
+  { method: "GET", path: /^\/transaction\/verify\/[^/?#]+$/ },
+  { method: "GET", path: /^\/transaction\?status=success&from=[^&#]+&to=[^&#]+&page=\d+$/ },
+  { method: "POST", path: /^\/refund$/ },
+  { method: "GET", path: /^\/refund\?reference=[^&#]+$/ },
+  { method: "GET", path: /^\/dispute\/[^/?#]+$/ },
+  { method: "GET", path: /^\/dispute\/[^/?#]+\/upload_url\?upload_filename=[^&#]+$/ },
+  { method: "POST", path: /^\/dispute\/[^/?#]+\/evidence$/ },
+  { method: "PUT", path: /^\/dispute\/[^/?#]+\/resolve$/ },
+];
+export function allowedPaystackRequest(method: "GET" | "POST" | "PUT", path: string): boolean {
+  return PAYSTACK_REQUESTS.some((request) => request.method === method && request.path.test(path));
+}
+
+/** Whether every `domain` Paystack names in an answer, at any depth, is the mode's own: an answer about another
+ * mode's transactions, refunds or disputes is never used (PAY-002). */
+export function answerInMode(value: unknown, mode: PaymentsMode, depth = 0): boolean {
+  if (depth > 8 || value === null || typeof value !== "object") return true;
+  if (Array.isArray(value)) return value.every((item) => answerInMode(item, mode, depth + 1));
+  return Object.entries(value).every(([name, inner]) =>
+    name === "domain" ? inner === mode : answerInMode(inner, mode, depth + 1),
+  );
 }
 /** Only the fixed provider host is reachable; discard all instrument/customer data. */
 /** Paystack's API, the only address a Paystack request goes to. Tests that stand in for Paystack
@@ -225,7 +305,9 @@ export async function paystackAnswer(
   method: "GET" | "POST" | "PUT" = body ? "POST" : "GET",
 ): Promise<{ status: true; data?: unknown; meta?: unknown }> {
   assertRecoveryEffectsAllowed();
-  const key = testSecret();
+  if (!allowedPaystackRequest(method, path))
+    throw new ValoProblem(503, "Valo does not make this request of the payment provider. Nothing was sent.");
+  const { mode, key } = modeSecret();
   let response: Response;
   try {
     response = await fetch(PAYSTACK_API + path, {
@@ -245,6 +327,7 @@ export async function paystackAnswer(
     throw new ValoProblem(503, "Paystack could not complete this request. No successful payment is assumed.");
   const result = (await response.json()) as { status?: unknown; data?: unknown; meta?: unknown };
   if (result.status !== true) throw new ValoProblem(503, "Paystack has not confirmed this request.");
+  if (!answerInMode(result.data, mode)) throw new ValoProblem(503, OTHER_MODE);
   return { status: true, data: result.data, meta: result.meta };
 }
 export const paystack = {

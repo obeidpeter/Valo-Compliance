@@ -380,9 +380,13 @@ A citation never accepts a requirement.
   (`lib/valo-core/src/launch-approval.ts`) stays null until the owner approves the exact text of
   `docs/valo/launch-checklist.md`, and then names the day and that file's SHA-256, which a test checks.
   Never change it without that approval. Product code reads it and never makes or passes another; the
-  `launch-approval` repository rule enforces this. Staging (`VALO_ENVIRONMENT=staging`,
-  `docs/architecture/launch-profiles.md`) is a production build that serves past the health
-  check, on a database and private files of its own and with no live key, and lets in only test
-  accounts (an address at a domain reserved for testing); what it may do beyond that is each
-  capability's to say. Check a deployment with a capability or `deploymentMarked`, never by reading
-  one `REPLIT_DEPLOYMENT` variable.
+  `launch-approval` repository rule enforces this. Live payments wait for an approval of their own
+  (`docs/architecture/live-payments.md`): `LIVE_PAYMENTS_APPROVAL`
+  (`lib/valo-core/src/live-payments-approval.ts`) stays null until the owner approves the exact text of
+  `docs/valo/live-payments-checklist.md`, and only a launched production then takes a real payment, with
+  its own switch and a live key. Never change it without that approval; the same rule enforces it.
+  Staging (`VALO_ENVIRONMENT=staging`, `docs/architecture/launch-profiles.md`) is a production build
+  that serves past the health check, on a database and private files of its own and with no live key,
+  and lets in only test accounts (an address at a domain reserved for testing); what it may do beyond
+  that is each capability's to say. Check a deployment with a capability or `deploymentMarked`, never
+  by reading one `REPLIT_DEPLOYMENT` variable.

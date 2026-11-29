@@ -7,7 +7,8 @@ import {
 } from "@workspace/api-client-react";
 import { describeError } from "@/lib/api";
 import { formatDateTime, formatDay, formatNaira } from "@/lib/format";
-import { ORDER_STATUS_LABELS } from "@/lib/order-status-words";
+import { orderStatusLabel, siteOrdersInTestMode } from "@/lib/order-status-words";
+import { launchedSite } from "@/lib/launch";
 import { findingWords, OUTCOME_WORDS, type PaymentCheckOutcome } from "@/lib/payment-check-words";
 
 /** One difference a daily check found, with the form that settles it (docs/architecture/reconciliation.md,
@@ -38,7 +39,8 @@ function PaymentDifference({ row, refresh }: { row: PaymentCheck; refresh: () =>
         {row.reference}
       </h4>
       <p className="my-2 text-sm">
-        {formatNaira(row.amountKobo)} · {ORDER_STATUS_LABELS[row.orderStatus] ?? row.orderStatus} · Checked
+        {formatNaira(row.amountKobo)} ·{" "}
+        {orderStatusLabel(row.orderStatus, siteOrdersInTestMode(launchedSite())) ?? row.orderStatus} · Checked
         for {formatDay(row.day)}
       </p>
       <ul className="my-2 list-disc pl-5 text-sm" aria-label="What differs">

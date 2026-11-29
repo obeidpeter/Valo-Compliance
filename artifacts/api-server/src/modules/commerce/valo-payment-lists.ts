@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { db, valoOrders, valoPaymentEvents, valoPaymentLists } from "@workspace/db";
-import { paystack, paymentsConfigured, type ListedTransactions } from "./valo-paystack-contract";
+import { ordersMode, paystack, paymentsConfigured, type ListedTransactions } from "./valo-paystack-contract";
 import { reconcilePayments } from "./valo-payment-reconciliation";
 
 /** How long a day's list that could not be read is left alone before it is asked for again. */
@@ -145,7 +145,8 @@ export async function listProviderTransactions(now = new Date()) {
         .insert(valoPaymentEvents)
         .values(
           waiting(
-            `test:charge.success:${transaction.id}`,
+            // Keyed as the webhook keys the same payment's event, by the mode of the process's orders.
+            `${ordersMode()}:charge.success:${transaction.id}`,
             "charge.success",
             transaction.reference,
             "UNMATCHED_REFERENCE",

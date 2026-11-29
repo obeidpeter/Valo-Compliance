@@ -5,6 +5,8 @@ import {
   OPERATIONAL_DOMAIN_NEEDS,
   OPERATIONS_CRON,
   OPERATIONS_QUEUE,
+  PAYMENT_DOMAINS,
+  addOperationsSchedules,
   assertOperationsSchedules,
   installOperationsQueue,
   operationalJobRunner,
@@ -13,7 +15,7 @@ import {
   writeOperationsQueue,
   type OperationalDomain,
 } from "./valo-operations-queue";
-import { PROFILE_CAPABILITIES, type Capability } from "../../platform/profile-capabilities";
+import { PROFILE_CAPABILITIES, allows, type Capability } from "../../platform/profile-capabilities";
 
 const staging = { NODE_ENV: "production", VALO_ENVIRONMENT: "staging" };
 
@@ -135,8 +137,10 @@ test("a task is scheduled only where the profile has the operational jobs' capab
   );
   // Without the schedule's own capability nothing is scheduled, whatever else the profile has.
   assert.deepEqual(scheduledDomains({}, denying("operational-jobs")), []);
-  // Without a task's own capability that task is not scheduled, and the others are.
-  assert.deepEqual(scheduledDomains({}, denying("test-payments")), [
+  // Without a task's own capability that task is not scheduled, and the others are. The payment tasks need the
+  // payment jobs' capability, which test mode and live mode share, and not test payments' own.
+  assert.deepEqual(scheduledDomains({}, denying("test-payments")), OPERATIONAL_DOMAINS);
+  assert.deepEqual(scheduledDomains({}, denying("payments")), [
     "sources",
     "reminders",
     "guidance",
@@ -212,4 +216,72 @@ test("a deployed profile's bootstrap writes the queue through the schema's funct
       ],
     ]),
   ]);
+});
+
+// docs/architecture/live-payments.md: the payment jobs, in a launched production, once the owner approves live payments.
+test("a launched production schedules the payment jobs only once the owner approves live payments, and the command adds only those it lacks", async () => {
+  assert.deepEqual(PAYMENT_DOMAINS, [
+    "paymentEvents",
+    "refunds",
+    "disputes",
+    "disputeActions",
+    "paymentReconciliation",
+  ]);
+  for (const domain of PAYMENT_DOMAINS) assert.equal(OPERATIONAL_DOMAIN_NEEDS[domain], "payments");
+  const launch = { approvedOn: "2026-11-29", checklistSha256: "0".repeat(64) };
+  const payments = {
+    approves: "live-payments" as const,
+    approvedOn: "2026-11-29",
+    checklistSha256: "1".repeat(64),
+  };
+  const production = { NODE_ENV: "production" };
+  const launched = scheduledDomains(production, (capability, env) => allows(capability, env, launch, null));
+  assert.deepEqual(launched, ["reminders", "historyIntegrity", "messages"]);
+  assert.deepEqual(
+    scheduledDomains(production, (capability, env) => allows(capability, env, launch, payments)),
+    OPERATIONAL_DOMAINS.filter((domain) => launched.includes(domain) || PAYMENT_DOMAINS.includes(domain)),
+  );
+  // Nothing without the launch, and nothing in the code as it is.
+  assert.deepEqual(
+    scheduledDomains(production, (capability, env) => allows(capability, env, null, payments)),
+    [],
+  );
+  assert.deepEqual(scheduledDomains(production), []);
+  // The command writes, as the bootstrap does, a schedule for each payment task the queue does not hold yet.
+  const calls: [string, unknown[] | undefined][] = [];
+  const held = ["reminders", "historyIntegrity", "messages", "refunds"];
+  const added = await addOperationsSchedules(async (sql, values) => {
+    calls.push([sql, values]);
+    return { rows: sql.startsWith("SELECT key") ? held.map((key) => ({ key })) : [] };
+  }, PAYMENT_DOMAINS);
+  assert.deepEqual(added, ["paymentEvents", "disputes", "disputeActions", "paymentReconciliation"]);
+  const insert =
+    "INSERT INTO valo_jobs.schedule (name,key,kind,cron,timezone,data,options) VALUES ($1,$2,'cron',$3,'UTC',$4::jsonb,$5::jsonb)";
+  assert.deepEqual(calls, [
+    ["SELECT key FROM valo_jobs.schedule WHERE name=$1", [OPERATIONS_QUEUE]],
+    ...added.map((domain) => [
+      insert,
+      [
+        OPERATIONS_QUEUE,
+        domain,
+        OPERATIONS_CRON,
+        JSON.stringify({ domain }),
+        JSON.stringify({ key: domain, singletonKey: domain }),
+      ],
+    ]),
+  ]);
+  // Run again, it writes nothing, and the worker then finds each schedule its profile expects.
+  const again = await addOperationsSchedules(
+    async (sql) => ({
+      rows: sql.startsWith("SELECT key") ? [...held, ...added].map((key) => ({ key })) : [],
+    }),
+    PAYMENT_DOMAINS,
+  );
+  assert.deepEqual(again, []);
+  assert.doesNotThrow(() =>
+    assertOperationsSchedules(
+      [...held, ...added],
+      scheduledDomains(production, (capability, env) => allows(capability, env, launch, payments)),
+    ),
+  );
 });

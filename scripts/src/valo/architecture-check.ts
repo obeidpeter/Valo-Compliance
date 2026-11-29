@@ -831,15 +831,59 @@ export const LAUNCH_APPROVAL_PARAMETERS: Record<string, number> = {
   recordIdentityKeys: 3,
   launchProductionDatabase: 3,
   launchedSite: 1,
+  livePayments: 1,
+  rehearsalConfiguration: 1,
+  scheduleLivePayments: 3,
+  paymentsSwitchedOn: 1,
+  paymentsMode: 1,
 };
-const LAUNCH_APPROVAL_FILE = "lib/valo-core/src/launch-approval.ts";
+/** The same for the owner's approval of live payments (docs/architecture/live-payments.md): each reads
+ * LIVE_PAYMENTS_APPROVAL, and only a test passes another. */
+export const LIVE_PAYMENTS_APPROVAL_PARAMETERS: Record<string, number> = {
+  allows: 3,
+  assertCapability: 3,
+  livePayments: 2,
+  rehearsalConfiguration: 2,
+  scheduleLivePayments: 4,
+  paymentsSwitchedOn: 2,
+  paymentsMode: 2,
+};
+/** An approval of the owner's that product code reads from lib/valo-core and never makes or passes on its own: its
+ * type, the constant that holds it, its own file, the functions that take it and the words its violations use. */
+export type OwnerApproval = {
+  readonly type: string;
+  readonly constant: string;
+  readonly file: string;
+  readonly parameters: Record<string, number>;
+  readonly parametersName: string;
+  readonly named: string;
+  readonly reads: string;
+};
+export const OWNER_APPROVALS: readonly OwnerApproval[] = [
+  {
+    type: "LaunchApproval",
+    constant: "LAUNCH_APPROVAL",
+    file: "lib/valo-core/src/launch-approval.ts",
+    parameters: LAUNCH_APPROVAL_PARAMETERS,
+    parametersName: "LAUNCH_APPROVAL_PARAMETERS",
+    named: "an approval of the launch",
+    reads: "the approval in the code",
+  },
+  {
+    type: "LivePaymentsApproval",
+    constant: "LIVE_PAYMENTS_APPROVAL",
+    file: "lib/valo-core/src/live-payments-approval.ts",
+    parameters: LIVE_PAYMENTS_APPROVAL_PARAMETERS,
+    parametersName: "LIVE_PAYMENTS_APPROVAL_PARAMETERS",
+    named: "an approval of live payments",
+    reads: "the approval of live payments in the code",
+  },
+];
 const LAUNCH_APPROVAL_RULE = "scripts/src/valo/architecture-check.ts";
 
-const mentionsLaunchApproval = (type: ts.Node): boolean =>
-  (ts.isTypeReferenceNode(type) &&
-    ts.isIdentifier(type.typeName) &&
-    type.typeName.text === "LaunchApproval") ||
-  (ts.forEachChild(type, (child) => (mentionsLaunchApproval(child) ? true : undefined)) ?? false);
+const mentionsApproval = (type: ts.Node, name: string): boolean =>
+  (ts.isTypeReferenceNode(type) && ts.isIdentifier(type.typeName) && type.typeName.text === name) ||
+  (ts.forEachChild(type, (child) => (mentionsApproval(child, name) ? true : undefined)) ?? false);
 
 function declaredName(fn: ts.SignatureDeclaration): string | undefined {
   if ((ts.isFunctionDeclaration(fn) || ts.isMethodDeclaration(fn)) && fn.name && ts.isIdentifier(fn.name))
@@ -854,9 +898,9 @@ function declaredName(fn: ts.SignatureDeclaration): string | undefined {
 }
 
 /** Whether an argument hands on the approval its own function was given, or the one in the code. */
-function forwardsApproval(argument: ts.Expression): boolean {
+function forwardsApproval(argument: ts.Expression, approval: OwnerApproval): boolean {
   if (!ts.isIdentifier(argument)) return false;
-  if (argument.text === "LAUNCH_APPROVAL") return true;
+  if (argument.text === approval.constant) return true;
   for (let node: ts.Node | undefined = argument.parent; node; node = node.parent)
     if (ts.isFunctionLike(node))
       for (const parameter of node.parameters)
@@ -864,24 +908,26 @@ function forwardsApproval(argument: ts.Expression): boolean {
           ts.isIdentifier(parameter.name) &&
           parameter.name.text === argument.text &&
           parameter.type &&
-          mentionsLaunchApproval(parameter.type)
+          mentionsApproval(parameter.type, approval.type)
         )
           return true;
   return false;
 }
 
 /**
- * launch-approval (docs/architecture/launch-change.md): the owner's approval of the launch is LAUNCH_APPROVAL, in
- * lib/valo-core/src/launch-approval.ts, and product code makes no other. Outside that file and the tests, it
- * names no `checklistSha256`, makes no value a `LaunchApproval` by assertion, passes a function in
- * LAUNCH_APPROVAL_PARAMETERS no approval but the one its own caller was given or LAUNCH_APPROVAL itself, and
- * declares no parameter of that type but the listed ones, each defaulting to LAUNCH_APPROVAL. So production
- * opens only when the approval in the code is the owner's, which a test checks against the checklist's text.
+ * launch-approval (docs/architecture/launch-change.md, docs/architecture/live-payments.md): the owner's approval of
+ * the launch is LAUNCH_APPROVAL and of live payments LIVE_PAYMENTS_APPROVAL, each in its own file in lib/valo-core,
+ * and product code makes no other. Outside those files and the tests, it names no `checklistSha256`, makes no value
+ * an approval by assertion, passes a function that takes one no approval but the one its own caller was given or
+ * the one in the code, and declares no parameter of an approval's type but the listed ones, each defaulting to the
+ * approval in the code. So production opens, and takes a real payment, only when the approval in the code is the
+ * owner's, which a test checks against the checklist's text.
  */
 export function launchApprovalViolations(path: string, text: string): string[] {
-  if (path === LAUNCH_APPROVAL_FILE || path === LAUNCH_APPROVAL_RULE) return [];
-  const names = Object.keys(LAUNCH_APPROVAL_PARAMETERS).join("|");
-  if (!new RegExp(`checklistSha256|LaunchApproval|\\b(${names})\\(`).test(text)) return [];
+  if (path === LAUNCH_APPROVAL_RULE || OWNER_APPROVALS.some((approval) => approval.file === path)) return [];
+  const names = [...new Set(OWNER_APPROVALS.flatMap((approval) => Object.keys(approval.parameters)))];
+  const types = OWNER_APPROVALS.map((approval) => approval.type);
+  if (!new RegExp(`checklistSha256|${types.join("|")}|\\b(${names.join("|")})\\(`).test(text)) return [];
   const kind = path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, kind);
   const violations: string[] = [];
@@ -889,37 +935,44 @@ export function launchApprovalViolations(path: string, text: string): string[] {
     violations.push(`${path}:${lineOf(source, node.getStart(source))} launch-approval ${what}`);
   const visit = (node: ts.Node) => {
     if ((ts.isIdentifier(node) || ts.isStringLiteralLike(node)) && node.text === "checklistSha256")
-      flag(node, "only the approval's own file writes an approval of the launch");
+      flag(node, "only an approval's own file writes an approval of the owner's");
     else if (
-      (ts.isAsExpression(node) || ts.isTypeAssertionExpression(node) || ts.isSatisfiesExpression(node)) &&
-      mentionsLaunchApproval(node.type)
-    )
-      flag(node, "makes no value an approval of the launch");
-    else if (ts.isCallExpression(node)) {
+      ts.isAsExpression(node) ||
+      ts.isTypeAssertionExpression(node) ||
+      ts.isSatisfiesExpression(node)
+    ) {
+      for (const approval of OWNER_APPROVALS)
+        if (mentionsApproval(node.type, approval.type)) flag(node, `makes no value ${approval.named}`);
+    } else if (ts.isCallExpression(node)) {
       const callee = node.expression;
       const name = ts.isIdentifier(callee)
         ? callee.text
         : ts.isPropertyAccessExpression(callee)
           ? callee.name.text
           : undefined;
-      const place = name === undefined ? undefined : LAUNCH_APPROVAL_PARAMETERS[name];
-      const argument = place === undefined ? undefined : node.arguments[place];
-      if (argument && !forwardsApproval(argument))
-        flag(node, `${name}() reads the approval in the code, and only a test passes it another`);
-    } else if (ts.isParameter(node) && node.type && mentionsLaunchApproval(node.type)) {
-      const fn = node.parent;
-      const name = declaredName(fn);
-      const listed =
-        name !== undefined &&
-        LAUNCH_APPROVAL_PARAMETERS[name] === fn.parameters.indexOf(node) &&
-        node.initializer !== undefined &&
-        ts.isIdentifier(node.initializer) &&
-        node.initializer.text === "LAUNCH_APPROVAL";
-      if (!listed)
-        flag(
-          node,
-          "an approval parameter is listed in LAUNCH_APPROVAL_PARAMETERS and defaults to LAUNCH_APPROVAL",
-        );
+      for (const approval of OWNER_APPROVALS) {
+        const place = name === undefined ? undefined : approval.parameters[name];
+        const argument = place === undefined ? undefined : node.arguments[place];
+        if (argument && !forwardsApproval(argument, approval))
+          flag(node, `${name}() reads ${approval.reads}, and only a test passes it another`);
+      }
+    } else if (ts.isParameter(node) && node.type) {
+      for (const approval of OWNER_APPROVALS) {
+        if (!mentionsApproval(node.type, approval.type)) continue;
+        const fn = node.parent;
+        const name = declaredName(fn);
+        const listed =
+          name !== undefined &&
+          approval.parameters[name] === fn.parameters.indexOf(node) &&
+          node.initializer !== undefined &&
+          ts.isIdentifier(node.initializer) &&
+          node.initializer.text === approval.constant;
+        if (!listed)
+          flag(
+            node,
+            `an approval parameter is listed in ${approval.parametersName} and defaults to ${approval.constant}`,
+          );
+      }
     }
     ts.forEachChild(node, visit);
   };
@@ -928,15 +981,18 @@ export function launchApprovalViolations(path: string, text: string): string[] {
 }
 
 /** Where product code declares a parameter that takes the approval, by function and place. */
-export function launchApprovalDeclarations(root = repositoryRoot): Record<string, number> {
+export function launchApprovalDeclarations(
+  root = repositoryRoot,
+  approval: OwnerApproval = OWNER_APPROVALS[0]!,
+): Record<string, number> {
   const declared: Record<string, number> = {};
   for (const file of launchApprovalFiles(root)) {
     const text = readFileSync(file, "utf8");
-    if (!text.includes("LaunchApproval")) continue;
+    if (!text.includes(approval.type)) continue;
     const kind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
     const visit = (node: ts.Node) => {
-      if (ts.isParameter(node) && node.type && mentionsLaunchApproval(node.type)) {
+      if (ts.isParameter(node) && node.type && mentionsApproval(node.type, approval.type)) {
         const name = declaredName(node.parent);
         if (name !== undefined) declared[name] = node.parent.parameters.indexOf(node);
       }

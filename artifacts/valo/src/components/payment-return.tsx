@@ -22,12 +22,15 @@ type Found =
 export function PaymentReturn({
   orders,
   unread,
+  test,
   changed,
 }: {
   /** The workspace's orders once they have loaded. */
   orders: readonly CommerceOrder[] | undefined;
   /** Whether the orders could not be read. The reference stays in the address until they can. */
   unread: boolean;
+  /** Whether the orders are test ones (docs/architecture/live-payments.md). */
+  test: boolean;
   changed: () => Promise<unknown>;
 }) {
   const search = useSearch();
@@ -61,7 +64,7 @@ export function PaymentReturn({
   if (!reference) return null;
   const words =
     found.kind === "known"
-      ? returnWords(found.title, found.status)
+      ? returnWords(found.title, found.status, test)
       : found.kind === "unknown"
         ? {
             title: "No order found for this payment",

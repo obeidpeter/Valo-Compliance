@@ -4,6 +4,7 @@ import {
   launchProductionDatabase,
   prepareEmptyQueue,
   recordIdentityKeys,
+  scheduleLivePayments,
   type OperationsInstall,
 } from "../lib/valo-production-bootstrap";
 import { readFile } from "node:fs/promises";
@@ -15,17 +16,25 @@ import {
   verifyRuntimeDatabase,
 } from "../platform/valo-runtime-activation";
 import { environment, setting } from "../platform/settings";
-import { scheduledDomains, writeOperationsQueue } from "../modules/operations";
+import {
+  addOperationsSchedules,
+  PAYMENT_DOMAINS,
+  scheduledDomains,
+  writeOperationsQueue,
+} from "../modules/operations";
 // The rehearsal's database, or staging's: each named by its own option, and only by a process of that profile.
 // An empty one is marked once; one already marked records the sign-in instance and payment mode its
 // configuration names, after a key is added or changed (launch-profiles.md, slice 5). A rehearsal's becomes
-// production's once, on a build with the owner's approval of the launch (launch-change.md, slice 2).
+// production's once, on a build with the owner's approval of the launch (launch-change.md, slice 2). A launched
+// production's gets the payment jobs' schedules once, on a build with the owner's approval of live payments too
+// (live-payments.md).
 const OPTIONS = {
   "--assign-empty-rehearsal": ["production", "assign"],
   "--assign-empty-staging": ["staging", "assign"],
   "--record-rehearsal-keys": ["production", "record-keys"],
   "--record-staging-keys": ["staging", "record-keys"],
   "--launch-production": ["production", "launch"],
+  "--schedule-live-payments": ["production", "schedule-payments"],
 } as const;
 const option = process.argv.slice(2).join(" ");
 const [profile, operation] = Object.hasOwn(OPTIONS, option) ? OPTIONS[option as keyof typeof OPTIONS] : [];
@@ -33,6 +42,10 @@ const FAILED = {
   assign: { production: "EMPTY_REHEARSAL_BOOTSTRAP_FAILED", staging: "EMPTY_STAGING_BOOTSTRAP_FAILED" },
   "record-keys": { production: "REHEARSAL_KEYS_RECORD_FAILED", staging: "STAGING_KEYS_RECORD_FAILED" },
   launch: { production: "PRODUCTION_LAUNCH_FAILED", staging: "PRODUCTION_LAUNCH_FAILED" },
+  "schedule-payments": {
+    production: "LIVE_PAYMENTS_SCHEDULE_FAILED",
+    staging: "LIVE_PAYMENTS_SCHEDULE_FAILED",
+  },
 } as const;
 let client: Client | undefined;
 try {
@@ -61,6 +74,10 @@ try {
     : undefined;
   if (operation === "record-keys") result = await recordIdentityKeys(profile, query, environment());
   else if (operation === "launch") result = await launchProductionDatabase(query, environment(), operations);
+  else if (operation === "schedule-payments")
+    result = await scheduleLivePayments(query, environment(), (q) =>
+      addOperationsSchedules(q, PAYMENT_DOMAINS),
+    );
   else {
     const construction = await readFile(
       new URL("../../../lib/db/drizzle/pg-boss-development.sql", import.meta.url),

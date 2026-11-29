@@ -29,6 +29,9 @@ import {
   UnmatchedPaymentEvent,
   verifiedTransaction,
   paymentsConfigured,
+  paymentsMode,
+  ordersMode,
+  OTHER_MODE,
   type VerifiedTransaction,
 } from "./valo-paystack-contract";
 import { trustedSiteOrigin } from "../../lib/valo-site-origin";
@@ -36,7 +39,8 @@ import { allows, assertCapability } from "../../platform/profile-capabilities";
 import { CreateCommerceOrderBody } from "@workspace/api-zod";
 import { requestOrderRefund, refundView, handleRefundEvent } from "./valo-refunds";
 import { syncDispute } from "./valo-payment-disputes";
-import { refundBalance, TEST_REFUND_POLICY } from "./valo-refund-provider";
+import { refundBalance, testOrders } from "./valo-refund-provider";
+import { orderWords, purchasesMessage } from "./payment-words";
 import { setting } from "../../platform/settings";
 import { assertSafetyActive, withSafetyDispatch } from "../sources";
 import { singleRow } from "../../platform/rows";
@@ -103,11 +107,11 @@ function display(
     refundStatus: refunds[0]?.status ?? null,
     refunds: refunds.map(refundView),
     ...refundBalance(order.amountKobo, refunds),
-    refundPolicy: TEST_REFUND_POLICY,
+    refundPolicy: orderWords(testOrders()).refundPolicy,
     disputeStatus,
     receiptReference:
       order.providerTransactionId && (order.status === "verified_success" || originalReceipt)
-        ? `VALO-TEST-${order.reference}`
+        ? `${orderWords(testOrders()).receiptPrefix}${order.reference}`
         : null,
   };
 }
@@ -355,10 +359,11 @@ export async function purchases(actor: WorkspaceActor) {
       // The access rule a purchase made now records (slice 3b), which the buyer accepts with the licence.
       purchaseCarriesToLaterEditions: await commercialSettingChoice(tx, "purchase_carries_to_later_editions"),
       available: true,
-      livePaymentsEnabled: false,
+      livePaymentsEnabled: paymentsMode() === "live",
+      // A launched production's orders are live ones, whether live payments are on now or not.
+      ordersInTestMode: testOrders(),
       hasMoreOrders,
-      message:
-        "No live payments. Only server-verified Paystack test transactions can grant test purchases. Saved orders do not prove payment.",
+      message: purchasesMessage(testOrders(), paymentsMode() === "live"),
       orders: orders.map((o) =>
         display(
           o,
@@ -748,6 +753,8 @@ async function checkoutOrder(
  * Callback/status and durable webhook workers converge on this locked transaction. */
 export async function settleVerifiedOrder(id: string, data: VerifiedTransaction, actor?: WorkspaceActor) {
   data = verifiedTransaction.parse(data);
+  // A test transaction never settles a live order, nor a live one a test order (PAY-002).
+  if (data.domain !== ordersMode()) throw new ValoProblem(409, OTHER_MODE);
   return db.transaction(async (tx) => {
     // Take the same lock as order creation and checkout before locking the order. The stored
     // workspace also covers verified events that arrive without a signed-in customer.
@@ -867,8 +874,7 @@ export async function purchaseReceipt(actor: WorkspaceActor, id: string) {
       .where(and(eq(valoPurchaseOutbox.orderId, id), eq(valoPurchaseOutbox.kind, "purchase_receipt")));
     return {
       ...(await presentOrder(tx, order)),
-      notice:
-        "Paystack test-mode Valo purchase receipt. Not a live payment, customer-generated business invoice, government receipt or official tax invoice.",
+      notice: orderWords(testOrders()).receiptNotice,
       deliveryStatus: delivery?.status ?? "not_queued",
     };
   });
@@ -1062,8 +1068,9 @@ export async function recordPaymentEvent(raw: Buffer) {
       ? String(event.data?.id ?? "")
       : event.data?.reference;
   const bodyHash = createHash("sha256").update(raw).digest("hex");
+  // Each event is keyed by the mode of the process's orders, as the day's list keys the payments it finds.
   const id = randomUUID(),
-    eventKey = `test:${event.event}:${event.data?.id ?? (refund ? reference : undefined) ?? bodyHash}`;
+    eventKey = `${ordersMode()}:${event.event}:${event.data?.id ?? (refund ? reference : undefined) ?? bodyHash}`;
   const [inserted] = await db
     .insert(valoPaymentEvents)
     .values({

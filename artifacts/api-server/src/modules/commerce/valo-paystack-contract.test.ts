@@ -12,6 +12,14 @@ import {
   paystack,
   paystackEventFamily,
   paymentsConfigured,
+  allowedPaystackRequest,
+  answerInMode,
+  LIVE_PAYMENTS_WORD,
+  ordersMode,
+  PAYMENTS_KEY_PREFIX,
+  paymentsMode,
+  paymentsSwitchedOn,
+  paystackAnswer,
 } from "./valo-paystack-contract";
 const raw = Buffer.from('{"event":"charge.success","data":{"id":123, "amount":1.50}}'),
   secret = "whsec_synthetic_control_not_a_credential";
@@ -52,18 +60,40 @@ test("timestamped raw-body authentication, replay bounds and rotation", () => {
   );
   const legacy = "sk_test_synthetic_control_not_a_credential";
   const legacySig = createHmac("sha512", legacy).update(raw).digest("hex");
-  assert.equal(authenticPaystackBody(raw, legacySig, { mode: "legacy", apiSecret: legacy }), true);
+  assert.equal(
+    authenticPaystackBody(raw, legacySig, { mode: "legacy", apiSecret: legacy, payments: "test" }),
+    true,
+  );
   assert.equal(
     authenticPaystackBody(raw, legacySig, config, now),
     false,
     "new mode never downgrades to legacy",
   );
   assert.equal(
-    authenticPaystackBody(raw, legacySig, { mode: "legacy", apiSecret: "sk_live_not_allowed" }),
+    authenticPaystackBody(raw, legacySig, {
+      mode: "legacy",
+      apiSecret: "sk_live_not_allowed",
+      payments: "test",
+    }),
+    false,
+  );
+  // A live key signs only live mode's events, and a test key only test mode's (docs/architecture/live-payments.md).
+  const live = "sk_live_synthetic_control_not_a_credential";
+  const liveSig = createHmac("sha512", live).update(raw).digest("hex");
+  assert.equal(
+    authenticPaystackBody(raw, liveSig, { mode: "legacy", apiSecret: live, payments: "test" }),
+    false,
+  );
+  assert.equal(
+    authenticPaystackBody(raw, liveSig, { mode: "legacy", apiSecret: live, payments: "live" }),
+    true,
+  );
+  assert.equal(
+    authenticPaystackBody(raw, legacySig, { mode: "legacy", apiSecret: legacy, payments: "live" }),
     false,
   );
 });
-test("server verification rejects live domain, unsafe amounts and mismatched immutable order facts", () => {
+test("server verification rejects a domain of no mode, unsafe amounts and mismatched immutable order facts", () => {
   const order = {
     id: randomUUID(),
     workspaceId: randomUUID(),
@@ -82,8 +112,11 @@ test("server verification rejects live domain, unsafe amounts and mismatched imm
   };
   const valid = verifiedTransaction.parse(input);
   assert.doesNotThrow(() => assertOrderMatch(order, valid));
+  // Either mode's transaction is read; which one is used is the mode payments are taken in (paystackAnswer, below).
+  assert.equal(verifiedTransaction.parse({ ...input, domain: "live" }).domain, "live");
   for (const bad of [
-    { domain: "live" },
+    { domain: "sandbox" },
+    { domain: null },
     { amount: 123.45 },
     { amount: 0 },
     { amount: 2147483648 },
@@ -382,21 +415,24 @@ test("a day's list of successful payments is asked for by its UTC day and a page
     data: [{ id: "9001", domain: "test", status: "success", reference: "valo-test-synthetic-1" }],
     meta: { page: 1, pageCount: 1 },
   });
-  // A page that names a payment outside test mode, or misses what Valo reads, is not used.
+  // A page that names a payment of no mode, or misses what Valo reads, is not used; one in the other mode is
+  // refused by Paystack's request, below.
   for (const [why, unusable] of [
-    ["a payment outside test mode", { ...page, data: [{ ...item, domain: "live" }] }],
+    ["a payment of no mode", { ...page, data: [{ ...item, domain: "sandbox" }] }],
     ["no page count", { data: [item], meta: { page: 1 } }],
     ["a payment with no reference", { ...page, data: [{ ...item, reference: "" }] }],
     ["an id that is not a number", { ...page, data: [{ ...item, id: "9001 or more" }] }],
   ] as const)
     assert.equal(listedTransactions.safeParse(unusable).success, false, why);
-  // Through Paystack's own request: one GET for the page asked for, and none with a live key.
+  // Through Paystack's own request: one GET for the page asked for, a page that names a live payment refused in
+  // test mode, and none with a live key.
   const saved = { ...process.env };
   const realFetch = globalThis.fetch;
   const asked: string[] = [];
+  let answer = [item];
   globalThis.fetch = async (input, init) => {
     asked.push(`${init?.method ?? "GET"} ${String(input)}`);
-    return Response.json({ status: true, data: [item], meta: page.meta });
+    return Response.json({ status: true, data: answer, meta: page.meta });
   };
   try {
     Object.assign(process.env, {
@@ -412,9 +448,16 @@ test("a day's list of successful payments is asked for by its UTC day and a page
       ["valo-test-synthetic-1"],
     );
     assert.deepEqual(asked, [`GET ${PAYSTACK_API}${listedDayPath("2026-11-26", 2)}`]);
+    answer = [item, { ...item, id: 9002, domain: "live", reference: "valo-live-synthetic-2" }];
+    await assert.rejects(paystack.listSuccessful("2026-11-26", 1), {
+      status: 503,
+      message: "Paystack's answer is about another payment mode's records. No successful payment is assumed.",
+    });
+    assert.equal(asked.length, 2);
+    answer = [item];
     process.env.PAYSTACK_SECRET_KEY = "sk_live_synthetic_control_not_a_credential";
     await assert.rejects(paystack.listSuccessful("2026-11-26", 1), { status: 503 });
-    assert.equal(asked.length, 1, "no request reached the merchant with a live key");
+    assert.equal(asked.length, 2, "no request reached the merchant with a live key");
   } finally {
     globalThis.fetch = realFetch;
     for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
@@ -447,4 +490,240 @@ test("only one-time charge, refund and dispute events are processed; subscriptio
     "refund.unknown",
   ])
     assert.equal(paystackEventFamily(event), undefined, event);
+});
+
+// Live payments (docs/architecture/live-payments.md): one mode a process, with its own key (PAY-002).
+test("live payments are taken only in a launched production whose code holds the owner's approval of them, with their switch and a live key, and test payments only where the profile has them", () => {
+  // Approvals as the owner's would read, for the test; the code holds neither.
+  const launch = { approvedOn: "2026-11-29", checklistSha256: "0".repeat(64) };
+  const live = {
+    approves: "live-payments" as const,
+    approvedOn: "2026-11-29",
+    checklistSha256: "1".repeat(64),
+  };
+  const testKey = "sk_test_synthetic_control_not_a_credential";
+  const liveKey = "sk_live_synthetic_control_not_a_credential";
+  const development = {
+    NODE_ENV: "development",
+    VALO_SANDBOX_CHECKOUT_ENABLED: "true",
+    PAYSTACK_SECRET_KEY: testKey,
+  };
+  const staging = { ...development, NODE_ENV: "production", VALO_ENVIRONMENT: "staging" };
+  const production = {
+    NODE_ENV: "production",
+    VALO_LIVE_PAYMENTS: LIVE_PAYMENTS_WORD,
+    PAYSTACK_SECRET_KEY: liveKey,
+  };
+  const switchedLive = {
+    VALO_SANDBOX_CHECKOUT_ENABLED: "false",
+    VALO_LIVE_PAYMENTS: LIVE_PAYMENTS_WORD,
+    PAYSTACK_SECRET_KEY: liveKey,
+  };
+  type Settings = Record<string, string | undefined>;
+  for (const [why, env, approvals, mode] of [
+    ["development, in test mode", development, [null, null], "test"],
+    ["development, whatever the code approves", development, [launch, live], "test"],
+    ["staging, whatever the code approves", staging, [launch, live], "test"],
+    ["development with a live key", { ...development, PAYSTACK_SECRET_KEY: liveKey }, [launch, live], null],
+    ["development switched to live payments", { ...development, ...switchedLive }, [launch, live], null],
+    ["staging switched to live payments", { ...staging, ...switchedLive }, [launch, live], null],
+    ["a launched production with both approvals", production, [launch, live], "live"],
+    ["the same, named production", { ...production, VALO_ENVIRONMENT: "production" }, [launch, live], "live"],
+    ["the rehearsal, which is production before the launch", production, [null, live], null],
+    ["a launched production without the approval of live payments", production, [launch, null], null],
+    ["live payments switched off", { ...production, VALO_LIVE_PAYMENTS: undefined }, [launch, live], null],
+    ["the switch with another word", { ...production, VALO_LIVE_PAYMENTS: "true" }, [launch, live], null],
+    ["a test key", { ...production, PAYSTACK_SECRET_KEY: testKey }, [launch, live], null],
+    ["no key", { ...production, PAYSTACK_SECRET_KEY: undefined }, [launch, live], null],
+    [
+      "production's sandbox switch with a test key",
+      {
+        ...production,
+        VALO_LIVE_PAYMENTS: undefined,
+        VALO_SANDBOX_CHECKOUT_ENABLED: "true",
+        PAYSTACK_SECRET_KEY: testKey,
+      },
+      [launch, live],
+      null,
+    ],
+    ["settings that name no profile", { ...production, VALO_ENVIRONMENT: "preview" }, [launch, live], null],
+  ] as [string, Settings, [typeof launch | null, typeof live | null], "test" | "live" | null][])
+    assert.equal(paymentsMode(env, approvals[0], approvals[1]), mode, why);
+  // Where payments are taken, they are in the mode of the process's orders: a test order is never paid in live mode,
+  // nor a live one in test mode. A launched production's orders are live ones, whether live payments are on or not.
+  for (const env of [development, staging, production, { ...production, VALO_LIVE_PAYMENTS: undefined }])
+    assert.equal(paymentsMode(env, launch, live) ?? ordersMode(env), ordersMode(env), JSON.stringify(env));
+  assert.deepEqual(
+    [development, staging, production].map((env) => ordersMode(env)),
+    ["test", "test", "live"],
+  );
+  // Payments are switched on in a mode whatever the key, and the webhook takes events in it; a payment is taken in
+  // that mode only with its key.
+  for (const [why, env, approvals, mode] of [
+    ["development with no key", { ...development, PAYSTACK_SECRET_KEY: undefined }, [null, null], "test"],
+    ["development with a live key", { ...development, PAYSTACK_SECRET_KEY: liveKey }, [launch, live], "test"],
+    ["staging with no key", { ...staging, PAYSTACK_SECRET_KEY: undefined }, [launch, live], "test"],
+    [
+      "development's sandbox switch off",
+      { ...development, VALO_SANDBOX_CHECKOUT_ENABLED: undefined },
+      [null, null],
+      null,
+    ],
+    [
+      "a launched, approved production with no key",
+      { ...production, PAYSTACK_SECRET_KEY: undefined },
+      [launch, live],
+      "live",
+    ],
+    ["the same with a test key", { ...production, PAYSTACK_SECRET_KEY: testKey }, [launch, live], "live"],
+    ["live payments switched off", { ...production, VALO_LIVE_PAYMENTS: undefined }, [launch, live], null],
+    ["the switch with another word", { ...production, VALO_LIVE_PAYMENTS: "true" }, [launch, live], null],
+    ["without the approval of live payments", production, [launch, null], null],
+    ["the rehearsal", production, [null, live], null],
+  ] as [string, Settings, [typeof launch | null, typeof live | null], "test" | "live" | null][]) {
+    assert.equal(paymentsSwitchedOn(env, approvals[0], approvals[1]), mode, why);
+    assert.equal(paymentsMode(env, approvals[0], approvals[1]), null, why);
+  }
+  for (const env of [development, staging, production])
+    assert.equal(paymentsMode(env, launch, live), paymentsSwitchedOn(env, launch, live), JSON.stringify(env));
+  assert.equal(paymentsSwitchedOn(production), null);
+  // The approvals in the code are null: production takes no payment, and development and staging test payments.
+  assert.equal(paymentsMode(production), null);
+  assert.equal(paymentsMode(development), "test");
+  assert.equal(paymentsMode(staging), "test");
+  assert.deepEqual(PAYMENTS_KEY_PREFIX, { test: "sk_test_", live: "sk_live_" });
+});
+
+// PAY-010: no recurring subscriptions, wallets, split settlements or provider collections in R1.
+test("Valo asks Paystack only for a checkout, a verification, a day's list, refunds and disputes, and refuses any other request before it is sent", async () => {
+  for (const [method, path] of [
+    ["POST", "/transaction/initialize"],
+    ["GET", "/transaction/verify/valo-test-synthetic-1"],
+    ["GET", listedDayPath("2026-11-26", 3)],
+    ["POST", "/refund"],
+    ["GET", "/refund?reference=valo-refund-synthetic-1"],
+    ["GET", "/dispute/1234"],
+    ["GET", "/dispute/1234/upload_url?upload_filename=receipt.pdf"],
+    ["POST", "/dispute/1234/evidence"],
+    ["PUT", "/dispute/1234/resolve"],
+  ] as const)
+    assert.equal(allowedPaystackRequest(method, path), true, `${method} ${path}`);
+  for (const [method, path] of [
+    ["POST", "/subscription"],
+    ["POST", "/plan"],
+    ["POST", "/transfer"],
+    ["POST", "/transferrecipient"],
+    ["POST", "/split"],
+    ["POST", "/subaccount"],
+    ["POST", "/customer"],
+    ["POST", "/dedicated_account"],
+    ["POST", "/transaction/charge_authorization"],
+    ["POST", "/charge"],
+    ["GET", "/balance"],
+    ["GET", "/transaction"],
+    ["GET", "/transaction?status=success&from=a&to=b&page=1&perPage=500"],
+    ["GET", "/transaction/verify/a/b"],
+    ["GET", "/transaction/verify/"],
+    ["POST", "/transaction/initialize?split_code=SPL_synthetic"],
+    ["GET", "/transaction/initialize"],
+    ["PUT", "/refund"],
+    ["GET", "/refund?reference=a&page=2"],
+    ["POST", "/dispute/1234"],
+    ["POST", "/dispute/1234/resolve"],
+    ["GET", "/dispute/1234/upload_url?upload_filename=a&other=b"],
+    ["GET", "/dispute"],
+  ] as const)
+    assert.equal(allowedPaystackRequest(method, path), false, `${method} ${path}`);
+  // Through Paystack's own request, with test payments set up: nothing is sent.
+  const saved = { ...process.env };
+  const realFetch = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = async () => {
+    requests++;
+    return Response.json({ status: true, data: {} });
+  };
+  try {
+    Object.assign(process.env, {
+      NODE_ENV: "development",
+      VALO_SANDBOX_CHECKOUT_ENABLED: "true",
+      PAYSTACK_SECRET_KEY: "sk_test_synthetic_control_not_a_credential",
+    });
+    delete process.env.REPLIT_DEPLOYMENT;
+    delete process.env.VALO_ISOLATED_RECOVERY;
+    for (const [path, body, method] of [
+      ["/subscription", { plan: "PLN_synthetic" }, "POST"],
+      ["/split", { name: "synthetic" }, "POST"],
+      ["/transaction/charge_authorization", { authorization_code: "AUTH_synthetic" }, "POST"],
+      ["/balance", undefined, "GET"],
+    ] as const)
+      await assert.rejects(paystackAnswer(path, body, method), {
+        status: 503,
+        message: "Valo does not make this request of the payment provider. Nothing was sent.",
+      });
+    assert.equal(requests, 0, "no request reached the merchant");
+    await paystackAnswer("/dispute/1234");
+    assert.equal(requests, 1, "a request Valo makes is sent");
+  } finally {
+    globalThis.fetch = realFetch;
+    for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
+    Object.assign(process.env, saved);
+  }
+});
+
+test("an answer about another payment mode's records is never used, wherever it names the mode", async () => {
+  assert.equal(answerInMode({ id: 1, domain: "test" }, "test"), true);
+  assert.equal(answerInMode({ id: 1, domain: "live" }, "live"), true);
+  assert.equal(answerInMode({ id: 1, domain: "live" }, "test"), false);
+  assert.equal(answerInMode({ id: 1, domain: "test" }, "live"), false);
+  assert.equal(answerInMode([{ domain: "test" }, { domain: "live" }], "test"), false);
+  assert.equal(answerInMode({ domain: "test", transaction: { id: 2, domain: "live" } }, "test"), false);
+  assert.equal(answerInMode([[{ refund: { domain: "live" } }]], "test"), false);
+  assert.equal(answerInMode({ domain: null }, "test"), false);
+  // An answer that names no mode is the mode's own: Paystack answers each key in its own mode.
+  for (const value of [
+    undefined,
+    null,
+    "text",
+    12,
+    [],
+    {},
+    { authorization_url: "https://checkout.paystack.com/x" },
+  ])
+    assert.equal(answerInMode(value, "live"), true, JSON.stringify(value));
+  // Through Paystack's own request: a live transaction never settles a test order.
+  const saved = { ...process.env };
+  const realFetch = globalThis.fetch;
+  let domain = "live";
+  globalThis.fetch = async () =>
+    Response.json({
+      status: true,
+      data: {
+        id: 123,
+        domain,
+        reference: "valo-test-control",
+        status: "success",
+        amount: 12345,
+        currency: "NGN",
+        metadata: { valoOrderId: randomUUID(), workspaceId: randomUUID() },
+      },
+    });
+  try {
+    Object.assign(process.env, {
+      NODE_ENV: "development",
+      VALO_SANDBOX_CHECKOUT_ENABLED: "true",
+      PAYSTACK_SECRET_KEY: "sk_test_synthetic_control_not_a_credential",
+    });
+    delete process.env.REPLIT_DEPLOYMENT;
+    delete process.env.VALO_ISOLATED_RECOVERY;
+    await assert.rejects(paystack.verify("valo-test-control"), {
+      status: 503,
+      message: "Paystack's answer is about another payment mode's records. No successful payment is assumed.",
+    });
+    domain = "test";
+    assert.equal((await paystack.verify("valo-test-control")).domain, "test");
+  } finally {
+    globalThis.fetch = realFetch;
+    for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
+    Object.assign(process.env, saved);
+  }
 });

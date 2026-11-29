@@ -15,6 +15,7 @@ import {
 import { sha256 } from "@workspace/valo-core";
 import { trustedSiteOrigin } from "../../lib/valo-site-origin";
 import { environment } from "../../platform/settings";
+import { allows } from "../../platform/profile-capabilities";
 import { configuredMessageSender, type MessageSender } from "./message-sender";
 import { noticesMessage, receiptMessage, refundMessage, type ComposedMessage } from "./message-text";
 import { MESSAGE_ATTEMPT_LIMIT, messageRetryAt } from "./message-policy";
@@ -29,11 +30,12 @@ const LEASE_MS = 30_000,
 /** How long a message waits before it is looked at again when something stops it for now. */
 const HOLD_MS = { paused: 5 * 60_000, noSender: 15 * 60_000 } as const;
 /**
- * Only the payment provider's test mode can take a payment: the provider's contract accepts only a test key
- * (commerce's valo-paystack-contract.ts), and a live payment waits for the owner's approval. So every
- * purchase message says that no real money moved.
+ * Whether the purchases this process's messages are about were made in the payment provider's test mode. Every
+ * order where test payments are taken is a test order: only a launched production takes live payments, and only
+ * once the owner approves them (docs/architecture/live-payments.md), and it never takes test ones. So a purchase
+ * message outside production says that no real money moved, and one in production says nothing of a test.
  */
-const PAYMENTS_IN_TEST_MODE = true;
+const paymentsInTestMode = () => allows("test-payments");
 
 type Stop = { status: "held" | "cancelled"; reason: string; retryAt?: Date };
 
@@ -101,7 +103,7 @@ async function check(tx: Tx, row: ValoMessage, origin: string | null): Promise<S
         title: order.line.title,
         amountKobo: order.amountKobo,
         recordedAt: order.lastCheckedAt ?? row.createdAt,
-        testMode: PAYMENTS_IN_TEST_MODE,
+        testMode: paymentsInTestMode(),
       },
       origin,
     );
@@ -137,7 +139,7 @@ async function check(tx: Tx, row: ValoMessage, origin: string | null): Promise<S
       refundReference: refund.reference,
       amountKobo: refund.amountKobo,
       processedAt: refund.completedAt ?? row.createdAt,
-      testMode: PAYMENTS_IN_TEST_MODE,
+      testMode: paymentsInTestMode(),
     },
     origin,
   );

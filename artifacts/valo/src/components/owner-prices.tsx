@@ -9,6 +9,8 @@ import {
 import { formatDateTime, formatNaira, lagosClockTime } from "@/lib/format";
 import { describeError } from "@/lib/describe-error";
 import { ErrorState } from "./states";
+import { launchedSite } from "@/lib/launch";
+import { siteOrdersInTestMode } from "@/lib/order-status-words";
 
 const field = "mt-1 block w-full rounded-lg border border-border bg-background p-2";
 
@@ -91,8 +93,10 @@ export function OwnerPrices() {
       <p className="mt-2 text-sm">
         Only you decide a price, its licence and its tax treatment. A price starts when you say, closes the
         template's open price at that moment, and never changes afterwards. Orders already made keep the price
-        and terms they were made at. Checkout runs only in test mode here, and recording a price takes no
-        payment.
+        and terms they were made at.{" "}
+        {siteOrdersInTestMode(launchedSite())
+          ? "Checkout runs only in test mode here, and recording a price takes no payment."
+          : "Recording a price takes no payment."}
       </p>
       {result.isError ? (
         <ErrorState error={result.error} onRetry={() => result.refetch()} />

@@ -15,7 +15,7 @@ import { describeError } from "@/lib/api";
 import { formatDateTime, formatNaira } from "@/lib/format";
 import { basePath } from "@/lib/env";
 import { messageLabel, messageMeaning } from "@/lib/message-words";
-import { ORDER_STATUS_LABELS } from "@/lib/order-status-words";
+import { orderStatusLabel } from "@/lib/order-status-words";
 
 /** A template a bundle's order grants, with its download while the purchase holds it. */
 export type BundleFile = {
@@ -41,6 +41,7 @@ export function OrderCard({
   download,
   bundleFiles,
   messages,
+  test,
   changed,
 }: {
   order: CommerceOrder;
@@ -52,6 +53,9 @@ export function OrderCard({
    * it the card says nothing of this order's messages, rather than that there were none.
    */
   messages?: readonly WorkspaceMessage[] | undefined;
+  /** Whether the order was made in Paystack's test mode, as every order is in development and staging. A launched
+   * production's orders are live ones, and their card says nothing of a test (docs/architecture/live-payments.md). */
+  test: boolean;
   changed: () => Promise<unknown>;
 }) {
   const about = (kind: WorkspaceMessage["kind"], refundReference: string | null) =>
@@ -85,7 +89,7 @@ export function OrderCard({
       <div className="flex flex-wrap justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold">{order.title}</h2>
-          <p className="mt-1 text-sm">{ORDER_STATUS_LABELS[order.status]}</p>
+          <p className="mt-1 text-sm">{orderStatusLabel(order.status, test)}</p>
         </div>
         <p className="font-semibold">{formatNaira(order.amountKobo)}</p>
       </div>
@@ -209,7 +213,7 @@ export function OrderCard({
               })
             }
           >
-            Continue hosted test checkout
+            {test ? "Continue hosted test checkout" : "Continue to Paystack's checkout"}
           </button>
         )}
         <button
@@ -232,17 +236,18 @@ export function OrderCard({
           <a
             href={basePath + getDownloadCommerceReceiptUrl(order.id)}
             className="btn btn-secondary"
-            aria-label={`Download test receipt (PDF) for order ${order.reference}`}
+            aria-label={`Download ${test ? "test receipt" : "receipt"} (PDF) for order ${order.reference}`}
             data-testid="order-receipt-download"
           >
-            <Download className="h-4 w-4" aria-hidden /> Test receipt (PDF)
+            <Download className="h-4 w-4" aria-hidden /> {test ? "Test receipt (PDF)" : "Receipt (PDF)"}
           </a>
         )}
       </div>
       {order.receiptReference && (
         <p className="mt-3 text-sm text-muted-foreground" data-testid="order-receipt-note">
-          This is Valo's receipt for a test purchase. It is not a live payment, a business invoice, a
-          government receipt or an official tax invoice.
+          {test
+            ? "This is Valo's receipt for a test purchase. It is not a live payment, a business invoice, a government receipt or an official tax invoice."
+            : "This is Valo's receipt for this purchase. It is not a business invoice, a government receipt or an official tax invoice."}
           {messages && (
             <>
               {" "}
@@ -293,7 +298,13 @@ export function OrderCard({
           </ul>
         </section>
       )}
-      {order.status === "verified_success" && order.refundableKobo > 0 && (
+      {/* A live order's refund waits for Valo's own refund policy (live payments, slice 2): its card says where to go. */}
+      {!test && order.status === "verified_success" && order.refundableKobo > 0 && (
+        <p className="mt-6 border-t pt-4 text-sm" data-testid="order-refund-wait">
+          {order.refundPolicy}
+        </p>
+      )}
+      {test && order.status === "verified_success" && order.refundableKobo > 0 && (
         <form
           className="mt-6 border-t pt-4"
           onSubmit={(e) => {
@@ -381,7 +392,7 @@ export function OrderCard({
           {notice}
         </p>
       )}
-      <PaymentConcerns orderId={order.id} orderReference={order.reference} />
+      <PaymentConcerns orderId={order.id} orderReference={order.reference} test={test} />
     </article>
   );
 }

@@ -45,6 +45,8 @@ test(
     process.env.PAYSTACK_WEBHOOK_SECRET = key;
     process.env.PAYSTACK_WEBHOOK_MODE = "timestamped";
     process.env.VALO_SANDBOX_CHECKOUT_ENABLED = "true";
+    // No merchant key is set: the webhook takes events while payments are switched on, their timestamped signatures
+    // checked with its own secret (docs/architecture/live-payments.md).
     const server = app.listen(0, "127.0.0.1");
     await new Promise<void>((resolve) => server.once("listening", resolve));
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -126,6 +128,55 @@ test(
           assert.equal(rows.length, 1);
           assert.equal(rows[0]!.status, "pending");
           assert.equal(JSON.stringify(rows[0]).includes("no-card-data"), false);
+        },
+      );
+      // docs/architecture/live-payments.md: events are taken only while payments are switched on, in their mode.
+      await t.test(
+        "the webhook takes events only while payments are switched on, and a legacy signature only with that mode's key",
+        async () => {
+          const id = `${transaction}-legacy`;
+          const legacyBody = JSON.stringify({
+            event: "charge.success",
+            data: { id, reference: `unmatched-${id}` },
+          });
+          const stored = () =>
+            db
+              .select()
+              .from(valoPaymentEvents)
+              .where(eq(valoPaymentEvents.eventKey, `test:charge.success:${id}`));
+          // With payments switched off, an event is refused before it is read, however it is signed.
+          delete process.env.VALO_SANDBOX_CHECKOUT_ENABLED;
+          try {
+            const off = await post(legacyBody, header(legacyBody));
+            assert.equal(off.status, 503);
+            const refusal = z.object({ error: z.string(), code: z.string() }).parse(await off.json());
+            assert.deepEqual(
+              { error: refusal.error, code: refusal.code },
+              { error: "The Paystack webhook is not enabled.", code: "HTTP_503" },
+            );
+          } finally {
+            process.env.VALO_SANDBOX_CHECKOUT_ENABLED = "true";
+          }
+          assert.equal((await stored()).length, 0);
+          // In the legacy signature mode, test mode takes a signature made with its own key and no other.
+          const testKey = "sk_test_synthetic_http_legacy_not_a_merchant_key";
+          const legacy = (secret: string) => ({
+            "x-paystack-signature": createHmac("sha512", secret).update(legacyBody).digest("hex"),
+          });
+          process.env.PAYSTACK_WEBHOOK_MODE = "legacy";
+          process.env.PAYSTACK_SECRET_KEY = testKey;
+          try {
+            assert.equal(
+              (await post(legacyBody, undefined, legacy("sk_live_synthetic_http_legacy_not_a_key"))).status,
+              401,
+            );
+            assert.equal((await stored()).length, 0);
+            assert.equal((await post(legacyBody, undefined, legacy(testKey))).status, 200);
+          } finally {
+            process.env.PAYSTACK_WEBHOOK_MODE = "timestamped";
+            delete process.env.PAYSTACK_SECRET_KEY;
+          }
+          assert.equal((await stored()).length, 1);
         },
       );
       await t.test(

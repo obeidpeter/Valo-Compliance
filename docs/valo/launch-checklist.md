@@ -18,7 +18,8 @@ prints it; a test refuses any other hash, so a change to this file needs the own
 
 ## What stays shut until its own approval
 
-- Payments: live payments are the owner's switch (KI-001), and test payments never run in production.
+- Payments: live payments open only on the owner's approval of their own checklist
+  ([live payments checklist](live-payments-checklist.md)), and test payments never run in production.
 - Emails: no message is sent until the owner approves an email provider.
 - Customer AI: no request reaches a model until the owner approves a budget.
 - Content tools in production: until the owner decides how content reaches production, production publishes

@@ -54,6 +54,10 @@ function PurchaseHistoryContent() {
   const bundles = q.data?.bundles ?? [];
   // The access rule a purchase made now records; the order is made only with it accepted.
   const carries = q.data?.purchaseCarriesToLaterEditions ?? true;
+  // Orders in Paystack's test mode, as every order is in development and staging; a launched production's are
+  // live ones, taken once the owner approves live payments (docs/architecture/live-payments.md). Until the server
+  // says otherwise, the screen speaks of a test.
+  const test = q.data?.ordersInTestMode !== false;
   const ownedFiles = q.data?.ownedDownloads ?? [];
   const downloads = new Map(ownedFiles.map((file) => [file.offerId, file]));
   const editionDownloads = new Map(ownedFiles.map((file) => [file.edition, file]));
@@ -110,12 +114,14 @@ function PurchaseHistoryContent() {
           </p>
         )}
       </header>
-      <PaymentReturn orders={q.data?.orders} unread={q.isError} changed={refresh} />
-      <Notice title="Real payments are switched off" className="mb-6">
-        Where a checkout is offered here, it is a test, in Paystack's test mode. Do not enter a real card, or
-        real or confidential customer details. A receipt sent by email is not shown as delivered unless its
-        delivery is confirmed.
-      </Notice>
+      <PaymentReturn orders={q.data?.orders} unread={q.isError} test={test} changed={refresh} />
+      {test && (
+        <Notice title="Real payments are switched off" className="mb-6">
+          Where a checkout is offered here, it is a test, in Paystack's test mode. Do not enter a real card,
+          or real or confidential customer details. A receipt sent by email is not shown as delivered unless
+          its delivery is confirmed.
+        </Notice>
+      )}
       {q.isLoading ? (
         <Skel className="h-48" />
       ) : q.isError ? (
@@ -182,7 +188,7 @@ function PurchaseHistoryContent() {
                         )
                       }
                     >
-                      Save test order
+                      {test ? "Save test order" : "Save order"}
                     </button>
                   </li>
                 ))}
@@ -244,7 +250,7 @@ function PurchaseHistoryContent() {
                         )
                       }
                     >
-                      Save test order
+                      {test ? "Save test order" : "Save order"}
                     </button>
                   </li>
                 ))}
@@ -292,6 +298,7 @@ function PurchaseHistoryContent() {
                             }))
                       }
                       messages={messages.data}
+                      test={test}
                       changed={refresh}
                     />
                   ))}
