@@ -639,8 +639,9 @@ each other, and beside 24 other files, in the step that proves tenant boundaries
 
 **What was seen.** On one local run, the log's test failed: a message of its own was "held,
 MESSAGES_PAUSED" where the test expected "cancelled, ORDER_NOT_VERIFIED". Run again on the same commit,
-the step passed. Other test runs were using the machine during the first run. No hosted run has failed
-this way.
+the step passed. Other test runs were using the machine during the first run. No hosted run had failed
+this way. One has since failed in a way that fits it, in the rollback job, which runs a previous release's
+own steps, where the five files still run side by side ([Rollback](rollback.md)).
 
 **The cause.** While one file has the pause on, the dispatcher holds every message it is asked to offer,
 another file's too. It was reproduced directly. With one file's pause kept on for fifteen seconds, the

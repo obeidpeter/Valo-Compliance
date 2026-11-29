@@ -74,6 +74,16 @@ How the register holds them:
   failed in the whole run are expected ones.
 - A listed test that did not fail is a mistake in the register, and fails the run too.
 
+**Failures it does not take.** A test of the previous release can also fail as it always could: a race in
+its own tests that a later change fixed still runs in the previous release, until a release that holds the
+fix is the previous one. The register does not take such a failure, since a test that fails only now and
+then cannot be told from one the new schema breaks: the job fails, and a person reads it. It happened once,
+on 29 November, in push run 46286204997 of `ec08be7`: the previous release's test of the messages' log found
+a message waiting after four tries the sender did not take, where its five tries should have failed it,
+which is how a message stands when one of its first four tries comes while another test file has the staff
+pause on messages turned on (the messages' design, "The tests and the pause"). The pull-request run of the
+same commit, whose previous release has the same test, passed it.
+
 **In CI.** A job of its own, "The previous release on this schema (OPS-008)", runs on every push and pull
 request:
 
