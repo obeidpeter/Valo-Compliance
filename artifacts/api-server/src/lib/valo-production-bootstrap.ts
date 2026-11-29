@@ -4,6 +4,8 @@ import {
   signinInstance,
   stagingConfiguration,
 } from "../platform/valo-runtime-activation";
+import { launchedProduction } from "../platform/profile-capabilities";
+import { LAUNCH_APPROVAL, type LaunchApproval } from "@workspace/valo-core/launch-approval";
 import { createHash } from "node:crypto";
 type Query = (sql: string, values?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>;
 /** Writes the operational jobs' queue and its schedules in the bootstrap's transaction. The bootstrap command
@@ -33,6 +35,8 @@ export async function prepareEmptyQueue(
   construction: string,
   installOperations?: OperationsInstall,
 ) {
+  // A rehearsal's database schedules no operational job: the launch writes a launched production's.
+  if (installOperations && profile === "production") throw Error("REHEARSAL_SCHEDULES_NO_OPERATIONAL_JOBS");
   const config = configuration(profile, env);
   if (env.VALO_EMPTY_DATABASE_BOOTSTRAP !== APPROVAL[profile])
     throw Error("EXPLICIT_EMPTY_DATABASE_BOOTSTRAP_REQUIRED");
@@ -71,7 +75,8 @@ export async function prepareEmptyQueue(
     JSON.stringify({ policy: "standard", retryLimit: 0, expireInSeconds: 360 }),
   ]);
   // The operational jobs' queue and a schedule for each task the profile schedules: staging's eight
-  // (docs/architecture/launch-profiles.md, slice 3). Production schedules none before the launch change.
+  // (docs/architecture/launch-profiles.md, slice 3). A rehearsal's database schedules none: the launch command
+  // writes a launched production's (docs/architecture/launch-change.md, slice 2).
   if (installOperations) await installOperations(query);
   // The service login works the queues and owns none of them (slice 4): it uses the schema, its rows, its
   // sequences and its functions, as the migration gave it public's.
@@ -129,17 +134,21 @@ const KEYS_APPROVAL = { production: "approved-rehearsal-keys", staging: "approve
 /**
  * Records, on a database already marked as the profile's own, the sign-in instance and payment mode its
  * configuration now names: after a key is added or changed, start-up refuses the configuration until this
- * is run (launch profiles, slice 5). Caller owns a transaction. Never run automatically at process startup.
+ * is run (launch profiles, slice 5). A launched build's production database is the launched one. Caller owns
+ * a transaction. Never run automatically at process startup. Only a test passes an approval.
  */
 export async function recordIdentityKeys(
   profile: BootstrapProfile,
   query: Query,
   env: Record<string, string | undefined>,
+  approval: LaunchApproval | null = LAUNCH_APPROVAL,
 ) {
   const config = configuration(profile, env);
   if (env.VALO_IDENTITY_KEYS_RECORD !== KEYS_APPROVAL[profile])
     throw Error("EXPLICIT_IDENTITY_KEYS_RECORD_REQUIRED");
   const recorded = { signinInstance: signinInstance(env), paymentMode: paymentMode(env) };
+  const expected =
+    profile === "production" && launchedProduction(env, approval) ? "production" : MARKER[profile];
   const marker = await query(
     "SELECT instance_id,environment,storage_fingerprint,signin_instance,payment_mode FROM valo_runtime_identity WHERE singleton=true FOR UPDATE",
   );
@@ -148,7 +157,7 @@ export async function recordIdentityKeys(
     !row ||
     marker.rows.length !== 1 ||
     row.instance_id !== config.databaseId ||
-    row.environment !== MARKER[profile] ||
+    row.environment !== expected ||
     row.storage_fingerprint !== config.storageFingerprint
   )
     throw Error("ENVIRONMENT_DATABASE_REQUIRED");
@@ -158,8 +167,48 @@ export async function recordIdentityKeys(
   ]);
   return {
     recorded: true,
-    environment: MARKER[profile],
+    environment: expected,
     before: { signinInstance: row.signin_instance ?? null, paymentMode: row.payment_mode ?? null },
     after: recorded,
   };
+}
+const LAUNCH_WORD = "approved-production-launch";
+/**
+ * The launch (docs/architecture/launch-change.md, slice 2): on a build that carries the owner's approval of the
+ * launch, the rehearsal's database becomes production's, once, in the caller's transaction, with the API and
+ * the worker stopped. It must be this configuration's rehearsal database and hold no fixture: no workspace,
+ * order, privacy request or erasure. The operational jobs a launched production schedules are written with it,
+ * and its identity row then says production, which the row's own trigger lets only a rehearsal's row become,
+ * as it is. Never run automatically at process startup. Only a test passes an approval.
+ */
+export async function launchProductionDatabase(
+  query: Query,
+  env: Record<string, string | undefined>,
+  installOperations?: OperationsInstall,
+  approval: LaunchApproval | null = LAUNCH_APPROVAL,
+) {
+  if (!launchedProduction(env, approval)) throw Error("LAUNCH_APPROVAL_REQUIRED");
+  const config = rehearsalConfiguration(env);
+  if (env.VALO_PRODUCTION_LAUNCH !== LAUNCH_WORD) throw Error("EXPLICIT_PRODUCTION_LAUNCH_REQUIRED");
+  await query(
+    "LOCK TABLE valo_workspaces,valo_privacy_cases,valo_privacy_tombstones,valo_orders IN SHARE ROW EXCLUSIVE MODE",
+  );
+  const marker = await query(
+    "SELECT instance_id,environment,storage_fingerprint FROM valo_runtime_identity WHERE singleton=true FOR UPDATE",
+  );
+  if (
+    marker.rows.length !== 1 ||
+    marker.rows[0]?.instance_id !== config.databaseId ||
+    marker.rows[0]?.environment !== "production-rehearsal" ||
+    marker.rows[0]?.storage_fingerprint !== config.storageFingerprint
+  )
+    throw Error("REHEARSAL_DATABASE_REQUIRED");
+  const contents =
+    await query(`SELECT EXISTS(SELECT 1 FROM valo_workspaces) OR EXISTS(SELECT 1 FROM valo_privacy_cases)
+    OR EXISTS(SELECT 1 FROM valo_privacy_tombstones) OR EXISTS(SELECT 1 FROM valo_orders) AS populated`);
+  if (contents.rows.length !== 1 || contents.rows[0]?.populated !== false)
+    throw Error("REHEARSAL_FIXTURES_REMAIN");
+  if (installOperations) await installOperations(query);
+  await query("UPDATE valo_runtime_identity SET environment='production' WHERE singleton=true");
+  return { launched: true, environment: "production", customerTrafficEnabled: true };
 }

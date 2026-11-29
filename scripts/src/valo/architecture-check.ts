@@ -827,6 +827,9 @@ export const LAUNCH_APPROVAL_PARAMETERS: Record<string, number> = {
   assertCapability: 2,
   productionGate: 0,
   checkDomain: 3,
+  verifyRuntimeDatabase: 2,
+  recordIdentityKeys: 3,
+  launchProductionDatabase: 3,
 };
 const LAUNCH_APPROVAL_FILE = "lib/valo-core/src/launch-approval.ts";
 const LAUNCH_APPROVAL_RULE = "scripts/src/valo/architecture-check.ts";

@@ -411,6 +411,11 @@ export const SETTINGS = {
     description:
       "`approved-rehearsal-keys`, or `approved-staging-keys`, to record on that database the sign-in instance and payment mode its configuration names, after a key is added or changed.",
   },
+  VALO_PRODUCTION_LAUNCH: {
+    group: "Production rehearsal",
+    description:
+      "`approved-production-launch`, for the one-time launch command that makes the rehearsal's database production's, on a build with the owner's approval of the launch (docs/architecture/launch-change.md).",
+  },
 
   VALO_ISOLATED_RECOVERY: {
     group: "Recovery",

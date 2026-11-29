@@ -45,12 +45,21 @@ Only in production, and only once the owner's approval is in the code:
    every block.
 4. **The development notices go.** A launched production shows no development banner, its metadata no "In
    development; not launched.", and the home page no request for made-up details.
-5. **The database becomes production's.** A launch command, run once by the operator on a launched build with the
-   API and the worker stopped, changes the identity row from `production-rehearsal` to `production` once the
-   database holds no rehearsal fixture, in one transaction. Start-up then requires `production` and no longer
-   requires a fixture-only database; an unlaunched build keeps requiring `production-rehearsal`, and a launched
-   build refuses a database still marked `production-rehearsal` until the command has run. A migration lets the
-   row say `production`; nothing writes it but the command.
+5. **The database becomes production's.** The launch command (`production-bootstrap --launch-production`, with
+   `VALO_PRODUCTION_LAUNCH=approved-production-launch` and the migration's own login), run once by the operator
+   on a launched build with the API and the worker stopped, takes this configuration's rehearsal database, which
+   must hold no fixture (no workspace, order, privacy request or erasure), writes the operational jobs a launched
+   production schedules (the reminders, the history check and the messages, which wait without a sender), and
+   changes the identity row from `production-rehearsal` to `production`, in one transaction, then checks the
+   database as start-up will. Start-up then requires `production` and no longer requires a fixture-only
+   database; an unlaunched build keeps requiring `production-rehearsal`, so it refuses a launched database, and
+   a launched build refuses a database still marked `production-rehearsal` with
+   `PRODUCTION_LAUNCH_COMMAND_REQUIRED` until the command has run. The empty-database bootstrap still marks a
+   new production database as the rehearsal's, with no operational job, whichever build runs it. A migration
+   (`20261129130521_runtime_identity_production`) lets the row say `production`, and its trigger lets only a
+   rehearsal's row become production's, keeping its database id, private files' fingerprint and keys, and keeps
+   a production row production's, with its id; its keys may still be recorded again
+   (`--record-rehearsal-keys`, which on a launched build records them on the launched database).
 
 ## How it stays unapplied
 
@@ -82,5 +91,5 @@ no other parameter of that type; each listed one defaults to `LAUNCH_APPROVAL`.
 | Slice | What | State |
 | --- | --- | --- |
 | 1 | The approval and the checklist; the gate, the capabilities, the health answer and the probe's expectation, with tests | Built |
-| 2 | Start-up and the launch command for the database's identity, with a migration that allows `production` | Proposed |
+| 2 | Start-up and the launch command for the database's identity, with a migration that allows `production` | Built |
 | 3 | The web app: headers, robots, banner and notices, with tests | Proposed |

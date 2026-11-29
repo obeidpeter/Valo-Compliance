@@ -12,7 +12,13 @@ import {
   assertApplicationRuntime,
 } from "./valo-runtime-activation";
 import { privateStorageScope } from "./valo-storage-scope";
-import { assignEmptyDatabase, recordIdentityKeys } from "../lib/valo-production-bootstrap";
+import { LAUNCH_APPROVAL } from "@workspace/valo-core/launch-approval";
+import {
+  assignEmptyDatabase,
+  launchProductionDatabase,
+  prepareEmptyQueue,
+  recordIdentityKeys,
+} from "../lib/valo-production-bootstrap";
 /** A publishable key of the sign-in provider for a host, in its format: no credential, built here. */
 const publishableKey = (mode: "test" | "live", host: string) =>
   `pk_${mode}_` + Buffer.from(host + "$").toString("base64");
@@ -492,4 +498,231 @@ test("the bootstrap records staging's sign-in instance and payment mode, and onl
   // A key taken away is recorded as none.
   await recordIdentityKeys("staging", query, { ...approved, PAYSTACK_SECRET_KEY: undefined });
   assert.equal(current().payment_mode, null);
+});
+
+/** An approval as the owner's would read, for the tests of what the launch opens; the code's own is null. */
+const approval = { approvedOn: "2026-11-29", checklistSha256: "0".repeat(64) };
+const EXPORT_QUEUES = [
+  { name: "valo-manual-export-v1", policy: "standard", retry_limit: 2, expire_seconds: 120 },
+  { name: "valo-workspace-data-v1", policy: "standard", retry_limit: 0, expire_seconds: 360 },
+];
+
+test("a launched production starts only on the database the launch made production's, and a build without the approval refuses it", async () => {
+  const config = rehearsalConfiguration(env);
+  const launched = {
+    instance_id: config.databaseId,
+    environment: "production",
+    storage_fingerprint: config.storageFingerprint,
+    signin_instance: null,
+    payment_mode: null,
+  };
+  let actual: Record<string, unknown> = launched,
+    queueMissing = false;
+  const asked: string[] = [];
+  const query = async (sql: string) => {
+    asked.push(sql);
+    return {
+      rows: sql.includes("valo_runtime_identity")
+        ? [actual]
+        : sql.includes(" AS unsafe")
+          ? [{ unsafe: true }]
+          : sql.includes("valo_jobs.version")
+            ? [{ version: 46 }]
+            : queueMissing
+              ? []
+              : EXPORT_QUEUES,
+    };
+  };
+  assert.deepEqual(await verifyRuntimeDatabase(query, env, approval), {
+    databaseBound: true,
+    queuesVerified: true,
+    launched: true,
+    customerTrafficEnabled: true,
+  });
+  // It holds customers' data, so it is not asked to hold fixtures only.
+  assert.ok(!asked.some((sql) => sql.includes(" AS unsafe")));
+  // A build without the approval, as the code is until the owner approves the launch, refuses it.
+  await assert.rejects(verifyRuntimeDatabase(query, env, null), /PRODUCTION_DATABASE_IDENTITY_MISMATCH/);
+  await assert.rejects(verifyRuntimeDatabase(query, env), /PRODUCTION_DATABASE_IDENTITY_MISMATCH/);
+  assert.equal(LAUNCH_APPROVAL, null);
+  // The rehearsal's own database waits for the launch command; any other is not production's.
+  actual = { ...launched, environment: "production-rehearsal" };
+  await assert.rejects(verifyRuntimeDatabase(query, env, approval), /PRODUCTION_LAUNCH_COMMAND_REQUIRED/);
+  for (const changed of [
+    { environment: "development", storage_fingerprint: null },
+    { environment: "staging" },
+    { instance_id: "33333333-3333-4333-8333-333333333334" },
+    { instance_id: "33333333-3333-4333-8333-333333333334", environment: "production-rehearsal" },
+    { storage_fingerprint: "0".repeat(64) },
+  ]) {
+    actual = { ...launched, ...changed };
+    await assert.rejects(
+      verifyRuntimeDatabase(query, env, approval),
+      /PRODUCTION_DATABASE_IDENTITY_MISMATCH/,
+      JSON.stringify(changed),
+    );
+  }
+  // Its keys are the ones recorded for it, and its export queues the reviewed ones.
+  actual = { ...launched, payment_mode: "live" };
+  await assert.rejects(verifyRuntimeDatabase(query, env, approval), /PRODUCTION_PAYMENT_MODE_MISMATCH/);
+  actual = launched;
+  queueMissing = true;
+  await assert.rejects(verifyRuntimeDatabase(query, env, approval), /PRODUCTION_QUEUE_PREFLIGHT_FAILED/);
+  // A configuration that is not production's own is refused before the database is asked anything.
+  asked.length = 0;
+  assert.throws(() => rehearsalConfiguration({ ...env, VALO_CUSTOMER_AI_ENABLED: "true" }));
+  await assert.rejects(
+    verifyRuntimeDatabase(query, { ...env, VALO_CUSTOMER_AI_ENABLED: "true" }, approval),
+    /PRODUCTION_REHEARSAL_EFFECTS_MUST_BE_DISABLED/,
+  );
+  assert.deepEqual(asked, []);
+});
+
+test("the launch makes the rehearsal's own database production's, once, on a launched build with the operator's word, when it holds no fixture", async () => {
+  const config = rehearsalConfiguration(env);
+  const rehearsal = {
+    instance_id: config.databaseId,
+    environment: "production-rehearsal",
+    storage_fingerprint: config.storageFingerprint,
+    signin_instance: null,
+    payment_mode: null,
+  };
+  let row: Record<string, unknown> = rehearsal,
+    populated = false;
+  const asked: string[] = [];
+  const nothingAsked: string[] = [];
+  const query = async (sql: string, values: unknown[] = []) => {
+    asked.push(sql);
+    if (sql === "UPDATE valo_runtime_identity SET environment='production' WHERE singleton=true")
+      row = { ...row, environment: "production" };
+    else if (sql.startsWith("UPDATE valo_runtime_identity SET signin_instance=$1"))
+      row = { ...row, signin_instance: values[0], payment_mode: values[1] };
+    else if (sql.startsWith("UPDATE") || sql.startsWith("INSERT")) throw Error(`unexpected write: ${sql}`);
+    return {
+      rows: sql.includes("FROM valo_runtime_identity")
+        ? [row]
+        : sql.includes("AS populated")
+          ? [{ populated }]
+          : [],
+    };
+  };
+  let scheduled = 0;
+  const operations = async (q: typeof query) => {
+    scheduled += 1;
+    await q("SELECT valo_jobs.create_queue('synthetic-operations')");
+  };
+  const word = { ...env, VALO_PRODUCTION_LAUNCH: "approved-production-launch" };
+  // Without the owner's approval in the code, or outside production, nothing is asked of the database.
+  for (const [label, given, settings] of [
+    ["the code's approval", LAUNCH_APPROVAL, word],
+    ["no approval", null, word],
+    ["staging", approval, { ...staging, VALO_PRODUCTION_LAUNCH: "approved-production-launch" }],
+  ] as const) {
+    await assert.rejects(
+      launchProductionDatabase(query, settings, operations, given),
+      /LAUNCH_APPROVAL_REQUIRED/,
+      label,
+    );
+    assert.deepEqual(asked, nothingAsked, label);
+  }
+  // Nor without the operator's own word for it.
+  for (const VALO_PRODUCTION_LAUNCH of [undefined, "", "approved-empty-rehearsal", "approved-rehearsal-keys"])
+    await assert.rejects(
+      launchProductionDatabase(query, { ...env, VALO_PRODUCTION_LAUNCH }, operations, approval),
+      /EXPLICIT_PRODUCTION_LAUNCH_REQUIRED/,
+      String(VALO_PRODUCTION_LAUNCH),
+    );
+  assert.deepEqual(asked, nothingAsked);
+  // Only this configuration's rehearsal database is launched: not development's, staging's, production's
+  // already, another database or one with other private files.
+  for (const other of [
+    { environment: "development", storage_fingerprint: null },
+    { environment: "staging" },
+    { environment: "production" },
+    { instance_id: "33333333-3333-4333-8333-333333333334" },
+    { storage_fingerprint: "0".repeat(64) },
+  ]) {
+    row = { ...rehearsal, ...other };
+    await assert.rejects(
+      launchProductionDatabase(query, word, operations, approval),
+      /REHEARSAL_DATABASE_REQUIRED/,
+      JSON.stringify(other),
+    );
+    assert.equal(row.environment, { ...rehearsal, ...other }.environment);
+  }
+  // A database that still holds a fixture is not launched.
+  row = rehearsal;
+  populated = true;
+  await assert.rejects(
+    launchProductionDatabase(query, word, operations, approval),
+    /REHEARSAL_FIXTURES_REMAIN/,
+  );
+  assert.equal(row.environment, "production-rehearsal");
+  assert.equal(scheduled, 0);
+  populated = false;
+  asked.length = 0;
+  assert.deepEqual(await launchProductionDatabase(query, word, operations, approval), {
+    launched: true,
+    environment: "production",
+    customerTrafficEnabled: true,
+  });
+  assert.equal(row.environment, "production");
+  assert.equal(scheduled, 1);
+  // The tables a customer's data is in are locked first, and the operational jobs are scheduled before the row
+  // says production, in the same transaction.
+  assert.match(
+    asked[0]!,
+    /^LOCK TABLE valo_workspaces,valo_privacy_cases,valo_privacy_tombstones,valo_orders /,
+  );
+  assert.ok(
+    asked.indexOf("SELECT valo_jobs.create_queue('synthetic-operations')") <
+      asked.indexOf("UPDATE valo_runtime_identity SET environment='production' WHERE singleton=true"),
+  );
+  // It is done once: the launched database is no longer a rehearsal's.
+  await assert.rejects(
+    launchProductionDatabase(query, word, operations, approval),
+    /REHEARSAL_DATABASE_REQUIRED/,
+  );
+  // Its keys are recorded on the launched database by a launched build, and a build without the approval
+  // finds no database of its own there.
+  const renewed = {
+    ...env,
+    PAYSTACK_SECRET_KEY: "sk_live_synthetic",
+    VALO_IDENTITY_KEYS_RECORD: "approved-rehearsal-keys",
+  };
+  await assert.rejects(
+    recordIdentityKeys("production", query, renewed, null),
+    /ENVIRONMENT_DATABASE_REQUIRED/,
+  );
+  assert.equal(row.payment_mode, null);
+  assert.equal((await recordIdentityKeys("production", query, renewed, approval)).environment, "production");
+  assert.equal(row.payment_mode, "live");
+  row = rehearsal;
+  await assert.rejects(
+    recordIdentityKeys("production", query, renewed, approval),
+    /ENVIRONMENT_DATABASE_REQUIRED/,
+  );
+});
+
+test("a rehearsal's database is set up with no operational job: only the launch schedules a production's", async () => {
+  const asked: string[] = [];
+  const query = async (sql: string) => {
+    asked.push(sql);
+    return { rows: [] };
+  };
+  let scheduled = 0;
+  await assert.rejects(
+    prepareEmptyQueue(
+      "production",
+      query,
+      { ...env, VALO_EMPTY_DATABASE_BOOTSTRAP: "approved-empty-rehearsal" },
+      "",
+      async () => {
+        scheduled += 1;
+      },
+    ),
+    /REHEARSAL_SCHEDULES_NO_OPERATIONAL_JOBS/,
+  );
+  assert.equal(scheduled, 0);
+  assert.deepEqual(asked, []);
 });

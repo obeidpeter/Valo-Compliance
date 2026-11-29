@@ -1,28 +1,38 @@
 import { Client } from "pg";
-import { assignEmptyDatabase, prepareEmptyQueue, recordIdentityKeys } from "../lib/valo-production-bootstrap";
+import {
+  assignEmptyDatabase,
+  launchProductionDatabase,
+  prepareEmptyQueue,
+  recordIdentityKeys,
+  type OperationsInstall,
+} from "../lib/valo-production-bootstrap";
 import { readFile } from "node:fs/promises";
 import { runtimeProfile } from "../platform/valo-development-runtime";
 import {
   rehearsalConfiguration,
   stagingConfiguration,
+  verifyRehearsalDatabase,
   verifyRuntimeDatabase,
 } from "../platform/valo-runtime-activation";
 import { environment, setting } from "../platform/settings";
 import { scheduledDomains, writeOperationsQueue } from "../modules/operations";
 // The rehearsal's database, or staging's: each named by its own option, and only by a process of that profile.
 // An empty one is marked once; one already marked records the sign-in instance and payment mode its
-// configuration names, after a key is added or changed (launch-profiles.md, slice 5).
+// configuration names, after a key is added or changed (launch-profiles.md, slice 5). A rehearsal's becomes
+// production's once, on a build with the owner's approval of the launch (launch-change.md, slice 2).
 const OPTIONS = {
   "--assign-empty-rehearsal": ["production", "assign"],
   "--assign-empty-staging": ["staging", "assign"],
   "--record-rehearsal-keys": ["production", "record-keys"],
   "--record-staging-keys": ["staging", "record-keys"],
+  "--launch-production": ["production", "launch"],
 } as const;
 const option = process.argv.slice(2).join(" ");
 const [profile, operation] = Object.hasOwn(OPTIONS, option) ? OPTIONS[option as keyof typeof OPTIONS] : [];
 const FAILED = {
   assign: { production: "EMPTY_REHEARSAL_BOOTSTRAP_FAILED", staging: "EMPTY_STAGING_BOOTSTRAP_FAILED" },
   "record-keys": { production: "REHEARSAL_KEYS_RECORD_FAILED", staging: "STAGING_KEYS_RECORD_FAILED" },
+  launch: { production: "PRODUCTION_LAUNCH_FAILED", staging: "PRODUCTION_LAUNCH_FAILED" },
 } as const;
 let client: Client | undefined;
 try {
@@ -43,25 +53,33 @@ try {
   await client.query("SET LOCAL lock_timeout='5s'");
   const query = (sql: string, values?: unknown[]) => client!.query(sql, values);
   let result: unknown;
+  // The operational jobs this profile schedules, with their queue: staging's eight, and a launched
+  // production's from the launch; a rehearsal's database schedules none.
+  const domains = scheduledDomains();
+  const operations: OperationsInstall | undefined = domains.length
+    ? (q) => writeOperationsQueue(q, domains)
+    : undefined;
   if (operation === "record-keys") result = await recordIdentityKeys(profile, query, environment());
+  else if (operation === "launch") result = await launchProductionDatabase(query, environment(), operations);
   else {
     const construction = await readFile(
       new URL("../../../lib/db/drizzle/pg-boss-development.sql", import.meta.url),
       "utf8",
     );
-    // The operational jobs this profile schedules, with their queue: staging's eight, production's none.
-    const domains = scheduledDomains();
     await prepareEmptyQueue(
       profile,
       query,
       environment(),
       construction,
-      domains.length ? (q) => writeOperationsQueue(q, domains) : undefined,
+      profile === "staging" ? operations : undefined,
     );
     result = await assignEmptyDatabase(profile, query, environment());
   }
-  // A process of this configuration now finds the database its own, with its keys.
-  await verifyRuntimeDatabase((sql) => client!.query(sql), environment());
+  // A process of this configuration now finds the database its own, with its keys: a production database the
+  // bootstrap marks is the rehearsal's, whichever build marked it, and waits for the launch on a launched one.
+  if (operation === "assign" && profile === "production")
+    await verifyRehearsalDatabase((sql) => client!.query(sql), environment());
+  else await verifyRuntimeDatabase((sql) => client!.query(sql), environment());
   await client.query("COMMIT");
   console.log(JSON.stringify(result));
 } catch (error) {

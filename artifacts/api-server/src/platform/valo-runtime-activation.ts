@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import { isPublishableKey, parsePublishableKey, publishableKeyFromHost } from "@clerk/shared/keys";
+import { LAUNCH_APPROVAL, type LaunchApproval } from "@workspace/valo-core/launch-approval";
+import { launchedProduction } from "./profile-capabilities";
 import { assertDevelopmentRuntime, runtimeProfile, type RuntimeProfile } from "./valo-development-runtime";
 import { externalMonitorConfiguration } from "./valo-external-monitor";
 import { deployedPreflight, productionPreflight } from "./valo-production-readiness";
@@ -230,15 +232,53 @@ export async function verifyRuntimeLogin(query: Query, env: Environment = enviro
     fail(`${profile === "staging" ? "STAGING" : "PRODUCTION"}_DATABASE_LOGIN_OWNS_SCHEMA`);
   return { ownsNothing: true };
 }
-/** The database check for this process's profile: none in development. */
-export async function verifyRuntimeDatabase(query: Query, env: Environment = environment()) {
+/** The database check for this process's profile: none in development, and in production the launched
+ * database's once the owner's approval of the launch is in the code, the rehearsal's until then. Only a test
+ * passes an approval. */
+export async function verifyRuntimeDatabase(
+  query: Query,
+  env: Environment = environment(),
+  approval: LaunchApproval | null = LAUNCH_APPROVAL,
+) {
   const profile = runtimeProfile(env);
   if (profile === "staging") return verifyStagingDatabase(query, env);
-  if (profile === "production") return verifyRehearsalDatabase(query, env);
+  if (profile === "production")
+    return launchedProduction(env, approval)
+      ? verifyLaunchedDatabase(query, env)
+      : verifyRehearsalDatabase(query, env);
   return undefined;
 }
+/**
+ * Read-only. A launched production's database (docs/architecture/launch-change.md, slice 2): its identity row
+ * says production, as only the launch command makes a rehearsal's, with this configuration's database id,
+ * private files and keys. It holds customers' data, so it is not required to hold fixtures only; a database
+ * still marked as the rehearsal's waits for the launch command.
+ */
+async function verifyLaunchedDatabase(query: Query, env: Environment) {
+  const config = rehearsalConfiguration(env);
+  const marker = await query(
+    "SELECT instance_id,environment,storage_fingerprint,signin_instance,payment_mode FROM valo_runtime_identity WHERE singleton=true",
+  );
+  if (
+    marker.rows.length === 1 &&
+    marker.rows[0]?.instance_id === config.databaseId &&
+    marker.rows[0]?.environment === "production-rehearsal"
+  )
+    fail("PRODUCTION_LAUNCH_COMMAND_REQUIRED");
+  if (
+    marker.rows.length !== 1 ||
+    marker.rows[0]?.instance_id !== config.databaseId ||
+    marker.rows[0]?.environment !== "production" ||
+    marker.rows[0]?.storage_fingerprint !== config.storageFingerprint
+  )
+    fail("PRODUCTION_DATABASE_IDENTITY_MISMATCH");
+  verifyRecordedKeys(marker.rows[0]!, env, "PRODUCTION");
+  await verifyExportQueues(query, "PRODUCTION");
+  return { databaseBound: true, queuesVerified: true, launched: true, customerTrafficEnabled: true };
+}
 /** Read-only. The marker is assigned once by a separately reviewed fresh-DB bootstrap.
- * Restoring/copying development retains its development marker and is rejected. */
+ * Restoring/copying development retains its development marker and is rejected, and so is a launched
+ * database, which only a build with the owner's approval of the launch serves. */
 export async function verifyRehearsalDatabase(query: Query, env: Environment) {
   const config = rehearsalConfiguration(env);
   const marker = await query(

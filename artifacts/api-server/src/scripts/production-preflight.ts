@@ -1,5 +1,6 @@
 import { initializeApplicationRuntime } from "../platform/valo-runtime-activation";
 import { deployedPreflight } from "../platform/valo-production-readiness";
+import { launchedProduction } from "../platform/profile-capabilities";
 import { runtimeProfile } from "../platform/valo-development-runtime";
 import { environment } from "../platform/settings";
 const args = process.argv.slice(2);
@@ -19,11 +20,14 @@ if (args.length > 1 || (args.length === 1 && !OPTIONS.includes(args[0]!))) {
       if (runtimeProfile() !== (staging ? "staging" : "production"))
         throw Error("PREFLIGHT_PROFILE_MISMATCH");
       await initializeApplicationRuntime();
+      // A production build opens to customers only once the owner's approval of the launch is in the code,
+      // and then only on the database the launch command made production's (docs/architecture/launch-change.md).
+      const launched = !staging && launchedProduction();
       console.log(
         JSON.stringify(
           staging
             ? { profile: "staging", runtimeReady: true, launchReady: false }
-            : { runtimeReady: true, launchReady: false, customerTrafficEnabled: false },
+            : { runtimeReady: true, launchReady: launched, customerTrafficEnabled: launched },
         ),
       );
     } catch (error) {

@@ -118,6 +118,18 @@ key is added or changed, record it on the same login with `production-bootstrap.
 --record-rehearsal-keys` and `VALO_IDENTITY_KEYS_RECORD=approved-rehearsal-keys`, then remove
 that opt-in too.
 
+The launch is the owner's ([the launch change](../architecture/launch-change.md)): only a build
+that carries the owner's approval of the launch (`LAUNCH_APPROVAL`) serves customers, and only on
+a database the launch command made production's. With the API and the worker stopped, run the
+built `production-bootstrap.mjs --launch-production` on the same login, with
+`VALO_PRODUCTION_LAUNCH=approved-production-launch`, once, on the rehearsal's database emptied of
+its fixtures or on a new one. It refuses a build without the approval, another database, and one
+that holds a workspace, an order, a privacy request or an erasure; it schedules the operational
+jobs a launched production runs and marks the database `production`, in one transaction, and
+checks it as start-up will. Remove the opt-in afterward. A build without the approval refuses the
+launched database (`PRODUCTION_DATABASE_IDENTITY_MISMATCH`), and a launched build refuses a
+database the command has not launched (`PRODUCTION_LAUNCH_COMMAND_REQUIRED`).
+
 Then give the API's and the worker's own login a password: store at least 24 printable
 ASCII characters as `VALO_SERVICE_LOGIN_PASSWORD`, run
 `node lib/db/scripts/service-login.mjs --print-url` with the migration's connection string

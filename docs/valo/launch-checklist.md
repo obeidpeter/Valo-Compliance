@@ -34,5 +34,7 @@ prints it; a test refuses any other hash, so a change to this file needs the own
    storage.
 5. Monitoring: the external checks run, and an alert reaches a person.
 6. The release: its commit and manifest, its migrations applied with the release's own command, and the launch
-   command run once with the API and the worker stopped.
+   command (`production-bootstrap --launch-production`, with `VALO_PRODUCTION_LAUNCH=approved-production-launch`)
+   run once with the API and the worker stopped, on the rehearsal's database emptied of its fixtures or on a new
+   one.
 7. The known issues (`docs/valo/known-issues.json`) that launch with it are accepted.
