@@ -30,7 +30,7 @@ No recorded evidence at all: none.
 
 ## Tests cited as evidence
 
-`docs/registers/ci-evidence.json` holds 1025 citations of 737 tests for 126 requirements (decision 0010).
+`docs/registers/ci-evidence.json` holds 1029 citations of 741 tests for 127 requirements (decision 0010).
 A CI job fails when a test cited for it does not pass, and each run's `readiness-report` artifact lists every citation's result.
 A citation is partial evidence: it never accepts a requirement.
 
@@ -114,6 +114,7 @@ A citation is partial evidence: it never accepts a requirement.
 | OPS-004 | 5 | foundation, postgres |
 | OPS-005 | 3 | foundation, postgres |
 | OPS-006 | 1 | foundation |
+| OPS-007 | 4 | foundation |
 | OPS-008 | 10 | foundation |
 | PAY-001 | 4 | foundation, postgres |
 | PAY-002 | 3 | foundation, postgres |
@@ -165,7 +166,7 @@ A citation is partial evidence: it never accepts a requirement.
 
 Neither recorded implementation evidence nor a cited test: none.
 
-No test is cited yet for 1 of the 126 R1 requirements: OPS-007.
+No test is cited yet for 0 of the 126 R1 requirements: none.
 
 ## Release gates
 
