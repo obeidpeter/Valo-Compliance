@@ -35,6 +35,9 @@ export const quotaPolicy = {
   // A member of staff's support actions, counted apart from customers' support messages.
   "staff-support-write": 20,
   "staff-support-write-day": 200,
+  // Replies by email that support sends to one address someone typed when they could not sign in, a day
+  // (docs/architecture/messages.md, part 6). Nobody verified the address, so it is never sent many.
+  "access-reply-day": 3,
   "refund-create": 10,
   "refund-create-day": 50,
   // Uses of one workspace's unsubscribe links, by whoever holds one. Nobody is signed in, and a mail

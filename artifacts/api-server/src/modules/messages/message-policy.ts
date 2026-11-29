@@ -1,3 +1,5 @@
+import { environment } from "../../platform/settings";
+
 /**
  * The messages' fixed rules (docs/architecture/messages.md, part 1): each kind and its class, and how often a
  * message is offered to a sender. Nothing here reads the database.
@@ -16,6 +18,15 @@ export const MESSAGE_KINDS = {
   notices_digest: "necessary",
 } as const;
 export type MessageKind = keyof typeof MESSAGE_KINDS;
+
+/**
+ * Whether support may send a reply by email to the address someone typed when they could not sign in
+ * (docs/architecture/messages.md, part 6): only while `VALO_ACCESS_REPLIES` is `allowed`, the owner's to set.
+ * It is read again before each email is sent, so an email not yet sent when it is switched off never is.
+ */
+export function accessRepliesAllowed(env: Record<string, string | undefined> = environment()) {
+  return env.VALO_ACCESS_REPLIES === "allowed";
+}
 
 /** How many times a message is offered to a sender before it fails. The table holds it to this. */
 export const MESSAGE_ATTEMPT_LIMIT = 5;

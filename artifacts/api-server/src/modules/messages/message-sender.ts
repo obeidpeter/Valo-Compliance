@@ -18,7 +18,11 @@ export type OutgoingMessage = {
    * it has, or if it cannot ask.
    */
   optional?: boolean | undefined;
-  recipient: { identityId: string };
+  /**
+   * Who the message goes to: an identity, whose verified address a real sender reads as it sends, or, for a
+   * reply to someone who could not sign in (part 6), the address they typed, which nobody verified.
+   */
+  recipient: { identityId: string } | { address: string };
   subject: string;
   text: string;
   /** Headers for the reader's mail program: an optional message's unsubscribe pair (part 4). */
@@ -124,6 +128,20 @@ export async function offerToSender(
     return undefined;
   } finally {
     if (timer) clearTimeout(timer);
+  }
+}
+
+/**
+ * Whether the worker's sender sends real email: only a sender other than the stand-in does, and none exists
+ * yet. A setting the worker refuses sends nothing either.
+ */
+export function senderSendsEmail(env: NodeJS.ProcessEnv = environment()) {
+  try {
+    const sender = configuredMessageSender(env);
+    return sender !== null && sender.name !== STAND_IN_SENDER;
+  } catch {
+    // The worker refuses to start on such a setting, so nothing is sent.
+    return false;
   }
 }
 

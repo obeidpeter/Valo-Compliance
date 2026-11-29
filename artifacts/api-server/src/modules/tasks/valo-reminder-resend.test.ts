@@ -458,6 +458,15 @@ test("the development mailer sends whatever message it is handed: one with no he
   ] as const)
     await assert.rejects(() => mailer(false).send({ ...optional, ...broken }), reason);
   assert.equal(requests.length, before);
+  // It sends only to an identity's verified address: a reply to an address someone typed when they could not
+  // sign in (docs/architecture/messages.md, part 6) is refused before anything is asked or sent, even the test
+  // address itself.
+  for (const address of [config.recipient, "elsewhere@synthetic.invalid"])
+    await assert.rejects(
+      () => mailer(false).send({ ...necessary, kind: "access_reply", recipient: { address } }),
+      /EMAIL_TEST_RECIPIENT_NOT_AUTHORIZED/,
+    );
+  assert.equal(requests.length, before);
 });
 test("a reminder goes through any sender of the shared kind, as an optional message under its own key, and a sender's answer that the address is stopped is the reminders' own refusal", async () => {
   const standIn = standInSender({ keep: true });

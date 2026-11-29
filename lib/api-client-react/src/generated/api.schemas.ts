@@ -82,6 +82,7 @@ export interface AccessSupportAck {
   reference: string;
   message: string;
   delivery: AccessSupportAckDelivery;
+  replyByEmail: boolean;
 }
 
 export type CustomerAITask = typeof CustomerAITask[keyof typeof CustomerAITask];
@@ -6037,12 +6038,39 @@ export const SupportMessageVisibility = {
   internal: 'internal',
 } as const;
 
+export type SupportEmailStatus = typeof SupportEmailStatus[keyof typeof SupportEmailStatus];
+
+
+export const SupportEmailStatus = {
+  queued: 'queued',
+  sending: 'sending',
+  held: 'held',
+  accepted: 'accepted',
+  recorded: 'recorded',
+  failed: 'failed',
+  cancelled: 'cancelled',
+} as const;
+
+/**
+ * How a reply sent by email stands. `accepted` means a sender took it, never that it arrived; `recorded` that it was handed to the stand-in, so nothing left Valo. `delivery` is what the email service last reported about it, and `deliveryAt` when.
+ */
+export interface SupportEmail {
+  status: SupportEmailStatus;
+  /** @nullable */
+  reason: string | null;
+  delivery: MessageDelivery | null;
+  /** @nullable */
+  deliveryAt: string | null;
+  updatedAt: string;
+}
+
 export interface SupportMessage {
   id: string;
   body: string;
   createdAt: string;
   authorKind: SupportMessageAuthorKind;
   visibility: SupportMessageVisibility;
+  email?: SupportEmail;
 }
 
 export interface SupportEvent {
@@ -6108,6 +6136,7 @@ export interface StaffSupportCaseDetail {
   eventsTruncated: boolean;
   escalations: SupportCaseEscalation[];
   escalationsTruncated: boolean;
+  replyByEmail: boolean;
   notice: string;
 }
 
@@ -6144,7 +6173,7 @@ export type SupportCaseAction = {
   idempotencyKey: string;
   /** @minimum 1 */
   expectedVersion: number;
-  action: 'reply' | 'resolve' | 'reopen';
+  action: 'reply' | 'resolve' | 'reopen' | 'email_reply';
   /**
      * @minLength 8
      * @maxLength 4000

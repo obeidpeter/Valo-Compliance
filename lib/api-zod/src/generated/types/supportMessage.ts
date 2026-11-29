@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { SupportEmail } from './supportEmail';
 import type { SupportMessageAuthorKind } from './supportMessageAuthorKind';
 import type { SupportMessageVisibility } from './supportMessageVisibility';
 
@@ -14,4 +15,5 @@ export interface SupportMessage {
   createdAt: Date;
   authorKind: SupportMessageAuthorKind;
   visibility: SupportMessageVisibility;
+  email?: SupportEmail;
 }

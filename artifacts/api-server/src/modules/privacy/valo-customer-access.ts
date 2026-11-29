@@ -47,14 +47,32 @@ import { valoDisputeInformation, valoDisputeActions } from "@workspace/db";
 import { ownedPaymentEvent } from "./valo-private-copy-inventory";
 import { valoPaymentConcerns, valoConcernMessages, valoPaymentConcernEvents } from "@workspace/db";
 import { setting } from "../../platform/settings";
-import { emailEventsReady, messagesReady, noticeDigestsReady } from "../messages";
+import {
+  accessRepliesAllowed,
+  emailEventsReady,
+  messagesReady,
+  noticeDigestsReady,
+  senderSendsEmail,
+} from "../messages";
 export const accessMessage =
   "Request received and saved. No account details have been confirmed. Replies are not yet dispatched from this development build.";
-const ack = (id: string) => ({
-  reference: `VALO-ACCESS-${id}`,
-  message: accessMessage,
-  delivery: "not_dispatched" as const,
-});
+/** The acknowledgement's words while a member of staff may reply by email (docs/architecture/messages.md, part 6). */
+export const accessMessageWithReplies =
+  "Request received and saved. No account details have been confirmed. A member of staff may reply by email to the address you gave.";
+/**
+ * The acknowledgement of a request from someone who cannot sign in. It says whether a reply may come by email:
+ * only while the owner's switch allows replies by email and a sender that sends real email is set up. The
+ * acknowledgement itself is never emailed.
+ */
+const ack = (id: string) => {
+  const replyByEmail = accessRepliesAllowed() && senderSendsEmail();
+  return {
+    reference: `VALO-ACCESS-${id}`,
+    message: replyByEmail ? accessMessageWithReplies : accessMessage,
+    delivery: "not_dispatched" as const,
+    replyByEmail,
+  };
+};
 export async function saveAccessSupport(raw: unknown, remoteAddress: string) {
   const input = RequestAccessSupportBody.strict().parse(raw);
   const data = { email: input.email.trim().toLowerCase(), topic: input.topic, message: input.message.trim() };

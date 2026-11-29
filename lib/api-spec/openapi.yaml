@@ -2574,11 +2574,15 @@ components:
         effectiveFrom: { type: string, description: "For an Act or a regulator's document, the day its text took effect, as an ISO 8601 time, as that check recorded it. Absent for a web page, which says what it says when it is read, and where the check did not record it." }
     AccessSupportAck:
       type: object
-      required: [reference, message, delivery]
+      required: [reference, message, delivery, replyByEmail]
       properties:
         reference: { type: string }
         message: { type: string }
+        # This acknowledgement itself is never emailed.
         delivery: { type: string, enum: [not_dispatched] }
+        # Whether a member of staff may reply by email to the address given (docs/architecture/messages.md,
+        # part 6): only while the owner's switch allows it and a sender that sends real email is set up.
+        replyByEmail: { type: boolean }
     CustomerAITask:
       type: string
       enum: [invoice, quotation, payment_reminder, business_proposal]
@@ -7036,6 +7040,19 @@ components:
         createdAt: { type: string, format: date-time }
         authorKind: { type: string, enum: [customer, staff] }
         visibility: { type: string, enum: [customer, internal] }
+        # A reply sent by email to someone who could not sign in, as staff read how it stands
+        # (docs/architecture/messages.md, part 6). Only a staff member's case has it.
+        email: { $ref: "#/components/schemas/SupportEmail" }
+    SupportEmail:
+      type: object
+      description: How a reply sent by email stands. `accepted` means a sender took it, never that it arrived; `recorded` that it was handed to the stand-in, so nothing left Valo. `delivery` is what the email service last reported about it, and `deliveryAt` when.
+      required: [status, reason, delivery, deliveryAt, updatedAt]
+      properties:
+        status: { type: string, enum: [queued, sending, held, accepted, recorded, failed, cancelled] }
+        reason: { type: [string, "null"] }
+        delivery: { anyOf: [{ $ref: "#/components/schemas/MessageDelivery" }, { type: "null" }] }
+        deliveryAt: { type: [string, "null"] }
+        updatedAt: { type: string, format: date-time }
     SupportEvent:
       type: object
       required: [id, caseId, actorId, action, createdAt]
@@ -7075,7 +7092,7 @@ components:
         notice: { type: string }
     StaffSupportCaseDetail:
       type: object
-      required: [case, messages, messagesPage, messagePageSize, moreMessages, events, eventsTruncated, escalations, escalationsTruncated, notice]
+      required: [case, messages, messagesPage, messagePageSize, moreMessages, events, eventsTruncated, escalations, escalationsTruncated, replyByEmail, notice]
       properties:
         case: { $ref: "#/components/schemas/StaffSupportCase" }
         messages: { type: array, items: { $ref: "#/components/schemas/SupportMessage" } }
@@ -7086,6 +7103,9 @@ components:
         eventsTruncated: { type: boolean }
         escalations: { type: array, items: { $ref: "#/components/schemas/SupportCaseEscalation" } }
         escalationsTruncated: { type: boolean }
+        # Whether a reply on this case may be sent by email: only on a request from someone who could not sign
+        # in, while the owner's switch for such replies is on.
+        replyByEmail: { type: boolean }
         notice: { type: string }
     SupportAssignees:
       type: object
@@ -7122,7 +7142,9 @@ components:
           properties:
             idempotencyKey: { type: string, format: uuid }
             expectedVersion: { type: integer, minimum: 1 }
-            action: { type: string, enum: [reply, resolve, reopen] }
+            # `email_reply` saves the reply and sends it by email to the address on a request from someone who
+            # could not sign in, which Valo has not verified (docs/architecture/messages.md, part 6).
+            action: { type: string, enum: [reply, resolve, reopen, email_reply] }
             body: { type: string, minLength: 8, maxLength: 4000 }
         - type: object
           additionalProperties: false

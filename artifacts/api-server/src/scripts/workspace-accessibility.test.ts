@@ -6906,6 +6906,7 @@ test("support staff find a library entry by its title and refer a case to its pu
       eventsTruncated: false,
       escalations,
       escalationsTruncated: false,
+      replyByEmail: false,
       notice: "Synthetic test fixture.",
     });
   let current = detail(1, []);

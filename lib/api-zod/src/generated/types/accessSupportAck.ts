@@ -11,4 +11,5 @@ export interface AccessSupportAck {
   reference: string;
   message: string;
   delivery: AccessSupportAckDelivery;
+  replyByEmail: boolean;
 }

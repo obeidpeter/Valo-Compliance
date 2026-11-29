@@ -579,6 +579,8 @@ export * from './supportCaseEscalation';
 export * from './supportCaseEscalationStatus';
 export * from './supportCaseEscalationTargetKind';
 export * from './supportCaseStatus';
+export * from './supportEmail';
+export * from './supportEmailStatus';
 export * from './supportEvent';
 export * from './supportLibraryEntry';
 export * from './supportLibraryEntryKind';

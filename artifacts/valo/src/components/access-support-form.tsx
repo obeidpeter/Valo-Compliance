@@ -101,9 +101,14 @@ export function AccessSupportForm({ defaultTopic = "general" }: { defaultTopic?:
             </dd>
           </div>
         </dl>
-        <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
-          No email has been sent to you or to anyone else. Valo does not send replies by email yet, and no
-          time for a reply is promised. Keep the reference if you write again.
+        {/* Whether a reply may come by email, as the server says (docs/architecture/messages.md, part 6). */}
+        <p
+          className="mt-4 text-xs leading-relaxed text-muted-foreground"
+          data-testid="text-access-reply-by-email"
+        >
+          {ack.replyByEmail
+            ? "No email has been sent to you yet. A member of Valo's staff may reply by email to the address you gave. Valo has not checked that the address is yours, and no time for a reply is promised. Keep the reference if you write again."
+            : "No email has been sent to you or to anyone else. Valo does not send replies by email yet, and no time for a reply is promised. Keep the reference if you write again."}
         </p>
         <button
           className="btn btn-ghost btn-sm mt-5"

@@ -1,8 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lagosDate, lagosTime, naira, noticesMessage, receiptMessage, refundMessage } from "./message-text";
+import {
+  accessReplyMessage,
+  lagosDate,
+  lagosTime,
+  naira,
+  noticesMessage,
+  receiptMessage,
+  refundMessage,
+} from "./message-text";
+import { accessRepliesAllowed } from "./message-policy";
 import { sellerLine } from "../../platform/business-details";
-import { configuredMessageSender, standInSender, type OutgoingMessage } from "./message-sender";
+import {
+  configuredMessageSender,
+  senderSendsEmail,
+  standInSender,
+  type OutgoingMessage,
+} from "./message-sender";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
@@ -269,7 +283,7 @@ test("the stand-in sends nothing, gives one reference to each idempotency key an
   assert.notEqual(other.providerMessageId, first.providerMessageId);
   assert.equal(keeping.kept.length, 3);
   assert.ok(!("signal" in keeping.kept[0]!));
-  assert.equal(keeping.kept[0]!.recipient.identityId, "synthetic-message-recipient");
+  assert.deepEqual(keeping.kept[0]!.recipient, { identityId: "synthetic-message-recipient" });
   const silent = standInSender();
   await silent.send(outgoing("key-three"));
   assert.equal(silent.kept.length, 0);
@@ -317,6 +331,46 @@ test("the worker's sender is the stand-in only when its setting says so, and nev
     );
 });
 
+test("a reply to someone who could not sign in holds the staff's words as they wrote them, then says it answers a request to an address nobody checked, and holds nothing from any account (SRV-002, IAM-001)", () => {
+  const reference = "VALO-ACCESS-00000000-0000-4000-8000-000000000001";
+  const body = "  Please try the sign-in page again.\n\nIts link lasts an hour.  ";
+  const reply = accessReplyMessage({ reference, body }, "https://valo.example");
+  assert.equal(reply.subject, `A reply from Valo support (${reference})`);
+  assert.ok(reply.text.startsWith("Please try the sign-in page again.\n\nIts link lasts an hour.\n\n---\n"));
+  assert.match(
+    reply.text,
+    /reply from Valo's support staff to the request you sent from Valo's site, reference VALO-ACCESS-/,
+  );
+  assert.match(reply.text, /Valo has not checked that this email address belongs to you or to any account/);
+  assert.match(reply.text, /nothing about any account was changed/);
+  assert.match(reply.text, /To write to Valo again, use the contact page: https:\/\/valo\.example\/contact/);
+  assert.match(reply.text, /it has no unsubscribe link/);
+  assert.doesNotMatch(reply.text, /delivered|workspace|password/i);
+  // Without the site's address it says how to find the page.
+  assert.match(
+    accessReplyMessage({ reference, body }, null).text,
+    /use the contact page: open Valo and choose Contact\./,
+  );
+  // A reference of another kind, or no words, is refused.
+  assert.throws(() => accessReplyMessage({ reference: "VALO-ABC", body }, null), /MESSAGE_REFERENCE_INVALID/);
+  assert.throws(() => accessReplyMessage({ reference, body: " \n " }, null), /MESSAGE_BODY_EMPTY/);
+});
+
+test("support may email a reply to someone who could not sign in only while the owner's switch says so, and the person is told one may come only once a sender sends real email (SRV-002)", () => {
+  assert.equal(accessRepliesAllowed({}), false);
+  for (const value of ["", "on", "true", "yes", "Allowed", " allowed", "allowed "])
+    assert.equal(accessRepliesAllowed({ VALO_ACCESS_REPLIES: value }), false, value);
+  assert.equal(accessRepliesAllowed({ VALO_ACCESS_REPLIES: "allowed" }), true);
+  // The stand-in sends nothing, a setting the worker refuses sends nothing, and no other sender exists yet.
+  for (const env of [
+    { NODE_ENV: "development" },
+    { NODE_ENV: "development", VALO_MESSAGE_SENDER: "stand-in" },
+    { NODE_ENV: "development", VALO_MESSAGE_SENDER: "resend" },
+    { NODE_ENV: "production", VALO_MESSAGE_SENDER: "stand-in" },
+  ])
+    assert.equal(senderSendsEmail(env), false, JSON.stringify(env));
+});
+
 test("the design note shows the owner each message's words as the code composes them (WRK-003)", () => {
   const page = readFileSync(
     fileURLToPath(new URL("../../../../../docs/architecture/messages.md", import.meta.url)),
@@ -356,6 +410,13 @@ test("the design note shows the owner each message's words as the code composes 
         templates: [{ title: "Employment contract pack" }],
         moreTemplates: 0,
         corrections: 2,
+      },
+      origin,
+    ),
+    accessReplyMessage(
+      {
+        reference: "VALO-ACCESS-00000000-0000-4000-8000-000000000001",
+        body: "Thank you for writing. Please open the sign-in page again and ask for a new sign-in link: it lasts an hour.",
       },
       origin,
     ),

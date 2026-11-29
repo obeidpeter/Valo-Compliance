@@ -64,15 +64,21 @@ export const readinessQueries = {
     AND COALESCE(next_attempt_at, scheduled_at) < now() - interval '15 minutes' LIMIT 10001) bounded`,
   jobQueue: `SELECT count(*)::int AS value FROM (SELECT 1 FROM valo_jobs.job WHERE state IN ('created','retry')
     AND start_after < now() - interval '10 minutes' LIMIT 10001) bounded`,
-  // docs/architecture/messages.md, part 1: messages to customers still waiting fifteen minutes past their
-  // time, or still marked as being sent fifteen minutes after their attempt's lease ended. One held is
-  // held on purpose, by the pause or for want of a sender.
+  // docs/architecture/messages.md, part 1: messages to customers, and support's emails to someone who could
+  // not sign in (part 6), still waiting fifteen minutes past their time, or still marked as being sent fifteen
+  // minutes after their attempt's lease ended. One held is held on purpose, by the pause or for want of a
+  // sender.
   messages: `SELECT count(*)::int AS value FROM (SELECT 1 FROM valo_messages
     WHERE (status='queued' AND COALESCE(next_attempt_at, created_at) < now() - interval '15 minutes')
+      OR (status='sending' AND lease_until < now() - interval '15 minutes')
+    UNION ALL SELECT 1 FROM valo_support_emails
+    WHERE (status='queued' AND COALESCE(next_attempt_at, created_at) < now() - interval '15 minutes')
       OR (status='sending' AND lease_until < now() - interval '15 minutes') LIMIT 10001) bounded`,
-  // Messages that failed in the last day: offered five times and not taken, or past the time a retry
-  // could be told from a second message.
+  // Messages and support's emails that failed in the last day: offered five times and not taken, or past the
+  // time a retry could be told from a second message. A failed reply is SRV-002's failed dispatch.
   failedMessages: `SELECT count(*)::int AS value FROM (SELECT 1 FROM valo_messages
+    WHERE status='failed' AND updated_at > now() - interval '1 day'
+    UNION ALL SELECT 1 FROM valo_support_emails
     WHERE status='failed' AND updated_at > now() - interval '1 day' LIMIT 10001) bounded`,
   // docs/architecture/messages.md, part 6 (SRV-002): enquiries nobody at Valo has taken, and enquiries
   // waiting on Valo that nobody there has touched for longer than its aim. An enquiry waiting on its

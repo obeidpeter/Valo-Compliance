@@ -6811,7 +6811,8 @@ export const RequestCustomerPrivacyBody = zod.object({
 export const RequestCustomerPrivacyResponse = zod.object({
   "reference": zod.string(),
   "message": zod.string(),
-  "delivery": zod.enum(['not_dispatched'])
+  "delivery": zod.enum(['not_dispatched']),
+  "replyByEmail": zod.boolean()
 })
 
 
@@ -10474,7 +10475,8 @@ export const RequestAccessSupportBody = zod.object({
 export const RequestAccessSupportResponse = zod.object({
   "reference": zod.string(),
   "message": zod.string(),
-  "delivery": zod.enum(['not_dispatched'])
+  "delivery": zod.enum(['not_dispatched']),
+  "replyByEmail": zod.boolean()
 })
 
 
@@ -10569,7 +10571,14 @@ export const GetCustomerSupportCaseResponse = zod.object({
   "body": zod.string(),
   "createdAt": zod.coerce.date(),
   "authorKind": zod.enum(['customer', 'staff']),
-  "visibility": zod.enum(['customer', 'internal'])
+  "visibility": zod.enum(['customer', 'internal']),
+  "email": zod.object({
+  "status": zod.enum(['queued', 'sending', 'held', 'accepted', 'recorded', 'failed', 'cancelled']),
+  "reason": zod.string().nullable(),
+  "delivery": zod.union([zod.enum(['delivered', 'delayed', 'bounced', 'complained', 'undelivered']).describe('What the email service last reported about a message it took. `delivered` means the address\'s email service took it, never that anyone read it; `delayed` that the email service is still trying; `bounced` that the address\'s email service refused it; `complained` that it was marked as spam; `undelivered` that the email service could not send it.'),zod.null()]),
+  "deliveryAt": zod.string().nullable(),
+  "updatedAt": zod.coerce.date()
+}).optional().describe('How a reply sent by email stands. `accepted` means a sender took it, never that it arrived; `recorded` that it was handed to the stand-in, so nothing left Valo. `delivery` is what the email service last reported about it, and `deliveryAt` when.')
 })),
   "messagesPage": zod.int(),
   "messagePageSize": zod.int(),
@@ -10620,7 +10629,14 @@ export const ReplyToSupportCaseResponse = zod.object({
   "body": zod.string(),
   "createdAt": zod.coerce.date(),
   "authorKind": zod.enum(['customer', 'staff']),
-  "visibility": zod.enum(['customer', 'internal'])
+  "visibility": zod.enum(['customer', 'internal']),
+  "email": zod.object({
+  "status": zod.enum(['queued', 'sending', 'held', 'accepted', 'recorded', 'failed', 'cancelled']),
+  "reason": zod.string().nullable(),
+  "delivery": zod.union([zod.enum(['delivered', 'delayed', 'bounced', 'complained', 'undelivered']).describe('What the email service last reported about a message it took. `delivered` means the address\'s email service took it, never that anyone read it; `delayed` that the email service is still trying; `bounced` that the address\'s email service refused it; `complained` that it was marked as spam; `undelivered` that the email service could not send it.'),zod.null()]),
+  "deliveryAt": zod.string().nullable(),
+  "updatedAt": zod.coerce.date()
+}).optional().describe('How a reply sent by email stands. `accepted` means a sender took it, never that it arrived; `recorded` that it was handed to the stand-in, so nothing left Valo. `delivery` is what the email service last reported about it, and `deliveryAt` when.')
 })),
   "messagesPage": zod.int(),
   "messagePageSize": zod.int(),
@@ -10716,7 +10732,14 @@ export const GetStaffSupportCaseResponse = zod.object({
   "body": zod.string(),
   "createdAt": zod.coerce.date(),
   "authorKind": zod.enum(['customer', 'staff']),
-  "visibility": zod.enum(['customer', 'internal'])
+  "visibility": zod.enum(['customer', 'internal']),
+  "email": zod.object({
+  "status": zod.enum(['queued', 'sending', 'held', 'accepted', 'recorded', 'failed', 'cancelled']),
+  "reason": zod.string().nullable(),
+  "delivery": zod.union([zod.enum(['delivered', 'delayed', 'bounced', 'complained', 'undelivered']).describe('What the email service last reported about a message it took. `delivered` means the address\'s email service took it, never that anyone read it; `delayed` that the email service is still trying; `bounced` that the address\'s email service refused it; `complained` that it was marked as spam; `undelivered` that the email service could not send it.'),zod.null()]),
+  "deliveryAt": zod.string().nullable(),
+  "updatedAt": zod.coerce.date()
+}).optional().describe('How a reply sent by email stands. `accepted` means a sender took it, never that it arrived; `recorded` that it was handed to the stand-in, so nothing left Valo. `delivery` is what the email service last reported about it, and `deliveryAt` when.')
 })),
   "messagesPage": zod.int(),
   "messagePageSize": zod.int(),
@@ -10744,6 +10767,7 @@ export const GetStaffSupportCaseResponse = zod.object({
   "updatedAt": zod.coerce.date()
 })),
   "escalationsTruncated": zod.boolean(),
+  "replyByEmail": zod.boolean(),
   "notice": zod.string()
 })
 
@@ -10777,7 +10801,7 @@ export const ActOnSupportCaseBody = zod.union([zod.object({
 }),zod.object({
   "idempotencyKey": zod.uuid(),
   "expectedVersion": zod.int().min(1),
-  "action": zod.enum(['reply', 'resolve', 'reopen']),
+  "action": zod.enum(['reply', 'resolve', 'reopen', 'email_reply']),
   "body": zod.string().min(actOnSupportCaseBodyTwoBodyMin).max(actOnSupportCaseBodyTwoBodyMax)
 }),zod.object({
   "idempotencyKey": zod.uuid(),
@@ -10813,7 +10837,14 @@ export const ActOnSupportCaseResponse = zod.object({
   "body": zod.string(),
   "createdAt": zod.coerce.date(),
   "authorKind": zod.enum(['customer', 'staff']),
-  "visibility": zod.enum(['customer', 'internal'])
+  "visibility": zod.enum(['customer', 'internal']),
+  "email": zod.object({
+  "status": zod.enum(['queued', 'sending', 'held', 'accepted', 'recorded', 'failed', 'cancelled']),
+  "reason": zod.string().nullable(),
+  "delivery": zod.union([zod.enum(['delivered', 'delayed', 'bounced', 'complained', 'undelivered']).describe('What the email service last reported about a message it took. `delivered` means the address\'s email service took it, never that anyone read it; `delayed` that the email service is still trying; `bounced` that the address\'s email service refused it; `complained` that it was marked as spam; `undelivered` that the email service could not send it.'),zod.null()]),
+  "deliveryAt": zod.string().nullable(),
+  "updatedAt": zod.coerce.date()
+}).optional().describe('How a reply sent by email stands. `accepted` means a sender took it, never that it arrived; `recorded` that it was handed to the stand-in, so nothing left Valo. `delivery` is what the email service last reported about it, and `deliveryAt` when.')
 })),
   "messagesPage": zod.int(),
   "messagePageSize": zod.int(),
@@ -10841,6 +10872,7 @@ export const ActOnSupportCaseResponse = zod.object({
   "updatedAt": zod.coerce.date()
 })),
   "escalationsTruncated": zod.boolean(),
+  "replyByEmail": zod.boolean(),
   "notice": zod.string()
 })
 

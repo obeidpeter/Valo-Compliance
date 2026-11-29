@@ -1362,9 +1362,12 @@ test("someone who cannot sign in is told before writing that no reply is emailed
           contentType: "application/json",
           body: JSON.stringify(
             api.RequestAccessSupportResponse.parse({
-              reference: "VALO-ACCESS-SYNTHETIC-1",
+              reference: `VALO-ACCESS-SYNTHETIC-${sent.length}`,
               message: "Synthetic test fixture: a note in the server's own words.",
               delivery: "not_dispatched",
+              // The second request is answered as one whose reply may come by email
+              // (docs/architecture/messages.md, slice 4b).
+              replyByEmail: sent.length === 2,
             }),
           ),
         });
@@ -1395,6 +1398,17 @@ test("someone who cannot sign in is told before writing that no reply is emailed
       /dispatch|development build|server's own words/i,
     );
     assert.equal(sent.length, 1);
+    // Once a member of staff may reply by email, the saved message says so, and that nobody checked the
+    // address (docs/architecture/messages.md, slice 4b).
+    await page.getByTestId("button-access-another").click();
+    await page.getByTestId("input-access-message").fill("Synthetic message: I still cannot sign in.");
+    await page.getByTestId("button-access-submit").click();
+    await expect(page.getByTestId("text-access-reply-by-email")).toHaveText(
+      "No email has been sent to you yet. A member of Valo's staff may reply by email to the address you gave. Valo has not checked that the address is yours, and no time for a reply is promised. Keep the reference if you write again.",
+    );
+    await expect(page.getByTestId("text-access-reference")).toHaveText("VALO-ACCESS-SYNTHETIC-2");
+    await expect(page.getByTestId("access-support-ack")).toContainText("None sent");
+    assert.equal(sent.length, 2);
     assert.deepEqual(errors, []);
     assert.deepEqual(unknown, []);
   } finally {

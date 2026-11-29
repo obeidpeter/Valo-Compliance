@@ -499,8 +499,8 @@ test(
           assert.equal(await dispatchMessage(b.workspaceId, theirs.id, sender, now), "cancelled");
           assert.equal((await row(theirs.id)).reason, "RECORD_NOT_FOUND");
           assert.deepEqual(
-            sender.kept.map((m) => [m.messageId, m.recipient.identityId]),
-            [[own.id, a.identityId]],
+            sender.kept.map((m) => [m.messageId, m.recipient]),
+            [[own.id, { identityId: a.identityId }]],
           );
         },
       );

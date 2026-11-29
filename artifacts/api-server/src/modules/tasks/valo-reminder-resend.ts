@@ -61,6 +61,8 @@ export function createResendMessageSender(
       } catch {
         throw Error("EMAIL_DEVELOPMENT_ONLY");
       }
+      // It sends only to an identity's verified address, never to an address someone typed.
+      if (!("identityId" in message.recipient)) throw Error("EMAIL_TEST_RECIPIENT_NOT_AUTHORIZED");
       const recipient = await verifiedRecipient(message.recipient.identityId);
       if (!recipient || recipient.toLowerCase() !== config.recipient)
         throw Error("EMAIL_TEST_RECIPIENT_NOT_AUTHORIZED");

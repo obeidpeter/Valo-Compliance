@@ -7,6 +7,7 @@ import {
   valoMessageDeliveries,
   valoMessages,
   valoReminderOutbox,
+  valoSupportEmails,
   type ValoEmailEvent,
 } from "@workspace/db";
 import { isDelivery, saysMore, type Delivery, type EmailReport } from "./email-events";
@@ -16,6 +17,7 @@ import {
   suppressAddress,
   suppresses,
 } from "./valo-email-suppression";
+import { supportEmailsReady } from "./valo-support-emails";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -102,14 +104,16 @@ export async function recordEmailEvent(
   });
 }
 
-type Reported = { source: "message" | "reminder"; id: string; workspaceId: string };
+type Reported =
+  { source: "message" | "reminder"; id: string; workspaceId: string } | { source: "support"; id: string };
 
 /**
- * The records a report is about: each message the report's provider took under that reference, and each
- * reminder sent under it. A message the stand-in took is never among them: it was sent to no one, so no
- * provider's report can be about it, whatever reference the report names.
+ * The records a report is about: each message the report's provider took under that reference, each support
+ * email it took under it (part 6), where the database has them, and each reminder sent under it. A message the
+ * stand-in took is never among them: it was sent to no one, so no provider's report can be about it, whatever
+ * reference the report names.
  */
-async function reportedRecords(event: ValoEmailEvent): Promise<Reported[]> {
+async function reportedRecords(event: ValoEmailEvent, withSupport: boolean): Promise<Reported[]> {
   const messages = await db
     .select({ id: valoMessages.id, workspaceId: valoMessages.workspaceId })
     .from(valoMessages)
@@ -132,10 +136,55 @@ async function reportedRecords(event: ValoEmailEvent): Promise<Reported[]> {
             ),
           )
       : [];
+  const support = withSupport
+    ? await db
+        .select({ id: valoSupportEmails.id })
+        .from(valoSupportEmails)
+        .where(
+          and(
+            eq(valoSupportEmails.providerMessageId, event.providerMessageId),
+            eq(valoSupportEmails.sender, event.provider),
+            eq(valoSupportEmails.status, "accepted"),
+          ),
+        )
+    : [];
   return [
     ...messages.map((row) => ({ source: "message" as const, ...row })),
     ...reminders.map((row) => ({ source: "reminder" as const, ...row })),
+    ...support.map((row) => ({ source: "support" as const, ...row })),
   ];
+}
+
+/**
+ * Records one report on one support email. A support email belongs to no workspace, so it is recorded outside
+ * any workspace's scope, on the email's own row, which is locked first, as a record's is below.
+ */
+function recordSupportReport(id: string, event: ValoEmailEvent, delivery: Delivery, now: Date) {
+  return db.transaction(async (tx) => {
+    const mine = eq(valoSupportEmails.id, id);
+    const [row] = await tx
+      .select({
+        status: valoSupportEmails.status,
+        sender: valoSupportEmails.sender,
+        providerMessageId: valoSupportEmails.providerMessageId,
+        delivery: valoSupportEmails.delivery,
+      })
+      .from(valoSupportEmails)
+      .where(mine)
+      .for("update");
+    if (
+      row?.status !== "accepted" ||
+      row.sender !== event.provider ||
+      row.providerMessageId !== event.providerMessageId
+    )
+      return "gone";
+    if (row.delivery && !saysMore(delivery, isDelivery(row.delivery) ? row.delivery : null)) return "kept";
+    await tx
+      .update(valoSupportEmails)
+      .set({ delivery, deliveryDetail: event.detail, deliveryReportedAt: event.occurredAt, updatedAt: now })
+      .where(mine);
+    return "recorded";
+  });
 }
 
 /**
@@ -145,6 +194,7 @@ async function reportedRecords(event: ValoEmailEvent): Promise<Reported[]> {
  * stands whichever came first.
  */
 function recordReport(record: Reported, event: ValoEmailEvent, delivery: Delivery, now: Date) {
+  if (record.source === "support") return recordSupportReport(record.id, event, delivery, now);
   return runInWorkspaceScope(record.workspaceId, () =>
     db.transaction(async (tx) => {
       if (record.source === "message") {
@@ -224,6 +274,8 @@ export async function recordDeliveryReports(now = new Date()) {
   if (!(await reportsCanBeTaken(db))) return result;
   let failures = 0,
     after: { receivedAt: Date; id: string } | undefined;
+  // A database the support emails migration has not reached holds none for a report to be about.
+  const withSupport = await supportEmailsReady(db);
   for (let page = 0; page < PAGES; page++) {
     const waiting = await db
       .select()
@@ -249,7 +301,7 @@ export async function recordDeliveryReports(now = new Date()) {
             .set({ status, settledAt: now })
             .where(and(eq(valoEmailEvents.id, event.id), eq(valoEmailEvents.status, "pending")));
         if (!isDelivery(event.delivery)) throw Error("EMAIL_EVENT_DELIVERY_UNKNOWN");
-        const records = await reportedRecords(event);
+        const records = await reportedRecords(event, withSupport);
         if (!records.length) {
           if (+now - +event.receivedAt < WAITS_FOR_ITS_RECORD_MS) result.waiting++;
           else {

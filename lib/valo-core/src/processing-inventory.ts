@@ -261,6 +261,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
     data: [
       "your messages and Valo's replies",
       "the contact email of someone who cannot sign in",
+      "for a reply sent by email to someone who cannot sign in, whether it is waiting, was taken for sending or why it stopped, and what the email service reported about it",
       "what you agree to share with support staff, and the version of that agreement",
     ],
     subjects: ["account holders", "people who contact Valo without an account"],
@@ -277,6 +278,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
       "valo_support_events",
       "valo_support_escalations",
       "valo_access_support",
+      "valo_support_emails",
     ],
   },
   {

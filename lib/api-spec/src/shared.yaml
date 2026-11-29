@@ -44,11 +44,15 @@ schemas:
       effectiveFrom: { type: string, description: "For an Act or a regulator's document, the day its text took effect, as an ISO 8601 time, as that check recorded it. Absent for a web page, which says what it says when it is read, and where the check did not record it." }
   AccessSupportAck:
     type: object
-    required: [reference, message, delivery]
+    required: [reference, message, delivery, replyByEmail]
     properties:
       reference: { type: string }
       message: { type: string }
+      # This acknowledgement itself is never emailed.
       delivery: { type: string, enum: [not_dispatched] }
+      # Whether a member of staff may reply by email to the address given (docs/architecture/messages.md,
+      # part 6): only while the owner's switch allows it and a sender that sends real email is set up.
+      replyByEmail: { type: boolean }
   CustomerAITask:
     type: string
     enum: [invoice, quotation, payment_reminder, business_proposal]

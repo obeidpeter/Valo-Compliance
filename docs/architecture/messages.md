@@ -175,7 +175,8 @@ Built (slice 1a):
 - **The interface** (`modules/messages/message-sender.ts`). A sender is handed the message's idempotency
   key, its kind, the recipient as an identity, a subject and plain text. It returns its reference for the
   message. It is never handed an address: a real sender reads the identity's verified address as it
-  sends. Headers and labels joined it in slice 3b, below.
+  sends. Headers and labels joined it in slice 3b, below. Slice 4b made one exception, a reply to
+  someone who could not sign in, which is handed the address they typed (part 6).
 - **The stand-in.** It sends nothing to anyone. It gives each idempotency key one reference, as a provider
   that tells a retry from a new message would. It keeps what it was handed only in a test.
 - **The worker's sender** is chosen by `VALO_MESSAGE_SENDER` as the worker starts. Unset, there is none,
@@ -517,13 +518,69 @@ Built (slice 4a), the alerts, which send nothing:
 - **The 48 hours** are Valo's own aim, and a proposal (the owner's point 8). No reply time is
   promised to anyone.
 
-Not built (slices 4b and 4c):
-- **A reply by email to someone who cannot sign in**, with its states on the case and a failed one
-  counted for the alerts. An access request has no workspace and no verified identity, so its reply
-  cannot wait in `valo_messages`: it needs an outbox of its own, a sender that is handed the address
-  the person typed, and a limit for each address. That is slice 4b.
-- **"Enquiry received" saying whether a reply will come by email.** It says today that replies are
-  not sent from this build, which is true until slice 4b.
+Built (slice 4b), a reply by email to someone who cannot sign in, behind the owner's switch:
+- **The owner's switch** (`VALO_ACCESS_REPLIES`, the owner's point 2). Only while it is `allowed` may a
+  member of support staff send a reply on such a request by email. Unset, or any other value, a reply is
+  saved on the case, as before, and the screen offers nothing else. It is read again before each email
+  goes, so one not yet sent when it is switched off never is: it is cancelled, `ACCESS_REPLIES_OFF`.
+- **An outbox of its own**, `valo_support_emails` (migration `20261129231127_support_emails`). A request
+  from someone who cannot sign in has no workspace and no verified identity, so its reply cannot wait in
+  `valo_messages`. A row is one reply's email: the staff message that holds its words, its case, and the
+  same states, attempts, lease and sender's reference as a message's, with what the email service last
+  reported about it. It keeps no words and no address. A customer request has no privilege on it. The
+  table is made for both of support's kinds of email at once, a reply and the daily message to support
+  staff (slice 4c), each with a shape of its own, so that no later migration has to drop one of its checks.
+- **Sending a reply** (`email_reply`, a new action on the case). It is saved as a staff message and
+  queued in the same transaction, or refused with nothing written: on a workspace request, whose reply
+  is read in the workspace; while the switch is off; on a database the migration has not reached; and
+  past the limit for the address. The case stays with Valo, `in_progress`, as after any reply to such a
+  request, until a member of staff resolves it.
+- **A limit for each address**: three replies by email a day to one address, whichever requests it came
+  from (`VALO_LIMIT_ACCESS_REPLY_DAY`, a proposal). The address was typed by whoever sent the request, so
+  it is never sent many.
+- **The dispatcher** (`modules/messages/valo-support-emails.ts`) offers each reply as the outbox's
+  dispatcher offers a message, with the same pause, attempts, lease and replay window, and records the
+  result the same way, outside any workspace's scope. Just before each email it reads the pause, the
+  switch, and that the request and the reply are still there. It runs in the worker's messages task each
+  minute. The sender is handed the address the request gave, which is the one exception to part 2: the
+  stand-in keeps it in a test, and the reminders' development mailer refuses it, since it sends only to an
+  identity's verified address.
+- **The words** are the staff member's, as written, then what the email is: a reply to a request sent
+  from Valo's site, to an address nobody has checked belongs to anyone, holding nothing from any account,
+  with the way to write again (below). They are among the messages' words in the owner's point 3.
+- **The screen**. The staff case offers "Send a reply by email" only on such a request, while the switch
+  is on. It says, above the reply, that the address was not verified and that the reply should hold
+  nothing from any account, workspace or document. Each reply sent by email shows how it stands beside
+  it in the conversation: waiting, on hold, accepted by the email service, not emailed (the stand-in took
+  it, so nothing left Valo), not confirmed, cancelled, or what the email service reported.
+- **A failed reply is counted for the alerts.** The readings of messages waiting past their time and of
+  messages that failed in the last day count support's emails with the customers' messages, so
+  `FAILED_MESSAGES_DETECTED` is raised for a reply that failed: SRV-002's failed dispatch, visible to
+  staff on the case and to the operator in the alerts.
+- **"Enquiry received" says whether a reply may come by email**: the acknowledgement's `replyByEmail`,
+  true only while the switch allows replies and a sender that sends real email is set up. None is yet:
+  the stand-in sends nothing, so the person is still told that Valo does not send replies by email.
+  The form's own sentence before it is sent says the same, and changes with the first real sender.
+- **The processing inventory** lists the new table under support, with what it holds. Before the switch
+  is set where a sender sends real email, the privacy notice must say that the address and the reply go
+  to the email service; its words are the privacy owner's.
+
+What a reply by email reads, as the code composes it (`accessReplyMessage`):
+
+```text
+Subject: A reply from Valo support (VALO-ACCESS-00000000-0000-4000-8000-000000000001)
+
+Thank you for writing. Please open the sign-in page again and ask for a new sign-in link: it lasts an hour.
+
+---
+This is a reply from Valo's support staff to the request you sent from Valo's site, reference VALO-ACCESS-00000000-0000-4000-8000-000000000001.
+Valo has not checked that this email address belongs to you or to any account, so this reply holds nothing from any account. If you did not send that request, you can ignore this email: nothing about any account was changed.
+To write to Valo again, use the contact page: https://valo.example/contact
+
+You receive this message because a request was sent to Valo with this address. It is a reply to that request, so it has no unsubscribe link.
+```
+
+Not built (slice 4c):
 - **The daily message to the support role's members.** That is slice 4c.
 
 ### 7. Notices by email (EDP-011)
@@ -627,7 +684,7 @@ You receive this message because these changes affect what you saved, made or bo
 | 3a | Unsubscribe for reminders: the link in each reminder, its token, the page, the one-click address, and the choice recorded | Built |
 | 3b | The reminders on the shared sender. Consent read by the dispatcher waits for the first optional kind in the outbox, and R1 has none | Built |
 | 4a | Support: alerts on an enquiry nobody has taken, and on one waiting on Valo past its time | Built |
-| 4b | Support: a reply by email to someone who cannot sign in, and its states on the case | Not built |
+| 4b | Support: a reply by email to someone who cannot sign in, and its states on the case | Built, behind the owner's switch |
 | 4c | Support: the daily message to the support role's members | Not built |
 | 5 | Material notices by email: one message a day to a workspace about the changes that affect it | Built |
 
@@ -670,7 +727,8 @@ a helper of another name would not be found.
    development test address. With them, the provider's signing secret for its delivery reports
    (`VALO_EMAIL_WEBHOOK_SECRET`), and the webhook's address entered at the provider.
 2. **Replies to an unverified address**: whether staff may reply by email to the address someone gave when
-   they could not sign in.
+   they could not sign in. It is built behind its own switch, `VALO_ACCESS_REPLIES`, which is the owner's
+   to set, with three replies a day to one address at most, a proposal.
 3. **The messages' words**, reviewed before the first real send.
 4. **The business details on the PDF receipt**: Valo's name and address as the owner approves them.
 5. **How long things are kept**: a settled delivery report for 30 days, and a suppressed address's

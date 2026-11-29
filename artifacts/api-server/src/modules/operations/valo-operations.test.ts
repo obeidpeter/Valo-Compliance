@@ -597,19 +597,26 @@ test("messages waiting past their time, and a message that failed, raise their o
       { code: "MESSAGES_PROBE_UNAVAILABLE", ...owner },
     ]);
     assert.deepEqual((await recordOperationalAlerts(await sample({}), dir)).active, []);
-    // The readings. Waiting: queued fifteen minutes past its time, or still being sent fifteen minutes
-    // after its attempt's lease ended; never one held, which is held on purpose. Failed: in the last day.
-    assert.match(readinessQueries.messages, /status='queued' AND COALESCE\(next_attempt_at, created_at\) </);
-    assert.match(
-      readinessQueries.messages,
-      /status='sending' AND lease_until < now\(\) - interval '15 minutes'/,
-    );
-    assert.equal(readinessQueries.messages.match(/interval '15 minutes'/g)?.length, 2);
-    assert.doesNotMatch(readinessQueries.messages, /held/);
-    assert.match(
-      readinessQueries.failedMessages,
-      /status='failed' AND updated_at > now\(\) - interval '1 day'/,
-    );
+    // The readings, of the customers' messages and of support's emails alike (docs/architecture/messages.md,
+    // part 6). Waiting: queued fifteen minutes past its time, or still being sent fifteen minutes after its
+    // attempt's lease ended; never one held, which is held on purpose. Failed: in the last day.
+    for (const [reading, tables] of [
+      [readinessQueries.messages, ["valo_messages", "valo_support_emails"]],
+      [readinessQueries.failedMessages, ["valo_messages", "valo_support_emails"]],
+    ] as const) {
+      const parts = reading.split("UNION ALL");
+      assert.deepEqual(
+        parts.map((part) => /FROM (valo_[a-z_]+)/.exec(part)?.[1]),
+        tables,
+      );
+      for (const part of parts)
+        if (reading === readinessQueries.messages) {
+          assert.match(part, /status='queued' AND COALESCE\(next_attempt_at, created_at\) </);
+          assert.match(part, /status='sending' AND lease_until < now\(\) - interval '15 minutes'/);
+          assert.equal(part.match(/interval '15 minutes'/g)?.length, 2);
+          assert.doesNotMatch(part, /held/);
+        } else assert.match(part, /status='failed' AND updated_at > now\(\) - interval '1 day'/);
+    }
   } finally {
     globalThis.fetch = originalFetch;
     await rm(dir, { recursive: true, force: true });

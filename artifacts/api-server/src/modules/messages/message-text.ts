@@ -199,3 +199,33 @@ export function noticesMessage(
     ].join("\n"),
   };
 }
+
+/**
+ * A reply by email to someone who could not sign in (docs/architecture/messages.md, part 6). It holds the
+ * words a member of staff wrote, as they wrote them, and then says what the email is: a reply to a request
+ * sent from Valo's site, to an address nobody has checked belongs to anyone. It names no account, and says
+ * that nothing about any account was changed by it.
+ */
+export function accessReplyMessage(reply: { reference: string; body: string }, origin: string | null) {
+  if (!/^VALO-ACCESS-[0-9a-f-]{36}$/.test(reply.reference)) throw Error("MESSAGE_REFERENCE_INVALID");
+  const body = reply.body.trim();
+  if (!body) throw Error("MESSAGE_BODY_EMPTY");
+  return {
+    subject: `A reply from Valo support (${reply.reference})`,
+    text: [
+      body,
+      "",
+      "---",
+      `This is a reply from Valo's support staff to the request you sent from Valo's site, reference ${reply.reference}.`,
+      "Valo has not checked that this email address belongs to you or to any account, so this reply holds nothing from any account. If you did not send that request, you can ignore this email: nothing about any account was changed.",
+      link(
+        origin,
+        "/contact",
+        "To write to Valo again, use the contact page",
+        "open Valo and choose Contact",
+      ),
+      "",
+      "You receive this message because a request was sent to Valo with this address. It is a reply to that request, so it has no unsubscribe link.",
+    ].join("\n"),
+  } satisfies ComposedMessage;
+}

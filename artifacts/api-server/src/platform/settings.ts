@@ -210,6 +210,12 @@ export const SETTINGS = {
     description: "Support actions by one member of staff a day (1-10000, default 200).",
     example: "200",
   },
+  VALO_LIMIT_ACCESS_REPLY_DAY: {
+    group: "Request limits",
+    description:
+      "Replies by email that support sends to one address someone typed when they could not sign in, a day (1-10000, default 3).",
+    example: "3",
+  },
   VALO_LIMIT_REFUND_CREATE: {
     group: "Request limits",
     description: "Refund requests by one account a minute (1-10000, default 10).",
@@ -356,6 +362,11 @@ export const SETTINGS = {
     group: "Email",
     description:
       "`stand-in` lets the worker hand each message Valo owes, such as a receipt, to the stand-in, which sends nothing. Unset, every message waits. Refused in production.",
+  },
+  VALO_ACCESS_REPLIES: {
+    group: "Email",
+    description:
+      "`allowed` lets support staff send a reply by email to the address someone typed when they could not sign in, which Valo has not verified (docs/architecture/messages.md, part 6). Unset, or any other value, a reply is saved on the case and nothing is sent. The owner's to set (the design's owner's point 2): before it is set where a sender sends real email, the privacy notice must say that the address and the reply go to the email service.",
   },
 
   VALO_WORKER_HEALTH_PORT: {

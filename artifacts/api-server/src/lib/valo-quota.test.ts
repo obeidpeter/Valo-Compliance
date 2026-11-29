@@ -51,6 +51,10 @@ test("quota defaults preserve the requested initial ceilings", () => {
     // visitor's keyed address, and from everyone together. They raise none of the ceilings above.
     "page-timing": 10,
     "page-timing-all": 1000,
+    // Added with replies by email to someone who could not sign in (docs/architecture/messages.md,
+    // part 6): replies to one address a day, whichever requests they answer. It raises none of the
+    // ceilings above.
+    "access-reply-day": 3,
   });
 });
 
