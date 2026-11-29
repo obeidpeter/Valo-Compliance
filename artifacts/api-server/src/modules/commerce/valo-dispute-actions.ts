@@ -23,7 +23,7 @@ import { renderDocument } from "../../lib/valo-render";
 import { setting } from "../../platform/settings";
 import { singleRow } from "../../platform/rows";
 import { testOrders } from "./valo-refund-provider";
-import { orderWords } from "./payment-words";
+import { purchaseReceiptDocument } from "./purchase-receipt-document";
 import {
   DISPUTE_POLICY,
   cancelUnsentDisputeWork,
@@ -161,40 +161,7 @@ export async function prepareDisputeAction(actor: FinanceActor, id: string, raw:
   });
 }
 export async function renderPurchaseReceipt(order: Order) {
-  // A test order's receipt says it is one; a live order's does not (docs/architecture/live-payments.md).
-  const words = orderWords(testOrders());
-  const amount = BigInt(order.amountKobo),
-    text = [
-      "Order reference: " + order.reference,
-      words.transaction + order.providerTransactionId,
-      "Original purchase: " + order.line.title,
-      "Original amount NGN " + amount / 100n + "." + (amount % 100n).toString().padStart(2, "0"),
-      "Licence version: " + order.line.licenceVersion,
-      order.line.licenceText,
-      "Order created at (not a delivery date): " + order.createdAt.toISOString(),
-      "No customer name, delivery date or proof of fulfilment is inferred.",
-    ];
-  return renderDocument(
-    {
-      title: words.receiptTitle,
-      content: {
-        fields: {
-          issuerName: "Valo",
-          recipientName: "",
-          documentNumber: order.reference,
-          issueDate: "",
-          dueDate: "",
-          notes: "Original purchase record; later statuses are separate.",
-        },
-        blocks: text.map((s, i) => ({ id: "receipt-" + i, type: "paragraph", text: s, rows: [] })),
-        selectedClauses: [],
-        formatting: { font: "sans", accent: "forest" },
-      },
-    },
-    "pdf",
-    1,
-    "purchase_receipt",
-  );
+  return renderDocument(purchaseReceiptDocument(order, testOrders()), "pdf", 1, "purchase_receipt");
 }
 /** No scheduler invokes this method. Each mutation is a separately authorised,
  * single-attempt intent; a crash or unknown response requires GET reconciliation. */
