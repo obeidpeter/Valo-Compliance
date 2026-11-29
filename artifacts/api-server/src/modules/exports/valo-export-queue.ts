@@ -1,4 +1,5 @@
 import { PgBoss } from "pg-boss";
+import { QUEUE_POOL_MAX } from "@workspace/db/pool-sizes";
 import { assertApplicationRuntime } from "../../platform/valo-runtime-activation";
 import { setting } from "../../platform/settings";
 export const EXPORT_QUEUE = "valo-manual-export-v1";
@@ -12,6 +13,6 @@ export function exportQueue(options: { schedules?: boolean } = {}) {
     migrate: false,
     createSchema: false,
     schedule: options.schedules === true,
-    max: 3,
+    max: QUEUE_POOL_MAX,
   });
 }

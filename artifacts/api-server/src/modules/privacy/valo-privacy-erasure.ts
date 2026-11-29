@@ -2,6 +2,7 @@ import { ErasureInventoryAttestations, inventoryGuardStamp } from "./valo-erasur
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { Pool } from "pg";
+import { ERASURE_LOCK_POOL_MAX } from "@workspace/db/pool-sizes";
 import { logger } from "../../platform/logger";
 import { withPrivacyCaseLock, ErasureLockBusyError } from "./valo-erasure-lock";
 import { and, eq, ne, sql, lte, asc } from "drizzle-orm";
@@ -115,7 +116,7 @@ async function withErasureLock<T>(caseId: string, fn: () => Promise<T>) {
   if (!lockPool) {
     lockPool = new Pool({
       connectionString: setting("DATABASE_URL"),
-      max: 2,
+      max: ERASURE_LOCK_POOL_MAX,
       connectionTimeoutMillis: 1000,
       idleTimeoutMillis: 10000,
       allowExitOnIdle: true,

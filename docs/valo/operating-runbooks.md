@@ -161,6 +161,26 @@ The reports keep `formalCaseAccepted: false`. A case counts only after an indepe
 confirms its expected outcome (decision 0015, point 5), and the reviews are AI review, not legal,
 tax or regulatory review.
 
+## Checking a host (OPS-007)
+
+On a staging or production host, before the environment takes more than its rehearsal, run the built
+probe from the API image in that profile's own configuration, with the API's own login as
+`DATABASE_URL`:
+
+```sh
+node artifacts/api-server/dist/host-compatibility.mjs
+```
+
+It changes nothing. It prints one JSON line per check and then the count, and exits with 1 when a
+check failed: `browser` prints a synthetic page to PDF with the export worker's renderer, on the
+browser it finds on that host; `database` compares the database's connection limit, less its reserved
+slots, with every connection the API, the worker and the operator's commands may open
+([host compatibility](../architecture/host-compatibility.md)). `--only browser` or `--only database`
+runs one of them. Keep the output with the release's records, outside customer logs. A failed check is
+not cleared by changing the configuration until it passes: record the output and write the change it
+needs as a decision for the owner's approval, as OPS-007 asks, before the environment scales. The
+domain, the sign-in provider and the providers' hosts come in the probe's next slice.
+
 ## Recovery/launch/handover
 
 Use development checkpoints or the supported production recovery pane, never

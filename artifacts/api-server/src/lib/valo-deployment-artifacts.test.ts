@@ -115,3 +115,53 @@ test("shipped retention inspector requires read-only intent before database acce
   assert.equal(missing.stdout, "");
   assert.equal(missing.stderr.trim(), "RETENTION_DATABASE_REQUIRED");
 });
+
+test("the built host probe runs only in a deployed profile's own configuration, and a failed check fails it, named by its code alone", () => {
+  const hidden = "postgresql://synthetic-probe-login@127.0.0.1:1/must_not_connect";
+  // Staging's own configuration, valid in every respect but its database, which cannot be reached.
+  const staging = {
+    NODE_ENV: "production",
+    VALO_ENVIRONMENT: "staging",
+    VALO_STAGING_PRIVATE_OBJECT_DIR: "/synthetic-bucket/staging",
+    VALO_WORKER_TOPOLOGY: "replit-reserved-vm-same-app",
+    VALO_WORKER_REPLICAS: "1",
+    VALO_RELEASE_SHA: "b".repeat(40),
+    VALO_WORKER_HEALTH_PORT: "8082",
+    PORT: "8080",
+    VALO_STAGING_DATABASE_ID: "33333333-3333-4333-8333-333333333333",
+    VALO_EXTERNAL_MONITORING: "healthchecks",
+    VALO_WORKER_MONITOR_URL: "https://hc-ping.com/" + "33333333-3333-4333-8333-333333333333",
+    VALO_OPERATIONS_MONITOR_URL: "https://hc-ping.com/" + "44444444-4444-4444-8444-444444444444",
+    VALO_TRUSTED_PROXY_CIDRS: "10.0.0.0/8",
+    SESSION_SECRET: "synthetic-staging-only-signing-key",
+    VALO_CUSTOMER_AI_ENABLED: "false",
+    VALO_SANDBOX_CHECKOUT_ENABLED: "false",
+    VALO_SANDBOX_REFUNDS_ENABLED: "false",
+    VALO_SANDBOX_DISPUTES_ENABLED: "false",
+    DATABASE_URL: hidden,
+  };
+  for (const [env, args, code] of [
+    [{ NODE_ENV: "development", DATABASE_URL: hidden }, [], "HOST_COMPATIBILITY_DEPLOYED_ONLY"],
+    [staging, ["--only", "everything"], "HOST_COMPATIBILITY_USAGE"],
+    [staging, ["--all"], "HOST_COMPATIBILITY_USAGE"],
+    [{ ...staging, SESSION_SECRET: "short" }, ["--only", "database"], "STAGING_SIGNING_KEY_REQUIRED"],
+  ] as const) {
+    const refused = invoke("host-compatibility", env, [...args]);
+    assert.equal(refused.status, 1, code);
+    assert.equal(refused.stdout, "", code);
+    assert.equal(refused.stderr.trim(), code);
+  }
+  const failed = invoke("host-compatibility", staging, ["--only", "database"]);
+  assert.equal(failed.status, 1, failed.stderr);
+  assert.deepEqual(
+    failed.stdout
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line)),
+    [
+      { check: "database", passed: false, detail: { error: "ECONNREFUSED" } },
+      { checks: 1, passed: 0 },
+    ],
+  );
+  assert.doesNotMatch(failed.stdout + failed.stderr, /synthetic-probe-login|must_not_connect/);
+});

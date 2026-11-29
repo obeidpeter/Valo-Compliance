@@ -1,5 +1,6 @@
 import pg from "pg";
 import { LoginPool } from "./login-pool";
+import { SERVICE_LOGIN_POOL_MAX } from "./pool-sizes";
 
 /**
  * A service's own database login (docs/architecture/service-logins.md): it may become one content role
@@ -64,7 +65,7 @@ export function serviceLogin(login: ServiceLogin) {
         {
           connectionString: connectionString(process.env[login.setting], process.env.DATABASE_URL),
           // Each piece of the service's work is one short transaction at a time.
-          max: 2,
+          max: SERVICE_LOGIN_POOL_MAX,
           options: "-c timezone=UTC",
           connectionTimeoutMillis: 10_000,
           ...options,

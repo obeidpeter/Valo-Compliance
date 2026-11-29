@@ -26,6 +26,7 @@ async function buildAll() {
       "monitoring-probe": path.resolve(artifactDir, "src/scripts/monitoring-probe.ts"),
       "staff-bootstrap": path.resolve(artifactDir, "src/scripts/staff-bootstrap.ts"),
       "database-migrate": path.resolve(artifactDir, "src/scripts/database-migrate.ts"),
+      "host-compatibility": path.resolve(artifactDir, "src/scripts/host-compatibility.ts"),
     },
     platform: "node",
     bundle: true,

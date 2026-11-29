@@ -210,7 +210,7 @@ artifacts/api-server/src/
   modules/
     workspaces/  documents/  exports/  catalogue/  sources/
     publication/  editorial/  rules/  tasks/  commerce/  ai/  ai-lanes/
-    support/  privacy/  staff/  operations/  recovery/
+    support/  privacy/  staff/  operations/  recovery/  compatibility/
   api.ts         HTTP entry point
   worker.ts      background entry point
 ```
@@ -385,7 +385,10 @@ recovery erasure. Its index does not load the erasure, which brings its own data
 privacy module: the guarded recovery child loads it through `loadRecoveryErasure` when it runs. The
 guard that refuses Paystack, dispute and reminder email calls during an isolated recovery, and stops
 the worker starting, is `platform/valo-recovery-effects.ts`: commerce, the reminders and the worker
-all check it, and it reads only the settings.
+all check it, and it reads only the settings. `modules/compatibility` holds OPS-007's checks of a host,
+which only the operator's `dist/host-compatibility.mjs` runs ([host-compatibility.md](host-compatibility.md)):
+the renderer's browser and the database's connection limit against every pool's size, which it reads from
+`@workspace/db/pool-sizes` so that it loads without a database.
 
 The proposed R2 team access model (roles, grants, invitations and the migration path)
 is in [r2-team-access.md](r2-team-access.md).

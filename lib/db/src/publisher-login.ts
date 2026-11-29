@@ -1,5 +1,6 @@
 import pg from "pg";
 import { LoginPool } from "./login-pool";
+import { PUBLISHER_POOL_MAX } from "./pool-sizes";
 
 /**
  * The database login the publisher connects as (VALO_PUBLISHER_DATABASE_URL). It may become the
@@ -63,7 +64,7 @@ export function publisherPool(options: pg.PoolConfig = {}) {
         process.env.DATABASE_URL,
       ),
       // A release is one short transaction at a time.
-      max: 2,
+      max: PUBLISHER_POOL_MAX,
       options: "-c timezone=UTC",
       connectionTimeoutMillis: 10_000,
       ...options,

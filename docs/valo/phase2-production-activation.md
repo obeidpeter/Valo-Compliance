@@ -125,6 +125,10 @@ as `DATABASE_URL`, and store the printed string as the deployment's `DATABASE_UR
 and the worker refuse to start on a login that owns or can change the schema
 (`PRODUCTION_DATABASE_LOGIN_OWNS_SCHEMA`; docs/architecture/launch-profiles.md, slice 4).
 
+Then check the host with `node artifacts/api-server/dist/host-compatibility.mjs` in the
+deployment's configuration, on that `DATABASE_URL`, as the operating runbooks' "Checking a
+host" describes: the renderer's browser and the database's connection limit (OPS-007).
+
 Run `python3 scripts/ops/launch_rehearsal.py` as the Reserved VM command. It runs
 the full database-bound rehearsal preflight and supervises the web app, API and worker
 groups with bounded restarts and graceful shutdown. The worker health port stays internal.

@@ -36,6 +36,12 @@ const env: NodeJS.ProcessEnv = {
   PGDATABASE: "postgres",
   DATABASE_URL: `postgresql://${user}@localhost:${pgPort}/valo_staging?host=${encodeURIComponent(directory)}`,
 };
+// The renderer's browser as this machine has it, and nothing else of the drill's own environment.
+const browserEnv = Object.fromEntries(
+  ["CHROMIUM_EXECUTABLE_PATH", "PLAYWRIGHT_BROWSERS_PATH"].flatMap((name) =>
+    process.env[name] ? [[name, process.env[name]]] : [],
+  ),
+);
 // No command the drill runs may hang it: each has two minutes.
 const options = { env, cwd: root, maxBuffer: 2000000, timeout: 120000 };
 const report: Record<string, unknown> = {
@@ -310,6 +316,29 @@ try {
   await record({ ...stage, ...approved });
   await verifyStagingDatabase((s) => database!.query(s), stage);
   report.identityKeysRecorded = true;
+  report.phase = "host-compatibility";
+  // OPS-007's checks that need no network, by the built command on this machine, in this profile's own
+  // configuration and on the API's login (docs/architecture/host-compatibility.md): the renderer's browser
+  // prints a PDF, and the database's limit holds every connection the deployment may open.
+  const probe = await exec(
+    process.execPath,
+    [join(root, "artifacts/api-server/dist/host-compatibility.mjs"), "--only", "browser,database"],
+    { ...options, env: { ...stage, DATABASE_URL: serviceUrl, ...browserEnv } },
+  );
+  const checks = probe.stdout
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line) as { check?: string; passed?: boolean; checks?: number });
+  assert.deepEqual(
+    checks.slice(0, -1).map((line) => [line.check, line.passed]),
+    [
+      ["browser", true],
+      ["database", true],
+    ],
+    probe.stdout,
+  );
+  assert.deepEqual(checks.at(-1), { checks: 2, passed: 2 });
+  report.hostCompatibility = true;
   report.phase = "staging-runtime";
   api = await child("index", stage);
   worker = await child("export-worker", stage);

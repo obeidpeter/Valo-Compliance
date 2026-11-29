@@ -27,6 +27,12 @@ const env: NodeJS.ProcessEnv = {
   DATABASE_URL: `postgresql://${user}@localhost:58464/valo_rehearsal?host=${encodeURIComponent(directory)}`,
 };
 const options = { env, cwd: root, maxBuffer: 2000000 };
+// The renderer's browser as this machine has it, and nothing else of the drill's own environment.
+const browserEnv = Object.fromEntries(
+  ["CHROMIUM_EXECUTABLE_PATH", "PLAYWRIGHT_BROWSERS_PATH"].flatMap((name) =>
+    process.env[name] ? [[name, process.env[name]]] : [],
+  ),
+);
 const report: Record<string, unknown> = {
   scope: "disposable-production-mode-runtime",
   managedDatabaseRead: false,
@@ -242,6 +248,29 @@ try {
   assert.notEqual(refusal, 0, "production started on a login that owns the schema");
   assert.match(await readFile(join(directory, "index.log"), "utf8"), /PRODUCTION_DATABASE_LOGIN_OWNS_SCHEMA/);
   report.owningLoginRefused = true;
+  report.phase = "host-compatibility";
+  // OPS-007's checks that need no network, by the built command on this machine, in this profile's own
+  // configuration and on the API's login (docs/architecture/host-compatibility.md): the renderer's browser
+  // prints a PDF, and the database's limit holds every connection the deployment may open.
+  const probe = await exec(
+    process.execPath,
+    [join(root, "artifacts/api-server/dist/host-compatibility.mjs"), "--only", "browser,database"],
+    { ...options, env: { ...prod, DATABASE_URL: serviceUrl, ...browserEnv } },
+  );
+  const checks = probe.stdout
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line) as { check?: string; passed?: boolean; checks?: number });
+  assert.deepEqual(
+    checks.slice(0, -1).map((line) => [line.check, line.passed]),
+    [
+      ["browser", true],
+      ["database", true],
+    ],
+    probe.stdout,
+  );
+  assert.deepEqual(checks.at(-1), { checks: 2, passed: 2 });
+  report.hostCompatibility = true;
   report.phase = "production-runtime";
   const service = { ...prod, DATABASE_URL: serviceUrl };
   api = await child("index", service);
