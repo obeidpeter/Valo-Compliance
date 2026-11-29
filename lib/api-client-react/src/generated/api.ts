@@ -140,6 +140,7 @@ import type {
   OwnerSettingRecord,
   OwnerSettingRecorded,
   OwnerSettingTerms,
+  PageTimingReport,
   PaymentCheck,
   PaymentCheckSettlementInput,
   PaymentConcern,
@@ -10703,6 +10704,96 @@ export function useGetOperationalAlerts<TData = Awaited<ReturnType<typeof getOpe
 
 
 
+
+export const getReportPageTimingUrl = () => {
+
+
+
+
+  return `/api/public/page-timing`
+}
+
+/**
+ * Sent once by a public page's own script, as Valo's pages send a change, when the page is hidden or the visitor moves to another page (docs/architecture/page-timing.md). Each measure is counted in a bucket by the day, the page and the device; nothing about the visit itself is kept. Off unless the profile allows page timings and VALO_PAGE_TIMING is on.
+ * @summary Count a visit's timings of the public page it opened on (NFR-002); needs no account
+ */
+export const reportPageTiming = async (pageTimingReport: PageTimingReport, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getReportPageTimingUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(pageTimingReport)
+  }
+);}
+
+
+
+
+
+export const getReportPageTimingMutationKey = () => ['reportPageTiming'] as const;
+
+export const getReportPageTimingMutationOptions = <TError = ErrorType<ApiProblem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportPageTiming>>, TError,ReportPageTimingMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reportPageTiming>>, TError,ReportPageTimingMutationVariables, TContext> => {
+
+const mutationKey = getReportPageTimingMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reportPageTiming>>, ReportPageTimingMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  reportPageTiming(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReportPageTimingMutationResult = NonNullable<Awaited<ReturnType<typeof reportPageTiming>>>
+    export type ReportPageTimingMutationBody = BodyType<PageTimingReport>
+    export type ReportPageTimingMutationError = ErrorType<ApiProblem>
+    export type ReportPageTimingMutationVariables = {data: BodyType<PageTimingReport>}
+
+    /**
+ * Sent once by a public page's own script, as Valo's pages send a change, when the page is hidden or the visitor moves to another page (docs/architecture/page-timing.md). Each measure is counted in a bucket by the day, the page and the device; nothing about the visit itself is kept. Off unless the profile allows page timings and VALO_PAGE_TIMING is on.
+ * @summary Count a visit's timings of the public page it opened on (NFR-002); needs no account
+ */
+export const useReportPageTiming = <TError = ErrorType<ApiProblem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportPageTiming>>, TError,ReportPageTimingMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reportPageTiming>>,
+        TError,
+        ReportPageTimingMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReportPageTimingMutationOptions(options), queryClient);
+    }
 
 export const getGetBuildStatusUrl = () => {
 

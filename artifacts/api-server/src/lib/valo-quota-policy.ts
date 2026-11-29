@@ -40,6 +40,10 @@ export const quotaPolicy = {
   // Uses of one workspace's unsubscribe links, by whoever holds one. Nobody is signed in, and a mail
   // service asks for many people from the same addresses, so the count is by the link's workspace.
   "unsubscribe-link": 10,
+  // Page timing reports (docs/architecture/page-timing.md): from one visitor's keyed address, and from
+  // every visitor together, a minute.
+  "page-timing": 10,
+  "page-timing-all": 1000,
 } as const;
 export type QuotaBucket = keyof typeof quotaPolicy;
 

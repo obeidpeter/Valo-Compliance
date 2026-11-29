@@ -4105,6 +4105,66 @@ export interface WorkspaceMessage {
   deliveryAt: string | null;
 }
 
+/**
+ * The page the visit opened on: a server-rendered page by its path, and a released item's page by its section, never the item.
+ */
+export type PageTimingReportPage = typeof PageTimingReportPage[keyof typeof PageTimingReportPage];
+
+
+export const PageTimingReportPage = {
+  '/': '/',
+  '/terms': '/terms',
+  '/about': '/about',
+  '/help': '/help',
+  '/contact': '/contact',
+  '/privacy': '/privacy',
+  '/pricing': '/pricing',
+  '/library': '/library',
+  '/resources': '/resources',
+  '/industries': '/industries',
+  '/compliance': '/compliance',
+  '/services': '/services',
+  '/library/*': '/library/*',
+  '/resources/*': '/resources/*',
+  '/industries/*': '/industries/*',
+} as const;
+
+/**
+ * `phone` when the window is narrower than 768 pixels, `computer` otherwise.
+ */
+export type PageTimingReportDevice = typeof PageTimingReportDevice[keyof typeof PageTimingReportDevice];
+
+
+export const PageTimingReportDevice = {
+  phone: 'phone',
+  computer: 'computer',
+} as const;
+
+export interface PageTimingReport {
+  /** The page the visit opened on: a server-rendered page by its path, and a released item's page by its section, never the item. */
+  page: PageTimingReportPage;
+  /** `phone` when the window is narrower than 768 pixels, `computer` otherwise. */
+  device: PageTimingReportDevice;
+  /**
+     * The largest contentful paint, in milliseconds.
+     * @minimum 0
+     * @maximum 600000
+     */
+  lcp?: number;
+  /**
+     * The longest response to a tap, click or key, in milliseconds.
+     * @minimum 0
+     * @maximum 600000
+     */
+  inp?: number;
+  /**
+     * The largest sum of layout shifts in a session window.
+     * @minimum 0
+     * @maximum 100
+     */
+  cls?: number;
+}
+
 export type OperationalAlertState = typeof OperationalAlertState[keyof typeof OperationalAlertState];
 
 

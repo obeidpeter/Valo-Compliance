@@ -226,6 +226,16 @@ export const SETTINGS = {
       "Uses of one workspace's unsubscribe links a minute, by whoever holds one (1-10000, default 10).",
     example: "10",
   },
+  VALO_LIMIT_PAGE_TIMING: {
+    group: "Request limits",
+    description: "Page timing reports from one visitor's address a minute (1-10000, default 10).",
+    example: "10",
+  },
+  VALO_LIMIT_PAGE_TIMING_ALL: {
+    group: "Request limits",
+    description: "Page timing reports from every visitor together a minute (1-10000, default 1000).",
+    example: "1000",
+  },
 
   DATABASE_URL: {
     group: "Database",
@@ -329,6 +339,11 @@ export const SETTINGS = {
     group: "Worker and monitoring",
     description: "`ipc-v1` when the worker runs under the supervisor.",
     setBy: "export supervisor",
+  },
+  VALO_PAGE_TIMING: {
+    group: "Worker and monitoring",
+    description:
+      "`on` lets the public pages report a visit's timings and the API count them (docs/architecture/page-timing.md), where the profile allows page timings; the web app reads it too. Unset, the pages send nothing and the API refuses a report. Production's is the owner's to turn on.",
   },
   VALO_WORKER_TOPOLOGY: {
     group: "Worker and monitoring",

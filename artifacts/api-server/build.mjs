@@ -27,6 +27,7 @@ async function buildAll() {
       "staff-bootstrap": path.resolve(artifactDir, "src/scripts/staff-bootstrap.ts"),
       "database-migrate": path.resolve(artifactDir, "src/scripts/database-migrate.ts"),
       "host-compatibility": path.resolve(artifactDir, "src/scripts/host-compatibility.ts"),
+      "page-timing-report": path.resolve(artifactDir, "src/scripts/page-timing-report.ts"),
     },
     platform: "node",
     bundle: true,

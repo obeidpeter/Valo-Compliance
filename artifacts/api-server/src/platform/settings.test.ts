@@ -15,6 +15,7 @@ const shipped = new Set([
   "scripts/monitoring-probe.ts",
   "scripts/staff-bootstrap.ts",
   "scripts/host-compatibility.ts",
+  "scripts/page-timing-report.ts",
 ]);
 
 function productFiles(directory: string): string[] {

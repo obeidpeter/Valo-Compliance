@@ -6539,6 +6539,32 @@ export const GetOperationalAlertsResponse = zod.object({
 })
 
 
+/**
+ * Sent once by a public page's own script, as Valo's pages send a change, when the page is hidden or the visitor moves to another page (docs/architecture/page-timing.md). Each measure is counted in a bucket by the day, the page and the device; nothing about the visit itself is kept. Off unless the profile allows page timings and VALO_PAGE_TIMING is on.
+ * @summary Count a visit's timings of the public page it opened on (NFR-002); needs no account
+ */
+export const reportPageTimingBodyLcpMin = 0;
+export const reportPageTimingBodyLcpMax = 600000;
+
+export const reportPageTimingBodyInpMin = 0;
+export const reportPageTimingBodyInpMax = 600000;
+
+export const reportPageTimingBodyClsMin = 0;
+export const reportPageTimingBodyClsMax = 100;
+
+
+
+export const ReportPageTimingBody = zod.object({
+  "page": zod.enum(['/', '/terms', '/about', '/help', '/contact', '/privacy', '/pricing', '/library', '/resources', '/industries', '/compliance', '/services', '/library/*', '/resources/*', '/industries/*']).describe('The page the visit opened on: a server-rendered page by its path, and a released item\'s page by its section, never the item.'),
+  "device": zod.enum(['phone', 'computer']).describe('`phone` when the window is narrower than 768 pixels, `computer` otherwise.'),
+  "lcp": zod.number().min(reportPageTimingBodyLcpMin).max(reportPageTimingBodyLcpMax).optional().describe('The largest contentful paint, in milliseconds.'),
+  "inp": zod.number().min(reportPageTimingBodyInpMin).max(reportPageTimingBodyInpMax).optional().describe('The longest response to a tap, click or key, in milliseconds.'),
+  "cls": zod.number().min(reportPageTimingBodyClsMin).max(reportPageTimingBodyClsMax).optional().describe('The largest sum of layout shifts in a session window.')
+})
+
+export const ReportPageTimingResponse = zod.void()
+
+
 export const GetBuildStatusResponse = zod.object({
   "receivedRequirements": zod.int(),
   "expectedRequirements": zod.int(),

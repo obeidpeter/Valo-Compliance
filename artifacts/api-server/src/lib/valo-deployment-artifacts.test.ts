@@ -191,3 +191,34 @@ test("the built host probe runs only in a deployed profile's own configuration, 
     ],
   );
 });
+
+test("the built page timing report refuses any other usage by its code alone, and a database it cannot reach by the error's code, never the connection", async () => {
+  // A port nothing listens on, just closed: the report's database is unreachable.
+  const closed = await new Promise<number>((done) => {
+    const server = createServer().listen(0, "127.0.0.1", () => {
+      const { port } = server.address() as AddressInfo;
+      server.close(() => done(port));
+    });
+  });
+  const env = {
+    DATABASE_URL: `postgresql://synthetic-report-login:must_not_connect@127.0.0.1:${closed}/none`,
+  };
+  for (const args of [
+    ["--from", "2026-11-01"],
+    ["--from", "2026-11-31", "--to", "2026-12-02"],
+    ["--from", "2026-11-02", "--to", "2026-11-01"],
+    ["--from", "2025-01-01", "--to", "2026-11-01"],
+    ["--days", "28"],
+    ["--from", "2026-11-01", "--from", "2026-11-02"],
+  ]) {
+    const refused = invoke("page-timing-report", env, args);
+    assert.equal(refused.status, 1, args.join(" "));
+    assert.equal(refused.stdout, "", args.join(" "));
+    assert.equal(refused.stderr.trim(), "PAGE_TIMING_REPORT_USAGE", args.join(" "));
+  }
+  const unreachable = invoke("page-timing-report", env, ["--from", "2026-11-01", "--to", "2026-11-28"]);
+  assert.equal(unreachable.status, 1, unreachable.stderr);
+  assert.equal(unreachable.stdout, "");
+  assert.equal(unreachable.stderr.trim(), "ECONNREFUSED");
+  assert.doesNotMatch(unreachable.stderr, /synthetic-report-login|must_not_connect/);
+});

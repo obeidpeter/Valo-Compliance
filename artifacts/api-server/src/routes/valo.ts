@@ -76,10 +76,12 @@ import { ownerPriceRouter } from "./valo-owner-prices";
 import { ownerBundleRouter } from "./valo-owner-bundles";
 import { ownerSettingRouter } from "./valo-owner-settings";
 import { unsubscribeRouter } from "./valo-unsubscribe";
+import { pageTimingRouter } from "./valo-page-timing";
 const router = Router();
 router.use(createSessionVerificationRouter());
 router.use(publicAccessRouter);
 router.use(unsubscribeRouter);
+router.use(pageTimingRouter);
 // Refuse accounts without any active staff assignment before staff routes read input.
 router.use("/admin", makeStaffGate());
 router.use(createManualLibraryRouter());

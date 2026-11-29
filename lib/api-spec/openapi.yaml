@@ -1526,6 +1526,43 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/OperationalAlerts" }
         "403": { description: Missing a system assignment or recent MFA. }
+  /public/page-timing:
+    post:
+      operationId: reportPageTiming
+      tags: [public]
+      summary: Count a visit's timings of the public page it opened on (NFR-002); needs no account
+      description: >-
+        Sent once by a public page's own script, as Valo's pages send a change, when the page is hidden or the
+        visitor moves to another page (docs/architecture/page-timing.md). Each measure is counted in a bucket
+        by the day, the page and the device; nothing about the visit itself is kept. Off unless the profile
+        allows page timings and VALO_PAGE_TIMING is on.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PageTimingReport" }
+      responses:
+        "204": { description: The report's measures were counted. }
+        "400":
+          description: Not a report a page sends, or one with no measure. Nothing was counted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiProblem" }
+        "403":
+          description: Not sent the way Valo's own pages send one. Nothing was counted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiProblem" }
+        "404":
+          description: Page timing is off. Nothing was counted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiProblem" }
+        "429":
+          description: Too many reports in a short time, from this address or from everyone. Nothing was counted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiProblem" }
   /public/status:
     get:
       operationId: getBuildStatus
@@ -4701,6 +4738,51 @@ components:
         # has reported nothing, and always for a message that was only recorded.
         delivery: { anyOf: [{ $ref: "#/components/schemas/MessageDelivery" }, { type: "null" }] }
         deliveryAt: { type: [string, "null"] }
+    PageTimingReport:
+      type: object
+      additionalProperties: false
+      required: [page, device]
+      properties:
+        page:
+          description: >-
+            The page the visit opened on: a server-rendered page by its path, and a released item's page by its
+            section, never the item.
+          type: string
+          enum:
+            - /
+            - /terms
+            - /about
+            - /help
+            - /contact
+            - /privacy
+            - /pricing
+            - /library
+            - /resources
+            - /industries
+            - /compliance
+            - /services
+            - /library/*
+            - /resources/*
+            - /industries/*
+        device:
+          description: "`phone` when the window is narrower than 768 pixels, `computer` otherwise."
+          type: string
+          enum: [phone, computer]
+        lcp:
+          description: The largest contentful paint, in milliseconds.
+          type: number
+          minimum: 0
+          maximum: 600000
+        inp:
+          description: The longest response to a tap, click or key, in milliseconds.
+          type: number
+          minimum: 0
+          maximum: 600000
+        cls:
+          description: The largest sum of layout shifts in a session window.
+          type: number
+          minimum: 0
+          maximum: 100
     OperationalAlerts:
       type: object
       additionalProperties: false

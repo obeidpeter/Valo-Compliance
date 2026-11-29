@@ -3,7 +3,7 @@ import { allows } from "./platform/profile-capabilities";
 import app from "./app";
 import { logger } from "./platform/logger";
 import { setting } from "./platform/settings";
-import { startRequestCountWriter } from "./modules/operations";
+import { pageTimingsOn, startPageTimingWriter, startRequestCountWriter } from "./modules/operations";
 import { logConnectionFailures } from "./platform/database-failures";
 import { requestLimits } from "./lib/valo-quota-policy";
 
@@ -36,10 +36,15 @@ const server = app.listen(port, (err) => {
 // The request counts reach the database once a minute (docs/architecture/alerts.md, part 3), wherever
 // customers' requests are served. Production, which serves only the health check, has nothing to count.
 const stopCounting = allows("request-counts") ? startRequestCountWriter(logger) : async () => {};
+// The page timings the public pages report reach the database once a minute too, where they are counted
+// at all (docs/architecture/page-timing.md).
+const stopTimings = pageTimingsOn() ? startPageTimingWriter(logger) : async () => {};
 
 for (const signal of ["SIGTERM", "SIGINT"] as const)
   process.once(signal, () => {
     // The last minute's counts are written once no request is left.
-    server.close(() => void stopCounting().finally(() => process.exit(0)));
+    server.close(
+      () => void Promise.allSettled([stopCounting(), stopTimings()]).finally(() => process.exit(0)),
+    );
     setTimeout(() => process.exit(1), 75000).unref();
   });

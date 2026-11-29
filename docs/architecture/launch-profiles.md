@@ -90,6 +90,7 @@ keeps everything it has today.
 | Customer AI | the drafting assistant | the standing allowance | only under an allowance the owner records for staging | only after the owner approves a budget |
 | Operational jobs | the eleven jobs above, on the queue's schedule | yes | yes, with the providers above; the sources', the guidance's and the preparations' jobs only with the content tools | only those whose provider the owner approved, from the launch change |
 | Content and owner tools | the publisher, the staff library, the owner's sign-offs and checks, prices, bundles and settings, the source register and reviews, acceptance reviews, retained drafts | yes | the owner's decision (below) | the owner's decision (below) |
+| Page timing | counting the timings the public pages report of real visits, where `VALO_PAGE_TIMING` is on too ([page timing](page-timing.md)) | yes | no | from the launch change, once the owner turns it on |
 
 Content stays development-only because the owner's decisions 0014, 0017, 0018 and 0020 scope its gates
 to development, and changing where content may be released is the owner's to decide.

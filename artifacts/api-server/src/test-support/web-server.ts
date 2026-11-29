@@ -41,21 +41,24 @@ export const PHONES: Record<Engine, BrowserContextOptions> = {
   firefox: { viewport: { width: 360, height: 640 }, hasTouch: true },
 };
 
-/** Answers an API request from the web server or from the browser, as `from` says. */
+/** Answers an API request from the web server or from the browser, as `from` says, with the browser's
+ * request body where it sent one. */
 type Answer = (
   method: string,
   url: URL,
   from: "server" | "browser",
+  body?: string | null,
 ) => SyntheticAnswer | undefined | Promise<SyntheticAnswer | undefined>;
 
 /**
  * The compiled web app (`next start`, production mode) pointed at a synthetic API on this machine
  * with VALO_API_INTERNAL_ORIGIN, for the checks of server-rendered public pages (decision 0011). The
  * browser's own API calls are answered in the page from the same answers. The web server gets only
- * the operating system's essentials, never provider or database credentials. Build the web app
- * first: pnpm --filter @workspace/valo run build.
+ * the operating system's essentials, never provider or database credentials, and with `pageTiming` page
+ * timing turned on (docs/architecture/page-timing.md). Build the web app first: pnpm --filter
+ * @workspace/valo run build.
  */
-export async function startWebServer(answer: Answer) {
+export async function startWebServer(answer: Answer, options: { pageTiming?: boolean } = {}) {
   const api = await startSyntheticApi((method, url) => answer(method, url, "server"));
   const reservation = createServer().listen(0, "127.0.0.1");
   await once(reservation, "listening");
@@ -73,6 +76,7 @@ export async function startWebServer(answer: Answer) {
       NODE_ENV: "production",
       NEXT_TELEMETRY_DISABLED: "1",
       VALO_API_INTERNAL_ORIGIN: api.origin,
+      ...(options.pageTiming ? { VALO_PAGE_TIMING: "on" } : {}),
     },
     stdio: "ignore",
   });
@@ -112,13 +116,18 @@ export async function startWebServer(answer: Answer) {
     await page.route(`${origin}/api/**`, async (route) => {
       const request = route.request(),
         url = new URL(request.url());
-      const found = await answer(request.method(), url, "browser");
+      const found = await answer(request.method(), url, "browser", request.postData());
       if (!found) unknown.push(`${request.method()} ${url.pathname}`);
-      await route.fulfill({
-        status: found?.status ?? 404,
-        contentType: "application/json",
-        body: JSON.stringify(found?.body ?? { error: "No test answer" }),
-      });
+      // An answer of no content has no body, as the API's own has none.
+      await route.fulfill(
+        found?.status === 204
+          ? { status: 204 }
+          : {
+              status: found?.status ?? 404,
+              contentType: "application/json",
+              body: JSON.stringify(found?.body ?? { error: "No test answer" }),
+            },
+      );
     });
     await page.route(
       (url) => url.origin !== origin,

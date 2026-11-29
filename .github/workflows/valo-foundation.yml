@@ -757,6 +757,8 @@ jobs:
         run: pnpm --filter @workspace/api-server test:valo-primary-journeys-browser
       - name: Check the public pages in Firefox and WebKit, on a phone with touch and at desktop width (NFR-007)
         run: pnpm --filter @workspace/api-server test:valo-other-browsers
+      - name: Check that a public page reports its visit's timings once, and only with page timing on (NFR-002)
+        run: pnpm --filter @workspace/api-server test:valo-page-timing-browser
       # The harness the browser tests above share. A page they close, or an answer that fails, must
       # not fail whichever test is running at the time.
       - name: Check that a page closed while its answers are on their way, or an answer that fails, fails no other browser test

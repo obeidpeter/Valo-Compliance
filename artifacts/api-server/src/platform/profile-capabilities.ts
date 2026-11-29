@@ -16,6 +16,9 @@ export const PROFILE_CAPABILITIES = {
   "customer-features": ["development", "staging"],
   /** The request counts that the alerts read, wherever requests past the health check are served. */
   "request-counts": ["development", "staging"],
+  /** Counting the timings the public pages report of real visits (docs/architecture/page-timing.md), where
+   * VALO_PAGE_TIMING is also on. Staging and production get it only with the launch change. */
+  "page-timings": ["development"],
   /** The operational jobs' schedule: the worker's timekeeper and its jobs, each only where the profile also
    * has the capability that job's own code asks for (modules/operations, `OPERATIONAL_DOMAIN_NEEDS`). */
   "operational-jobs": ["development", "staging"],

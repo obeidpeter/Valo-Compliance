@@ -23,6 +23,16 @@ export const SERVER_PAGES: readonly string[] = [
 /** The released items' own pages, which the server renders too. */
 const SERVER_ITEM_PAGE = /^\/(library|resources|industries)\/[^/]+$/;
 
+/**
+ * The page a page timing report names (docs/architecture/page-timing.md): a server-rendered page by its
+ * path, and a released item's page by its section followed by /*, never the item. Null for any other page.
+ */
+export function pageTimingPage(path: string) {
+  if (SERVER_PAGES.includes(path)) return path;
+  const item = SERVER_ITEM_PAGE.exec(path);
+  return item ? `/${item[1]}/*` : null;
+}
+
 /** Whether the server renders the page at this address, ignoring its query and fragment. */
 export function isServerPage(href: string) {
   const path = href.split(/[?#]/)[0] ?? "";
