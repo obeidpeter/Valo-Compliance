@@ -1,5 +1,6 @@
 import { performance } from "node:perf_hooks";
 import { isDeepStrictEqual } from "node:util";
+import { LAUNCH_APPROVAL, type LaunchApproval } from "@workspace/valo-core/launch-approval";
 import { parseSiteOrigin } from "../../platform/site-origin";
 import { CLERK_BACKEND_API, CLERK_FAPI } from "../../platform/signin-hosts";
 import { externalMonitorConfiguration } from "../../platform/valo-external-monitor";
@@ -59,7 +60,8 @@ async function ask(fetcher: Fetch, url: string, read = false): Promise<Answer> {
   }
 }
 
-/** What each profile's own API answers on its health path, the only path production serves until launch. */
+/** What each profile's own API answers on its health path, the only path production serves until the launch;
+ * a launched production answers as staging does (docs/architecture/launch-change.md). */
 const HEALTH_ANSWERS = {
   staging: { status: "ok" },
   production: { status: "ok", mode: "production-rehearsal", customerTrafficEnabled: false },
@@ -75,18 +77,22 @@ function sameJson(text: string, expected: unknown) {
 }
 
 /** The site's own origin answers its health path with this profile's answer: the name resolves, its
- * certificate is valid, and it reaches a release of this profile. */
+ * certificate is valid, and it reaches a release of this profile, launched or not as the code is. Only a test
+ * passes an approval; the command reads the one in the code. */
 export async function checkDomain(
   env: Environment,
   profile: keyof typeof HEALTH_ANSWERS,
   fetcher: Fetch,
+  approval: LaunchApproval | null = LAUNCH_APPROVAL,
 ): Promise<CheckResult> {
   const origin = parseSiteOrigin(env.VALO_TRUSTED_ORIGIN, false);
   if (!origin) return { check: "domain", passed: false, detail: { error: "SITE_ORIGIN_REQUIRED" } };
   const host = new URL(origin).host;
   const answer = await ask(fetcher, `${origin}/api/healthz`, true);
   if ("error" in answer) return { check: "domain", passed: false, detail: { host, error: answer.error } };
-  const health = answer.body !== null && sameJson(answer.body, HEALTH_ANSWERS[profile]);
+  const expected =
+    profile === "production" && approval !== null ? HEALTH_ANSWERS.staging : HEALTH_ANSWERS[profile];
+  const health = answer.body !== null && sameJson(answer.body, expected);
   return {
     check: "domain",
     passed: answer.status === 200 && health,

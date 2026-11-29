@@ -372,10 +372,15 @@ A citation never accepts a requirement.
   Configuration comes from the server secret store.
 - Development-only features check the runtime with the existing guards. In the API's own code a guard
   asks for a capability of the profile (`allows` or `assertCapability`,
-  `platform/profile-capabilities.ts`), whose table says which profile has each, and production none until
-  the reviewed launch change; the `profile-capability` repository rule refuses any other check of the
-  profile there; the operator scripts and the web app keep their own checks. Production mode serves
-  only `/api/healthz` until a reviewed launch change exists. Staging (`VALO_ENVIRONMENT=staging`,
+  `platform/profile-capabilities.ts`), whose table says which profile has each, and production none but
+  the launch capabilities, and those only once the owner has approved the launch; the
+  `profile-capability` repository rule refuses any other check of the profile there; the operator
+  scripts and the web app keep their own checks. Production mode serves only `/api/healthz` until the
+  owner approves the launch (`docs/architecture/launch-change.md`): `LAUNCH_APPROVAL`
+  (`lib/valo-core/src/launch-approval.ts`) stays null until the owner approves the exact text of
+  `docs/valo/launch-checklist.md`, and then names the day and that file's SHA-256, which a test checks.
+  Never change it without that approval. Product code reads it and never makes or passes another; the
+  `launch-approval` repository rule enforces this. Staging (`VALO_ENVIRONMENT=staging`,
   `docs/architecture/launch-profiles.md`) is a production build that serves past the health
   check, on a database and private files of its own and with no live key, and lets in only test
   accounts (an address at a domain reserved for testing); what it may do beyond that is each

@@ -1,6 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { PROFILE_CAPABILITIES, allows, assertCapability, type Capability } from "./profile-capabilities";
+import { LAUNCH_APPROVAL } from "@workspace/valo-core/launch-approval";
+import {
+  LAUNCH_CAPABILITIES,
+  PROFILE_CAPABILITIES,
+  allows,
+  assertCapability,
+  launchedProduction,
+  type Capability,
+} from "./profile-capabilities";
 import { isDevelopmentRuntime, type RuntimeProfile } from "./valo-development-runtime";
 
 const capabilities = Object.keys(PROFILE_CAPABILITIES) as Capability[];
@@ -24,6 +32,14 @@ const profiles: Record<RuntimeProfile, Record<string, string>> = {
   staging: { NODE_ENV: "production", VALO_ENVIRONMENT: "staging" },
   production: { NODE_ENV: "production" },
 };
+/** An approval as the owner's would read, for the tests of what the launch opens; the code's own is null. */
+const approval = { approvedOn: "2026-11-29", checklistSha256: "0".repeat(64) };
+/** The settings above that name production: a production build that names no other profile. */
+const productionSettings = settings.filter(
+  (env) =>
+    env.NODE_ENV === "production" &&
+    (env.VALO_ENVIRONMENT === undefined || env.VALO_ENVIRONMENT === "production"),
+);
 
 test("development keeps every capability, and production has none until the launch change", () => {
   assert.ok(capabilities.length > 0);
@@ -31,12 +47,12 @@ test("development keeps every capability, and production has none until the laun
     const named: readonly string[] = PROFILE_CAPABILITIES[capability];
     assert.ok(named.includes("development"), capability);
     assert.ok(!named.includes("production"), capability);
-    assert.equal(allows(capability, { NODE_ENV: "development" }), true, capability);
+    assert.equal(allows(capability, { NODE_ENV: "development" }, null), true, capability);
     for (const env of [
       { NODE_ENV: "production" },
       { NODE_ENV: "production", VALO_ENVIRONMENT: "production" },
     ])
-      assert.equal(allows(capability, env), false, capability);
+      assert.equal(allows(capability, env, null), false, capability);
   }
 });
 
@@ -91,4 +107,55 @@ test("settings that name no profile are refused every capability", () => {
     { NODE_ENV: "development", REPLIT_DEPLOYMENT: "1" },
   ])
     for (const capability of capabilities) assert.equal(allows(capability, env), false, capability);
+});
+
+test("the owner's approval of the launch gives production its launch capabilities and nothing else", () => {
+  assert.deepEqual([...LAUNCH_CAPABILITIES].sort(), [
+    "customer-features",
+    "operational-jobs",
+    "page-timings",
+    "privacy",
+    "request-counts",
+  ]);
+  assert.equal(productionSettings.length, 2);
+  for (const capability of capabilities) {
+    const launched = (LAUNCH_CAPABILITIES as readonly Capability[]).includes(capability);
+    for (const env of productionSettings) {
+      const named = `${capability} ${JSON.stringify(env)}`;
+      assert.equal(allows(capability, env, approval), launched, named);
+      assert.equal(allows(capability, env, null), false, named);
+      if (launched) assert.doesNotThrow(() => assertCapability(capability, env, approval), named);
+      else
+        assert.throws(
+          () => assertCapability(capability, env, approval),
+          {
+            code:
+              PROFILE_CAPABILITIES[capability].length === 1
+                ? "DEVELOPMENT_RUNTIME_REQUIRED"
+                : "PROFILE_CAPABILITY_REQUIRED",
+          },
+          named,
+        );
+      assert.throws(() => assertCapability(capability, env, null), named);
+    }
+    // Every other profile, and settings that name none, are as the table says, approved or not.
+    for (const env of settings.filter((env) => !productionSettings.includes(env)))
+      assert.equal(allows(capability, env, approval), allows(capability, env, null), capability);
+  }
+});
+
+test("only production is launched, and only with the owner's approval", () => {
+  for (const env of settings) {
+    const named = JSON.stringify(env);
+    assert.equal(launchedProduction(env, approval), productionSettings.includes(env), named);
+    assert.equal(launchedProduction(env, null), false, named);
+  }
+});
+
+test("the capabilities and the launch read the approval in the code unless a test passes one", () => {
+  for (const env of settings) {
+    assert.equal(launchedProduction(env), launchedProduction(env, LAUNCH_APPROVAL), JSON.stringify(env));
+    for (const capability of capabilities)
+      assert.equal(allows(capability, env), allows(capability, env, LAUNCH_APPROVAL), capability);
+  }
 });

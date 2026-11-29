@@ -11,6 +11,10 @@ import {
   deploymentMarkerViolations,
   PROFILE_CHECK_ENTRIES,
   profileCheckReport,
+  LAUNCH_APPROVAL_PARAMETERS,
+  launchApprovalDeclarations,
+  launchApprovalReport,
+  launchApprovalViolations,
   profileCheckViolations,
   profileReads,
   repositoryRoot,
@@ -525,6 +529,69 @@ test("the API's guards ask for a capability of the profile, never for the profil
     assert.ok(profileReads(entry, readFileSync(join(repositoryRoot, entry), "utf8")).length > 0, entry);
   }
   assert.deepEqual(profileCheckReport(), []);
+});
+
+test("product code makes no approval of the launch and passes none, so production opens only on the one in the code", () => {
+  const file = "artifacts/api-server/src/modules/example/example.ts";
+  for (const [code, what] of [
+    ['const approval = { approvedOn: "2026-11-29", checklistSha256: "0".repeat(64) };', "writes an approval"],
+    ['const approval = { ["checklistSha256"]: hash };', "writes an approval"],
+    ["const approval = JSON.parse(text) as LaunchApproval;", "makes no value"],
+    ["const approval = JSON.parse(text) as LaunchApproval | null;", "makes no value"],
+    ["const approval = <LaunchApproval>value;", "makes no value"],
+    ["const approval = value satisfies LaunchApproval;", "makes no value"],
+    ['if (allows("privacy", env, approval)) erase();', "allows() reads the approval in the code"],
+    ['assertCapability("customer-features", environment(), opened);', "assertCapability() reads"],
+    ["app.use(productionGate(null));", "productionGate() reads"],
+    ["app.use(productionGate(JSON.parse(text)));", "productionGate() reads"],
+    ["const open = launchedProduction(env, { ...LAUNCH_APPROVAL });", "launchedProduction() reads"],
+    ['await checkDomain(env, "production", fetch, approval);', "checkDomain() reads"],
+    [
+      "function open(approval: LaunchApproval | null) { return launchedProduction(env, approval); }",
+      "listed",
+    ],
+    ["export function productionGate(approval: LaunchApproval | null = null) { return gate; }", "listed"],
+    [
+      "export function allows(capability: Capability, approval: LaunchApproval | null = LAUNCH_APPROVAL) {}",
+      "listed",
+    ],
+  ] as const) {
+    const found = launchApprovalViolations(file, `${code}\n`);
+    assert.equal(found.length, 1, code);
+    assert.match(
+      found[0]!,
+      new RegExp(`^${file}:1 launch-approval .*${what.replace(/[()]/g, "\\$&")}`),
+      code,
+    );
+  }
+  // A .tsx file reads an assertion as markup, so only a .ts file has the older form.
+  assert.deepEqual(
+    launchApprovalViolations("artifacts/valo/src/example.tsx", "const x = <LaunchApproval>{};\n"),
+    [],
+  );
+  for (const code of [
+    'if (allows("privacy", env)) erase();',
+    'assertCapability("content-tools");',
+    "app.use(productionGate());",
+    "const open = launchedProduction(env, LAUNCH_APPROVAL);",
+    'await checkDomain(env, "production", fetch);',
+    "export function productionGate(approval: LaunchApproval | null = LAUNCH_APPROVAL) {\n  return () => launchedProduction(environment(), approval);\n}",
+    "export function assertCapability(c: Capability, env = environment(), approval: LaunchApproval | null = LAUNCH_APPROVAL) {\n  if (allows(c, env, approval)) return;\n}",
+    'const note = "the approval is checked against the checklist";',
+  ])
+    assert.deepEqual(launchApprovalViolations(file, `${code}\n`), [], code);
+  // The approval's own file writes it, and the rule names what it looks for.
+  assert.deepEqual(
+    launchApprovalViolations(
+      "lib/valo-core/src/launch-approval.ts",
+      'export const LAUNCH_APPROVAL: LaunchApproval | null = { approvedOn: "2026-11-29", checklistSha256: "0" };\n',
+    ),
+    [],
+  );
+  // Every listed function takes the approval at that place, no other function takes one, and the repository
+  // makes and passes none.
+  assert.deepEqual(launchApprovalDeclarations(), LAUNCH_APPROVAL_PARAMETERS);
+  assert.deepEqual(launchApprovalReport(), []);
 });
 
 test("product code puts no text into a page as HTML, and hands a browser HTML only where it is reviewed (SEC-003)", () => {

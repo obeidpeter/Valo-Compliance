@@ -1,11 +1,12 @@
+import { LAUNCH_APPROVAL, type LaunchApproval } from "@workspace/valo-core/launch-approval";
 import { environment } from "./settings";
 import { assertDevelopmentRuntime, runtimeProfile, type RuntimeProfile } from "./valo-development-runtime";
 
 /**
  * What each profile may do (docs/architecture/launch-profiles.md, "What each guard becomes"). A product
  * guard in the API asks for one of these, never for development itself (repository rule
- * `profile-capability`), so that a profile is given a capability here, in one place, and the launch change
- * says in this table what it gives production.
+ * `profile-capability`), so that a profile is given a capability here, in one place. What the launch change gives
+ * production is LAUNCH_CAPABILITIES below, given only once the owner's approval of the launch is in the code.
  */
 export const PROFILE_CAPABILITIES = {
   /** The test fixtures and crash harnesses, the stand-ins a test puts in place of a provider, the isolated
@@ -43,8 +44,43 @@ export const PROFILE_CAPABILITIES = {
 
 export type Capability = keyof typeof PROFILE_CAPABILITIES;
 
-/** Whether this process's profile has the capability. Settings that name no profile have none. */
-export function allows(capability: Capability, env: Record<string, string | undefined> = environment()) {
+/**
+ * What the launch change gives production (docs/architecture/launch-change.md), only once the owner's approval of
+ * the launch is in the code (`LAUNCH_APPROVAL`): what customers use, the request counts the alerts read, erasure,
+ * the operational jobs' schedule, each job still only where its own code's capability is given, and page timing,
+ * still behind its own setting. Payments, messages, customer AI and the content tools each wait for an approval of
+ * their own, and production never gets development's tools.
+ */
+export const LAUNCH_CAPABILITIES = [
+  "customer-features",
+  "privacy",
+  "request-counts",
+  "operational-jobs",
+  "page-timings",
+] as const satisfies readonly Capability[];
+
+/** Whether this process is production after the owner has approved the launch. Only a test passes an approval;
+ * everything else reads the one in the code. Settings that name no profile are never launched. */
+export function launchedProduction(
+  env: Record<string, string | undefined> = environment(),
+  approval: LaunchApproval | null = LAUNCH_APPROVAL,
+) {
+  if (approval === null) return false;
+  try {
+    return runtimeProfile(env) === "production";
+  } catch {
+    // Settings that name no profile (RUNTIME_PROFILE_INVALID) are no launched production.
+    return false;
+  }
+}
+
+/** Whether this process's profile has the capability: the table's, and in production after the launch, the launch
+ * capabilities too. Settings that name no profile have none. */
+export function allows(
+  capability: Capability,
+  env: Record<string, string | undefined> = environment(),
+  approval: LaunchApproval | null = LAUNCH_APPROVAL,
+) {
   let profile: RuntimeProfile;
   try {
     profile = runtimeProfile(env);
@@ -52,7 +88,12 @@ export function allows(capability: Capability, env: Record<string, string | unde
     // Settings that name no profile (RUNTIME_PROFILE_INVALID) are refused every capability.
     return false;
   }
-  return (PROFILE_CAPABILITIES[capability] as readonly RuntimeProfile[]).includes(profile);
+  if ((PROFILE_CAPABILITIES[capability] as readonly RuntimeProfile[]).includes(profile)) return true;
+  return (
+    profile === "production" &&
+    approval !== null &&
+    (LAUNCH_CAPABILITIES as readonly Capability[]).includes(capability)
+  );
 }
 
 /** Refuses unless this process's profile has the capability. One that only development has is refused as
@@ -61,8 +102,9 @@ export function allows(capability: Capability, env: Record<string, string | unde
 export function assertCapability(
   capability: Capability,
   env: Record<string, string | undefined> = environment(),
+  approval: LaunchApproval | null = LAUNCH_APPROVAL,
 ): void {
-  if (allows(capability, env)) return;
+  if (allows(capability, env, approval)) return;
   const profiles: readonly RuntimeProfile[] = PROFILE_CAPABILITIES[capability];
   if (profiles.length === 1) assertDevelopmentRuntime(env);
   throw Object.assign(new Error(`This profile does not allow ${capability}`), {

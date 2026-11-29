@@ -1,0 +1,38 @@
+# Launch checklist
+
+The owner launches Valo by approving this file's exact text ([the launch change](../architecture/launch-change.md)).
+Until then `LAUNCH_APPROVAL` (`lib/valo-core/src/launch-approval.ts`) is null, and production serves only its
+health check. The approval records the day and this file's SHA-256, as `sha256sum docs/valo/launch-checklist.md`
+prints it; a test refuses any other hash, so a change to this file needs the owner's approval again.
+
+## What launching opens, in production only
+
+- Every page and API route that staging serves, past the health check: the public pages, sign-in, the workspace,
+  its documents, files and exports, tasks and reminders as the app shows them, support requests, the requirements
+  check and privacy requests, each as its own capability allows.
+- The operational jobs whose own needs production meets.
+- Search engines' indexing of the pages the web server renders.
+- The site without its development notices: the banner, the metadata's "In development; not launched." and the
+  home page's request for made-up details.
+- Page timing's counts, only if `VALO_PAGE_TIMING` is also turned on.
+
+## What stays shut until its own approval
+
+- Payments: live payments are the owner's switch (KI-001), and test payments never run in production.
+- Emails: no message is sent until the owner approves an email provider.
+- Customer AI: no request reaches a model until the owner approves a budget.
+- Content tools in production: until the owner decides how content reaches production, production publishes
+  nothing and shows an empty catalogue.
+
+## What the owner confirms first
+
+1. Content: the decision on how content reaches production is made and built, and production's catalogue has been
+   read.
+2. The privacy notice: its legal read is done, with page timing's sentence if page timing is to be turned on.
+3. The host: the compatibility probe passes on production's host (KI-002).
+4. Recovery: a backup of production's database and private files restores in the drill, on production's own
+   storage.
+5. Monitoring: the external checks run, and an alert reaches a person.
+6. The release: its commit and manifest, its migrations applied with the release's own command, and the launch
+   command run once with the API and the worker stopped.
+7. The known issues (`docs/valo/known-issues.json`) that launch with it are accepted.

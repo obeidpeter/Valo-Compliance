@@ -42,10 +42,10 @@ app.use((req, res, next) => {
   next();
 });
 // A production build is deliberately non-serving, before auth, webhooks and request bodies, unless it
-// names the staging profile (platform/production-gate.ts).
-app.use(productionGate);
+// names the staging profile or the launch is approved (platform/production-gate.ts).
+app.use(productionGate());
 // Each of the API's own requests is counted for the alerts on failures and time (NFR-003); production,
-// which answers only the health check, counts nothing.
+// which answers only the health check until the launch, counts nothing until then.
 app.use(requestCounting());
 app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 // Before every route, so each refusal is counted for the security alerts (SEC-008).

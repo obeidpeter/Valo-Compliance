@@ -95,6 +95,48 @@ test("the domain check passes only when the site's own origin answers its health
   }
 });
 
+test("the domain check expects a launched production to answer as staging does, and only once the launch is approved", async () => {
+  const env = { VALO_TRUSTED_ORIGIN: "https://valo.example.invalid" };
+  const rehearsal = { status: "ok", mode: "production-rehearsal", customerTrafficEnabled: false };
+  const approval = { approvedOn: "2026-11-29", checklistSha256: "0".repeat(64) };
+  const launched = standIn(() => json({ status: "ok" }));
+  const passed = await checkDomain(env, "production", launched.fetcher, approval);
+  assert.equal(passed.passed, true);
+  assert.equal(passed.detail.answer, "this profile's health");
+  assert.deepEqual(
+    launched.asked.map((a) => a.url),
+    ["https://valo.example.invalid/api/healthz"],
+  );
+  plain(launched.asked);
+  // A launched production that still answers as the rehearsal does has not been released as launched, and the
+  // approval changes nothing for staging.
+  const stillRehearsing = await checkDomain(
+    env,
+    "production",
+    standIn(() => json(rehearsal)).fetcher,
+    approval,
+  );
+  assert.equal(stillRehearsing.passed, false);
+  assert.equal(stillRehearsing.detail.answer, "another");
+  assert.equal(
+    (await checkDomain(env, "staging", standIn(() => json({ status: "ok" })).fetcher, approval)).passed,
+    true,
+  );
+  assert.equal(
+    (await checkDomain(env, "staging", standIn(() => json(rehearsal)).fetcher, approval)).passed,
+    false,
+  );
+  // Without the approval, as the code is until the owner approves the launch, production must still rehearse.
+  const unapproved = await checkDomain(
+    env,
+    "production",
+    standIn(() => json({ status: "ok" })).fetcher,
+    null,
+  );
+  assert.equal(unapproved.passed, false);
+  assert.equal((await checkDomain(env, "production", standIn(() => json(rehearsal)).fetcher)).passed, true);
+});
+
 test("the sign-in check asks the frontend host this deployment uses, without its key, and passes on any answer below 500", async () => {
   const testKey = publishableKey("test", "clerk.valo-synthetic.example.invalid");
   const answered = standIn(() => json({ object: "environment" }));

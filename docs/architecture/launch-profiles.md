@@ -73,7 +73,8 @@ on a staging database, development with a deployment marker, or a value the code
 
 The private production rehearsal becomes the production profile before launch: the same checks, and the
 same health check only. The launch change (its own row, applied only on the owner's approval) is what
-opens it.
+opens it: [its design](launch-change.md) gives production its launch capabilities, past the table's, only
+once the owner's approval of the launch is in the code (`LAUNCH_APPROVAL`).
 
 ## What each guard becomes
 

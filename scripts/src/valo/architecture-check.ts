@@ -819,6 +819,145 @@ export function profileCheckReport(root = repositoryRoot): string[] {
   ).flatMap((file) => profileCheckViolations(posixRelative(root, file), readFileSync(file, "utf8")));
 }
 
+/** The functions that take the owner's approval of the launch, each with the place of that parameter. Product
+ * code passes them no approval, so each reads LAUNCH_APPROVAL, and only a test passes another. */
+export const LAUNCH_APPROVAL_PARAMETERS: Record<string, number> = {
+  launchedProduction: 1,
+  allows: 2,
+  assertCapability: 2,
+  productionGate: 0,
+  checkDomain: 3,
+};
+const LAUNCH_APPROVAL_FILE = "lib/valo-core/src/launch-approval.ts";
+const LAUNCH_APPROVAL_RULE = "scripts/src/valo/architecture-check.ts";
+
+const mentionsLaunchApproval = (type: ts.Node): boolean =>
+  (ts.isTypeReferenceNode(type) &&
+    ts.isIdentifier(type.typeName) &&
+    type.typeName.text === "LaunchApproval") ||
+  (ts.forEachChild(type, (child) => (mentionsLaunchApproval(child) ? true : undefined)) ?? false);
+
+function declaredName(fn: ts.SignatureDeclaration): string | undefined {
+  if ((ts.isFunctionDeclaration(fn) || ts.isMethodDeclaration(fn)) && fn.name && ts.isIdentifier(fn.name))
+    return fn.name.text;
+  if (
+    (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) &&
+    ts.isVariableDeclaration(fn.parent) &&
+    ts.isIdentifier(fn.parent.name)
+  )
+    return fn.parent.name.text;
+  return undefined;
+}
+
+/** Whether an argument hands on the approval its own function was given, or the one in the code. */
+function forwardsApproval(argument: ts.Expression): boolean {
+  if (!ts.isIdentifier(argument)) return false;
+  if (argument.text === "LAUNCH_APPROVAL") return true;
+  for (let node: ts.Node | undefined = argument.parent; node; node = node.parent)
+    if (ts.isFunctionLike(node))
+      for (const parameter of node.parameters)
+        if (
+          ts.isIdentifier(parameter.name) &&
+          parameter.name.text === argument.text &&
+          parameter.type &&
+          mentionsLaunchApproval(parameter.type)
+        )
+          return true;
+  return false;
+}
+
+/**
+ * launch-approval (docs/architecture/launch-change.md): the owner's approval of the launch is LAUNCH_APPROVAL, in
+ * lib/valo-core/src/launch-approval.ts, and product code makes no other. Outside that file and the tests, it
+ * names no `checklistSha256`, makes no value a `LaunchApproval` by assertion, passes a function in
+ * LAUNCH_APPROVAL_PARAMETERS no approval but the one its own caller was given or LAUNCH_APPROVAL itself, and
+ * declares no parameter of that type but the listed ones, each defaulting to LAUNCH_APPROVAL. So production
+ * opens only when the approval in the code is the owner's, which a test checks against the checklist's text.
+ */
+export function launchApprovalViolations(path: string, text: string): string[] {
+  if (path === LAUNCH_APPROVAL_FILE || path === LAUNCH_APPROVAL_RULE) return [];
+  const names = Object.keys(LAUNCH_APPROVAL_PARAMETERS).join("|");
+  if (!new RegExp(`checklistSha256|LaunchApproval|\\b(${names})\\(`).test(text)) return [];
+  const kind = path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, kind);
+  const violations: string[] = [];
+  const flag = (node: ts.Node, what: string) =>
+    violations.push(`${path}:${lineOf(source, node.getStart(source))} launch-approval ${what}`);
+  const visit = (node: ts.Node) => {
+    if ((ts.isIdentifier(node) || ts.isStringLiteralLike(node)) && node.text === "checklistSha256")
+      flag(node, "only the approval's own file writes an approval of the launch");
+    else if (
+      (ts.isAsExpression(node) || ts.isTypeAssertionExpression(node) || ts.isSatisfiesExpression(node)) &&
+      mentionsLaunchApproval(node.type)
+    )
+      flag(node, "makes no value an approval of the launch");
+    else if (ts.isCallExpression(node)) {
+      const callee = node.expression;
+      const name = ts.isIdentifier(callee)
+        ? callee.text
+        : ts.isPropertyAccessExpression(callee)
+          ? callee.name.text
+          : undefined;
+      const place = name === undefined ? undefined : LAUNCH_APPROVAL_PARAMETERS[name];
+      const argument = place === undefined ? undefined : node.arguments[place];
+      if (argument && !forwardsApproval(argument))
+        flag(node, `${name}() reads the approval in the code, and only a test passes it another`);
+    } else if (ts.isParameter(node) && node.type && mentionsLaunchApproval(node.type)) {
+      const fn = node.parent;
+      const name = declaredName(fn);
+      const listed =
+        name !== undefined &&
+        LAUNCH_APPROVAL_PARAMETERS[name] === fn.parameters.indexOf(node) &&
+        node.initializer !== undefined &&
+        ts.isIdentifier(node.initializer) &&
+        node.initializer.text === "LAUNCH_APPROVAL";
+      if (!listed)
+        flag(
+          node,
+          "an approval parameter is listed in LAUNCH_APPROVAL_PARAMETERS and defaults to LAUNCH_APPROVAL",
+        );
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return violations;
+}
+
+/** Where product code declares a parameter that takes the approval, by function and place. */
+export function launchApprovalDeclarations(root = repositoryRoot): Record<string, number> {
+  const declared: Record<string, number> = {};
+  for (const file of launchApprovalFiles(root)) {
+    const text = readFileSync(file, "utf8");
+    if (!text.includes("LaunchApproval")) continue;
+    const kind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
+    const visit = (node: ts.Node) => {
+      if (ts.isParameter(node) && node.type && mentionsLaunchApproval(node.type)) {
+        const name = declaredName(node.parent);
+        if (name !== undefined) declared[name] = node.parent.parameters.indexOf(node);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  return declared;
+}
+
+const launchApprovalFiles = (root: string) =>
+  productSourceUnder(root, [
+    "artifacts/api-server/src",
+    "artifacts/valo/src",
+    "artifacts/valo/app",
+    ...libraryDirs(root),
+    "scripts/src",
+  ]);
+
+export function launchApprovalReport(root = repositoryRoot): string[] {
+  return launchApprovalFiles(root).flatMap((file) =>
+    launchApprovalViolations(posixRelative(root, file), readFileSync(file, "utf8")),
+  );
+}
+
 export function silentCatchReport(root = repositoryRoot): string[] {
   const roots = [
     "artifacts/api-server/src",
@@ -1239,6 +1378,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     ...historyReseedReport(),
     ...deploymentMarkerReport(),
     ...profileCheckReport(),
+    ...launchApprovalReport(),
     ...rawHtmlReport(),
     ...rawSqlReport(),
     ...noShellReport(),

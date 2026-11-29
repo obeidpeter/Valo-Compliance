@@ -34,7 +34,8 @@ const server = app.listen(port, (err) => {
 });
 
 // The request counts reach the database once a minute (docs/architecture/alerts.md, part 3), wherever
-// customers' requests are served. Production, which serves only the health check, has nothing to count.
+// customers' requests are served. Production, which serves only the health check until the launch, has
+// nothing to count until then.
 const stopCounting = allows("request-counts") ? startRequestCountWriter(logger) : async () => {};
 // The page timings the public pages report reach the database once a minute too, where they are counted
 // at all (docs/architecture/page-timing.md).
