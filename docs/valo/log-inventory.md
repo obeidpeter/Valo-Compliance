@@ -62,6 +62,7 @@ is that inventory, part 4 of [alerts that reach a person](../architecture/alerts
 | `price.recorded` | The owner's price screen | The owner recorded a price |
 | `bundle.recorded` | The owner's bundle screen | The owner recorded a bundle |
 | `commercial_setting.recorded` | The owner's settings screen | The owner recorded a commercial setting |
+| `refund_policy.recorded` | The owner's refund policy screen | The owner recorded a version of Valo's refund policy |
 | `staff.role_changed` | The staff roles screen | A staff role was granted or revoked |
 | `source_inspection.capture_unreadable` | Source checks | A source's captured copy could not be read |
 | `review_preparation.failed` | Review preparation | A review could not be prepared, by its code |

@@ -571,6 +571,7 @@ const answers: Record<string, unknown> = {
     message: "Synthetic test fixture: payments run in test mode only.",
     livePaymentsEnabled: false,
     ordersInTestMode: true,
+    liveRefundPolicy: null,
     purchaseCarriesToLaterEditions: true,
     bundles: [],
     orders: [
@@ -1119,6 +1120,7 @@ const answers: Record<string, unknown> = {
     ],
     disputes: [],
     policy: "Synthetic refund policy.",
+    liveRefundPolicy: null,
   }),
   [`GET /admin/payment-concerns`]: api.GetFinancePaymentConcernsResponse.parse({
     concerns: [],
@@ -1338,6 +1340,21 @@ const answers: Record<string, unknown> = {
         defaultValue: true,
         max: null,
         values: [],
+      },
+    ],
+  }),
+  // docs/architecture/live-payments.md, slice 2c: Valo's refund policy, one version recorded.
+  "GET /admin/owner-refund-policy": api.ListOwnerRefundPolicyResponse.parse({
+    versions: [
+      {
+        policyId: "00000000-0000-4000-8000-00000000c101",
+        version: "synthetic-refunds-1",
+        words: "Synthetic refund policy words, version one.",
+        wordsSha256: "a".repeat(64),
+        approvalReference:
+          "synthetic-owner-refund-approval (approved by the development owner, user_synthetic_owner)",
+        from: at(21),
+        to: null,
       },
     ],
   }),
@@ -4746,6 +4763,7 @@ test("a direct checkout shows only the chosen price and leaves an obsolete link 
         ],
         livePaymentsEnabled: false,
         ordersInTestMode: true,
+        liveRefundPolicy: null,
         purchaseCarriesToLaterEditions: true,
         bundles: [],
         orders: [],
@@ -4849,6 +4867,7 @@ test("a bundle on sale lists its templates and terms, and a bundle's order downl
       message: "Synthetic bundles.",
       livePaymentsEnabled: false,
       ordersInTestMode: true,
+      liveRefundPolicy: null,
       purchaseCarriesToLaterEditions: true,
       bundles: [bundle],
       orders: [paid],
@@ -4985,6 +5004,7 @@ test("in a launched production the purchases screen and an order's card say noth
         message: "Payments are taken by Paystack. A saved order does not prove payment.",
         livePaymentsEnabled: true,
         ordersInTestMode: false,
+        liveRefundPolicy: null,
         purchaseCarriesToLaterEditions: true,
         bundles: [],
         orders: [paid],
@@ -5010,6 +5030,135 @@ test("in a launched production the purchases screen and an order's card say noth
     assert.doesNotMatch(await page.locator("main").innerText(), /\btest\b/i);
     await settled(page);
     assert.deepEqual(await phoneProblems(page, "the purchases screen in a launched production"), []);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unknown, []);
+  } finally {
+    await close();
+  }
+});
+
+// docs/architecture/live-payments.md, slice 2c (PAY-008): once the owner records Valo's refund policy, a live order's
+// refund is asked for under the version in effect. The card shows its words, the customer accepts that version, and
+// the request names it; a request refused because the policy changed since reads the new version, which the
+// customer accepts again before asking.
+test("in a launched production a live order's refund is asked for under the version of Valo's refund policy in effect, which the customer accepts, and a version that changed since is read and accepted again", async () => {
+  const edition = "00000000-0000-4000-8000-00000000f311";
+  const policy = (n: number) => ({
+    version: `synthetic-refunds-${n}`,
+    words: `Synthetic refund policy, version ${n}.\nA refund is asked for within 14 days of the purchase.`,
+  });
+  const paid = {
+    id: "00000000-0000-4000-8000-00000000f313",
+    reference: "ORD-SYNTH-LIVE-REFUND",
+    title: "Synthetic letter",
+    amountKobo: 250000,
+    currency: "NGN",
+    status: "verified_success" as const,
+    createdAt: at(20),
+    lastCheckedAt: at(20),
+    licenceVersion: "synthetic-licence-1",
+    licenceText: "Synthetic licence.",
+    taxTreatment: "Synthetic tax treatment.",
+    vat: null,
+    contentVersionId: edition,
+    editions: [{ contentVersionId: edition, title: "Synthetic letter" }],
+    carriesToLaterEditions: true,
+    refundStatus: null,
+    receiptReference: "VALO-ORD-SYNTH-LIVE-REFUND",
+    refunds: [],
+    refundableKobo: 250000,
+    refundedKobo: 0,
+    refundPolicy: "Synthetic words for a live order's refund while no version of the policy is in effect.",
+    disputeStatus: null,
+  };
+  // The server, stood in for: the version in effect, which the owner may replace, and the requests it is sent.
+  const server = { policy: policy(1), asked: [] as Record<string, unknown>[] };
+  const live: Api = async (route, method, path, query) => {
+    const json = (status: number, body: unknown) =>
+      route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+    if (method === "GET" && path === "/workspace/purchases")
+      return json(
+        200,
+        api.GetCustomerPurchasesResponse.parse({
+          available: true,
+          message: "Payments are taken by Paystack. A saved order does not prove payment.",
+          livePaymentsEnabled: true,
+          ordersInTestMode: false,
+          liveRefundPolicy: server.policy,
+          purchaseCarriesToLaterEditions: true,
+          bundles: [],
+          orders: [paid],
+          products: [],
+          ownedDownloads: [],
+        }),
+      );
+    if (method === "POST" && path === `/workspace/orders/${paid.id}/refund`) {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      server.asked.push(body);
+      if (body.acceptedPolicyVersion !== server.policy.version)
+        return json(409, {
+          error:
+            "Valo's refund policy changed since you read it. Read the version now in effect and ask again. Nothing was changed.",
+        });
+      return json(
+        201,
+        api.RequestCommerceRefundResponse.parse({
+          reference: "00000000-0000-4000-8000-00000000f314",
+          status: "requested",
+        }),
+      );
+    }
+    await answer(route, method, path, query);
+  };
+  const { page, errors, unknown, close } = await phone("/workspace/purchases", live);
+  try {
+    await ready(page);
+    const accepting = (n: number) =>
+      page.getByRole("checkbox", {
+        name: `I accept Valo's refund policy, version synthetic-refunds-${n}, for this request.`,
+      });
+    const ask = page.getByRole("button", { name: "Request refund review" });
+    await expect(page.getByTestId("order-refund-wait")).toHaveCount(0);
+    // The words of the version in effect, under its label, in a box the customer can scroll with the keyboard.
+    const words = page.getByRole("region", { name: "Valo's refund policy, version synthetic-refunds-1" });
+    await expect(words).toHaveText(policy(1).words);
+    await expect(words).toHaveAttribute("tabindex", "0");
+    await page.getByLabel("Refund amount in NGN").fill("500");
+    await page.getByLabel("Reason for refund request").fill("Synthetic reason for a live refund.");
+    await expect(ask).toBeDisabled();
+    await accepting(1).check();
+    await expect(ask).toBeEnabled();
+    await settled(page);
+    assert.deepEqual(await phoneProblems(page, "a live order's refund under Valo's refund policy"), []);
+    // The owner's next version starts before the customer asks: the request names the version the customer read,
+    // and is refused. The card then reads the version now in effect, and asks for it to be accepted.
+    server.policy = policy(2);
+    await ask.click();
+    await expect(page.getByRole("alert")).toContainText("Valo's refund policy changed since you read it.");
+    await expect(
+      page.getByRole("region", { name: "Valo's refund policy, version synthetic-refunds-2" }),
+    ).toHaveText(policy(2).words);
+    await expect(accepting(2)).not.toBeChecked();
+    await expect(ask).toBeDisabled();
+    await accepting(2).check();
+    await ask.click();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Refund request saved for finance review." }),
+    ).toBeVisible();
+    // Each request named the version shown when it was sent; another version is another request, with a key of
+    // its own.
+    assert.deepEqual(
+      server.asked.map((body) => ({ ...body, requestKey: typeof body.requestKey })),
+      [1, 2].map((n) => ({
+        reason: "Synthetic reason for a live refund.",
+        amountKobo: 50000,
+        acceptedPolicyVersion: `synthetic-refunds-${n}`,
+        requestKey: "string",
+      })),
+    );
+    assert.notEqual(server.asked[0]!.requestKey, server.asked[1]!.requestKey);
+    // Nothing on the screen speaks of a test.
+    assert.doesNotMatch(await page.locator("main").innerText(), /\btest\b/i);
     assert.deepEqual(errors, []);
     assert.deepEqual(unknown, []);
   } finally {
@@ -5079,6 +5228,7 @@ test("back from the payment page, the purchases screen asks once for the status 
           message: "Synthetic purchases.",
           livePaymentsEnabled: false,
           ordersInTestMode: true,
+          liveRefundPolicy: null,
           purchaseCarriesToLaterEditions: true,
           bundles: [],
           orders: [order(1, waiting.reference, waiting.title, server.paid), earlier],
@@ -5217,6 +5367,7 @@ test("My Templates lists owned editions once, including older purchases and clos
     message: "Test purchases.",
     livePaymentsEnabled: false,
     ordersInTestMode: true,
+    liveRefundPolicy: null,
     purchaseCarriesToLaterEditions: true,
     bundles: [],
     orders: [],
@@ -5656,6 +5807,7 @@ test("with nothing for sale and no order, the purchases screen says so in plain 
         ownedDownloads: [],
         livePaymentsEnabled: false,
         ordersInTestMode: true,
+        liveRefundPolicy: null,
         purchaseCarriesToLaterEditions: true,
         bundles: [],
         orders: [],
@@ -8252,6 +8404,106 @@ test("the owner's settings panel previews a value's exact terms and records only
     assert.deepEqual(recorded, [
       { ...terms, reference: "synthetic-owner-setting-approval", confirm: checksum },
       { ...rule, reference: "synthetic-owner-setting-approval", confirm: checksum },
+    ]);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unknown, []);
+  } finally {
+    await close();
+  }
+});
+
+// docs/architecture/live-payments.md, slice 2c (PAY-008): the owner's refund policy panel lists each version with its
+// words, their checksum and where its approval is written, and records a new version only as previewed, with the
+// preview's checksum. The words are the owner's to write; these are synthetic.
+test("the owner's refund policy panel lists each version, previews a new version's exact words and records only what was previewed", async () => {
+  const checksum = "e".repeat(64),
+    wordsSha256 = "f".repeat(64);
+  const previews: unknown[] = [],
+    recorded: unknown[] = [];
+  const refundPolicy: Api = async (route, method, path, query) => {
+    if (method === "POST" && path === "/admin/owner-refund-policy/previews") {
+      const body = route.request().postDataJSON() as { version: string; words: string; from: string };
+      previews.push(body);
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(
+          api.PreviewOwnerRefundPolicyResponse.parse({ terms: body, wordsSha256, checksum }),
+        ),
+      });
+    } else if (method === "POST" && path === "/admin/owner-refund-policy") {
+      const body = route.request().postDataJSON() as { version: string };
+      recorded.push(body);
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(
+          api.RecordOwnerRefundPolicyResponse.parse({
+            policyId: "00000000-0000-4000-8000-00000000c102",
+            version: body.version,
+            from: at(25),
+            closed: [{ policyId: "00000000-0000-4000-8000-00000000c101", version: "synthetic-refunds-1" }],
+          }),
+        ),
+      });
+    } else await answer(route, method, path, query);
+  };
+  const { page, unknown, errors, close } = await phone("/staff", refundPolicy);
+  try {
+    await ready(page);
+    await page.getByTestId("tab-staff-system").click();
+    const panel = page.getByRole("region", { name: "Valo's refund policy" });
+    const versions = panel.getByRole("list", { name: "The versions of the refund policy, the newest first" });
+    await expect(versions).toContainText("Version synthetic-refunds-1");
+    await expect(versions).toContainText("From 21 Nov 2026, 10:00");
+    await expect(versions).toContainText(
+      "Approval: synthetic-owner-refund-approval (approved by the development owner, user_synthetic_owner)",
+    );
+    await versions.getByText("Read its words").click();
+    await expect(
+      versions.getByRole("region", { name: "The words of version synthetic-refunds-1" }),
+    ).toHaveText("Synthetic refund policy words, version one.");
+    await expect(versions).toContainText("SHA-256 " + "a".repeat(64));
+    const preview = panel.getByRole("button", { name: "Preview the exact version" });
+    await expect(preview).toBeDisabled();
+    const words = "Synthetic refund policy words, version two.";
+    await panel.getByLabel("Its label, such as refunds-2026-12").fill("synthetic-refunds-2");
+    await panel.getByLabel("The policy's words, as you approve them").fill(words);
+    await expect(panel.getByText(`${words.length} of 20 to 20,000 characters.`)).toBeVisible();
+    // A label the test policy could have is not previewed.
+    await panel.getByLabel("Its label, such as refunds-2026-12").fill("test-refunds-2");
+    await expect(preview).toBeDisabled();
+    await panel.getByLabel("Its label, such as refunds-2026-12").fill("synthetic-refunds-2");
+    await preview.click();
+    const shown = panel.getByTestId("owner-refund-policy-preview");
+    await expect(shown).toContainText("Labelsynthetic-refunds-2");
+    await expect(shown).toContainText("StartsWhen you record it");
+    await expect(shown.getByRole("region", { name: "The words you are recording" })).toHaveText(words);
+    await expect(shown).toContainText(wordsSha256);
+    await expect(shown).toContainText(checksum);
+    // A changed word asks for a new preview: recording confirms only the terms previewed.
+    await panel.getByLabel("The policy's words, as you approve them").fill(words.replace(".", "!"));
+    await expect(shown).toHaveCount(0);
+    await panel.getByLabel("The policy's words, as you approve them").fill(words);
+    await preview.click();
+    const record = panel.getByRole("button", { name: "Record this version" });
+    await expect(record).toBeDisabled();
+    await panel
+      .getByLabel("Where your approval is written, such as a decision's reference")
+      .fill("synthetic-owner-refund-approval-2");
+    await settled(page);
+    assert.deepEqual(await phoneProblems(page, "the owner's refund policy panel with a preview"), []);
+    // The check ends on a 320-pixel screen; the phone is 360 pixels wide again for recording.
+    await page.setViewportSize({ width: 360, height: 640 });
+    await record.click();
+    await expect(panel.getByRole("status")).toHaveText(
+      "Version synthetic-refunds-2 recorded, from 25 Nov 2026, 10:00. Version synthetic-refunds-1 closes then.",
+    );
+    const terms = { version: "synthetic-refunds-2", words, from: "now" };
+    // Two previews of the same terms: the changed words were never previewed.
+    assert.deepEqual(previews, [terms, terms]);
+    assert.deepEqual(recorded, [
+      { ...terms, reference: "synthetic-owner-refund-approval-2", confirm: checksum },
     ]);
     assert.deepEqual(errors, []);
     assert.deepEqual(unknown, []);

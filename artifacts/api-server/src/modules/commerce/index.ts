@@ -22,5 +22,7 @@ export * from "./owner-prices";
 export * from "./bundles";
 export * from "./owner-bundles";
 export * from "./owner-settings";
+export * from "./refund-policy";
+export * from "./owner-refund-policy";
 export * from "./valo-receipt-recovery-report";
 export * from "./valo-refunds";

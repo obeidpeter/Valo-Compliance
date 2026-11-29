@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { CommerceOrder, OwnedCheckoutDownload } from "@workspace/api-client-react";
+import type { CommerceOrder, LiveRefundPolicy, OwnedCheckoutDownload } from "@workspace/api-client-react";
 import { OrderCard } from "./purchase-order-card";
 
 // docs/architecture/editions.md, slice 2 (delegated decision 3): a purchase whose edition was replaced
@@ -39,10 +39,21 @@ const bought: OwnedCheckoutDownload = {
   title: order.title,
   downloadPath: "/api/workspace/manual-premium-templates/00000000-0000-4000-8000-00000000a201/download",
 };
-const render = (download: OwnedCheckoutDownload | undefined, shown: CommerceOrder = order, test = true) =>
+const render = (
+  download: OwnedCheckoutDownload | undefined,
+  shown: CommerceOrder = order,
+  test = true,
+  livePolicy: LiveRefundPolicy | null = null,
+) =>
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
-      <OrderCard order={shown} download={download} test={test} changed={async () => undefined} />
+      <OrderCard
+        order={shown}
+        download={download}
+        test={test}
+        livePolicy={livePolicy}
+        changed={async () => undefined}
+      />
     </QueryClientProvider>,
   );
 
@@ -169,4 +180,29 @@ test("a live order's card says nothing of a test, and offers no refund form unti
   const unpaid = render(undefined, { ...order, status: "created", receiptReference: null }, false);
   assert.match(unpaid, /Continue to Paystack&#x27;s checkout/);
   assert.doesNotMatch(unpaid, /\btest\b/i);
+});
+
+// docs/architecture/live-payments.md, slice 2c (PAY-008): once the owner records Valo's refund policy, a live order's
+// refund is asked for under the version in effect: its card shows the version's words and asks for it to be accepted.
+// A test order's card keeps the test policy, whatever version is in effect.
+test("a live order's card asks for a refund under the version of Valo's refund policy in effect, with its words, and a test order's under the test policy", () => {
+  const policy = { version: "synthetic-refunds-1", words: "Synthetic refund policy words.\nIn two lines." };
+  const live = render(bought, order, false, policy);
+  assert.doesNotMatch(live, /order-refund-wait/);
+  assert.match(live, /Request refund review/);
+  assert.match(
+    live,
+    /<h3 class="[^"]*" id="refund-policy-00000000-0000-4000-8000-00000000a101">Valo&#x27;s refund policy, version synthetic-refunds-1<\/h3>/,
+  );
+  // The words, in a box that scrolls with the keyboard, named by the heading.
+  assert.match(
+    live,
+    /<div class="[^"]*overflow-y-auto whitespace-pre-wrap[^"]*" tabindex="0" role="region" aria-labelledby="refund-policy-00000000-0000-4000-8000-00000000a101" data-testid="order-refund-policy">Synthetic refund policy words\.\nIn two lines\.<\/div>/,
+  );
+  assert.match(live, /I accept Valo&#x27;s refund policy, version synthetic-refunds-1, for this request\./);
+  assert.doesNotMatch(live, /\btest\b/i);
+  const tested = render(bought, order, true, policy);
+  assert.match(tested, /I accept this test-only refund policy for this request\./);
+  assert.match(tested, /<p class="my-3 text-sm">Synthetic refund policy\.<\/p>/);
+  assert.doesNotMatch(tested, /synthetic-refunds-1|order-refund-policy/);
 });

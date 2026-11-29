@@ -145,16 +145,32 @@ In three parts, each behind the same approval as slice 1.
   order it makes from a price or a bundle version that includes VAT is refused, rather than sold with a
   receipt that leaves the VAT out.
 
-### 2c. Valo's refund policy (PAY-008, PAY-009), proposed
+### 2c. Valo's refund policy (PAY-008, PAY-009), built
 
-- The refund policy is a version of its own: its words, recorded by the development owner, recently verified,
-  with the approval's reference and the checksum of exactly those words, from a moment on; a new version closes
-  the one before, and none changes in place.
-- A live order's refund form shows the version in effect, and a request names it; the server takes the request
-  only under that version, and records it. Until a version is recorded, a live order's refund is not asked for,
-  as in slice 1.
-- Finance approves a live order's refund only under a recorded version, and its screen says "Authorize refund"
-  for it. A test order's refund stays under the test policy.
+- Valo's refund policy is a sale policy of its own (`valo_sale_policies`, the policy `refunds`;
+  `20261129201736_sale_policies`), not a commercial setting: each version's label, its words, from 20 to 20,000
+  characters, and their SHA-256, which the database checks against the words, the approval's reference, and
+  when the version starts and ends. A label is never used twice, and never starts with `test-`, as the test
+  policy's own label does.
+- The development owner, recently verified, records a version on the owner's screen after a preview of its
+  exact terms and their checksum, as for prices; the owner's own sign-in is the approval's author. A new version
+  closes the open one when it starts, and none changes in place or is removed (`20261129201744_sale_policy_guards`).
+  The table keeps a history digest (ADM-009). A customer request reads the version in effect only through
+  `valo_sale_policy`, which returns its label, its words and their checksum, and nothing else.
+- A live order's card shows the version in effect, its words and a box to accept them. The request names the
+  version accepted, and the server takes it only while that version is in effect, holding it as checkout holds
+  the access rule, so that a version being recorded waits for the request or the request for it; the request
+  records the version. A request refused because the version changed since the customer read it leaves
+  nothing written; the card then reads the version now in effect and asks for it to be accepted. Until a
+  version is recorded, a live order's refund is not asked for, as in slice 1 (`LIVE_REFUNDS_WAIT`). A test
+  order's refund stays under the test policy (`test-refund-v1`), in development and staging only, and names it.
+- Finance approves a live order's refund only under a recorded version of Valo's refund policy, and a test
+  order's only under the test policy. The queue names each request's version, and shows the test policy where
+  test payments are taken and, in a launched production, the version in effect or that none is yet; the
+  button says "Authorize test refund" where test payments are taken and "Authorize refund" in a launched
+  production.
+- The policy's words are the owner's to write, and their legal read is the checklist's; nothing here writes them.
+  Like a price, a version reaches a launched production only by the owner's decision on how content reaches it.
 
 ## The runbook (slice 3)
 
@@ -171,5 +187,5 @@ off again.
 | 1 | The approval and the checklist; the capability; the mode, its keys, domains and webhook; the words by mode; the requests R1 allows; the payment jobs' schedules | Built, behind the owner's approval |
 | 2a | The receipt's seller: Valo's business details, and start-up's refusal of live payments without them | Built, behind the owner's approval |
 | 2b | The VAT a price includes, on the order and the receipt | Built |
-| 2c | Valo's refund policy, and live orders' refunds under it | Proposed |
+| 2c | Valo's refund policy, and live orders' refunds under it | Built, behind the owner's approval |
 | 3 | The runbook, and the records | Proposed |

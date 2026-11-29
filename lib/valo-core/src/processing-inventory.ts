@@ -387,6 +387,7 @@ export const tablesWithoutPersonalData: Readonly<Record<string, string>> = {
   valo_prices: "template prices and their terms",
   valo_bundles: "bundles of templates and their prices",
   valo_commercial_settings: "Valo's commercial settings",
+  valo_sale_policies: "Valo's own sale policies, such as its refund policy",
   valo_publication_policies: "Valo's publication policies",
   valo_content_versions: "Valo's templates and guides",
   valo_prepared_candidates: "content candidates awaiting their reviews",

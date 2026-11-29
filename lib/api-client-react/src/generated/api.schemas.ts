@@ -1546,6 +1546,114 @@ export interface OwnerSettingRecorded {
   closed: OwnerSettingRecordedClosedItem[];
 }
 
+export interface OwnerRefundPolicyVersion {
+  policyId: string;
+  version: string;
+  words: string;
+  /** @pattern ^[0-9a-f]{64}$ */
+  wordsSha256: string;
+  approvalReference: string;
+  from: string;
+  /** @nullable */
+  to: string | null;
+}
+
+export interface OwnerRefundPolicyPage {
+  /**
+     * The versions of Valo's refund policy, the newest first.
+     * @maxItems 20
+     */
+  versions: OwnerRefundPolicyVersion[];
+}
+
+export interface OwnerRefundPolicyTerms {
+  /**
+     * The version's label, such as refunds-2026-12
+     * @minLength 2
+     * @maxLength 63
+     */
+  version: string;
+  /**
+     * The policy's words, as the owner approves them: 20 to 20,000 characters
+     * @minLength 20
+     * @maxLength 40000
+     */
+  words: string;
+  /**
+     * now, or a time with its offset, such as 2026-12-01T00:00:00+01:00
+     * @minLength 3
+     * @maxLength 40
+     */
+  from: string;
+}
+
+export interface OwnerRefundPolicyExactTerms {
+  version: string;
+  words: string;
+  from: string;
+}
+
+export interface OwnerRefundPolicyPreview {
+  terms: OwnerRefundPolicyExactTerms;
+  /**
+     * The SHA-256 of the words, which the database checks
+     * @pattern ^[0-9a-f]{64}$
+     */
+  wordsSha256: string;
+  /** @pattern ^[0-9a-f]{64}$ */
+  checksum: string;
+}
+
+export interface OwnerRefundPolicyRecord {
+  /**
+     * @minLength 2
+     * @maxLength 63
+     */
+  version: string;
+  /**
+     * @minLength 20
+     * @maxLength 40000
+     */
+  words: string;
+  /**
+     * @minLength 3
+     * @maxLength 40
+     */
+  from: string;
+  /**
+     * Where the owner's approval is written
+     * @minLength 3
+     * @maxLength 160
+     */
+  reference: string;
+  /**
+     * The checksum the preview gave
+     * @pattern ^[0-9a-f]{64}$
+     */
+  confirm: string;
+}
+
+export type OwnerRefundPolicyRecordedClosedItem = {
+  policyId: string;
+  version: string;
+};
+
+export interface OwnerRefundPolicyRecorded {
+  policyId: string;
+  version: string;
+  from: string;
+  /** @maxItems 100 */
+  closed: OwnerRefundPolicyRecordedClosedItem[];
+}
+
+/**
+ * The version of Valo's refund policy in effect, under which a live order's refund is asked for (PAY-008)
+ */
+export interface LiveRefundPolicy {
+  version: string;
+  words: string;
+}
+
 export type CommerceOrderStatus = typeof CommerceOrderStatus[keyof typeof CommerceOrderStatus];
 
 
@@ -1673,6 +1781,8 @@ export interface OwnedCheckoutDownload {
 }
 
 export interface CustomerPurchases {
+  /** The version of Valo's refund policy in effect, under which a live order's refund is asked for, or null for test orders and while none is recorded (docs/architecture/live-payments.md, slice 2c). */
+  liveRefundPolicy: LiveRefundPolicy | null;
   available: boolean;
   message: string;
   /** Whether payments are taken in Paystack's live mode: only in a launched production whose code holds the owner's approval of live payments, with its switch on and a live key (docs/architecture/live-payments.md). */
@@ -1707,13 +1817,6 @@ export interface CommerceOrderInput {
   requestKey: string;
 }
 
-export type CommerceRefundInputAcceptedPolicyVersion = typeof CommerceRefundInputAcceptedPolicyVersion[keyof typeof CommerceRefundInputAcceptedPolicyVersion];
-
-
-export const CommerceRefundInputAcceptedPolicyVersion = {
-  'test-refund-v1': 'test-refund-v1',
-} as const;
-
 export interface CommerceRefundInput {
   /**
      * @minLength 10
@@ -1726,7 +1829,11 @@ export interface CommerceRefundInput {
      */
   amountKobo: number;
   requestKey: string;
-  acceptedPolicyVersion: CommerceRefundInputAcceptedPolicyVersion;
+  /**
+     * The refund policy's version the customer accepted, test-refund-v1 for a test order's
+     * @pattern ^[a-z0-9][a-z0-9.-]{1,62}$
+     */
+  acceptedPolicyVersion: string;
 }
 
 export type RefundDecisionInputDecision = typeof RefundDecisionInputDecision[keyof typeof RefundDecisionInputDecision];
@@ -1981,7 +2088,10 @@ export type FinanceRefundsDisputesItem = { [key: string]: unknown };
 export interface FinanceRefunds {
   refunds: RefundRecord[];
   disputes: FinanceRefundsDisputesItem[];
+  /** The test refund policy, under which a test order's refund is asked for */
   policy: string;
+  /** The version of Valo's refund policy in effect, or null while none is recorded (slice 2c). */
+  liveRefundPolicy: LiveRefundPolicy | null;
 }
 
 export interface CommerceActionInput { [key: string]: never }

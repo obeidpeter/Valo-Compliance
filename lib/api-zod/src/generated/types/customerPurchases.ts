@@ -7,10 +7,13 @@
  */
 import type { BundleOffer } from './bundleOffer';
 import type { CommerceOrder } from './commerceOrder';
+import type { LiveRefundPolicy } from './liveRefundPolicy';
 import type { OwnedCheckoutDownload } from './ownedCheckoutDownload';
 import type { TemplateOffer } from './templateOffer';
 
 export interface CustomerPurchases {
+  /** The version of Valo's refund policy in effect, under which a live order's refund is asked for, or null for test orders and while none is recorded (docs/architecture/live-payments.md, slice 2c). */
+  liveRefundPolicy: LiveRefundPolicy | null;
   available: boolean;
   message: string;
   /** Whether payments are taken in Paystack's live mode: only in a launched production whose code holds the owner's approval of live payments, with its switch on and a live key (docs/architecture/live-payments.md). */

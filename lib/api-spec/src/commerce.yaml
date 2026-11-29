@@ -443,6 +443,64 @@ paths:
         "403": { description: "Only the development owner, with recent verification" }
         "409": { description: A template cannot be in a bundle }
         "422": { description: A term is missing or malformed }
+  /admin/owner-refund-policy:
+    get:
+      operationId: listOwnerRefundPolicy
+      tags: [staff]
+      summary: Valo's refund policy and its versions, for the development owner (PAY-008)
+      description: >-
+        Each version of Valo's refund policy, the newest first (docs/architecture/live-payments.md, slice 2c).
+        Read-only. Development only.
+      responses:
+        "200":
+          description: The versions.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OwnerRefundPolicyPage" }
+        "401": { description: Sign-in required }
+        "403": { description: "Only the development owner, with recent verification" }
+    post:
+      operationId: recordOwnerRefundPolicy
+      tags: [staff]
+      summary: Record a version of Valo's refund policy
+      description: >-
+        Refused unless `confirm` is the checksum the preview gave for exactly these terms. The open version
+        closes when the new one starts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OwnerRefundPolicyRecord" }
+      responses:
+        "200":
+          description: The version recorded, and the versions it closed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OwnerRefundPolicyRecorded" }
+        "401": { description: Sign-in required }
+        "403": { description: "Only the development owner, with recent verification" }
+        "409": { description: "The version cannot start then, its label is taken, or the checksum is not of these terms" }
+        "422": { description: A term is missing or malformed }
+  /admin/owner-refund-policy/previews:
+    post:
+      operationId: previewOwnerRefundPolicy
+      tags: [staff]
+      summary: The exact terms of a version of Valo's refund policy and their checksum, which recording confirms
+      description: Writes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OwnerRefundPolicyTerms" }
+      responses:
+        "200":
+          description: The exact terms and their checksum.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OwnerRefundPolicyPreview" }
+        "401": { description: Sign-in required }
+        "403": { description: "Only the development owner, with recent verification" }
+        "422": { description: A term is missing or malformed }
   /admin/owner-settings:
     get:
       operationId: listOwnerSettings
@@ -861,10 +919,99 @@ schemas:
           properties:
             settingId: { type: string, format: uuid }
             value: { type: [integer, boolean], minimum: 0 }
+  OwnerRefundPolicyPage:
+    type: object
+    additionalProperties: false
+    required: [versions]
+    properties:
+      versions:
+        description: The versions of Valo's refund policy, the newest first.
+        type: array
+        maxItems: 20
+        items: { $ref: "#/components/schemas/OwnerRefundPolicyVersion" }
+  OwnerRefundPolicyVersion:
+    type: object
+    additionalProperties: false
+    required: [policyId, version, words, wordsSha256, approvalReference, from, to]
+    properties:
+      policyId: { type: string, format: uuid }
+      version: { type: string }
+      words: { type: string }
+      wordsSha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+      approvalReference: { type: string }
+      from: { type: string, format: date-time }
+      to: { type: [string, "null"], format: date-time }
+  OwnerRefundPolicyTerms:
+    type: object
+    additionalProperties: false
+    required: [version, words, from]
+    properties:
+      version: { type: string, minLength: 2, maxLength: 63, description: "The version's label, such as refunds-2026-12" }
+      words: { type: string, minLength: 20, maxLength: 40000, description: "The policy's words, as the owner approves them: 20 to 20,000 characters" }
+      from: { type: string, minLength: 3, maxLength: 40, description: "now, or a time with its offset, such as 2026-12-01T00:00:00+01:00" }
+  OwnerRefundPolicyExactTerms:
+    type: object
+    additionalProperties: false
+    required: [version, words, from]
+    properties:
+      version: { type: string }
+      words: { type: string }
+      from: { type: string }
+  OwnerRefundPolicyPreview:
+    type: object
+    additionalProperties: false
+    required: [terms, wordsSha256, checksum]
+    properties:
+      terms: { $ref: "#/components/schemas/OwnerRefundPolicyExactTerms" }
+      wordsSha256: { type: string, pattern: "^[0-9a-f]{64}$", description: "The SHA-256 of the words, which the database checks" }
+      checksum: { type: string, pattern: "^[0-9a-f]{64}$" }
+  OwnerRefundPolicyRecord:
+    type: object
+    additionalProperties: false
+    required: [version, words, from, reference, confirm]
+    properties:
+      version: { type: string, minLength: 2, maxLength: 63 }
+      words: { type: string, minLength: 20, maxLength: 40000 }
+      from: { type: string, minLength: 3, maxLength: 40 }
+      reference: { type: string, minLength: 3, maxLength: 160, description: Where the owner's approval is written }
+      confirm: { type: string, pattern: "^[0-9a-f]{64}$", description: The checksum the preview gave }
+  OwnerRefundPolicyRecorded:
+    type: object
+    additionalProperties: false
+    required: [policyId, version, from, closed]
+    properties:
+      policyId: { type: string, format: uuid }
+      version: { type: string }
+      from: { type: string, format: date-time }
+      closed:
+        type: array
+        maxItems: 100
+        items:
+          type: object
+          additionalProperties: false
+          required: [policyId, version]
+          properties:
+            policyId: { type: string, format: uuid }
+            version: { type: string }
+  LiveRefundPolicy:
+    type: object
+    additionalProperties: false
+    description: The version of Valo's refund policy in effect, under which a live order's refund is asked for (PAY-008)
+    required: [version, words]
+    properties:
+      version: { type: string }
+      words: { type: string }
   CustomerPurchases:
     type: object
-    required: [available, message, orders, products, bundles, ownedDownloads, livePaymentsEnabled, ordersInTestMode, purchaseCarriesToLaterEditions]
+    required: [available, message, orders, products, bundles, ownedDownloads, livePaymentsEnabled, ordersInTestMode, purchaseCarriesToLaterEditions, liveRefundPolicy]
     properties:
+      liveRefundPolicy:
+        description: >-
+          The version of Valo's refund policy in effect, under which a live order's refund is asked for, or null for test
+          orders and while none is recorded (docs/architecture/live-payments.md, slice 2c).
+        anyOf:
+          - { $ref: "#/components/schemas/LiveRefundPolicy" }
+          - { type: "null" }
       available: { type: boolean }
       message: { type: string }
       livePaymentsEnabled:
@@ -951,7 +1098,10 @@ schemas:
       reason: { type: string, minLength: 10, maxLength: 1500 }
       amountKobo: { type: integer, minimum: 1, maximum: 2147483647 }
       requestKey: { type: string, format: uuid }
-      acceptedPolicyVersion: { type: string, enum: [test-refund-v1] }
+      acceptedPolicyVersion:
+        type: string
+        pattern: "^[a-z0-9][a-z0-9.-]{1,62}$"
+        description: The refund policy's version the customer accepted, test-refund-v1 for a test order's
   RefundDecisionInput:
     type: object
     additionalProperties: false
@@ -1113,11 +1263,16 @@ schemas:
       history: { type: array, items: { type: object, additionalProperties: true } }
   FinanceRefunds:
     type: object
-    required: [refunds, disputes, policy]
+    required: [refunds, disputes, policy, liveRefundPolicy]
     properties:
       refunds: { type: array, items: { $ref: "#/components/schemas/RefundRecord" } }
       disputes: { type: array, items: { type: object, additionalProperties: true } }
-      policy: { type: string }
+      policy: { type: string, description: "The test refund policy, under which a test order's refund is asked for" }
+      liveRefundPolicy:
+        description: The version of Valo's refund policy in effect, or null while none is recorded (slice 2c).
+        anyOf:
+          - { $ref: "#/components/schemas/LiveRefundPolicy" }
+          - { type: "null" }
   CommerceActionInput:
     type: object
     additionalProperties: false

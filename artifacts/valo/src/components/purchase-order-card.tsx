@@ -6,6 +6,7 @@ import {
   getDownloadCommerceReceiptUrl,
   requestCommerceRefund,
   type CommerceOrder,
+  type LiveRefundPolicy,
   type OwnedCheckoutDownload,
   type WorkspaceMessage,
 } from "@workspace/api-client-react";
@@ -16,6 +17,9 @@ import { formatDateTime, formatNaira, formatPercent } from "@/lib/format";
 import { basePath } from "@/lib/env";
 import { messageLabel, messageMeaning } from "@/lib/message-words";
 import { orderStatusLabel } from "@/lib/order-status-words";
+
+/** The test refund policy's version, under which a test order's refund is asked for. */
+const TEST_REFUND_POLICY_VERSION = "test-refund-v1";
 
 /** A template a bundle's order grants, with its download while the purchase holds it. */
 export type BundleFile = {
@@ -42,6 +46,7 @@ export function OrderCard({
   bundleFiles,
   messages,
   test,
+  livePolicy,
   changed,
 }: {
   order: CommerceOrder;
@@ -56,6 +61,11 @@ export function OrderCard({
   /** Whether the order was made in Paystack's test mode, as every order is in development and staging. A launched
    * production's orders are live ones, and their card says nothing of a test (docs/architecture/live-payments.md). */
   test: boolean;
+  /**
+   * The version of Valo's refund policy in effect (docs/architecture/live-payments.md, slice 2c), under which a live
+   * order's refund is asked for. Without one, a live order's card says where to go instead.
+   */
+  livePolicy?: LiveRefundPolicy | null | undefined;
   changed: () => Promise<unknown>;
 }) {
   const about = (kind: WorkspaceMessage["kind"], refundReference: string | null) =>
@@ -67,10 +77,17 @@ export function OrderCard({
     [error, setError] = useState<string | null>(null);
   const [reason, setReason] = useState(""),
     [notice, setNotice] = useState<string | null>(null);
+  // The version the customer accepted: acceptance is of the version shown, and a new one asks for it again.
   const [amount, setAmount] = useState(""),
-    [policyAccepted, setPolicyAccepted] = useState(false);
+    [acceptedVersion, setAcceptedVersion] = useState<string | null>(null);
   const refundKey = useRef<{ fingerprint: string; key: string } | null>(null);
   useDisputeDirty(Boolean(amount.trim() || reason.trim() || busy));
+  // The policy a refund is asked for under: the test policy for a test order; for a live order, the version of
+  // Valo's refund policy in effect, or none until one is recorded (docs/architecture/live-payments.md, slice 2c).
+  const refundTerms = test
+    ? { version: TEST_REFUND_POLICY_VERSION, words: order.refundPolicy }
+    : (livePolicy ?? null);
+  const policyAccepted = refundTerms !== null && acceptedVersion === refundTerms.version;
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError(null);
@@ -314,12 +331,12 @@ export function OrderCard({
         </section>
       )}
       {/* A live order's refund waits for Valo's own refund policy (live payments, slice 2): its card says where to go. */}
-      {!test && order.status === "verified_success" && order.refundableKobo > 0 && (
+      {!refundTerms && order.status === "verified_success" && order.refundableKobo > 0 && (
         <p className="mt-6 border-t pt-4 text-sm" data-testid="order-refund-wait">
           {order.refundPolicy}
         </p>
       )}
-      {test && order.status === "verified_success" && order.refundableKobo > 0 && (
+      {refundTerms && order.status === "verified_success" && order.refundableKobo > 0 && (
         <form
           className="mt-6 border-t pt-4"
           onSubmit={(e) => {
@@ -330,18 +347,26 @@ export function OrderCard({
               const kobo = BigInt(match[1]!) * 100n + BigInt((match[2] ?? "").padEnd(2, "0"));
               if (kobo <= 0n || kobo > BigInt(order.refundableKobo))
                 throw Error("The amount must fit within the unreserved balance.");
-              const fingerprint = JSON.stringify([reason, String(kobo)]);
+              // A request is these details under this version: another version is another request.
+              const fingerprint = JSON.stringify([reason, String(kobo), refundTerms.version]);
               if (refundKey.current?.fingerprint !== fingerprint)
                 refundKey.current = { fingerprint, key: crypto.randomUUID() };
-              await requestCommerceRefund(order.id, {
-                reason,
-                amountKobo: Number(kobo),
-                requestKey: refundKey.current!.key,
-                acceptedPolicyVersion: "test-refund-v1",
-              });
+              try {
+                await requestCommerceRefund(order.id, {
+                  reason,
+                  amountKobo: Number(kobo),
+                  requestKey: refundKey.current!.key,
+                  acceptedPolicyVersion: refundTerms.version,
+                });
+              } catch (e) {
+                // A request refused because the policy changed is answered by the version now in effect: the card
+                // reads it, and asks for it to be accepted before the next request.
+                await changed();
+                throw e;
+              }
               setReason("");
               setAmount("");
-              setPolicyAccepted(false);
+              setAcceptedVersion(null);
               refundKey.current = null;
               setNotice(
                 "Refund request saved for finance review. No refund has been completed and your drafts remain unchanged.",
@@ -377,15 +402,35 @@ export function OrderCard({
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />
-          <p className="my-3 text-sm">{order.refundPolicy}</p>
+          {test ? (
+            <p className="my-3 text-sm">{refundTerms.words}</p>
+          ) : (
+            <>
+              <h3 className="mt-3 text-sm font-medium" id={`refund-policy-${order.id}`}>
+                Valo's refund policy, version {refundTerms.version}
+              </h3>
+              {/* The words may be long: the box scrolls, and takes the keyboard so that it can be scrolled. */}
+              <div
+                className="my-2 max-h-60 overflow-y-auto whitespace-pre-wrap rounded-lg border p-3 text-sm"
+                tabIndex={0}
+                role="region"
+                aria-labelledby={`refund-policy-${order.id}`}
+                data-testid="order-refund-policy"
+              >
+                {refundTerms.words}
+              </div>
+            </>
+          )}
           <label className="my-3 flex items-start gap-2 text-sm">
             <input
               type="checkbox"
               required
               checked={policyAccepted}
-              onChange={(e) => setPolicyAccepted(e.target.checked)}
+              onChange={(e) => setAcceptedVersion(e.target.checked ? refundTerms.version : null)}
             />
-            I accept this test-only refund policy for this request.
+            {test
+              ? "I accept this test-only refund policy for this request."
+              : `I accept Valo's refund policy, version ${refundTerms.version}, for this request.`}
           </label>
           <button className="btn btn-secondary" disabled={busy || !policyAccepted}>
             Request refund review

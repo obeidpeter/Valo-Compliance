@@ -1636,6 +1636,10 @@ export const getCustomerPurchasesResponseBundlesItemTemplatesMax = 10;
 
 
 export const GetCustomerPurchasesResponse = zod.object({
+  "liveRefundPolicy": zod.union([zod.object({
+  "version": zod.string(),
+  "words": zod.string()
+}).describe('The version of Valo\'s refund policy in effect, under which a live order\'s refund is asked for (PAY-008)'),zod.null()]).describe('The version of Valo\'s refund policy in effect, under which a live order\'s refund is asked for, or null for test orders and while none is recorded (docs/architecture/live-payments.md, slice 2c).'),
   "available": zod.boolean(),
   "message": zod.string(),
   "livePaymentsEnabled": zod.boolean().describe('Whether payments are taken in Paystack\'s live mode: only in a launched production whose code holds the owner\'s approval of live payments, with its switch on and a live key (docs/architecture/live-payments.md).'),
@@ -1955,13 +1959,14 @@ export const requestCommerceRefundBodyReasonMax = 1500;
 
 export const requestCommerceRefundBodyAmountKoboMax = 2147483647;
 
+export const requestCommerceRefundBodyAcceptedPolicyVersionRegExp = new RegExp('^[a-z0-9][a-z0-9.-]{1,62}$');
 
 
 export const RequestCommerceRefundBody = zod.object({
   "reason": zod.string().min(requestCommerceRefundBodyReasonMin).max(requestCommerceRefundBodyReasonMax),
   "amountKobo": zod.int().min(1).max(requestCommerceRefundBodyAmountKoboMax),
   "requestKey": zod.uuid(),
-  "acceptedPolicyVersion": zod.enum(['test-refund-v1'])
+  "acceptedPolicyVersion": zod.string().regex(requestCommerceRefundBodyAcceptedPolicyVersionRegExp).describe('The refund policy\'s version the customer accepted, test-refund-v1 for a test order\'s')
 })
 
 export const RequestCommerceRefundResponse = zod.object({
@@ -2155,7 +2160,11 @@ export const GetFinanceRefundsResponse = zod.object({
   "failure": zod.string().nullable()
 })),
   "disputes": zod.array(zod.record(zod.string(), zod.unknown())),
-  "policy": zod.string()
+  "policy": zod.string().describe('The test refund policy, under which a test order\'s refund is asked for'),
+  "liveRefundPolicy": zod.union([zod.object({
+  "version": zod.string(),
+  "words": zod.string()
+}).describe('The version of Valo\'s refund policy in effect, under which a live order\'s refund is asked for (PAY-008)'),zod.null()]).describe('The version of Valo\'s refund policy in effect, or null while none is recorded (slice 2c).')
 })
 
 
@@ -2686,6 +2695,106 @@ export const PreviewOwnerBundleResponse = zod.object({
   "withoutVatKobo": zod.int().min(previewOwnerBundleResponseVatOneWithoutVatKoboMin)
 }).describe('The VAT an amount includes, worked out once in kobo from its rate, half a kobo up, and the amount without it (docs/architecture/live-payments.md, slice 2b)'),zod.null()]).describe('The VAT the amount includes and the amount without it, or null when it includes none'),
   "checksum": zod.string().regex(previewOwnerBundleResponseChecksumRegExp)
+})
+
+
+/**
+ * Each version of Valo's refund policy, the newest first (docs/architecture/live-payments.md, slice 2c). Read-only. Development only.
+ * @summary Valo's refund policy and its versions, for the development owner (PAY-008)
+ */
+export const listOwnerRefundPolicyResponseVersionsItemWordsSha256RegExp = new RegExp('^[0-9a-f]{64}$');
+export const listOwnerRefundPolicyResponseVersionsMax = 20;
+
+
+
+export const ListOwnerRefundPolicyResponse = zod.object({
+  "versions": zod.array(zod.object({
+  "policyId": zod.uuid(),
+  "version": zod.string(),
+  "words": zod.string(),
+  "wordsSha256": zod.string().regex(listOwnerRefundPolicyResponseVersionsItemWordsSha256RegExp),
+  "approvalReference": zod.string(),
+  "from": zod.coerce.date(),
+  "to": zod.coerce.date().nullable()
+})).max(listOwnerRefundPolicyResponseVersionsMax).describe('The versions of Valo\'s refund policy, the newest first.')
+})
+
+
+/**
+ * Refused unless `confirm` is the checksum the preview gave for exactly these terms. The open version closes when the new one starts.
+ * @summary Record a version of Valo's refund policy
+ */
+export const recordOwnerRefundPolicyBodyVersionMin = 2;
+export const recordOwnerRefundPolicyBodyVersionMax = 63;
+
+export const recordOwnerRefundPolicyBodyWordsMin = 20;
+export const recordOwnerRefundPolicyBodyWordsMax = 40000;
+
+export const recordOwnerRefundPolicyBodyFromMin = 3;
+export const recordOwnerRefundPolicyBodyFromMax = 40;
+
+export const recordOwnerRefundPolicyBodyReferenceMin = 3;
+export const recordOwnerRefundPolicyBodyReferenceMax = 160;
+
+export const recordOwnerRefundPolicyBodyConfirmRegExp = new RegExp('^[0-9a-f]{64}$');
+
+
+export const RecordOwnerRefundPolicyBody = zod.object({
+  "version": zod.string().min(recordOwnerRefundPolicyBodyVersionMin).max(recordOwnerRefundPolicyBodyVersionMax),
+  "words": zod.string().min(recordOwnerRefundPolicyBodyWordsMin).max(recordOwnerRefundPolicyBodyWordsMax),
+  "from": zod.string().min(recordOwnerRefundPolicyBodyFromMin).max(recordOwnerRefundPolicyBodyFromMax),
+  "reference": zod.string().min(recordOwnerRefundPolicyBodyReferenceMin).max(recordOwnerRefundPolicyBodyReferenceMax).describe('Where the owner\'s approval is written'),
+  "confirm": zod.string().regex(recordOwnerRefundPolicyBodyConfirmRegExp).describe('The checksum the preview gave')
+})
+
+export const recordOwnerRefundPolicyResponseClosedMax = 100;
+
+
+
+export const RecordOwnerRefundPolicyResponse = zod.object({
+  "policyId": zod.uuid(),
+  "version": zod.string(),
+  "from": zod.coerce.date(),
+  "closed": zod.array(zod.object({
+  "policyId": zod.uuid(),
+  "version": zod.string()
+})).max(recordOwnerRefundPolicyResponseClosedMax)
+})
+
+
+/**
+ * Writes nothing.
+ * @summary The exact terms of a version of Valo's refund policy and their checksum, which recording confirms
+ */
+export const previewOwnerRefundPolicyBodyVersionMin = 2;
+export const previewOwnerRefundPolicyBodyVersionMax = 63;
+
+export const previewOwnerRefundPolicyBodyWordsMin = 20;
+export const previewOwnerRefundPolicyBodyWordsMax = 40000;
+
+export const previewOwnerRefundPolicyBodyFromMin = 3;
+export const previewOwnerRefundPolicyBodyFromMax = 40;
+
+
+
+export const PreviewOwnerRefundPolicyBody = zod.object({
+  "version": zod.string().min(previewOwnerRefundPolicyBodyVersionMin).max(previewOwnerRefundPolicyBodyVersionMax).describe('The version\'s label, such as refunds-2026-12'),
+  "words": zod.string().min(previewOwnerRefundPolicyBodyWordsMin).max(previewOwnerRefundPolicyBodyWordsMax).describe('The policy\'s words, as the owner approves them: 20 to 20,000 characters'),
+  "from": zod.string().min(previewOwnerRefundPolicyBodyFromMin).max(previewOwnerRefundPolicyBodyFromMax).describe('now, or a time with its offset, such as 2026-12-01T00:00:00+01:00')
+})
+
+export const previewOwnerRefundPolicyResponseWordsSha256RegExp = new RegExp('^[0-9a-f]{64}$');
+export const previewOwnerRefundPolicyResponseChecksumRegExp = new RegExp('^[0-9a-f]{64}$');
+
+
+export const PreviewOwnerRefundPolicyResponse = zod.object({
+  "terms": zod.object({
+  "version": zod.string(),
+  "words": zod.string(),
+  "from": zod.string()
+}),
+  "wordsSha256": zod.string().regex(previewOwnerRefundPolicyResponseWordsSha256RegExp).describe('The SHA-256 of the words, which the database checks'),
+  "checksum": zod.string().regex(previewOwnerRefundPolicyResponseChecksumRegExp)
 })
 
 

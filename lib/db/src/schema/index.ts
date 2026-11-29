@@ -56,6 +56,7 @@ export * from "./valo-notice-digests";
 export * from "./valo-rule-releases";
 export * from "./valo-rule-notices";
 export * from "./valo-ai-drafts";
+export * from "./valo-sale-policies";
 export * from "./valo-publication";
 export * from "./valo-manual-library";
 export * from "./valo-commerce";

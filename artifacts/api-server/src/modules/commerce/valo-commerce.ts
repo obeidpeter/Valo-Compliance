@@ -42,6 +42,7 @@ import { syncDispute } from "./valo-payment-disputes";
 import { refundBalance, testOrders } from "./valo-refund-provider";
 import { orderWords, purchasesMessage } from "./payment-words";
 import { orderVat } from "./sale-vat";
+import { refundPolicyWordsInEffect } from "./refund-policy";
 import { setting } from "../../platform/settings";
 import { assertSafetyActive, withSafetyDispatch } from "../sources";
 import { singleRow } from "../../platform/rows";
@@ -366,6 +367,9 @@ export async function purchases(actor: WorkspaceActor) {
       livePaymentsEnabled: paymentsMode() === "live",
       // A launched production's orders are live ones, whether live payments are on now or not.
       ordersInTestMode: testOrders(),
+      // The version of Valo's refund policy in effect, under which a live order's refund is asked for (live
+      // payments, slice 2c), or none for test orders and while none is recorded.
+      liveRefundPolicy: testOrders() ? null : await refundPolicyWordsInEffect(tx),
       hasMoreOrders,
       message: purchasesMessage(testOrders(), paymentsMode() === "live"),
       orders: orders.map((o) =>

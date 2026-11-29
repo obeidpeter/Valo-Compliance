@@ -229,7 +229,13 @@ test(
             await assert.rejects(requestOrderRefund(a, order, { ...p, amountKobo }));
           await assert.rejects(requestOrderRefund(a, order, { ...p, amountKobo: 10001 }), { status: 409 });
           // A launched production's orders are live ones, whose refunds wait for Valo's own refund policy (live
-          // payments, slice 2): none is taken there, whatever is asked, and nothing is written.
+          // payments, slice 2): until a version is recorded none is taken there, whatever is asked, and nothing is
+          // written. A version is never removed, and this test records some (its last subtest), as other tests in
+          // this database may: here the version open now closes, as the database lets a version close, from now,
+          // and none is in effect, as before any was recorded.
+          await db.execute(
+            sql`update valo_sale_policies set effective_to = now() where effective_to is null and effective_from <= now()`,
+          );
           const node = process.env.NODE_ENV;
           process.env.NODE_ENV = "production";
           try {
@@ -1349,6 +1355,119 @@ test(
             ).length,
             1,
           );
+        },
+      );
+      await t.test(
+        "a live order's refund is asked for only under the version of Valo's refund policy in effect, which its request records, and finance approves one only under a version the owner recorded",
+        async () => {
+          // A workspace of its own keeps these requests within the limits the earlier subtests reached.
+          const { recordRefundPolicyIn, refundPolicyTerms, refundPolicyTermsId } =
+            await import("./refund-policy");
+          const record = (version: string, words: string) => {
+            const terms = refundPolicyTerms({ version, words, from: "now" });
+            return db.transaction((tx) =>
+              recordRefundPolicyIn(tx, terms, {
+                approvedBy: "synthetic owner",
+                reference: "synthetic-refund-policy-approval",
+                confirm: refundPolicyTermsId(terms),
+              }),
+            );
+          };
+          const c = await resolveWorkspace(`synthetic-refund-live-${randomUUID()}`);
+          ids.push(c.workspaceId);
+          const tag = randomUUID().slice(0, 8);
+          const first = {
+            version: `synthetic-refunds-${tag}-1`,
+            words: "Synthetic refund policy words for live orders, version one.",
+          };
+          const second = {
+            version: `synthetic-refunds-${tag}-2`,
+            words: "Synthetic refund policy words for live orders, version two.",
+          };
+          const changed = {
+            status: 409,
+            message:
+              "Valo's refund policy changed since you read it. Read the version now in effect and ask again. Nothing was changed.",
+          };
+          const transitions = async (refund: string) =>
+            (
+              await db
+                .select({ reason: valoRefundTransitions.reason })
+                .from(valoRefundTransitions)
+                .where(eq(valoRefundTransitions.refundId, refund))
+            ).map((transition) => transition.reason);
+          await record(first.version, first.words);
+          const order = await fixture(c),
+            later = await fixture(c);
+          const asked = { ...payload(2000), acceptedPolicyVersion: first.version };
+          const node = process.env.NODE_ENV;
+          let underSecond: string;
+          process.env.NODE_ENV = "production";
+          try {
+            // The purchases answer and finance's queue give the version in effect, its label and its words.
+            assert.deepEqual((await purchases(c)).liveRefundPolicy, first);
+            assert.deepEqual((await financeRefunds(staff)).liveRefundPolicy, first);
+            // A request that accepts another version, or the test policy, is refused, and nothing is written.
+            for (const acceptedPolicyVersion of ["test-refund-v1", second.version])
+              await assert.rejects(
+                requestOrderRefund(c, order, { ...payload(2000), acceptedPolicyVersion }),
+                changed,
+              );
+            assert.deepEqual((await purchases(c)).orders.find((o) => o.id === order)?.refunds, []);
+            // One that accepts it is saved under it, with a reference that names no test; its retry gives it back.
+            const made = await requestOrderRefund(c, order, asked);
+            assert.deepEqual(await requestOrderRefund(c, order, asked), made);
+            const saved = await row(made.reference);
+            assert.equal(saved?.policyVersion, first.version);
+            assert.match(saved!.reference, /^vr-[0-9a-f-]{36}$/);
+            assert.deepEqual(await transitions(made.reference), ["Customer accepted " + first.version]);
+            // Once the owner's next version starts, a refund is asked for under it: a request that accepts the
+            // version the customer read before is refused. The request saved under it keeps it, and its retry
+            // still gives it back.
+            await record(second.version, second.words);
+            assert.deepEqual((await purchases(c)).liveRefundPolicy, second);
+            await assert.rejects(
+              requestOrderRefund(c, later, { ...payload(1000), acceptedPolicyVersion: first.version }),
+              changed,
+            );
+            assert.deepEqual(await requestOrderRefund(c, order, asked), made);
+            underSecond = (
+              await requestOrderRefund(c, later, { ...payload(1000), acceptedPolicyVersion: second.version })
+            ).reference;
+            assert.equal((await row(underSecond))?.policyVersion, second.version);
+            // Finance approves a live refund under a version the owner recorded, an earlier one too.
+            await decideRefund(staff, made.reference, decision());
+            assert.equal((await row(made.reference))?.status, "approved");
+            // A request under the test policy, or under a version never recorded, is not approved there.
+            for (const policyVersion of ["test-refund-v1", `synthetic-refunds-${tag}-unrecorded`]) {
+              const id = randomUUID();
+              await db.insert(valoRefundRequests).values({
+                id,
+                workspaceId: c.workspaceId,
+                orderId: await fixture(c),
+                reference: `vr-${id}`,
+                reason: "Controlled synthetic refund request",
+                amountKobo: 1000,
+                policyVersion,
+              });
+              await assert.rejects(decideRefund(staff, id, decision()), {
+                status: 409,
+                message: /^Legacy amount or policy is unconfirmed/,
+              });
+              assert.equal((await row(id))?.status, "requested");
+            }
+          } finally {
+            process.env.NODE_ENV = node;
+          }
+          // Where test payments are taken, orders are refunded under the test policy: neither answer gives a
+          // version of Valo's refund policy, and a request under one is not approved.
+          assert.equal((await purchases(c)).liveRefundPolicy, null);
+          assert.equal((await financeRefunds(staff)).liveRefundPolicy, null);
+          await assert.rejects(decideRefund(staff, underSecond, decision()), {
+            status: 409,
+            message: /^Legacy amount or policy is unconfirmed/,
+          });
+          assert.equal((await row(underSecond))?.status, "requested");
         },
       );
       console.log(

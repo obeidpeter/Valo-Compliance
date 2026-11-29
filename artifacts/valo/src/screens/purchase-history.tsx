@@ -299,6 +299,7 @@ function PurchaseHistoryContent() {
                       }
                       messages={messages.data}
                       test={test}
+                      livePolicy={q.data.liveRefundPolicy ?? null}
                       changed={refresh}
                     />
                   ))}

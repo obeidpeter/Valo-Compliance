@@ -76,6 +76,7 @@ import { acceptanceReviewRouter } from "./valo-acceptance-review";
 import { ownerPriceRouter } from "./valo-owner-prices";
 import { ownerBundleRouter } from "./valo-owner-bundles";
 import { ownerSettingRouter } from "./valo-owner-settings";
+import { ownerRefundPolicyRouter } from "./valo-owner-refund-policy";
 import { unsubscribeRouter } from "./valo-unsubscribe";
 import { pageTimingRouter } from "./valo-page-timing";
 const router = Router();
@@ -92,6 +93,7 @@ router.use(acceptanceReviewRouter);
 router.use(ownerPriceRouter);
 router.use(ownerBundleRouter);
 router.use(ownerSettingRouter);
+router.use(ownerRefundPolicyRouter);
 router.use(supportOperationsRouter);
 router.get("/public/discovery", async (_req, res) => {
   res.set("Cache-Control", "no-store");

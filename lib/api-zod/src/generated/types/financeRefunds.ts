@@ -6,10 +6,14 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { FinanceRefundsDisputesItem } from './financeRefundsDisputesItem';
+import type { LiveRefundPolicy } from './liveRefundPolicy';
 import type { RefundRecord } from './refundRecord';
 
 export interface FinanceRefunds {
   refunds: RefundRecord[];
   disputes: FinanceRefundsDisputesItem[];
+  /** The test refund policy, under which a test order's refund is asked for */
   policy: string;
+  /** The version of Valo's refund policy in effect, or null while none is recorded (slice 2c). */
+  liveRefundPolicy: LiveRefundPolicy | null;
 }

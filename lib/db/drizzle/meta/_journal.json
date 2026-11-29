@@ -946,6 +946,20 @@
       "when": 1795977616785,
       "tag": "20261129184016_vat_included_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1795983456307,
+      "tag": "20261129201736_sale_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1795983464796,
+      "tag": "20261129201744_sale_policy_guards",
+      "breakpoints": true
     }
   ]
 }
