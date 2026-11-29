@@ -136,6 +136,23 @@ export async function addOperationsSchedules(
   for (const domain of added) await insertSchedule(query, name, domain);
   return added;
 }
+/**
+ * Takes the schedules of the domains given off the queue: live payments' jobs, before a launched production goes
+ * back to a build without the owner's approval of live payments, whose worker refuses a schedule it does not expect
+ * (docs/valo/live-payments-runbook.md). Returns the domains whose schedule it removed, in the order given.
+ */
+export async function removeOperationsSchedules(
+  query: Query,
+  domains: readonly OperationalDomain[],
+  name: string = OPERATIONS_QUEUE,
+): Promise<OperationalDomain[]> {
+  const { rows } = (await query(
+    "DELETE FROM valo_jobs.schedule WHERE name=$1 AND key=ANY($2::text[]) RETURNING key",
+    [name, [...domains]],
+  )) as { rows: { key: string }[] };
+  const removed = new Set(rows.map((row) => row.key));
+  return domains.filter((domain) => removed.has(domain));
+}
 
 /**
  * The worker's check of the schedules it found: one for each task its profile schedules, and none for a

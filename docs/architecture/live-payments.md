@@ -174,11 +174,25 @@ In three parts, each behind the same approval as slice 1.
 
 ## The runbook (slice 3)
 
-`docs/valo/runbooks/live-payments.md`: the live merchant; the keys in the secret store and never in the
-repository; the webhook's address (`https://<site>/api/webhooks/paystack`) set in Paystack's live dashboard, its
-signature mode and secret, each read back and compared by a second person; recording the live key on the
-database; scheduling the payment jobs; the first real purchase and refund, by the owner; and turning live payments
-off again.
+[docs/valo/live-payments-runbook.md](../valo/live-payments-runbook.md): the live merchant; the keys in the secret
+store and never in the repository; the webhook's address (`https://<site>/api/webhooks/paystack`) set in Paystack's
+live dashboard, its signature mode and secret, each read back and compared by a second person; recording the live
+key on the database; scheduling the payment jobs; the first real purchase and refund, by the owner; and switching
+live payments off again.
+
+- **No payment page while payments are off.** Checkout offered an order the Paystack page made for it before, even
+  with payments switched off, where a payment could be taken that nothing would check. It now refuses while
+  payments are not switched on with their key, a stored page as well as a new one; the order keeps its page and is
+  offered it again once they are on. The refusal, and any request that would ask Paystack while payments are off,
+  is in the words of the orders' mode (`paymentsClosed`): test mode's where test payments are taken, and in a
+  launched production words that name no test.
+- **The purchases screen says so.** In a launched production while live payments are not on, the purchases screen
+  shows the server's words in a notice, and a live order's card offers no payment page and no status check, which
+  would only be refused, and says why.
+- **Going back to an earlier build.** A build without the approval of live payments refuses the payment jobs'
+  schedules (`WORKER_SCHEDULES_UNEXPECTED`). `production-bootstrap --unschedule-live-payments`, with its own word
+  (`VALO_PAYMENT_JOBS_SCHEDULE=approved-payment-jobs-removal`), takes them off a launched production's database
+  again, and no other schedule; `--schedule-live-payments` adds them back.
 
 ## Slices
 
@@ -188,4 +202,4 @@ off again.
 | 2a | The receipt's seller: Valo's business details, and start-up's refusal of live payments without them | Built, behind the owner's approval |
 | 2b | The VAT a price includes, on the order and the receipt | Built |
 | 2c | Valo's refund policy, and live orders' refunds under it | Built, behind the owner's approval |
-| 3 | The runbook, and the records | Proposed |
+| 3 | The runbook; no payment page while payments are off; the payment jobs' schedules taken off again | Built, behind the owner's approval |

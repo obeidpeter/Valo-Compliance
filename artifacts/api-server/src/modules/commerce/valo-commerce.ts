@@ -28,6 +28,7 @@ import {
   paystackEventFamily,
   UnmatchedPaymentEvent,
   verifiedTransaction,
+  paymentsClosed,
   paymentsConfigured,
   paymentsMode,
   ordersMode,
@@ -730,10 +731,12 @@ async function checkoutOrder(
       );
     await assertPayableOrder(tx, actor, order);
     await endedOrdersLookedAt(tx, actor, orderEditions(order.line), looked);
+    // While payments are switched off, or have no key, no payment page is offered: not a new one, nor one made
+    // for this order before, where a payment could be taken that nothing here would check (live payments,
+    // slice 3). The order keeps its page, and is offered it again once payments are on.
+    if (!paymentsConfigured()) throw new ValoProblem(503, paymentsClosed());
     if (order.checkoutUrl) return order;
     if (!origin) throw new ValoProblem(503, "The trusted checkout return address is not configured.");
-    if (!paymentsConfigured())
-      throw new ValoProblem(503, "Sandbox checkout needs a configured test merchant.");
     const recent = await tx
       .select({ id: valoEvents.id })
       .from(valoEvents)

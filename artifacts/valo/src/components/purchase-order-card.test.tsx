@@ -44,6 +44,7 @@ const render = (
   shown: CommerceOrder = order,
   test = true,
   livePolicy: LiveRefundPolicy | null = null,
+  paymentsOpen = true,
 ) =>
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
@@ -52,6 +53,7 @@ const render = (
         download={download}
         test={test}
         livePolicy={livePolicy}
+        paymentsOpen={paymentsOpen}
         changed={async () => undefined}
       />
     </QueryClientProvider>,
@@ -132,6 +134,7 @@ test("a bundle's order lists each template it grants, with each one's download w
           download={undefined}
           bundleFiles={files(held)}
           test
+          paymentsOpen
           changed={async () => undefined}
         />
       </QueryClientProvider>,
@@ -180,6 +183,33 @@ test("a live order's card says nothing of a test, and offers no refund form unti
   const unpaid = render(undefined, { ...order, status: "created", receiptReference: null }, false);
   assert.match(unpaid, /Continue to Paystack&#x27;s checkout/);
   assert.doesNotMatch(unpaid, /\btest\b/i);
+});
+
+// docs/architecture/live-payments.md, slice 3: while live payments are not on, a live order's card offers no payment
+// page and no status check, which the server would refuse, and says why; a test order's card offers both, and the
+// server says what a test merchant needs.
+test("while payments are not open, a live order's card offers no payment page or status check and says why, and a test order's card offers both", () => {
+  const unpaid = { ...order, status: "pending" as const, receiptReference: null };
+  const closed = render(undefined, unpaid, false, null, false);
+  assert.doesNotMatch(closed, /Continue to Paystack&#x27;s checkout|Check payment status/);
+  assert.match(
+    closed,
+    /data-testid="order-payments-closed">Payments are not open at the moment, so this order cannot be paid, or its payment checked, now\. It stays in your purchases\.</,
+  );
+  assert.doesNotMatch(closed, /\btest\b/i);
+  // Once payments are on, both are offered and the sentence goes.
+  const open = render(undefined, unpaid, false, null, true);
+  assert.match(open, /Continue to Paystack&#x27;s checkout/);
+  assert.match(open, /Check payment status/);
+  assert.doesNotMatch(open, /order-payments-closed/);
+  // A paid live order offers no status check while payments are not open, and says nothing of paying.
+  const paid = render(bought, order, false, null, false);
+  assert.doesNotMatch(paid, /Check payment status|order-payments-closed/);
+  // A test order's card offers both whatever live payments are doing.
+  const tested = render(undefined, unpaid, true, null, false);
+  assert.match(tested, /Continue hosted test checkout/);
+  assert.match(tested, /Check payment status/);
+  assert.doesNotMatch(tested, /order-payments-closed/);
 });
 
 // docs/architecture/live-payments.md, slice 2c (PAY-008): once the owner records Valo's refund policy, a live order's

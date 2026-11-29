@@ -20,6 +20,7 @@ import {
   prepareEmptyQueue,
   recordIdentityKeys,
   scheduleLivePayments,
+  unscheduleLivePayments,
 } from "../lib/valo-production-bootstrap";
 /** A publishable key of the sign-in provider for a host, in its format: no credential, built here. */
 const publishableKey = (mode: "test" | "live", host: string) =>
@@ -899,6 +900,75 @@ test("the payment jobs are scheduled on a launched production's own database, on
   });
   assert.equal(installs, 1);
   // The identity row is read, and held, before the schedules are written.
+  assert.deepEqual(asked, [
+    "SELECT instance_id,environment,storage_fingerprint FROM valo_runtime_identity WHERE singleton=true FOR UPDATE",
+  ]);
+});
+
+// docs/valo/live-payments-runbook.md: before a launched production goes back to a build without the owner's approval of
+// live payments, whose worker refuses a schedule it does not expect, the operator takes the payment jobs' schedules off.
+test("the payment jobs' schedules are taken off a launched production's own database only with the operator's word for it", async () => {
+  const config = rehearsalConfiguration(env);
+  const launched = {
+    instance_id: config.databaseId,
+    environment: "production",
+    storage_fingerprint: config.storageFingerprint,
+  };
+  let row: Record<string, unknown> = launched;
+  const asked: string[] = [];
+  const query = async (sql: string) => {
+    asked.push(sql);
+    return { rows: sql.includes("FROM valo_runtime_identity") ? [row] : [] };
+  };
+  let removals = 0;
+  const remove = async () => {
+    removals += 1;
+    return ["paymentEvents", "refunds"];
+  };
+  // Only with its own word: not the schedule's, nor any other command's, and nothing is asked of the database first.
+  for (const VALO_PAYMENT_JOBS_SCHEDULE of [
+    undefined,
+    "",
+    "approved-payment-jobs",
+    "approved-live-payments",
+    "approved-production-launch",
+  ])
+    await assert.rejects(
+      unscheduleLivePayments(query, { ...env, VALO_PAYMENT_JOBS_SCHEDULE }, remove),
+      /EXPLICIT_PAYMENT_JOBS_REMOVAL_REQUIRED/,
+      String(VALO_PAYMENT_JOBS_SCHEDULE),
+    );
+  assert.deepEqual(asked, []);
+  const word = { ...env, VALO_PAYMENT_JOBS_SCHEDULE: "approved-payment-jobs-removal" };
+  // And the schedule command refuses the removal's word.
+  await assert.rejects(
+    scheduleLivePayments(query, word, remove, approval, paymentsApproval),
+    /EXPLICIT_PAYMENT_JOBS_SCHEDULE_REQUIRED/,
+  );
+  // Only this configuration's launched database: not the rehearsal's, staging's, development's, another database
+  // or one with other private files.
+  for (const other of [
+    { environment: "production-rehearsal" },
+    { environment: "staging" },
+    { environment: "development", storage_fingerprint: null },
+    { instance_id: "33333333-3333-4333-8333-333333333334" },
+    { storage_fingerprint: "0".repeat(64) },
+  ]) {
+    row = { ...launched, ...other };
+    await assert.rejects(
+      unscheduleLivePayments(query, word, remove),
+      /LAUNCHED_DATABASE_REQUIRED/,
+      JSON.stringify(other),
+    );
+  }
+  assert.equal(removals, 0);
+  row = launched;
+  asked.length = 0;
+  assert.deepEqual(await unscheduleLivePayments(query, word, remove), {
+    removed: ["paymentEvents", "refunds"],
+  });
+  assert.equal(removals, 1);
+  // The identity row is read, and held, before the schedules are taken off.
   assert.deepEqual(asked, [
     "SELECT instance_id,environment,storage_fingerprint FROM valo_runtime_identity WHERE singleton=true FOR UPDATE",
   ]);

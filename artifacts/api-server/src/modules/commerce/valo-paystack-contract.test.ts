@@ -20,7 +20,13 @@ import {
   paymentsMode,
   paymentsSwitchedOn,
   paystackAnswer,
+  paymentsClosed,
 } from "./valo-paystack-contract";
+// What a request is told while payments are not switched on with their key (live payments, slice 3).
+const TEST_PAYMENTS_CLOSED =
+  "Sandbox checkout needs a configured Paystack test merchant and explicit enablement. No charge or entitlement was created.";
+const LIVE_PAYMENTS_CLOSED =
+  "Payments are not open at the moment. Paystack was not asked, and nothing was charged or changed.";
 const raw = Buffer.from('{"event":"charge.success","data":{"id":123, "amount":1.50}}'),
   secret = "whsec_synthetic_control_not_a_credential";
 const signature = (t: number, body = raw, key = secret) =>
@@ -294,12 +300,15 @@ test("no merchant call is made with a live key, in production, in a deployment o
       "https://valo.example.invalid/return",
     );
   try {
-    const refused = { status: 503 };
+    // Each refusal is in its mode's words (live payments, slice 3): test mode's where test payments are taken, and
+    // in production words that name no test.
+    const refused = { status: 503, message: TEST_PAYMENTS_CLOSED },
+      closed = { status: 503, message: LIVE_PAYMENTS_CLOSED };
     for (const [why, change, refusal] of [
       ["a live key", { PAYSTACK_SECRET_KEY: "sk_live_synthetic_control_not_a_credential" }, refused],
       ["no key", { PAYSTACK_SECRET_KEY: undefined }, refused],
-      ["production", { NODE_ENV: "production" }, refused],
-      ["a deployment", { REPLIT_DEPLOYMENT: "1" }, refused],
+      ["production", { NODE_ENV: "production" }, closed],
+      ["a deployment", { REPLIT_DEPLOYMENT: "1" }, { status: 503 }],
       ["sandbox checkout not enabled", { VALO_SANDBOX_CHECKOUT_ENABLED: undefined }, refused],
       [
         "an isolated recovery run",
@@ -592,6 +601,24 @@ test("live payments are taken only in a launched production whose code holds the
   assert.equal(paymentsMode(development), "test");
   assert.equal(paymentsMode(staging), "test");
   assert.deepEqual(PAYMENTS_KEY_PREFIX, { test: "sk_test_", live: "sk_live_" });
+});
+
+// docs/architecture/live-payments.md, slice 3: while payments are not switched on with their key, a checkout, a stored
+// payment page, a status check or a refund is refused in the words of the process's orders' mode.
+test("while payments are not on with their key, a request is told so in test mode's words where test payments are taken, and in words that name no test in production", () => {
+  for (const env of [
+    { NODE_ENV: "development" },
+    { NODE_ENV: "development", VALO_SANDBOX_CHECKOUT_ENABLED: "true" },
+    { NODE_ENV: "production", VALO_ENVIRONMENT: "staging" },
+  ])
+    assert.equal(paymentsClosed(env), TEST_PAYMENTS_CLOSED, JSON.stringify(env));
+  for (const env of [
+    { NODE_ENV: "production" },
+    { NODE_ENV: "production", VALO_ENVIRONMENT: "production" },
+    { NODE_ENV: "production", VALO_LIVE_PAYMENTS: LIVE_PAYMENTS_WORD },
+  ])
+    assert.equal(paymentsClosed(env), LIVE_PAYMENTS_CLOSED, JSON.stringify(env));
+  assert.doesNotMatch(LIVE_PAYMENTS_CLOSED, /\btest\b|sandbox|merchant|approval|enablement/i);
 });
 
 // PAY-010: no recurring subscriptions, wallets, split settlements or provider collections in R1.

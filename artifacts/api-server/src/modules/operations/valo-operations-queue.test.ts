@@ -7,6 +7,7 @@ import {
   OPERATIONS_QUEUE,
   PAYMENT_DOMAINS,
   addOperationsSchedules,
+  removeOperationsSchedules,
   assertOperationsSchedules,
   installOperationsQueue,
   operationalJobRunner,
@@ -283,5 +284,59 @@ test("a launched production schedules the payment jobs only once the owner appro
       [...held, ...added],
       scheduledDomains(production, (capability, env) => allows(capability, env, launch, payments)),
     ),
+  );
+});
+
+// docs/valo/live-payments-runbook.md: before a launched production goes back to a build without the owner's approval of
+// live payments, the payment jobs' schedules are taken off its queue, and that build's worker then finds the ones it
+// expects; the build with the approval finds them missing until they are added again.
+test("the payment jobs' schedules are taken off the queue, and only theirs", async () => {
+  const calls: [string, unknown[] | undefined][] = [];
+  const removed = await removeOperationsSchedules(async (sql, values) => {
+    calls.push([sql, values]);
+    // The database returns the rows it removed in an order of its own, and holds no schedule for disputes.
+    return {
+      rows: ["refunds", "paymentReconciliation", "paymentEvents", "disputeActions"].map((key) => ({ key })),
+    };
+  }, PAYMENT_DOMAINS);
+  assert.deepEqual(calls, [
+    [
+      "DELETE FROM valo_jobs.schedule WHERE name=$1 AND key=ANY($2::text[]) RETURNING key",
+      [OPERATIONS_QUEUE, [...PAYMENT_DOMAINS]],
+    ],
+  ]);
+  // In the order given, and only those the queue held.
+  assert.deepEqual(removed, ["paymentEvents", "refunds", "disputeActions", "paymentReconciliation"]);
+  const launch = { approvedOn: "2026-11-29", checklistSha256: "0".repeat(64) };
+  const payments = {
+    approves: "live-payments" as const,
+    approvedOn: "2026-11-29",
+    checklistSha256: "1".repeat(64),
+  };
+  const production = { NODE_ENV: "production" };
+  const left = ["reminders", "historyIntegrity", "messages"];
+  // The build without the approval of live payments finds what it expects; the one with it finds them missing.
+  assert.doesNotThrow(() =>
+    assertOperationsSchedules(
+      left,
+      scheduledDomains(production, (capability, env) => allows(capability, env, launch, null)),
+    ),
+  );
+  assert.throws(
+    () =>
+      assertOperationsSchedules(
+        left,
+        scheduledDomains(production, (capability, env) => allows(capability, env, launch, payments)),
+      ),
+    /WORKER_SCHEDULES_MISSING/,
+  );
+  // And before they are taken off, the build without the approval refuses them.
+  assert.throws(
+    () =>
+      assertOperationsSchedules(
+        [...left, ...PAYMENT_DOMAINS],
+        scheduledDomains(production, (capability, env) => allows(capability, env, launch, null)),
+      ),
+    /WORKER_SCHEDULES_UNEXPECTED/,
   );
 });

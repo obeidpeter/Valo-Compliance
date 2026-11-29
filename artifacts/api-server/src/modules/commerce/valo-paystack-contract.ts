@@ -244,15 +244,19 @@ export function ordersMode(env: Record<string, string | undefined> = environment
 /** The refusal of a transaction, refund or dispute of another payment mode than this process's orders. */
 export const OTHER_MODE =
   "Paystack's answer is about another payment mode's records. No successful payment is assumed.";
+/**
+ * What a request is told while payments are not switched on with their key (docs/architecture/live-payments.md,
+ * slice 3): a checkout, a payment page made before, a status check or a refund. Test mode's words where test payments
+ * are taken; in a launched production, words that name no test. Paystack is not asked.
+ */
+export function paymentsClosed(env: Record<string, string | undefined> = environment()): string {
+  return ordersMode(env) === "test"
+    ? "Sandbox checkout needs a configured Paystack test merchant and explicit enablement. No charge or entitlement was created."
+    : "Payments are not open at the moment. Paystack was not asked, and nothing was charged or changed.";
+}
 function modeSecret(): { mode: PaymentsMode; key: string } {
   const mode = paymentsMode();
-  if (mode === null)
-    throw new ValoProblem(
-      503,
-      allows("test-payments")
-        ? "Sandbox checkout needs a configured Paystack test merchant and explicit enablement. No charge or entitlement was created."
-        : "Payments need the owner's approval, a configured Paystack merchant and explicit enablement. No charge or entitlement was created.",
-    );
+  if (mode === null) throw new ValoProblem(503, paymentsClosed());
   return { mode, key: setting("PAYSTACK_SECRET_KEY") ?? "" };
 }
 

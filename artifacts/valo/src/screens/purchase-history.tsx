@@ -122,6 +122,12 @@ function PurchaseHistoryContent() {
           its delivery is confirmed.
         </Notice>
       )}
+      {!test && q.data && !q.data.livePaymentsEnabled && (
+        // A launched production while live payments are not on (live payments, slice 3), in the server's words.
+        <Notice title="Payments are not open at the moment" className="mb-6">
+          {q.data.message}
+        </Notice>
+      )}
       {q.isLoading ? (
         <Skel className="h-48" />
       ) : q.isError ? (
@@ -300,6 +306,7 @@ function PurchaseHistoryContent() {
                       messages={messages.data}
                       test={test}
                       livePolicy={q.data.liveRefundPolicy ?? null}
+                      paymentsOpen={q.data.livePaymentsEnabled}
                       changed={refresh}
                     />
                   ))}

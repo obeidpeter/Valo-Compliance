@@ -17,11 +17,11 @@ export function orderWords(test: boolean) {
 }
 
 /** What the purchases screen says of payments: test mode's words where test payments are taken; in a launched
- * production, whether live payments are on. */
+ * production, whether live payments are on, and while they are not, that no payment page is offered (slice 3). */
 export function purchasesMessage(test: boolean, live: boolean): string {
   if (test)
     return "No live payments. Only server-verified Paystack test transactions can grant test purchases. Saved orders do not prove payment.";
   return live
     ? "Payments are taken by Paystack. Only a payment Paystack confirms to Valo grants a purchase. A saved order does not prove payment."
-    : "Payments are not open yet. A saved order does not prove payment.";
+    : "No payment page is offered until payments open again. Your orders are kept, and a saved order does not prove payment.";
 }

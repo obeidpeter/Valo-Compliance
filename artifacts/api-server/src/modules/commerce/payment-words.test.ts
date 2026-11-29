@@ -34,7 +34,7 @@ test("the purchases screen's message says test mode's words only where test paym
   );
   assert.equal(purchasesMessage(true, true), purchasesMessage(true, false));
   assert.match(purchasesMessage(false, true), /^Payments are taken by Paystack\. /);
-  assert.match(purchasesMessage(false, false), /^Payments are not open yet\. /);
+  assert.match(purchasesMessage(false, false), /^No payment page is offered until payments open again\. /);
   for (const live of [true, false]) {
     assert.doesNotMatch(purchasesMessage(false, live), /\btest\b/i);
     assert.match(purchasesMessage(false, live), /does not prove payment\.$/);

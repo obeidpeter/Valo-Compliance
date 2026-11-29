@@ -292,6 +292,31 @@ export async function exercisePremiumManualTemplate(call: Call, editor: string) 
       assert.equal(again.status, 200);
       assert.deepEqual(await again.json(), { url: hosted });
       assert.equal(asked.length, 1);
+      // While payments are switched off, or have no key, that page is not offered, where a payment could be taken
+      // that nothing would check, and Paystack is not asked; switched on again, the same page is offered, and the
+      // order kept it all along (live payments, slice 3).
+      for (const setting of ["VALO_SANDBOX_CHECKOUT_ENABLED", "PAYSTACK_SECRET_KEY"] as const) {
+        const value = process.env[setting];
+        delete process.env[setting];
+        try {
+          const closed = await checkout();
+          assert.equal(closed.status, 503, setting);
+          assert.deepEqual(
+            await closed.json(),
+            {
+              error:
+                "Sandbox checkout needs a configured Paystack test merchant and explicit enablement. No charge or entitlement was created.",
+            },
+            setting,
+          );
+        } finally {
+          process.env[setting] = value;
+        }
+      }
+      const reopened = await checkout();
+      assert.equal(reopened.status, 200);
+      assert.deepEqual(await reopened.json(), { url: hosted });
+      assert.equal(asked.length, 1);
       const [stored] = await db.select().from(valoOrders).where(eq(valoOrders.id, order.id));
       assert.deepEqual(
         { status: stored!.status, checkoutUrl: stored!.checkoutUrl },

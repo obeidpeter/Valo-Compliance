@@ -446,7 +446,7 @@ export const SETTINGS = {
   VALO_PAYMENT_JOBS_SCHEDULE: {
     group: "Production rehearsal",
     description:
-      "`approved-payment-jobs`, for the one-time command that adds the payment jobs' schedules to a launched production's database, on the first build with the owner's approval of live payments (docs/architecture/live-payments.md).",
+      "`approved-payment-jobs`, for the one-time command that adds the payment jobs' schedules to a launched production's database, on the first build with the owner's approval of live payments (docs/architecture/live-payments.md), or `approved-payment-jobs-removal`, for the command that takes them off again before it goes back to a build without that approval (docs/valo/live-payments-runbook.md).",
   },
 
   VALO_ISOLATED_RECOVERY: {

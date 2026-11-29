@@ -5037,6 +5037,91 @@ test("in a launched production the purchases screen and an order's card say noth
   }
 });
 
+// docs/architecture/live-payments.md, slice 3: in a launched production, while live payments are not on, the purchases
+// screen says so in the server's words, and a live order's card offers no payment page and no status check, which
+// would only be refused, and says why; once payments are on, both are offered again.
+test("in a launched production, while payments are not open, the purchases screen says so and a live order's card offers no payment page or status check", async () => {
+  const edition = "00000000-0000-4000-8000-00000000f311";
+  const pending = {
+    id: "00000000-0000-4000-8000-00000000f312",
+    reference: "ORD-SYNTH-CLOSED",
+    title: "Synthetic letter",
+    amountKobo: 250000,
+    currency: "NGN",
+    status: "pending" as const,
+    createdAt: at(20),
+    lastCheckedAt: at(20),
+    licenceVersion: "synthetic-licence-1",
+    licenceText: "Synthetic licence.",
+    taxTreatment: "Synthetic tax treatment.",
+    vat: null,
+    contentVersionId: edition,
+    editions: [{ contentVersionId: edition, title: "Synthetic letter" }],
+    carriesToLaterEditions: true,
+    refundStatus: null,
+    receiptReference: null,
+    refunds: [],
+    refundableKobo: 0,
+    refundedKobo: 0,
+    refundPolicy: "Synthetic words for a live order's refund, which waits for Valo's refund policy.",
+    disputeStatus: null,
+  };
+  const closed =
+    "No payment page is offered until payments open again. Your orders are kept, and a saved order does not prove payment.";
+  for (const open of [false, true]) {
+    const { page, errors, unknown, close } = await phone(
+      "/workspace/purchases",
+      except({
+        "GET /workspace/purchases": api.GetCustomerPurchasesResponse.parse({
+          available: true,
+          message: open ? "Payments are taken by Paystack. A saved order does not prove payment." : closed,
+          livePaymentsEnabled: open,
+          ordersInTestMode: false,
+          liveRefundPolicy: null,
+          purchaseCarriesToLaterEditions: true,
+          bundles: [],
+          orders: [pending],
+          products: [],
+          ownedDownloads: [],
+        }),
+      }),
+    );
+    try {
+      await ready(page);
+      const notice = page.getByTestId("notice").filter({ hasText: "Payments are not open at the moment" });
+      const pay = page.getByRole("button", { name: "Continue to Paystack's checkout" });
+      const check = page.getByRole("button", { name: "Check payment status" });
+      if (open) {
+        await expect(pay).toBeVisible();
+        await expect(check).toBeVisible();
+        await expect(notice).toHaveCount(0);
+        await expect(page.getByTestId("order-payments-closed")).toHaveCount(0);
+      } else {
+        await expect(notice).toBeVisible();
+        await expect(notice).toContainText(closed);
+        await expect(page.getByTestId("order-payments-closed")).toHaveText(
+          "Payments are not open at the moment, so this order cannot be paid, or its payment checked, now. It stays in your purchases.",
+        );
+        await expect(pay).toHaveCount(0);
+        await expect(check).toHaveCount(0);
+      }
+      assert.doesNotMatch(await page.locator("main").innerText(), /\btest\b/i);
+      await settled(page);
+      assert.deepEqual(
+        await phoneProblems(
+          page,
+          `the purchases screen in a launched production, payments ${open ? "open" : "not open"}`,
+        ),
+        [],
+      );
+      assert.deepEqual(errors, []);
+      assert.deepEqual(unknown, []);
+    } finally {
+      await close();
+    }
+  }
+});
+
 // docs/architecture/live-payments.md, slice 2c (PAY-008): once the owner records Valo's refund policy, a live order's
 // refund is asked for under the version in effect. The card shows its words, the customer accepts that version, and
 // the request names it; a request refused because the policy changed since reads the new version, which the

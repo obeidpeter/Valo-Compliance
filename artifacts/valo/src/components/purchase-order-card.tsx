@@ -47,6 +47,7 @@ export function OrderCard({
   messages,
   test,
   livePolicy,
+  paymentsOpen,
   changed,
 }: {
   order: CommerceOrder;
@@ -66,6 +67,12 @@ export function OrderCard({
    * order's refund is asked for. Without one, a live order's card says where to go instead.
    */
   livePolicy?: LiveRefundPolicy | null | undefined;
+  /**
+   * Whether Paystack can be asked about a live order now: only while live payments are on (live payments, slice 3).
+   * While they are not, a live order's card offers no payment page and no status check, and says why. A test order's
+   * card offers both, and the server says what a test merchant needs.
+   */
+  paymentsOpen: boolean;
   changed: () => Promise<unknown>;
 }) {
   const about = (kind: WorkspaceMessage["kind"], refundReference: string | null) =>
@@ -88,6 +95,8 @@ export function OrderCard({
     ? { version: TEST_REFUND_POLICY_VERSION, words: order.refundPolicy }
     : (livePolicy ?? null);
   const policyAccepted = refundTerms !== null && acceptedVersion === refundTerms.version;
+  // Whether Paystack can be asked about this order now (live payments, slice 3).
+  const askable = test || paymentsOpen;
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError(null);
@@ -210,6 +219,12 @@ export function OrderCard({
           no further charge, and the download below is that version.
         </p>
       )}
+      {!askable && ["created", "pending"].includes(order.status) && (
+        <p className="my-3 text-sm text-muted-foreground" data-testid="order-payments-closed">
+          Payments are not open at the moment, so this order cannot be paid, or its payment checked, now. It
+          stays in your purchases.
+        </p>
+      )}
       <div className="flex flex-wrap gap-3">
         {download && order.status === "verified_success" && (
           <>
@@ -234,7 +249,7 @@ export function OrderCard({
             )}
           </>
         )}
-        {!download && ["created", "pending"].includes(order.status) && (
+        {!download && askable && ["created", "pending"].includes(order.status) && (
           <button
             className="btn btn-primary"
             disabled={busy}
@@ -248,20 +263,22 @@ export function OrderCard({
             {test ? "Continue hosted test checkout" : "Continue to Paystack's checkout"}
           </button>
         )}
-        <button
-          className="btn btn-secondary"
-          disabled={busy}
-          onClick={() =>
-            void run(async () => {
-              await refreshCommerceOrder(order.id, {});
-              setNotice(
-                "Status checked with Paystack. A browser return URL is never treated as proof of payment.",
-              );
-            })
-          }
-        >
-          Check payment status
-        </button>
+        {askable && (
+          <button
+            className="btn btn-secondary"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                await refreshCommerceOrder(order.id, {});
+                setNotice(
+                  "Status checked with Paystack. A browser return URL is never treated as proof of payment.",
+                );
+              })
+            }
+          >
+            Check payment status
+          </button>
+        )}
         {order.receiptReference && (
           // PAY-009: the receipt as a file, made from the order's record each time it is asked for. Its
           // words are short enough to stay on one line of a 320-pixel screen.

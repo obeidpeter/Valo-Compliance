@@ -5,6 +5,7 @@ import {
   prepareEmptyQueue,
   recordIdentityKeys,
   scheduleLivePayments,
+  unscheduleLivePayments,
   type OperationsInstall,
 } from "../lib/valo-production-bootstrap";
 import { readFile } from "node:fs/promises";
@@ -19,6 +20,7 @@ import { environment, setting } from "../platform/settings";
 import {
   addOperationsSchedules,
   PAYMENT_DOMAINS,
+  removeOperationsSchedules,
   scheduledDomains,
   writeOperationsQueue,
 } from "../modules/operations";
@@ -27,7 +29,8 @@ import {
 // configuration names, after a key is added or changed (launch-profiles.md, slice 5). A rehearsal's becomes
 // production's once, on a build with the owner's approval of the launch (launch-change.md, slice 2). A launched
 // production's gets the payment jobs' schedules once, on a build with the owner's approval of live payments too
-// (live-payments.md).
+// (live-payments.md), and has them taken off again before it goes back to a build without that approval
+// (live-payments-runbook.md).
 const OPTIONS = {
   "--assign-empty-rehearsal": ["production", "assign"],
   "--assign-empty-staging": ["staging", "assign"],
@@ -35,6 +38,7 @@ const OPTIONS = {
   "--record-staging-keys": ["staging", "record-keys"],
   "--launch-production": ["production", "launch"],
   "--schedule-live-payments": ["production", "schedule-payments"],
+  "--unschedule-live-payments": ["production", "unschedule-payments"],
 } as const;
 const option = process.argv.slice(2).join(" ");
 const [profile, operation] = Object.hasOwn(OPTIONS, option) ? OPTIONS[option as keyof typeof OPTIONS] : [];
@@ -45,6 +49,10 @@ const FAILED = {
   "schedule-payments": {
     production: "LIVE_PAYMENTS_SCHEDULE_FAILED",
     staging: "LIVE_PAYMENTS_SCHEDULE_FAILED",
+  },
+  "unschedule-payments": {
+    production: "LIVE_PAYMENTS_UNSCHEDULE_FAILED",
+    staging: "LIVE_PAYMENTS_UNSCHEDULE_FAILED",
   },
 } as const;
 let client: Client | undefined;
@@ -77,6 +85,10 @@ try {
   else if (operation === "schedule-payments")
     result = await scheduleLivePayments(query, environment(), (q) =>
       addOperationsSchedules(q, PAYMENT_DOMAINS),
+    );
+  else if (operation === "unschedule-payments")
+    result = await unscheduleLivePayments(query, environment(), (q) =>
+      removeOperationsSchedules(q, PAYMENT_DOMAINS),
     );
   else {
     const construction = await readFile(

@@ -241,6 +241,27 @@ export async function scheduleLivePayments(
   await holdLaunchedDatabase(query, config);
   return { scheduled: await installSchedules(query) };
 }
+const PAYMENT_JOBS_REMOVAL_WORD = "approved-payment-jobs-removal";
+/**
+ * Takes the payment jobs' schedules off a launched production's database again (docs/valo/live-payments-runbook.md):
+ * `production-bootstrap --unschedule-live-payments`, with `VALO_PAYMENT_JOBS_SCHEDULE=approved-payment-jobs-removal`
+ * and the migration's own login, run by the operator with the worker stopped, before production goes back to a
+ * build that does not hold the owner's approval of live payments, whose worker refuses a schedule it does not expect.
+ * A build that holds the approval refuses to work without them, until `--schedule-live-payments` adds them again.
+ * Only this configuration's launched database. Switching live payments off needs none of this: the jobs then take
+ * no payment.
+ */
+export async function unscheduleLivePayments(
+  query: Query,
+  env: Record<string, string | undefined>,
+  removeSchedules: OperationsInstall,
+) {
+  const config = rehearsalConfiguration(env);
+  if (env.VALO_PAYMENT_JOBS_SCHEDULE !== PAYMENT_JOBS_REMOVAL_WORD)
+    throw Error("EXPLICIT_PAYMENT_JOBS_REMOVAL_REQUIRED");
+  await holdLaunchedDatabase(query, config);
+  return { removed: await removeSchedules(query) };
+}
 /**
  * Holds the identity row of this configuration's launched production database until the transaction ends, and
  * refuses any other: the rehearsal's, staging's, development's, another database or one with other private files.
