@@ -7532,6 +7532,132 @@
       "file": "artifacts/valo/src/lib/launch.test.tsx",
       "test": "the paths the middleware does not see stay out of search engines, and the pages' header is the middleware's",
       "proves": "The web build's configuration keeps the API's paths, the build's static files and the two icons out of search engines and leaves the pages' own header to the middleware, and the root layout describes the site as the build is."
+    },
+    {
+      "requirement": "PAY-002",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/commerce/valo-paystack-contract.test.ts",
+      "test": "live payments are taken only in a launched production whose code holds the owner's approval of them, with their switch and a live key, and test payments only where the profile has them",
+      "proves": "With approvals made in the test, payments are taken in test mode only in development and staging with the sandbox switch and a test key, and in live mode only in a launched production whose code holds both approvals, with VALO_LIVE_PAYMENTS set to its word and a live key; a live key, the live switch or the sandbox switch in the other profile, the rehearsal, a missing approval or another word takes none; where payments are taken they are in the mode of the process's orders; and with the approvals in the code, which are null, production takes none. It does not make a request in live mode."
+    },
+    {
+      "requirement": "PAY-002",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/commerce/valo-paystack-contract.test.ts",
+      "test": "an answer about another payment mode's records is never used, wherever it names the mode",
+      "proves": "An answer that names another mode's domain at any depth, in a list, a nested transaction or a refund, is refused, one that names none is the mode's own, and through Paystack's own request in test mode a verified transaction that says live is refused while the same one in test mode is used."
+    },
+    {
+      "requirement": "PAY-010",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/commerce/valo-paystack-contract.test.ts",
+      "test": "Valo asks Paystack only for a checkout, a verification, a day's list, refunds and disputes, and refuses any other request before it is sent",
+      "proves": "The allowed requests are exactly a checkout, a transaction's verification, a day's list by page, a refund and its look-up, and a dispute, its upload address, evidence and answer; subscriptions, plans, transfers, splits, sub-accounts, customers, dedicated accounts, saved-card charges, the balance and any other method, path or extra query are refused, and through Paystack's own request with test payments set up nothing is sent for them, while a request Valo makes is sent."
+    },
+    {
+      "requirement": "PAY-009",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/commerce/payment-words.test.ts",
+      "test": "a test order's words say it is a test, a live order's say nothing of one, and each receipt says what it is not",
+      "proves": "A test order's receipt reference, notice, PDF title, transaction label and refund policy say test mode's words, a live order's say nothing of a test, and both receipts' notices say they are not a customer-generated business invoice, a government receipt or an official tax invoice; a live order's refund request is answered with its refund words and that nothing was changed."
+    },
+    {
+      "requirement": "PAY-009",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/commerce/payment-words.test.ts",
+      "test": "the purchases screen's message says test mode's words only where test payments are taken",
+      "proves": "The purchases answer's message speaks of test transactions only where test payments are taken, and in a launched production says whether payments are taken by Paystack or not open yet, with no word of a test, and that a saved order does not prove payment."
+    },
+    {
+      "requirement": "PAY-009",
+      "job": "foundation",
+      "file": "artifacts/valo/src/components/purchase-order-card.test.tsx",
+      "test": "a live order's card says nothing of a test, and offers no refund form until Valo's refund policy is recorded",
+      "proves": "A test order's card names a test receipt, a test purchase, its refund form and the test-only policy; a live order's card has no word of a test, names its receipt, says what the receipt is not, shows the words of a refund that waits instead of the form, and offers its checkout in Paystack's name."
+    },
+    {
+      "requirement": "PAY-009",
+      "job": "web-performance",
+      "file": "artifacts/api-server/src/scripts/workspace-accessibility.test.ts",
+      "test": "in a launched production the purchases screen and an order's card say nothing of a test, and a live order's refund waits for Valo's refund policy",
+      "proves": "In a browser, with an answer that says the orders are live, the purchases screen has no notice of switched-off payments and no test order button, the order's receipt link, note and refund words are a live order's, no refund form is offered, nothing on the screen says test, and the screen passes the phone checks."
+    },
+    {
+      "requirement": "PAY-002",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/profile-capabilities.test.ts",
+      "test": "the owner's approval of live payments gives a launched production the payment jobs and live payments, and nothing without the launch",
+      "proves": "With approvals made in the test, a launched production with the approval of live payments has the payment jobs and live payments and never test payments, and nothing else changes; without the launch, without the approval or in development and staging, it adds nothing; and with the approvals in the code production has neither."
+    },
+    {
+      "requirement": "PAY-002",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/valo-runtime-activation.test.ts",
+      "test": "start-up takes the live payments switch only in a launched production whose code holds the owner's approval of them, with a live key, and staging never",
+      "proves": "Start-up accepts VALO_LIVE_PAYMENTS only with its word in a launched production whose code holds both approvals and with a live key, refuses it with the code's approvals, either approval missing, the rehearsal or another word, and with no key or a test key, ignores it unset or empty, keeps production's sandbox switches off, and staging refuses it as production's setting."
+    },
+    {
+      "requirement": "PAY-002",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/valo-runtime-activation.test.ts",
+      "test": "the payment jobs are scheduled on a launched production's own database, on a build with both approvals, with the operator's word",
+      "proves": "The command asks the database nothing without both approvals in the code or without its own word, which no other command's stands in for, refuses the rehearsal's, staging's, development's, another database or one with other private files, and on this configuration's launched database reads and holds the identity row before it writes the schedules."
+    },
+    {
+      "requirement": "PAY-002",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/operations/valo-operations-queue.test.ts",
+      "test": "a launched production schedules the payment jobs only once the owner approves live payments, and the command adds only those it lacks",
+      "proves": "The five payment tasks need the payment jobs' capability; a launched production schedules them only with the approval of live payments and nothing without the launch; the command writes a schedule, as the bootstrap does, for each payment task the queue lacks and nothing when run again, after which the worker finds each schedule its profile expects."
+    },
+    {
+      "requirement": "PAY-002",
+      "job": "foundation",
+      "file": "scripts/src/valo/launch-approval.test.ts",
+      "test": "an approval of live payments names the day and its own checklist's exact text, and no other approval stands for it",
+      "proves": "An approval of live payments must name a real day and the SHA-256 of the live payments checklist's exact text: a changed checklist, the launch checklist's hash or an uppercase hash is refused."
+    },
+    {
+      "requirement": "PAY-002",
+      "job": "foundation",
+      "file": "scripts/src/valo/launch-approval.test.ts",
+      "test": "live payments are not approved: no process takes a real payment until the owner approves their checklist",
+      "proves": "LIVE_PAYMENTS_APPROVAL in the code is null."
+    },
+    {
+      "requirement": "PAY-010",
+      "job": "foundation",
+      "file": "scripts/src/valo/launch-approval.test.ts",
+      "test": "the live payments checklist says what live payments open, what stays shut and what the owner confirms first",
+      "proves": "The checklist has its three sections, keeps subscriptions, wallets, split settlements, transfers and provider collections, test payments in production, live refunds until the refund policy and emails shut, lists the eight things the owner confirms first, names the approval that is null, and the launch checklist sends the owner to it for payments."
+    },
+    {
+      "requirement": "PAY-002",
+      "job": "foundation",
+      "file": "scripts/src/valo/architecture-check.test.ts",
+      "test": "product code makes no approval of live payments and passes none, so a real payment is taken only on the one in the code",
+      "proves": "The launch-approval rule refuses product code that writes an approval of live payments, makes one by assertion, passes one other than its caller's or the code's to any function that takes one, passes the launch's approval for it or it for the launch's, or declares an unlisted parameter of its type or one with another default, accepts the listed functions as written, and the repository declares exactly the listed parameters."
+    },
+    {
+      "requirement": "PAY-002",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/commerce/valo-paystack-contract.test.ts",
+      "test": "timestamped raw-body authentication, replay bounds and rotation",
+      "proves": "In the legacy signature mode a signature is taken only with the key of the payment mode the events are taken in: a test key's signature passes in test mode and fails in live mode, and a live key's passes in live mode and fails in test mode."
+    },
+    {
+      "requirement": "PAY-002",
+      "job": "postgres",
+      "file": "artifacts/api-server/src/modules/commerce/valo-refunds.integration.test.ts",
+      "test": "refund lifecycle: actual development PostgreSQL and controlled provider, not a real refund",
+      "proves": "Under production's settings a refund is refused for the order, whatever is asked, and nothing is written; a provider refund that says live is never matched to a test order; and a dispute that names another mode, itself or in its transaction, is never stored."
+    },
+    {
+      "requirement": "PAY-002",
+      "job": "postgres",
+      "file": "artifacts/api-server/src/modules/commerce/valo-paystack-http.integration.test.ts",
+      "test": "isolated real HTTP signature/durability controls — synthetic signing key, NOT Paystack delivery",
+      "proves": "Over real HTTP, with payments switched off the webhook refuses an event before reading it and stores nothing, and in the legacy signature mode test mode refuses a signature made with a live key and takes one made with its own test key."
     }
   ]
 }

@@ -3,7 +3,7 @@
   "issues": [
     {
       "id": "KI-001",
-      "summary": "Production mode serves only /api/healthz until the owner approves the launch: the launch change is built (docs/architecture/launch-change.md) but applies only once LAUNCH_APPROVAL names the owner's approval of the launch checklist's exact text, which it does not. Public launch, production deployment and live payments are not enabled, and each needs the owner's approval.",
+      "summary": "Production mode serves only /api/healthz until the owner approves the launch: the launch change is built (docs/architecture/launch-change.md) but applies only once LAUNCH_APPROVAL names the owner's approval of the launch checklist's exact text, which it does not. Public launch, production deployment and live payments (KI-013) are not enabled, and each needs the owner's approval.",
       "requirements": []
     },
     {
@@ -55,6 +55,11 @@
       "id": "KI-012",
       "summary": "No real visit's timings have been measured: page timing from real visits is built, and only development counts it. Production gets it with the launch change, once the owner turns it on and decides the minimum sample, how long the daily counts are kept and the privacy notice's sentence (docs/architecture/page-timing.md). Until then NFR-002 rests on the lab check alone.",
       "requirements": ["NFR-002"]
+    },
+    {
+      "id": "KI-013",
+      "summary": "No real payment can be taken: live payments are built (docs/architecture/live-payments.md) but apply only in a launched production whose code holds the owner's approval of docs/valo/live-payments-checklist.md, which it does not, with their own switch and a live key. No request has run in Paystack's live mode, a live order's refund waits for Valo's own refund policy, and the receipt's business details and the VAT it includes (slice 2) and the runbook for the live merchant, keys and webhook (slice 3) are still to be built.",
+      "requirements": ["PAY-002", "PAY-009", "PAY-010"]
     }
   ]
 }
