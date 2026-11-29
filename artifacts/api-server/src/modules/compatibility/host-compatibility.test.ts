@@ -66,7 +66,7 @@ test("the database check passes when the limit, less its reserved slots, holds e
       {},
       "ECONNREFUSED",
     ],
-    [settings(roomy), { VALO_DB_POOL_MAX: "1000" }, "Error"],
+    [settings(roomy), { VALO_DB_POOL_MAX: "1000" }, "INVALID_DB_POOL_MAX"],
   ] as const) {
     const result = await checkDatabase(query, env);
     assert.equal(result.passed, false);

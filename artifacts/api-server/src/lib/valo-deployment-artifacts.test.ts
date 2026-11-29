@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createServer, type AddressInfo } from "node:net";
 import { resolve } from "node:path";
 const candidate = {
   NODE_ENV: "production",
@@ -116,7 +117,7 @@ test("shipped retention inspector requires read-only intent before database acce
   assert.equal(missing.stderr.trim(), "RETENTION_DATABASE_REQUIRED");
 });
 
-test("the built host probe runs only in a deployed profile's own configuration, and a failed check fails it, named by its code alone", () => {
+test("the built host probe runs only in a deployed profile's own configuration, and a failed check fails it, named by its code alone", async () => {
   const hidden = "postgresql://synthetic-probe-login@127.0.0.1:1/must_not_connect";
   // Staging's own configuration, valid in every respect but its database, which cannot be reached.
   const staging = {
@@ -164,4 +165,29 @@ test("the built host probe runs only in a deployed profile's own configuration, 
     ],
   );
   assert.doesNotMatch(failed.stdout + failed.stderr, /synthetic-probe-login|must_not_connect/);
+  // The network checks: a site origin where nothing answers, on a port just closed (fetch refuses some
+  // ports outright, such as 1, before it connects), and no sign-in key, each fail by their code.
+  const closed = await new Promise<number>((done) => {
+    const server = createServer().listen(0, "127.0.0.1", () => {
+      const { port } = server.address() as AddressInfo;
+      server.close(() => done(port));
+    });
+  });
+  const unanswered = invoke(
+    "host-compatibility",
+    { ...staging, VALO_TRUSTED_ORIGIN: `https://127.0.0.1:${closed}` },
+    ["--only", "domain,sign-in"],
+  );
+  assert.equal(unanswered.status, 1, unanswered.stderr);
+  assert.deepEqual(
+    unanswered.stdout
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line)),
+    [
+      { check: "domain", passed: false, detail: { host: `127.0.0.1:${closed}`, error: "ECONNREFUSED" } },
+      { check: "sign-in", passed: false, detail: { error: "SIGNIN_KEY_REQUIRED" } },
+      { checks: 2, passed: 0 },
+    ],
+  );
 });

@@ -89,7 +89,7 @@ The probe never changes the configuration to make a check pass.
 | Slice | What | State |
 | --- | --- | --- |
 | 1 | The command and its `browser` and `database` checks; the pools' maxima as named constants; the staging drill and the production rehearsal run both checks with the built command | Built (below) |
-| 2 | The `domain`, `sign-in` and `providers` checks, tested against stand-ins | Next |
+| 2 | The `domain`, `sign-in` and `providers` checks, tested against stand-ins | Built (below) |
 
 ## Slice 1, as built
 
@@ -116,6 +116,38 @@ The probe never changes the configuration to make a check pass.
 Tests: the budget's arithmetic and the database check's pass, fail and error cases, and the browser
 check's PDF, non-PDF and failed renders with the renderer closed each time, as unit tests; the built
 command's refusals and its failed check; and the two drills.
+
+## Slice 2, as built
+
+- **The checks** (`modules/compatibility/host-network.ts`) each send one GET without a credential or a
+  cookie, follow no redirect and allow ten seconds. `domain` asks `/api/healthz` at the site's own
+  origin, refuses an origin that is not the bare https one (`SITE_ORIGIN_REQUIRED`), reads at most a
+  kilobyte, and passes only on a 200 that is this profile's own health answer, which tells a domain that
+  reaches another profile's release from its own. `sign-in` asks `/v1/environment` at the frontend host
+  start-up's check works out (slice 5 of the launch profiles), or at the Frontend API for a live key, and
+  refuses a configuration without a key (`SIGNIN_KEY_REQUIRED`) or with one start-up would refuse.
+  `providers` asks the root of each API the configuration names and reports each host's status or error
+  code; a configuration that names none fails (`NO_PROVIDER_CONFIGURED`). Both pass on any answer below
+  500.
+- **Paystack's address** stays in its contract (`valo-paystack-contract.ts`), the one file that names it
+  (PAY-010); the providers check loads the commerce module only when a Paystack key is set, and the R1
+  boundary test now also requires that only the contract, the probe and the test stand-ins read the
+  address. The sign-in provider's two addresses are `platform/signin-hosts.ts`, which the proxy uses too.
+- **Errors** are reported by their code: their own, their cause's, as a failed fetch carries one
+  (`ENOTFOUND`, `ECONNREFUSED`, `CERT_HAS_EXPIRED`), or a message that is itself a code, as the codebase's
+  own checks throw; otherwise by their kind, such as `TimeoutError`. Never another message.
+- **CI does not run them on the network.** The drills still run `--only browser,database`; the shipped
+  commands' test runs the built command's `domain` against an origin where nothing answers and its
+  `sign-in` without a key.
+
+Tests: each check's pass and its failures against stand-ins for fetch, with the requests' method,
+redirect, timeout and headers, the hosts asked, and nothing of a key, a ping address or a refused
+connection's message in the result; and the built command's two network failures.
+
+What the checks do not cover: whether the provider sends a signed-in visitor back to this domain (the
+sign-in tests against a test instance, Phase 9, and the owner's sign-in after launch), the AI provider,
+which both deployed profiles keep switched off (start-up refuses `VALO_CUSTOMER_AI_ENABLED` unless it
+is `false`), and private storage, which its own probe checks.
 
 ## The owner's points
 

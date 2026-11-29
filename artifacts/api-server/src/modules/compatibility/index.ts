@@ -5,3 +5,4 @@
  * `module-boundary`); tests may import the module's files directly.
  */
 export * from "./host-compatibility";
+export * from "./host-network";

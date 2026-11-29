@@ -14,7 +14,7 @@ import { codeOf } from "./error-code";
  * OPS-007's checks of a host (docs/architecture/host-compatibility.md), each answered with numbers,
  * names and codes only: never a key, a password, a connection string or a page's text.
  */
-export const COMPATIBILITY_CHECKS = ["browser", "database"] as const;
+export const COMPATIBILITY_CHECKS = ["browser", "database", "domain", "sign-in", "providers"] as const;
 export type CompatibilityCheck = (typeof COMPATIBILITY_CHECKS)[number];
 export type CheckResult = {
   check: CompatibilityCheck;

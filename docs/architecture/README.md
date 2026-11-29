@@ -388,7 +388,9 @@ the worker starting, is `platform/valo-recovery-effects.ts`: commerce, the remin
 all check it, and it reads only the settings. `modules/compatibility` holds OPS-007's checks of a host,
 which only the operator's `dist/host-compatibility.mjs` runs ([host-compatibility.md](host-compatibility.md)):
 the renderer's browser and the database's connection limit against every pool's size, which it reads from
-`@workspace/db/pool-sizes` so that it loads without a database.
+`@workspace/db/pool-sizes` so that it loads without a database, and the site's domain, the sign-in
+provider's host and the providers' hosts, each asked one question without a credential through a `fetch`
+it is given (`host-network.ts`). The sign-in provider's addresses are `platform/signin-hosts.ts`.
 
 The proposed R2 team access model (roles, grants, invitations and the migration path)
 is in [r2-team-access.md](r2-team-access.md).

@@ -82,7 +82,7 @@
     "valo:production-preflight": "node dist/production-preflight.mjs",
     "valo:retention-inventory": "node dist/export-retention-inventory.mjs",
     "valo:production-storage-probe": "node dist/production-storage-probe.mjs",
-    "test:valo-production-readiness": "node --experimental-test-module-mocks --import tsx --test src/lib/valo-production-storage.test.ts src/platform/valo-worker-health.test.ts src/lib/valo-worker-supervisor.test.ts src/platform/valo-external-monitor.test.ts src/modules/operations/valo-operations.test.ts src/platform/valo-runtime-activation.test.ts src/modules/recovery/valo-recovery-target.test.ts src/modules/compatibility/host-compatibility.test.ts",
+    "test:valo-production-readiness": "node --experimental-test-module-mocks --import tsx --test src/lib/valo-production-storage.test.ts src/platform/valo-worker-health.test.ts src/lib/valo-worker-supervisor.test.ts src/platform/valo-external-monitor.test.ts src/modules/operations/valo-operations.test.ts src/platform/valo-runtime-activation.test.ts src/modules/recovery/valo-recovery-target.test.ts src/modules/compatibility/host-compatibility.test.ts src/modules/compatibility/host-network.test.ts",
     "test:valo-deployment-artifacts": "node --import tsx --test src/lib/valo-deployment-artifacts.test.ts",
     "queue:generate": "tsx src/scripts/queue-migration.ts generate",
     "sources:retrieve-development": "NODE_ENV=development tsx src/scripts/retrieve-sources.ts",

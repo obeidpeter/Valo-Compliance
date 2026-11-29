@@ -127,7 +127,8 @@ and the worker refuse to start on a login that owns or can change the schema
 
 Then check the host with `node artifacts/api-server/dist/host-compatibility.mjs` in the
 deployment's configuration, on that `DATABASE_URL`, as the operating runbooks' "Checking a
-host" describes: the renderer's browser and the database's connection limit (OPS-007).
+host" describes: the renderer's browser, the database's connection limit, the site's domain, the
+sign-in provider and the providers' hosts (OPS-007).
 
 Run `python3 scripts/ops/launch_rehearsal.py` as the Reserved VM command. It runs
 the full database-bound rehearsal preflight and supervises the web app, API and worker
