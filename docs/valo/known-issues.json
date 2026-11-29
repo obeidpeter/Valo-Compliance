@@ -58,7 +58,7 @@
     },
     {
       "id": "KI-013",
-      "summary": "No real payment can be taken: live payments are built (docs/architecture/live-payments.md) but apply only in a launched production whose code holds the owner's approval of docs/valo/live-payments-checklist.md, which it does not, with their own switch and a live key. No request has run in Paystack's live mode, a live order's refund waits for Valo's own refund policy, and the receipt names Valo's business only once its four settings are set. The VAT a price includes (slice 2b), the refund policy (slice 2c) and the runbook (slice 3) are still to be built.",
+      "summary": "No real payment can be taken: live payments are built (docs/architecture/live-payments.md) but apply only in a launched production whose code holds the owner's approval of docs/valo/live-payments-checklist.md, which it does not, with their own switch and a live key. No request has run in Paystack's live mode, a live order's refund waits for Valo's refund policy, the receipt names Valo's business only once its four settings are set, and its VAT is the rate the owner records with each price. The refund policy (slice 2c) and the runbook (slice 3) are still to be built.",
       "requirements": ["PAY-002", "PAY-009", "PAY-010"]
     }
   ]

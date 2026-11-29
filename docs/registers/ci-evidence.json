@@ -6544,14 +6544,14 @@
       "job": "postgres",
       "file": "artifacts/api-server/src/routes/valo-manual-library.integration.test.ts",
       "test": "manual publishing through staff HTTP routes and public readers",
-      "proves": "Against PostgreSQL, once a premium staff-library template's edition is replaced, its verified buyer's purchases list the new edition's file under the edition bought and download it at no further charge, the edition bought closes to new downloads, and a reversed purchase carries nothing."
+      "proves": "Against PostgreSQL, once a premium staff-library template's edition is replaced, its verified buyer's purchases list the new edition's file under the edition bought and download it at no further charge, the edition bought closes to new downloads, and a reversed purchase carries nothing. The owner's preview names the VAT a price or a bundle includes, an order made at a price or a bundle copies its VAT and names it with the amount without it, a price carried to the next edition keeps its VAT, a bundle's version never changes its VAT in place, and an order naming no rate, as the previous release makes one, is refused from a price or bundle that includes VAT."
     },
     {
       "requirement": "PAY-009",
       "job": "foundation",
       "file": "lib/db/scripts/phase1-migrations.test.mjs",
       "test": "phase 2 migration chain preserves applied phase 1 SQL, staff access and history",
-      "proves": "After the edition purchases migration, the database lets a verified purchase download its template's next released edition and start its form, for the buying workspace only and only while the purchase stands."
+      "proves": "After the edition purchases migration, the database lets a verified purchase download its template's next released edition and start its form, for the buying workspace only and only while the purchase stands. After the VAT migrations every earlier price, bundle version and order includes none, each history still matches its digest, the prices' and the bundles' started again from their rows, and a price's or a bundle version's rate is from 0 to 10,000 basis points; an order is then made only with the VAT of its price, keeps it, and is refused from a price with VAT when it names no rate."
     },
     {
       "requirement": "PAY-009",
@@ -6579,7 +6579,7 @@
       "job": "postgres",
       "file": "artifacts/api-server/src/modules/commerce/valo-commerce.integration.test.ts",
       "test": "controlled PostgreSQL commerce mechanics — NOT real Paystack execution or publication",
-      "proves": "Against PostgreSQL, a receipt file is made from the order's own record and named by the receipt's reference, with no pooled connection held while it is made; none is made for a saved order that is not paid, or for another workspace's member."
+      "proves": "Against PostgreSQL, a receipt file is made from the order's own record and named by the receipt's reference, with no pooled connection held while it is made; none is made for a saved order that is not paid, or for another workspace's member. An order naming another VAT than its price's is refused, by the application's login and a customer's request alike, an order keeps the VAT it was made with, and a price's VAT never changes in place."
     },
     {
       "requirement": "PAY-009",
@@ -7700,6 +7700,104 @@
       "file": "artifacts/api-server/src/modules/commerce/valo-dispute-actions.integration.test.ts",
       "test": "durable dispute intents: development PostgreSQL, controlled PSP and actual receipt PDF",
       "proves": "Against PostgreSQL, a generated receipt PDF read back by an independent reader names the order and its amount, and with Valo's four business settings set it names the business, its registered number, address and contact as its seller, and none without them."
+    },
+    {
+      "requirement": "PAY-009",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/commerce/sale-vat.test.ts",
+      "test": "the owner's VAT percentage is read in basis points, from 0 to 100 with up to two decimals, and nothing else",
+      "proves": "The VAT a price includes is read from the owner's percentage, from 0 to 100 with up to two decimals, as whole basis points, and anything else is refused, blank included."
+    },
+    {
+      "requirement": "PAY-009",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/commerce/sale-vat.test.ts",
+      "test": "a rate is written as a percentage with no zeros after the point",
+      "proves": "A VAT rate in basis points is written on the receipt as a percentage with no zeros after the point, from 0% to 100%."
+    },
+    {
+      "requirement": "PAY-009",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/commerce/sale-vat.test.ts",
+      "test": "the VAT an amount includes is worked out once in kobo, half a kobo up, and the amount without it is the rest",
+      "proves": "The VAT an amount includes is worked out in whole kobo, half a kobo up, exactly up to the largest price, with the amount without it the rest, and an amount or rate out of range is refused."
+    },
+    {
+      "requirement": "PAY-009",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/commerce/sale-vat.test.ts",
+      "test": "an order's VAT is named only when its amount includes some",
+      "proves": "An order names its VAT, with the amount without it, only when its amount includes some."
+    },
+    {
+      "requirement": "PAY-009",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/commerce/purchase-receipt-document.test.ts",
+      "test": "a receipt whose amount includes VAT gives the rate, the VAT and the amount without it, and one with none gives neither",
+      "proves": "A receipt gives, after the order's amount, the VAT rate, the VAT included and the amount without it when the order's amount includes VAT, and says nothing of VAT when it includes none."
+    },
+    {
+      "requirement": "PAY-009",
+      "job": "foundation",
+      "file": "artifacts/valo/src/components/purchase-order-card.test.tsx",
+      "test": "an order whose amount includes VAT shows the rate, the VAT and the amount without it, and one with none shows neither",
+      "proves": "An order's card shows the VAT rate, the VAT included and the amount without it in naira when the order's amount includes VAT, and nothing of VAT when it includes none."
+    },
+    {
+      "requirement": "PAY-009",
+      "job": "foundation",
+      "file": "artifacts/valo/src/lib/format.test.ts",
+      "test": "a rate in basis points is written as a percentage with no zeros after the point",
+      "proves": "The site writes a VAT rate in basis points as a percentage with no zeros after the point, and leaves any other value, a part of a basis point or a negative one, as it is."
+    },
+    {
+      "requirement": "PAY-009",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/commerce/premium-prices.test.ts",
+      "test": "a price's terms are checked before anything is read or written",
+      "proves": "A price's terms take the VAT its amount includes as a percentage, always, and refuse it blank, missing, with more than two decimals or over 100, before anything is read or written."
+    },
+    {
+      "requirement": "PAY-009",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/commerce/premium-prices.test.ts",
+      "test": "the checksum the owner confirms changes with every figure and word of a price's terms",
+      "proves": "The checksum the owner confirms for a price changes with the VAT its amount includes, as with every other term."
+    },
+    {
+      "requirement": "PAY-009",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/commerce/bundles.test.ts",
+      "test": "a bundle's terms are checked before anything is read or written",
+      "proves": "A bundle's terms take the VAT its amount includes as a percentage, always, and refuse it missing, written with a percent sign or over 100, before anything is read or written."
+    },
+    {
+      "requirement": "PAY-009",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/commerce/bundles.test.ts",
+      "test": "the checksum the owner confirms changes with every figure, word and template of a bundle's terms",
+      "proves": "The checksum the owner confirms for a bundle changes with the VAT its amount includes, as with every other term."
+    },
+    {
+      "requirement": "PAY-009",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/scripts/premium-price-command.test.ts",
+      "test": "the price command's preview reads each option, the VAT among them, into the terms it describes and their checksum",
+      "proves": "The price command, run as the owner runs it, reads the VAT a price includes with its other options into the terms it describes, among them the VAT it makes of the amount, and the checksum the owner confirms, and writes nothing."
+    },
+    {
+      "requirement": "PAY-009",
+      "job": "web-performance",
+      "file": "artifacts/api-server/src/scripts/workspace-accessibility.test.ts",
+      "test": "the owner's price screen previews a price's exact terms and records only what was previewed",
+      "proves": "In a browser, the owner's price screen asks for the VAT a price includes before it previews, names the VAT the preview makes of the amount, and records the VAT with the terms previewed."
+    },
+    {
+      "requirement": "PAY-009",
+      "job": "web-performance",
+      "file": "artifacts/api-server/src/scripts/workspace-accessibility.test.ts",
+      "test": "the owner's bundle panel previews a bundle's exact terms and records only what was previewed",
+      "proves": "In a browser, the owner's bundle panel takes the VAT a bundle includes with its terms, says in the preview when it includes none, and records it with the terms previewed."
     }
   ]
 }
