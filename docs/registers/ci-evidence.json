@@ -237,7 +237,7 @@
       "job": "foundation",
       "file": "lib/db/scripts/phase1-migrations.test.mjs",
       "test": "phase 2 migration chain preserves applied phase 1 SQL, staff access and history",
-      "proves": "Applying the later migrations to a synthetic database that already holds the applied phase 1 migrations keeps the applied SQL, staff access and history."
+      "proves": "Applying the later migrations to a synthetic database that already holds the applied phase 1 migrations keeps the applied SQL, staff access and history, and the two that give the API its own login for staging and production leave that login owning nothing, reaching every row through a policy of its own and unable to change the schema or switch a guard off."
     },
     {
       "requirement": "WRK-005",
@@ -5003,6 +5003,27 @@
       "requirement": "OPS-003",
       "job": "foundation",
       "file": "artifacts/api-server/src/platform/database-migrations.integration.test.ts",
+      "test": "on the release's schema the API's own login owns nothing, and start-up refuses the schema's owner, a member of it or of a table's owner, a login that may create in public and one that may create roles or bypass row security, and lets the API's login in, in staging and in production",
+      "proves": "On a database the release's migration command brought to every migration, the service login's own check finds no gap, and start-up's check of the login, run against PostgreSQL, refuses with staging's and production's codes the schema's owner, a login that is a member of it, one that is a member of a table's owner, one that may create objects in public, one that may create roles and one that may bypass row security, and lets the service login in."
+    },
+    {
+      "requirement": "OPS-003",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/database-migrations.test.ts",
+      "test": "a migration plan refuses a login that does not own every table there is, so the schema keeps one owner",
+      "proves": "The release's migration command plans nothing for a login that does not own every table there is, whatever its ledger holds, lets the owner migrate and any login create the first tables of an empty database, and refuses a journal out of time order before it asks about the login."
+    },
+    {
+      "requirement": "OPS-003",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/valo-runtime-activation.test.ts",
+      "test": "staging and production refuse a login that owns or can change the schema, and development keeps its own",
+      "proves": "In staging and in production start-up's check of the login lets in one that owns nothing and refuses, with its profile's code, one that administers the database or bypasses row security, can create schemas or objects in public, or belongs to the owner of public or of a table, and an answer that is not the login's, while development's own login is not asked about."
+    },
+    {
+      "requirement": "OPS-003",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/database-migrations.integration.test.ts",
       "test": "when a migration fails, the release's migration command undoes it alone, keeps those before it applied and recorded, and says which failed",
       "proves": "On databases of a PostgreSQL cluster the test starts empty, a migration that fails, waits on a lock past the lock timeout or runs a statement past the statement timeout is undone whole while those before it stay applied and recorded; the command names the failed migration, the ledger's count and the database's error, and not the connection; a migration holding its own transaction is recorded when it commits; and a first migration that fails leaves no ledger."
     },
@@ -6817,7 +6838,7 @@
       "job": "foundation",
       "file": "artifacts/api-server/src/platform/login-rotation.test.ts",
       "test": "each database login is rotated, revoked in an emergency and restored, and the work that needs it stops with its own code while the process carries on (SEC-002, OPS-004)",
-      "proves": "On a PostgreSQL cluster of its own that asks for passwords, with every migration applied, each of the four database logins is rotated with its own script: the old password is refused and the new one works, and while a process still has the old one, its work stops with the login's own code."
+      "proves": "On a PostgreSQL cluster of its own that asks for passwords, with every migration applied, each of the four database logins is rotated with its own script: the old password is refused and the new one works, and while a process still has the old one, its work stops with the login's own code; the API's own login outside development is rotated with its script too, its old password refused and its new one let in."
     },
     {
       "requirement": "OPS-004",
@@ -6831,7 +6852,7 @@
       "job": "foundation",
       "file": "artifacts/api-server/src/platform/login-rotation.test.ts",
       "test": "each database login is rotated, revoked in an emergency and restored, and the work that needs it stops with its own code while the process carries on (SEC-002, OPS-004)",
-      "proves": "Each of the four database logins is rotated with its script, revoked in an emergency with its open sessions ended, and restored. Revoked, its work stops with the login's own code, each ended session is reported with its code and nothing is thrown, and the application's own connection goes on working."
+      "proves": "Each of the four database logins is rotated with its script, revoked in an emergency with its open sessions ended, and restored. Revoked, its work stops with the login's own code, each ended session is reported with its code and nothing is thrown, and the application's own connection goes on working; the API's own login outside development is revoked and restored with its script too."
     },
     {
       "requirement": "EDP-011",
