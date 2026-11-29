@@ -304,6 +304,11 @@ test(
               .where(eq(valoPrices.id, priceId)),
             databaseMessage(/Price terms never change in place/),
           );
+          // The VAT its amount includes is one of its terms (docs/architecture/live-payments.md, slice 2b).
+          await assert.rejects(
+            db.update(valoPrices).set({ vatBasisPoints: 750 }).where(eq(valoPrices.id, priceId)),
+            databaseMessage(/Price terms never change in place/),
+          );
           const laterPriceId = randomUUID();
           await db.transaction(async (tx) => {
             await tx
@@ -792,6 +797,8 @@ test(
             "its request key": { requestKey: randomUUID() },
             "the time it was made": { createdAt: new Date(0) },
             "its own number": { id: randomUUID() },
+            // The VAT it was made with (docs/architecture/live-payments.md, slice 2b).
+            "the VAT its amount includes": { vatBasisPoints: 750 },
           };
           for (const [what, change] of Object.entries(changes)) {
             await assert.rejects(
@@ -923,6 +930,22 @@ test(
               `a customer's request made an order with ${what}`,
             );
           }
+          // The VAT its price includes, and no other: this price includes none, so an order naming a rate is
+          // refused (docs/architecture/live-payments.md, slice 2b; PAY-009).
+          const notThePricesVat = (error: Error) =>
+            /An order is made with the VAT its price includes/.test(message(error));
+          for (const vatBasisPoints of [1, 750, 10_000]) {
+            await assert.rejects(
+              make({ vatBasisPoints }),
+              notThePricesVat,
+              `the application's login made an order with VAT of ${vatBasisPoints} basis points`,
+            );
+            await assert.rejects(
+              inScope(async () => await make({ vatBasisPoints })),
+              notThePricesVat,
+              `a customer's request made an order with VAT of ${vatBasisPoints} basis points`,
+            );
+          }
           // A price that has closed, one that has not begun and one that does not exist are none of them in
           // effect. The first price was closed by an earlier subtest.
           const [closed] = await db.select().from(valoPrices).where(eq(valoPrices.id, priceId));
@@ -975,7 +998,13 @@ test(
           assert.equal(saved.length, 2);
           for (const row of saved)
             assert.deepEqual(
-              { priceId: row.priceId, amountKobo: row.amountKobo, currency: row.currency, line: row.line },
+              {
+                priceId: row.priceId,
+                amountKobo: row.amountKobo,
+                currency: row.currency,
+                vatBasisPoints: row.vatBasisPoints,
+                line: row.line,
+              },
               terms,
             );
           orders.push(...tried.slice(before));

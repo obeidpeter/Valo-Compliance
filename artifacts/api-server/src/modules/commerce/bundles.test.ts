@@ -16,6 +16,7 @@ const base = {
   licenceVersion: "bundle-1",
   licenceText: licence,
   taxTreatment: "Synthetic tax treatment",
+  vat: "0",
   from: "now",
 };
 
@@ -29,8 +30,11 @@ test("a bundle's terms are checked before anything is read or written", () => {
     licenceVersion: "bundle-1",
     licenceText: licence,
     taxTreatment: "Synthetic tax treatment",
+    vatBasisPoints: 0,
     from: "now",
   });
+  // The VAT the amount includes, as a price's (docs/architecture/live-payments.md, slice 2b).
+  assert.equal(bundleTerms({ ...base, vat: "7.50" }).vatBasisPoints, 750);
   assert.equal(bundleTerms({ ...base, from: undefined }).from, "now");
   assert.equal(
     bundleTerms({ ...base, title: "  Synthetic starter bundle " }).title,
@@ -64,6 +68,9 @@ test("a bundle's terms are checked before anything is read or written", () => {
     [{ from: "2026-12-01T00:00:00" }, /start/],
     [{ amount: "4,000" }, /naira/],
     [{ amount: "0" }, /₦0/],
+    [{ vat: undefined }, /VAT/],
+    [{ vat: "7.5%" }, /VAT/],
+    [{ vat: "100.01" }, /VAT/],
   ];
   for (const [change, message] of refused)
     assert.throws(
@@ -87,6 +94,7 @@ test("the checksum the owner confirms changes with every figure, word and templa
     { licenceVersion: "bundle-2" },
     { licenceText: `${licence} More.` },
     { taxTreatment: "Other synthetic treatment" },
+    { vat: "7.5" },
     { from: "2026-12-01T00:00:00+01:00" },
   ])
     assert.notEqual(bundleTermsId(bundleTerms({ ...base, ...change })), id, JSON.stringify(change));

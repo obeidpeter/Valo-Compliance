@@ -545,12 +545,13 @@ schemas:
   OwnerPrice:
     type: object
     additionalProperties: false
-    required: [priceId, amountKobo, licenceVersion, taxTreatment, effectiveFrom, effectiveTo, carriesToLaterEditions, carriedFrom]
+    required: [priceId, amountKobo, licenceVersion, taxTreatment, vatBasisPoints, effectiveFrom, effectiveTo, carriesToLaterEditions, carriedFrom]
     properties:
       priceId: { type: string, format: uuid }
       amountKobo: { type: integer, minimum: 1 }
       licenceVersion: { type: string }
       taxTreatment: { type: string }
+      vatBasisPoints: { type: integer, minimum: 0, maximum: 10000, description: "The VAT the amount includes, in basis points: 750 is 7.5%, 0 none" }
       effectiveFrom: { type: string, format: date-time }
       effectiveTo: { type: [string, "null"], format: date-time }
       carriesToLaterEditions: { type: boolean }
@@ -558,7 +559,7 @@ schemas:
   OwnerPriceTerms:
     type: object
     additionalProperties: false
-    required: [edition, amount, licenceVersion, licenceText, taxTreatment, from, carries]
+    required: [edition, amount, licenceVersion, licenceText, taxTreatment, vat, from, carries]
     properties:
       carries: { type: boolean, description: "Whether the price is recorded for each later edition of the template as it is released" }
       edition: { type: string, format: uuid }
@@ -566,11 +567,12 @@ schemas:
       licenceVersion: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" }
       licenceText: { type: string, minLength: 20, maxLength: 20000 }
       taxTreatment: { type: string, minLength: 3, maxLength: 300 }
+      vat: { type: string, pattern: "^(0|[1-9]\\d{0,2})(\\.\\d{1,2})?$", description: "The VAT the amount includes, as a percentage from 0 to 100 with up to two decimals, such as 0 or 7.5" }
       from: { type: string, minLength: 3, maxLength: 40, description: "now, or a time with its offset, such as 2026-12-01T00:00:00+01:00" }
   OwnerPriceExactTerms:
     type: object
     additionalProperties: false
-    required: [edition, amountKobo, licenceVersion, licenceText, taxTreatment, from, carries]
+    required: [edition, amountKobo, licenceVersion, licenceText, taxTreatment, vatBasisPoints, from, carries]
     properties:
       carries: { type: boolean }
       edition: { type: string, format: uuid }
@@ -578,19 +580,21 @@ schemas:
       licenceVersion: { type: string }
       licenceText: { type: string }
       taxTreatment: { type: string }
+      vatBasisPoints: { type: integer, minimum: 0, maximum: 10000, description: "The VAT the amount includes, in basis points: 750 is 7.5%, 0 none" }
       from: { type: string }
   OwnerPricePreview:
     type: object
     additionalProperties: false
-    required: [title, terms, checksum]
+    required: [title, terms, vat, checksum]
     properties:
       title: { type: string }
       terms: { $ref: "#/components/schemas/OwnerPriceExactTerms" }
+      vat: { description: 'The VAT the amount includes and the amount without it, or null when it includes none', anyOf: [{ $ref: '#/components/schemas/SaleVat' }, { type: 'null' }] }
       checksum: { type: string, pattern: "^[0-9a-f]{64}$" }
   OwnerPriceRecord:
     type: object
     additionalProperties: false
-    required: [edition, amount, licenceVersion, licenceText, taxTreatment, from, carries, reference, confirm]
+    required: [edition, amount, licenceVersion, licenceText, taxTreatment, vat, from, carries, reference, confirm]
     properties:
       carries: { type: boolean }
       edition: { type: string, format: uuid }
@@ -598,6 +602,7 @@ schemas:
       licenceVersion: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" }
       licenceText: { type: string, minLength: 20, maxLength: 20000 }
       taxTreatment: { type: string, minLength: 3, maxLength: 300 }
+      vat: { type: string, pattern: "^(0|[1-9]\\d{0,2})(\\.\\d{1,2})?$", description: "The VAT the amount includes, as a percentage from 0 to 100 with up to two decimals, such as 0 or 7.5" }
       from: { type: string, minLength: 3, maxLength: 40 }
       reference: { type: string, minLength: 3, maxLength: 160, description: Where the owner's approval is written }
       confirm: { type: string, pattern: "^[0-9a-f]{64}$", description: The checksum the preview gave }
@@ -647,7 +652,7 @@ schemas:
   OwnerBundleVersion:
     type: object
     additionalProperties: false
-    required: [bundleId, bundle, title, items, amountKobo, licenceVersion, taxTreatment, effectiveFrom, effectiveTo]
+    required: [bundleId, bundle, title, items, amountKobo, licenceVersion, taxTreatment, vatBasisPoints, effectiveFrom, effectiveTo]
     properties:
       bundleId: { type: string, format: uuid }
       bundle: { type: string, description: "The bundle's name across its versions" }
@@ -661,12 +666,13 @@ schemas:
       amountKobo: { type: integer, minimum: 1 }
       licenceVersion: { type: string }
       taxTreatment: { type: string }
+      vatBasisPoints: { type: integer, minimum: 0, maximum: 10000, description: "The VAT the amount includes, in basis points: 750 is 7.5%, 0 none" }
       effectiveFrom: { type: string, format: date-time }
       effectiveTo: { type: [string, "null"], format: date-time }
   OwnerBundleTerms:
     type: object
     additionalProperties: false
-    required: [bundle, title, items, amount, licenceVersion, licenceText, taxTreatment, from]
+    required: [bundle, title, items, amount, licenceVersion, licenceText, taxTreatment, vat, from]
     properties:
       bundle: { type: string, pattern: "^[a-z0-9][a-z0-9-]{1,62}$", description: "The bundle's name, such as starter-pack; an existing name records its next version" }
       title: { type: string, minLength: 3, maxLength: 120 }
@@ -680,11 +686,12 @@ schemas:
       licenceVersion: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" }
       licenceText: { type: string, minLength: 20, maxLength: 20000 }
       taxTreatment: { type: string, minLength: 3, maxLength: 300 }
+      vat: { type: string, pattern: "^(0|[1-9]\\d{0,2})(\\.\\d{1,2})?$", description: "The VAT the amount includes, as a percentage from 0 to 100 with up to two decimals, such as 0 or 7.5" }
       from: { type: string, minLength: 3, maxLength: 40, description: "now, or a time with its offset, such as 2026-12-01T00:00:00+01:00" }
   OwnerBundleExactTerms:
     type: object
     additionalProperties: false
-    required: [bundle, title, items, amountKobo, licenceVersion, licenceText, taxTreatment, from]
+    required: [bundle, title, items, amountKobo, licenceVersion, licenceText, taxTreatment, vatBasisPoints, from]
     properties:
       bundle: { type: string }
       title: { type: string }
@@ -698,11 +705,12 @@ schemas:
       licenceVersion: { type: string }
       licenceText: { type: string }
       taxTreatment: { type: string }
+      vatBasisPoints: { type: integer, minimum: 0, maximum: 10000, description: "The VAT the amount includes, in basis points: 750 is 7.5%, 0 none" }
       from: { type: string }
   OwnerBundlePreview:
     type: object
     additionalProperties: false
-    required: [templates, terms, checksum]
+    required: [templates, terms, vat, checksum]
     properties:
       templates:
         description: The templates the terms name, by title.
@@ -711,11 +719,12 @@ schemas:
         maxItems: 10
         items: { $ref: "#/components/schemas/OwnerBundleTemplate" }
       terms: { $ref: "#/components/schemas/OwnerBundleExactTerms" }
+      vat: { description: 'The VAT the amount includes and the amount without it, or null when it includes none', anyOf: [{ $ref: '#/components/schemas/SaleVat' }, { type: 'null' }] }
       checksum: { type: string, pattern: "^[0-9a-f]{64}$" }
   OwnerBundleRecord:
     type: object
     additionalProperties: false
-    required: [bundle, title, items, amount, licenceVersion, licenceText, taxTreatment, from, reference, confirm]
+    required: [bundle, title, items, amount, licenceVersion, licenceText, taxTreatment, vat, from, reference, confirm]
     properties:
       bundle: { type: string, pattern: "^[a-z0-9][a-z0-9-]{1,62}$" }
       title: { type: string, minLength: 3, maxLength: 120 }
@@ -728,6 +737,7 @@ schemas:
       licenceVersion: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" }
       licenceText: { type: string, minLength: 20, maxLength: 20000 }
       taxTreatment: { type: string, minLength: 3, maxLength: 300 }
+      vat: { type: string, pattern: "^(0|[1-9]\\d{0,2})(\\.\\d{1,2})?$", description: "The VAT the amount includes, as a percentage from 0 to 100 with up to two decimals, such as 0 or 7.5" }
       from: { type: string, minLength: 3, maxLength: 40 }
       reference: { type: string, minLength: 3, maxLength: 160, description: Where the owner's approval is written }
       confirm: { type: string, pattern: "^[0-9a-f]{64}$", description: The checksum the preview gave }
@@ -1112,9 +1122,18 @@ schemas:
     type: object
     additionalProperties: false
     properties: {}
+  SaleVat:
+    type: object
+    additionalProperties: false
+    description: "The VAT an amount includes, worked out once in kobo from its rate, half a kobo up, and the amount without it (docs/architecture/live-payments.md, slice 2b)"
+    required: [basisPoints, vatKobo, withoutVatKobo]
+    properties:
+      basisPoints: { type: integer, minimum: 1, maximum: 10000, description: "The rate in basis points: 750 is 7.5%" }
+      vatKobo: { type: integer, minimum: 0 }
+      withoutVatKobo: { type: integer, minimum: 0 }
   CommerceOrder:
     type: object
-    required: [id, reference, title, amountKobo, currency, status, createdAt, lastCheckedAt, licenceVersion, licenceText, taxTreatment, contentVersionId, editions, carriesToLaterEditions, refundStatus, receiptReference, refunds, refundableKobo, refundedKobo, refundPolicy, disputeStatus]
+    required: [id, reference, title, amountKobo, currency, status, createdAt, lastCheckedAt, licenceVersion, licenceText, taxTreatment, vat, contentVersionId, editions, carriesToLaterEditions, refundStatus, receiptReference, refunds, refundableKobo, refundedKobo, refundPolicy, disputeStatus]
     properties:
       id: { type: string }
       reference: { type: string }
@@ -1127,6 +1146,7 @@ schemas:
       licenceVersion: { type: string }
       licenceText: { type: string }
       taxTreatment: { type: string }
+      vat: { description: 'The VAT the amount includes and the amount without it, or null when it includes none', anyOf: [{ $ref: '#/components/schemas/SaleVat' }, { type: 'null' }] }
       contentVersionId: { type: [string, "null"], description: "The edition a template's order buys; none for a bundle's order" }
       editions:
         description: "Each edition the order grants, with the title it copied: one for a template's order, one for each of a bundle's templates."

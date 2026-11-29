@@ -103,6 +103,19 @@ export function formatCount(count: number): string {
     : String(count);
 }
 
+/**
+ * A rate in basis points as a percentage, with no zeros after the point: 750 is "7.5%", 1000 "10%"
+ * (docs/architecture/live-payments.md, slice 2b). A value that is no whole number of basis points comes back
+ * as it is.
+ */
+export function formatPercent(basisPoints: number): string {
+  if (!Number.isSafeInteger(basisPoints) || basisPoints < 0) return String(basisPoints);
+  const fraction = String(basisPoints % 100)
+    .padStart(2, "0")
+    .replace(/0+$/, "");
+  return `${formatCount(Math.floor(basisPoints / 100))}${fraction ? "." + fraction : ""}%`;
+}
+
 /** A file's size from its bytes, as "13 KB" or "1.4 MB". A part of a kilobyte counts as a whole one. */
 export function formatFileSize(bytes: number): string {
   return bytes < 1_000_000

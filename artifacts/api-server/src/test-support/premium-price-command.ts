@@ -44,6 +44,7 @@ export async function exercisePremiumPriceCommand(call: Call, editor: string) {
       licenceVersion: "synthetic-premium-1",
       licenceText,
       taxTreatment: "Synthetic tax treatment",
+      vat: "0",
       from: "now",
       ...change,
     });
@@ -92,8 +93,18 @@ export async function exercisePremiumPriceCommand(call: Call, editor: string) {
   assert.equal(row?.approvalReference, "synthetic-price-approval-1 (approved by Synthetic owner)");
 
   // A new price from now closes the open one at that moment, once, and the change log keeps both.
-  const second = await record(terms({ amount: "3000.00", licenceVersion: "synthetic-premium-2" }));
+  // The new price includes VAT, which it records with its terms (docs/architecture/live-payments.md, slice 2b).
+  const second = await record(
+    terms({ amount: "3000.00", licenceVersion: "synthetic-premium-2", vat: "7.5" }),
+  );
   assert.deepEqual(second.closed, [{ priceId: first.priceId, amountKobo: 250000 }]);
+  assert.deepEqual(
+    (await db.select().from(valoPrices).where(eq(valoPrices.id, second.priceId))).map(
+      (p) => p.vatBasisPoints,
+    ),
+    [750],
+  );
+  assert.equal(row?.vatBasisPoints, 0);
   const [closed] = await db.select().from(valoPrices).where(eq(valoPrices.id, first.priceId));
   assert.equal(+closed!.effectiveTo!, +second.from);
   assert.equal((await offer())?.id, second.priceId);

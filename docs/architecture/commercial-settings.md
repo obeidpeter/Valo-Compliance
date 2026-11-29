@@ -79,8 +79,9 @@ sign-offs of decisions 0018 and 0020). Anyone else is refused, and the refusal c
 open price and any price scheduled to start. Read-only, as `price:premium status` is.
 
 **Recording a price.**
-- The owner gives the amount in naira, the licence version, the licence text, the tax treatment, the
-  start (now or a later time) and where the approval is written.
+- The owner gives the amount in naira, the licence version, the licence text, the tax treatment, the VAT
+  the amount includes as a percentage (0 when none; [live payments](live-payments.md), slice 2b), the
+  start (now or a later time) and where the approval is written. A bundle's version takes the same.
 - The screen shows the exact terms and their checksum, computed by the server as the command computes
   it. Recording sends the checksum back; a figure or word changed since the preview is refused.
 - The price is recorded by the code the command uses, in the owner's transaction: the template must be

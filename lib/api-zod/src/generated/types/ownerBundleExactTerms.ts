@@ -20,5 +20,11 @@ export interface OwnerBundleExactTerms {
   licenceVersion: string;
   licenceText: string;
   taxTreatment: string;
+  /**
+     * The VAT the amount includes, in basis points: 750 is 7.5%, 0 none
+     * @minimum 0
+     * @maximum 10000
+     */
+  vatBasisPoints: number;
   from: string;
 }

@@ -12,7 +12,7 @@ import {
 import { PaymentConcerns } from "@/components/payment-concerns";
 import { CustomerDisputeInformation, useDisputeDirty } from "@/components/dispute-workflows";
 import { describeError } from "@/lib/api";
-import { formatDateTime, formatNaira } from "@/lib/format";
+import { formatDateTime, formatNaira, formatPercent } from "@/lib/format";
 import { basePath } from "@/lib/env";
 import { messageLabel, messageMeaning } from "@/lib/message-words";
 import { orderStatusLabel } from "@/lib/order-status-words";
@@ -110,6 +110,21 @@ export function OrderCard({
           <dt className="text-muted-foreground">Tax treatment</dt>
           <dd>{order.taxTreatment}</dd>
         </div>
+        {order.vat && (
+          // The VAT the amount includes, as the order recorded it (docs/architecture/live-payments.md, slice 2b).
+          <>
+            <div>
+              <dt className="text-muted-foreground">
+                VAT included at {formatPercent(order.vat.basisPoints)}
+              </dt>
+              <dd data-testid="order-vat">{formatNaira(order.vat.vatKobo)}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Amount without VAT</dt>
+              <dd data-testid="order-without-vat">{formatNaira(order.vat.withoutVatKobo)}</dd>
+            </div>
+          </>
+        )}
         <div>
           {/* The access rule this order recorded when it was made, and keeps (ADM-006). */}
           <dt className="text-muted-foreground">Later editions</dt>

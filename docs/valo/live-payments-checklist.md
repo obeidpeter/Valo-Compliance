@@ -38,7 +38,8 @@ to a launched production: development and staging take Paystack's test payments 
 4. The webhook: its address in Paystack's live dashboard is production's `/api/webhooks/paystack`, its signature
    mode and secret are set in production's secret store, and a second person has read both back.
 5. The receipt: Valo's business details are set in production's secret store (the four `VALO_BUSINESS_`
-   settings), the tax treatment of each price on sale is recorded, and a receipt has been read.
+   settings), the tax treatment of each price on sale and the VAT it includes are recorded, as the owner's
+   accountant has confirmed them, and a receipt has been read.
 6. The terms: the terms of sale, the refund policy and the licence text have had their legal read.
 7. The privacy notice: its words on payments say that Paystack takes real payments and how long their records
    are kept, in a version the privacy owner has approved; until then they say payments run in test mode only.

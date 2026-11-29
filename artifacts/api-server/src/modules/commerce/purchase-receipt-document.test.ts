@@ -7,6 +7,7 @@ const order = {
   reference: "valo-synthetic-order",
   providerTransactionId: "synthetic-transaction",
   amountKobo: 150000,
+  vatBasisPoints: 0,
   createdAt: new Date("2026-11-29T08:00:00Z"),
   line: {
     title: "Synthetic premium template",
@@ -48,4 +49,22 @@ test("with Valo's business details a receipt names them as its seller and issuer
     assert.equal(receipt.title, "Valo purchase receipt — development");
     assert.ok(paragraphs(receipt).includes("Provider test transaction: synthetic-transaction"));
   }
+});
+
+// docs/architecture/live-payments.md, slice 2b: when the amount includes VAT, the receipt gives the VAT and the
+// amount without it, worked out once in kobo from the rate the order recorded (PAY-009).
+test("a receipt whose amount includes VAT gives the rate, the VAT and the amount without it, and one with none gives neither", () => {
+  const taxed = paragraphs(purchaseReceiptDocument({ ...order, vatBasisPoints: 750 }, false, null));
+  const at = taxed.indexOf("Original amount NGN 1500.00");
+  assert.deepEqual(taxed.slice(at, at + 3), [
+    "Original amount NGN 1500.00",
+    // 150,000 kobo × 750 ÷ 10,750 is 10,465.1 kobo, so 10,465.
+    "VAT included at 7.5%: NGN 104.65",
+    "Amount without VAT: NGN 1395.35",
+  ]);
+  const none = paragraphs(purchaseReceiptDocument(order, false, null));
+  assert.ok(!none.some((text) => text.includes("VAT")));
+  // The order's own lines still follow, with VAT or without.
+  for (const receipt of [taxed, none])
+    assert.ok(receipt.includes("No customer name, delivery date or proof of fulfilment is inferred."));
 });

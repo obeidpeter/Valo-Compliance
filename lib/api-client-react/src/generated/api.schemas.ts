@@ -1032,6 +1032,12 @@ export interface OwnerPrice {
   amountKobo: number;
   licenceVersion: string;
   taxTreatment: string;
+  /**
+     * The VAT the amount includes, in basis points: 750 is 7.5%, 0 none
+     * @minimum 0
+     * @maximum 10000
+     */
+  vatBasisPoints: number;
   effectiveFrom: string;
   /** @nullable */
   effectiveTo: string | null;
@@ -1085,6 +1091,11 @@ export interface OwnerPriceTerms {
      */
   taxTreatment: string;
   /**
+     * The VAT the amount includes, as a percentage from 0 to 100 with up to two decimals, such as 0 or 7.5
+     * @pattern ^(0|[1-9]\d{0,2})(\.\d{1,2})?$
+     */
+  vat: string;
+  /**
      * now, or a time with its offset, such as 2026-12-01T00:00:00+01:00
      * @minLength 3
      * @maxLength 40
@@ -1100,12 +1111,36 @@ export interface OwnerPriceExactTerms {
   licenceVersion: string;
   licenceText: string;
   taxTreatment: string;
+  /**
+     * The VAT the amount includes, in basis points: 750 is 7.5%, 0 none
+     * @minimum 0
+     * @maximum 10000
+     */
+  vatBasisPoints: number;
   from: string;
+}
+
+/**
+ * The VAT an amount includes, worked out once in kobo from its rate, half a kobo up, and the amount without it (docs/architecture/live-payments.md, slice 2b)
+ */
+export interface SaleVat {
+  /**
+     * The rate in basis points: 750 is 7.5%
+     * @minimum 1
+     * @maximum 10000
+     */
+  basisPoints: number;
+  /** @minimum 0 */
+  vatKobo: number;
+  /** @minimum 0 */
+  withoutVatKobo: number;
 }
 
 export interface OwnerPricePreview {
   title: string;
   terms: OwnerPriceExactTerms;
+  /** The VAT the amount includes and the amount without it, or null when it includes none */
+  vat: SaleVat | null;
   /** @pattern ^[0-9a-f]{64}$ */
   checksum: string;
 }
@@ -1127,6 +1162,11 @@ export interface OwnerPriceRecord {
      * @maxLength 300
      */
   taxTreatment: string;
+  /**
+     * The VAT the amount includes, as a percentage from 0 to 100 with up to two decimals, such as 0 or 7.5
+     * @pattern ^(0|[1-9]\d{0,2})(\.\d{1,2})?$
+     */
+  vat: string;
   /**
      * @minLength 3
      * @maxLength 40
@@ -1177,6 +1217,12 @@ export interface OwnerBundleVersion {
   amountKobo: number;
   licenceVersion: string;
   taxTreatment: string;
+  /**
+     * The VAT the amount includes, in basis points: 750 is 7.5%, 0 none
+     * @minimum 0
+     * @maximum 10000
+     */
+  vatBasisPoints: number;
   effectiveFrom: string;
   /** @nullable */
   effectiveTo: string | null;
@@ -1239,6 +1285,11 @@ export interface OwnerBundleTerms {
      */
   taxTreatment: string;
   /**
+     * The VAT the amount includes, as a percentage from 0 to 100 with up to two decimals, such as 0 or 7.5
+     * @pattern ^(0|[1-9]\d{0,2})(\.\d{1,2})?$
+     */
+  vat: string;
+  /**
      * now, or a time with its offset, such as 2026-12-01T00:00:00+01:00
      * @minLength 3
      * @maxLength 40
@@ -1260,6 +1311,12 @@ export interface OwnerBundleExactTerms {
   licenceVersion: string;
   licenceText: string;
   taxTreatment: string;
+  /**
+     * The VAT the amount includes, in basis points: 750 is 7.5%, 0 none
+     * @minimum 0
+     * @maximum 10000
+     */
+  vatBasisPoints: number;
   from: string;
 }
 
@@ -1271,6 +1328,8 @@ export interface OwnerBundlePreview {
      */
   templates: OwnerBundleTemplate[];
   terms: OwnerBundleExactTerms;
+  /** The VAT the amount includes and the amount without it, or null when it includes none */
+  vat: SaleVat | null;
   /** @pattern ^[0-9a-f]{64}$ */
   checksum: string;
 }
@@ -1302,6 +1361,11 @@ export interface OwnerBundleRecord {
      * @maxLength 300
      */
   taxTreatment: string;
+  /**
+     * The VAT the amount includes, as a percentage from 0 to 100 with up to two decimals, such as 0 or 7.5
+     * @pattern ^(0|[1-9]\d{0,2})(\.\d{1,2})?$
+     */
+  vat: string;
   /**
      * @minLength 3
      * @maxLength 40
@@ -1535,6 +1599,8 @@ export interface CommerceOrder {
   licenceVersion: string;
   licenceText: string;
   taxTreatment: string;
+  /** The VAT the amount includes and the amount without it, or null when it includes none */
+  vat: SaleVat | null;
   /**
      * The edition a template's order buys; none for a bundle's order
      * @nullable

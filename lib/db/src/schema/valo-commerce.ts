@@ -70,6 +70,12 @@ export const valoPrices = pgTable(
     carriesToLaterEditions: boolean("carries_to_later_editions").notNull().default(false),
     /** The price this one was carried from, at the release of its template's next edition. */
     carriedFrom: uuid("carried_from").references((): AnyPgColumn => valoPrices.id),
+    /**
+     * The VAT the amount includes, in basis points: nought when it includes none, as every price recorded
+     * before it does, up to 10,000 (docs/architecture/live-payments.md, slice 2b). Part of the terms: it never
+     * changes.
+     */
+    vatBasisPoints: integer("vat_basis_points").notNull().default(0),
   },
   (t) => [
     check("valo_prices_amount_kobo_check", sql`${t.amountKobo} > 0`),
@@ -78,6 +84,7 @@ export const valoPrices = pgTable(
     check("valo_prices_currency_check", sql`${t.currency} = 'NGN'`),
     // A price carried to a later edition carries on to the next.
     check("valo_prices_carried_check", sql`${t.carriedFrom} IS NULL OR ${t.carriesToLaterEditions}`),
+    check("valo_prices_vat_basis_points_check", sql`${t.vatBasisPoints} BETWEEN 0 AND 10000`),
   ],
 );
 /**
@@ -132,6 +139,8 @@ export const valoBundles = pgTable(
     effectiveFrom: timestamp("effective_from", { withTimezone: true }).notNull(),
     effectiveTo: timestamp("effective_to", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** The VAT the amount includes, in basis points, as a price's (docs/architecture/live-payments.md, slice 2b). */
+    vatBasisPoints: integer("vat_basis_points").notNull().default(0),
   },
   (t) => [
     // At most one version of a bundle has no end: the one in effect, or the one scheduled last.
@@ -146,6 +155,7 @@ export const valoBundles = pgTable(
     check("valo_bundles_currency_check", sql`${t.currency} = 'NGN'`),
     check("valo_bundles_approval_reference_check", sql`length(${t.approvalReference}) > 0`),
     check("valo_bundles_check", sql`${t.effectiveTo} IS NULL OR ${t.effectiveTo} > ${t.effectiveFrom}`),
+    check("valo_bundles_vat_basis_points_check", sql`${t.vatBasisPoints} BETWEEN 0 AND 10000`),
   ],
 );
 /**
@@ -226,6 +236,12 @@ export const valoOrders = pgTable(
      * carries, as every purchase did when it was made.
      */
     carriesToLaterEditions: boolean("carries_to_later_editions"),
+    /**
+     * The VAT its amount includes, in basis points, copied from the price or the bundle's version it buys, which
+     * the price book's guard checks and the order's terms guard keeps (docs/architecture/live-payments.md, slice
+     * 2b). Nought on every order made before.
+     */
+    vatBasisPoints: integer("vat_basis_points").notNull().default(0),
   },
   (t) => [
     uniqueIndex("valo_order_reference_unique").on(t.reference),
@@ -236,6 +252,7 @@ export const valoOrders = pgTable(
     check("valo_orders_amount_kobo_check", sql`${t.amountKobo} > 0`),
     check("valo_orders_offer_check", sql`num_nonnulls(${t.priceId}, ${t.bundleId}) = 1`),
     check("valo_orders_currency_check", sql`${t.currency} = 'NGN'`),
+    check("valo_orders_vat_basis_points_check", sql`${t.vatBasisPoints} BETWEEN 0 AND 10000`),
     check(
       "valo_orders_status_check",
       sql`${t.status} IN ('created', 'pending', 'abandoned', 'failed', 'verified_success', 'needs_review', 'reversed')`,

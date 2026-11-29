@@ -109,6 +109,7 @@ export async function exerciseOverduePremiumTemplate(call: Call, editor: string)
     licenceVersion: "synthetic-overdue-1",
     licenceText: "Synthetic licence for one business's own use only.",
     taxTreatment: "Synthetic tax treatment",
+    vat: "0",
     from: "now",
   });
   await assert.rejects(

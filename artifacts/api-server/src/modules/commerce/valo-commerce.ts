@@ -41,6 +41,7 @@ import { requestOrderRefund, refundView, handleRefundEvent } from "./valo-refund
 import { syncDispute } from "./valo-payment-disputes";
 import { refundBalance, testOrders } from "./valo-refund-provider";
 import { orderWords, purchasesMessage } from "./payment-words";
+import { orderVat } from "./sale-vat";
 import { setting } from "../../platform/settings";
 import { assertSafetyActive, withSafetyDispatch } from "../sources";
 import { singleRow } from "../../platform/rows";
@@ -99,6 +100,9 @@ function display(
     licenceVersion: order.line.licenceVersion,
     licenceText: order.line.licenceText,
     taxTreatment: order.line.taxTreatment,
+    // The VAT its amount includes, worked out once from the rate the order recorded, and the amount without it;
+    // none when it includes none (docs/architecture/live-payments.md, slice 2b).
+    vat: orderVat(order),
     // A template's order names its edition; a bundle's order names none of its own, and lists each it grants.
     contentVersionId: order.line.contentVersionId ?? null,
     editions: orderLineEditions(order.line),

@@ -122,20 +122,28 @@ In three parts, each behind the same approval as slice 1.
 - Start-up refuses `VALO_LIVE_PAYMENTS` without all four (`LIVE_PAYMENTS_BUSINESS_DETAILS_REQUIRED`), so no live
   receipt is made without them. Test payments do not need them.
 
-### 2b. The VAT a price includes (PAY-009), proposed
+### 2b. The VAT a price includes (PAY-009), built
 
 - Each price and bundle version records, beside its tax words, the VAT its amount includes, in basis points:
-  nought when it includes none, as every price recorded before it does, up to 10,000. It is part of the terms,
-  which the price book's guards keep as written.
-- An order copies it from the price or the bundle version it is made from, the price book's guard checks the copy
-  as it checks the amount and the line, and the order's terms guard keeps it.
-- The owner's price and bundle screens, and the price-recording command, take it as a percentage with up to two
-  decimals, and the confirmation names it with the VAT it makes of the amount.
-- When it is more than nought, the receipt and the order card show the VAT included and the amount without it,
-  worked out once in kobo from the order's amount and its rate, half a kobo up. The receipt still says it is
-  Valo's receipt, not an official tax invoice; whether Valo must issue one is the owner's to confirm with their
-  accountant, in the checklist.
-- The previous release still runs on this schema: its prices and orders name no rate, and take nought.
+  nought when it includes none, as every price recorded before it does, up to 10,000
+  (`20261129183836_vat_included`). It is one of the terms, which the price book's guards keep as written,
+  since they compare every column but the end; the migration starts the prices' and bundles' history
+  digests again from their rows.
+- An order copies it from the price or the bundle version it is made from. The price book's guard refuses
+  an order whose VAT is not its offer's, as it refuses another amount or line, and the order's terms guard
+  keeps it; a price carried to the template's next edition carries its VAT too
+  (`20261129184016_vat_included_guards`).
+- The owner's price and bundle screens, and the price-recording command (`--vat`), take it as a percentage
+  from 0 to 100 with up to two decimals, and always ask for it, 0 when the amount includes none. It is part
+  of the terms' checksum, and the confirmation names it with the VAT it makes of the amount.
+- When it is more than nought, the receipt and the order card show the rate, the VAT included and the
+  amount without it, worked out once in kobo on the server from the order's amount and its rate, half a
+  kobo up. The receipt still says it is Valo's receipt, not an official tax invoice; whether Valo must
+  issue one, and at what rate a price includes VAT, is the owner's to confirm with their accountant, in
+  the checklist. Nothing here chooses a rate.
+- The previous release still runs on this schema: its prices and orders name no rate, and take nought. An
+  order it makes from a price or a bundle version that includes VAT is refused, rather than sold with a
+  receipt that leaves the VAT out.
 
 ### 2c. Valo's refund policy (PAY-008, PAY-009), proposed
 
@@ -162,6 +170,6 @@ off again.
 | --- | --- | --- |
 | 1 | The approval and the checklist; the capability; the mode, its keys, domains and webhook; the words by mode; the requests R1 allows; the payment jobs' schedules | Built, behind the owner's approval |
 | 2a | The receipt's seller: Valo's business details, and start-up's refusal of live payments without them | Built, behind the owner's approval |
-| 2b | The VAT a price includes, on the order and the receipt | Proposed |
+| 2b | The VAT a price includes, on the order and the receipt | Built |
 | 2c | Valo's refund policy, and live orders' refunds under it | Proposed |
 | 3 | The runbook, and the records | Proposed |

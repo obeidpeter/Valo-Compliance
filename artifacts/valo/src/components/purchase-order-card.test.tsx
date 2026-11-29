@@ -19,6 +19,7 @@ const order: CommerceOrder = {
   licenceVersion: "synthetic-licence-v1",
   licenceText: "Synthetic licence text.",
   taxTreatment: "Synthetic tax treatment.",
+  vat: null,
   contentVersionId: "00000000-0000-4000-8000-00000000a201",
   editions: [
     { contentVersionId: "00000000-0000-4000-8000-00000000a201", title: "Synthetic premium template" },
@@ -72,6 +73,18 @@ test("an order shows the access rule it recorded when it was made (ADM-006)", ()
     /Later editions<\/dt><dd[^>]*>Not included: this order covers the edition bought, while it stays released</,
   );
   assert.match(render(undefined, only), /This edition is no longer available to download/);
+});
+
+// docs/architecture/live-payments.md, slice 2b: the VAT a price includes, on the order (PAY-009).
+test("an order whose amount includes VAT shows the rate, the VAT and the amount without it, and one with none shows neither", () => {
+  const taxed = render(bought, {
+    ...order,
+    vat: { basisPoints: 750, vatKobo: 17_442, withoutVatKobo: 232_558 },
+  });
+  assert.match(taxed, /VAT included at 7\.5%<\/dt><dd[^>]*>₦174\.42</);
+  assert.match(taxed, /Amount without VAT<\/dt><dd[^>]*>₦2,325\.58</);
+  const none = render(bought);
+  assert.doesNotMatch(none, /order-vat|order-without-vat|VAT included/);
 });
 
 test("a bundle's order lists each template it grants, with each one's download while the purchase holds it (ADM-006)", () => {

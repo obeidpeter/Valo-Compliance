@@ -17,6 +17,7 @@ export * from "./valo-payment-concerns";
 export * from "./valo-payment-disputes";
 export * from "./valo-paystack-contract";
 export * from "./premium-prices";
+export * from "./sale-vat";
 export * from "./owner-prices";
 export * from "./bundles";
 export * from "./owner-bundles";

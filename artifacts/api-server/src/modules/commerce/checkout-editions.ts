@@ -40,12 +40,16 @@ export const orderEditions = (line: ValoOrderLine) =>
 /** What an order buys: a template's price or a bundle's version. */
 export type OrderOffer = { priceId: string | null; bundleId: string | null };
 
-/** What an order takes from the price it is made from: which price, the amount, the currency and the line. */
+/**
+ * What an order takes from the price it is made from: which price, the amount, the currency, the VAT the amount
+ * includes (docs/architecture/live-payments.md, slice 2b) and the line.
+ */
 export function priceOrderTerms(price: typeof valoPrices.$inferSelect) {
   return {
     priceId: price.id,
     amountKobo: price.amountKobo,
     currency: price.currency,
+    vatBasisPoints: price.vatBasisPoints,
     line: {
       title: price.title,
       contentVersionId: price.contentVersionId,
@@ -58,7 +62,7 @@ export function priceOrderTerms(price: typeof valoPrices.$inferSelect) {
 
 /**
  * What an order takes from the bundle's version it is made from, and the released edition of each of
- * the bundle's templates: which version, the amount, the currency and the line.
+ * the bundle's templates: which version, the amount, the currency, the VAT the amount includes and the line.
  */
 export function bundleOrderTerms(
   version: typeof valoBundles.$inferSelect,
@@ -68,6 +72,7 @@ export function bundleOrderTerms(
     bundleId: version.id,
     amountKobo: version.amountKobo,
     currency: version.currency,
+    vatBasisPoints: version.vatBasisPoints,
     line: {
       title: version.title,
       bundle: version.bundleKey,

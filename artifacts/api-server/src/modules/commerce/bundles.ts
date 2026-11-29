@@ -3,6 +3,7 @@ import { and, asc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import type { db } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
 import { nairaToKobo } from "./premium-prices";
+import { vatBasisPoints } from "./sale-vat";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -31,6 +32,8 @@ export type BundleTerms = {
   licenceVersion: string;
   licenceText: string;
   taxTreatment: string;
+  /** The VAT the amount includes, in basis points, as a price's (docs/architecture/live-payments.md, slice 2b). */
+  vatBasisPoints: number;
   /** "now", or an ISO 8601 time with its offset. */
   from: string;
 };
@@ -48,6 +51,8 @@ export function bundleTerms(input: {
   licenceVersion: string | undefined;
   licenceText: string | undefined;
   taxTreatment: string | undefined;
+  /** The VAT the amount includes, as a percentage: "0" when it includes none. Required. */
+  vat: string | undefined;
   from?: string | undefined;
 }): BundleTerms {
   const bundle = input.bundle ?? "";
@@ -97,6 +102,7 @@ export function bundleTerms(input: {
     licenceVersion,
     licenceText,
     taxTreatment,
+    vatBasisPoints: vatBasisPoints(input.vat),
     from,
   };
 }
@@ -107,7 +113,7 @@ export function bundleTermsId(terms: BundleTerms) {
   return createHash("sha256")
     .update(
       JSON.stringify([
-        "valo-bundle-v1",
+        "valo-bundle-v2",
         terms.bundle,
         terms.title,
         terms.items,
@@ -115,6 +121,7 @@ export function bundleTermsId(terms: BundleTerms) {
         terms.licenceVersion,
         terms.licenceText,
         terms.taxTreatment,
+        terms.vatBasisPoints,
         terms.from,
       ]),
     )
@@ -211,6 +218,7 @@ export async function recordBundleIn(tx: Tx, terms: BundleTerms, approval: Bundl
       licenceVersion: terms.licenceVersion,
       licenceText: terms.licenceText,
       taxTreatment: terms.taxTreatment,
+      vatBasisPoints: terms.vatBasisPoints,
       approvalReference: `${reference} (approved by ${approvedBy})`,
       effectiveFrom: start,
     })
@@ -238,6 +246,7 @@ export async function bundleStatus() {
       amountKobo: b.amountKobo,
       licenceVersion: b.licenceVersion,
       taxTreatment: b.taxTreatment,
+      vatBasisPoints: b.vatBasisPoints,
       effectiveFrom: b.effectiveFrom,
       effectiveTo: b.effectiveTo,
     })

@@ -1621,6 +1621,12 @@ export const ListOwnedTemplateEditionsResponseItem = zod.uuid()
 export const ListOwnedTemplateEditionsResponse = zod.array(ListOwnedTemplateEditionsResponseItem)
 
 
+export const getCustomerPurchasesResponseOrdersItemVatOneBasisPointsMax = 10000;
+
+export const getCustomerPurchasesResponseOrdersItemVatOneVatKoboMin = 0;
+
+export const getCustomerPurchasesResponseOrdersItemVatOneWithoutVatKoboMin = 0;
+
 export const getCustomerPurchasesResponseOrdersItemEditionsMax = 10;
 
 
@@ -1648,6 +1654,11 @@ export const GetCustomerPurchasesResponse = zod.object({
   "licenceVersion": zod.string(),
   "licenceText": zod.string(),
   "taxTreatment": zod.string(),
+  "vat": zod.union([zod.object({
+  "basisPoints": zod.int().min(1).max(getCustomerPurchasesResponseOrdersItemVatOneBasisPointsMax).describe('The rate in basis points: 750 is 7.5%'),
+  "vatKobo": zod.int().min(getCustomerPurchasesResponseOrdersItemVatOneVatKoboMin),
+  "withoutVatKobo": zod.int().min(getCustomerPurchasesResponseOrdersItemVatOneWithoutVatKoboMin)
+}).describe('The VAT an amount includes, worked out once in kobo from its rate, half a kobo up, and the amount without it (docs/architecture/live-payments.md, slice 2b)'),zod.null()]).describe('The VAT the amount includes and the amount without it, or null when it includes none'),
   "contentVersionId": zod.string().nullable().describe('The edition a template\'s order buys; none for a bundle\'s order'),
   "editions": zod.array(zod.object({
   "contentVersionId": zod.string(),
@@ -1726,6 +1737,12 @@ export const CreateCommerceOrderBody = zod.object({
   "requestKey": zod.uuid()
 }).describe('An order buys one template\'s price or one bundle\'s version, and names exactly one of them.')
 
+export const createCommerceOrderResponseVatOneBasisPointsMax = 10000;
+
+export const createCommerceOrderResponseVatOneVatKoboMin = 0;
+
+export const createCommerceOrderResponseVatOneWithoutVatKoboMin = 0;
+
 export const createCommerceOrderResponseEditionsMax = 10;
 
 
@@ -1742,6 +1759,11 @@ export const CreateCommerceOrderResponse = zod.object({
   "licenceVersion": zod.string(),
   "licenceText": zod.string(),
   "taxTreatment": zod.string(),
+  "vat": zod.union([zod.object({
+  "basisPoints": zod.int().min(1).max(createCommerceOrderResponseVatOneBasisPointsMax).describe('The rate in basis points: 750 is 7.5%'),
+  "vatKobo": zod.int().min(createCommerceOrderResponseVatOneVatKoboMin),
+  "withoutVatKobo": zod.int().min(createCommerceOrderResponseVatOneWithoutVatKoboMin)
+}).describe('The VAT an amount includes, worked out once in kobo from its rate, half a kobo up, and the amount without it (docs/architecture/live-payments.md, slice 2b)'),zod.null()]).describe('The VAT the amount includes and the amount without it, or null when it includes none'),
   "contentVersionId": zod.string().nullable().describe('The edition a template\'s order buys; none for a bundle\'s order'),
   "editions": zod.array(zod.object({
   "contentVersionId": zod.string(),
@@ -1794,6 +1816,12 @@ export const RefreshCommerceOrderBody = zod.object({
 
 })
 
+export const refreshCommerceOrderResponseVatOneBasisPointsMax = 10000;
+
+export const refreshCommerceOrderResponseVatOneVatKoboMin = 0;
+
+export const refreshCommerceOrderResponseVatOneWithoutVatKoboMin = 0;
+
 export const refreshCommerceOrderResponseEditionsMax = 10;
 
 
@@ -1810,6 +1838,11 @@ export const RefreshCommerceOrderResponse = zod.object({
   "licenceVersion": zod.string(),
   "licenceText": zod.string(),
   "taxTreatment": zod.string(),
+  "vat": zod.union([zod.object({
+  "basisPoints": zod.int().min(1).max(refreshCommerceOrderResponseVatOneBasisPointsMax).describe('The rate in basis points: 750 is 7.5%'),
+  "vatKobo": zod.int().min(refreshCommerceOrderResponseVatOneVatKoboMin),
+  "withoutVatKobo": zod.int().min(refreshCommerceOrderResponseVatOneWithoutVatKoboMin)
+}).describe('The VAT an amount includes, worked out once in kobo from its rate, half a kobo up, and the amount without it (docs/architecture/live-payments.md, slice 2b)'),zod.null()]).describe('The VAT the amount includes and the amount without it, or null when it includes none'),
   "contentVersionId": zod.string().nullable().describe('The edition a template\'s order buys; none for a bundle\'s order'),
   "editions": zod.array(zod.object({
   "contentVersionId": zod.string(),
@@ -1845,6 +1878,12 @@ export const GetCommerceReceiptParams = zod.object({
   "id": zod.uuid()
 })
 
+export const getCommerceReceiptResponseOneVatOneBasisPointsMax = 10000;
+
+export const getCommerceReceiptResponseOneVatOneVatKoboMin = 0;
+
+export const getCommerceReceiptResponseOneVatOneWithoutVatKoboMin = 0;
+
 export const getCommerceReceiptResponseOneEditionsMax = 10;
 
 
@@ -1861,6 +1900,11 @@ export const GetCommerceReceiptResponse = zod.object({
   "licenceVersion": zod.string(),
   "licenceText": zod.string(),
   "taxTreatment": zod.string(),
+  "vat": zod.union([zod.object({
+  "basisPoints": zod.int().min(1).max(getCommerceReceiptResponseOneVatOneBasisPointsMax).describe('The rate in basis points: 750 is 7.5%'),
+  "vatKobo": zod.int().min(getCommerceReceiptResponseOneVatOneVatKoboMin),
+  "withoutVatKobo": zod.int().min(getCommerceReceiptResponseOneVatOneWithoutVatKoboMin)
+}).describe('The VAT an amount includes, worked out once in kobo from its rate, half a kobo up, and the amount without it (docs/architecture/live-payments.md, slice 2b)'),zod.null()]).describe('The VAT the amount includes and the amount without it, or null when it includes none'),
   "contentVersionId": zod.string().nullable().describe('The edition a template\'s order buys; none for a bundle\'s order'),
   "editions": zod.array(zod.object({
   "contentVersionId": zod.string(),
@@ -2315,6 +2359,9 @@ export const SettleFinancePaymentEventResponse = zod.object({
  */
 
 
+export const listOwnerPricesResponseItemsItemPricesItemVatBasisPointsMin = 0;
+export const listOwnerPricesResponseItemsItemPricesItemVatBasisPointsMax = 10000;
+
 export const listOwnerPricesResponseItemsItemPricesMax = 100;
 
 export const listOwnerPricesResponseItemsMax = 500;
@@ -2333,6 +2380,7 @@ export const ListOwnerPricesResponse = zod.object({
   "amountKobo": zod.int().min(1),
   "licenceVersion": zod.string(),
   "taxTreatment": zod.string(),
+  "vatBasisPoints": zod.int().min(listOwnerPricesResponseItemsItemPricesItemVatBasisPointsMin).max(listOwnerPricesResponseItemsItemPricesItemVatBasisPointsMax).describe('The VAT the amount includes, in basis points: 750 is 7.5%, 0 none'),
   "effectiveFrom": zod.coerce.date(),
   "effectiveTo": zod.coerce.date().nullable(),
   "carriesToLaterEditions": zod.boolean(),
@@ -2354,6 +2402,7 @@ export const recordOwnerPriceBodyLicenceTextMax = 20000;
 export const recordOwnerPriceBodyTaxTreatmentMin = 3;
 export const recordOwnerPriceBodyTaxTreatmentMax = 300;
 
+export const recordOwnerPriceBodyVatRegExp = new RegExp('^(0|[1-9]\\d{0,2})(\\.\\d{1,2})?$');
 export const recordOwnerPriceBodyFromMin = 3;
 export const recordOwnerPriceBodyFromMax = 40;
 
@@ -2370,6 +2419,7 @@ export const RecordOwnerPriceBody = zod.object({
   "licenceVersion": zod.string().regex(recordOwnerPriceBodyLicenceVersionRegExp),
   "licenceText": zod.string().min(recordOwnerPriceBodyLicenceTextMin).max(recordOwnerPriceBodyLicenceTextMax),
   "taxTreatment": zod.string().min(recordOwnerPriceBodyTaxTreatmentMin).max(recordOwnerPriceBodyTaxTreatmentMax),
+  "vat": zod.string().regex(recordOwnerPriceBodyVatRegExp).describe('The VAT the amount includes, as a percentage from 0 to 100 with up to two decimals, such as 0 or 7.5'),
   "from": zod.string().min(recordOwnerPriceBodyFromMin).max(recordOwnerPriceBodyFromMax),
   "reference": zod.string().min(recordOwnerPriceBodyReferenceMin).max(recordOwnerPriceBodyReferenceMax).describe('Where the owner\'s approval is written'),
   "confirm": zod.string().regex(recordOwnerPriceBodyConfirmRegExp).describe('The checksum the preview gave')
@@ -2406,6 +2456,7 @@ export const previewOwnerPriceBodyLicenceTextMax = 20000;
 export const previewOwnerPriceBodyTaxTreatmentMin = 3;
 export const previewOwnerPriceBodyTaxTreatmentMax = 300;
 
+export const previewOwnerPriceBodyVatRegExp = new RegExp('^(0|[1-9]\\d{0,2})(\\.\\d{1,2})?$');
 export const previewOwnerPriceBodyFromMin = 3;
 export const previewOwnerPriceBodyFromMax = 40;
 
@@ -2418,9 +2469,19 @@ export const PreviewOwnerPriceBody = zod.object({
   "licenceVersion": zod.string().regex(previewOwnerPriceBodyLicenceVersionRegExp),
   "licenceText": zod.string().min(previewOwnerPriceBodyLicenceTextMin).max(previewOwnerPriceBodyLicenceTextMax),
   "taxTreatment": zod.string().min(previewOwnerPriceBodyTaxTreatmentMin).max(previewOwnerPriceBodyTaxTreatmentMax),
+  "vat": zod.string().regex(previewOwnerPriceBodyVatRegExp).describe('The VAT the amount includes, as a percentage from 0 to 100 with up to two decimals, such as 0 or 7.5'),
   "from": zod.string().min(previewOwnerPriceBodyFromMin).max(previewOwnerPriceBodyFromMax).describe('now, or a time with its offset, such as 2026-12-01T00:00:00+01:00')
 })
 
+
+export const previewOwnerPriceResponseTermsVatBasisPointsMin = 0;
+export const previewOwnerPriceResponseTermsVatBasisPointsMax = 10000;
+
+export const previewOwnerPriceResponseVatOneBasisPointsMax = 10000;
+
+export const previewOwnerPriceResponseVatOneVatKoboMin = 0;
+
+export const previewOwnerPriceResponseVatOneWithoutVatKoboMin = 0;
 
 export const previewOwnerPriceResponseChecksumRegExp = new RegExp('^[0-9a-f]{64}$');
 
@@ -2434,8 +2495,14 @@ export const PreviewOwnerPriceResponse = zod.object({
   "licenceVersion": zod.string(),
   "licenceText": zod.string(),
   "taxTreatment": zod.string(),
+  "vatBasisPoints": zod.int().min(previewOwnerPriceResponseTermsVatBasisPointsMin).max(previewOwnerPriceResponseTermsVatBasisPointsMax).describe('The VAT the amount includes, in basis points: 750 is 7.5%, 0 none'),
   "from": zod.string()
 }),
+  "vat": zod.union([zod.object({
+  "basisPoints": zod.int().min(1).max(previewOwnerPriceResponseVatOneBasisPointsMax).describe('The rate in basis points: 750 is 7.5%'),
+  "vatKobo": zod.int().min(previewOwnerPriceResponseVatOneVatKoboMin),
+  "withoutVatKobo": zod.int().min(previewOwnerPriceResponseVatOneWithoutVatKoboMin)
+}).describe('The VAT an amount includes, worked out once in kobo from its rate, half a kobo up, and the amount without it (docs/architecture/live-payments.md, slice 2b)'),zod.null()]).describe('The VAT the amount includes and the amount without it, or null when it includes none'),
   "checksum": zod.string().regex(previewOwnerPriceResponseChecksumRegExp)
 })
 
@@ -2447,6 +2514,9 @@ export const PreviewOwnerPriceResponse = zod.object({
 export const listOwnerBundlesResponseVersionsItemItemsMin = 2;
 export const listOwnerBundlesResponseVersionsItemItemsMax = 10;
 
+
+export const listOwnerBundlesResponseVersionsItemVatBasisPointsMin = 0;
+export const listOwnerBundlesResponseVersionsItemVatBasisPointsMax = 10000;
 
 export const listOwnerBundlesResponseVersionsMax = 500;
 
@@ -2463,6 +2533,7 @@ export const ListOwnerBundlesResponse = zod.object({
   "amountKobo": zod.int().min(1),
   "licenceVersion": zod.string(),
   "taxTreatment": zod.string(),
+  "vatBasisPoints": zod.int().min(listOwnerBundlesResponseVersionsItemVatBasisPointsMin).max(listOwnerBundlesResponseVersionsItemVatBasisPointsMax).describe('The VAT the amount includes, in basis points: 750 is 7.5%, 0 none'),
   "effectiveFrom": zod.coerce.date(),
   "effectiveTo": zod.coerce.date().nullable()
 })).max(listOwnerBundlesResponseVersionsMax).describe('Each bundle\'s open version and any scheduled to start, by bundle and then earliest first.'),
@@ -2493,6 +2564,7 @@ export const recordOwnerBundleBodyLicenceTextMax = 20000;
 export const recordOwnerBundleBodyTaxTreatmentMin = 3;
 export const recordOwnerBundleBodyTaxTreatmentMax = 300;
 
+export const recordOwnerBundleBodyVatRegExp = new RegExp('^(0|[1-9]\\d{0,2})(\\.\\d{1,2})?$');
 export const recordOwnerBundleBodyFromMin = 3;
 export const recordOwnerBundleBodyFromMax = 40;
 
@@ -2510,6 +2582,7 @@ export const RecordOwnerBundleBody = zod.object({
   "licenceVersion": zod.string().regex(recordOwnerBundleBodyLicenceVersionRegExp),
   "licenceText": zod.string().min(recordOwnerBundleBodyLicenceTextMin).max(recordOwnerBundleBodyLicenceTextMax),
   "taxTreatment": zod.string().min(recordOwnerBundleBodyTaxTreatmentMin).max(recordOwnerBundleBodyTaxTreatmentMax),
+  "vat": zod.string().regex(recordOwnerBundleBodyVatRegExp).describe('The VAT the amount includes, as a percentage from 0 to 100 with up to two decimals, such as 0 or 7.5'),
   "from": zod.string().min(recordOwnerBundleBodyFromMin).max(recordOwnerBundleBodyFromMax),
   "reference": zod.string().min(recordOwnerBundleBodyReferenceMin).max(recordOwnerBundleBodyReferenceMax).describe('Where the owner\'s approval is written'),
   "confirm": zod.string().regex(recordOwnerBundleBodyConfirmRegExp).describe('The checksum the preview gave')
@@ -2553,6 +2626,7 @@ export const previewOwnerBundleBodyLicenceTextMax = 20000;
 export const previewOwnerBundleBodyTaxTreatmentMin = 3;
 export const previewOwnerBundleBodyTaxTreatmentMax = 300;
 
+export const previewOwnerBundleBodyVatRegExp = new RegExp('^(0|[1-9]\\d{0,2})(\\.\\d{1,2})?$');
 export const previewOwnerBundleBodyFromMin = 3;
 export const previewOwnerBundleBodyFromMax = 40;
 
@@ -2566,6 +2640,7 @@ export const PreviewOwnerBundleBody = zod.object({
   "licenceVersion": zod.string().regex(previewOwnerBundleBodyLicenceVersionRegExp),
   "licenceText": zod.string().min(previewOwnerBundleBodyLicenceTextMin).max(previewOwnerBundleBodyLicenceTextMax),
   "taxTreatment": zod.string().min(previewOwnerBundleBodyTaxTreatmentMin).max(previewOwnerBundleBodyTaxTreatmentMax),
+  "vat": zod.string().regex(previewOwnerBundleBodyVatRegExp).describe('The VAT the amount includes, as a percentage from 0 to 100 with up to two decimals, such as 0 or 7.5'),
   "from": zod.string().min(previewOwnerBundleBodyFromMin).max(previewOwnerBundleBodyFromMax).describe('now, or a time with its offset, such as 2026-12-01T00:00:00+01:00')
 })
 
@@ -2575,6 +2650,15 @@ export const previewOwnerBundleResponseTemplatesMax = 10;
 export const previewOwnerBundleResponseTermsItemsMin = 2;
 export const previewOwnerBundleResponseTermsItemsMax = 10;
 
+
+export const previewOwnerBundleResponseTermsVatBasisPointsMin = 0;
+export const previewOwnerBundleResponseTermsVatBasisPointsMax = 10000;
+
+export const previewOwnerBundleResponseVatOneBasisPointsMax = 10000;
+
+export const previewOwnerBundleResponseVatOneVatKoboMin = 0;
+
+export const previewOwnerBundleResponseVatOneWithoutVatKoboMin = 0;
 
 export const previewOwnerBundleResponseChecksumRegExp = new RegExp('^[0-9a-f]{64}$');
 
@@ -2593,8 +2677,14 @@ export const PreviewOwnerBundleResponse = zod.object({
   "licenceVersion": zod.string(),
   "licenceText": zod.string(),
   "taxTreatment": zod.string(),
+  "vatBasisPoints": zod.int().min(previewOwnerBundleResponseTermsVatBasisPointsMin).max(previewOwnerBundleResponseTermsVatBasisPointsMax).describe('The VAT the amount includes, in basis points: 750 is 7.5%, 0 none'),
   "from": zod.string()
 }),
+  "vat": zod.union([zod.object({
+  "basisPoints": zod.int().min(1).max(previewOwnerBundleResponseVatOneBasisPointsMax).describe('The rate in basis points: 750 is 7.5%'),
+  "vatKobo": zod.int().min(previewOwnerBundleResponseVatOneVatKoboMin),
+  "withoutVatKobo": zod.int().min(previewOwnerBundleResponseVatOneWithoutVatKoboMin)
+}).describe('The VAT an amount includes, worked out once in kobo from its rate, half a kobo up, and the amount without it (docs/architecture/live-payments.md, slice 2b)'),zod.null()]).describe('The VAT the amount includes and the amount without it, or null when it includes none'),
   "checksum": zod.string().regex(previewOwnerBundleResponseChecksumRegExp)
 })
 

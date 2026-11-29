@@ -499,6 +499,7 @@ export * from './ruleNotice';
 export * from './ruleNoticeKind';
 export * from './ruleNotices';
 export * from './ruleSource';
+export * from './saleVat';
 export * from './savedAssessment';
 export * from './savedAssessmentInput';
 export * from './savedTemplates';

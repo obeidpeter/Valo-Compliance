@@ -14,6 +14,7 @@ const base = {
   licenceVersion: "premium-1",
   licenceText: licence,
   taxTreatment: "Synthetic tax treatment",
+  vat: "0",
   from: "now",
 };
 
@@ -46,9 +47,13 @@ test("a price's terms are checked before anything is read or written", () => {
     licenceVersion: "premium-1",
     licenceText: licence,
     taxTreatment: "Synthetic tax treatment",
+    vatBasisPoints: 0,
     from: "now",
     carries: false,
   });
+  // The VAT the amount includes, as the owner gives it: a percentage with up to two decimals, in basis points
+  // (docs/architecture/live-payments.md, slice 2b).
+  assert.equal(premiumPriceTerms({ ...base, vat: "7.5" }).vatBasisPoints, 750);
   assert.equal(premiumPriceTerms({ ...base, from: undefined }).from, "now");
   // Whether a price carries to the template's later editions: yes or no from the command, or a boolean.
   for (const [given, carries] of [
@@ -75,6 +80,11 @@ test("a price's terms are checked before anything is read or written", () => {
     [{ from: "2026-12-01T00:00:00" }, /start/],
     [{ amount: "1,500" }, /naira/],
     [{ carries: "maybe" }, /later editions/],
+    // The VAT is required, even when it is none, and is a percentage from 0 to 100.
+    [{ vat: undefined }, /VAT/],
+    [{ vat: "" }, /VAT/],
+    [{ vat: "7.555" }, /VAT/],
+    [{ vat: "101" }, /VAT/],
   ];
   for (const [change, message] of refused)
     assert.throws(() => premiumPriceTerms({ ...base, ...change }), message, JSON.stringify(change));
@@ -90,6 +100,7 @@ test("the checksum the owner confirms changes with every figure and word of a pr
     { licenceVersion: "premium-2" },
     { licenceText: `${licence} More.` },
     { taxTreatment: "Other synthetic treatment" },
+    { vat: "7.5" },
     { from: "2026-12-01T00:00:00+01:00" },
     { carries: true },
   ])

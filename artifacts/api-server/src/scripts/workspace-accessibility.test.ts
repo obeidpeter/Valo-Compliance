@@ -586,6 +586,7 @@ const answers: Record<string, unknown> = {
         licenceVersion: "synthetic-licence-v1",
         licenceText: "Synthetic licence text.",
         taxTreatment: "Synthetic tax treatment.",
+        vat: null,
         contentVersionId: "00000000-0000-4000-8000-00000000a201",
         editions: [
           { contentVersionId: "00000000-0000-4000-8000-00000000a201", title: "Synthetic premium template" },
@@ -1263,6 +1264,7 @@ const answers: Record<string, unknown> = {
             amountKobo: 250000,
             licenceVersion: "synthetic-premium-1",
             taxTreatment: "Synthetic tax treatment",
+            vatBasisPoints: 0,
             effectiveFrom: at(21),
             effectiveTo: null,
             carriesToLaterEditions: false,
@@ -1284,6 +1286,7 @@ const answers: Record<string, unknown> = {
         amountKobo: 400000,
         licenceVersion: "synthetic-bundle-1",
         taxTreatment: "Synthetic tax treatment",
+        vatBasisPoints: 0,
         effectiveFrom: at(21),
         effectiveTo: null,
       },
@@ -4824,6 +4827,7 @@ test("a bundle on sale lists its templates and terms, and a bundle's order downl
     licenceVersion: "synthetic-bundle-0",
     licenceText: "Synthetic earlier bundle licence.",
     taxTreatment: "Synthetic tax treatment.",
+    vat: null,
     contentVersionId: null,
     editions: [
       { contentVersionId: edition(3), title: "Synthetic register" },
@@ -4961,6 +4965,7 @@ test("in a launched production the purchases screen and an order's card say noth
     licenceVersion: "synthetic-licence-1",
     licenceText: "Synthetic licence.",
     taxTreatment: "Synthetic tax treatment.",
+    vat: null,
     contentVersionId: edition,
     editions: [{ contentVersionId: edition, title: "Synthetic letter" }],
     carriesToLaterEditions: true,
@@ -5030,6 +5035,7 @@ test("back from the payment page, the purchases screen asks once for the status 
       licenceVersion: "synthetic-licence-1",
       licenceText: "Synthetic licence.",
       taxTreatment: "Synthetic tax treatment.",
+      vat: null,
       contentVersionId: edition,
       editions: [{ contentVersionId: edition, title }],
       carriesToLaterEditions: true,
@@ -7898,9 +7904,12 @@ test("the owner's price screen previews a price's exact terms and records only w
               licenceVersion: body.licenceVersion,
               licenceText: body.licenceText,
               taxTreatment: body.taxTreatment,
+              vatBasisPoints: body.vat === "7.5" ? 750 : 0,
               from: body.from,
               carries: body.carries,
             },
+            // 300,000 kobo × 750 ÷ 10,750 is 20,930.2 kobo (docs/architecture/live-payments.md, slice 2b).
+            vat: body.vat === "7.5" ? { basisPoints: 750, vatKobo: 20_930, withoutVatKobo: 279_070 } : null,
             checksum,
           }),
         ),
@@ -7939,9 +7948,15 @@ test("the owner's price screen previews a price's exact terms and records only w
     await panel.getByLabel("Licence text").fill("Synthetic licence for one business's own use only.");
     await panel.getByLabel("Tax treatment, on one line").fill("Synthetic tax treatment");
     await panel.getByRole("checkbox", { name: /Carry this price to the template's later editions/ }).check();
+    // The VAT the amount includes is asked for, even when it is none.
+    await expect(preview).toBeDisabled();
+    await panel.getByLabel("VAT the amount includes, as a percentage: 0 if none, such as 7.5").fill("7.5");
     await preview.click();
     const shown = panel.getByTestId("owner-price-preview");
     await expect(shown).toContainText("Amount₦3,000.00");
+    await expect(panel.getByTestId("owner-price-vat")).toHaveText(
+      "7.5%: ₦209.30 of the amount, ₦2,790.70 without it",
+    );
     await expect(shown).toContainText("Later editionsCarries to each one as it is released");
     await expect(shown).toContainText(checksum);
     // A changed term asks for a new preview: recording confirms only the terms previewed.
@@ -7967,6 +7982,7 @@ test("the owner's price screen previews a price's exact terms and records only w
       licenceVersion: "synthetic-premium-2",
       licenceText: "Synthetic licence for one business's own use only.",
       taxTreatment: "Synthetic tax treatment",
+      vat: "7.5",
       from: "now",
       carries: true,
     };
@@ -8014,8 +8030,10 @@ test("the owner's bundle panel previews a bundle's exact terms and records only 
               licenceVersion: body.licenceVersion,
               licenceText: body.licenceText,
               taxTreatment: body.taxTreatment,
+              vatBasisPoints: 0,
               from: body.from,
             },
+            vat: null,
             checksum,
           }),
         ),
@@ -8057,6 +8075,7 @@ test("the owner's bundle panel previews a bundle's exact terms and records only 
     await panel.getByLabel("Licence version, such as bundle-1").fill("synthetic-bundle-2");
     await panel.getByLabel("Licence text").fill("Synthetic licence for one business's own use only.");
     await panel.getByLabel("Tax treatment, on one line").fill("Synthetic tax treatment");
+    await panel.getByLabel("VAT the amount includes, as a percentage: 0 if none, such as 7.5").fill("0");
     // One template is not a bundle.
     await expect(preview).toBeDisabled();
     await panel.getByRole("checkbox", { name: "Synthetic priced agreement" }).check();
@@ -8065,6 +8084,7 @@ test("the owner's bundle panel previews a bundle's exact terms and records only 
     await preview.click();
     const shown = panel.getByTestId("owner-bundle-preview");
     await expect(shown).toContainText("Amount₦4,500.00");
+    await expect(panel.getByTestId("owner-bundle-vat")).toHaveText("None");
     await expect(
       shown.getByRole("list", { name: "Templates in this bundle" }).getByRole("listitem"),
     ).toHaveText(["Synthetic priced agreement", "Synthetic third agreement"]);
@@ -8094,6 +8114,7 @@ test("the owner's bundle panel previews a bundle's exact terms and records only 
       licenceVersion: "synthetic-bundle-2",
       licenceText: "Synthetic licence for one business's own use only.",
       taxTreatment: "Synthetic tax treatment",
+      vat: "0",
       from: "now",
     };
     // Two previews of the same terms: the choice with the second agreement was never previewed.

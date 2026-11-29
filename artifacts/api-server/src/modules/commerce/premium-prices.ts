@@ -3,6 +3,7 @@ import { and, asc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import type { db } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
 import { premiumEditions, type PremiumEdition } from "./premium-editions";
+import { vatBasisPoints } from "./sale-vat";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -31,6 +32,11 @@ export type PremiumPriceTerms = {
   licenceVersion: string;
   licenceText: string;
   taxTreatment: string;
+  /**
+   * The VAT the amount includes, in basis points: nought when it includes none (docs/architecture/
+   * live-payments.md, slice 2b). The owner gives it as a percentage.
+   */
+  vatBasisPoints: number;
   /** "now", or an ISO 8601 time with its offset. */
   from: string;
   /**
@@ -61,6 +67,8 @@ export function premiumPriceTerms(input: {
   licenceVersion: string | undefined;
   licenceText: string | undefined;
   taxTreatment: string | undefined;
+  /** The VAT the amount includes, as a percentage: "0" when it includes none. Required. */
+  vat: string | undefined;
   from?: string | undefined;
   /** true or "yes" carries to later editions; false, "no" or nothing does not. */
   carries?: boolean | string | undefined;
@@ -101,6 +109,7 @@ export function premiumPriceTerms(input: {
     licenceVersion,
     licenceText,
     taxTreatment,
+    vatBasisPoints: vatBasisPoints(input.vat),
     from,
     carries: carries === true || carries === "yes",
   };
@@ -112,12 +121,13 @@ export function premiumPriceTermsId(terms: PremiumPriceTerms) {
   return createHash("sha256")
     .update(
       JSON.stringify([
-        "valo-premium-price-v2",
+        "valo-premium-price-v3",
         terms.edition,
         terms.amountKobo,
         terms.licenceVersion,
         terms.licenceText,
         terms.taxTreatment,
+        terms.vatBasisPoints,
         terms.from,
         terms.carries,
       ]),
@@ -150,6 +160,7 @@ export async function premiumPriceStatus() {
           amountKobo: p.amountKobo,
           licenceVersion: p.licenceVersion,
           taxTreatment: p.taxTreatment,
+          vatBasisPoints: p.vatBasisPoints,
           effectiveFrom: p.effectiveFrom,
           effectiveTo: p.effectiveTo,
           carriesToLaterEditions: p.carriesToLaterEditions,
@@ -249,6 +260,7 @@ export async function recordPremiumPriceIn(tx: Tx, terms: PremiumPriceTerms, app
       licenceVersion: terms.licenceVersion,
       licenceText: terms.licenceText,
       taxTreatment: terms.taxTreatment,
+      vatBasisPoints: terms.vatBasisPoints,
       approvalReference: `${reference} (approved by ${approvedBy})`,
       effectiveFrom: start,
       carriesToLaterEditions: terms.carries,

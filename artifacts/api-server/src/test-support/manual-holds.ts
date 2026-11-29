@@ -175,6 +175,7 @@ export async function exerciseLibraryHolds(call: Call, editor: string) {
       licenceVersion: "synthetic-held-1",
       licenceText: "Synthetic licence for one business's own use only.",
       taxTreatment: "Synthetic tax treatment",
+      vat: "0",
       from: "now",
     });
     return recordPremiumPrice(terms, {

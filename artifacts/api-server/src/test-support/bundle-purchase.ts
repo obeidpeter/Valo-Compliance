@@ -135,7 +135,7 @@ export async function exerciseBundlePurchase(call: Call, editor: string) {
 
     // The owner records the bundle, as on the owner's screen.
     const licenceText = "Synthetic bundle licence for one business's own use only.";
-    const record = async (amount: string, reference: string) => {
+    const record = async (amount: string, reference: string, vat = "0") => {
       const terms = {
         bundle: "synthetic-buy-" + mark,
         title: "Synthetic starter bundle",
@@ -144,6 +144,7 @@ export async function exerciseBundlePurchase(call: Call, editor: string) {
         licenceVersion: "synthetic-bundle-1",
         licenceText,
         taxTreatment: "Synthetic tax treatment",
+        vat,
         from: "now",
       };
       const preview = PreviewOwnerBundleResponse.parse(
@@ -155,9 +156,12 @@ export async function exerciseBundlePurchase(call: Call, editor: string) {
         owner,
       );
       assert.equal(recorded.status, 200);
-      return RecordOwnerBundleResponse.parse(await recorded.json());
+      return { ...RecordOwnerBundleResponse.parse(await recorded.json()), preview };
     };
-    const first = await record("6000.00", "synthetic-owner-bundle-approval-1");
+    // Its amount includes VAT, which an order copies (docs/architecture/live-payments.md, slice 2b). The owner's
+    // confirmation named it: 600,000 kobo × 750 ÷ 10,750 is 41,860.47 kobo, so 41,860.
+    const first = await record("6000.00", "synthetic-owner-bundle-approval-1", "7.5");
+    assert.deepEqual(first.preview.vat, { basisPoints: 750, vatKobo: 41_860, withoutVatKobo: 558_140 });
 
     const purchases = async (identity: string) => {
       const response = await call("/workspace/purchases", undefined, identity);
@@ -213,13 +217,18 @@ export async function exerciseBundlePurchase(call: Call, editor: string) {
     // A bundle's order copies the bundle's terms and the edition of each of its templates.
     const made = await order({});
     assert.equal(made.amountKobo, 600000);
+    // The same VAT as the owner's confirmation named.
+    assert.deepEqual(made.vat, first.preview.vat);
     assert.equal(made.contentVersionId, null);
     assert.deepEqual(made.editions, [
       { contentVersionId: agreement.id, title: agreementTitle },
       { contentVersionId: policy.id, title: policyTitle },
     ]);
     const [stored] = await db.select().from(valoOrders).where(eq(valoOrders.id, made.id));
-    assert.deepEqual([stored?.priceId, stored?.bundleId], [null, first.bundleId]);
+    assert.deepEqual(
+      [stored?.priceId, stored?.bundleId, stored?.vatBasisPoints],
+      [null, first.bundleId, 750],
+    );
     const terms = stored?.line;
     // PAY-001: the database checks a bundle's new order against the bundle's version in effect. Made
     // directly, an order is taken with exactly the bundle's amount and line, its templates' released
@@ -240,6 +249,7 @@ export async function exerciseBundlePurchase(call: Call, editor: string) {
         bundleId: stored.bundleId,
         amountKobo: stored.amountKobo,
         currency: stored.currency,
+        vatBasisPoints: stored.vatBasisPoints,
         line: bundleLine,
         ...(change as Partial<typeof valoOrders.$inferInsert>),
       });
@@ -274,6 +284,19 @@ export async function exerciseBundlePurchase(call: Call, editor: string) {
       "no list of editions": { line: withoutEditions },
     }))
       await assert.rejects(placed(change), notTheBundles, `an order was made for the bundle with ${what}`);
+    // An order of another VAT than the bundle's is refused, the previous release's among them: it names no
+    // rate, and takes nought (slice 2b).
+    for (const vatBasisPoints of [0, 749, 751])
+      await assert.rejects(
+        placed({ vatBasisPoints }),
+        refused(/An order is made with the VAT its bundle includes/),
+        `an order was made for the bundle with VAT of ${vatBasisPoints} basis points`,
+      );
+    // Nor does the bundle's version change its VAT in place: another rate needs a new version.
+    await assert.rejects(
+      db.update(valoBundles).set({ vatBasisPoints: 0 }).where(eq(valoBundles.id, first.bundleId)),
+      refused(/A bundle's version never changes in place/),
+    );
     // In another order of its templates, it is the same line.
     await placed({ line: { ...bundleLine, editions: [two, one] } });
     // Nothing is granted before a verified payment, and asking again returns the same order.

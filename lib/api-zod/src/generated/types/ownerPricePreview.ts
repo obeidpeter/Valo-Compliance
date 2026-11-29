@@ -6,10 +6,13 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { OwnerPriceExactTerms } from './ownerPriceExactTerms';
+import type { SaleVat } from './saleVat';
 
 export interface OwnerPricePreview {
   title: string;
   terms: OwnerPriceExactTerms;
+  /** The VAT the amount includes and the amount without it, or null when it includes none */
+  vat: SaleVat | null;
   /** @pattern ^[0-9a-f]{64}$ */
   checksum: string;
 }
