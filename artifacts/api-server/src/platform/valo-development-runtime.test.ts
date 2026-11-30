@@ -5,7 +5,12 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
-import { assertDevelopmentRuntime, deployedEnvironmentMarkers } from "./valo-development-runtime";
+import {
+  assertDevelopmentRuntime,
+  deployedEnvironmentMarkers,
+  deploymentMarked,
+  runtimeProfile,
+} from "./valo-development-runtime";
 const testedMarkers = [...deployedEnvironmentMarkers, "REPLIT_DEPLOYMENT_FUTURE_MARKER"];
 
 test("explicit development only; empty markers are absent, every nonempty marker rejects", () => {
@@ -21,6 +26,44 @@ test("explicit development only; empty markers are absent, every nonempty marker
       assert.throws(() => assertDevelopmentRuntime({ NODE_ENV: "development", [key]: value }), {
         code: "DEVELOPMENT_RUNTIME_REQUIRED",
       });
+  // The one check of a deployment every other check goes through reads each marker, in any profile.
+  assert.equal(deploymentMarked({ NODE_ENV: "development" }), false);
+  assert.equal(deploymentMarked({ NODE_ENV: "production", REPLIT_DEPLOYMENT: "" }), false);
+  for (const key of testedMarkers)
+    for (const NODE_ENV of ["development", "production"])
+      assert.equal(deploymentMarked({ NODE_ENV, [key]: "0" }), true, `${key} ${NODE_ENV}`);
+});
+
+test("one setting names the profile, and NODE_ENV and the deployment markers must agree with it", () => {
+  assert.equal(runtimeProfile({ NODE_ENV: "development" }), "development");
+  assert.equal(runtimeProfile({ NODE_ENV: "development", VALO_ENVIRONMENT: "development" }), "development");
+  assert.equal(runtimeProfile({ NODE_ENV: "production", VALO_ENVIRONMENT: "staging" }), "staging");
+  assert.equal(
+    runtimeProfile({ NODE_ENV: "production", VALO_ENVIRONMENT: "staging", REPLIT_DEPLOYMENT: "1" }),
+    "staging",
+  );
+  // An unnamed production build is production, the profile that opens least.
+  assert.equal(runtimeProfile({ NODE_ENV: "production" }), "production");
+  assert.equal(runtimeProfile({ NODE_ENV: "production", VALO_ENVIRONMENT: "production" }), "production");
+  // An empty value, as a copied example file leaves it, is no name.
+  assert.equal(runtimeProfile({ NODE_ENV: "production", VALO_ENVIRONMENT: "" }), "production");
+  assert.equal(runtimeProfile({ NODE_ENV: "development", VALO_ENVIRONMENT: "" }), "development");
+  for (const env of [
+    { NODE_ENV: "development", VALO_ENVIRONMENT: "staging" },
+    { NODE_ENV: "development", VALO_ENVIRONMENT: "production" },
+    { NODE_ENV: "development", REPLIT_DEPLOYMENT_ID: "1" },
+    { NODE_ENV: "production", VALO_ENVIRONMENT: "development" },
+    { NODE_ENV: "production", VALO_ENVIRONMENT: "Staging" },
+    { NODE_ENV: "production", VALO_ENVIRONMENT: " staging" },
+    { NODE_ENV: "staging" },
+    { NODE_ENV: "test" },
+    {},
+  ])
+    assert.throws(() => runtimeProfile(env), { code: "RUNTIME_PROFILE_INVALID" }, JSON.stringify(env));
+  // Development is development only when the profile says so too.
+  assert.throws(() => assertDevelopmentRuntime({ NODE_ENV: "development", VALO_ENVIRONMENT: "staging" }), {
+    code: "DEVELOPMENT_RUNTIME_REQUIRED",
+  });
 });
 
 test("actual export entries and worker startup reject before database, queue or storage effects", async (t) => {
@@ -34,7 +77,8 @@ test("actual export entries and worker startup reject before database, queue or 
       export const valoMemberships={},valoContentVersions={},valoDocuments={},valoDocumentRevisions={},valoExportJobs={},
       valoExportRequests={},valoFileAssets={},valoExportObjects={},valoEvents={},valoPrivacyTombstones={},
       valoWorkspaceExports={},valoWorkspaceExportAttempts={},valoWorkspaces={},valoPrivacyCases={},valoPrivacyEvents={},valoProfileVersions={},
-      valoPrivacyHolds={},valoStaffAccessAudit={},valoMessages={},valoOrders={},valoRefundRequests={};
+      valoPrivacyHolds={},valoStaffAccessAudit={},valoMessages={},valoOrders={},valoRefundRequests={},valoNoticeDigests={},
+      valoSafetySwitches={};
       // Listening for a pooled connection's failure opens no connection, so it is not an effect.
       export const onConnectionFailure=()=>()=>{};`,
     ],
@@ -96,16 +140,41 @@ test("actual export entries and worker startup reject before database, queue or 
     [
       "commerce",
       `const hit=async()=>{globalThis.guardEffects.services++;};
-      export const processPaymentEvents=hit,reconcilePayments=hit,processRefundQueue=hit,
-      reconcileKnownDisputes=hit,reconcileDisputeActions=hit;`,
+      export const processPaymentEvents=hit,reconcilePayments=hit,runPaymentReconciliationJob=hit,
+      processRefundQueue=hit,reconcileKnownDisputes=hit,reconcileDisputeActions=hit;`,
     ],
     // The worker reaches the messages job through the messages module's index. The job itself is a
     // service effect here; the choice of its sender, which the worker makes as it starts, is the real one.
-    // The index also loads the workspace's log, which the worker never calls: its tables are names only
-    // in the database's stand-in above, and reading through them would count as a database effect.
+    // The index also loads the workspace's log and the check of the messages' pause, which the worker never
+    // calls itself: their tables are names only in the database's stand-in above, and reading through them
+    // would count as a database effect.
     [
       "valo-message-dispatcher",
       "export const dispatchDueMessages=async()=>{globalThis.guardEffects.services++},dispatchMessage=dispatchDueMessages;",
+    ],
+    // The job's other part records the email provider's delivery reports, and the log and the reminders
+    // read them: each is a service effect here too.
+    [
+      "valo-email-events",
+      "export const recordDeliveryReports=async()=>{globalThis.guardEffects.services++},deliveriesOf=recordDeliveryReports,emailEventsReady=recordDeliveryReports,recordEmailEvent=recordDeliveryReports;",
+    ],
+    // The job's first part records the days whose notices owe a workspace a message, and the dispatcher
+    // reads a day as it composes: each is a service effect here too.
+    [
+      "valo-notice-digests",
+      "export const oweNoticeDigests=async()=>{globalThis.guardEffects.services++},noticeDigestsReady=oweNoticeDigests,dayNotices=oweNoticeDigests;",
+    ],
+    // The job's support part owes support staff their daily message and offers the emails support sends
+    // that belong to no workspace, a case's reply queues its email, and the staff case reads how each
+    // stands: each is a service effect here too.
+    [
+      "valo-support-emails",
+      "export const dispatchDueSupportEmails=async()=>{globalThis.guardEffects.services++},dispatchSupportEmail=dispatchDueSupportEmails,oweSupportDigests=dispatchDueSupportEmails,queueAccessReply=dispatchDueSupportEmails,supportEmailsOf=dispatchDueSupportEmails,supportEmailsReady=dispatchDueSupportEmails;",
+    ],
+    // Whether an address is suppressed is a question put to the database, which a reminder's sender asks.
+    [
+      "valo-email-suppression",
+      "export const addressSuppressed=async()=>{globalThis.guardEffects.services++},SUPPRESSION_LASTS_MS=0;",
     ],
     // The worker reaches the daily source check through the sources module's index.
     ["sources", "export const reconcileSourceMonitoring=async()=>{globalThis.guardEffects.services++};"],

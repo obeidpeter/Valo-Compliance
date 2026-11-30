@@ -1,5 +1,5 @@
 import { pgTable, uuid, text, integer, jsonb, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
-import { workspaceRowPolicy } from "./valo-workspace-scope";
+import { workspaceRowPolicy, serviceRowPolicy } from "./valo-workspace-scope";
 import { createInsertSchema } from "drizzle-zod";
 import { valoWorkspaces } from "./valo-workspaces";
 
@@ -21,6 +21,7 @@ export const valoProfileVersions = pgTable(
     uniqueIndex("valo_profile_revision_unique").on(t.workspaceId, t.revision),
     uniqueIndex("valo_profile_workspace_id_unique").on(t.workspaceId, t.id),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const insertValoProfileSchema = createInsertSchema(valoProfileVersions);

@@ -73,9 +73,11 @@ export function StaffSupportCases({ onDirtyChange }: { onDirtyChange?: (dirty: b
           ? result.case.sourceKind === "access"
             ? "Reply saved as an internal record. Nothing was sent to the contact email."
             : "Reply saved in the customer portal. It was not emailed."
-          : submitted.input.action === "escalate_content"
-            ? "Content review was queued. No hold or publication change was made."
-            : "Case operation saved.",
+          : submitted.input.action === "email_reply"
+            ? "Reply saved, and queued to be emailed to the address on the request. How the email stands is shown beside it."
+            : submitted.input.action === "escalate_content"
+              ? "Content review was queued. No hold or publication change was made."
+              : "Case operation saved.",
       );
       void client.invalidateQueries({ queryKey: supportCaseKeys.list(true) });
       void client.invalidateQueries({ queryKey: ["support-case", "staff", result.case.id] });
@@ -98,9 +100,17 @@ export function StaffSupportCases({ onDirtyChange }: { onDirtyChange?: (dirty: b
   const row = detail.data?.case;
   const resolved = row?.status === "resolved";
   const mayEscalate = row?.sourceKind === "workspace";
+  // A reply is emailed only on a request from someone who could not sign in, while the switch allows it.
+  const mayEmail = row?.sourceKind === "access" && !!detail.data?.replyByEmail;
   const actionAllowed =
     !!row &&
-    (action === "reopen" ? resolved : action === "escalate_content" ? mayEscalate && !resolved : !resolved);
+    (action === "reopen"
+      ? resolved
+      : action === "escalate_content"
+        ? mayEscalate && !resolved
+        : action === "email_reply"
+          ? mayEmail && !resolved
+          : !resolved);
   const fieldsLocked = mutation.isPending || uncertain;
   const operationLocked = fieldsLocked || conflict || detail.isFetching || detail.isError || !row;
   const validInput =

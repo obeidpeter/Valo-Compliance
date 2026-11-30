@@ -11,29 +11,49 @@ import {
   customerNoticeVersion,
   customerPromptVersion,
   customerPreview,
+  customerProviderPayload,
   hashAI,
   missingCustomerFields,
   unsupportedCustomerInput,
-  unsupportedTaskNotice,
+  unsupportedLimitations,
+  type CustomerAIInput,
   type CustomerPreview,
 } from "./valo-customer-ai-domain";
-import { organizeCustomerDraft } from "./valo-customer-ai-model";
+import {
+  customerAttemptTimeout,
+  customerCompletionRequest,
+  organizeCustomerDraft,
+  type CustomerStillOn,
+} from "./valo-customer-ai-model";
 import type { WorkspaceTx } from "../rules";
 import { createDocumentInTransaction, getDocument } from "../documents";
 import type { WorkspaceActor } from "../workspaces";
 import { ValoProblem } from "../../platform/valo-problem";
 import { documentInput } from "../../lib/valo-validation";
-import { hasApprovedInferenceContext } from "../ai";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import {
+  hasApprovedInferenceContext,
+  standingCostNano,
+  standingDraftingCompletion,
+  standingInputBound,
+  type StandingDraftingLedger,
+} from "../ai";
+import { assertCapability } from "../../platform/profile-capabilities";
 import { COMMERCIAL_SETTINGS, commercialSettingValue } from "../commercial-settings";
 /** The database schema and the workspace transaction load when a customer AI request runs, not
  * with every reader of this file: both load the database client. */
 async function runtime() {
   const [
-    { valoAIDrafts, valoSafetySwitches },
+    { currentWorkspaceScope, valoAIDrafts, valoSafetySwitches },
     { workspaceReadTransaction, workspaceTransaction, workspaceEvent },
   ] = await Promise.all([import("@workspace/db"), import("../rules")]);
-  return { valoAIDrafts, valoSafetySwitches, workspaceReadTransaction, workspaceTransaction, workspaceEvent };
+  return {
+    currentWorkspaceScope,
+    valoAIDrafts,
+    valoSafetySwitches,
+    workspaceReadTransaction,
+    workspaceTransaction,
+    workspaceEvent,
+  };
 }
 /**
  * Customer AI reservations allowed per day across every workspace while the owner has recorded no
@@ -51,16 +71,45 @@ async function allowances(tx: WorkspaceTx) {
     globalDailyLimit: await commercialSettingValue(tx, "drafting_daily_in_all"),
   };
 }
-async function enabled(tx: WorkspaceTx, workspaceId: string) {
-  if (!hasApprovedInferenceContext("customer")) return false;
-  // No customer or model input can enable this; production remains off even if a development switch is copied.
+/** The standing daily allowance's totals for today (decision 0021), and nothing about any workspace. */
+type StandingSpend = { allowanceNano: number; committedNano: number; inFlight: number; halted: boolean };
+async function standingSpend(tx: WorkspaceTx): Promise<StandingSpend> {
+  const [row] = (await tx.execute<{ value: StandingSpend }>(sql`select valo_drafting_spend_today() as value`))
+    .rows;
+  return row!.value;
+}
+/**
+ * Which way the drafting assistant may be asked for this workspace now: within an approved finite
+ * package (an operator command's), under the owner's standing daily allowance (decision 0021), or not at
+ * all. No customer or model input can open either; production keeps both shut whatever a switch says,
+ * and a pause of all AI, of the assistant or of the workspace shuts both. The standing allowance is open
+ * only to a customer's own request, which runs in its workspace's database scope, as its ledger needs,
+ * and only while the owner has recorded an amount and it is not halted.
+ */
+async function draftingLane(
+  tx: WorkspaceTx,
+  workspaceId: string,
+): Promise<{ lane: "finite" | "standing" | "off"; spend: StandingSpend | null }> {
   try {
-    assertDevelopmentRuntime();
+    assertCapability("customer-ai");
   } catch {
-    return false;
+    return { lane: "off", spend: null };
   }
-  // A workspace may be additionally paused; it can never override a global or
-  // production pause. Resolving this key uses the authorised server workspace.
+  if (!(await unpaused(tx, workspaceId))) return { lane: "off", spend: null };
+  if (hasApprovedInferenceContext("customer")) return { lane: "finite", spend: null };
+  if ((await runtime()).currentWorkspaceScope() !== workspaceId.toLowerCase())
+    return { lane: "off", spend: null };
+  const spend = await standingSpend(tx);
+  return { lane: spend.allowanceNano > 0 && !spend.halted ? "standing" : "off", spend };
+}
+/** The least a standing attempt reserves, for a request of no more than 4,096 tokens. */
+const smallestReservation = standingCostNano(4096, 8192);
+/**
+ * Whether no pause stops the drafting assistant for this workspace: all AI, the assistant itself, or
+ * the workspace alone. A workspace may be additionally paused; it can never override a global or
+ * production pause. Resolving this key uses the authorised server workspace.
+ */
+async function unpaused(tx: WorkspaceTx, workspaceId: string) {
   const { valoSafetySwitches } = await runtime();
   const flags = await tx
     .select()
@@ -70,6 +119,33 @@ async function enabled(tx: WorkspaceTx, workspaceId: string) {
     );
   return flags.every((flag) => flag.enabled);
 }
+/** Said when the day's standing allowance has no room for this request's reservation. */
+export const dailyAllowanceReachedNotice =
+  "Today's AI drafting allowance is used up, so this draft is made from your own fields. The independent manual editor remains available, and the assistant can be asked again after midnight UTC (1:00 in Lagos).";
+/** Said while a receipt above its reservation has halted the standing allowance. */
+export const dailyAllowanceHaltedNotice =
+  "AI drafting is stopped while Valo checks what it has cost, so this draft is made from your own fields. The independent manual editor remains available.";
+/** Said when two attempts, from any workspace, are already with the assistant. */
+export const draftingBusyNotice =
+  "The drafting assistant is busy with other drafts just now, so this draft is made from your own fields. The independent manual editor remains available, and you can ask the assistant again in a minute.";
+/**
+ * What a draft says when the standing allowance's ledger refused its attempt just before the call: the
+ * day's room was taken meanwhile, a receipt halted the allowance, or two attempts were already in flight.
+ */
+const standingNotices: Partial<Record<string, string>> = {
+  AI_DAILY_ALLOWANCE_REACHED: dailyAllowanceReachedNotice,
+  AI_DAILY_ALLOWANCE_HALTED: dailyAllowanceHaltedNotice,
+  AI_DRAFTING_BUSY: draftingBusyNotice,
+};
+/** What the editor's usage says while the day's allowance has no room for another draft. */
+export const allowanceUsedUpUsageNotice =
+  "Today's AI drafting allowance is used up. The independent manual editor remains available, and the assistant can be asked again after midnight UTC (1:00 in Lagos).";
+/** What the editor's usage says while the allowance is halted. */
+export const allowanceHaltedUsageNotice =
+  "AI drafting is stopped while Valo checks what it has cost. The independent manual editor remains available.";
+/** Said when a pause began while the draft was with the assistant, so nothing from it is used. */
+export const pausedDuringDraftNotice =
+  "AI was paused while this draft was being prepared, so nothing from AI is used in it. Supplied fields remain editable; no successful AI completion is claimed.";
 async function budget(tx: WorkspaceTx, workspaceId: string, identityId: string, now = new Date()) {
   const { valoAIDrafts } = await runtime();
   const start = new Date(now);
@@ -112,27 +188,80 @@ export async function customerAIUsage(actor: WorkspaceActor) {
   return workspaceReadTransaction(actor, async (tx) => {
     const b = await budget(tx, actor.workspaceId, actor.identityId),
       limits = await allowances(tx);
+    const { lane, spend } = await draftingLane(tx, actor.workspaceId);
+    const room = lane === "standing" && spend!.committedNano + smallestReservation <= spend!.allowanceNano;
     return GetCustomerAIUsageResponse.parse({
-      enabled: await enabled(tx, actor.workspaceId),
+      enabled: lane === "finite" || room,
       workspaceUsed: b.workspaceUsed,
       workspaceDailyLimit: limits.workspaceDailyLimit,
       minuteLimit: 5,
       globalAvailable: b.globalUsed < limits.globalDailyLimit,
       manualFallbackAvailable: true,
       policyNotice:
-        "AI requires an explicitly approved finite development work item and available shared budget. Historical unknown charges are retained separately from any approved additional allowance. Existing daily ceilings and the independent manual editor are unchanged. Provider retention and production use are not approved.",
+        "AI drafting runs only within an explicitly approved finite development work item, or within the owner's daily drafting allowance while it has room. Historical unknown charges are retained separately from any approved additional allowance. Existing daily ceilings and the independent manual editor are unchanged. Provider retention and production use are not approved.",
+      // The standing allowance's own reason, when it is the one that stops the assistant today.
+      allowanceNotice:
+        lane === "standing" && !room
+          ? allowanceUsedUpUsageNotice
+          : lane === "off" && !!spend?.halted && spend.allowanceNano > 0
+            ? allowanceHaltedUsageNotice
+            : null,
     });
   });
+}
+/** How the drafting service asks for a draft: the request, and a check that no pause has begun since. */
+export type CustomerDraftAdapter = (
+  input: CustomerAIInput,
+  stillOn: CustomerStillOn,
+) => ReturnType<typeof organizeCustomerDraft>;
+/** The finite path: an operator command's approved work, through the inference dispatcher. */
+const finiteAdapter: CustomerDraftAdapter = (input, stillOn) =>
+  organizeCustomerDraft(input, undefined, stillOn);
+/**
+ * The standing path (decision 0021): each attempt reserves, settles or is abandoned through the
+ * allowance's ledger, each step in a short transaction of the customer's own workspace, with nothing
+ * held while the model is asked.
+ */
+function standingAdapter(actor: WorkspaceActor, draftId: string): CustomerDraftAdapter {
+  const step = async <T>(statement: ReturnType<typeof sql>) => {
+    const { workspaceTransaction } = await runtime();
+    return workspaceTransaction(
+      actor,
+      async (tx) => (await tx.execute<{ value: T }>(statement)).rows[0]!.value,
+    );
+  };
+  const ledger: StandingDraftingLedger = {
+    reserve: (attempt, inputBound) =>
+      step(sql`select valo_drafting_reserve(${draftId}::uuid, ${attempt}, ${inputBound}) as value`),
+    settle: (attemptId, receipt) =>
+      step(
+        sql`select valo_drafting_settle(${attemptId}::uuid, ${receipt.id}, ${receipt.model}, ${receipt.inputTokens}, ${receipt.outputTokens}) as value`,
+      ),
+    unknown: (attemptId) => step(sql`select valo_drafting_unknown(${attemptId}::uuid) as value`),
+  };
+  return (input, stillOn) => {
+    let attempts = 0;
+    return organizeCustomerDraft(
+      input,
+      (payload, onOutbound) =>
+        standingDraftingCompletion(ledger, ++attempts === 1 ? 1 : 2, customerCompletionRequest(payload), {
+          timeout: customerAttemptTimeout,
+          maxRetries: 0,
+          onOutbound,
+        }),
+      stillOn,
+    );
+  };
 }
 export async function createCustomerAIDraft(
   actor: WorkspaceActor,
   raw: unknown,
-  adapter = organizeCustomerDraft,
+  adapter?: CustomerDraftAdapter,
 ) {
   const input = customerAIInput.parse(raw);
   const { idempotencyKey, ...facts } = input,
     inputHash = hashAI(facts);
-  const { valoAIDrafts, workspaceTransaction, workspaceEvent } = await runtime();
+  const { valoAIDrafts, workspaceReadTransaction, workspaceTransaction, workspaceEvent } = await runtime();
   const reserved = await workspaceTransaction(actor, async (tx) => {
     const [old] = await tx
       .select()
@@ -146,17 +275,29 @@ export async function createCustomerAIDraft(
           409,
           "This request key was already used for different inputs. Start a new request.",
         );
-      return { row: old, call: false };
+      return { row: old, call: false, lane: "off" as const };
     }
     // A single cross-workspace budget lock prevents concurrent reservations exceeding the global cost ceiling.
     await tx.execute(sql`select pg_advisory_xact_lock(760214032)`);
     const b = await budget(tx, actor.workspaceId, actor.identityId),
       limits = await allowances(tx),
-      isEnabled = await enabled(tx, actor.workspaceId);
+      { lane, spend } = await draftingLane(tx, actor.workspaceId);
     const unsupported = unsupportedCustomerInput(input),
       missing = missingCustomerFields(input);
+    // Under the standing allowance, the day must have room for this request's own reservation, which
+    // the ledger takes again just before the call.
+    const standingReached =
+      lane === "standing" &&
+      spend!.committedNano +
+        standingCostNano(
+          standingInputBound(customerCompletionRequest(customerProviderPayload(input))),
+          8192,
+        ) >
+        spend!.allowanceNano;
+    const standingHalted = lane === "off" && !!spend?.halted && spend.allowanceNano > 0;
     const canCall =
-      isEnabled &&
+      lane !== "off" &&
+      !standingReached &&
       !unsupported &&
       !missing.length &&
       b.userMinuteUsed < 5 &&
@@ -171,18 +312,22 @@ export async function createCustomerAIDraft(
           : "manual_fallback";
     const id = randomUUID();
     const extra = unsupported
-      ? [unsupportedTaskNotice]
-      : !isEnabled
-        ? ["AI is disabled. The independent manual editor remains available."]
-        : b.userMinuteUsed >= 5
-          ? [
-              "The existing five-requests-per-minute AI limit has been reached. Retry after a minute or continue manually.",
-            ]
-          : !canCall && !missing.length
-            ? [
-                "The development daily AI ceiling has been reached. Continue manually or retry after the UTC reset.",
-              ]
-            : [];
+      ? unsupportedLimitations(input)
+      : standingReached
+        ? [dailyAllowanceReachedNotice]
+        : standingHalted
+          ? [dailyAllowanceHaltedNotice]
+          : lane === "off"
+            ? ["AI is disabled. The independent manual editor remains available."]
+            : b.userMinuteUsed >= 5
+              ? [
+                  "The existing five-requests-per-minute AI limit has been reached. Retry after a minute or continue manually.",
+                ]
+              : !canCall && !missing.length
+                ? [
+                    "The development daily AI ceiling has been reached. Continue manually or retry after the UTC reset.",
+                  ]
+                : [];
     const preview = customerPreview(id, input, status, null, inputHash, canCall ? null : 0, null, extra);
     const [row] = await tx
       .insert(valoAIDrafts)
@@ -201,21 +346,30 @@ export async function createCustomerAIDraft(
         failureCode: canCall
           ? null
           : status === "manual_fallback"
-            ? !hasApprovedInferenceContext("customer")
-              ? "AI_MANAGED_BUDGET_HELD"
-              : b.userMinuteUsed >= 5
-                ? "AI_MINUTE_QUOTA"
-                : "AI_DISABLED_OR_DAILY_QUOTA"
+            ? standingReached
+              ? "AI_DAILY_ALLOWANCE_REACHED"
+              : standingHalted
+                ? "AI_DAILY_ALLOWANCE_HALTED"
+                : lane === "off" && !hasApprovedInferenceContext("customer")
+                  ? "AI_MANAGED_BUDGET_HELD"
+                  : b.userMinuteUsed >= 5
+                    ? "AI_MINUTE_QUOTA"
+                    : "AI_DISABLED_OR_DAILY_QUOTA"
             : null,
       })
       .returning();
     await workspaceEvent(tx, actor, "customer_ai.preview_created", id);
-    return { row: row!, call: canCall };
+    return { row: row!, call: canCall, lane };
   });
   if (!reserved.call) return serializeAIPreview(reserved.row);
+  // An adapter given by an operator command or a test is used as given; otherwise the lane chooses.
+  const organize =
+    adapter ?? (reserved.lane === "standing" ? standingAdapter(actor, reserved.row.id) : finiteAdapter);
   let result: Awaited<ReturnType<typeof organizeCustomerDraft>>;
+  // A short read of the three pauses for the assistant's next attempt; nothing is held during a call.
+  const stillOn = () => workspaceReadTransaction(actor, (tx) => unpaused(tx, actor.workspaceId));
   try {
-    result = await adapter(input);
+    result = await organize(input, stillOn);
   } catch {
     result = { plan: null, runs: [], providerInputHash: "", failureCode: "AI_PROVIDER_UNAVAILABLE" };
   }
@@ -229,30 +383,38 @@ export async function createCustomerAIDraft(
     if (row.status !== "running") return serializeAIPreview(row);
     const calls = result.runs.filter((r) => r.outboundAttempted).length;
     const model = [...result.runs].reverse().find((r) => r.outboundAttempted && r.model)?.model ?? null;
+    // Pauses are rechecked in the transaction that saves the answer (AGENTS.md): a pause that began
+    // while the draft was with the assistant keeps its answer out. The attempts made are still recorded.
+    const paused = result.failureCode === "AI_PAUSED" || !(await unpaused(tx, actor.workspaceId));
+    const plan = paused ? null : result.plan;
+    const failureCode = paused ? "AI_PAUSED" : result.failureCode;
     const preview = customerPreview(
       row.id,
       input,
-      result.plan ? "ready" : "manual_fallback",
-      result.plan,
+      plan ? "ready" : "manual_fallback",
+      plan,
       inputHash,
       calls,
       model,
-      result.failureCode
-        ? [
-            `${result.failureCode}: AI did not provide a usable draft. Supplied fields remain editable; no successful AI completion is claimed.`,
-          ]
-        : [],
+      paused
+        ? [pausedDuringDraftNotice]
+        : result.failureCode
+          ? [
+              standingNotices[result.failureCode] ??
+                `${result.failureCode}: AI did not provide a usable draft. Supplied fields remain editable; no successful AI completion is claimed.`,
+            ]
+          : [],
     );
     const [updated] = await tx
       .update(valoAIDrafts)
       .set({
         status: preview.status,
         preview,
-        plan: result.plan,
+        plan,
         providerRuns: result.runs,
         providerCalls: calls,
         providerInputHash: result.providerInputHash || null,
-        failureCode: result.failureCode,
+        failureCode,
         updatedAt: new Date(),
       })
       .where(eq(valoAIDrafts.id, row.id))

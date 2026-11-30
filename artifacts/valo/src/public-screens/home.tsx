@@ -20,6 +20,7 @@ import {
 import { PublicLink as Link } from "@/components/public-link";
 import { SampleDocumentPreview } from "@/islands/sample-document-preview";
 import { formatCount, formatDay, formatNaira } from "@/lib/format";
+import { launchedSite } from "@/lib/launch";
 import { landingTasks, type LandingTask } from "@/lib/landing-tasks";
 import { ANY_DOCUMENT, signUpFor } from "@/lib/start";
 
@@ -393,7 +394,8 @@ function Questions() {
   const answers: [string, ReactNode][] = [
     [
       "What can I do with Valo today?",
-      "Make business documents and download them, check which requirements may apply to your business, and keep a list of tasks. Valo has not launched, so please use made-up details for now.",
+      "Make business documents and download them, check which requirements may apply to your business, and keep a list of tasks." +
+        (launchedSite() ? "" : " Valo has not launched, so please use made-up details for now."),
     ],
     [
       "Is this legal advice?",

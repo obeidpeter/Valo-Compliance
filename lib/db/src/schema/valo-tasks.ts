@@ -10,7 +10,7 @@ import {
   index,
   foreignKey,
 } from "drizzle-orm/pg-core";
-import { workspaceRowPolicy } from "./valo-workspace-scope";
+import { workspaceRowPolicy, serviceRowPolicy } from "./valo-workspace-scope";
 import { createInsertSchema } from "drizzle-zod";
 import { valoWorkspaces } from "./valo-workspaces";
 import { valoAssessments } from "./valo-assessments";
@@ -46,6 +46,7 @@ export const valoTasks = pgTable(
       foreignColumns: [valoAssessments.workspaceId, valoAssessments.id],
     }),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const insertValoTaskSchema = createInsertSchema(valoTasks);

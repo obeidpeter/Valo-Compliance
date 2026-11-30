@@ -5,7 +5,6 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { CommerceRefundInputAcceptedPolicyVersion } from './commerceRefundInputAcceptedPolicyVersion';
 
 export interface CommerceRefundInput {
   /**
@@ -19,5 +18,9 @@ export interface CommerceRefundInput {
      */
   amountKobo: number;
   requestKey: string;
-  acceptedPolicyVersion: CommerceRefundInputAcceptedPolicyVersion;
+  /**
+     * The refund policy's version the customer accepted, test-refund-v1 for a test order's
+     * @pattern ^[a-z0-9][a-z0-9.-]{1,62}$
+     */
+  acceptedPolicyVersion: string;
 }

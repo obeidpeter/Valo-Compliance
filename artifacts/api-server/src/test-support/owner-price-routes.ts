@@ -105,6 +105,7 @@ export async function exerciseOwnerPriceRoutes(call: Call, editor: string) {
       licenceVersion: "synthetic-owner-1",
       licenceText,
       taxTreatment: "Synthetic tax treatment",
+      vat: "0",
       from: "now",
       carries: false,
       ...change,
@@ -134,6 +135,8 @@ export async function exerciseOwnerPriceRoutes(call: Call, editor: string) {
     const hostile = await call(path + "/previews", terms(), owner, { origin: "https://hostile.invalid" });
     assert.equal(hostile.status, 403);
     assert.equal((await call(path + "/previews", terms({ amount: "2,500" }), owner)).status, 422);
+    // So is a VAT that is no percentage from 0 to 100 with up to two decimals (live-payments.md, slice 2b).
+    assert.equal((await call(path + "/previews", terms({ vat: "7.555" }), owner)).status, 422);
 
     // A preview gives the exact terms and their checksum, and writes nothing.
     const previewed = await call(path + "/previews", terms(), owner);
@@ -146,9 +149,12 @@ export async function exerciseOwnerPriceRoutes(call: Call, editor: string) {
       licenceVersion: "synthetic-owner-1",
       licenceText,
       taxTreatment: "Synthetic tax treatment",
+      vatBasisPoints: 0,
       from: "now",
       carries: false,
     });
+    // A price that includes no VAT names none.
+    assert.equal(preview.vat, null);
     assert.deepEqual(
       await db.select().from(valoPrices).where(eq(valoPrices.contentVersionId, edition.id)),
       [],
@@ -266,12 +272,15 @@ export async function exerciseOwnerPriceRoutes(call: Call, editor: string) {
       edition: v2,
       amount: "3500.00",
       licenceVersion: "synthetic-owner-3",
+      vat: "7.5",
       carries: true,
     });
     const carryPreview = PreviewOwnerPriceResponse.parse(
       await (await call(path + "/previews", carryTerms, owner)).json(),
     );
     assert.equal(carryPreview.terms.carries, true);
+    // The confirmation names the VAT the amount includes: 350,000 kobo × 750 ÷ 10,750 is 24,418.6 kobo.
+    assert.deepEqual(carryPreview.vat, { basisPoints: 750, vatKobo: 24_419, withoutVatKobo: 325_581 });
     const notCarrying = PreviewOwnerPriceResponse.parse(
       await (await call(path + "/previews", { ...carryTerms, carries: false }, owner)).json(),
     );
@@ -302,6 +311,37 @@ export async function exerciseOwnerPriceRoutes(call: Call, editor: string) {
         requestKey: randomUUID(),
       }),
     );
+    // The order names the VAT its price includes, with the amount without it, as the preview did (slice 2b).
+    assert.deepEqual(carryOrder.vat, carryPreview.vat);
+    // An order made as the previous release makes one names no rate, and takes nought: from a price that
+    // includes VAT it is refused, rather than sold without it (docs/architecture/live-payments.md, slice 2b).
+    const [carryingRow] = await db.select().from(valoPrices).where(eq(valoPrices.id, carrying.priceId));
+    assert.ok(carryingRow);
+    assert.equal(carryingRow.vatBasisPoints, 750);
+    const direct = randomUUID();
+    await assert.rejects(
+      db.insert(valoOrders).values({
+        id: direct,
+        workspaceId: carryBuyer.workspaceId,
+        requestedBy: carryBuyer.identityId,
+        requestKey: randomUUID(),
+        reference: "valo-test-" + direct,
+        priceId: carrying.priceId,
+        amountKobo: carryingRow.amountKobo,
+        currency: carryingRow.currency,
+        line: {
+          title: carryingRow.title,
+          contentVersionId: carryingRow.contentVersionId,
+          licenceVersion: carryingRow.licenceVersion,
+          licenceText: carryingRow.licenceText,
+          taxTreatment: carryingRow.taxTreatment,
+        },
+      }),
+      (error: Error) =>
+        /An order is made with the VAT its price includes/.test(
+          String((error as { cause?: Error }).cause?.message ?? error.message),
+        ),
+    );
     // The next release records the price for its edition, carried from the one on sale, which closes then.
     const v3 = await release(2);
     const carried = (await pricesOf(v3)) ?? [];
@@ -312,8 +352,10 @@ export async function exerciseOwnerPriceRoutes(call: Call, editor: string) {
         price.taxTreatment,
         price.carriesToLaterEditions,
         price.carriedFrom,
+        price.vatBasisPoints,
       ]),
-      [[350000, "synthetic-owner-3", "Synthetic tax treatment", true, carrying.priceId]],
+      // A carried price includes the VAT the price it was carried from includes (slice 2b).
+      [[350000, "synthetic-owner-3", "Synthetic tax treatment", true, carrying.priceId, 750]],
     );
     const [carriedRow] = await db.select().from(valoPrices).where(eq(valoPrices.id, carried[0]!.priceId));
     assert.equal(carriedRow?.licenceText, licenceText);
@@ -331,8 +373,10 @@ export async function exerciseOwnerPriceRoutes(call: Call, editor: string) {
         keptCarry?.amountKobo,
         keptCarry?.line.licenceVersion,
         keptCarry?.line.contentVersionId,
+        keptCarry?.vatBasisPoints,
       ],
-      [carrying.priceId, 350000, "synthetic-owner-3", v2],
+      // The order copied the VAT of the price it was made from, and keeps it.
+      [carrying.priceId, 350000, "synthetic-owner-3", v2, 750],
     );
     // A later release carries the copy, never the original again, and the change log keeps each one.
     const v4 = await release(3);

@@ -6,7 +6,7 @@ import {
   originalProvenanceNote,
   retainedContentSections,
 } from "../../lib/retained-content-sections";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 import { publicationWorkspaceRoot } from "./operational-policy";
 
 const original = {
@@ -120,7 +120,7 @@ function prepareRecord(industry: Industry, retained: RetainedSection) {
  * deeper pack of the six industries that have one, each split into its customer text (`draft`) and
  * the editorial notes that stay internal. */
 export async function retainedIndustryDrafts() {
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   const root = publicationWorkspaceRoot();
   const [text, provenance] = await Promise.all(
     [original, originalProvenanceNote].map((ref) => readFile(resolve(root, ref.path), "utf8")),

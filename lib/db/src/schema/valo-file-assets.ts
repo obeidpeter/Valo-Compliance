@@ -1,5 +1,5 @@
 import { pgTable, uuid, text, integer, timestamp, uniqueIndex, index, foreignKey } from "drizzle-orm/pg-core";
-import { workspaceRowPolicy } from "./valo-workspace-scope";
+import { workspaceRowPolicy, serviceRowPolicy } from "./valo-workspace-scope";
 import { createInsertSchema } from "drizzle-zod";
 import { valoExportJobs } from "./valo-exports";
 export const valoFileAssets = pgTable(
@@ -24,6 +24,7 @@ export const valoFileAssets = pgTable(
       foreignColumns: [valoExportJobs.id, valoExportJobs.workspaceId],
     }),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const insertValoFileAssetSchema = createInsertSchema(valoFileAssets);

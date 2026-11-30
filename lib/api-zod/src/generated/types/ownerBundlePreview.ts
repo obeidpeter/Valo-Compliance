@@ -7,6 +7,7 @@
  */
 import type { OwnerBundleExactTerms } from './ownerBundleExactTerms';
 import type { OwnerBundleTemplate } from './ownerBundleTemplate';
+import type { SaleVat } from './saleVat';
 
 export interface OwnerBundlePreview {
   /**
@@ -16,6 +17,8 @@ export interface OwnerBundlePreview {
      */
   templates: OwnerBundleTemplate[];
   terms: OwnerBundleExactTerms;
+  /** The VAT the amount includes and the amount without it, or null when it includes none */
+  vat: SaleVat | null;
   /** @pattern ^[0-9a-f]{64}$ */
   checksum: string;
 }

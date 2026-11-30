@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { launchedSite, siteDescription } from "@/lib/launch";
 import "../src/fonts.css";
 import "../src/index.css";
 
 export const metadata: Metadata = {
   title: "Valo — Documents and business requirements",
-  description:
-    "Business documents and source-backed guidance for Nigerian small businesses. In development; not launched.",
+  description: siteDescription(launchedSite()),
   icons: { icon: "/favicon.svg" },
 };
 

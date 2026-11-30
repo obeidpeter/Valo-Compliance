@@ -6,6 +6,7 @@ import { NAMED_IN_LEAD, landingTask, landingTasks, startPath } from "./landing-t
 import { ANY_DOCUMENT, CHECKER_START, signUpFor } from "./start";
 import { checkoutSignInPath, templateCheckoutPath } from "./template-checkout";
 import { templateDownloadSignInPath } from "./template-download";
+import { templateSignInPath } from "./template-return";
 
 test("free file sign-in returns to the chosen edition on Valo", () => {
   const edition = "684762b8-d9c3-4061-9348-b5bb6036d580";
@@ -25,6 +26,41 @@ test("free file sign-in returns to the chosen edition on Valo", () => {
     "download-" + edition + "-https://elsewhere.example",
   ]) {
     assert.equal(startPath(invalid), undefined);
+  }
+});
+
+// DOC-005: a free template is downloaded after the account gate, so the gate leads back to it.
+test("a template page's sign-in returns the visitor to that template's page, and an address that is not a template's leads nowhere", () => {
+  const slug = "synthetic-free-invoice";
+  const signIn = new URL(templateSignInPath(slug), "https://valo.example");
+  const start = signIn.searchParams.get("start");
+  assert.equal(signIn.pathname, "/sign-in");
+  assert.equal(start, "template-" + slug);
+  assert.equal(startPath(start), "/library/" + slug);
+  assert.equal(signUpFor(start!), "/sign-up" + signIn.search);
+  // A staff-library entry's address, and one with characters a slug may hold.
+  const manual = "manual-00000000-0000-4000-8000-000000000001";
+  assert.equal(
+    startPath(new URL(templateSignInPath(manual), "https://valo.example").searchParams.get("start")),
+    "/library/" + manual,
+  );
+  assert.equal(startPath("template-invoice_v2.1"), "/library/invoice_v2.1");
+  assert.equal(startPath("template-two words"), "/library/two%20words");
+  for (const invalid of [
+    "template-",
+    "template-.",
+    "template-..",
+    "template-../staff",
+    "template-a/b",
+    "template-a\\b",
+    "template-a?b",
+    "template-a#b",
+    "template-https://elsewhere.example",
+    "template-//elsewhere.example",
+    "TEMPLATE-invoice",
+    "templates-invoice",
+  ]) {
+    assert.equal(startPath(invalid), undefined, invalid);
   }
 });
 

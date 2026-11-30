@@ -10,7 +10,7 @@ they differ.
 | Runbook | Accountable roles | Minimum response and proof still required |
 |---|---|---|
 | Site/database unavailable | Engineering lead | Confirm impact via health and request logs; freeze risky changes; communicate through a real configured channel; restore/rollback only through the approved platform path; verify identity, saved drafts and unaffected guidance. No live drill passed. More than 10 in 1,000 of the API's requests failing unexpectedly over ten minutes raises `REQUEST_FAILURES_DETECTED`, and 95 in 100 taking longer than a second raises `REQUEST_TIME_DETECTED` (NFR-003): find the routes in the request logs, which name each request's route but never its values. |
-| Payment/entitlement failure | Finance + engineering | Disable checkout, preserve events, verify PSP server-side, reconcile reference/NGN integer-kobo amounts, repair exactly once through audited compensation, notify the buyer without collecting twice. Live payments are disabled: commerce runs only in the development test mode, and no finance drill passed. In an hour, of every workspace together, more than fifty checkouts begun raise `CHECKOUTS_DETECTED`, more than a million naira `CHECKOUT_AMOUNT_DETECTED`, more than five refunds asked for `REFUNDS_DETECTED`, and more than a hundred thousand naira authorised `REFUND_AMOUNT_DETECTED`: look for one buyer or workspace behind them before anything is refunded or reversed. |
+| Payment/entitlement failure | Finance + engineering | Disable checkout, preserve events, verify PSP server-side, reconcile reference/NGN integer-kobo amounts, repair exactly once through audited compensation, notify the buyer without collecting twice. Live payments are built and stay shut until the owner approves them; how they open, and how they are switched off again, is in the [live payments runbook](live-payments-runbook.md). Commerce runs in Paystack's test mode in development and staging, and no finance drill passed. In an hour, of every workspace together, more than fifty checkouts begun raise `CHECKOUTS_DETECTED`, more than a million naira `CHECKOUT_AMOUNT_DETECTED`, more than five refunds asked for `REFUNDS_DETECTED`, and more than a hundred thousand naira authorised `REFUND_AMOUNT_DETECTED`: look for one buyer or workspace behind them before anything is refunded or reversed. An order whose latest daily payment check found a difference raises `PAYMENT_DIFFERENCES_DETECTED`: read the check's finding in the finance area, compare the order with the provider's own record, and change nothing in Valo from the finding alone. Then record what you found in the finance area's daily payment checks: explained, or no payment stands for an order Valo does not hold as paid, with your reason; that settles the difference and clears the alert, and changes nothing about the order (`docs/architecture/reconciliation.md`). For `UNMATCHED_PAYMENT_EVENTS_DETECTED`: read why each event waits in the finance area's Paystack events, look for the payment, refund or dispute at the provider, and deal with any money there; then record what you found, which settles the event and clears the alert, and changes nothing about the event or an order. Paystack's own list of each day's successful payments is read too: a payment on it that is no order's waits there as well, and so does a day whose list could not be read after three attempts (`LISTING_UNREAD`) or was longer than twenty pages (`LISTING_INCOMPLETE`); read that day's list at Paystack before you record what you found. |
 | Broken export / AI outage | Engineering | Preserve saved revision; inspect safe job/error state; retry only failed exports within quota/cycle limits. Restart the separate development worker if necessary. Never mark file ready before private write/read/checksum succeeds. AI remains unavailable, with manual editor access retained. Reminder emails waiting fifteen minutes past their time raise `REMINDERS_BACKLOG`, and scheduled jobs waiting ten minutes past their start raise `JOB_QUEUE_BACKLOG`: check that the worker is running and taking its jobs. Messages to customers waiting fifteen minutes past their time raise `MESSAGES_BACKLOG`: check that the worker is running and that its `messages` task is scheduled. A message that failed in the last day raises `FAILED_MESSAGES_DETECTED`: find it in `valo_messages` by its state, with its reason. Nothing offers it again, and the record it is about is still on the customer's purchases screen. |
 | Incorrect compliance content | Content owner + pipeline | Suspend affected versions/search/downloads/rules, preserve historical evidence, identify affected assessments/tasks, retrieve sources, rerun all EDP gates, publish corrections and notify when material. No released content exists; no correction drill is claimed. |
 | Security/privacy incident | Incident lead + privacy owner | Contain/isolate feature, revoke credentials through provider controls, preserve metadata/audit evidence, assess actual source-backed notice obligations, record decisions/remediation. Do not invent a statutory deadline or claim tested rotation/MFA. The steps, with each lever: [incident-procedure.md](incident-procedure.md); its tabletop has not been held. Refusals of access of every address together over a hundred in ten minutes raise `SPREAD_REFUSALS_DETECTED`, more than ten callers refused by a limit `LIMITED_CALLERS_DETECTED`, and more than twenty refused inputs from one address `REFUSED_INPUT_DETECTED` (SEC-005): find the addresses' keyed hashes in the security signals, never an address. The drafting assistant using more than a quarter of its daily allowance in an hour raises `AI_SPEND_DETECTED`; more than ten whole-workspace downloads asked for in an hour `WORKSPACE_DOWNLOADS_DETECTED`; and more than five copies of a workspace's data prepared by privacy staff in an hour `STAFF_COPIES_DETECTED` (SEC-005, SEC-008). |
@@ -34,7 +34,16 @@ reconciliation), which the development worker runs as separate jobs. Run it agai
 set up before the operations queue existed: until then the worker's queue check refuses to
 dispatch (`WORKER_QUEUE_CONFIGURATION_INVALID` or `WORKER_SCHEDULES_MISSING`) and its health
 reports unhealthy. A failed task stays in the queue as a failed job; the next minute's job runs it
-again.
+again. Staging's bootstrap (`production-bootstrap --assign-empty-staging`, on the migration's own
+login, `VALO_MIGRATION_DATABASE_URL`) installs the same queue with a schedule for each of the eight
+tasks staging runs, the ones that are not content tools (docs/architecture/launch-profiles.md,
+slice 3), and gives the service login, staging's `DATABASE_URL`, the queue's rows (slice 4). A staging worker that finds a schedule for one of
+the other three refuses to dispatch (`WORKER_SCHEDULES_UNEXPECTED`) until that schedule is
+removed; staging is not given the content tools to run it. The same bootstrap records the sign-in
+instance and payment mode staging is set up with, and staging then refuses to start with another
+(`STAGING_SIGNIN_INSTANCE_MISMATCH`, `STAGING_PAYMENT_MODE_MISMATCH`) until
+`production-bootstrap --record-staging-keys`, with `VALO_IDENTITY_KEYS_RECORD=approved-staging-keys`
+on the same login, records the new one (slice 5).
 Never run it against production. Normal workers cannot migrate at startup.
 The retained SQL order and current functions/permissions need a separate approved
 production path; changing publish/start commands to run DDL is prohibited.
@@ -103,6 +112,16 @@ A guide that says what the law requires takes the same steps 2 to 5, under a pac
 kind and after its own preparation. [Preparing a guide for its two reviews](guidance-preparation.md)
 says what differs.
 
+A requirements-check rule from the repository takes steps 2 to 4, under a package of its own kind
+and after its own preparation, and its own release command in place of step 5:
+[A rule on the reviewed route](rule-review-preparation.md) says how. Every rule is held today on its
+rights record, which only the owner can give for this route.
+
+A template that states the law is prepared by a command of its own, and reviewed under a package of
+its own kind: [A template that states the law, on the reviewed route](law-template-preparation.md) says
+how. Every such template is held today on the policy for templates that state the law, which only the
+owner can approve.
+
 A candidate past its review date, or one whose version ID or version number is already saved, is
 refused from step 2 on; prepare it again. For content that is not general, the two reviews also
 answer EDP-005's enhanced checks. A check passes only when both reviews pass it and quote a passage
@@ -141,6 +160,51 @@ that means for both cases.
 The reports keep `formalCaseAccepted: false`. A case counts only after an independent reviewer
 confirms its expected outcome (decision 0015, point 5), and the reviews are AI review, not legal,
 tax or regulatory review.
+
+## Checking a host (OPS-007)
+
+On a staging or production host, before the environment takes more than its rehearsal, run the built
+probe from the API image in that profile's own configuration, with the API's own login as
+`DATABASE_URL`:
+
+```sh
+node artifacts/api-server/dist/host-compatibility.mjs
+```
+
+It changes nothing. It prints one JSON line per check and then the count, and exits with 1 when a
+check failed ([host compatibility](../architecture/host-compatibility.md)):
+
+- `browser` prints a synthetic page to PDF with the export worker's renderer, on the browser it finds
+  on that host;
+- `database` compares the database's connection limit, less its reserved slots, with every connection
+  the API, the worker and the operator's commands may open;
+- `domain` asks the site's own origin (`VALO_TRUSTED_ORIGIN`, over https) for its health answer and
+  passes only on this profile's own;
+- `sign-in` asks the sign-in provider's frontend host this deployment uses, without its key: a test
+  instance's own host, or for a live key the host the site's proxy forwards to;
+- `providers` asks each provider the configuration names, Paystack, the sign-in provider's backend and
+  the monitoring service, at its API's root without a key, never at a monitor check's own address.
+
+The last three need the host's network and send no credential, so nothing is charged, sent or recorded
+at a provider. `--only` takes a comma-separated list, such as `--only browser,database`. Keep the output
+with the release's records, outside customer logs. A failed check is not cleared by changing the
+configuration until it passes: record the output and write the change it needs as a decision for the
+owner's approval, as OPS-007 asks, before the environment scales.
+
+## The monthly availability report (NFR-001)
+
+On the first working day of each month, make the previous month's report from the synthetic checks'
+lines, the incident log and the announced maintenance windows, as
+[availability](availability.md) describes:
+
+```sh
+pnpm --filter @workspace/api-server exec tsx src/scripts/availability-report.ts --month <YYYY-MM> \
+  --checks <check lines> --incidents <incident log> --maintenance <windows>
+```
+
+It reads only the files it is given and changes nothing. Keep the report with the incident log in the
+owner's private operations store, not in this repository. The definition it counts by is still a
+proposal for the owner's approval, and no checker runs against production until a reviewed launch.
 
 ## Recovery/launch/handover
 

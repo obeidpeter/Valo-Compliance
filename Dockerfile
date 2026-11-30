@@ -9,13 +9,20 @@
 # The API image runs the API by default and also holds the worker and operator
 # commands. Run the supervised worker with
 #   docker run ... valo-api:<commit> node --enable-source-maps dist/export-supervisor.mjs
+# and apply the release's migrations, or check them, with
+#   docker run -e VALO_MIGRATION_DATABASE_URL=... valo-api:<commit> node dist/database-migrate.mjs [--check]
 # See docs/valo/release-and-rollback.md before using an image anywhere but CI.
 #
 # Dependencies are only ever installed from the frozen lockfile, so the supply-chain
 # rules in pnpm-workspace.yaml apply unchanged. `pnpm deploy` is not used because it
 # resolves versions again instead of using the lockfile.
+#
+# The base image is pinned by its digest, so every build starts from the same bytes; the
+# tag beside it says which line it follows. Dependabot proposes a newer digest weekly
+# (.github/dependabot.yml), and scripts/src/valo/container-base-images.test.ts refuses a
+# base that is not pinned, or stages that start from different bases.
 
-FROM node:24-bookworm-slim AS build
+FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS build
 WORKDIR /repo
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 NEXT_TELEMETRY_DISABLED=1
 RUN corepack enable && corepack prepare pnpm@10.26.1 --activate
@@ -29,7 +36,7 @@ RUN pnpm --filter @workspace/api-server run build \
  && find . -name node_modules -type d -prune -exec rm -rf {} + \
  && pnpm install --frozen-lockfile --offline --prod --filter @workspace/api-server
 
-FROM node:24-bookworm-slim AS api
+FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS api
 ARG VALO_RELEASE_SHA=unknown
 LABEL org.opencontainers.image.revision="$VALO_RELEASE_SHA"
 ENV NODE_ENV=production \
@@ -41,6 +48,14 @@ COPY --from=api-build /repo/node_modules /repo/node_modules
 COPY --from=api-build /repo/artifacts/api-server/package.json ./
 COPY --from=api-build /repo/artifacts/api-server/node_modules ./node_modules
 COPY --from=api-build /repo/artifacts/api-server/dist ./dist
+# The release's migrations, which dist/database-migrate.mjs applies and checks: the SQL and the journal,
+# not the schema snapshots, which only drizzle-kit reads.
+COPY --from=api-build /repo/lib/db/drizzle/*.sql /repo/lib/db/drizzle/
+COPY --from=api-build /repo/lib/db/drizzle/meta/_journal.json /repo/lib/db/drizzle/meta/_journal.json
+# The repository's documents, which the API reads at run time from the folder above its own: the
+# publication policies and the files beside them, against which the catalogue and the library check each
+# released version (docs/architecture/launch-profiles.md, slice 2c). Development reads the same files.
+COPY --from=api-build /repo/docs /repo/docs
 # Chromium and its system libraries for PDF rendering, matching the locked Playwright.
 RUN node node_modules/playwright/cli.js install --with-deps chromium \
  && apt-get update && apt-get install -y --no-install-recommends poppler-utils \
@@ -59,7 +74,7 @@ RUN CLERK_PUBLISHABLE_KEY="$CLERK_PUBLISHABLE_KEY" BASE_PATH="$BASE_PATH" pnpm -
 
 # React and the UI libraries are dev dependencies of the web app, so the web image keeps
 # the full install. Next.js starts directly; pnpm is not needed at runtime.
-FROM node:24-bookworm-slim AS web
+FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS web
 ARG VALO_RELEASE_SHA=unknown
 LABEL org.opencontainers.image.revision="$VALO_RELEASE_SHA"
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000

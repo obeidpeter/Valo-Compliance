@@ -3,6 +3,8 @@ import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReleasedTemplate } from "@workspace/api-client-react";
+import { startPath } from "@/lib/landing-tasks";
+import { basePath } from "@/lib/env";
 import { CustomerActions, TemplateDetail } from "./template-detail";
 
 const slug = "manual-00000000-0000-4000-8000-000000000001";
@@ -62,6 +64,27 @@ test("a free staff-library template's page says its preview is the opening of th
     /data-testid="text-preview-part">The opening of the template\. All of it is in the file you download\.</,
   );
   assert.equal(/text-purchase-needed/.test(html), false);
+});
+
+// DOC-005: a free template is downloaded after the account gate. A visitor not yet signed in who
+// follows the page's "Sign in to continue" is brought back to the same template's page, signed in;
+// the server renders the page before it knows the visitor, so every visitor first sees the link.
+test("a template's page sends a visitor who signs in from it back to that template's page", () => {
+  for (const template of [
+    { ...edition("Synthetic register"), access: "free" as const },
+    edition("Synthetic premium register"),
+  ]) {
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <TemplateDetail slug={slug} initial={template} />
+      </QueryClientProvider>,
+    );
+    const link = /<a href="([^"]*)"[^>]*data-testid="link-sign-in"[^>]*>([^<]*)</.exec(html);
+    assert.equal(link?.[2], "Sign in to continue", template.access);
+    assert.equal(link?.[1], basePath + "/sign-in?start=template-" + slug, template.access);
+    const start = new URL(link![1]!, "https://valo.example").searchParams.get("start");
+    assert.equal(startPath(start), "/library/" + slug, template.access);
+  }
 });
 
 // DOC-003, EDP-008: a staff-library template's page says what it is for, what a customer needs, its

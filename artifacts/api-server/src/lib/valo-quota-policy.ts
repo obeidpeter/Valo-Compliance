@@ -35,8 +35,18 @@ export const quotaPolicy = {
   // A member of staff's support actions, counted apart from customers' support messages.
   "staff-support-write": 20,
   "staff-support-write-day": 200,
+  // Replies by email that support sends to one address someone typed when they could not sign in, a day
+  // (docs/architecture/messages.md, part 6). Nobody verified the address, so it is never sent many.
+  "access-reply-day": 3,
   "refund-create": 10,
   "refund-create-day": 50,
+  // Uses of one workspace's unsubscribe links, by whoever holds one. Nobody is signed in, and a mail
+  // service asks for many people from the same addresses, so the count is by the link's workspace.
+  "unsubscribe-link": 10,
+  // Page timing reports (docs/architecture/page-timing.md): from one visitor's keyed address, and from
+  // every visitor together, a minute.
+  "page-timing": 10,
+  "page-timing-all": 1000,
 } as const;
 export type QuotaBucket = keyof typeof quotaPolicy;
 
@@ -85,7 +95,7 @@ export type QuotaDecision = {
 };
 export function quotaSubjectHash(
   secret: string | undefined,
-  subjectKind: "ip" | "user",
+  subjectKind: "ip" | "user" | "workspace",
   subject: string,
 ): string {
   if (!secret || secret.length < 32 || !subject) throw new Error("QuotaConfigurationUnavailable");

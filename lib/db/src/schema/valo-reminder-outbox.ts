@@ -1,5 +1,5 @@
 import { pgTable, uuid, text, timestamp, integer, index, uniqueIndex, foreignKey } from "drizzle-orm/pg-core";
-import { workspaceRowPolicy } from "./valo-workspace-scope";
+import { workspaceRowPolicy, serviceRowPolicy } from "./valo-workspace-scope";
 import { createInsertSchema } from "drizzle-zod";
 import { valoWorkspaces } from "./valo-workspaces";
 import { valoTasks } from "./valo-tasks";
@@ -30,12 +30,15 @@ export const valoReminderOutbox = pgTable(
     index("valo_reminder_dispatch_idx").on(t.status, t.scheduledAt),
     index("valo_reminder_workspace_idx").on(t.workspaceId, t.createdAt),
     index("valo_reminder_retry_idx").on(t.status, t.nextAttemptAt),
+    // A delivery report names a reminder by the provider's reference alone.
+    index("valo_reminder_provider_idx").on(t.providerMessageId),
     foreignKey({
       name: "valo_reminder_task_tenant_fk",
       columns: [t.workspaceId, t.taskId],
       foreignColumns: [valoTasks.workspaceId, valoTasks.id],
     }),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const insertValoReminderOutboxSchema = createInsertSchema(valoReminderOutbox);

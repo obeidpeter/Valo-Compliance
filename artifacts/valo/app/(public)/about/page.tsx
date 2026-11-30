@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import { PageHeader } from "@/components/page-parts";
 import { PublicLink } from "@/components/public-link";
+import { launchedSite } from "@/lib/launch";
 import { fixedPageMetadata } from "@/server/page-metadata";
 
 const WORKS = [
@@ -59,13 +60,15 @@ export default function About() {
               </li>
             ))}
           </ul>
-          <div className="mt-8 rounded-2xl border border-border bg-sidebar p-5 text-sm leading-relaxed">
-            <p className="font-medium">Still being built</p>
-            <p className="mt-1 text-muted-foreground">
-              Please use made-up details only. A template or guide is listed only once it can name its
-              sources, and a page with nothing to list says so.
-            </p>
-          </div>
+          {launchedSite() ? null : (
+            <div className="mt-8 rounded-2xl border border-border bg-sidebar p-5 text-sm leading-relaxed">
+              <p className="font-medium">Still being built</p>
+              <p className="mt-1 text-muted-foreground">
+                Please use made-up details only. A template or guide is listed only once it can name its
+                sources, and a page with nothing to list says so.
+              </p>
+            </div>
+          )}
           <div className="mt-6 flex flex-wrap gap-2">
             <PublicLink href="/sign-up" className="btn btn-primary">
               Create account <ArrowRight className="h-4 w-4" />

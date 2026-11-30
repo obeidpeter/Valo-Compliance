@@ -38,6 +38,10 @@ function seedingFiles() {
 const NOT_ADDRESSES: Record<string, string> = {
   "artifacts/api-server/src/platform/valo-external-monitor.test.ts hc-ping.com":
     "a monitor URL carrying credentials, which the external monitor check must refuse",
+  "artifacts/api-server/src/platform/session-verification.test.ts gmail.com":
+    "an address at a domain not reserved for testing, which staging's sign-in must refuse; it is only compared",
+  "artifacts/api-server/src/lib/valo-managed-session.test.ts gmail.com":
+    "an address at a domain not reserved for testing, which staging's staff sign-in must refuse; it is only compared",
 };
 
 test("development data is synthetic: every address in tests, fixtures, operator scripts and migrations uses a reserved domain", () => {
@@ -63,13 +67,18 @@ test("development data is synthetic: every address in tests, fixtures, operator 
   }
 });
 
-test("the operator journeys that sign customers in refuse to run without a Clerk test key", () => {
-  const journeys = tracked().filter(
+/** Operator scripts that name Clerk's secret key: a journey reads the operator's own, a drill writes one. */
+const clerkScripts = () =>
+  tracked().filter(
     (file) =>
       file.startsWith("artifacts/api-server/src/scripts/") &&
       file.endsWith(".ts") &&
       read(file).includes("CLERK_SECRET_KEY"),
   );
+const readsOperatorKey = (file: string) => read(file).includes("process.env.CLERK_SECRET_KEY");
+
+test("the operator journeys that sign customers in refuse to run without a Clerk test key", () => {
+  const journeys = clerkScripts().filter(readsOperatorKey);
   assert.ok(journeys.length >= 3, "the journeys were found");
   // Each throws unless it runs in development, outside a deployment, with a Clerk test key.
   for (const file of journeys) {
@@ -77,5 +86,21 @@ test("the operator journeys that sign customers in refuse to run without a Clerk
     assert.match(source, /!process\.env\.CLERK_SECRET_KEY\?\.startsWith\("sk_test_"\) \|\|/, file);
     assert.match(source, /process\.env\.NODE_ENV !== "development" \|\|/, file);
     assert.match(source, /process\.env\.REPLIT_DEPLOYMENT \|\|/, file);
+  }
+});
+
+test("a drill that starts the API gives it only a synthetic Clerk test key of its own, and none of the operator's environment", () => {
+  const drills = clerkScripts().filter((file) => !readsOperatorKey(file));
+  assert.ok(
+    drills.includes("artifacts/api-server/src/scripts/staging-rehearsal-drill.ts"),
+    "the drills were found",
+  );
+  for (const file of drills) {
+    const source = read(file);
+    // Every mention of the key is a literal test key that says it is synthetic.
+    for (const [, value] of source.matchAll(/CLERK_SECRET_KEY\b(.{0,48})/g))
+      assert.match(value!, /^: "sk_test_synthetic[a-z0-9-]*",/, file);
+    // The processes it starts are given no copy of its own environment, where an operator's key could be.
+    assert.doesNotMatch(source, /\.\.\.process\.env\b/, file);
   }
 });

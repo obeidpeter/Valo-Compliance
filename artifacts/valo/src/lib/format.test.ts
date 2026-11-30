@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { formatKobo } from "@workspace/valo-core/money";
-import { formatCount, formatDateTime, formatDay, formatFileSize, formatNaira, lagosToday } from "./format";
+import {
+  formatCount,
+  formatDateTime,
+  formatDay,
+  formatFileSize,
+  formatNaira,
+  formatPercent,
+  lagosToday,
+} from "./format";
 
 test("an instant is written as its day and time on a Lagos clock, the month as a word, whatever the time zone it was given in (NFR-008)", () => {
   assert.equal(formatDateTime("2026-11-18T08:00:00.000Z"), "18 Nov 2026, 09:00");
@@ -105,4 +113,18 @@ test("a file's size is written in kilobytes, a part of one counting as a whole, 
   assert.equal(formatFileSize(999_999), "1,000 KB");
   assert.equal(formatFileSize(1_000_000), "1.0 MB");
   assert.equal(formatFileSize(1_449_000), "1.4 MB");
+});
+
+// docs/architecture/live-payments.md, slice 2b: the VAT a price includes is written as a percentage.
+test("a rate in basis points is written as a percentage with no zeros after the point", () => {
+  assert.equal(formatPercent(0), "0%");
+  assert.equal(formatPercent(5), "0.05%");
+  assert.equal(formatPercent(50), "0.5%");
+  assert.equal(formatPercent(750), "7.5%");
+  assert.equal(formatPercent(755), "7.55%");
+  assert.equal(formatPercent(1000), "10%");
+  assert.equal(formatPercent(10_000), "100%");
+  // Any other value, a part of a basis point or a negative one, comes back as it is.
+  assert.equal(formatPercent(7.5), "7.5");
+  assert.equal(formatPercent(-1), "-1");
 });

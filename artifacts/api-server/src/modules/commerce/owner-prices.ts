@@ -10,6 +10,7 @@ import {
   premiumPriceTermsId,
   recordPremiumPriceIn,
 } from "./premium-prices";
+import { orderVat } from "./sale-vat";
 
 /**
  * The owner's price screen (docs/architecture/commercial-settings.md, slice 1; ADM-006). Only the
@@ -44,7 +45,8 @@ export async function previewOwnerPrice(actor: StaffActor, raw: unknown) {
     refusal,
   );
   if (title === undefined) throw new ValoProblem(409, NOT_PRICEABLE);
-  return { title, terms, checksum: premiumPriceTermsId(terms) };
+  // The VAT the amount includes, which the confirmation names (docs/architecture/live-payments.md, slice 2b).
+  return { title, terms, vat: orderVat(terms), checksum: premiumPriceTermsId(terms) };
 }
 
 /**

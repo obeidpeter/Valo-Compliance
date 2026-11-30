@@ -127,34 +127,44 @@ in force; no new billing approval or retention policy is implied.
 ## Outer runtime supervision
 
 `runtime_host.py` pins a release and privately configured source/state directory,
-owns one advisory lock, starts the built API and worker supervisor, and excludes B2,
-restic and backup-monitor credentials from both. It permits at most three restarts
-per service per ten minutes. Before replacement it confirms the old process group
+owns one advisory lock, starts the built web app, API and worker supervisor, and excludes B2,
+restic and backup-monitor credentials from all three. The web app gets only the settings its
+server reads (`web_environment`): no database connection, key or password reaches it. It
+listens on this machine's loopback address at `VALO_WEB_PORT`, and reaches the API at the
+loopback address of `PORT`; the supervisor refuses to start when either port is missing, not a
+whole number or the same as the other, or when the web app's build is missing. It permits at
+most three restarts per service per ten minutes. Before replacement it confirms the old process group
 has drained. It records PID/start-time identities so a reused PID is not signalled.
 Unconfirmed old groups fail closed rather than permitting duplicate workers.
 
 The Linux exec wrapper sets a parent-death signal before exec and checks the parent
 identity again to close the startup race. Loss of the outer manager terminates the
-API and supervisor; the existing worker IPC-loss handler drains its worker. Normal
-shutdown gives each process group 90 seconds. The reference host unit allows 200
-seconds for both groups, bounds host restarts, and uses a private filesystem and
-control-group cleanup. See the upstream [systemd termination semantics](https://www.freedesktop.org/software/systemd/man/latest/systemd.kill.html)
+web app, API and supervisor; the existing worker IPC-loss handler drains its worker. Normal
+shutdown stops the web app first, then the API, then the worker supervisor: the web app gets
+15 seconds and the others 90 each, and each a further 5 to confirm a forced exit. The reference
+host unit allows 230 seconds for the three groups, bounds host restarts, and uses a private
+filesystem and control-group cleanup. See the upstream [systemd termination semantics](https://www.freedesktop.org/software/systemd/man/latest/systemd.kill.html)
 and [timer semantics](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html).
 
 Its private JSON config uses exactly `version`, `sourceRoot`, `stateDirectory`,
-`releaseSha`, and `mode` (`development` or `production`). Supply the appropriate
-environment privately; the configured mode must equal NODE_ENV. Start with:
+`releaseSha`, and `mode` (`development`, `staging` or `production`). Supply the appropriate
+environment privately; the configured mode must be the profile it names
+([launch profiles](../architecture/launch-profiles.md)): development with `NODE_ENV=development`,
+staging with `NODE_ENV=production` and `VALO_ENVIRONMENT=staging`, and production with
+`NODE_ENV=production` and no other profile named. Start with:
 
 ```sh
 python3 scripts/ops/runtime_host.py /private/runtime.json
 ```
 
 For production the manager executes the **full** built production preflight before
-starting either service. That gate currently declines activation. It never uses
+starting any service (`--activate-rehearsal`), and the release manifest pins the web app's build with the server files. That gate currently declines activation.
+For staging it executes staging's own activation (`--activate-staging`), which checks staging's configuration and binds its database, after the same check of the release; each activation refuses a process of the other profile. It never uses
 `--configuration-only`, changes the environment to development, or bypasses existing
 export/queue/privacy guards. The reference service is a supervision contract, not an
-installed or approved production deployment. The frontend ingress process remains
-a separate deployment concern and must be wired into the eventual host contract.
+installed or approved production deployment. The ingress in front of the web app and the API,
+which routes `/api` to the API and every other path to the web app, remains a separate
+deployment concern and must be wired into the eventual host contract.
 
 ## Remaining launch gates
 

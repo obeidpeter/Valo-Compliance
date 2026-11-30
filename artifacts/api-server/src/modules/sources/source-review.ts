@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { NoteSourceReviewBody } from "@workspace/api-zod";
 import { ValoProblem } from "../../platform/valo-problem";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 import { requireSourceStaff, type SourceStaffActor } from "./valo-source-controls";
 import { sourceTime, type SourceReader, type SourceTx } from "./valo-source-state";
 
@@ -173,7 +173,7 @@ function pgCode(error: unknown) {
   return (e.cause ?? e).code;
 }
 async function asContentEditor<T>(actor: SourceStaffActor, work: (tx: SourceTx) => Promise<T>) {
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   const { db } = await import("@workspace/db");
   try {
     return await db.transaction(async (tx) => {

@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode } from "react";
 import { QuickFinderTrigger } from "@/islands/quick-finder";
 import { ThemeToggle } from "@/islands/theme-toggle";
 import { basePath } from "@/lib/env";
+import { launchedSite } from "@/lib/launch";
 
 /**
  * The site's header links, footer and development banner, shared by the browser app's shell and the
@@ -82,22 +83,35 @@ export const sectionTab = (current: boolean) =>
  * narrowest phone. */
 export const DOCK_BUTTON = "btn w-full px-2 text-center text-sm leading-tight whitespace-normal";
 
-export function DevBanner() {
+/** The banner every page opens with. A build names its copy of Valo as it names its sign-in key: staging's
+ * build says it is staging (docs/architecture/launch-profiles.md), and every other build what it has said,
+ * until the launched site, which has none (docs/architecture/launch-change.md). */
+export function DevBanner({ profile = process.env.NEXT_PUBLIC_VALO_ENVIRONMENT }: { profile?: string } = {}) {
+  if (launchedSite()) return null;
+  const staging = profile === "staging";
   return (
     <div
       className="border-b border-border bg-foreground px-4 py-2 text-center text-[0.78rem] text-background/85"
       data-testid="text-dev-banner"
     >
-      <span className="font-mono uppercase tracking-wider text-background">Development build</span>
+      <span className="font-mono uppercase tracking-wider text-background">
+        {staging ? "Staging" : "Development build"}
+      </span>
       <span className="mx-2 opacity-40">/</span>
-      Not launched. Use made-up details only — no real customer or confidential data.{" "}
-      <a
-        href={`${basePath}/development`}
-        className="whitespace-nowrap text-background underline underline-offset-2"
-        data-testid="link-dev-notes"
-      >
-        Developer notes
-      </a>
+      {staging ? (
+        "A test copy of Valo. Sign in with a test account, and use made-up details only."
+      ) : (
+        <>
+          Not launched. Use made-up details only — no real customer or confidential data.{" "}
+          <a
+            href={`${basePath}/development`}
+            className="whitespace-nowrap text-background underline underline-offset-2"
+            data-testid="link-dev-notes"
+          >
+            Developer notes
+          </a>
+        </>
+      )}
     </div>
   );
 }

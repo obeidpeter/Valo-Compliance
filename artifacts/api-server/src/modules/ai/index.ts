@@ -8,7 +8,9 @@
  * (managed-sdk-transport.ts) is not re-exported: managed-inference.ts loads it, with the database
  * and the SDK, only when approved work runs. The customer AI and operational review lanes, which
  * call the dispatcher, and the work-binding checks, which the operator commands hand to it
- * (provideFiniteWorkBindings), are in modules/ai-lanes, which this module never imports.
+ * (provideFiniteWorkBindings), are in modules/ai-lanes, which this module never imports. The standing
+ * daily allowance's path (standing-drafting.ts, decision 0021) loads the transport and the SDK only
+ * when the drafting service asks it for a draft.
  */
 export * from "./inference-allocation-package";
 export * from "./inference-batch-dispatch";
@@ -24,3 +26,4 @@ export * from "./inference-types";
 export * from "./inference-work-shape";
 export * from "./managed-inference";
 export * from "./provider-output-budget";
+export * from "./standing-drafting";

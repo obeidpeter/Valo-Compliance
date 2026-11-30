@@ -29,6 +29,7 @@ import { FinancialFields, FINANCIAL_BLOCK_IDS } from "@/components/financial-fie
 import { ErrorState, Notice, Skel } from "@/components/states";
 import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog";
 import { describeError } from "@/lib/api";
+import { followUpQuestions } from "@/lib/draft-follow-up";
 import { live } from "@/lib/checker";
 import { formatDocumentPlainText } from "@/lib/guided-prefill";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
@@ -187,10 +188,19 @@ export function AIDraftPreview({ id }: { id: string }) {
                   Still needed from you
                 </p>
                 <ul className="mt-2 grid gap-1 text-sm">
-                  {p.missingFields.map((m) => (
-                    <li key={m}>{m}</li>
+                  {followUpQuestions(p.missingFields).map((question) => (
+                    <li key={question}>{question}</li>
                   ))}
                 </ul>
+                {p.status === "needs_information" && (
+                  <Link
+                    href={"/workspace/ai?from=" + encodeURIComponent(p.id)}
+                    className="btn btn-primary btn-sm mt-3"
+                    data-testid="link-answer-follow-up"
+                  >
+                    Answer these and ask again
+                  </Link>
+                )}
               </div>
             )}
             {content && (
@@ -399,9 +409,23 @@ export function AIDraftPreview({ id }: { id: string }) {
               </div>
             )}
             {p.status === "unsupported" && (
-              <Link href="/workspace/ai" className="btn btn-ghost w-full" data-testid="link-new-request">
-                Start a new request
-              </Link>
+              // Where to go instead (AI-001): Valo's published documents and the official bodies the
+              // guidance page lists. The server's own sentence below says which suits the request.
+              <div className="grid gap-2" data-testid="unsupported-where-to-go">
+                <Link href="/library" className="btn btn-ghost w-full" data-testid="link-unsupported-library">
+                  Browse Valo's documents
+                </Link>
+                <Link
+                  href="/compliance"
+                  className="btn btn-ghost w-full"
+                  data-testid="link-unsupported-official-bodies"
+                >
+                  Official bodies to check with
+                </Link>
+                <Link href="/workspace/ai" className="btn btn-ghost w-full" data-testid="link-new-request">
+                  Start a new request
+                </Link>
+              </div>
             )}
             {p.limitations.length > 0 && (
               <div className="surface p-5">

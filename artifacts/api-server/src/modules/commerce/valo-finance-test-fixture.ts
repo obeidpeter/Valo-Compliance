@@ -5,14 +5,18 @@ import { db, valoContentVersions, valoPublicationPolicies } from "@workspace/db"
 import { setting } from "../../platform/settings";
 import { singleRow } from "../../platform/rows";
 import { draftSynthetic } from "../../test-support/drafted-content";
+import { deploymentMarked } from "../../platform/valo-development-runtime";
 export async function financeHeldFixture() {
   const [existing] = await db
     .select()
     .from(valoContentVersions)
     .where(eq(valoContentVersions.status, "held"))
     .limit(1);
-  if (existing) return existing;
-  if (setting("VALO_RUN_DB_TESTS") !== "synthetic-development-only" || setting("REPLIT_DEPLOYMENT"))
+  return existing ?? freshHeldFixture();
+}
+/** A held version of its own, for a test that needs a price for another edition than the shared one. */
+export async function freshHeldFixture() {
+  if (setting("VALO_RUN_DB_TESTS") !== "synthetic-development-only" || deploymentMarked())
     throw Error("Existing held development candidate or isolated synthetic CI flag required.");
   const token = randomUUID(),
     policyId = `synthetic-finance-${token}`;

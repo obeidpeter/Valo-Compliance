@@ -18,6 +18,7 @@ import {
   acceptCustomerAIDraft,
   customerAIUsage,
 } from "./valo-customer-ai";
+import { legalRequestReplies } from "./valo-customer-ai-domain";
 import { customerAICases } from "./valo-customer-ai-fixtures";
 import { createDocument, saveDocument } from "../documents";
 import { resolveWorkspace } from "../workspaces";
@@ -183,6 +184,12 @@ test(
               "This request exceeds the four bounded business tasks. Use a scoped published resource, official authority or independent adviser; no adviser availability is implied.",
             ),
           );
+          // For a legal document, it says where to go instead: Valo's documents, or a lawyer the
+          // customer chooses, and that Valo provides no lawyer.
+          assert.ok(reply.limitations.includes(legalRequestReplies.legal_document));
+          assert.match(legalRequestReplies.legal_document, /Valo's documents include a published template/);
+          assert.match(legalRequestReplies.legal_document, /ask a lawyer you choose/);
+          assert.match(legalRequestReplies.legal_document, /Valo does not provide a lawyer\./);
           // Nothing in the reply offers an adviser or says one is standing by.
           for (const line of reply.limitations)
             assert.doesNotMatch(

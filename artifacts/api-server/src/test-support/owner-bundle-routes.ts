@@ -121,6 +121,7 @@ export async function exerciseOwnerBundleRoutes(call: Call, editor: string) {
       licenceVersion: "synthetic-bundle-1",
       licenceText,
       taxTreatment: "Synthetic tax treatment",
+      vat: "0",
       from: "now",
       ...change,
     });
@@ -175,8 +176,11 @@ export async function exerciseOwnerBundleRoutes(call: Call, editor: string) {
       licenceVersion: "synthetic-bundle-1",
       licenceText,
       taxTreatment: "Synthetic tax treatment",
+      vatBasisPoints: 0,
       from: "now",
     });
+    // A bundle that includes no VAT names none (docs/architecture/live-payments.md, slice 2b).
+    assert.equal(preview.vat, null);
     assert.deepEqual(
       preview.templates.map((template) => template.item),
       [agreement, policy],

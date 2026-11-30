@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from recovery_archive import ArchiveError, backup_and_verify, configuration, inspect_bundle, restic
+from recovery_archive import ArchiveError, backup_and_verify, configuration, fetch, inspect_bundle, restic
 
 
 class RecoveryArchiveTest(unittest.TestCase):
@@ -128,6 +128,49 @@ class RecoveryArchiveTest(unittest.TestCase):
             backup_and_verify(self.bundle, self.root / "missing-repo.json",
                               {**self.env, "RESTIC_REPOSITORY": str(self.root / "missing")})
         self.assertFalse((self.root / "missing").exists())
+
+    @unittest.skipUnless(shutil.which("restic"), "real restic required in CI")
+    def test_a_verified_archive_is_fetched_back_by_its_receipt_into_a_new_private_file_and_nothing_else(self):
+        _, _, child_env = configuration(self.env, self.bundle)
+        restic(["init", "--repository-version", "2"], child_env)
+        receipt = backup_and_verify(self.bundle, self.root / "receipt.json", self.env)
+        recovery = self.root / "recovery"
+        recovery.mkdir(mode=0o700)
+        archive = recovery / "fetched.tar"
+        fetched = fetch(self.root / "receipt.json", archive, self.env)
+        self.assertEqual((fetched["status"], fetched["bundleSha256"], fetched["snapshotId"], fetched["scope"]),
+                         ("fetched", receipt["bundleSha256"], receipt["snapshotId"], "synthetic"))
+        self.assertFalse(fetched["databaseRestoreValidated"])
+        self.assertNotIn(str(self.root), json.dumps(fetched))
+        self.assertEqual(hashlib.sha256(archive.read_bytes()).hexdigest(), receipt["bundleSha256"])
+        self.assertEqual(archive.stat().st_mode & 0o777, 0o600)
+        self.assertEqual([p.name for p in recovery.iterdir()], ["fetched.tar"])
+        # A file already at the destination is never replaced.
+        with self.assertRaisesRegex(ArchiveError, "NEW_PRIVATE_ARCHIVE_PATH_REQUIRED"):
+            fetch(self.root / "receipt.json", archive, self.env)
+
+        def altered(name, **changes):
+            path = self.root / name
+            path.write_text(json.dumps({**receipt, **changes}), encoding="utf-8")
+            path.chmod(0o600)
+            return path
+
+        # A receipt that names other bytes or another snapshot, or no verified backup, fetches nothing.
+        with self.assertRaisesRegex(ArchiveError, "RESTORED_ARCHIVE_CHECKSUM_MISMATCH"):
+            fetch(altered("other-bytes.json", bundleSha256="b" * 64), recovery / "other-bytes.tar", self.env)
+        with self.assertRaisesRegex(ArchiveError, "RESTIC_OPERATION_FAILED"):
+            fetch(altered("other-snapshot.json", snapshotId="c" * 64), recovery / "other-snapshot.tar", self.env)
+        with self.assertRaisesRegex(ArchiveError, "RECEIPT_INVALID"):
+            fetch(altered("unverified.json", status="started"), recovery / "unverified.tar", self.env)
+        # A local synthetic repository gives back only a synthetic archive.
+        with self.assertRaisesRegex(ArchiveError, "SYNTHETIC_BUNDLE_REQUIRED"):
+            fetch(altered("development.json", scope="development"), recovery / "development.tar", self.env)
+        # The archive lands only in a private directory.
+        recovery.chmod(0o755)
+        with self.assertRaisesRegex(ArchiveError, "PRIVATE_ARCHIVE_PARENT_REQUIRED"):
+            fetch(self.root / "receipt.json", recovery / "public.tar", self.env)
+        recovery.chmod(0o700)
+        self.assertEqual([p.name for p in recovery.iterdir()], ["fetched.tar"])
 
 
 if __name__ == "__main__":

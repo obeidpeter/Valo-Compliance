@@ -1,7 +1,7 @@
 import { randomUUID, createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { db, valoOrders, valoEntitlements, valoPaymentDisputes, valoEvents } from "@workspace/db";
-import { paystackRequest, sandboxPaymentsConfigured } from "./valo-paystack-contract";
+import { OTHER_MODE, ordersMode, paystackRequest, paymentsConfigured } from "./valo-paystack-contract";
 import { ValoProblem } from "../../platform/valo-problem";
 import { verifiedDispute } from "./valo-dispute-schema";
 import { singleRow } from "../../platform/rows";
@@ -27,6 +27,9 @@ export function disputeSnapshotHash(data: ReturnType<typeof verifiedDispute.pars
 export async function storeVerifiedDispute(providerId: string, raw: unknown) {
   const data = verifiedDispute.parse(raw);
   if (data.id !== providerId) throw new ValoProblem(409, "Dispute identity mismatch.");
+  // A dispute of another payment mode than this process's orders is never stored (PAY-002).
+  if (data.domain !== ordersMode() || data.transaction.domain !== ordersMode())
+    throw new ValoProblem(409, OTHER_MODE);
   return db.transaction(async (tx) => {
     const [order] = await tx
       .select()
@@ -108,13 +111,13 @@ export async function storeVerifiedDispute(providerId: string, raw: unknown) {
   });
 }
 export async function syncDispute(providerId: string) {
-  if (!sandboxPaymentsConfigured()) return false;
+  if (!paymentsConfigured()) return false;
   verifiedDispute.shape.id.parse(providerId);
   await storeVerifiedDispute(providerId, await paystackRequest("/dispute/" + encodeURIComponent(providerId)));
   return true;
 }
 export async function reconcileKnownDisputes() {
-  if (!sandboxPaymentsConfigured()) return;
+  if (!paymentsConfigured()) return;
   const rows = await db
     .select()
     .from(valoPaymentDisputes)

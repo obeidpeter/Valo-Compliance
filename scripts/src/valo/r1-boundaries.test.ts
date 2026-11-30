@@ -175,6 +175,17 @@ test("R1 calls Paystack only for one-time charges, refunds and disputes and keep
     calls.push(...literal);
   }
   assert.ok(calls.length >= 4, "the Paystack calls were read");
+  // Beside the contract, only the host probe reads the address, for its one request without a key to the
+  // API's root (OPS-007), and the stand-in that test support puts in Paystack's place.
+  assert.deepEqual(
+    api.filter((file) => /\bPAYSTACK_API\b/.test(read(file))).sort(),
+    [
+      "artifacts/api-server/src/modules/commerce/valo-paystack-contract.ts",
+      "artifacts/api-server/src/modules/compatibility/host-network.ts",
+      "artifacts/api-server/src/test-support/manual-premium-template.ts",
+    ],
+    "only the contract, the host probe and test support read Paystack's address",
+  );
   const allowed = ["/transaction/initialize", "/transaction/verify/", "/refund", "/dispute/"];
   assert.deepEqual(
     calls.filter((path) => !allowed.some((prefix) => path === prefix || path.startsWith(prefix))),

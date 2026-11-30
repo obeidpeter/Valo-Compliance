@@ -17,15 +17,16 @@ This page ties together procedures that already exist elsewhere:
 
 ## Environment profiles
 
-The code recognises three profiles. Every variable is registered, with its
+The code recognises four profiles. Every variable is registered, with its
 purpose, in `artifacts/api-server/src/platform/settings.ts`. `.env.example` is
 generated from that registry.
 
 | Profile | How the code identifies it | What it allows |
 | --- | --- | --- |
-| Development | `NODE_ENV=development`, no `REPLIT_DEPLOYMENT` | Development-only features behind `assertDevelopmentRuntime`; test-mode payments and test email only when their switches are set. |
+| Development | `NODE_ENV=development`, no `REPLIT_DEPLOYMENT` | Every capability in `platform/profile-capabilities.ts`; test-mode payments and test email only when their switches are set. |
 | CI and tests | `NODE_ENV=test` or `development` with synthetic `VALO_RUN_*` opt-ins | Synthetic records only; no real provider calls. |
-| Private production rehearsal | `NODE_ENV=production` and `VALO_RUNTIME_ACTIVATION=private-rehearsal-v1` | Serves `GET /api/healthz` only. Start-up fails closed unless the configuration and the database identity check pass (below). |
+| Staging | `NODE_ENV=production` and `VALO_ENVIRONMENT=staging` | Serves past the health check, on a database and private files of its own, with no live key, customer AI off, payments only in Paystack's test mode with its test key, and none of production's settings. Only test accounts sign in: an address at a domain reserved for testing. Its worker runs on the queue's schedule the eight operational jobs that are not content tools, which the empty-database bootstrap schedules. Start-up fails closed unless its configuration and its database's identity row (marked `staging` by the empty-database bootstrap) pass (`docs/architecture/launch-profiles.md`). |
+| Private production rehearsal | `NODE_ENV=production` and `VALO_RUNTIME_ACTIVATION=private-rehearsal-v1`, with `VALO_ENVIRONMENT` unset or `production` | Serves `GET /api/healthz` only. Start-up fails closed unless the configuration and the database identity check pass (below). |
 
 The rehearsal refuses to start unless all of these hold
 (`valo-runtime-activation.ts`, `valo-production-readiness.ts`):
@@ -47,7 +48,8 @@ Everything that runs is tied to that SHA.
 
 - **Reserved VM path** (the current proposal): build in a clean checkout, then
   `python3 scripts/ops/release_manifest.py <root>` records hashes of the built
-  server files, operations scripts and lockfile in `dist/release.json`.
+  server files, the web app's build, the documents the API reads at run time (`docs/`), operations
+  scripts and lockfile in `dist/release.json`.
   `scripts/ops/launch_rehearsal.py` refuses to start unless `VALO_RELEASE_SHA`
   matches and every pinned file is unchanged.
 - **Container path** (prepared, not approved for production):
@@ -82,7 +84,10 @@ Everything that runs is tied to that SHA.
    - the known issues in `docs/valo/known-issues.json` as committed.
 
    It only reads. Update the known issues before the release commit.
-6. The owner has approved the deployment.
+6. The real-device browser checks in [supported browsers](supported-browsers.md) are made, with
+   synthetic details only, and recorded with the release notes; each problem they find is a known
+   issue (NFR-007).
+7. The owner has approved the deployment.
 
 ## Schema compatibility rule: expand, then contract
 
@@ -97,12 +102,32 @@ later release, once a release that no longer uses the old shape is running. A
 change that cannot follow this rule needs a written plan with a maintenance
 window and a restore point, reviewed before merge.
 
+CI checks the rule on every push and pull request
+([rollback.md](../architecture/rollback.md)). `lib/db/scripts/expand-only.mjs` refuses a
+migration the previous release has that was changed or removed, and, in a migration
+added since, a statement that removes, renames or narrows what the previous release may
+use, or changes data, unless `lib/db/expand-only-exceptions.json` names that exact
+statement with a reviewed reason. A change of data also names its runbook, which the owner
+approves before it is merged. When a migration was added, the job then runs the previous
+release's own database job against the new schema (`pnpm test:db --previous <checkout>`). A test of
+the previous release may fail there only as `lib/db/rollback-expected-failures.json` records, with its
+reason, and only when it checks the schema itself, or sets itself up by writing rows straight into the
+database in a shape the release's own code never writes and a guard the new schema adds refuses. A
+test that fails because the release's own code is refused shows a migration that does not only add: the
+migration is changed, never the register.
+
 ## Deploying
 
 1. Drain writes and the worker, as the migration plan describes.
 2. Apply the release's migrations, one transaction per file with lock and
-   statement timeouts.
-3. Start the worker supervisor and the API from the same SHA.
+   statement timeouts, with the release's own command:
+   `VALO_MIGRATION_DATABASE_URL=<the database> node dist/database-migrate.mjs`, then the
+   same with `--check`, which must find nothing pending (`docs/architecture/packaging.md`).
+   The Replit development database is migrated by hand instead
+   (`docs/valo/phase1-migration-plan.md`); the command refuses it.
+3. Start the worker supervisor and the API from the same SHA, with the service login's connection
+   string as their `DATABASE_URL` (`lib/db/scripts/service-login.mjs`), never the migration's: staging
+   and production refuse to start on a login that owns or can change the schema.
 4. Check: `GET /api/healthz`, `pnpm --filter @workspace/api-server valo:production-preflight`,
    worker readiness, and the external worker and operations checks.
 5. Watch the alerts below until both external checks have reported success at
@@ -113,9 +138,10 @@ window and a restore point, reviewed before merge.
 | Situation | Action |
 | --- | --- |
 | Code fault, schema fine | Redeploy the previous SHA. The expand-only rule keeps the new schema compatible; new objects stay in place, unused. |
-| Migration fails before commit | The transaction rolls back by itself. Keep writes drained, confirm the ledger and baseline are unchanged, fix the cause and rehearse again. |
+| Migration fails before commit | Its transaction rolls back by itself; the migrations before it stay applied and recorded, and the command says which failed and how many the ledger holds. Keep writes drained, confirm the ledger holds exactly those, fix the cause, rehearse again and run the command again. The expand-only rule keeps the previous SHA working on the migrations already applied. |
 | Migration committed but wrong | Fix forward with writes paused. Never drop new objects or remove an immutability trigger as a rollback shortcut. |
 | Data damaged | Restore the pinned checkpoint into a new, isolated target, replay newer privacy controls (erasures) before any access, then switch. Never overwrite the live database. |
+| Back past the build that first held the approval of live payments | Its worker refuses the payment jobs' schedules (`WORKER_SCHEDULES_UNEXPECTED`). Switch live payments off, stop the worker and take the schedules off first, on the newer build, with `production-bootstrap --unschedule-live-payments` ([live payments runbook](live-payments-runbook.md)). Switching live payments off is usually enough, and needs no rollback. |
 
 During any rollback keep older backups, the restic password and the signing keys
 unchanged.
@@ -198,15 +224,19 @@ checks, which are not provisioned yet.
 | `EXPORT_RETENTION_BACKLOG` | Any ready export past its retention date | Internal operations sample |
 | `WORKSPACE_CLEANUP_BACKLOG` | Any workspace export attempt overdue for cleanup or with a cleanup error | Internal operations sample |
 | `PAYMENTS_BACKLOG` | Any verified payment without its entitlement or receipt | Internal operations sample |
+| `PAYMENT_DIFFERENCES_DETECTED` | Any order whose latest finished daily payment check found a difference: an amount, a transaction, a reversal, a grant, a receipt or a missing event, or no answer from the provider after three attempts | Internal operations sample (PAY-007) |
+| `UNMATCHED_PAYMENT_EVENTS_DETECTED` | Any Paystack event that the event worker left for finance, that finance has not settled: one that names no order or refund of Valo's, one whose answer differs from Valo's record, or one with no answer after five attempts; and from Paystack's own list of a day's successful payments, a payment that is no order's, or a day whose list could not be read whole | Internal operations sample (PAY-007) |
 | `PRIVACY_REQUESTS_BACKLOG` | Any privacy request still open 14 days after it was made: the date Valo aims to finish it by, Valo's own aim and not a time limit set by law | Internal operations sample (PRV-003) |
 | `REMINDERS_BACKLOG` | Any reminder email still pending fifteen minutes past its time | Internal operations sample (NFR-010) |
 | `JOB_QUEUE_BACKLOG` | Any scheduled job still waiting ten minutes past its start | Internal operations sample (NFR-010) |
 | `MESSAGES_BACKLOG` | Any message to a customer still queued fifteen minutes past its time, or still marked as being sent fifteen minutes after its attempt's lease ended; a held one is not counted | Internal operations sample (WRK-003) |
 | `FAILED_MESSAGES_DETECTED` | Any message to a customer that failed in the last day | Internal operations sample (WRK-003) |
+| `NEW_ENQUIRIES_DETECTED` | Any enquiry nobody has taken: its case is open | Internal operations sample (SRV-002) |
+| `WAITING_ENQUIRIES_DETECTED` | Any enquiry waiting on Valo, open or in progress, that nobody has touched for more than 48 hours: Valo's own aim, and no promise to anyone | Internal operations sample (SRV-002) |
 | `REQUEST_FAILURES_DETECTED` | More than 10 in 1,000 of the API's requests failed unexpectedly in the last ten minutes, once there are a hundred requests or more | Internal operations sample (NFR-003) |
 | `REQUEST_TIME_DETECTED` | 95 in 100 of the API's requests in the last ten minutes did not all finish within a second, once there are a hundred requests or more | Internal operations sample (NFR-003) |
 | `DENIED_ACCESS_DETECTED` | One hashed address was refused (401 or 403) more than 20 times in ten minutes | Internal operations sample (SEC-008) |
-| `SIGNATURE_FAILURES_DETECTED` | Any payment webhook signature was rejected in the last ten minutes | Internal operations sample (SEC-008) |
+| `SIGNATURE_FAILURES_DETECTED` | Any payment or email webhook signature was rejected in the last ten minutes | Internal operations sample (SEC-008) |
 | `SPREAD_REFUSALS_DETECTED` | Every hashed address together was refused (401 or 403) more than 100 times in ten minutes | Internal operations sample (SEC-005) |
 | `LIMITED_CALLERS_DETECTED` | A limit refused (429) more than 10 hashed addresses in ten minutes | Internal operations sample (SEC-005) |
 | `REFUSED_INPUT_DETECTED` | One hashed address sent more than 20 requests whose input was refused (400, 413, 415 or 422) in ten minutes | Internal operations sample (SEC-008) |
@@ -312,6 +342,63 @@ could no longer tell a retry from a new message; it raises `FAILED_MESSAGES_DETE
 message reaches anyone: the only sender is a stand-in that sends nothing (see
 `docs/architecture/messages.md` and `docs/valo/migration-messages.md`). A message the stand-in took is
 `accepted` in the table, and the workspace's log calls it recorded and "Not emailed".
+
+What the email provider reports about a message it took arrives at `POST /api/webhooks/email`, which
+answers 503 unless the runtime is development and `VALO_EMAIL_WEBHOOK_SECRET` is set. A report whose
+signature fails is logged as `email.signature_rejected` and counted for `SIGNATURE_FAILURES_DETECTED`,
+with the payment webhook's: check that the secret is the one the provider shows for this webhook. A
+signed report Valo cannot read is logged as `email.event_unreadable`, and means the provider's form has
+changed. A report waits in `valo_email_events` as `pending` until the worker's `messages` task records
+it. One still `pending` after an hour names a message Valo does not hold, and is settled as `unmatched`.
+
+A reminder that is `cancelled` with the reason `EMAIL_ADDRESS_SUPPRESSED` was for an address Valo has
+stopped sending optional messages to: its email service sent a message back for good, or one was marked
+as spam there. It was never handed to the provider, and is not tried again. That reason on the reminder
+is how staff see that an address is suppressed. The list itself, `valo_email_suppressions`, holds a keyed
+checksum of each address and no address, so it cannot be read back into one. A suppression ends by
+itself 180 days after the last report about its address, when the worker's `messages` task removes it.
+There is no command to end one sooner: record a customer's request to on their support case. Ending one
+by hand is not built, and would also need the address cleared from the provider's own list.
+
+A reminder that stays `failed` as not confirmed, on a database that has `valo_email_suppressions` and
+not the function `valo_email_address_suppressed`, could not ask whether its address is suppressed, and
+was not sent. Apply the second suppression migration (see `docs/valo/migration-messages.md`).
+
+Each reminder holds a link that turns its workspace's reminders off without sign-in
+(`docs/architecture/messages.md`, part 4). The workspace's activity then has `reminders.stopped_by_link`
+for the reminder that carried the link, and its consent history has the choice, as the owner's.
+`unsubscribe.refused` in the API's log is a link Valo did not honour. The line does not say why, and
+holds nothing of the link. The causes are these:
+- it is not a link Valo made, or it was cut short;
+- its key has left the keyring: `SESSION_SECRET` was changed, or a key was dropped from
+  `VALO_PRIVACY_KEYRING`. That ends every link made under the key;
+- it was made for someone who is no longer the workspace's owner;
+- its workspace is gone, its owner's access is off, or its deletion is recorded.
+
+`quota.denied` with the bucket `unsubscribe-link` is one workspace's links used more than ten times in
+a minute (`VALO_LIMIT_UNSUBSCRIBE_LINK`).
+
+A reminder that ends `failed` as not confirmed just after this release, or just after the keyring's
+current key changed, may have been tried once before and once after. Its words differ across the
+change, because its link does, and the provider's documentation says it refuses a retry whose content
+differs from the first. The reminder went at most once.
+
+A message of the kind `notices_digest` is one day's notices to a workspace of the changes that affect
+it (`docs/architecture/messages.md`, part 7). The worker's `messages` task records the day in
+`valo_notice_digests` from 07:00 the next morning on a Lagos clock, and queues the message to the
+workspace's owner. What follows is not a fault:
+- no message for a day whose only notice is a template replaced by a later edition: that notice is
+  shown in the app only;
+- no message for a notice more than a week old when the task first sees it, as after a worker was
+  stopped for longer: the notice is on the Workspace page, where it has been since it was made;
+- a message `cancelled` with the reason `NOTICES_NOT_FOUND`: the day's notices were gone when it was
+  to be sent;
+- no day recorded for a workspace whose deletion is recorded.
+
+A `messages` task that fails each minute with `permission denied for table valo_notice_digests`, on a
+database that has the table, lacks the second notice digests migration. Apply it (see
+`docs/valo/migration-messages.md`). A `valo_notice_digest_day_ended` refusal in that task means the
+worker's clock is more than seven hours ahead of the database's: correct the clock.
 
 A customer request that answers the generic 503 with error code `42501` in its log
 ran a command `valo_workspace_scope` does not hold: the code started using a table,

@@ -1570,6 +1570,59 @@ in, on server-rendered pages and in the browser app. It fails when a control in 
 rest off the screen or behind a bar. The keyboard checks that run on every screen now also fail
 for a control left off the screen.
 
+### Found on the way: the message that confirms a save
+
+A message that confirms an action ("Profile saved", "Task created") shows for a few seconds over the
+page. Four things were wrong while it showed:
+
+- Its close button had no name for a screen reader. It also showed only under a mouse pointer, so a
+  phone showed none.
+- On a phone the message lay over the header.
+- On a desktop it lay over the foot of the screen, where the business profile holds its Save
+  button.
+- A control the keyboard moved to under the message was hidden (Focus Not Obscured, part of
+  NFR-006).
+
+No test ran with a message on screen. The automated checks found the unnamed button and the hidden
+controls when a test of another change ran them straight after a save.
+
+The message now shows at the top of the screen, under the header wherever the header is, on every
+width. Only the message itself takes a tap. Its close button is named "Close this message" and
+always shows. Once the keyboard has moved on to another part of the page, the message goes, so the
+control that takes the focus is not hidden under it. It stays while the keyboard is in the message
+itself, which F8 reaches and which follows the page's last control, and Tab inside it moves to its
+close button.
+
+The message goes only after the key has moved the focus, never as the key is pressed. A first
+version dismissed it at the press of Tab. A Tab that moved into the message then found it going,
+and the focus was left in something that was gone. The hosted checks found this, not the local
+ones.
+
+A new check saves the business profile on a phone and on a desktop. With the message showing, it
+checks each of these and runs the automated accessibility checks. A second moves on from the page's
+last control into the message, and out of it again. A third reaches the message with F8 and closes
+it from the keyboard.
+
+### Found on the way: signing in from a template's page
+
+A template's page shows a visitor who is not signed in "Sign in to continue". The link went to the
+sign-in page with nothing chosen, so once signed in the visitor started in their workspace, not on
+the template they had been reading, and had to find it again before downloading it. A free
+template's file is downloaded after signing in (DOC-005), so this was the step where the visitor
+was lost.
+
+The link now carries the template, as `/sign-in?start=template-<address>`, the way a free file's
+download link and a price's checkout link already carried theirs. The sign-in page hands the
+identity provider's form the template's own page to go to afterwards, and its link to the sign-up
+form keeps the choice. Only an address a template's page can have is passed on: one with a slash,
+a query, a fragment, or "." or ".." alone is handed to nobody, as with every other choice.
+
+New checks: the address the link carries and where it leads, in a unit test; the link on the page
+as it renders for a free and for a premium template without a price, and in the HTML of the
+compiled web server; and, with the stand-ins for the provider's forms, what the sign-in and sign-up
+pages hand on for a template's address and for made-up ones. The provider's own redirect after a
+real sign-in is not exercised here.
+
 ## How the ten heuristics are applied
 
 1. **Visibility of system status.** Keep "Saved"; add progress in the checker and on downloads.

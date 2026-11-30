@@ -20,6 +20,7 @@ import {
 import { assertFinanceActor, requireFinance, type FinanceActor } from "./valo-refunds";
 import { ValoProblem } from "../../platform/valo-problem";
 import { disputeInformation, disputeTransport, type DisputeContext } from "./valo-dispute-provider";
+import { ordersMode } from "./valo-paystack-contract";
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type Action = typeof valoDisputeActions.$inferSelect;
@@ -134,6 +135,7 @@ export function context(order: Order, providerId: string): DisputeContext {
     transactionId: order.providerTransactionId,
     reference: order.reference,
     amountKobo: order.amountKobo,
+    mode: ordersMode(),
   };
 }
 

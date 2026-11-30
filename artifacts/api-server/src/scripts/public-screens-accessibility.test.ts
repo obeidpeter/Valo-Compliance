@@ -38,6 +38,8 @@ after(() => app.close());
 const SCREENS: { path: string; title: string; ready?: string; minimumStops?: number }[] = [
   { path: "/checker", title: "Check your requirements — Valo" },
   { path: "/account-access", title: "Trouble signing in — Valo" },
+  // Where a reminder email's unsubscribe link leads. The link's token here is the test's own.
+  { path: "/unsubscribe?t=synthetic.unsubscribe.token", title: "Stop reminder emails — Valo" },
   // An address the site does not have.
   { path: "/synthetic-missing-page", title: "Page not found — Valo" },
   // The sign-in pages draw no site shell; the provider's card holds their heading and form. Their own
@@ -761,6 +763,39 @@ test("what a visitor chose on the landing page is handed to sign-up and sign-in:
   }
 });
 
+// DOC-005: a free template is downloaded after the account gate. A template's page leads a visitor
+// who is not signed in to the sign-in page with the template chosen (public-server-pages.test.ts);
+// this checks that the sign-in and sign-up pages then hand the provider that template's own page.
+test("a visitor who signs in or up from a template's page is handed back to that template's page afterwards, with the choice kept on the other form; an address that is not a template's is handed nowhere", async () => {
+  const cases: [address: string, after: string, otherForm: string][] = [
+    [
+      "/sign-in?start=template-synthetic-free-invoice",
+      "/library/synthetic-free-invoice",
+      "/sign-up?start=template-synthetic-free-invoice",
+    ],
+    [
+      "/sign-up?start=template-manual-00000000-0000-4000-8000-000000000001",
+      "/library/manual-00000000-0000-4000-8000-000000000001",
+      "/sign-in?start=template-manual-00000000-0000-4000-8000-000000000001",
+    ],
+    ["/sign-in?start=template-..%2Fstaff", "", "/sign-up"],
+    ["/sign-in?start=template-%2F%2Fexample.test", "", "/sign-up"],
+    ["/sign-up?start=template-..", "", "/sign-in"],
+  ];
+  for (const [address, after, otherForm] of cases) {
+    const { page, errors, close } = await app.desktop(address, answer);
+    try {
+      const card = page.getByTestId("identity-card");
+      await card.waitFor({ state: "visible", timeout: 30_000 });
+      assert.equal(await card.getAttribute("data-after"), after, `${address}: where to go afterwards`);
+      assert.equal(await card.getAttribute("data-other-form"), otherForm, `${address}: the other form`);
+      assert.deepEqual(errors, [], address);
+    } finally {
+      await close();
+    }
+  }
+});
+
 /** The project's words for a result, none of which a result shows now. */
 const OLD_RESULT_WORDS =
   /\bruleset\b|\bas of\b|\bhash\b|coverage unavailable|source-backed|\breleased\b|known coverage gaps|official routes|question assessed/i;
@@ -1327,9 +1362,12 @@ test("someone who cannot sign in is told before writing that no reply is emailed
           contentType: "application/json",
           body: JSON.stringify(
             api.RequestAccessSupportResponse.parse({
-              reference: "VALO-ACCESS-SYNTHETIC-1",
+              reference: `VALO-ACCESS-SYNTHETIC-${sent.length}`,
               message: "Synthetic test fixture: a note in the server's own words.",
               delivery: "not_dispatched",
+              // The second request is answered as one whose reply may come by email
+              // (docs/architecture/messages.md, slice 4b).
+              replyByEmail: sent.length === 2,
             }),
           ),
         });
@@ -1360,9 +1398,132 @@ test("someone who cannot sign in is told before writing that no reply is emailed
       /dispatch|development build|server's own words/i,
     );
     assert.equal(sent.length, 1);
+    // Once a member of staff may reply by email, the saved message says so, and that nobody checked the
+    // address (docs/architecture/messages.md, slice 4b).
+    await page.getByTestId("button-access-another").click();
+    await page.getByTestId("input-access-message").fill("Synthetic message: I still cannot sign in.");
+    await page.getByTestId("button-access-submit").click();
+    await expect(page.getByTestId("text-access-reply-by-email")).toHaveText(
+      "No email has been sent to you yet. A member of Valo's staff may reply by email to the address you gave. Valo has not checked that the address is yours, and no time for a reply is promised. Keep the reference if you write again.",
+    );
+    await expect(page.getByTestId("text-access-reference")).toHaveText("VALO-ACCESS-SYNTHETIC-2");
+    await expect(page.getByTestId("access-support-ack")).toContainText("None sent");
+    assert.equal(sent.length, 2);
     assert.deepEqual(errors, []);
     assert.deepEqual(unknown, []);
   } finally {
     await close();
+  }
+});
+
+// WRK-004: "Separate necessary account/purchase messages from optional reminders and marketing. Accept:
+// unsubscribe and preference changes are enforced before dispatch, not just when the job was created."
+// The page a reminder's unsubscribe link opens. What the API then does is its own tests' to show.
+test("the unsubscribe page stops nothing when it is opened, asks once when its button is pressed and says what was stopped; a link that does not work is said to in the server's words, and a link with no token offers no button", async () => {
+  const token = "synthetic.unsubscribe.token";
+  const asked: unknown[] = [];
+  const answering =
+    (reply: { status: number; body: unknown }): Api =>
+    async (route, method, path, query) => {
+      if (method === "POST" && path === "/public/unsubscribe") {
+        asked.push(route.request().postDataJSON());
+        await route.fulfill({
+          status: reply.status,
+          contentType: "application/json",
+          body: JSON.stringify(reply.body),
+        });
+      } else await answer(route, method, path, query);
+    };
+  const reminders = (page: Page) => page.getByTestId("link-unsubscribe-reminders");
+  {
+    const { page, errors, unknown, close } = await app.phone(
+      "/unsubscribe?t=" + token,
+      answering({ status: 200, body: api.UnsubscribeResponse.parse({ consent: "reminders", state: "off" }) }),
+    );
+    try {
+      await ready(page);
+      await expect(page.locator("main h1")).toHaveText("Stop reminder emails");
+      await expect(page.locator("main")).toContainText(
+        "Press the button to stop Valo's reminder emails for the workspace this link came from. Nothing changes until you do.",
+      );
+      await expect(page.getByTestId("text-unsubscribe-effect")).toHaveText(
+        "Reminders that are waiting will be cancelled. Your tasks and their due dates stay as they are, and you do not need to sign in.",
+      );
+      await expect(reminders(page)).toHaveAttribute("href", "/workspace/reminders");
+      // Opening the page asked the API nothing: a mail program that follows the link stops no reminder.
+      assert.deepEqual(asked, []);
+      await page.getByTestId("button-unsubscribe").click();
+      const done = page.getByTestId("unsubscribe-done");
+      await expect(done).toContainText("Reminder emails are off");
+      await expect(done).toContainText(
+        "Valo will send no more reminder emails for the workspace this link came from. Any reminder that was waiting has been cancelled. Your tasks and their due dates are as they were.",
+      );
+      await expect(done).toContainText(
+        "You can turn reminder emails off or on in Valo: sign in and open Reminders.",
+      );
+      // Asked once, with the token as the link gave it and nothing else.
+      assert.deepEqual(asked, [{ token }]);
+      await expect(page.getByTestId("button-unsubscribe")).toHaveCount(0);
+      assert.doesNotMatch(
+        (await page.locator("main").innerText()).replace(/\s+/g, " "),
+        /unsubscrib|token|consent|opt.?out/i,
+      );
+      assert.deepEqual((await wcagFailures(page)).failures, []);
+      assert.deepEqual(await phoneProblems(page, "reminder emails stopped"), []);
+      assert.deepEqual(errors, []);
+      assert.deepEqual(unknown, []);
+    } finally {
+      await close();
+    }
+  }
+  // A link Valo does not honour: the page says so in the server's words, and nothing is called stopped.
+  asked.length = 0;
+  const refused =
+    "This link does not work. It may be incomplete, or older than Valo still accepts. Nothing was changed.";
+  {
+    const { page, unknown, close } = await app.phone(
+      "/unsubscribe?t=" + token,
+      answering({ status: 400, body: { error: refused } }),
+    );
+    try {
+      await ready(page);
+      await page.getByTestId("button-unsubscribe").click();
+      await expect(page.getByTestId("text-unsubscribe-error")).toHaveText(refused);
+      await expect(page.getByTestId("unsubscribe-done")).toHaveCount(0);
+      // The way to do it in Valo is still offered, and the button is still there.
+      await expect(reminders(page)).toHaveAttribute("href", "/workspace/reminders");
+      await expect(page.getByTestId("button-unsubscribe")).toBeEnabled();
+      assert.deepEqual(asked, [{ token }]);
+      assert.deepEqual((await wcagFailures(page)).failures, []);
+      assert.deepEqual(await phoneProblems(page, "a link that does not work"), []);
+      assert.deepEqual(unknown, []);
+    } finally {
+      await close();
+    }
+  }
+  // No token in the address: nothing to press, and nothing asked.
+  asked.length = 0;
+  {
+    const { page, errors, unknown, close } = await app.phone(
+      "/unsubscribe",
+      answering({ status: 500, body: { error: "Synthetic test fixture: never asked." } }),
+    );
+    try {
+      await ready(page);
+      await expect(page.locator("main")).toContainText(
+        "This link is incomplete, so there is nothing here to stop.",
+      );
+      await expect(page.getByTestId("text-unsubscribe-incomplete")).toContainText(
+        "Open the link from the reminder email again, in full.",
+      );
+      await expect(page.getByTestId("button-unsubscribe")).toHaveCount(0);
+      await expect(reminders(page)).toHaveAttribute("href", "/workspace/reminders");
+      assert.deepEqual(asked, []);
+      assert.deepEqual((await wcagFailures(page)).failures, []);
+      assert.deepEqual(errors, []);
+      assert.deepEqual(unknown, []);
+    } finally {
+      await close();
+    }
   }
 });

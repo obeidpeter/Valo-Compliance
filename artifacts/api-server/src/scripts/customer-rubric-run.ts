@@ -4,8 +4,8 @@ import { ZodError } from "zod";
 import {
   bindCustomerCase,
   createCustomerAIDraft,
-  organizeCustomerDraft,
   rubricFollowup,
+  type CustomerDraftAdapter,
   type CustomerPreview,
   type CustomerRun,
   type CustomerRunOutcome,
@@ -20,7 +20,7 @@ import type { WorkspaceActor } from "../modules/workspaces";
  * never reaches `organize`; an ordinary case reaches it only when the app's own checks allow.
  * Development and tests only: it reads the kept draft as stored, in the actor's workspace.
  */
-export type CaseOrganizer = typeof organizeCustomerDraft;
+export type CaseOrganizer = CustomerDraftAdapter;
 
 /** The draft the app kept, and the actions it recorded for it, as the rubric reads them. */
 export async function keptCustomerDraft(actor: WorkspaceActor, id: string) {

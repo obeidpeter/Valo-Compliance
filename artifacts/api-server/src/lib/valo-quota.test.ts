@@ -44,6 +44,17 @@ test("quota defaults preserve the requested initial ceilings", () => {
     "staff-support-write-day": 200,
     "refund-create": 10,
     "refund-create-day": 50,
+    // Added with the unsubscribe link (docs/architecture/messages.md, part 4), which nobody signs in to
+    // use: its uses are counted by the link's workspace. It raises none of the ceilings above.
+    "unsubscribe-link": 10,
+    // Added with page timing from real visits (docs/architecture/page-timing.md): reports from one
+    // visitor's keyed address, and from everyone together. They raise none of the ceilings above.
+    "page-timing": 10,
+    "page-timing-all": 1000,
+    // Added with replies by email to someone who could not sign in (docs/architecture/messages.md,
+    // part 6): replies to one address a day, whichever requests they answer. It raises none of the
+    // ceilings above.
+    "access-reply-day": 3,
   });
 });
 

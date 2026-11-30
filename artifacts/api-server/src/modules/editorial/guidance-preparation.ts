@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { renderDocument } from "../../lib/valo-render";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 import { singleRow } from "../../platform/rows";
 import {
   assembleGuideBundle,
@@ -69,7 +69,7 @@ export async function prepareGuideCandidate(
 }
 type GuidePreparationOptions = { captures?: readonly GuideCapture[]; now?: Date };
 async function prepareGuide(id: string, terms: TermsCopy, options: GuidePreparationOptions) {
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   developmentPublicationOnly();
   if (!mappedGuideIds.includes(id)) throw Error("GUIDE_CLAIM_MAP_MISSING");
   const { db, drafterDb, valoContentVersions, valoPublicationPolicies, valoPreparedCandidates } =

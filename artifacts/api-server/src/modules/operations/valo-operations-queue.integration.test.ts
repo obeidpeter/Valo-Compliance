@@ -9,6 +9,7 @@ import {
   OPERATIONS_QUEUE,
   OPERATIONS_QUEUE_OPTIONS,
   operationalJobRunner,
+  writeOperationsQueue,
   type OperationalDomain,
 } from "./valo-operations-queue";
 
@@ -114,6 +115,44 @@ test(
       });
       await boss.deleteQueue(name);
       await boss.stop({ graceful: false });
+    }
+  },
+);
+
+// Staging's bootstrap writes the queue and its schedules in its own transaction, without pg-boss
+// (lib/valo-production-bootstrap.ts). Written here beside the reviewed setup's own, under a test's
+// name, in a transaction that is rolled back, they are the same rows.
+test(
+  "a deployed profile's bootstrap writes the same queue and schedules as the reviewed setup",
+  { skip: process.env.VALO_RUN_DB_TESTS !== "synthetic-development-only", timeout: 30000 },
+  async () => {
+    const client = await pool.connect();
+    const columns =
+      "policy,retry_limit,retry_delay,retry_backoff,retry_delay_max,expire_seconds,retention_seconds,deletion_seconds,dead_letter,partition,table_name,warning_queued,heartbeat_seconds,notify";
+    const read = async (name: string) => ({
+      queue: (await client.query(`SELECT ${columns} FROM valo_jobs.queue WHERE name=$1`, [name])).rows,
+      schedules: (
+        await client.query(
+          "SELECT key,kind,cron,timezone,data,options FROM valo_jobs.schedule WHERE name=$1 ORDER BY key",
+          [name],
+        )
+      ).rows,
+    });
+    try {
+      // What the reviewed setup wrote through pg-boss's own createQueue and schedule.
+      const reviewed = await read(OPERATIONS_QUEUE);
+      assert.equal(reviewed.queue.length, 1);
+      assert.equal(reviewed.schedules.length, OPERATIONAL_DOMAINS.length);
+      const name = `valo-operations-test-${randomUUID()}`;
+      await client.query("BEGIN");
+      try {
+        await writeOperationsQueue((sql, values) => client.query(sql, values), OPERATIONAL_DOMAINS, name);
+        assert.deepEqual(await read(name), reviewed);
+      } finally {
+        await client.query("ROLLBACK");
+      }
+    } finally {
+      client.release();
     }
   },
 );

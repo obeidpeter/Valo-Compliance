@@ -9,30 +9,34 @@ import {
   valoPrivacyTombstones,
   valoPurchaseOutbox,
   valoRefundRequests,
-  valoSafetySwitches,
   type ValoMessage,
 } from "@workspace/db";
 import { sha256 } from "@workspace/valo-core";
 import { trustedSiteOrigin } from "../../lib/valo-site-origin";
 import { environment } from "../../platform/settings";
-import { configuredMessageSender, type MessageSender } from "./message-sender";
-import { receiptMessage, refundMessage, type ComposedMessage } from "./message-text";
-import { MESSAGE_ATTEMPT_LIMIT, messageRetryAt } from "./message-policy";
-import { messagesReady } from "./valo-messages";
+import { allows } from "../../platform/profile-capabilities";
+import { businessDetails, sellerLine } from "../../platform/business-details";
+import { configuredMessageSender, offerToSender, type MessageSender } from "./message-sender";
+import { noticesMessage, receiptMessage, refundMessage, type ComposedMessage } from "./message-text";
+import { MESSAGE_ATTEMPT_LIMIT, MESSAGE_HOLD_MS, MESSAGE_LEASE_MS, messageRetryAt } from "./message-policy";
+import { messagesPaused, messagesReady } from "./valo-messages";
+import { dayNotices } from "./valo-notice-digests";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-/** How long an attempt holds its message, and how long a sender has to answer within it. */
-const LEASE_MS = 30_000,
-  SEND_TIMEOUT_MS = 18_000;
-/** How long a message waits before it is looked at again when something stops it for now. */
-const HOLD_MS = { paused: 5 * 60_000, noSender: 15 * 60_000 } as const;
 /**
- * Only the payment provider's test mode can take a payment: the provider's contract accepts only a test key
- * (commerce's valo-paystack-contract.ts), and a live payment waits for the owner's approval. So every
- * purchase message says that no real money moved.
+ * Whether the purchases this process's messages are about were made in the payment provider's test mode. Every
+ * order where test payments are taken is a test order: only a launched production takes live payments, and only
+ * once the owner approves them (docs/architecture/live-payments.md), and it never takes test ones. So a purchase
+ * message outside production says that no real money moved, and one in production says nothing of a test.
  */
-const PAYMENTS_IN_TEST_MODE = true;
+const paymentsInTestMode = () => allows("test-payments");
+/** The receipt message's seller line, from Valo's business details when they are set, without their contact
+ * (docs/architecture/live-payments.md, slice 2a). */
+const seller = () => {
+  const details = businessDetails();
+  return details ? sellerLine(details, false) : null;
+};
 
 type Stop = { status: "held" | "cancelled"; reason: string; retryAt?: Date };
 
@@ -43,14 +47,10 @@ const providerKey = (id: string) => `valo-message-v1-${sha256(id)}`;
  * Everything that could stop a message now, read in the transaction that claims it, just before it is sent
  * (docs/architecture/messages.md, part 1): the pause, an erased workspace, a recipient who is no longer a
  * member, and a record that no longer owes the message. A message that may go is composed from its record as
- * the record is now.
+ * the record is now: an order, a refund, or a day's notices (part 7).
  */
 async function check(tx: Tx, row: ValoMessage, origin: string | null): Promise<Stop | ComposedMessage> {
-  const [pause] = await tx
-    .select({ enabled: valoSafetySwitches.enabled })
-    .from(valoSafetySwitches)
-    .where(eq(valoSafetySwitches.key, "messages"));
-  if (pause && !pause.enabled) return { status: "held", reason: "MESSAGES_PAUSED" };
+  if (await messagesPaused(tx)) return { status: "held", reason: "MESSAGES_PAUSED" };
   const [erased] = await tx
     .select({ id: valoPrivacyTombstones.id })
     .from(valoPrivacyTombstones)
@@ -67,6 +67,14 @@ async function check(tx: Tx, row: ValoMessage, origin: string | null): Promise<S
       ),
     );
   if (member?.active !== "yes") return { status: "cancelled", reason: "RECIPIENT_NOT_A_MEMBER" };
+  if (row.kind === "notices_digest") {
+    // The day's notices as they are now: the message names what is still there to open in the app.
+    const notices = await dayNotices(tx, row.workspaceId, row.subjectId);
+    if (!notices) return { status: "cancelled", reason: "RECORD_NOT_FOUND" };
+    if (!notices.rules.length && !notices.templates.length && !notices.corrections)
+      return { status: "cancelled", reason: "NOTICES_NOT_FOUND" };
+    return noticesMessage(notices, origin);
+  }
   if (row.kind === "purchase_receipt") {
     const [order] = await tx
       .select()
@@ -92,7 +100,8 @@ async function check(tx: Tx, row: ValoMessage, origin: string | null): Promise<S
         title: order.line.title,
         amountKobo: order.amountKobo,
         recordedAt: order.lastCheckedAt ?? row.createdAt,
-        testMode: PAYMENTS_IN_TEST_MODE,
+        testMode: paymentsInTestMode(),
+        seller: seller(),
       },
       origin,
     );
@@ -128,7 +137,7 @@ async function check(tx: Tx, row: ValoMessage, origin: string | null): Promise<S
       refundReference: refund.reference,
       amountKobo: refund.amountKobo,
       processedAt: refund.completedAt ?? row.createdAt,
-      testMode: PAYMENTS_IN_TEST_MODE,
+      testMode: paymentsInTestMode(),
     },
     origin,
   );
@@ -179,7 +188,8 @@ async function offer(
           status: to.status,
           reason: to.reason,
           ...unleased,
-          nextAttemptAt: to.status === "held" ? (to.retryAt ?? new Date(+now + HOLD_MS.paused)) : null,
+          nextAttemptAt:
+            to.status === "held" ? (to.retryAt ?? new Date(+now + MESSAGE_HOLD_MS.paused)) : null,
           updatedAt: now,
         })
         .where(mine);
@@ -191,7 +201,7 @@ async function offer(
       return stop({
         status: "held",
         reason: "SENDER_NOT_CONFIGURED",
-        retryAt: new Date(+now + HOLD_MS.noSender),
+        retryAt: new Date(+now + MESSAGE_HOLD_MS.noSender),
       });
     const fail = async (reason: string) => {
       await tx
@@ -221,7 +231,7 @@ async function offer(
         firstAttemptAt: row.firstAttemptAt ?? now,
         lastAttemptAt: now,
         leaseToken: token,
-        leaseUntil: new Date(+now + LEASE_MS),
+        leaseUntil: new Date(+now + MESSAGE_LEASE_MS),
         nextAttemptAt: null,
         updatedAt: now,
       })
@@ -231,37 +241,16 @@ async function offer(
   if (typeof claim === "string") return claim;
   // Unreachable: without a sender the claim above holds the message instead.
   if (!sender) throw Error("MESSAGE_SENDER_MISSING");
-  let providerMessageId: string | undefined;
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
-        controller.abort();
-        reject(Error("MESSAGE_SENDER_TIMEOUT"));
-      }, SEND_TIMEOUT_MS);
-    });
-    const taken = await Promise.race([
-      sender.send({
-        messageId: claim.row.id,
-        idempotencyKey: providerKey(claim.row.id),
-        kind: claim.row.kind,
-        recipient: { identityId: claim.row.recipientIdentityId },
-        subject: claim.composed.subject,
-        text: claim.composed.text,
-        signal: controller.signal,
-      }),
-      timeout,
-    ]);
-    if (!taken.providerMessageId?.trim()) throw Error("MESSAGE_SENDER_REFERENCE_MISSING");
-    providerMessageId = taken.providerMessageId.slice(0, 200);
-  } catch {
-    // A refusal, a timeout or no answer: the sender may still have taken the message, so a retry offers it
-    // with the same idempotency key, and it is never called taken without the sender's reference.
-    providerMessageId = undefined;
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
+  // A refusal, a timeout or no answer: the sender may still have taken the message, so a retry offers it
+  // with the same idempotency key, and it is never called taken without the sender's reference.
+  const providerMessageId = await offerToSender(sender, {
+    messageId: claim.row.id,
+    idempotencyKey: providerKey(claim.row.id),
+    kind: claim.row.kind,
+    recipient: { identityId: claim.row.recipientIdentityId },
+    subject: claim.composed.subject,
+    text: claim.composed.text,
+  });
   return db.transaction(async (tx) => {
     const [row] = await tx.select().from(valoMessages).where(mine).for("update");
     if (!row) throw Error("MESSAGE_NOT_FOUND");

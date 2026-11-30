@@ -71,24 +71,48 @@ export function customerCompletionRequest(payload: ReturnType<typeof customerPro
     },
   };
 }
+/** How long one attempt may take before it is given up as a timeout. */
+export const customerAttemptTimeout = 18000;
 async function providerCompletion(
   payload: ReturnType<typeof customerProviderPayload>,
   onOutbound: () => void,
 ): Promise<Completion> {
   return managedCompletion("customer", customerCompletionRequest(payload), {
-    timeout: 18000,
+    timeout: customerAttemptTimeout,
     maxRetries: 0,
     onOutbound,
   });
 }
+/**
+ * Whether no pause has begun since the draft went to the assistant. The drafting service reads its
+ * three pauses (all AI, the assistant, the workspace) for it; a caller without them passes none.
+ */
+export type CustomerStillOn = () => Promise<boolean>;
+/**
+ * Why a held attempt was not drafted, as the draft records it: the standing daily allowance's own
+ * reasons (decision 0021), or else the finite budget's hold.
+ */
+const STANDING_FAILURES: Partial<Record<string, string>> = {
+  DRAFTING_DAILY_ALLOWANCE_REACHED: "AI_DAILY_ALLOWANCE_REACHED",
+  DRAFTING_ALLOWANCE_HALTED: "AI_DAILY_ALLOWANCE_HALTED",
+  DRAFTING_RECEIPT_EXCEEDED: "AI_DAILY_ALLOWANCE_HALTED",
+  DRAFTING_RECEIPT_UNREADABLE: "AI_PROVIDER_RECEIPT_UNREADABLE",
+  DRAFTING_PAUSED: "AI_PAUSED",
+  DRAFTING_CONCURRENCY_EXHAUSTED: "AI_DRAFTING_BUSY",
+};
 export async function organizeCustomerDraft(
   input: CustomerAIInput,
   invoke: CustomerTransport = providerCompletion,
+  stillOn: CustomerStillOn = async () => true,
 ) {
   const payload = customerProviderPayload(input),
     providerInputHash = hashAI(payload),
     runs: CustomerProviderRun[] = [];
   for (let attempt = 1; attempt <= 2; attempt++) {
+    // The first attempt follows the drafting service's own check. Pauses are checked just before each
+    // call (AGENTS.md), so one that began during the first attempt stops the second.
+    if (attempt > 1 && !(await stillOn()))
+      return { plan: null, runs, providerInputHash, failureCode: "AI_PAUSED" };
     const start = Date.now();
     let outboundAttempted = false;
     try {
@@ -139,7 +163,12 @@ export async function organizeCustomerDraft(
           usage: null,
           cost: null,
         });
-        return { plan: null, runs, providerInputHash, failureCode: "AI_MANAGED_BUDGET_HELD" };
+        return {
+          plan: null,
+          runs,
+          providerInputHash,
+          failureCode: STANDING_FAILURES[error.code] ?? "AI_MANAGED_BUDGET_HELD",
+        };
       }
       const timeout = error instanceof Error && /timeout|abort/i.test(error.name);
       runs.push({

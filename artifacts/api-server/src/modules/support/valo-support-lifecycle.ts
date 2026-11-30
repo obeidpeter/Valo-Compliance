@@ -29,6 +29,13 @@ import { referableLibraryEntries, referredLibraryEdition } from "../manual-libra
 import { consumeQuota, quotaLimit, quotaSubjectHash } from "../../lib/valo-quota";
 import { setting } from "../../platform/settings";
 import {
+  accessRepliesAllowed,
+  queueAccessReply,
+  supportEmailsOf,
+  supportEmailsReady,
+  type SupportEmailState,
+} from "../messages";
+import {
   activeStaffAssignment,
   assertStaffAssignmentCurrent,
   requireFreshStaffSession,
@@ -48,7 +55,7 @@ const body = z.string().trim().min(8).max(4000),
 export const supportReplySchema = z.object({ ...base, body }).strict();
 export const supportActionSchema = z.discriminatedUnion("action", [
   z.object({ ...base, action: z.literal("assign"), assigneeId: z.string().trim().min(1).max(200) }).strict(),
-  ...(["reply", "resolve", "reopen"] as const).map((action) =>
+  ...(["reply", "resolve", "reopen", "email_reply"] as const).map((action) =>
     z.object({ ...base, action: z.literal(action), body }).strict(),
   ),
   z
@@ -231,6 +238,12 @@ async function sourcesFor(tx: Tx, rows: Case[]) {
   });
 }
 async function detail(tx: Tx, row: Case, staff: boolean, messagesPage = 1, lockSource = true) {
+  // Only a request from someone who could not sign in is replied to by email, and only staff read how each
+  // reply's email stands (docs/architecture/messages.md, part 6).
+  const emails =
+    staff && row.sourceKind === "access"
+      ? await supportEmailsOf(tx, row.id)
+      : new Map<string, SupportEmailState>();
   const original = await source(tx, row, lockSource),
     messages = await tx
       .select({
@@ -277,7 +290,13 @@ async function detail(tx: Tx, row: Case, staff: boolean, messagesPage = 1, lockS
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     },
-    messages: messages.slice(0, 50).reverse(),
+    messages: messages
+      .slice(0, 50)
+      .reverse()
+      .map((message): typeof message & { email?: SupportEmailState } => {
+        const email = emails.get(message.id);
+        return email ? { ...message, email } : message;
+      }),
     messagesPage,
     messagePageSize: 50,
     moreMessages: messages.length > 50,
@@ -287,11 +306,14 @@ async function detail(tx: Tx, row: Case, staff: boolean, messagesPage = 1, lockS
           eventsTruncated: events.length > 50,
           escalations: escalations.slice(0, 50),
           escalationsTruncated: escalations.length > 50,
+          replyByEmail: row.sourceKind === "access" && accessRepliesAllowed(),
         }
       : {}),
     notice:
       row.sourceKind === "access"
-        ? "Replies are saved for staff only. No email or external message has been sent. Account ownership has not been inferred."
+        ? accessRepliesAllowed()
+          ? "A reply is saved for staff only, unless it is sent by email to the address on the request, which Valo has not verified. Account ownership has not been inferred."
+          : "Replies are saved for staff only. No email or external message has been sent. Account ownership has not been inferred."
         : "Replies are available in this private workspace. No email, appointment, professional review or external referral is implied.",
   };
 }
@@ -396,8 +418,9 @@ async function change(
   return changed!;
 }
 async function message(tx: Tx, row: Case, actorId: string, authorKind: "customer" | "staff", text: string) {
+  const id = randomUUID();
   await tx.insert(valoSupportMessages).values({
-    id: randomUUID(),
+    id,
     caseId: row.id,
     workspaceId: row.workspaceId,
     authorId: actorId,
@@ -405,6 +428,56 @@ async function message(tx: Tx, row: Case, actorId: string, authorKind: "customer
     visibility: row.sourceKind === "workspace" ? "customer" : "internal",
     body: text,
   });
+  return id;
+}
+
+/**
+ * A reply by email to someone who could not sign in (docs/architecture/messages.md, part 6), saved on the case
+ * as a staff message and queued, in the same transaction, to be emailed to the address their request gave. That
+ * address was typed by whoever sent the request, and nobody verified it: so only while the owner's switch
+ * allows replies by email, and only as many a day to one address as its limit allows. A refused reply leaves
+ * nothing written.
+ */
+async function emailReply(
+  tx: Tx,
+  row: Case,
+  actorId: string,
+  input: { idempotencyKey: string; expectedVersion: number; body: string },
+) {
+  if (row.sourceKind !== "access")
+    throw new ValoProblem(
+      422,
+      "A reply to a workspace request is read in the workspace and is not emailed. Save it as a reply instead.",
+    );
+  if (!accessRepliesAllowed())
+    throw new ValoProblem(
+      409,
+      "Replies by email are not switched on. Nothing was sent or saved: save the reply on the case instead.",
+    );
+  if (!(await supportEmailsReady(tx)))
+    throw new ValoProblem(
+      503,
+      "Replies by email cannot be sent from this database yet. Nothing was sent or saved.",
+    );
+  const { contactEmail } = await source(tx, row);
+  const q = await consumeQuota(
+    "access-reply-day",
+    quotaSubjectHash(setting("SESSION_SECRET"), "user", `access-reply:${contactEmail.trim().toLowerCase()}`),
+    quotaLimit("access-reply-day"),
+    "day",
+    tx,
+  );
+  if (!q.allowed)
+    throw new ValoProblem(
+      429,
+      "This address has had as many replies by email today as it may. Nothing was sent or saved: save the reply on the case, or send it tomorrow.",
+      undefined,
+      q.retryAfter,
+    );
+  const supportMessageId = await message(tx, row, actorId, "staff", input.body);
+  await queueAccessReply(tx, { caseId: row.id, supportMessageId });
+  // The case stays with Valo, as after any reply to such a request, until a member of staff resolves it.
+  return change(tx, row, actorId, input, "staff_emailed_reply", { status: "in_progress" });
 }
 export async function replyToSupportCase(actor: WorkspaceActor, id: string, raw: unknown) {
   const input = supportReplySchema.parse(raw);
@@ -567,6 +640,9 @@ export async function actOnSupportCase(actor: SupportStaffActor, id: string, raw
           reason: input.body,
         });
         row = await change(tx, row, actor.identityId, input, "content_triage_requested", {});
+      } else if (input.action === "email_reply") {
+        await currentSupportStaff(tx, actor, "support");
+        row = await emailReply(tx, row, actor.identityId, input);
       } else {
         await message(tx, row, actor.identityId, "staff", input.body);
         row = await change(

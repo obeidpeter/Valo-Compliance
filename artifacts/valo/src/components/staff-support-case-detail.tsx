@@ -8,6 +8,7 @@ import { SupportMessages } from "./support-cases";
 export const SUPPORT_ACTION_LABELS: Record<SupportAction, string> = {
   assign: "Assign support staff",
   reply: "Save a reply",
+  email_reply: "Send a reply by email",
   resolve: "Resolve with a reason",
   reopen: "Reopen with a reason",
   escalate_content: "Queue internal content triage",
@@ -94,6 +95,9 @@ export function StaffSupportCaseDetail({
   const row = detail.data?.case;
   const resolved = row?.status === "resolved";
   const mayEscalate = row?.sourceKind === "workspace";
+  // Only a request from someone who could not sign in, while replies by email are switched on
+  // (docs/architecture/messages.md, part 6).
+  const mayEmail = row?.sourceKind === "access" && !!detail.data?.replyByEmail;
 
   return (
     <section className="surface mt-7 min-w-0 p-5 sm:p-7" aria-labelledby="staff-support-detail-heading">
@@ -245,7 +249,9 @@ export function StaffSupportCaseDetail({
                         ? !resolved
                         : value === "escalate_content"
                           ? !mayEscalate || resolved
-                          : resolved
+                          : value === "email_reply"
+                            ? !mayEmail || resolved
+                            : resolved
                     }
                   >
                     {SUPPORT_ACTION_LABELS[value]}
@@ -303,7 +309,9 @@ export function StaffSupportCaseDetail({
                       ? row.sourceKind === "access"
                         ? "Reply text to save internally"
                         : "Reply for the customer portal"
-                      : "Reason and relevant scope"}
+                      : action === "email_reply"
+                        ? "Reply to email to the address on the request"
+                        : "Reason and relevant scope"}
                   </label>
                   <textarea
                     id="support-operation-body"
@@ -324,6 +332,14 @@ export function StaffSupportCaseDetail({
                       ? " This anonymous case has no customer portal. The reply is stored internally and is not sent to the email address."
                       : " This reply appears in the signed-in customer portal. It is not emailed.")}
                 </p>
+                {action === "email_reply" && (
+                  <p className="rounded-xl bg-secondary p-3 text-sm" data-testid="support-email-reply-notice">
+                    This reply is emailed to {row.contactEmail ?? "the address on the request"}, as you write
+                    it, and saved on the case. Valo has not verified that address: anyone could have typed it.
+                    Write only what you would send to a stranger, with nothing from any account, workspace or
+                    document. An address is sent only a few replies a day.
+                  </p>
+                )}
               </>
             )}
             {action === "escalate_content" && (
@@ -387,7 +403,9 @@ export function StaffSupportCaseDetail({
                     ? row.sourceKind === "access"
                       ? "Save internal reply · no delivery"
                       : "Save reply to customer portal"
-                    : SUPPORT_ACTION_LABELS[action]}
+                    : action === "email_reply"
+                      ? "Save and email the reply"
+                      : SUPPORT_ACTION_LABELS[action]}
               </button>
               <button
                 type="button"

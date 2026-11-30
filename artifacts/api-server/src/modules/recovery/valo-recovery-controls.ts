@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual, randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { quotaSubjectHash } from "../../lib/valo-quota-policy";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 import { assertWindowsRecoveryTarget } from "./valo-recovery-target";
 import { setting } from "../../platform/settings";
 const controlsSchema = z
@@ -33,7 +33,7 @@ export function signRecoveryControls(input: RecoveryControls, key: Buffer) {
     .digest("hex");
 }
 export async function assertIsolatedRecoveryTarget(client: PoolClient) {
-  assertDevelopmentRuntime();
+  assertCapability("development-tooling");
   if (setting("VALO_ISOLATED_RECOVERY") !== "synthetic-local-only")
     throw Error("EXPLICIT_ISOLATED_RECOVERY_REQUIRED");
   if (setting("VALO_RECOVERY_WINDOWS_ROOT")) {

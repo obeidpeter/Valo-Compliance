@@ -1,11 +1,25 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import {
   FINITE_WORK_BINDING_ENTRIES,
   HISTORY_RESEED,
+  DEPLOYMENT_MARKER_ENTRIES,
+  deploymentMarkerReport,
+  deploymentMarkerViolations,
+  PROFILE_CHECK_ENTRIES,
+  profileCheckReport,
+  LAUNCH_APPROVAL_PARAMETERS,
+  LIVE_PAYMENTS_APPROVAL_PARAMETERS,
+  OWNER_APPROVALS,
+  launchApprovalDeclarations,
+  launchApprovalReport,
+  launchApprovalViolations,
+  profileCheckViolations,
+  profileReads,
+  repositoryRoot,
   apiImportGraph,
   historyReseedReport,
   historyReseedViolations,
@@ -25,6 +39,9 @@ import {
   DRAFTER_CONNECTION_ENTRIES,
   drafterConnectionReport,
   drafterConnectionViolations,
+  DRAFTING_ALLOWANCE_ENTRIES,
+  draftingAllowanceReport,
+  draftingAllowanceViolations,
   REVIEWER_CONNECTION_ENTRIES,
   reviewerConnectionReport,
   reviewerConnectionViolations,
@@ -200,6 +217,45 @@ test("only the drafting paths name drafting's database connection", () => {
     [],
   );
   assert.deepEqual(drafterConnectionReport(), [], "the repository keeps the rule");
+});
+
+test("only the drafting service asks the model under the standing daily allowance (decision 0021)", () => {
+  const use =
+    "import { standingDraftingCompletion } from '../ai';\nawait standingDraftingCompletion(ledger, 1, request, options);\n";
+  for (const entry of DRAFTING_ALLOWANCE_ENTRIES)
+    assert.deepEqual(draftingAllowanceViolations(entry, use), []);
+  const elsewhere = draftingAllowanceViolations("artifacts/api-server/src/routes/valo-customer-ai.ts", use);
+  assert.equal(elsewhere.length, 2, "the import and the call are each reported");
+  assert.match(
+    elsewhere[0]!,
+    /^artifacts\/api-server\/src\/routes\/valo-customer-ai\.ts:1 drafting-allowance only the drafting service/,
+  );
+  // Not the drafting lane's other files, nor an operator command, nor the evaluation lane.
+  for (const path of [
+    "artifacts/api-server/src/modules/ai-lanes/valo-customer-ai-model.ts",
+    "artifacts/api-server/src/scripts/finite-customer-evaluation.ts",
+    "artifacts/api-server/src/modules/ai-lanes/inference-customer-runtime.ts",
+    "artifacts/api-server/src/modules/ai/managed-inference.ts",
+  ])
+    assert.equal(draftingAllowanceViolations(path, use).length, 2, path);
+  // Renaming it on the way in does not hide it.
+  assert.equal(
+    draftingAllowanceViolations(
+      "artifacts/api-server/src/lib/example.ts",
+      "import { standingDraftingCompletion as ask } from '../modules/ai';\nawait ask(ledger, 1, request, options);\n",
+    ).length,
+    1,
+  );
+  // A test may stand in for it, or check the boundary; the word in a comment or a string is not a use.
+  assert.deepEqual(draftingAllowanceViolations("artifacts/api-server/src/lib/example.test.ts", use), []);
+  assert.deepEqual(
+    draftingAllowanceViolations(
+      "artifacts/api-server/src/lib/example.ts",
+      "// standingDraftingCompletion asks the model\nconst name = 'standingDraftingCompletion';\n",
+    ),
+    [],
+  );
+  assert.deepEqual(draftingAllowanceReport(), [], "the repository keeps the rule");
 });
 
 test("only the review's record names review's database connection", () => {
@@ -418,6 +474,208 @@ test("only a migration names the function that reseeds a history's digest", () =
   );
   // The migrations are SQL, outside the product source the rule reads; the repository keeps the rule.
   assert.deepEqual(historyReseedReport(), []);
+});
+
+test("the API reads a deployment through the helper that reads every marker, never one marker by its name", () => {
+  const file = "artifacts/api-server/src/modules/commerce/example.ts";
+  for (const code of [
+    'if (setting("REPLIT_DEPLOYMENT")) throw Error("no");',
+    'if (process.env.REPLIT_DEPLOYMENT) throw Error("no");',
+    "const id = env.REPLIT_DEPLOYMENT_ID;",
+    'const type = env["REPLIT_DEPLOYMENT_TYPE"];',
+  ])
+    assert.equal(deploymentMarkerViolations(file, `${code}\n`).length, 1, code);
+  assert.match(
+    deploymentMarkerViolations(file, 'if (setting("REPLIT_DEPLOYMENT")) throw Error("no");\n')[0]!,
+    /^artifacts\/api-server\/src\/modules\/commerce\/example\.ts:1 deployment-marker /,
+  );
+  // The helper, and words that only mention a marker, pass.
+  assert.deepEqual(deploymentMarkerViolations(file, 'if (!isDevelopmentRuntime()) throw Error("no");\n'), []);
+  assert.deepEqual(
+    deploymentMarkerViolations(file, 'const note = "NODE_ENV=development and no REPLIT_DEPLOYMENT";\n'),
+    [],
+  );
+  for (const entry of DEPLOYMENT_MARKER_ENTRIES)
+    assert.deepEqual(deploymentMarkerViolations(entry, "const a = env.REPLIT_DEPLOYMENT;\n"), [], entry);
+  assert.deepEqual(deploymentMarkerReport(), []);
+});
+
+test("the API's guards ask for a capability of the profile, never for the profile itself", () => {
+  const file = "artifacts/api-server/src/modules/commerce/example.ts";
+  for (const code of [
+    "assertDevelopmentRuntime();",
+    "if (!isDevelopmentRuntime()) return [];",
+    "if (!runtime.isDevelopmentRuntime(env)) return [];",
+    'if (runtimeProfile() === "development") run();',
+    'if (setting("NODE_ENV") !== "production") run();',
+    'if (process.env.NODE_ENV === "development") run();',
+    'const staging = env.VALO_ENVIRONMENT === "staging";',
+    'const profile = env["VALO_ENVIRONMENT"];',
+  ])
+    assert.equal(profileCheckViolations(file, `${code}\n`).length, 1, code);
+  assert.match(
+    profileCheckViolations(file, "assertDevelopmentRuntime();\n")[0]!,
+    /^artifacts\/api-server\/src\/modules\/commerce\/example\.ts:1 profile-capability /,
+  );
+  // A capability, and words that only mention a setting, pass.
+  for (const code of [
+    'assertCapability("privacy");',
+    'if (!allows("content-tools", env)) throw Error("no");',
+    'const note = "NODE_ENV=development and no REPLIT_DEPLOYMENT";',
+  ])
+    assert.deepEqual(profileCheckViolations(file, `${code}\n`), [], code);
+  // Each listed file may read the profile, and still does: one that no longer does comes off the list.
+  for (const [entry, reason] of Object.entries(PROFILE_CHECK_ENTRIES)) {
+    assert.ok(reason.length > 0, entry);
+    assert.deepEqual(profileCheckViolations(entry, 'if (setting("NODE_ENV")) run();\n'), [], entry);
+    assert.ok(profileReads(entry, readFileSync(join(repositoryRoot, entry), "utf8")).length > 0, entry);
+  }
+  assert.deepEqual(profileCheckReport(), []);
+});
+
+test("product code makes no approval of the launch and passes none, so production opens only on the one in the code", () => {
+  const file = "artifacts/api-server/src/modules/example/example.ts";
+  for (const [code, what] of [
+    ['const approval = { approvedOn: "2026-11-29", checklistSha256: "0".repeat(64) };', "writes an approval"],
+    ['const approval = { ["checklistSha256"]: hash };', "writes an approval"],
+    ["const approval = JSON.parse(text) as LaunchApproval;", "makes no value"],
+    ["const approval = JSON.parse(text) as LaunchApproval | null;", "makes no value"],
+    ["const approval = <LaunchApproval>value;", "makes no value"],
+    ["const approval = value satisfies LaunchApproval;", "makes no value"],
+    ['if (allows("privacy", env, approval)) erase();', "allows() reads the approval in the code"],
+    ['assertCapability("customer-features", environment(), opened);', "assertCapability() reads"],
+    ["app.use(productionGate(null));", "productionGate() reads"],
+    ["app.use(productionGate(JSON.parse(text)));", "productionGate() reads"],
+    ["const open = launchedProduction(env, { ...LAUNCH_APPROVAL });", "launchedProduction() reads"],
+    ['await checkDomain(env, "production", fetch, approval);', "checkDomain() reads"],
+    [
+      "function open(approval: LaunchApproval | null) { return launchedProduction(env, approval); }",
+      "listed",
+    ],
+    ["export function productionGate(approval: LaunchApproval | null = null) { return gate; }", "listed"],
+    [
+      "export function allows(capability: Capability, approval: LaunchApproval | null = LAUNCH_APPROVAL) {}",
+      "listed",
+    ],
+  ] as const) {
+    const found = launchApprovalViolations(file, `${code}\n`);
+    assert.equal(found.length, 1, code);
+    assert.match(
+      found[0]!,
+      new RegExp(`^${file}:1 launch-approval .*${what.replace(/[()]/g, "\\$&")}`),
+      code,
+    );
+  }
+  // A .tsx file reads an assertion as markup, so only a .ts file has the older form.
+  assert.deepEqual(
+    launchApprovalViolations("artifacts/valo/src/example.tsx", "const x = <LaunchApproval>{};\n"),
+    [],
+  );
+  for (const code of [
+    'if (allows("privacy", env)) erase();',
+    'assertCapability("content-tools");',
+    "app.use(productionGate());",
+    "const open = launchedProduction(env, LAUNCH_APPROVAL);",
+    'await checkDomain(env, "production", fetch);',
+    "export function productionGate(approval: LaunchApproval | null = LAUNCH_APPROVAL) {\n  return () => launchedProduction(environment(), approval);\n}",
+    "export function assertCapability(c: Capability, env = environment(), approval: LaunchApproval | null = LAUNCH_APPROVAL) {\n  if (allows(c, env, approval)) return;\n}",
+    'const note = "the approval is checked against the checklist";',
+  ])
+    assert.deepEqual(launchApprovalViolations(file, `${code}\n`), [], code);
+  // The approval's own file writes it, and the rule names what it looks for.
+  assert.deepEqual(
+    launchApprovalViolations(
+      "lib/valo-core/src/launch-approval.ts",
+      'export const LAUNCH_APPROVAL: LaunchApproval | null = { approvedOn: "2026-11-29", checklistSha256: "0" };\n',
+    ),
+    [],
+  );
+  // Every listed function takes the approval at that place, no other function takes one, and the repository
+  // makes and passes none.
+  assert.deepEqual(launchApprovalDeclarations(), LAUNCH_APPROVAL_PARAMETERS);
+  assert.deepEqual(launchApprovalReport(), []);
+});
+
+// docs/architecture/live-payments.md: the owner's approval of live payments is kept as the launch's is.
+test("product code makes no approval of live payments and passes none, so a real payment is taken only on the one in the code", () => {
+  assert.deepEqual(
+    OWNER_APPROVALS.map((approval) => [approval.constant, approval.file]),
+    [
+      ["LAUNCH_APPROVAL", "lib/valo-core/src/launch-approval.ts"],
+      ["LIVE_PAYMENTS_APPROVAL", "lib/valo-core/src/live-payments-approval.ts"],
+    ],
+  );
+  const file = "artifacts/api-server/src/modules/example/example.ts";
+  const live = "reads the approval of live payments in the code";
+  for (const [code, what] of [
+    [
+      'const approval = { approves: "live-payments", approvedOn: "2026-11-29", checklistSha256: "1".repeat(64) };',
+      "writes an approval",
+    ],
+    [
+      "const approval = JSON.parse(text) as LivePaymentsApproval;",
+      "makes no value an approval of live payments",
+    ],
+    ["const approval = <LivePaymentsApproval | null>value;", "makes no value an approval of live payments"],
+    ['if (allows("payments", env, LAUNCH_APPROVAL, approval)) charge();', `allows() ${live}`],
+    ['assertCapability("payments", env, LAUNCH_APPROVAL, opened);', `assertCapability() ${live}`],
+    [
+      "const on = livePayments(env, LAUNCH_APPROVAL, { ...LIVE_PAYMENTS_APPROVAL });",
+      `livePayments() ${live}`,
+    ],
+    // One approval never stands for the other.
+    ["const on = livePayments(env, LAUNCH_APPROVAL, LAUNCH_APPROVAL);", `livePayments() ${live}`],
+    [
+      "const on = livePayments(env, LIVE_PAYMENTS_APPROVAL, LIVE_PAYMENTS_APPROVAL);",
+      "livePayments() reads the approval in the code",
+    ],
+    ["const mode = paymentsMode(env, LAUNCH_APPROVAL, JSON.parse(text));", `paymentsMode() ${live}`],
+    [
+      "const config = rehearsalConfiguration(env, LAUNCH_APPROVAL, approved);",
+      `rehearsalConfiguration() ${live}`,
+    ],
+    [
+      "await scheduleLivePayments(query, env, install, LAUNCH_APPROVAL, approved);",
+      `scheduleLivePayments() ${live}`,
+    ],
+    [
+      "function open(approval: LivePaymentsApproval | null) { return livePayments(env, LAUNCH_APPROVAL, approval); }",
+      "listed in LIVE_PAYMENTS_APPROVAL_PARAMETERS",
+    ],
+    [
+      "export function paymentsMode(env = environment(), approval = LAUNCH_APPROVAL, payments: LivePaymentsApproval | null = null) {}",
+      "defaults to LIVE_PAYMENTS_APPROVAL",
+    ],
+  ] as const) {
+    const found = launchApprovalViolations(file, `${code}\n`);
+    assert.equal(found.length, 1, code);
+    assert.match(
+      found[0]!,
+      new RegExp(`^${file}:1 launch-approval .*${what.replace(/[()|]/g, "\\$&")}`),
+      code,
+    );
+  }
+  for (const code of [
+    'if (allows("payments", env)) charge();',
+    "const mode = paymentsMode();",
+    "const on = livePayments(env, LAUNCH_APPROVAL, LIVE_PAYMENTS_APPROVAL);",
+    "export function livePayments(env = environment(), approval: LaunchApproval | null = LAUNCH_APPROVAL, payments: LivePaymentsApproval | null = LIVE_PAYMENTS_APPROVAL) {\n  return payments !== null && launchedProduction(env, approval);\n}",
+    "export function scheduleLivePayments(query: Query, env: Settings, install: Install, approval: LaunchApproval | null = LAUNCH_APPROVAL, payments: LivePaymentsApproval | null = LIVE_PAYMENTS_APPROVAL) {\n  return rehearsalConfiguration(env, approval, payments);\n}",
+  ])
+    assert.deepEqual(launchApprovalViolations(file, `${code}\n`), [], code);
+  // The approval's own file writes it.
+  assert.deepEqual(
+    launchApprovalViolations(
+      "lib/valo-core/src/live-payments-approval.ts",
+      'export const LIVE_PAYMENTS_APPROVAL: LivePaymentsApproval | null = { approves: "live-payments", approvedOn: "2026-11-29", checklistSha256: "1" };\n',
+    ),
+    [],
+  );
+  // Every listed function takes the approval of live payments at that place, and no other function takes one.
+  assert.deepEqual(
+    launchApprovalDeclarations(repositoryRoot, OWNER_APPROVALS[1]),
+    LIVE_PAYMENTS_APPROVAL_PARAMETERS,
+  );
 });
 
 test("product code puts no text into a page as HTML, and hands a browser HTML only where it is reviewed (SEC-003)", () => {

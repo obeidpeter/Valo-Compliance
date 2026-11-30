@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { ValoProblem } from "../../platform/valo-problem";
 import { verifiedDispute } from "./valo-dispute-schema";
-import { paystackRequest, sandboxPaymentsConfigured } from "./valo-paystack-contract";
+import { OTHER_MODE, paystackRequest, paymentsMode, type PaymentsMode } from "./valo-paystack-contract";
 import { assertRecoveryEffectsAllowed } from "../../platform/valo-recovery-effects";
 import { setting } from "../../platform/settings";
 
@@ -30,6 +30,8 @@ export type DisputeContext = {
   transactionId: string;
   reference: string;
   amountKobo: number;
+  /** The payment mode of the order the dispute is about (docs/architecture/live-payments.md). */
+  mode: PaymentsMode;
 };
 export type MerchantDecision = {
   resolution: "merchant-accepted" | "declined";
@@ -58,6 +60,9 @@ export function matchDispute(context: DisputeContext, raw: unknown) {
   providerId.parse(context.providerId);
   providerId.parse(context.transactionId);
   const data = verifiedDispute.parse(raw);
+  // A dispute of another payment mode is never matched to the order (PAY-002).
+  if (data.domain !== context.mode || data.transaction.domain !== context.mode)
+    throw new ValoProblem(409, OTHER_MODE);
   if (
     data.id !== context.providerId ||
     data.transaction.id !== context.transactionId ||
@@ -272,5 +277,9 @@ export function makeDisputeTransport(
 export const disputeTransport = makeDisputeTransport(
   paystackRequest,
   fetch,
-  () => sandboxPaymentsConfigured() && setting("VALO_SANDBOX_DISPUTES_ENABLED") === "true",
+  // Live payments answer real disputes with them; test mode only with its own switch.
+  () => {
+    const mode = paymentsMode();
+    return mode === "live" || (mode === "test" && setting("VALO_SANDBOX_DISPUTES_ENABLED") === "true");
+  },
 );

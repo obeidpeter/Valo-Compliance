@@ -5,6 +5,7 @@ import { createCheckAuthorization } from "@clerk/shared/authorization";
 import { makeVerifiedStaffSession, hasRecentBothFactors } from "./valo-managed-session";
 import { createSessionVerificationRouter } from "../routes/valo-session-verification";
 import { ValoProblem } from "../platform/valo-problem";
+import { admitsIdentity } from "../platform/synthetic-identities";
 
 function fixture() {
   const state = {
@@ -19,6 +20,8 @@ function fixture() {
     accountId: "user_controlled",
     sessionId: "session_controlled",
     outage: false,
+    address: "synthetic-staff@example.invalid",
+    env: {} as Record<string, string | undefined>,
   };
   const authenticate = makeVerifiedStaffSession({
     auth: () => ({
@@ -46,9 +49,14 @@ function fixture() {
       twoFactorEnabled: state.enrolled,
       primaryEmailAddressId: "primary",
       emailAddresses: [
-        { id: "primary", verification: { status: state.verified ? "verified" : "unverified" } },
+        {
+          id: "primary",
+          emailAddress: state.address,
+          verification: { status: state.verified ? "verified" : "unverified" },
+        },
       ],
     }),
+    admits: (address) => admitsIdentity(address, state.env),
   });
   return { state, authenticate };
 }
@@ -146,4 +154,21 @@ test("read-only MFA endpoint checks live identity every time, denies revoked ses
   } finally {
     await new Promise<void>((r) => server.close(() => r()));
   }
+});
+
+test("in staging a member of staff signs in only with a test account", async () => {
+  const { state, authenticate } = fixture();
+  state.env = { VALO_ENVIRONMENT: "staging" };
+  assert.equal((await authenticate({} as Request)).identityId, "user_controlled");
+  state.address = "staff@gmail.com";
+  await assert.rejects(
+    authenticate({} as Request),
+    (error: unknown) =>
+      error instanceof ValoProblem &&
+      error.status === 403 &&
+      error.message === "This copy of Valo is for testing. Only test accounts can sign in to it.",
+  );
+  // Outside staging the same account signs in, as before.
+  state.env = {};
+  assert.equal((await authenticate({} as Request)).identityId, "user_controlled");
 });

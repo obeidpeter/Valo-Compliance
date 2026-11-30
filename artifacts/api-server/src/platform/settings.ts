@@ -17,11 +17,12 @@ type Group =
   | "Request limits"
   | "Database"
   | "Files and exports"
-  | "Payments (test mode only)"
+  | "Payments"
   | "AI"
   | "Email"
   | "Worker and monitoring"
   | "Production rehearsal"
+  | "Staging"
   | "Recovery"
   | "Editorial"
   | "Operator commands"
@@ -42,8 +43,13 @@ export const SETTINGS = {
   NODE_ENV: {
     group: "Runtime",
     description:
-      "`development` enables development-only features. `production` serves only GET /api/healthz (private rehearsal).",
+      "`development` enables development-only features. `production` builds staging and production; production serves only GET /api/healthz (private rehearsal).",
     example: "development",
+  },
+  VALO_ENVIRONMENT: {
+    group: "Runtime",
+    description:
+      "The profile (docs/architecture/launch-profiles.md): `staging` with NODE_ENV=production; `production`, or unset, with NODE_ENV=production; `development`, or unset, with NODE_ENV=development. Anything else refuses to start.",
   },
   REPLIT_DEPLOYMENT: {
     group: "Runtime",
@@ -204,6 +210,12 @@ export const SETTINGS = {
     description: "Support actions by one member of staff a day (1-10000, default 200).",
     example: "200",
   },
+  VALO_LIMIT_ACCESS_REPLY_DAY: {
+    group: "Request limits",
+    description:
+      "Replies by email that support sends to one address someone typed when they could not sign in, a day (1-10000, default 3).",
+    example: "3",
+  },
   VALO_LIMIT_REFUND_CREATE: {
     group: "Request limits",
     description: "Refund requests by one account a minute (1-10000, default 10).",
@@ -214,8 +226,29 @@ export const SETTINGS = {
     description: "Refund requests by one account a day (1-10000, default 50).",
     example: "50",
   },
+  VALO_LIMIT_UNSUBSCRIBE_LINK: {
+    group: "Request limits",
+    description:
+      "Uses of one workspace's unsubscribe links a minute, by whoever holds one (1-10000, default 10).",
+    example: "10",
+  },
+  VALO_LIMIT_PAGE_TIMING: {
+    group: "Request limits",
+    description: "Page timing reports from one visitor's address a minute (1-10000, default 10).",
+    example: "10",
+  },
+  VALO_LIMIT_PAGE_TIMING_ALL: {
+    group: "Request limits",
+    description: "Page timing reports from every visitor together a minute (1-10000, default 1000).",
+    example: "1000",
+  },
 
-  DATABASE_URL: { group: "Database", description: "PostgreSQL connection string.", secret: true },
+  DATABASE_URL: {
+    group: "Database",
+    description:
+      "PostgreSQL connection string. In staging and production, the service login's (lib/db/scripts/service-login.mjs), which owns nothing; start-up refuses one that owns the schema.",
+    secret: true,
+  },
 
   PRIVATE_OBJECT_DIR: {
     group: "Files and exports",
@@ -224,6 +257,11 @@ export const SETTINGS = {
   VALO_PRODUCTION_PRIVATE_OBJECT_DIR: {
     group: "Files and exports",
     description: "Separate, non-overlapping private directory for the production rehearsal.",
+  },
+  VALO_STAGING_PRIVATE_OBJECT_DIR: {
+    group: "Files and exports",
+    description:
+      "Staging's own private directory, apart from development's and production's. Staging refuses to start without it.",
   },
   CHROMIUM_EXECUTABLE_PATH: {
     group: "Files and exports",
@@ -237,39 +275,67 @@ export const SETTINGS = {
   },
 
   PAYSTACK_SECRET_KEY: {
-    group: "Payments (test mode only)",
-    description: "Paystack key. Must start with sk_test_; live keys are refused.",
+    group: "Payments",
+    description:
+      "Paystack key: a test key (`sk_test_`) in development and staging, and a live key (`sk_live_`) only in a launched production whose code holds the owner's approval of live payments (docs/architecture/live-payments.md). A key of the other mode takes no payment.",
     secret: true,
   },
   PAYSTACK_WEBHOOK_MODE: {
-    group: "Payments (test mode only)",
+    group: "Payments",
     description: "`timestamped` or `legacy` webhook signature mode.",
   },
   PAYSTACK_WEBHOOK_SECRET: {
-    group: "Payments (test mode only)",
+    group: "Payments",
     description: "Secret for timestamped webhook signatures.",
     secret: true,
   },
   VALO_SANDBOX_CHECKOUT_ENABLED: {
-    group: "Payments (test mode only)",
-    description: "`true` enables test-mode checkout and webhooks in development.",
+    group: "Payments",
+    description:
+      "`true` enables test-mode checkout and webhooks in development and staging, with Paystack's test key. Staging sets each of the three switches to `true` or `false`.",
     example: "false",
   },
   VALO_SANDBOX_REFUNDS_ENABLED: {
-    group: "Payments (test mode only)",
+    group: "Payments",
     description: "`true` enables test-mode refunds.",
     example: "false",
   },
   VALO_SANDBOX_DISPUTES_ENABLED: {
-    group: "Payments (test mode only)",
+    group: "Payments",
     description: "`true` enables test-mode dispute actions.",
     example: "false",
+  },
+  VALO_LIVE_PAYMENTS: {
+    group: "Payments",
+    description:
+      "`approved-live-payments` turns on live payments, with their refunds, disputes and jobs, only in a launched production whose code holds the owner's approval of live payments (docs/architecture/live-payments.md). Start-up refuses it anywhere else, and the sandbox switches in production.",
+  },
+  VALO_BUSINESS_NAME: {
+    group: "Payments",
+    description:
+      "The name Valo's business is registered under, which its receipts name as their seller (docs/architecture/live-payments.md, slice 2a). Read with VALO_BUSINESS_REGISTRATION, VALO_BUSINESS_ADDRESS and VALO_BUSINESS_CONTACT: all four, each one line, or none. Start-up refuses live payments without them.",
+    secret: true,
+  },
+  VALO_BUSINESS_REGISTRATION: {
+    group: "Payments",
+    description: "The business's registered number, as its receipts give it.",
+    secret: true,
+  },
+  VALO_BUSINESS_ADDRESS: {
+    group: "Payments",
+    description: "One line of the business's address, as its receipts give it.",
+    secret: true,
+  },
+  VALO_BUSINESS_CONTACT: {
+    group: "Payments",
+    description: "An email address or a telephone number its receipts give to reach the business.",
+    secret: true,
   },
 
   VALO_CUSTOMER_AI_ENABLED: {
     group: "AI",
     description:
-      "Must be `false` in the production rehearsal. Customer AI otherwise runs only inside an owner-approved finite budget context.",
+      "Must be `false` in the production rehearsal. Customer AI otherwise runs only inside an owner-approved finite budget context, or, in development, under the owner's standing daily drafting allowance (decision 0021).",
     example: "false",
   },
 
@@ -286,10 +352,21 @@ export const SETTINGS = {
     group: "Email",
     description: "The only recipient test email may reach; must match the user's verified address.",
   },
+  VALO_EMAIL_WEBHOOK_SECRET: {
+    group: "Email",
+    description:
+      "The email service's signing secret for its delivery reports (`whsec_…`; several separated by commas while one is replaced). Unset, POST /api/webhooks/email answers that it is not set up. Development only.",
+    secret: true,
+  },
   VALO_MESSAGE_SENDER: {
     group: "Email",
     description:
       "`stand-in` lets the worker hand each message Valo owes, such as a receipt, to the stand-in, which sends nothing. Unset, every message waits. Refused in production.",
+  },
+  VALO_ACCESS_REPLIES: {
+    group: "Email",
+    description:
+      "`allowed` lets support staff send a reply by email to the address someone typed when they could not sign in, which Valo has not verified (docs/architecture/messages.md, part 6). Unset, or any other value, a reply is saved on the case and nothing is sent. The owner's to set (the design's owner's point 2): before it is set where a sender sends real email, the privacy notice must say that the address and the reply go to the email service.",
   },
 
   VALO_WORKER_HEALTH_PORT: {
@@ -300,6 +377,11 @@ export const SETTINGS = {
     group: "Worker and monitoring",
     description: "`ipc-v1` when the worker runs under the supervisor.",
     setBy: "export supervisor",
+  },
+  VALO_PAGE_TIMING: {
+    group: "Worker and monitoring",
+    description:
+      "`on` lets the public pages report a visit's timings and the API count them (docs/architecture/page-timing.md), where the profile allows page timings; the web app reads it too. Unset, the pages send nothing and the API refuses a report. Production's is the owner's to turn on.",
   },
   VALO_WORKER_TOPOLOGY: {
     group: "Worker and monitoring",
@@ -338,6 +420,12 @@ export const SETTINGS = {
     group: "Production rehearsal",
     description: "`private-rehearsal-v1` to start API and worker in the private production rehearsal.",
   },
+  VALO_MIGRATION_DATABASE_URL: {
+    group: "Database",
+    description:
+      "The database `dist/database-migrate.mjs` applies or checks the release's migrations on, and `dist/production-bootstrap.mjs` bootstraps, as the login that owns the schema. Only those commands read it: never give it to the API or the worker, which log in as `valo_service_login` outside development. Unset, both refuse.",
+    secret: true,
+  },
   VALO_RELEASE_SHA: {
     group: "Production rehearsal",
     description: "Commit the release manifest was built from.",
@@ -346,9 +434,30 @@ export const SETTINGS = {
     group: "Production rehearsal",
     description: "Expected instance UUID in the rehearsal database's valo_runtime_identity row.",
   },
+  VALO_STAGING_DATABASE_ID: {
+    group: "Staging",
+    description:
+      "Expected instance UUID in the staging database's valo_runtime_identity row, which the empty-database bootstrap marks `staging`.",
+  },
   VALO_EMPTY_DATABASE_BOOTSTRAP: {
     group: "Production rehearsal",
-    description: "`approved-empty-rehearsal` for the one-time bootstrap of an empty rehearsal database.",
+    description:
+      "`approved-empty-rehearsal`, or `approved-empty-staging`, for the one-time bootstrap of an empty rehearsal or staging database.",
+  },
+  VALO_IDENTITY_KEYS_RECORD: {
+    group: "Production rehearsal",
+    description:
+      "`approved-rehearsal-keys`, or `approved-staging-keys`, to record on that database the sign-in instance and payment mode its configuration names, after a key is added or changed.",
+  },
+  VALO_PRODUCTION_LAUNCH: {
+    group: "Production rehearsal",
+    description:
+      "`approved-production-launch`, for the one-time launch command that makes the rehearsal's database production's, on a build with the owner's approval of the launch (docs/architecture/launch-change.md).",
+  },
+  VALO_PAYMENT_JOBS_SCHEDULE: {
+    group: "Production rehearsal",
+    description:
+      "`approved-payment-jobs`, for the one-time command that adds the payment jobs' schedules to a launched production's database, on the first build with the owner's approval of live payments (docs/architecture/live-payments.md), or `approved-payment-jobs-removal`, for the command that takes them off again before it goes back to a build without that approval (docs/valo/live-payments-runbook.md).",
   },
 
   VALO_ISOLATED_RECOVERY: {
@@ -453,8 +562,14 @@ export const OTHER_PACKAGE_SETTINGS: Record<string, SettingDefinition> = {
   VALO_API_INTERNAL_ORIGIN: {
     group: "Runtime",
     description:
-      "The API's address on this machine for the web server's page renders, plain http to loopback or https (read by the web app). Unset, they use the configured public origin; dev:compiled sets http://127.0.0.1:8080.",
+      "The API's address on this machine for the web server's page renders, plain http to loopback or https (read by the web app). Unset, they use the configured public origin; dev:compiled sets http://127.0.0.1:8080, and the host supervisor sets the loopback address of PORT.",
     example: "http://127.0.0.1:8080",
+  },
+  VALO_WEB_PORT: {
+    group: "Runtime",
+    description:
+      "HTTP port the web app listens on, on this machine's loopback address only, when the host supervisor (scripts/ops/runtime_host.py) starts it; a whole number other than PORT. The supervisor refuses to start without it.",
+    example: "3000",
   },
   VALO_DEVELOPMENT_SITE: {
     group: "Runtime",
@@ -520,6 +635,12 @@ export const OTHER_PACKAGE_SETTINGS: Record<string, SettingDefinition> = {
     group: "Database",
     description:
       "Password lib/db/scripts/reviewer-login.mjs gives valo_reviewer_login when an operator enables it; at least 24 printable ASCII characters. The application never reads it.",
+    secret: true,
+  },
+  VALO_SERVICE_LOGIN_PASSWORD: {
+    group: "Database",
+    description:
+      "Password lib/db/scripts/service-login.mjs gives valo_service_login, the login the API and the worker use as DATABASE_URL in staging and production, when an operator enables it with the migration's own connection string; at least 24 printable ASCII characters. The application never reads it.",
     secret: true,
   },
 };

@@ -12,7 +12,6 @@ import {
   valoRefundRequests,
   valoPaymentEvents,
   valoEvents,
-  valoPaymentReconciliations,
   valoPaymentDisputes,
   valoWorkspaces,
 } from "@workspace/db";
@@ -24,28 +23,40 @@ import { ValoProblem } from "../../platform/valo-problem";
 import { consumeQuota, quotaLimit, quotaSubjectHash } from "../../lib/valo-quota";
 import {
   assertOrderMatch,
+  paymentEventFinding,
   paystack,
   paystackEventFamily,
+  UnmatchedPaymentEvent,
   verifiedTransaction,
-  sandboxPaymentsConfigured,
+  paymentsClosed,
+  paymentsConfigured,
+  paymentsMode,
+  ordersMode,
+  OTHER_MODE,
   type VerifiedTransaction,
 } from "./valo-paystack-contract";
 import { trustedSiteOrigin } from "../../lib/valo-site-origin";
-import { assertDevelopmentRuntime, isDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { allows, assertCapability } from "../../platform/profile-capabilities";
 import { CreateCommerceOrderBody } from "@workspace/api-zod";
 import { requestOrderRefund, refundView, handleRefundEvent } from "./valo-refunds";
 import { syncDispute } from "./valo-payment-disputes";
-import { refundBalance, TEST_REFUND_POLICY } from "./valo-refund-provider";
+import { refundBalance, testOrders } from "./valo-refund-provider";
+import { orderWords, purchasesMessage } from "./payment-words";
+import { orderVat } from "./sale-vat";
+import { refundPolicyWordsInEffect } from "./refund-policy";
 import { setting } from "../../platform/settings";
 import { assertSafetyActive, withSafetyDispatch } from "../sources";
 import { singleRow } from "../../platform/rows";
 import { queueMessage } from "../messages";
 import {
   assertPayableOrder,
+  bundleOrderTerms,
+  endedEditionOrders,
   lockCheckoutWorkspace,
   openEditionOrder,
   orderEditions,
   orderLineEditions,
+  priceOrderTerms,
   verifiedEditions,
 } from "./checkout-editions";
 import { bundleForOrder, bundleOffers } from "./bundle-orders";
@@ -91,6 +102,9 @@ function display(
     licenceVersion: order.line.licenceVersion,
     licenceText: order.line.licenceText,
     taxTreatment: order.line.taxTreatment,
+    // The VAT its amount includes, worked out once from the rate the order recorded, and the amount without it;
+    // none when it includes none (docs/architecture/live-payments.md, slice 2b).
+    vat: orderVat(order),
     // A template's order names its edition; a bundle's order names none of its own, and lists each it grants.
     contentVersionId: order.line.contentVersionId ?? null,
     editions: orderLineEditions(order.line),
@@ -99,11 +113,11 @@ function display(
     refundStatus: refunds[0]?.status ?? null,
     refunds: refunds.map(refundView),
     ...refundBalance(order.amountKobo, refunds),
-    refundPolicy: TEST_REFUND_POLICY,
+    refundPolicy: orderWords(testOrders()).refundPolicy,
     disputeStatus,
     receiptReference:
       order.providerTransactionId && (order.status === "verified_success" || originalReceipt)
-        ? `VALO-TEST-${order.reference}`
+        ? `${orderWords(testOrders()).receiptPrefix}${order.reference}`
         : null,
   };
 }
@@ -149,7 +163,7 @@ async function commercialCatalogue(ownedPrices: OwnedPrice[] = []) {
   // is not offered (docs/architecture/guidance-currency.md, slice 2).
   const manualIds = new Set<string>();
   const offeredManualIds = new Set<string>();
-  if ((prices.length || ownedPrices.length) && isDevelopmentRuntime()) {
+  if ((prices.length || ownedPrices.length) && allows("customer-features")) {
     const { rows } = await db.execute<PremiumEdition>(premiumEditions(null));
     for (const { edition, held } of rows) {
       manualIds.add(edition);
@@ -166,7 +180,7 @@ async function commercialCatalogue(ownedPrices: OwnedPrice[] = []) {
     { edition: string; version: number; boughtVersion: number; manual: boolean }
   >();
   const replaced = ownedPrices.filter(({ edition }) => !reviewedIds.has(edition) && !manualIds.has(edition));
-  if (replaced.length && isDevelopmentRuntime()) {
+  if (replaced.length && allows("customer-features")) {
     const { rows } = await db.execute<{
       bought: string;
       bought_version: number;
@@ -351,10 +365,14 @@ export async function purchases(actor: WorkspaceActor) {
       // The access rule a purchase made now records (slice 3b), which the buyer accepts with the licence.
       purchaseCarriesToLaterEditions: await commercialSettingChoice(tx, "purchase_carries_to_later_editions"),
       available: true,
-      livePaymentsEnabled: false,
+      livePaymentsEnabled: paymentsMode() === "live",
+      // A launched production's orders are live ones, whether live payments are on now or not.
+      ordersInTestMode: testOrders(),
+      // The version of Valo's refund policy in effect, under which a live order's refund is asked for (live
+      // payments, slice 2c), or none for test orders and while none is recorded.
+      liveRefundPolicy: testOrders() ? null : await refundPolicyWordsInEffect(tx),
       hasMoreOrders,
-      message:
-        "No live payments. Only server-verified Paystack test transactions can grant test purchases. Saved orders do not prove payment.",
+      message: purchasesMessage(testOrders(), paymentsMode() === "live"),
       orders: orders.map((o) =>
         display(
           o,
@@ -377,16 +395,82 @@ export async function purchases(actor: WorkspaceActor) {
     ownedDownloads: catalogue.ownedDownloads,
   };
 }
+/** Ends an order's or a checkout's transaction before it writes anything: the provider is to be asked
+ * about these earlier orders first. Only afterALookAtEndedOrders catches it. */
+class EndedOrdersUnchecked extends Error {
+  constructor(readonly orders: string[]) {
+    super("ENDED_ORDERS_UNCHECKED");
+  }
+}
+/**
+ * PAY-006 (docs/architecture/order-safety.md, slice 4). Called in the transaction that is about to make
+ * another order for these editions, or to start a payment for one, once its other checks have passed. An
+ * earlier order for one of them that ended abandoned or failed may have been paid since. So the
+ * transaction ends here, with nothing written, for the provider to be asked outside it. Without a
+ * merchant there is nobody to ask, and no payment can be started either.
+ */
+async function endedOrdersLookedAt(tx: Tx, actor: WorkspaceActor, editions: string[], looked: boolean) {
+  if (looked || !paymentsConfigured()) return;
+  const ended = await endedEditionOrders(tx, actor, editions);
+  if (ended.length) throw new EndedOrdersUnchecked(ended);
+}
+/**
+ * Runs `attempt`. Where it stops for earlier orders to be asked about, the provider is asked about each,
+ * outside any transaction, and `attempt` runs once more. An order paid since is settled by the asking,
+ * so the second run finds a payment on record and makes or starts nothing. One the provider still calls
+ * unpaid leaves the second run to do what the first would have. If the provider cannot be asked, nothing
+ * new is made or started: Valo cannot tell whether the customer has paid.
+ */
+async function afterALookAtEndedOrders<T>(actor: WorkspaceActor, attempt: (looked: boolean) => Promise<T>) {
+  try {
+    return await attempt(false);
+  } catch (stopped) {
+    if (!(stopped instanceof EndedOrdersUnchecked)) throw stopped;
+    for (const id of stopped.orders) {
+      try {
+        await refreshOrder(actor, id);
+      } catch (problem) {
+        // The provider's own refusals speak of "this order"; here the customer asked for another.
+        if (problem instanceof ValoProblem && problem.status === 503)
+          throw new ValoProblem(
+            503,
+            "Paystack could not be asked about your earlier order just now, so nothing new was started. Try again in a few minutes.",
+          );
+        throw problem;
+      }
+    }
+    return attempt(true);
+  }
+}
 export async function createOrder(actor: WorkspaceActor, raw: unknown) {
   const input = CreateCommerceOrderBody.strict().parse(raw);
   // An order buys one template's price or one bundle's version (docs/architecture/commercial-settings.md,
   // slice 4c).
   if ((input.priceId === undefined) === (input.bundleId === undefined))
     throw new ValoProblem(422, "Choose one template or one bundle to buy. No order was created.");
-  if (input.bundleId !== undefined) return createBundleOrder(actor, { ...input, bundleId: input.bundleId });
+  const { bundleId } = input;
+  if (bundleId !== undefined)
+    return afterALookAtEndedOrders(actor, (looked) =>
+      createBundleOrder(actor, { ...input, bundleId }, looked),
+    );
   const priceId = input.priceId!;
   // Before the transaction: see commerceProducts.
   const offer = (await commercialCatalogue()).offers.find((entry) => entry.product.id === priceId);
+  return afterALookAtEndedOrders(actor, (looked) => priceOrder(actor, { ...input, priceId }, offer, looked));
+}
+/** A template's order, made in one transaction from the price book: see createOrder. */
+async function priceOrder(
+  actor: WorkspaceActor,
+  input: {
+    priceId: string;
+    acceptedLicenceVersion: string;
+    acceptedCarriesToLaterEditions: boolean;
+    requestKey: string;
+  },
+  offer: { manual: boolean } | undefined,
+  looked: boolean,
+) {
+  const { priceId } = input;
   return db.transaction(async (tx) => {
     await assertSafetyActive(tx, "checkout");
     // Serialize one tenant's idempotency/price selection without trusting browser prices.
@@ -454,6 +538,7 @@ export async function createOrder(actor: WorkspaceActor, raw: unknown) {
         );
       return presentOrder(tx, existing);
     }
+    await endedOrdersLookedAt(tx, actor, [price.contentVersionId], looked);
     await limit(tx, actor);
     const id = randomUUID();
     const order = singleRow(
@@ -465,18 +550,9 @@ export async function createOrder(actor: WorkspaceActor, raw: unknown) {
           requestedBy: actor.identityId,
           requestKey: input.requestKey,
           reference: `valo-test-${id}`,
-          priceId: price.id,
-          amountKobo: price.amountKobo,
-          currency: price.currency,
+          ...priceOrderTerms(price),
           // The database refuses any rule but the one in effect, which this transaction holds.
           carriesToLaterEditions: carries,
-          line: {
-            title: price.title,
-            contentVersionId: price.contentVersionId,
-            licenceVersion: price.licenceVersion,
-            licenceText: price.licenceText,
-            taxTreatment: price.taxTreatment,
-          },
         })
         .returning(),
     );
@@ -507,6 +583,7 @@ async function createBundleOrder(
     acceptedCarriesToLaterEditions: boolean;
     requestKey: string;
   },
+  looked: boolean,
 ) {
   return db.transaction(async (tx) => {
     await assertSafetyActive(tx, "checkout");
@@ -557,6 +634,7 @@ async function createBundleOrder(
         );
       return presentOrder(tx, existing);
     }
+    await endedOrdersLookedAt(tx, actor, editions, looked);
     await limit(tx, actor);
     const id = randomUUID();
     const order = singleRow(
@@ -568,22 +646,9 @@ async function createBundleOrder(
           requestedBy: actor.identityId,
           requestKey: input.requestKey,
           reference: `valo-test-${id}`,
-          bundleId: version.id,
-          amountKobo: version.amountKobo,
-          currency: version.currency,
+          ...bundleOrderTerms(version, templates),
           // The database refuses any rule but the one in effect, which this transaction holds.
           carriesToLaterEditions: carries,
-          line: {
-            title: version.title,
-            bundle: version.bundleKey,
-            licenceVersion: version.licenceVersion,
-            licenceText: version.licenceText,
-            taxTreatment: version.taxTreatment,
-            editions: templates.map((template) => ({
-              contentVersionId: template.edition,
-              title: template.title,
-            })),
-          },
         })
         .returning(),
     );
@@ -613,7 +678,41 @@ export async function startCheckout(actor: WorkspaceActor, id: string, email: st
   const products = await commerceProducts();
   const bundles = await bundleOffers();
   const origin = trustedSiteOrigin();
-  const order = await db.transaction(async (tx) => {
+  const order = await afterALookAtEndedOrders(actor, (looked) =>
+    checkoutOrder(actor, id, { products, bundles, origin }, looked),
+  );
+  if (order.checkoutUrl) return { url: order.checkoutUrl };
+  // No membership lock across provider I/O. Stable provider reference prevents
+  // a retry from becoming a different order; never mint another reference on error.
+  const url = await withSafetyDispatch("checkout", async () => {
+    if (!(await stillOnSale(order)))
+      throw new ValoProblem(409, "This product is no longer available for new checkout.");
+    return paystack.initialise(order, email, `${origin}/workspace/purchases`);
+  });
+  return db.transaction(async (tx) => {
+    await assertSafetyActive(tx, "checkout");
+    await lockCheckoutWorkspace(tx, actor.workspaceId);
+    const current = await ownedOrder(tx, actor, id);
+    await assertPayableOrder(tx, actor, current);
+    if (current.checkoutUrl) return { url: current.checkoutUrl };
+    await tx.update(valoOrders).set({ checkoutUrl: url, status: "pending" }).where(eq(valoOrders.id, id));
+    await audit(tx, actor.workspaceId, actor.identityId, "checkout.initialised", id);
+    return { url };
+  });
+}
+/** The order a payment is about to be started for, after the checks that come before the merchant is
+ * asked, in one transaction: see startCheckout. */
+async function checkoutOrder(
+  actor: WorkspaceActor,
+  id: string,
+  {
+    products,
+    bundles,
+    origin,
+  }: { products: { id: string }[]; bundles: { id: string }[]; origin: string | undefined },
+  looked: boolean,
+) {
+  return db.transaction(async (tx) => {
     await assertSafetyActive(tx, "checkout");
     await lockCheckoutWorkspace(tx, actor.workspaceId);
     const order = await ownedOrder(tx, actor, id);
@@ -631,10 +730,13 @@ export async function startCheckout(actor: WorkspaceActor, id: string, email: st
         "This product is unavailable for new checkout. Your order history and drafts are unchanged.",
       );
     await assertPayableOrder(tx, actor, order);
+    await endedOrdersLookedAt(tx, actor, orderEditions(order.line), looked);
+    // While payments are switched off, or have no key, no payment page is offered: not a new one, nor one made
+    // for this order before, where a payment could be taken that nothing here would check (live payments,
+    // slice 3). The order keeps its page, and is offered it again once payments are on.
+    if (!paymentsConfigured()) throw new ValoProblem(503, paymentsClosed());
     if (order.checkoutUrl) return order;
     if (!origin) throw new ValoProblem(503, "The trusted checkout return address is not configured.");
-    if (!sandboxPaymentsConfigured())
-      throw new ValoProblem(503, "Sandbox checkout needs a configured test merchant.");
     const recent = await tx
       .select({ id: valoEvents.id })
       .from(valoEvents)
@@ -657,29 +759,13 @@ export async function startCheckout(actor: WorkspaceActor, id: string, email: st
     await audit(tx, actor.workspaceId, actor.identityId, "checkout.starting", id);
     return order;
   });
-  if (order.checkoutUrl) return { url: order.checkoutUrl };
-  // No membership lock across provider I/O. Stable provider reference prevents
-  // a retry from becoming a different order; never mint another reference on error.
-  const url = await withSafetyDispatch("checkout", async () => {
-    if (!(await stillOnSale(order)))
-      throw new ValoProblem(409, "This product is no longer available for new checkout.");
-    return paystack.initialise(order, email, `${origin}/workspace/purchases`);
-  });
-  return db.transaction(async (tx) => {
-    await assertSafetyActive(tx, "checkout");
-    await lockCheckoutWorkspace(tx, actor.workspaceId);
-    const current = await ownedOrder(tx, actor, id);
-    await assertPayableOrder(tx, actor, current);
-    if (current.checkoutUrl) return { url: current.checkoutUrl };
-    await tx.update(valoOrders).set({ checkoutUrl: url, status: "pending" }).where(eq(valoOrders.id, id));
-    await audit(tx, actor.workspaceId, actor.identityId, "checkout.initialised", id);
-    return { url };
-  });
 }
 /** Called ONLY with schema-validated data obtained by the server's verify API adapter.
  * Callback/status and durable webhook workers converge on this locked transaction. */
 export async function settleVerifiedOrder(id: string, data: VerifiedTransaction, actor?: WorkspaceActor) {
   data = verifiedTransaction.parse(data);
+  // A test transaction never settles a live order, nor a live one a test order (PAY-002).
+  if (data.domain !== ordersMode()) throw new ValoProblem(409, OTHER_MODE);
   return db.transaction(async (tx) => {
     // Take the same lock as order creation and checkout before locking the order. The stored
     // workspace also covers verified events that arrive without a signed-in customer.
@@ -799,8 +885,7 @@ export async function purchaseReceipt(actor: WorkspaceActor, id: string) {
       .where(and(eq(valoPurchaseOutbox.orderId, id), eq(valoPurchaseOutbox.kind, "purchase_receipt")));
     return {
       ...(await presentOrder(tx, order)),
-      notice:
-        "Paystack test-mode Valo purchase receipt. Not a live payment, customer-generated business invoice, government receipt or official tax invoice.",
+      notice: orderWords(testOrders()).receiptNotice,
       deliveryStatus: delivery?.status ?? "not_queued",
     };
   });
@@ -879,7 +964,7 @@ async function repairVerifiedFulfilment(
  * refuses to manufacture a missing grant or an actual settlement. No HTTP route.
  * Recovered messages stay held even if delivery is configured later. */
 export async function recoverSyntheticPurchaseReceipt(id: string) {
-  assertDevelopmentRuntime();
+  assertCapability("development-tooling");
   if (setting("VALO_SYNTHETIC_RECEIPT_RECOVERY") !== "owned-recorded-fixtures-only")
     throw new ValoProblem(403, "Explicit synthetic receipt maintenance is required.");
   return db.transaction(async (tx) => {
@@ -994,8 +1079,9 @@ export async function recordPaymentEvent(raw: Buffer) {
       ? String(event.data?.id ?? "")
       : event.data?.reference;
   const bodyHash = createHash("sha256").update(raw).digest("hex");
+  // Each event is keyed by the mode of the process's orders, as the day's list keys the payments it finds.
   const id = randomUUID(),
-    eventKey = `test:${event.event}:${event.data?.id ?? (refund ? reference : undefined) ?? bodyHash}`;
+    eventKey = `${ordersMode()}:${event.event}:${event.data?.id ?? (refund ? reference : undefined) ?? bodyHash}`;
   const [inserted] = await db
     .insert(valoPaymentEvents)
     .values({
@@ -1011,7 +1097,7 @@ export async function recordPaymentEvent(raw: Buffer) {
   return { received: true, duplicate: !inserted };
 }
 export async function processPaymentEvents() {
-  if (!sandboxPaymentsConfigured()) return;
+  if (!paymentsConfigured()) return;
   const events = await db
     .select()
     .from(valoPaymentEvents)
@@ -1019,7 +1105,7 @@ export async function processPaymentEvents() {
     .limit(20);
   for (const event of events) {
     try {
-      if (!event.reference) throw new ValoProblem(409, "Missing reference");
+      if (!event.reference) throw new UnmatchedPaymentEvent("Missing reference");
       if (event.eventType.startsWith("refund.")) {
         if (!(await handleRefundEvent(event.reference))) continue;
         await db
@@ -1037,64 +1123,19 @@ export async function processPaymentEvents() {
         continue;
       }
       const [order] = await db.select().from(valoOrders).where(eq(valoOrders.reference, event.reference));
-      if (!order) throw new ValoProblem(409, "Unmatched reference");
+      if (!order) throw new UnmatchedPaymentEvent("Unmatched reference");
       await settleVerifiedOrder(order.id, await paystack.verify(order.reference));
       await db
         .update(valoPaymentEvents)
         .set({ status: "processed", failure: null })
         .where(eq(valoPaymentEvents.id, event.id));
     } catch (error) {
-      // Atomic attempts bound retries even across multiple worker processes.
+      // Atomic attempts bound retries even across multiple worker processes. A refusal ends the event at
+      // once; anything else is tried again, five times in all. Its finding says which, for finance
+      // (docs/architecture/reconciliation.md, slice 3a).
       await db.execute(sql`update valo_payment_events set attempts=LEAST(attempts+1,5),
         status=case when attempts>=4 or ${error instanceof ValoProblem && error.status === 409} then 'needs_review' else 'pending' end,
-        failure='SERVER_VERIFICATION_REQUIRED' where id=${event.id} and status='pending'`);
-    }
-  }
-}
-/** Durable daily reconciliation queue. A worker restart cannot erase the day/order key.
- * Missing credentials do not consume attempts or manufacture matched results. */
-export async function reconcilePayments() {
-  if (!sandboxPaymentsConfigured()) return;
-  await db.execute(sql`insert into valo_payment_reconciliations(id,workspace_id,order_id,day)
-    select gen_random_uuid(),workspace_id,id,to_char(now() at time zone 'UTC','YYYY-MM-DD')
-    from valo_orders where status <> 'created'
-    on conflict(order_id,day) do nothing`);
-  const pending = await db
-    .select()
-    .from(valoPaymentReconciliations)
-    .where(eq(valoPaymentReconciliations.status, "pending"))
-    .limit(10);
-  for (const job of pending) {
-    try {
-      const [order] = await db
-        .select()
-        .from(valoOrders)
-        .where(and(eq(valoOrders.id, job.orderId), eq(valoOrders.workspaceId, job.workspaceId)));
-      if (!order) throw new Error("ORDER_MISSING");
-      await settleVerifiedOrder(order.id, await paystack.verify(order.reference));
-      const [grant] = await db.select().from(valoEntitlements).where(eq(valoEntitlements.orderId, order.id));
-      const [receipt] = await db
-        .select()
-        .from(valoPurchaseOutbox)
-        .where(
-          and(eq(valoPurchaseOutbox.orderId, order.id), eq(valoPurchaseOutbox.kind, "purchase_receipt")),
-        );
-      const current = singleRow(await db.select().from(valoOrders).where(eq(valoOrders.id, order.id)));
-      const gaps =
-        current.status === "verified_success"
-          ? [
-              ...(grant?.status !== "active" ? ["ENTITLEMENT_DIFFERENCE"] : []),
-              ...(!receipt ? ["RECEIPT_OUTBOX_MISSING"] : []),
-            ]
-          : [];
-      await db
-        .update(valoPaymentReconciliations)
-        .set({ status: gaps.length ? "needs_review" : "matched", finding: gaps.join(";") || null })
-        .where(eq(valoPaymentReconciliations.id, job.id));
-    } catch {
-      await db.execute(sql`update valo_payment_reconciliations set attempts=LEAST(attempts+1,3),
-        status=case when attempts>=2 then 'needs_review' else 'pending' end,
-        finding='VERIFICATION_OR_FULFILMENT_DIFFERENCE' where id=${job.id} and status='pending'`);
+        failure=${paymentEventFinding(error)} where id=${event.id} and status='pending'`);
     }
   }
 }

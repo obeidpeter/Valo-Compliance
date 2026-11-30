@@ -1,15 +1,20 @@
 import { useState } from "react";
 import { FinancePaymentConcerns } from "@/components/payment-concerns";
+import { FinancePaymentChecks } from "@/components/payment-checks";
+import { FinancePaymentEvents } from "@/components/payment-events";
 import { FinanceDisputeCard, FinanceDisputeLink, DisputeFormsBoundary } from "@/components/dispute-workflows";
 import {
   useGetFinanceRefunds,
   decideFinanceRefund,
   reconcileFinanceRefund,
+  type LiveRefundPolicy,
   type RefundRecord,
 } from "@workspace/api-client-react";
 import { ErrorState, Skel } from "@/components/states";
 import { describeError } from "@/lib/api";
 import { formatDateTime, formatNaira } from "@/lib/format";
+import { launchedSite } from "@/lib/launch";
+import { siteOrdersInTestMode } from "@/lib/order-status-words";
 function RefundCard({ row, refresh }: { row: RefundRecord; refresh: () => Promise<unknown> }) {
   const [reason, setReason] = useState(""),
     [busy, setBusy] = useState(false),
@@ -39,6 +44,8 @@ function RefundCard({ row, refresh }: { row: RefundRecord; refresh: () => Promis
         Revision {row.version} · Attempts {row.attempts}/5 · Checked{" "}
         {row.checkedAt ? formatDateTime(row.checkedAt) : "not yet"}
       </p>
+      {/* The policy the customer accepted, which an approval is made under (docs/architecture/live-payments.md, slice 2c). */}
+      <p className="my-2 text-xs text-muted-foreground">Asked for under policy version {row.policyVersion}</p>
       {row.decisionReason && <p className="my-2 text-sm">Decision reason: {row.decisionReason}</p>}
       {row.failure && (
         <p className="my-2 text-sm" role="status">
@@ -78,7 +85,11 @@ function RefundCard({ row, refresh }: { row: RefundRecord; refresh: () => Promis
                   )
                 }
               >
-                {decision === "approve" ? "Authorize test refund" : "Reject request"}
+                {decision === "approve"
+                  ? siteOrdersInTestMode(launchedSite())
+                    ? "Authorize test refund"
+                    : "Authorize refund"
+                  : "Reject request"}
               </button>
             ))}
           </div>
@@ -106,6 +117,60 @@ function RefundCard({ row, refresh }: { row: RefundRecord; refresh: () => Promis
     </article>
   );
 }
+/**
+ * The policy refunds are asked for under, as finance reads it (docs/architecture/live-payments.md, slice 2c): the test
+ * policy where test payments are taken; in a launched production, the version of Valo's refund policy in effect, or
+ * that none is yet.
+ */
+export function FinanceRefundTerms({
+  test,
+  testPolicy,
+  live,
+}: {
+  test: boolean;
+  testPolicy: string | undefined;
+  live: LiveRefundPolicy | null;
+}) {
+  return (
+    <>
+      {test ? (
+        <p className="my-3 text-sm">{testPolicy}</p>
+      ) : live ? (
+        <>
+          <h3 className="mt-3 text-sm font-semibold" id="finance-refund-policy-heading">
+            Valo's refund policy in effect: version {live.version}
+          </h3>
+          <div
+            className="my-2 max-h-60 overflow-y-auto whitespace-pre-wrap rounded-lg border p-3 text-sm"
+            tabIndex={0}
+            role="region"
+            aria-labelledby="finance-refund-policy-heading"
+            data-testid="finance-refund-policy"
+          >
+            {live.words}
+          </div>
+          <p className="mb-4 text-sm text-muted-foreground">
+            A live refund is approved only under a version of Valo's refund policy that the owner recorded.
+          </p>
+        </>
+      ) : (
+        <p className="my-3 text-sm" data-testid="finance-refund-policy-none">
+          No version of Valo's refund policy is in effect, so customers cannot ask for a live refund here yet.
+        </p>
+      )}
+      <p className="mb-4 text-sm text-muted-foreground">
+        Every decision requires an active finance role and fresh managed MFA. Authorization is not completion.
+        No customer draft bodies are shown.
+      </p>
+      {test && (
+        <p className="mb-4 text-sm text-muted-foreground">
+          This development queue can include controlled scenario fixtures. Those records are not evidence of
+          Paystack execution or real bank credits.
+        </p>
+      )}
+    </>
+  );
+}
 export function FinanceRefunds() {
   return (
     <DisputeFormsBoundary>
@@ -115,6 +180,10 @@ export function FinanceRefunds() {
 }
 function FinanceRefundsContent() {
   const q = useGetFinanceRefunds({ query: { refetchInterval: 30000, refetchOnWindowFocus: true } });
+  // Where test payments are taken, refunds are asked for under the test policy; a launched production's under the
+  // version of Valo's refund policy in effect (docs/architecture/live-payments.md, slice 2c).
+  const test = siteOrdersInTestMode(launchedSite());
+  const live = q.data?.liveRefundPolicy ?? null;
   const [linkedId, setLinkedId] = useState<string | null>(null);
   if (q.isLoading) return <Skel className="mt-6 h-40" />;
   if (q.isError && (!q.data || [401, 403].includes(describeError(q.error).status ?? 0)))
@@ -124,15 +193,7 @@ function FinanceRefundsContent() {
       <h2 id="finance-refunds-heading" className="font-display text-2xl">
         Refund decisions and reconciliation
       </h2>
-      <p className="my-3 text-sm">{q.data?.policy}</p>
-      <p className="mb-4 text-sm text-muted-foreground">
-        Every decision requires an active finance role and fresh managed MFA. Authorization is not completion.
-        No customer draft bodies are shown.
-      </p>
-      <p className="mb-4 text-sm text-muted-foreground">
-        This development queue can include controlled scenario fixtures. Those records are not evidence of
-        Paystack execution or real bank credits.
-      </p>
+      <FinanceRefundTerms test={test} testPolicy={q.data?.policy} live={live} />
       {!q.data?.refunds.length ? (
         <p className="my-4 text-sm">No refund requests.</p>
       ) : (
@@ -143,6 +204,8 @@ function FinanceRefundsContent() {
         </div>
       )}
       <FinancePaymentConcerns />
+      <FinancePaymentChecks />
+      <FinancePaymentEvents />
       <h3 className="my-4 font-semibold">Provider dispute observations</h3>
       <FinanceDisputeLink
         onLinked={async (id) => {

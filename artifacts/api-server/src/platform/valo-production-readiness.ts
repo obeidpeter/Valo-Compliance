@@ -1,6 +1,14 @@
 import { privateStorageScope } from "./valo-storage-scope";
 /** Configuration inspection only: no SDK, database, network or process effects. */
 export function productionPreflight(env: Record<string, string | undefined>) {
+  return deployedPreflight(env, "production");
+}
+/** The same inspection for a deployed profile, staging or production: its own private files, a pinned
+ * release and one supervised worker. */
+export function deployedPreflight(
+  env: Record<string, string | undefined>,
+  profile: "staging" | "production",
+) {
   const failures: string[] = [];
   let storageFingerprint: string | null = null;
   const check = (ok: boolean, code: string) => {
@@ -8,7 +16,7 @@ export function productionPreflight(env: Record<string, string | undefined>) {
   };
   check(env.NODE_ENV === "production", "PRODUCTION_NODE_ENV_REQUIRED");
   try {
-    storageFingerprint = privateStorageScope("production", env).fingerprint;
+    storageFingerprint = privateStorageScope(profile, env).fingerprint;
   } catch (e) {
     failures.push((e as { code?: string }).code ?? "PRIVATE_STORAGE_CONFIGURATION_INVALID");
   }

@@ -14,4 +14,9 @@ export interface CustomerAIUsage {
   globalAvailable: boolean;
   manualFallbackAvailable: boolean;
   policyNotice: string;
+  /**
+     * Why the owner's daily drafting allowance (decision 0021) stops the assistant today: its room is used up, or it is stopped while its cost is checked. None otherwise.
+     * @nullable
+     */
+  allowanceNotice: string | null;
 }

@@ -1,6 +1,8 @@
 import type { WorkspaceActor } from "../workspaces";
 import { purchaseReceiptOrder } from "./valo-commerce";
 import { renderPurchaseReceipt } from "./valo-dispute-actions";
+import { testOrders } from "./valo-refund-provider";
+import { orderWords } from "./payment-words";
 
 /**
  * The order's receipt as a PDF (docs/architecture/messages.md, part 5): the rendering Valo keeps as dispute
@@ -17,5 +19,9 @@ export async function purchaseReceiptFile(
   const order = await purchaseReceiptOrder(actor, id);
   // The file is named by the receipt's reference, kept to characters safe in a file name and a header.
   const reference = order.reference.replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 100);
-  return { filename: `VALO-TEST-${reference}.pdf`, bytes: await render(order) };
+  // A test order's file says so in its name; a live order's does not (docs/architecture/live-payments.md).
+  return {
+    filename: `${orderWords(testOrders()).receiptPrefix}${reference}.pdf`,
+    bytes: await render(order),
+  };
 }

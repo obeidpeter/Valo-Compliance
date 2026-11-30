@@ -45,6 +45,7 @@ import {
   createPrivacyRequesterRouter,
 } from "./valo-customer-access";
 import { commerceRouter } from "./valo-commerce";
+import { paymentsMode } from "../modules/commerce";
 import { messagesRouter } from "./valo-messages";
 import {
   listDocumentEditions,
@@ -63,7 +64,7 @@ import {
 } from "@workspace/api-zod";
 import { listRuleNotices, markRuleNoticeRead } from "../modules/rules";
 import { publicDiscovery } from "../modules/catalogue";
-import { setting } from "../platform/settings";
+import { allows } from "../platform/profile-capabilities";
 import { supportCustomerRouter, supportOperationsRouter } from "./valo-support-lifecycle";
 
 import { customerPaymentConcernsRouter, financePaymentConcernsRouter } from "./valo-payment-concerns";
@@ -75,9 +76,14 @@ import { acceptanceReviewRouter } from "./valo-acceptance-review";
 import { ownerPriceRouter } from "./valo-owner-prices";
 import { ownerBundleRouter } from "./valo-owner-bundles";
 import { ownerSettingRouter } from "./valo-owner-settings";
+import { ownerRefundPolicyRouter } from "./valo-owner-refund-policy";
+import { unsubscribeRouter } from "./valo-unsubscribe";
+import { pageTimingRouter } from "./valo-page-timing";
 const router = Router();
 router.use(createSessionVerificationRouter());
 router.use(publicAccessRouter);
+router.use(unsubscribeRouter);
+router.use(pageTimingRouter);
 // Refuse accounts without any active staff assignment before staff routes read input.
 router.use("/admin", makeStaffGate());
 router.use(createManualLibraryRouter());
@@ -87,6 +93,7 @@ router.use(acceptanceReviewRouter);
 router.use(ownerPriceRouter);
 router.use(ownerBundleRouter);
 router.use(ownerSettingRouter);
+router.use(ownerRefundPolicyRouter);
 router.use(supportOperationsRouter);
 router.get("/public/discovery", async (_req, res) => {
   res.set("Cache-Control", "no-store");
@@ -111,7 +118,7 @@ router.get("/public/resources/:slug", async (req, res) => {
   res.json(ReleasedResource.parse(item));
 });
 router.get("/development/source-evidence", async (_req, res): Promise<void> => {
-  if (setting("NODE_ENV") !== "development") {
+  if (!allows("development-tooling")) {
     res.status(404).json({ error: "This was not found." });
     return;
   }
@@ -147,13 +154,14 @@ router.get("/public/status", async (_req, res) => {
     publishedTemplates: await publishedTemplateCount(),
     p0Passed: false,
     r2Unlocked: false,
-    livePaymentsEnabled: false,
+    // Only a launched production takes live payments, once the owner approves them (docs/architecture/live-payments.md).
+    livePaymentsEnabled: paymentsMode() === "live",
     notice:
       "Development only. Synthetic data only. R1 gates have not passed; unreviewed content, live payments and public launch remain disabled.",
   });
 });
 router.get("/development/requirements", (_req, res) => {
-  if (setting("NODE_ENV") === "production") {
+  if (!allows("development-tooling")) {
     res.sendStatus(404);
     return;
   }
@@ -161,7 +169,7 @@ router.get("/development/requirements", (_req, res) => {
   res.json(readiness());
 });
 router.get("/development/proof", (_req, res) => {
-  if (setting("NODE_ENV") === "production") {
+  if (!allows("development-tooling")) {
     res.sendStatus(404);
     return;
   }
@@ -169,7 +177,7 @@ router.get("/development/proof", (_req, res) => {
   res.json(GetProofRegisterResponse.parse(readiness()));
 });
 router.get("/development/content", async (_req, res) => {
-  if (setting("NODE_ENV") === "production") {
+  if (!allows("development-tooling")) {
     res.sendStatus(404);
     return;
   }

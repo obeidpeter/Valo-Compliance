@@ -43,11 +43,14 @@ new password, sent to the database only as a SCRAM verifier, and prints its conn
 | `valo_publisher_login` | `VALO_PUBLISHER_DATABASE_URL`, `VALO_PUBLISHER_LOGIN_PASSWORD` | The commands that publish | `VALO_PUBLISHER_LOGIN_UNAVAILABLE`: releasing a content version |
 | `valo_drafter_login` | `VALO_DRAFTER_DATABASE_URL`, `VALO_DRAFTER_LOGIN_PASSWORD` | The commands that prepare, and the worker | `VALO_DRAFTER_LOGIN_UNAVAILABLE`: preparing a candidate; the worker records the code on the preparation's request |
 | `valo_reviewer_login` | `VALO_REVIEWER_DATABASE_URL`, `VALO_REVIEWER_LOGIN_PASSWORD` | The commands that run reviews | `VALO_REVIEWER_LOGIN_UNAVAILABLE`: an AI review, before it reserves an attempt or calls a model |
+| `valo_service_login` | `DATABASE_URL` in staging and production, `VALO_SERVICE_LOGIN_PASSWORD` | The API and the worker, outside development | The database's own refusal, `28P01` or `28000`: everything the API and the worker do |
 
 The password settings are read only by the scripts; the application never reads them. The codes are in
 the logs, with each failure's cause.
 
-**To rotate one**, from the repository root, with the application's `DATABASE_URL`:
+**To rotate one**, from the repository root, with the application's `DATABASE_URL` in development, or in
+staging and production with the migration's own connection string (`VALO_MIGRATION_DATABASE_URL`) as
+`DATABASE_URL`, since the login the API holds there owns nothing and cannot change a login:
 1. Make a new password and store it as the login's password setting.
 2. Run the login's script, for example for the publisher:
 
@@ -55,10 +58,10 @@ the logs, with each failure's cause.
    node lib/db/scripts/publisher-login.mjs --print-url
    ```
 
-   The others are `workspace-login.mjs`, `drafter-login.mjs` and `reviewer-login.mjs`. Each reads the
-   password from its setting and prints the connection string.
+   The others are `workspace-login.mjs`, `drafter-login.mjs`, `reviewer-login.mjs` and
+   `service-login.mjs`. Each reads the password from its setting and prints the connection string.
 3. Store the printed string as the login's connection string, and restart what holds it: the API and
-   the worker for the workspace login, the worker for drafting's. A command reads its connection when
+   the worker for the workspace login and for the service login, the worker for drafting's. A command reads its connection when
    it starts.
 4. Check that the work runs. A connection with the old password is now refused.
 
@@ -66,7 +69,8 @@ the logs, with each failure's cause.
 old password is refused, so until a process is restarted with the new string, the login's work there
 stops with the login's code. Nothing else changes.
 
-**To revoke one in an emergency**, as the application's login:
+**To revoke one in an emergency**, as the application's login in development, or as the migration's
+login in staging and production:
 
 ```sql
 ALTER ROLE valo_publisher_login NOLOGIN;
@@ -85,8 +89,8 @@ not need the login goes on. If its sessions cannot be ended, they last until the
 refused at once. **To restore it**, rotate it as above: its script lets it log in again.
 
 **The rehearsal.** `src/platform/login-rotation.test.ts` (in `artifacts/api-server`, foundation job,
-`test:valo-login-rotation`) does all of this for each of the four logins, on a PostgreSQL cluster of its
-own that asks for passwords, with every migration applied. Rotating a login on the job's own database
+`test:valo-login-rotation`) does all of this for each of the first four logins in the table, on a
+PostgreSQL cluster of its own that asks for passwords, with every migration applied. Rotating a login on the job's own database
 would change it under the job's other tests, since a login belongs to the whole cluster. For each login:
 - with the new password not yet given to the database, its work stops with its code;
 - rotated with its script, the old password is refused and the new one works;
@@ -95,13 +99,22 @@ would change it under the job's other tests, since a login belongs to the whole 
 - restored with its script, its work goes on.
 
 Taking out the reporting of ended sessions makes the revocation steps fail; taking out the codes makes
-the steps that expect them fail.
+the steps that expect them fail. The test runs as development, on the schema's owner, so for the service
+login it checks the login itself: rotated with its script, the old password is refused and the new one
+logs in; revoked, it is refused; restored with its script, it logs in again.
 
 ## The application's own login
 
-`DATABASE_URL` is held by the API, the worker and the commands. Its login owns the tables. To rotate it,
-change that login's password where the database is provided, store the new connection string, and
-restart everything that holds it. Revoking it stops all of Valo, so in an emergency rotate it instead.
+In development, `DATABASE_URL` is held by the API, the worker and the commands, and its login owns the
+tables. To rotate it, change that login's password where the database is provided, store the new
+connection string, and restart everything that holds it. Revoking it stops all of Valo, so in an
+emergency rotate it instead.
+
+In staging and production the API and the worker hold the service login's connection string as
+`DATABASE_URL` (above), and start only on a login that owns nothing. The login that owns the schema is
+the migration's, `VALO_MIGRATION_DATABASE_URL`, held only by the migration and bootstrap commands, which
+an operator runs. Rotate it where the database is provided, as above; nothing that serves holds it, so
+no restart is needed.
 
 ## Keys Valo makes itself
 
@@ -133,9 +146,19 @@ restart everything that holds it. Revoking it stops all of Valo, so in an emerge
 - **`CLERK_SECRET_KEY`** (the API): the identity provider's backend key. To rotate, make a new key in
   the provider's dashboard, store it, restart the API, then delete the old key there. In an emergency,
   delete the old key first; until the new one is stored, what needs the provider's backend fails.
-- **`PAYSTACK_SECRET_KEY`** (the API and the worker): the payment provider's test key; a live key is
-  refused. To rotate, roll it in the provider's dashboard, store the new one and restart. In the legacy
-  webhook mode it also checks the webhooks' signatures.
+- **`PAYSTACK_SECRET_KEY`** (the API and the worker): the payment provider's key: a test key (`sk_test_`) in
+  development and staging, and a live key (`sk_live_`) only in a launched production whose code holds the
+  owner's approval of live payments, with their switch on ([live payments runbook](live-payments-runbook.md));
+  a key of the other mode takes no payment. To rotate, roll it in the provider's dashboard, store the new one
+  and restart. In the legacy webhook mode it also checks the webhooks' signatures.
+- **A key of another instance or mode.** In staging and production the database records the sign-in
+  instance the configuration signs in with (a test key's own, or for a live key the one of the site's own
+  host) and the payment mode of `PAYSTACK_SECRET_KEY`, and the API and the worker refuse a configuration
+  that names others (docs/architecture/launch-profiles.md, slice 5). A key rotated within the same instance
+  and mode needs nothing more. A key of another instance or mode, one added or taken away, or a site moved
+  to another host, is recorded before the restart, on the migration's login, with
+  `production-bootstrap --record-staging-keys` and `VALO_IDENTITY_KEYS_RECORD=approved-staging-keys`
+  (`--record-rehearsal-keys` and `approved-rehearsal-keys` for the rehearsal).
 - **`PAYSTACK_WEBHOOK_SECRET`** (the API): a comma-separated list of `whsec_` secrets, any of which a
   webhook may be signed with, so it rotates with an overlap. Add the new secret to the list, restart,
   move the provider to it, then remove the old one. In an emergency, remove the old one at once:

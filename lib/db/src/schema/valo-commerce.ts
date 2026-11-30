@@ -13,7 +13,12 @@ import {
   check,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
-import { currentWorkspace, linkedRowPolicy, workspaceRowPolicy } from "./valo-workspace-scope";
+import {
+  currentWorkspace,
+  linkedRowPolicy,
+  workspaceRowPolicy,
+  serviceRowPolicy,
+} from "./valo-workspace-scope";
 import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { valoWorkspaces } from "./valo-workspaces";
@@ -65,6 +70,12 @@ export const valoPrices = pgTable(
     carriesToLaterEditions: boolean("carries_to_later_editions").notNull().default(false),
     /** The price this one was carried from, at the release of its template's next edition. */
     carriedFrom: uuid("carried_from").references((): AnyPgColumn => valoPrices.id),
+    /**
+     * The VAT the amount includes, in basis points: nought when it includes none, as every price recorded
+     * before it does, up to 10,000 (docs/architecture/live-payments.md, slice 2b). Part of the terms: it never
+     * changes.
+     */
+    vatBasisPoints: integer("vat_basis_points").notNull().default(0),
   },
   (t) => [
     check("valo_prices_amount_kobo_check", sql`${t.amountKobo} > 0`),
@@ -73,6 +84,7 @@ export const valoPrices = pgTable(
     check("valo_prices_currency_check", sql`${t.currency} = 'NGN'`),
     // A price carried to a later edition carries on to the next.
     check("valo_prices_carried_check", sql`${t.carriedFrom} IS NULL OR ${t.carriesToLaterEditions}`),
+    check("valo_prices_vat_basis_points_check", sql`${t.vatBasisPoints} BETWEEN 0 AND 10000`),
   ],
 );
 /**
@@ -127,6 +139,8 @@ export const valoBundles = pgTable(
     effectiveFrom: timestamp("effective_from", { withTimezone: true }).notNull(),
     effectiveTo: timestamp("effective_to", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** The VAT the amount includes, in basis points, as a price's (docs/architecture/live-payments.md, slice 2b). */
+    vatBasisPoints: integer("vat_basis_points").notNull().default(0),
   },
   (t) => [
     // At most one version of a bundle has no end: the one in effect, or the one scheduled last.
@@ -141,6 +155,7 @@ export const valoBundles = pgTable(
     check("valo_bundles_currency_check", sql`${t.currency} = 'NGN'`),
     check("valo_bundles_approval_reference_check", sql`length(${t.approvalReference}) > 0`),
     check("valo_bundles_check", sql`${t.effectiveTo} IS NULL OR ${t.effectiveTo} > ${t.effectiveFrom}`),
+    check("valo_bundles_vat_basis_points_check", sql`${t.vatBasisPoints} BETWEEN 0 AND 10000`),
   ],
 );
 /**
@@ -221,6 +236,12 @@ export const valoOrders = pgTable(
      * carries, as every purchase did when it was made.
      */
     carriesToLaterEditions: boolean("carries_to_later_editions"),
+    /**
+     * The VAT its amount includes, in basis points, copied from the price or the bundle's version it buys, which
+     * the price book's guard checks and the order's terms guard keeps (docs/architecture/live-payments.md, slice
+     * 2b). Nought on every order made before.
+     */
+    vatBasisPoints: integer("vat_basis_points").notNull().default(0),
   },
   (t) => [
     uniqueIndex("valo_order_reference_unique").on(t.reference),
@@ -231,11 +252,13 @@ export const valoOrders = pgTable(
     check("valo_orders_amount_kobo_check", sql`${t.amountKobo} > 0`),
     check("valo_orders_offer_check", sql`num_nonnulls(${t.priceId}, ${t.bundleId}) = 1`),
     check("valo_orders_currency_check", sql`${t.currency} = 'NGN'`),
+    check("valo_orders_vat_basis_points_check", sql`${t.vatBasisPoints} BETWEEN 0 AND 10000`),
     check(
       "valo_orders_status_check",
       sql`${t.status} IN ('created', 'pending', 'abandoned', 'failed', 'verified_success', 'needs_review', 'reversed')`,
     ),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const valoPaymentEvents = pgTable(
@@ -273,6 +296,59 @@ export const valoPaymentEvents = pgTable(
         sql` union `,
       )})`,
     ),
+    serviceRowPolicy(),
+  ],
+);
+/**
+ * Finance's settlement of a provider event Valo could not match or process (docs/architecture/
+ * reconciliation.md, slice 3a): one for each event and the finding it was settled with. Why is a row of the
+ * staff access audit. The database's guard, `valo_payment_event_settlements_kept`, takes a settlement only
+ * from finance with that row written in the same transaction, and never changes or removes one. A customer's
+ * request has no access to it.
+ */
+export const valoPaymentEventSettlements = pgTable(
+  "valo_payment_event_settlements",
+  {
+    id: uuid("id").primaryKey(),
+    eventId: uuid("event_id").notNull(),
+    finding: text("finding").notNull(),
+    resolvedBy: text("resolved_by").notNull(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("valo_payment_event_settlement_unique").on(t.eventId, t.finding),
+    foreignKey({
+      name: "valo_payment_event_settlement_event_fk",
+      columns: [t.eventId],
+      foreignColumns: [valoPaymentEvents.id],
+    }),
+  ],
+);
+/**
+ * Each UTC day's reading of Paystack's own list of the successful payments it took
+ * (docs/architecture/reconciliation.md, slice 3b). The worker reads a day's list once the day has ended. A
+ * payment on it whose reference is no order's is recorded as a provider event that waits for finance, and
+ * so is a list that could not be read, or not read whole. It names no workspace, and a customer's request
+ * has no access to it.
+ */
+export const valoPaymentLists = pgTable(
+  "valo_payment_lists",
+  {
+    day: text("day").primaryKey(),
+    status: text("status").notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true }),
+    pages: integer("pages"),
+    transactions: integer("transactions"),
+    unmatched: integer("unmatched"),
+    finding: text("finding"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [
+    check("valo_payment_lists_day_check", sql`${t.day} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'`),
+    check("valo_payment_lists_status_check", sql`${t.status} IN ('pending', 'listed', 'needs_review')`),
+    check("valo_payment_lists_attempts_check", sql`${t.attempts} BETWEEN 0 AND 3`),
   ],
 );
 export const valoEntitlements = pgTable(
@@ -301,6 +377,7 @@ export const valoEntitlements = pgTable(
     }),
     check("valo_entitlements_status_check", sql`${t.status} IN ('active', 'suspended')`),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const valoPurchaseOutbox = pgTable(
@@ -323,6 +400,7 @@ export const valoPurchaseOutbox = pgTable(
       foreignColumns: [valoOrders.workspaceId, valoOrders.id],
     }),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const valoRefundRequests = pgTable(
@@ -372,6 +450,7 @@ export const valoRefundRequests = pgTable(
     ),
     check("valo_refund_requests_version_check", sql`${t.version} > 0`),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const valoRefundTransitions = pgTable(
@@ -395,6 +474,7 @@ export const valoRefundTransitions = pgTable(
       foreignColumns: [valoOrders.workspaceId, valoOrders.id],
     }),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const valoPaymentDisputes = pgTable(
@@ -426,6 +506,7 @@ export const valoPaymentDisputes = pgTable(
     }),
     check("valo_payment_disputes_amount_kobo_check", sql`${t.amountKobo} >= 0`),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const insertValoOrderSchema = createInsertSchema(valoOrders);
@@ -460,6 +541,7 @@ export const valoDisputeInformation = pgTable(
       foreignColumns: [valoPaymentDisputes.workspaceId, valoPaymentDisputes.orderId, valoPaymentDisputes.id],
     }),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const valoDisputeActions = pgTable(
@@ -525,6 +607,7 @@ export const valoDisputeActions = pgTable(
       sql`${t.status} IN ('prepared', 'dispatching', 'acknowledged', 'observed', 'unknown', 'cancelled')`,
     ),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const insertValoDisputeActionSchema = createInsertSchema(valoDisputeActions);
@@ -548,6 +631,7 @@ export const valoDisputeTransitions = pgTable(
       foreignColumns: [valoOrders.workspaceId, valoOrders.id],
     }),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const valoPaymentReconciliations = pgTable(
@@ -561,7 +645,15 @@ export const valoPaymentReconciliations = pgTable(
     day: text("day").notNull(),
     status: text("status").notNull().default("pending"),
     attempts: integer("attempts").notNull().default(0),
+    // When the provider last gave no answer that could be used. A waiting row is not tried again within
+    // the hour (docs/architecture/reconciliation.md, slice 1).
+    lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true }),
     finding: text("finding"),
+    // Finance's settlement of a difference the check found (docs/architecture/reconciliation.md, slice 2):
+    // what finance found, who settled it and when. Why is a row of the staff access audit.
+    outcome: text("outcome"),
+    resolvedBy: text("resolved_by"),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -574,8 +666,17 @@ export const valoPaymentReconciliations = pgTable(
     check("valo_payment_reconciliations_attempts_check", sql`${t.attempts} BETWEEN 0 AND 3`),
     check(
       "valo_payment_reconciliations_status_check",
-      sql`${t.status} IN ('pending', 'matched', 'needs_review')`,
+      sql`${t.status} IN ('pending', 'matched', 'needs_review', 'resolved')`,
+    ),
+    check(
+      "valo_payment_reconciliations_outcome_check",
+      sql`${t.outcome} IS NULL OR ${t.outcome} IN ('explained', 'no_payment_stands')`,
+    ),
+    check(
+      "valo_payment_reconciliations_resolution_check",
+      sql`(${t.status} = 'resolved') = (${t.outcome} IS NOT NULL AND ${t.resolvedBy} IS NOT NULL AND ${t.resolvedAt} IS NOT NULL)`,
     ),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );

@@ -121,6 +121,39 @@ test(
           assert.ok(!kept[0]!.text.includes("@"));
         },
       );
+      // docs/architecture/live-payments.md, slice 2a: a receipt and its message name the same seller.
+      await t.test(
+        "with Valo's business details, a receipt message names its seller as the receipt does, and still holds no address (PAY-009)",
+        async () => {
+          const a = await workspace();
+          const details = {
+            VALO_BUSINESS_NAME: "Synthetic Receipts Ltd",
+            VALO_BUSINESS_REGISTRATION: "RC 0000000 (synthetic)",
+            VALO_BUSINESS_ADDRESS: "1 Synthetic Way, Lagos (synthetic)",
+            VALO_BUSINESS_CONTACT: "receipts@valo.example.test",
+          };
+          const before = Object.fromEntries(Object.keys(details).map((name) => [name, process.env[name]]));
+          Object.assign(process.env, details);
+          try {
+            const { message } = await settled(a);
+            const sender = standInSender({ keep: true });
+            await dispatchDueMessages(sender, new Date(), { workspaceId: a.workspaceId });
+            const sent = sender.kept.find((kept) => kept.messageId === message.id);
+            assert.ok(sent);
+            assert.ok(
+              sent.text.includes(
+                "Sold by Synthetic Receipts Ltd, registered number RC 0000000 (synthetic), 1 Synthetic Way, Lagos (synthetic).",
+              ),
+            );
+            // The contact is on the receipt: the message holds no address of any kind.
+            assert.ok(!sent.text.includes("@"));
+          } finally {
+            for (const [name, value] of Object.entries(before))
+              if (value === undefined) delete process.env[name];
+              else process.env[name] = value;
+          }
+        },
+      );
 
       await t.test(
         "a pause holds every message until it is removed, and then the message is offered",
@@ -310,6 +343,33 @@ test(
       );
 
       await t.test(
+        "a sender's answer without a reference is no acceptance: neither a blank one, nor one that the address is stopped, which only an optional message is given",
+        async () => {
+          const a = await workspace(),
+            now = new Date();
+          for (const answer of [{ providerMessageId: "  " }, { suppressed: true } as const]) {
+            const { message } = await settled(a);
+            const sender: MessageSender = { name: "synthetic-email-service", send: async () => answer };
+            assert.equal(await dispatchMessage(a.workspaceId, message.id, sender, now), "queued");
+            const after = await row(message.id);
+            // Every message of the outbox is a necessary one, owed whatever became of its address. It is
+            // not taken, and is offered again at its next time.
+            assert.deepEqual(
+              [
+                after.status,
+                after.reason,
+                after.attempts,
+                after.sender,
+                after.providerMessageId,
+                after.acceptedAt,
+              ],
+              ["queued", "SENDER_DID_NOT_TAKE", 1, null, null, null],
+            );
+          }
+        },
+      );
+
+      await t.test(
         "an attempt whose process stopped is offered again once its lease ends, and never past the sender's replay window",
         async () => {
           const a = await workspace();
@@ -439,8 +499,8 @@ test(
           assert.equal(await dispatchMessage(b.workspaceId, theirs.id, sender, now), "cancelled");
           assert.equal((await row(theirs.id)).reason, "RECORD_NOT_FOUND");
           assert.deepEqual(
-            sender.kept.map((m) => [m.messageId, m.recipient.identityId]),
-            [[own.id, a.identityId]],
+            sender.kept.map((m) => [m.messageId, m.recipient]),
+            [[own.id, { identityId: a.identityId }]],
           );
         },
       );

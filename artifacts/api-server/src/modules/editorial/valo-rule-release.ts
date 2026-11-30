@@ -16,7 +16,7 @@ import {
   lockSourceState,
 } from "../sources";
 import { currentAssessmentDate, releasedRegistry, ruleReleaseEligible } from "../rules";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 
 /** A new version of a rule, as the editorial pipeline hands it over for release (ADM-004). */
 export type RuleReleaseRequest = {
@@ -96,7 +96,7 @@ export async function planStoredRuleRelease(
   guidance?: { hash: string; ownerApproved: boolean },
 ): Promise<RuleReleasePlan> {
   const { db } = await import("@workspace/db");
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   const parsed = ruleSchema.safeParse(request.rule);
   const registry = await releasedRegistry(db, now);
   const saved = await db.execute<{ facts: unknown }>(
@@ -147,7 +147,7 @@ export async function applyStoredRuleRelease(
   options: { now?: Date; readText?: (snapshotId: string, checksum: string) => Promise<string> } = {},
 ) {
   const { db, valoRuleReleases } = await import("@workspace/db");
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   const now = options.now ?? new Date();
   const plan = await planStoredRuleRelease(request, now);
   if (plan.decision !== "ready") throw new Error(`RULE_RELEASE_BLOCKED:${plan.reasons.join(",")}`);

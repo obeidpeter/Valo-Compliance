@@ -22,6 +22,9 @@ import { assertRecoveryEffectsAllowed } from "../../platform/valo-recovery-effec
 import { renderDocument } from "../../lib/valo-render";
 import { setting } from "../../platform/settings";
 import { singleRow } from "../../platform/rows";
+import { testOrders } from "./valo-refund-provider";
+import { purchaseReceiptDocument } from "./purchase-receipt-document";
+import { businessDetails } from "../../platform/business-details";
 import {
   DISPUTE_POLICY,
   cancelUnsentDisputeWork,
@@ -36,6 +39,7 @@ import {
   transition,
   type Order,
 } from "./valo-dispute-views";
+import { allows } from "../../platform/profile-capabilities";
 export {
   DISPUTE_POLICY,
   cancelUnsentDisputeWork,
@@ -158,34 +162,8 @@ export async function prepareDisputeAction(actor: FinanceActor, id: string, raw:
   });
 }
 export async function renderPurchaseReceipt(order: Order) {
-  const amount = BigInt(order.amountKobo),
-    text = [
-      "Order reference: " + order.reference,
-      "Provider test transaction: " + order.providerTransactionId,
-      "Original purchase: " + order.line.title,
-      "Original amount NGN " + amount / 100n + "." + (amount % 100n).toString().padStart(2, "0"),
-      "Licence version: " + order.line.licenceVersion,
-      order.line.licenceText,
-      "Order created at (not a delivery date): " + order.createdAt.toISOString(),
-      "No customer name, delivery date or proof of fulfilment is inferred.",
-    ];
   return renderDocument(
-    {
-      title: "Valo purchase receipt — development",
-      content: {
-        fields: {
-          issuerName: "Valo",
-          recipientName: "",
-          documentNumber: order.reference,
-          issueDate: "",
-          dueDate: "",
-          notes: "Original purchase record; later statuses are separate.",
-        },
-        blocks: text.map((s, i) => ({ id: "receipt-" + i, type: "paragraph", text: s, rows: [] })),
-        selectedClauses: [],
-        formatting: { font: "sans", accent: "forest" },
-      },
-    },
+    purchaseReceiptDocument(order, testOrders(), businessDetails()),
     "pdf",
     1,
     "purchase_receipt",
@@ -215,8 +193,7 @@ export async function controlDisputeAction(
     );
     if (
       provider !== disputeTransport &&
-      (setting("NODE_ENV") !== "development" ||
-        setting("REPLIT_DEPLOYMENT") ||
+      (!allows("development-tooling") ||
         setting("VALO_RUN_DISPUTE_TESTS") !== "synthetic-development-only" ||
         !order.requestedBy.startsWith("synthetic-dispute-"))
     )
@@ -557,8 +534,7 @@ export async function linkFinanceDispute(
   });
   if (
     provider !== disputeTransport &&
-    (setting("NODE_ENV") !== "development" ||
-      setting("REPLIT_DEPLOYMENT") ||
+    (!allows("development-tooling") ||
       setting("VALO_RUN_DISPUTE_TESTS") !== "synthetic-development-only" ||
       !order.requestedBy.startsWith("synthetic-dispute-"))
   )
@@ -613,8 +589,7 @@ export async function reconcileDisputeActions(provider: DisputeTransport = dispu
     if (!saved || !provider.configured()) continue;
     if (
       provider !== disputeTransport &&
-      (setting("NODE_ENV") !== "development" ||
-        setting("REPLIT_DEPLOYMENT") ||
+      (!allows("development-tooling") ||
         setting("VALO_RUN_DISPUTE_TESTS") !== "synthetic-development-only" ||
         !saved.order.requestedBy.startsWith("synthetic-dispute-"))
     )

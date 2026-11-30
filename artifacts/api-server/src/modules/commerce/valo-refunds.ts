@@ -21,13 +21,18 @@ import {
   refundProvider,
   assertRefundMatch,
   refundBalance,
+  LIVE_REFUNDS_WAIT,
   TEST_REFUND_POLICY,
   TEST_REFUND_POLICY_VERSION,
+  testOrders,
   type RefundProvider,
 } from "./valo-refund-provider";
+import { UnmatchedPaymentEvent } from "./valo-paystack-contract";
 import { setting } from "../../platform/settings";
 import { singleRow } from "../../platform/rows";
 import { queueMessage } from "../messages";
+import { allows } from "../../platform/profile-capabilities";
+import { refundPolicyInEffect, refundPolicyRecorded, refundPolicyWordsInEffect } from "./refund-policy";
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Refund = typeof valoRefundRequests.$inferSelect;
 export type FinanceActor = { identityId: string; recentMfa: boolean; verifiedAt: number };
@@ -141,9 +146,17 @@ async function openDispute(tx: Tx, orderId: string) {
 }
 export async function requestOrderRefund(actor: WorkspaceActor, id: string, raw: unknown) {
   const input = RequestCommerceRefundBody.strict().parse(raw);
+  const live = !testOrders();
   return db.transaction(async (tx) => {
     const order = await orderLock(tx, id, actor.workspaceId);
     await authorizeWorkspaceWrite(tx, actor);
+    // A live order's refund is asked for under the version of Valo's refund policy in effect (live payments,
+    // slice 2c), held so that a version the owner is recording waits for this request, or this request for it;
+    // until one is recorded none is taken, whatever is asked, and nothing is written. A test order's refund is
+    // asked for under the test policy.
+    const policy = live ? await refundPolicyInEffect(tx, { hold: true }) : null;
+    if (live && !policy) throw new ValoProblem(409, LIVE_REFUNDS_WAIT);
+    const policyVersion = policy?.version ?? TEST_REFUND_POLICY_VERSION;
     const [old] = await tx
       .select()
       .from(valoRefundRequests)
@@ -166,6 +179,14 @@ export async function requestOrderRefund(actor: WorkspaceActor, id: string, raw:
         );
       return { reference: old.id, status: old.status };
     }
+    // The customer accepted the version they were shown, and only that one is taken.
+    if (input.acceptedPolicyVersion !== policyVersion)
+      throw new ValoProblem(
+        409,
+        live
+          ? "Valo's refund policy changed since you read it. Read the version now in effect and ask again. Nothing was changed."
+          : "Accept the test refund policy to ask for this refund. Nothing was changed.",
+      );
     const subject = quotaSubjectHash(setting("SESSION_SECRET"), "user", actor.identityId);
     for (const [bucket, window] of [
       ["refund-create", "minute"],
@@ -201,18 +222,12 @@ export async function requestOrderRefund(actor: WorkspaceActor, id: string, raw:
           reason: input.reason,
           amountKobo: input.amountKobo,
           requestKey: input.requestKey,
-          reference: `vr-test-${refundId}`,
-          policyVersion: TEST_REFUND_POLICY_VERSION,
+          reference: live ? `vr-${refundId}` : `vr-test-${refundId}`,
+          policyVersion,
         })
         .returning(),
     );
-    await transition(
-      tx,
-      row,
-      actor.identityId,
-      "requested",
-      "Customer accepted " + TEST_REFUND_POLICY_VERSION,
-    );
+    await transition(tx, row, actor.identityId, "requested", "Customer accepted " + policyVersion);
     return { reference: row.id, status: row.status };
   });
 }
@@ -229,6 +244,8 @@ export async function financeRefunds(actor: FinanceActor) {
         .orderBy(desc(valoPaymentDisputes.checkedAt))
         .limit(100),
       policy: TEST_REFUND_POLICY,
+      // The version of Valo's refund policy in effect, under which a live order's refund is asked for (slice 2c).
+      liveRefundPolicy: testOrders() ? null : await refundPolicyWordsInEffect(tx),
     };
   });
 }
@@ -242,7 +259,13 @@ export async function decideRefund(actor: FinanceActor, id: string, raw: unknown
     if (row.status !== "requested")
       throw new ValoProblem(409, "Only an undecided request can be approved or rejected.");
     if (input.decision === "approve") {
-      if (!row.amountKobo || row.policyVersion !== TEST_REFUND_POLICY_VERSION)
+      // A test order's refund is approved only under the test policy, and a live order's only under a recorded
+      // version of Valo's refund policy (slice 2c).
+      const underPolicy =
+        row.policyVersion === TEST_REFUND_POLICY_VERSION
+          ? testOrders()
+          : !testOrders() && (await refundPolicyRecorded(tx, row.policyVersion));
+      if (!row.amountKobo || !underPolicy)
         throw new ValoProblem(
           409,
           "Legacy amount or policy is unconfirmed. Reject with a reason and request an explicit replacement.",
@@ -294,8 +317,7 @@ export async function processRefund(
     const { row, order } = await refundLock(tx, id);
     if (
       provider !== refundProvider &&
-      (setting("NODE_ENV") !== "development" ||
-        setting("REPLIT_DEPLOYMENT") ||
+      (!allows("development-tooling") ||
         setting("VALO_RUN_REFUND_TESTS") !== "synthetic-development-only" ||
         !order.requestedBy.startsWith("synthetic-refund-"))
     )
@@ -530,7 +552,7 @@ export async function processRefundQueue() {
 export async function handleRefundEvent(reference: string) {
   if (!refundProvider.configured()) return false;
   const [row] = await db.select().from(valoRefundRequests).where(eq(valoRefundRequests.reference, reference));
-  if (!row) throw new ValoProblem(409, "Unmatched refund event requires finance reconciliation.");
+  if (!row) throw new UnmatchedPaymentEvent("Unmatched refund event requires finance reconciliation.");
   // Ignore the event's claimed status/amount. Poll the canonical provider record.
   await db.update(valoRefundRequests).set({ nextAttemptAt: null }).where(eq(valoRefundRequests.id, row.id));
   await processRefund(row.id, refundProvider, true);

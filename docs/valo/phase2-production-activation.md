@@ -71,15 +71,21 @@ disabled. No production app or resources have been provisioned. Provider provisi
 new production credentials require owner approval. Database/storage usage must
 stay within separately approved limits; this compute quote is not a total bill.
 
-Use the existing frozen dependency installation and API build, then run
+Use the existing frozen dependency installation, API build and web app build
+(`pnpm --filter @workspace/valo run build`), then run
 `python3 scripts/ops/release_manifest.py .` in the clean checkout. The manifest pins
-the compiled API/worker/supervisor/operator files, host scripts, reviewed queue SQL
+the compiled API/worker/supervisor/operator files, the web app's compiled build, the
+repository's documents that the API reads at run time, host scripts, reviewed queue SQL
 and lockfile. A changed, missing or extra executable fails startup. Runtime does
 not require a `.git` directory. Build the external native dependencies and Chromium
 needed by document rendering before attempting export canaries.
 
 Provision an empty, separate production DB; apply the reviewed full migration
-chain there. Read its new instance UUID. Configure deployment secrets with:
+chain there with the release's own command,
+`VALO_MIGRATION_DATABASE_URL=<that database> node dist/database-migrate.mjs`, and
+confirm with `--check`, which then finds nothing pending. The command takes a lock
+of its own and refuses a database with tables but no ledger, and a ledger holding
+a migration the release lacks or has changed. Read its new instance UUID. Configure deployment secrets with:
 
 - `NODE_ENV=production`, `VALO_RUNTIME_ACTIVATION=private-rehearsal-v1`;
 - `VALO_RELEASE_SHA` equal to the manifest commit;
@@ -87,7 +93,8 @@ chain there. Read its new instance UUID. Configure deployment secrets with:
 - `PRIVATE_OBJECT_DIR` for exclusion checking and a non-overlapping
   `VALO_PRODUCTION_PRIVATE_OBJECT_DIR`;
 - `VALO_WORKER_TOPOLOGY=replit-reserved-vm-same-app`, `VALO_WORKER_REPLICAS=1`;
-- public API `PORT` and a distinct internal `VALO_WORKER_HEALTH_PORT`;
+- public API `PORT`, a distinct internal `VALO_WORKER_HEALTH_PORT` and the web app's `VALO_WEB_PORT`,
+  which it listens on at this machine's loopback address;
 - separate production worker/operations Healthchecks capabilities;
 - `VALO_CUSTOMER_AI_ENABLED`, `VALO_SANDBOX_CHECKOUT_ENABLED`,
   `VALO_SANDBOX_REFUNDS_ENABLED` and `VALO_SANDBOX_DISPUTES_ENABLED` explicitly `false`.
@@ -102,10 +109,43 @@ business tables, verifies the new database identity, installs the pinned queue S
 only when absent, creates the two reviewed queues, verifies their configuration
 and assigns the production storage binding **in one transaction**. Existing queue
 schemas are checked, never silently repaired. Remove the bootstrap opt-in afterward.
+It runs, as the release's migration command does, on `VALO_MIGRATION_DATABASE_URL`, the
+login that owns the schema, and refuses without it. It also records the sign-in instance and
+the payment mode the configuration names, none without their keys, and the API and the worker
+then refuse a configuration that names others (`PRODUCTION_SIGNIN_INSTANCE_MISMATCH`,
+`PRODUCTION_PAYMENT_MODE_MISMATCH`; docs/architecture/launch-profiles.md, slice 5). After a
+key is added or changed, record it on the same login with `production-bootstrap.mjs
+--record-rehearsal-keys` and `VALO_IDENTITY_KEYS_RECORD=approved-rehearsal-keys`, then remove
+that opt-in too. Live payments, which open only in a launched production and only on the owner's
+approval of their own checklist, follow the [live payments runbook](live-payments-runbook.md).
+
+The launch is the owner's ([the launch change](../architecture/launch-change.md)): only a build
+that carries the owner's approval of the launch (`LAUNCH_APPROVAL`) serves customers, and only on
+a database the launch command made production's. With the API and the worker stopped, run the
+built `production-bootstrap.mjs --launch-production` on the same login, with
+`VALO_PRODUCTION_LAUNCH=approved-production-launch`, once, on the rehearsal's database emptied of
+its fixtures or on a new one. It refuses a build without the approval, another database, and one
+that holds a workspace, an order, a privacy request or an erasure; it schedules the operational
+jobs a launched production runs and marks the database `production`, in one transaction, and
+checks it as start-up will. Remove the opt-in afterward. A build without the approval refuses the
+launched database (`PRODUCTION_DATABASE_IDENTITY_MISMATCH`), and a launched build refuses a
+database the command has not launched (`PRODUCTION_LAUNCH_COMMAND_REQUIRED`).
+
+Then give the API's and the worker's own login a password: store at least 24 printable
+ASCII characters as `VALO_SERVICE_LOGIN_PASSWORD`, run
+`node lib/db/scripts/service-login.mjs --print-url` with the migration's connection string
+as `DATABASE_URL`, and store the printed string as the deployment's `DATABASE_URL`. The API
+and the worker refuse to start on a login that owns or can change the schema
+(`PRODUCTION_DATABASE_LOGIN_OWNS_SCHEMA`; docs/architecture/launch-profiles.md, slice 4).
+
+Then check the host with `node artifacts/api-server/dist/host-compatibility.mjs` in the
+deployment's configuration, on that `DATABASE_URL`, as the operating runbooks' "Checking a
+host" describes: the renderer's browser, the database's connection limit, the site's domain, the
+sign-in provider and the providers' hosts (OPS-007).
 
 Run `python3 scripts/ops/launch_rehearsal.py` as the Reserved VM command. It runs
-the full database-bound rehearsal preflight and supervises API and worker groups
-with bounded restarts and graceful shutdown. The worker health port stays internal.
+the full database-bound rehearsal preflight and supervises the web app, API and worker
+groups with bounded restarts and graceful shutdown. The worker health port stays internal.
 Require provider restart, real private storage/export canaries, external DOWN/UP
 delivery, deployment restart, off-host backup schedule and recovery evidence
 before considering public release. Replit's actual termination budget remains a

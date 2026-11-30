@@ -23,6 +23,7 @@ import { ReleaseNotices } from "@/components/release-notices";
 import { KIND_LABEL } from "@/components/resource-parts";
 import { useIdentity } from "@/islands/identity-store";
 import { updatedLine } from "@/lib/library-change";
+import { templateSignInPath } from "@/lib/template-return";
 
 function Unavailable() {
   return (
@@ -361,7 +362,11 @@ export function TemplateDetail({
                           ? "Sign in to download the template."
                           : "Sign in to make your own copy or download the blank file. Your copy is kept in your own workspace."}
                     </p>
-                    <Link href="/sign-in" className="btn btn-primary w-full" data-testid="link-sign-in">
+                    <Link
+                      href={templateSignInPath(t.slug)}
+                      className="btn btn-primary w-full"
+                      data-testid="link-sign-in"
+                    >
                       Sign in to continue
                     </Link>
                   </>

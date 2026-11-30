@@ -1,10 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { formatKobo } from "@workspace/valo-core/money";
 import {
+  orderVat,
   premiumPriceStatus,
   premiumPriceTerms,
   premiumPriceTermsId,
   recordPremiumPrice,
+  vatRateText,
 } from "../modules/commerce";
 import { assertDevelopmentRuntime } from "../platform/valo-development-runtime";
 
@@ -19,7 +21,9 @@ import { assertDevelopmentRuntime } from "../platform/valo-development-runtime";
  *     prices. Read-only.
  *   pnpm --filter @workspace/api-server price:premium preview --edition <edition ID> \
  *     --amount <naira> --licence-version <version> --licence-file <file> --tax <tax treatment> \
- *     [--from now|<ISO time with offset>] [--carries yes|no]
+ *     --vat <percent> [--from now|<ISO time with offset>] [--carries yes|no]
+ *     --vat is the VAT the amount includes, as a percentage with up to two decimals: 0 when it includes
+ *     none (docs/architecture/live-payments.md, slice 2b); it is part of the terms and their checksum.
  *     --carries yes records the price for each later edition of the template as it is released
  *     (docs/architecture/commercial-settings.md, slice 2); it is part of the terms and their checksum.
  *     Prints the exact terms and their checksum. Writes nothing.
@@ -30,7 +34,7 @@ import { assertDevelopmentRuntime } from "../platform/valo-development-runtime";
  */
 const usage =
   "usage: premium-price.ts status | preview <terms> | record <terms> --approved-by <who> --reference <where> --confirm <checksum>; " +
-  "terms: --edition <id> --amount <naira> --licence-version <version> --licence-file <file> --tax <text> [--from now|<ISO time>] [--carries yes|no]";
+  "terms: --edition <id> --amount <naira> --licence-version <version> --licence-file <file> --tax <text> --vat <percent> [--from now|<ISO time>] [--carries yes|no]";
 const [mode, ...rest] = process.argv.slice(2);
 const option = (name: string) => {
   const index = rest.indexOf(name);
@@ -46,9 +50,18 @@ async function terms() {
     licenceVersion: option("--licence-version"),
     licenceText: await readFile(file, "utf8"),
     taxTreatment: option("--tax"),
+    vat: option("--vat"),
     from: option("--from"),
     carries: option("--carries"),
   });
+}
+
+/** The VAT the amount includes, as the owner confirms it: its rate and what it makes of the amount. */
+function vatLine(value: { amountKobo: number; vatBasisPoints: number }) {
+  const vat = orderVat(value);
+  return vat
+    ? `${vatRateText(vat.basisPoints)}, ${formatKobo(BigInt(vat.vatKobo))} of the amount; ${formatKobo(BigInt(vat.withoutVatKobo))} without it`
+    : "none (0%)";
 }
 
 function describe(value: Awaited<ReturnType<typeof terms>>) {
@@ -58,6 +71,7 @@ function describe(value: Awaited<ReturnType<typeof terms>>) {
     `licence version: ${value.licenceVersion}`,
     `licence text:    ${value.licenceText.length} characters, starting "${value.licenceText.slice(0, 60)}"`,
     `tax treatment:   ${value.taxTreatment}`,
+    `VAT included:    ${vatLine(value)}`,
     `starts:          ${value.from}`,
     `later editions:  ${value.carries ? "carries to each one as it is released" : "does not carry"}`,
   ].join("\n");
@@ -77,6 +91,7 @@ try {
           console.log(
             `  ${formatKobo(BigInt(p.amountKobo))}, licence ${p.licenceVersion}, from ${p.effectiveFrom.toISOString()}` +
               (p.effectiveTo ? ` to ${p.effectiveTo.toISOString()}` : "") +
+              (p.vatBasisPoints ? `, includes VAT at ${vatRateText(p.vatBasisPoints)}` : "") +
               (p.carriesToLaterEditions ? ", carries to later editions" : "") +
               (p.carriedFrom ? `, carried from price ${p.carriedFrom}` : "") +
               ` (price ${p.priceId})`,

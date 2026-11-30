@@ -6,9 +6,11 @@ import {
   type OwnerPricePreview,
   type OwnerPriceTerms,
 } from "@workspace/api-client-react";
-import { formatDateTime, formatNaira, lagosClockTime } from "@/lib/format";
+import { formatDateTime, formatNaira, formatPercent, lagosClockTime } from "@/lib/format";
 import { describeError } from "@/lib/describe-error";
 import { ErrorState } from "./states";
+import { launchedSite } from "@/lib/launch";
+import { siteOrdersInTestMode } from "@/lib/order-status-words";
 
 const field = "mt-1 block w-full rounded-lg border border-border bg-background p-2";
 
@@ -25,6 +27,7 @@ export function OwnerPrices() {
   const [licenceVersion, setLicenceVersion] = useState("");
   const [licenceText, setLicenceText] = useState("");
   const [taxTreatment, setTaxTreatment] = useState("");
+  const [vat, setVat] = useState("");
   const [startsNow, setStartsNow] = useState(true);
   const [startsAt, setStartsAt] = useState("");
   const [carries, setCarries] = useState(false);
@@ -47,6 +50,7 @@ export function OwnerPrices() {
     licenceVersion: licenceVersion.trim(),
     licenceText: licenceText.trim(),
     taxTreatment: taxTreatment.trim(),
+    vat: vat.trim(),
     from: startsNow ? "now" : lagosClockTime(startsAt),
     carries,
   });
@@ -81,7 +85,12 @@ export function OwnerPrices() {
       );
     });
   const ready = Boolean(
-    edition && amount.trim() && licenceVersion.trim() && licenceText.trim() && taxTreatment.trim(),
+    edition &&
+    amount.trim() &&
+    licenceVersion.trim() &&
+    licenceText.trim() &&
+    taxTreatment.trim() &&
+    vat.trim(),
   );
   return (
     <section className="surface mt-8 p-5 sm:p-7" aria-labelledby="owner-prices-heading">
@@ -91,8 +100,10 @@ export function OwnerPrices() {
       <p className="mt-2 text-sm">
         Only you decide a price, its licence and its tax treatment. A price starts when you say, closes the
         template's open price at that moment, and never changes afterwards. Orders already made keep the price
-        and terms they were made at. Checkout runs only in test mode here, and recording a price takes no
-        payment.
+        and terms they were made at.{" "}
+        {siteOrdersInTestMode(launchedSite())
+          ? "Checkout runs only in test mode here, and recording a price takes no payment."
+          : "Recording a price takes no payment."}
       </p>
       {result.isError ? (
         <ErrorState error={result.error} onRetry={() => result.refetch()} />
@@ -115,6 +126,9 @@ export function OwnerPrices() {
                         {formatNaira(price.amountKobo)} from {formatDateTime(price.effectiveFrom)}
                         {price.effectiveTo ? ` to ${formatDateTime(price.effectiveTo)}` : ""} · licence{" "}
                         {price.licenceVersion} · {price.taxTreatment}
+                        {price.vatBasisPoints
+                          ? ` · includes VAT at ${formatPercent(price.vatBasisPoints)}`
+                          : ""}
                         {price.carriedFrom ? " · carried from an earlier edition" : ""}
                         {price.carriesToLaterEditions ? " · carries to later editions" : ""}
                       </li>
@@ -197,6 +211,19 @@ export function OwnerPrices() {
                 disabled={busy}
               />
             </div>
+            <div>
+              <label className="block text-sm font-medium" htmlFor={id + "-vat"}>
+                VAT the amount includes, as a percentage: 0 if none, such as 7.5
+              </label>
+              <input
+                id={id + "-vat"}
+                className={field}
+                inputMode="decimal"
+                value={vat}
+                onChange={(e) => edit(setVat)(e.target.value)}
+                disabled={busy}
+              />
+            </div>
             <fieldset className="text-sm">
               <legend className="font-medium">When it starts</legend>
               <label className="mt-1 flex items-center gap-2">
@@ -272,6 +299,14 @@ export function OwnerPrices() {
                 <div>
                   <dt className="font-semibold">Tax treatment</dt>
                   <dd>{preview.terms.taxTreatment}</dd>
+                </div>
+                <div>
+                  <dt className="font-semibold">VAT included</dt>
+                  <dd data-testid="owner-price-vat">
+                    {preview.vat
+                      ? `${formatPercent(preview.vat.basisPoints)}: ${formatNaira(preview.vat.vatKobo)} of the amount, ${formatNaira(preview.vat.withoutVatKobo)} without it`
+                      : "None"}
+                  </dd>
                 </div>
                 <div>
                   <dt className="font-semibold">Starts</dt>

@@ -1,6 +1,6 @@
 import { check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import { workspaceRowPolicy } from "./valo-workspace-scope";
+import { workspaceRowPolicy, serviceRowPolicy } from "./valo-workspace-scope";
 import { valoWorkspaces } from "./valo-workspaces";
 
 /**
@@ -36,6 +36,7 @@ export const valoRuleNotices = pgTable(
       sql`${t.kind} IN ('replaced', 'withdrawn') AND ((${t.kind} = 'replaced') = (${t.replacementVersion} IS NOT NULL)) AND ${t.results} >= 0 AND ${t.tasks} >= 0 AND (${t.results} > 0 OR ${t.tasks} > 0)`,
     ),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export type ValoRuleNotice = typeof valoRuleNotices.$inferSelect;

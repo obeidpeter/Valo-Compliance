@@ -27,6 +27,12 @@ const env: NodeJS.ProcessEnv = {
   DATABASE_URL: `postgresql://${user}@localhost:58464/valo_rehearsal?host=${encodeURIComponent(directory)}`,
 };
 const options = { env, cwd: root, maxBuffer: 2000000 };
+// The renderer's browser as this machine has it, and nothing else of the drill's own environment.
+const browserEnv = Object.fromEntries(
+  ["CHROMIUM_EXECUTABLE_PATH", "PLAYWRIGHT_BROWSERS_PATH"].flatMap((name) =>
+    process.env[name] ? [[name, process.env[name]]] : [],
+  ),
+);
 const report: Record<string, unknown> = {
   scope: "disposable-production-mode-runtime",
   managedDatabaseRead: false,
@@ -46,6 +52,25 @@ async function child(name: string, vars: NodeJS.ProcessEnv) {
     env: vars,
     stdio: ["ignore", log.fd, log.fd],
   });
+}
+/** The process's exit code, once it has exited. */
+async function exited(child: ChildProcess) {
+  if (child.exitCode !== null) return child.exitCode;
+  return new Promise<number | null>((done) => child.once("exit", (code) => done(code)));
+}
+/** The promise's value, or "timed-out" once `ms` have passed. */
+async function within<T>(promise: Promise<T>, ms: number): Promise<T | "timed-out"> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<"timed-out">((done) => {
+        timer = setTimeout(() => done("timed-out"), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 async function stop(child: ChildProcess | undefined) {
   if (!child || child.exitCode !== null) return;
@@ -108,11 +133,42 @@ try {
   } finally {
     await admin.end();
   }
-  await exec(
-    "pnpm",
-    ["--filter", "@workspace/db", "exec", "drizzle-kit", "migrate", "--config", "./drizzle.config.ts"],
-    options,
-  );
+  // The release's own migration command, as the API image carries it (docs/architecture/packaging.md,
+  // slice 3), migrates the empty database, and its check then finds nothing pending.
+  const migration = { ...options, env: { PATH: env.PATH, VALO_MIGRATION_DATABASE_URL: env.DATABASE_URL } };
+  const migrated = JSON.parse(
+    (await exec(process.execPath, [join(root, "artifacts/api-server/dist/database-migrate.mjs")], migration))
+      .stdout,
+  ) as { migrations: string; shipped: number; migrated: string[] };
+  assert.equal(migrated.migrations, "migrated");
+  assert.equal(migrated.migrated.length, migrated.shipped);
+  const checked = JSON.parse(
+    (
+      await exec(
+        process.execPath,
+        [join(root, "artifacts/api-server/dist/database-migrate.mjs"), "--check"],
+        migration,
+      )
+    ).stdout,
+  ) as { migrations: string; pending: string[] };
+  assert.deepEqual([checked.migrations, checked.pending], ["up to date", []]);
+  report.releaseMigrationCommand = {
+    migrated: migrated.migrated.length,
+    pendingAfter: checked.pending.length,
+  };
+  // The API and the worker log in as the service login, which owns nothing (docs/architecture/
+  // launch-profiles.md, slice 4); the migration command above and the bootstrap below use the owner's.
+  const serviceUrl = (
+    await exec(process.execPath, [join(root, "lib/db/scripts/service-login.mjs"), "--print-url"], {
+      ...options,
+      env: {
+        PATH: env.PATH,
+        DATABASE_URL: env.DATABASE_URL,
+        VALO_SERVICE_LOGIN_PASSWORD: randomBytes(24).toString("hex"),
+      },
+    })
+  ).stdout.trim();
+  assert.match(serviceUrl, /^postgresql:\/\/valo_service_login:/);
   const construction = await readFile(join(root, "lib/db/drizzle/pg-boss-development.sql"), "utf8");
   database = new Client({ host: directory, port: 58464, user, database: "valo_rehearsal" });
   database.on("error", () => {
@@ -181,15 +237,54 @@ try {
       .storage_fingerprint,
     scoped.storageFingerprint,
   );
+  report.phase = "owning-login";
+  // Production refuses to start as a login that owns the schema: the owner's, as the API's own would be.
+  const owning = await child("index", prod);
+  const refusal = await within(exited(owning), 30000);
+  if (refusal === "timed-out") {
+    owning.kill("SIGKILL");
+    throw Object.assign(Error("OWNING_LOGIN_ACCEPTED"), { code: "OWNING_LOGIN_ACCEPTED" });
+  }
+  assert.notEqual(refusal, 0, "production started on a login that owns the schema");
+  assert.match(await readFile(join(directory, "index.log"), "utf8"), /PRODUCTION_DATABASE_LOGIN_OWNS_SCHEMA/);
+  report.owningLoginRefused = true;
+  report.phase = "host-compatibility";
+  // OPS-007's checks that need no network, by the built command on this machine, in this profile's own
+  // configuration and on the API's login (docs/architecture/host-compatibility.md): the renderer's browser
+  // prints a PDF, and the database's limit holds every connection the deployment may open.
+  const probe = await exec(
+    process.execPath,
+    [join(root, "artifacts/api-server/dist/host-compatibility.mjs"), "--only", "browser,database"],
+    { ...options, env: { ...prod, DATABASE_URL: serviceUrl, ...browserEnv } },
+  );
+  const checks = probe.stdout
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line) as { check?: string; passed?: boolean; checks?: number });
+  assert.deepEqual(
+    checks.slice(0, -1).map((line) => [line.check, line.passed]),
+    [
+      ["browser", true],
+      ["database", true],
+    ],
+    probe.stdout,
+  );
+  assert.deepEqual(checks.at(-1), { checks: 2, passed: 2 });
+  report.hostCompatibility = true;
   report.phase = "production-runtime";
-  api = await child("index", prod);
-  worker = await child("export-worker", prod);
+  const service = { ...prod, DATABASE_URL: serviceUrl };
+  api = await child("index", service);
+  worker = await child("export-worker", service);
   await ready(8095, "/api/healthz", api);
   await ready(8096, "/readyz", worker);
   for (const [path, method] of [
     ["/api/workspace", "GET"],
     ["/api/admin/staff-roles", "GET"],
     ["/api/webhooks/paystack", "POST"],
+    ["/api/webhooks/email", "POST"],
+    ["/api/public/unsubscribe", "POST"],
+    ["/api/public/unsubscribe/one-click?t=synthetic", "POST"],
+    ["/api/public/unsubscribe/one-click?t=synthetic", "GET"],
     ["/api/public/catalogue", "GET"],
     ["/", "GET"],
   ] as const) {
@@ -199,6 +294,7 @@ try {
   }
   report.apiReady = true;
   report.realProductionWorkerReady = true;
+  report.serviceLoginRuntime = true;
   report.customerAndWebhookRoutesClosed = true;
   await stop(api);
   await stop(worker);

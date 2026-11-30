@@ -14,6 +14,41 @@ import { changeNote, libraryAction, templateDetails, withdrawalReason } from "./
 
 type Call = (path: string, body?: unknown, actor?: string) => Promise<Response>;
 
+/**
+ * Runs `check` with all AI and the drafting assistant paused through the system area's own control, as
+ * staff pause them in a model outage, after showing that AI is refused, and removes both pauses after.
+ */
+async function withAIPaused(tag: string, check: () => Promise<void>) {
+  const { db } = await import("@workspace/db");
+  const { actOnSourceControls, withSafetyDispatch } = await import("../modules/sources");
+  const identityId = "synthetic-premium-system-" + tag;
+  await db.execute(
+    sql`insert into valo_staff_assignments(id,identity_id,role,active,granted_by,reason) values(${randomUUID()}::uuid,${identityId},'system',true,'synthetic-ci','Controlled CI fixture only')`,
+  );
+  const set = (action: "pause_service" | "resume_service", service: "ai" | "drafting") =>
+    actOnSourceControls(
+      { identityId, recentMfa: true, verifiedAt: Date.now() },
+      {
+        action,
+        service,
+        requestKey: randomUUID(),
+        reason: "Synthetic pause of all AI during a model outage, for a CI test only.",
+      },
+    );
+  await set("pause_service", "ai");
+  try {
+    await set("pause_service", "drafting");
+    await assert.rejects(
+      withSafetyDispatch("ai", async () => "not reached"),
+      /temporarily paused/,
+    );
+    await check();
+  } finally {
+    await set("resume_service", "drafting");
+    await set("resume_service", "ai");
+  }
+}
+
 export async function exercisePremiumManualTemplate(call: Call, editor: string) {
   const { db, valoOrders, valoPrices, runInWorkspaceScope } = await import("@workspace/db");
   const { resolveWorkspace } = await import("../modules/workspaces");
@@ -257,6 +292,31 @@ export async function exercisePremiumManualTemplate(call: Call, editor: string) 
       assert.equal(again.status, 200);
       assert.deepEqual(await again.json(), { url: hosted });
       assert.equal(asked.length, 1);
+      // While payments are switched off, or have no key, that page is not offered, where a payment could be taken
+      // that nothing would check, and Paystack is not asked; switched on again, the same page is offered, and the
+      // order kept it all along (live payments, slice 3).
+      for (const setting of ["VALO_SANDBOX_CHECKOUT_ENABLED", "PAYSTACK_SECRET_KEY"] as const) {
+        const value = process.env[setting];
+        delete process.env[setting];
+        try {
+          const closed = await checkout();
+          assert.equal(closed.status, 503, setting);
+          assert.deepEqual(
+            await closed.json(),
+            {
+              error:
+                "Sandbox checkout needs a configured Paystack test merchant and explicit enablement. No charge or entitlement was created.",
+            },
+            setting,
+          );
+        } finally {
+          process.env[setting] = value;
+        }
+      }
+      const reopened = await checkout();
+      assert.equal(reopened.status, 200);
+      assert.deepEqual(await reopened.json(), { url: hosted });
+      assert.equal(asked.length, 1);
       const [stored] = await db.select().from(valoOrders).where(eq(valoOrders.id, order.id));
       assert.deepEqual(
         { status: stored!.status, checkoutUrl: stored!.checkoutUrl },
@@ -308,6 +368,15 @@ export async function exercisePremiumManualTemplate(call: Call, editor: string) 
   assert.equal(file.headers.get("cache-control"), "private, no-store");
   assert.deepEqual(Buffer.from(await file.arrayBuffer()), bytes);
   assert.equal((await download(first.id, other)).status, 403);
+  // AI-009: "a model outage does not break paid downloads". With all AI and the drafting assistant
+  // paused, as system staff pause them in an outage, the bought file downloads the same and the
+  // workspace's editions still list it.
+  await withAIPaused(itemId, async () => {
+    const paused = await download(first.id, reader);
+    assert.equal(paused.status, 200);
+    assert.deepEqual(Buffer.from(await paused.arrayBuffer()), bytes);
+    assert.deepEqual(await owned(reader), [first.id]);
+  });
   await settleVerifiedOrder(order.id, { ...verified, status: "reversed" });
   // A reversal ends new starts of the form; the document already made stays the customer's and saves.
   await assert.rejects(startForm(account), refusedForm);
@@ -672,7 +741,7 @@ export async function exercisePremiumFormDocument(call: Call, editor: string) {
 /** A Paystack test merchant for the length of `run`, with Paystack itself stood in for: `answer`
  * gives the data for a path, or nothing for a failed request. Only requests to Paystack's API are
  * answered here; the settings and `fetch` are put back afterwards. */
-async function withStandInPaystack(
+export async function withStandInPaystack(
   answer: (path: string, body: Record<string, unknown> | undefined) => unknown,
   run: () => Promise<void>,
 ) {

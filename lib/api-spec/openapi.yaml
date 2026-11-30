@@ -332,7 +332,7 @@ paths:
             schema: { $ref: "#/components/schemas/CommerceOrderInput" }
       responses:
         "201":
-          description: A server-priced test order. Repeated requests for the same open edition and terms return its existing order.
+          description: A server-priced order, a test one wherever payments are taken in test mode. Repeated requests for the same open edition and terms return its existing order.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/CommerceOrder" }
@@ -350,7 +350,7 @@ paths:
             schema: { $ref: "#/components/schemas/CommerceActionInput" }
       responses:
         "200":
-          description: Validated hosted test checkout
+          description: Validated hosted checkout, in Paystack's test mode or, in a launched production with the owner's approval of live payments, its live mode
           content:
             application/json:
               schema:
@@ -384,7 +384,7 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         "200":
-          description: Test receipt available only after server verification
+          description: The receipt, available only after server verification; a test order's says it is one
           content:
             application/json:
               schema:
@@ -552,6 +552,77 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/RefundRecord" }
+  /admin/payment-checks:
+    get:
+      operationId: getFinancePaymentChecks
+      tags: [admin]
+      summary: The daily payment checks' differences nobody has settled, and the latest settled (PAY-007)
+      description: >-
+        Each order whose latest finished daily check found a difference that no settlement covers, and
+        the latest settlements with what finance found and why (docs/architecture/reconciliation.md,
+        slice 2). An active finance role and a fresh second factor are required.
+      responses:
+        "200":
+          description: The differences and the latest settlements. Nothing here is Paystack's own record.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FinancePaymentChecks" }
+  /admin/payment-checks/{id}/settlement:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: settleFinancePaymentCheck
+      tags: [admin]
+      summary: Finance records what it found about a difference a daily payment check found (PAY-007)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PaymentCheckSettlementInput" }
+      responses:
+        "200":
+          description: >-
+            The settled check. Nothing about the order, its payment or its grants is changed, and the
+            reason is kept in the staff access audit.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentCheck" }
+  /admin/payment-events:
+    get:
+      operationId: getFinancePaymentEvents
+      tags: [admin]
+      summary: The Paystack events Valo could not match or process that finance has not settled, and the latest settled (PAY-007)
+      description: >-
+        Each provider event that the event worker left for finance, with why, that no settlement covers
+        with the finding it has now, and the latest settlements with who made them and why
+        (docs/architecture/reconciliation.md, slice 3a). An active finance role and a fresh second factor
+        are required.
+      responses:
+        "200":
+          description: The events waiting and the latest settlements. Nothing here is Paystack's own record.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FinancePaymentEvents" }
+  /admin/payment-events/{id}/settlement:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: settleFinancePaymentEvent
+      tags: [admin]
+      summary: Finance records what it found about a Paystack event Valo could not match or process (PAY-007)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PaymentEventSettlementInput" }
+      responses:
+        "200":
+          description: >-
+            The settled event. The event itself, and every order, payment and grant, is left as it was,
+            and the reason is kept in the staff access audit.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentEvent" }
   /admin/owner-prices:
     get:
       operationId: listOwnerPrices
@@ -670,6 +741,64 @@ paths:
         "401": { description: Sign-in required }
         "403": { description: "Only the development owner, with recent verification" }
         "409": { description: A template cannot be in a bundle }
+        "422": { description: A term is missing or malformed }
+  /admin/owner-refund-policy:
+    get:
+      operationId: listOwnerRefundPolicy
+      tags: [staff]
+      summary: Valo's refund policy and its versions, for the development owner (PAY-008)
+      description: >-
+        Each version of Valo's refund policy, the newest first (docs/architecture/live-payments.md, slice 2c).
+        Read-only. Development only.
+      responses:
+        "200":
+          description: The versions.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OwnerRefundPolicyPage" }
+        "401": { description: Sign-in required }
+        "403": { description: "Only the development owner, with recent verification" }
+    post:
+      operationId: recordOwnerRefundPolicy
+      tags: [staff]
+      summary: Record a version of Valo's refund policy
+      description: >-
+        Refused unless `confirm` is the checksum the preview gave for exactly these terms. The open version
+        closes when the new one starts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OwnerRefundPolicyRecord" }
+      responses:
+        "200":
+          description: The version recorded, and the versions it closed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OwnerRefundPolicyRecorded" }
+        "401": { description: Sign-in required }
+        "403": { description: "Only the development owner, with recent verification" }
+        "409": { description: "The version cannot start then, its label is taken, or the checksum is not of these terms" }
+        "422": { description: A term is missing or malformed }
+  /admin/owner-refund-policy/previews:
+    post:
+      operationId: previewOwnerRefundPolicy
+      tags: [staff]
+      summary: The exact terms of a version of Valo's refund policy and their checksum, which recording confirms
+      description: Writes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OwnerRefundPolicyTerms" }
+      responses:
+        "200":
+          description: The exact terms and their checksum.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OwnerRefundPolicyPreview" }
+        "401": { description: Sign-in required }
+        "403": { description: "Only the development owner, with recent verification" }
         "422": { description: A term is missing or malformed }
   /admin/owner-settings:
     get:
@@ -1411,10 +1540,36 @@ paths:
       operationId: listWorkspaceMessages
       responses:
         "200":
-          description: The workspace's messages and what became of each; accepted is not delivered, and recorded is not emailed
+          description: The workspace's messages and what became of each; accepted is not delivered, recorded is not emailed, and a delivery is only what the email service reported
           content:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/WorkspaceMessage" } }
+  /public/unsubscribe:
+    post:
+      operationId: unsubscribe
+      tags: [messages]
+      summary: Stop one kind of optional message, from the link in one of them; needs no account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UnsubscribeInput" }
+      responses:
+        "200":
+          description: That kind of message is off for the workspace the link was made for, whether or not it was before. The choice is recorded as the workspace's own.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UnsubscribeAck" }
+        "400":
+          description: Not a link Valo made, or one it no longer honours. Nothing was changed, and the answer does not say which.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiProblem" }
+        "429":
+          description: Too many tries with one workspace's links in a short time. This try changed nothing, and the answer says when to try again.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiProblem" }
   /admin/operations/alerts:
     get:
       operationId: getOperationalAlerts
@@ -1429,6 +1584,43 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/OperationalAlerts" }
         "403": { description: Missing a system assignment or recent MFA. }
+  /public/page-timing:
+    post:
+      operationId: reportPageTiming
+      tags: [public]
+      summary: Count a visit's timings of the public page it opened on (NFR-002); needs no account
+      description: >-
+        Sent once by a public page's own script, as Valo's pages send a change, when the page is hidden or the
+        visitor moves to another page (docs/architecture/page-timing.md). Each measure is counted in a bucket
+        by the day, the page and the device; nothing about the visit itself is kept. Off unless the profile
+        allows page timings and VALO_PAGE_TIMING is on.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PageTimingReport" }
+      responses:
+        "204": { description: The report's measures were counted. }
+        "400":
+          description: Not a report a page sends, or one with no measure. Nothing was counted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiProblem" }
+        "403":
+          description: Not sent the way Valo's own pages send one. Nothing was counted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiProblem" }
+        "404":
+          description: Page timing is off. Nothing was counted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiProblem" }
+        "429":
+          description: Too many reports in a short time, from this address or from everyone. Nothing was counted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiProblem" }
   /public/status:
     get:
       operationId: getBuildStatus
@@ -2349,6 +2541,10 @@ components:
         replacementVersion: { type: [integer, "null"], description: "The version that replaced it, for a replaced version." }
         reason: { type: string, description: "What changed, or why it was withdrawn, as the person who made the change wrote it." }
         changedAt: { type: string, description: "When the version was replaced or withdrawn, as an ISO 8601 time." }
+    MessageDelivery:
+      type: string
+      description: What the email service last reported about a message it took. `delivered` means the address's email service took it, never that anyone read it; `delayed` that the email service is still trying; `bounced` that the address's email service refused it; `complained` that it was marked as spam; `undelivered` that the email service could not send it.
+      enum: [delivered, delayed, bounced, complained, undelivered]
     RequirementRoute:
       type: object
       description: The authority's own official page for a requirement, as its rule records it. Absent when the rule records none, and in a result saved before routes were recorded.
@@ -2378,11 +2574,15 @@ components:
         effectiveFrom: { type: string, description: "For an Act or a regulator's document, the day its text took effect, as an ISO 8601 time, as that check recorded it. Absent for a web page, which says what it says when it is read, and where the check did not record it." }
     AccessSupportAck:
       type: object
-      required: [reference, message, delivery]
+      required: [reference, message, delivery, replyByEmail]
       properties:
         reference: { type: string }
         message: { type: string }
+        # This acknowledgement itself is never emailed.
         delivery: { type: string, enum: [not_dispatched] }
+        # Whether a member of staff may reply by email to the address given (docs/architecture/messages.md,
+        # part 6): only while the owner's switch allows it and a sender that sends real email is set up.
+        replyByEmail: { type: boolean }
     CustomerAITask:
       type: string
       enum: [invoice, quotation, payment_reminder, business_proposal]
@@ -2707,7 +2907,7 @@ components:
         confirmBusinessDraft: { type: boolean }
     CustomerAIUsage:
       type: object
-      required: [enabled, workspaceUsed, workspaceDailyLimit, minuteLimit, globalAvailable, manualFallbackAvailable, policyNotice]
+      required: [enabled, workspaceUsed, workspaceDailyLimit, minuteLimit, globalAvailable, manualFallbackAvailable, policyNotice, allowanceNotice]
       properties:
         enabled: { type: boolean }
         workspaceUsed: { type: integer }
@@ -2716,6 +2916,7 @@ components:
         globalAvailable: { type: boolean }
         manualFallbackAvailable: { type: boolean }
         policyNotice: { type: string }
+        allowanceNotice: { type: [string, "null"], description: "Why the owner's daily drafting allowance (decision 0021) stops the assistant today: its room is used up, or it is stopped while its cost is checked. None otherwise." }
     ReleasedResource:
       type: object
       required: [id, slug, title, kind, industrySlugs, summary, body, reviewedAt, disclosure, scope, limitations, sources]
@@ -2872,6 +3073,9 @@ components:
         total: { type: integer }
         page: { type: integer }
         heldTemplates: { type: integer }
+        closest:
+          type: boolean
+          description: True when no item has every word of the search, and the items listed are the ones that have the most of its words (docs/architecture/public-search.md). Absent otherwise.
     DisputeHistory: {"type":"object","additionalProperties":false,"required":["id","action","reason","actorType","createdAt"],"properties":{"id":{"type":"string"},"action":{"type":"string"},"reason":{"type":"string"},"actorType":{"type":"string","enum":["customer","finance","worker"]},"createdAt":{"type":"string"}}}
     PaymentConcern: {"type":"object","additionalProperties":false,"required":["id","orderId","orderReference","message","status","latestReply","version","createdAt","updatedAt","history"],"properties":{"id":{"type":"string"},"orderId":{"type":"string"},"orderReference":{"type":"string"},"message":{"type":"string"},"status":{"type":"string","enum":["open","needs_information","responded","closed"]},"latestReply":{"type":["string","null"]},"version":{"type":"integer"},"createdAt":{"type":"string"},"updatedAt":{"type":"string"},"history":{"type":"array","items":{"$ref":"#/components/schemas/DisputeHistory"}}}}
     PaymentConcernInput: {"type":"object","additionalProperties":false,"required":["requestKey","message","acknowledgement"],"properties":{"requestKey":{"type":"string","format":"uuid"},"message":{"type":"string","minLength":20,"maxLength":2000},"acknowledgement":{"type":"boolean","enum":[true]}}}
@@ -2908,12 +3112,13 @@ components:
     OwnerPrice:
       type: object
       additionalProperties: false
-      required: [priceId, amountKobo, licenceVersion, taxTreatment, effectiveFrom, effectiveTo, carriesToLaterEditions, carriedFrom]
+      required: [priceId, amountKobo, licenceVersion, taxTreatment, vatBasisPoints, effectiveFrom, effectiveTo, carriesToLaterEditions, carriedFrom]
       properties:
         priceId: { type: string, format: uuid }
         amountKobo: { type: integer, minimum: 1 }
         licenceVersion: { type: string }
         taxTreatment: { type: string }
+        vatBasisPoints: { type: integer, minimum: 0, maximum: 10000, description: "The VAT the amount includes, in basis points: 750 is 7.5%, 0 none" }
         effectiveFrom: { type: string, format: date-time }
         effectiveTo: { type: [string, "null"], format: date-time }
         carriesToLaterEditions: { type: boolean }
@@ -2921,7 +3126,7 @@ components:
     OwnerPriceTerms:
       type: object
       additionalProperties: false
-      required: [edition, amount, licenceVersion, licenceText, taxTreatment, from, carries]
+      required: [edition, amount, licenceVersion, licenceText, taxTreatment, vat, from, carries]
       properties:
         carries: { type: boolean, description: "Whether the price is recorded for each later edition of the template as it is released" }
         edition: { type: string, format: uuid }
@@ -2929,11 +3134,12 @@ components:
         licenceVersion: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" }
         licenceText: { type: string, minLength: 20, maxLength: 20000 }
         taxTreatment: { type: string, minLength: 3, maxLength: 300 }
+        vat: { type: string, pattern: "^(0|[1-9]\\d{0,2})(\\.\\d{1,2})?$", description: "The VAT the amount includes, as a percentage from 0 to 100 with up to two decimals, such as 0 or 7.5" }
         from: { type: string, minLength: 3, maxLength: 40, description: "now, or a time with its offset, such as 2026-12-01T00:00:00+01:00" }
     OwnerPriceExactTerms:
       type: object
       additionalProperties: false
-      required: [edition, amountKobo, licenceVersion, licenceText, taxTreatment, from, carries]
+      required: [edition, amountKobo, licenceVersion, licenceText, taxTreatment, vatBasisPoints, from, carries]
       properties:
         carries: { type: boolean }
         edition: { type: string, format: uuid }
@@ -2941,19 +3147,21 @@ components:
         licenceVersion: { type: string }
         licenceText: { type: string }
         taxTreatment: { type: string }
+        vatBasisPoints: { type: integer, minimum: 0, maximum: 10000, description: "The VAT the amount includes, in basis points: 750 is 7.5%, 0 none" }
         from: { type: string }
     OwnerPricePreview:
       type: object
       additionalProperties: false
-      required: [title, terms, checksum]
+      required: [title, terms, vat, checksum]
       properties:
         title: { type: string }
         terms: { $ref: "#/components/schemas/OwnerPriceExactTerms" }
+        vat: { description: 'The VAT the amount includes and the amount without it, or null when it includes none', anyOf: [{ $ref: '#/components/schemas/SaleVat' }, { type: 'null' }] }
         checksum: { type: string, pattern: "^[0-9a-f]{64}$" }
     OwnerPriceRecord:
       type: object
       additionalProperties: false
-      required: [edition, amount, licenceVersion, licenceText, taxTreatment, from, carries, reference, confirm]
+      required: [edition, amount, licenceVersion, licenceText, taxTreatment, vat, from, carries, reference, confirm]
       properties:
         carries: { type: boolean }
         edition: { type: string, format: uuid }
@@ -2961,6 +3169,7 @@ components:
         licenceVersion: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" }
         licenceText: { type: string, minLength: 20, maxLength: 20000 }
         taxTreatment: { type: string, minLength: 3, maxLength: 300 }
+        vat: { type: string, pattern: "^(0|[1-9]\\d{0,2})(\\.\\d{1,2})?$", description: "The VAT the amount includes, as a percentage from 0 to 100 with up to two decimals, such as 0 or 7.5" }
         from: { type: string, minLength: 3, maxLength: 40 }
         reference: { type: string, minLength: 3, maxLength: 160, description: Where the owner's approval is written }
         confirm: { type: string, pattern: "^[0-9a-f]{64}$", description: The checksum the preview gave }
@@ -3010,7 +3219,7 @@ components:
     OwnerBundleVersion:
       type: object
       additionalProperties: false
-      required: [bundleId, bundle, title, items, amountKobo, licenceVersion, taxTreatment, effectiveFrom, effectiveTo]
+      required: [bundleId, bundle, title, items, amountKobo, licenceVersion, taxTreatment, vatBasisPoints, effectiveFrom, effectiveTo]
       properties:
         bundleId: { type: string, format: uuid }
         bundle: { type: string, description: "The bundle's name across its versions" }
@@ -3024,12 +3233,13 @@ components:
         amountKobo: { type: integer, minimum: 1 }
         licenceVersion: { type: string }
         taxTreatment: { type: string }
+        vatBasisPoints: { type: integer, minimum: 0, maximum: 10000, description: "The VAT the amount includes, in basis points: 750 is 7.5%, 0 none" }
         effectiveFrom: { type: string, format: date-time }
         effectiveTo: { type: [string, "null"], format: date-time }
     OwnerBundleTerms:
       type: object
       additionalProperties: false
-      required: [bundle, title, items, amount, licenceVersion, licenceText, taxTreatment, from]
+      required: [bundle, title, items, amount, licenceVersion, licenceText, taxTreatment, vat, from]
       properties:
         bundle: { type: string, pattern: "^[a-z0-9][a-z0-9-]{1,62}$", description: "The bundle's name, such as starter-pack; an existing name records its next version" }
         title: { type: string, minLength: 3, maxLength: 120 }
@@ -3043,11 +3253,12 @@ components:
         licenceVersion: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" }
         licenceText: { type: string, minLength: 20, maxLength: 20000 }
         taxTreatment: { type: string, minLength: 3, maxLength: 300 }
+        vat: { type: string, pattern: "^(0|[1-9]\\d{0,2})(\\.\\d{1,2})?$", description: "The VAT the amount includes, as a percentage from 0 to 100 with up to two decimals, such as 0 or 7.5" }
         from: { type: string, minLength: 3, maxLength: 40, description: "now, or a time with its offset, such as 2026-12-01T00:00:00+01:00" }
     OwnerBundleExactTerms:
       type: object
       additionalProperties: false
-      required: [bundle, title, items, amountKobo, licenceVersion, licenceText, taxTreatment, from]
+      required: [bundle, title, items, amountKobo, licenceVersion, licenceText, taxTreatment, vatBasisPoints, from]
       properties:
         bundle: { type: string }
         title: { type: string }
@@ -3061,11 +3272,12 @@ components:
         licenceVersion: { type: string }
         licenceText: { type: string }
         taxTreatment: { type: string }
+        vatBasisPoints: { type: integer, minimum: 0, maximum: 10000, description: "The VAT the amount includes, in basis points: 750 is 7.5%, 0 none" }
         from: { type: string }
     OwnerBundlePreview:
       type: object
       additionalProperties: false
-      required: [templates, terms, checksum]
+      required: [templates, terms, vat, checksum]
       properties:
         templates:
           description: The templates the terms name, by title.
@@ -3074,11 +3286,12 @@ components:
           maxItems: 10
           items: { $ref: "#/components/schemas/OwnerBundleTemplate" }
         terms: { $ref: "#/components/schemas/OwnerBundleExactTerms" }
+        vat: { description: 'The VAT the amount includes and the amount without it, or null when it includes none', anyOf: [{ $ref: '#/components/schemas/SaleVat' }, { type: 'null' }] }
         checksum: { type: string, pattern: "^[0-9a-f]{64}$" }
     OwnerBundleRecord:
       type: object
       additionalProperties: false
-      required: [bundle, title, items, amount, licenceVersion, licenceText, taxTreatment, from, reference, confirm]
+      required: [bundle, title, items, amount, licenceVersion, licenceText, taxTreatment, vat, from, reference, confirm]
       properties:
         bundle: { type: string, pattern: "^[a-z0-9][a-z0-9-]{1,62}$" }
         title: { type: string, minLength: 3, maxLength: 120 }
@@ -3091,6 +3304,7 @@ components:
         licenceVersion: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" }
         licenceText: { type: string, minLength: 20, maxLength: 20000 }
         taxTreatment: { type: string, minLength: 3, maxLength: 300 }
+        vat: { type: string, pattern: "^(0|[1-9]\\d{0,2})(\\.\\d{1,2})?$", description: "The VAT the amount includes, as a percentage from 0 to 100 with up to two decimals, such as 0 or 7.5" }
         from: { type: string, minLength: 3, maxLength: 40 }
         reference: { type: string, minLength: 3, maxLength: 160, description: Where the owner's approval is written }
         confirm: { type: string, pattern: "^[0-9a-f]{64}$", description: The checksum the preview gave }
@@ -3125,7 +3339,7 @@ components:
           items: { $ref: "#/components/schemas/OwnerSetting" }
     OwnerSettingKey:
       type: string
-      enum: [drafting_workspace_daily, drafting_daily_in_all, purchase_carries_to_later_editions]
+      enum: [drafting_workspace_daily, drafting_daily_in_all, drafting_daily_spend, purchase_carries_to_later_editions]
     OwnerSettingKind:
       type: string
       description: A whole number, or yes or no
@@ -3214,13 +3428,107 @@ components:
             properties:
               settingId: { type: string, format: uuid }
               value: { type: [integer, boolean], minimum: 0 }
+    OwnerRefundPolicyPage:
+      type: object
+      additionalProperties: false
+      required: [versions]
+      properties:
+        versions:
+          description: The versions of Valo's refund policy, the newest first.
+          type: array
+          maxItems: 20
+          items: { $ref: "#/components/schemas/OwnerRefundPolicyVersion" }
+    OwnerRefundPolicyVersion:
+      type: object
+      additionalProperties: false
+      required: [policyId, version, words, wordsSha256, approvalReference, from, to]
+      properties:
+        policyId: { type: string, format: uuid }
+        version: { type: string }
+        words: { type: string }
+        wordsSha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+        approvalReference: { type: string }
+        from: { type: string, format: date-time }
+        to: { type: [string, "null"], format: date-time }
+    OwnerRefundPolicyTerms:
+      type: object
+      additionalProperties: false
+      required: [version, words, from]
+      properties:
+        version: { type: string, minLength: 2, maxLength: 63, description: "The version's label, such as refunds-2026-12" }
+        words: { type: string, minLength: 20, maxLength: 40000, description: "The policy's words, as the owner approves them: 20 to 20,000 characters" }
+        from: { type: string, minLength: 3, maxLength: 40, description: "now, or a time with its offset, such as 2026-12-01T00:00:00+01:00" }
+    OwnerRefundPolicyExactTerms:
+      type: object
+      additionalProperties: false
+      required: [version, words, from]
+      properties:
+        version: { type: string }
+        words: { type: string }
+        from: { type: string }
+    OwnerRefundPolicyPreview:
+      type: object
+      additionalProperties: false
+      required: [terms, wordsSha256, checksum]
+      properties:
+        terms: { $ref: "#/components/schemas/OwnerRefundPolicyExactTerms" }
+        wordsSha256: { type: string, pattern: "^[0-9a-f]{64}$", description: "The SHA-256 of the words, which the database checks" }
+        checksum: { type: string, pattern: "^[0-9a-f]{64}$" }
+    OwnerRefundPolicyRecord:
+      type: object
+      additionalProperties: false
+      required: [version, words, from, reference, confirm]
+      properties:
+        version: { type: string, minLength: 2, maxLength: 63 }
+        words: { type: string, minLength: 20, maxLength: 40000 }
+        from: { type: string, minLength: 3, maxLength: 40 }
+        reference: { type: string, minLength: 3, maxLength: 160, description: Where the owner's approval is written }
+        confirm: { type: string, pattern: "^[0-9a-f]{64}$", description: The checksum the preview gave }
+    OwnerRefundPolicyRecorded:
+      type: object
+      additionalProperties: false
+      required: [policyId, version, from, closed]
+      properties:
+        policyId: { type: string, format: uuid }
+        version: { type: string }
+        from: { type: string, format: date-time }
+        closed:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [policyId, version]
+            properties:
+              policyId: { type: string, format: uuid }
+              version: { type: string }
+    LiveRefundPolicy:
+      type: object
+      additionalProperties: false
+      description: The version of Valo's refund policy in effect, under which a live order's refund is asked for (PAY-008)
+      required: [version, words]
+      properties:
+        version: { type: string }
+        words: { type: string }
     CustomerPurchases:
       type: object
-      required: [available, message, orders, products, bundles, ownedDownloads, livePaymentsEnabled, purchaseCarriesToLaterEditions]
+      required: [available, message, orders, products, bundles, ownedDownloads, livePaymentsEnabled, ordersInTestMode, purchaseCarriesToLaterEditions, liveRefundPolicy]
       properties:
+        liveRefundPolicy:
+          description: >-
+            The version of Valo's refund policy in effect, under which a live order's refund is asked for, or null for test
+            orders and while none is recorded (docs/architecture/live-payments.md, slice 2c).
+          anyOf:
+            - { $ref: "#/components/schemas/LiveRefundPolicy" }
+            - { type: "null" }
         available: { type: boolean }
         message: { type: string }
-        livePaymentsEnabled: { type: boolean }
+        livePaymentsEnabled:
+          type: boolean
+          description: "Whether payments are taken in Paystack's live mode: only in a launched production whose code holds the owner's approval of live payments, with its switch on and a live key (docs/architecture/live-payments.md)."
+        ordersInTestMode:
+          type: boolean
+          description: "Whether the orders here are made in Paystack's test mode, as every order is wherever test payments are taken: in development and staging. A launched production's orders are live ones, whether live payments are on now or not, and its screens say nothing of a test."
         purchaseCarriesToLaterEditions:
           type: boolean
           description: "The access rule a purchase made now records: whether it carries to its template's later editions at no further charge, or covers only the edition bought, while it stays released (docs/architecture/commercial-settings.md, slice 3b). An order is made only with this rule accepted."
@@ -3299,7 +3607,10 @@ components:
         reason: { type: string, minLength: 10, maxLength: 1500 }
         amountKobo: { type: integer, minimum: 1, maximum: 2147483647 }
         requestKey: { type: string, format: uuid }
-        acceptedPolicyVersion: { type: string, enum: [test-refund-v1] }
+        acceptedPolicyVersion:
+          type: string
+          pattern: "^[a-z0-9][a-z0-9.-]{1,62}$"
+          description: The refund policy's version the customer accepted, test-refund-v1 for a test order's
     RefundDecisionInput:
       type: object
       additionalProperties: false
@@ -3308,6 +3619,70 @@ components:
         decision: { type: string, enum: [approve, reject] }
         reason: { type: string, minLength: 10, maxLength: 1500 }
         expectedVersion: { type: integer, minimum: 1 }
+    PaymentCheck:
+      type: object
+      additionalProperties: false
+      required: [id, orderId, reference, amountKobo, currency, orderStatus, day, status, finding, attempts, outcome, resolvedAt, resolvedByYou, reason]
+      properties:
+        id: { type: string, format: uuid }
+        orderId: { type: string, format: uuid }
+        reference: { type: string }
+        amountKobo: { type: integer }
+        currency: { type: string }
+        orderStatus: { type: string }
+        day: { type: string, description: "The UTC date the check is for, as YYYY-MM-DD" }
+        status: { type: string, enum: [needs_review, resolved] }
+        finding: { type: string, description: "What differs: one or more names, joined with ';'" }
+        attempts: { type: integer }
+        outcome: { type: [string, "null"], enum: [explained, no_payment_stands, null] }
+        resolvedAt: { type: [string, "null"], format: date-time }
+        resolvedByYou: { type: boolean }
+        reason: { type: [string, "null"], description: "Why finance settled it, as the staff access audit keeps it" }
+    FinancePaymentChecks:
+      type: object
+      additionalProperties: false
+      required: [differences, settled]
+      properties:
+        differences: { type: array, items: { $ref: "#/components/schemas/PaymentCheck" } }
+        settled: { type: array, items: { $ref: "#/components/schemas/PaymentCheck" } }
+    PaymentCheckSettlementInput:
+      type: object
+      additionalProperties: false
+      required: [outcome, reason]
+      properties:
+        outcome: { type: string, enum: [explained, no_payment_stands] }
+        reason: { type: string, minLength: 10, maxLength: 1500 }
+    PaymentEvent:
+      type: object
+      additionalProperties: false
+      required: [id, eventType, reference, receivedAt, finding, attempts, resolvedAt, resolvedByYou, reason]
+      properties:
+        id: { type: string, format: uuid }
+        eventType:
+          type: string
+          description: "Paystack's name for the event, such as charge.success, or listing for what Paystack's own list of a day's successful payments could not give"
+        reference:
+          type: [string, "null"]
+          description: "The reference the event names, if it names one; for a day's list, the day, as YYYY-MM-DD"
+        receivedAt: { type: string, format: date-time }
+        finding: { type: string, description: "Why the event worker left it for finance" }
+        attempts: { type: integer }
+        resolvedAt: { type: [string, "null"], format: date-time }
+        resolvedByYou: { type: boolean }
+        reason: { type: [string, "null"], description: "Why finance settled it, as the staff access audit keeps it" }
+    FinancePaymentEvents:
+      type: object
+      additionalProperties: false
+      required: [waiting, settled]
+      properties:
+        waiting: { type: array, items: { $ref: "#/components/schemas/PaymentEvent" } }
+        settled: { type: array, items: { $ref: "#/components/schemas/PaymentEvent" } }
+    PaymentEventSettlementInput:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 10, maxLength: 1500 }
     RefundRecord:
       type: object
       required: [id, orderId, amountKobo, status, reference, reason, decisionReason, policyVersion, version, attempts, createdAt, checkedAt, completedAt, failure]
@@ -3397,18 +3772,32 @@ components:
         history: { type: array, items: { type: object, additionalProperties: true } }
     FinanceRefunds:
       type: object
-      required: [refunds, disputes, policy]
+      required: [refunds, disputes, policy, liveRefundPolicy]
       properties:
         refunds: { type: array, items: { $ref: "#/components/schemas/RefundRecord" } }
         disputes: { type: array, items: { type: object, additionalProperties: true } }
-        policy: { type: string }
+        policy: { type: string, description: "The test refund policy, under which a test order's refund is asked for" }
+        liveRefundPolicy:
+          description: The version of Valo's refund policy in effect, or null while none is recorded (slice 2c).
+          anyOf:
+            - { $ref: "#/components/schemas/LiveRefundPolicy" }
+            - { type: "null" }
     CommerceActionInput:
       type: object
       additionalProperties: false
       properties: {}
+    SaleVat:
+      type: object
+      additionalProperties: false
+      description: "The VAT an amount includes, worked out once in kobo from its rate, half a kobo up, and the amount without it (docs/architecture/live-payments.md, slice 2b)"
+      required: [basisPoints, vatKobo, withoutVatKobo]
+      properties:
+        basisPoints: { type: integer, minimum: 1, maximum: 10000, description: "The rate in basis points: 750 is 7.5%" }
+        vatKobo: { type: integer, minimum: 0 }
+        withoutVatKobo: { type: integer, minimum: 0 }
     CommerceOrder:
       type: object
-      required: [id, reference, title, amountKobo, currency, status, createdAt, lastCheckedAt, licenceVersion, licenceText, taxTreatment, contentVersionId, editions, carriesToLaterEditions, refundStatus, receiptReference, refunds, refundableKobo, refundedKobo, refundPolicy, disputeStatus]
+      required: [id, reference, title, amountKobo, currency, status, createdAt, lastCheckedAt, licenceVersion, licenceText, taxTreatment, vat, contentVersionId, editions, carriesToLaterEditions, refundStatus, receiptReference, refunds, refundableKobo, refundedKobo, refundPolicy, disputeStatus]
       properties:
         id: { type: string }
         reference: { type: string }
@@ -3421,6 +3810,7 @@ components:
         licenceVersion: { type: string }
         licenceText: { type: string }
         taxTreatment: { type: string }
+        vat: { description: 'The VAT the amount includes and the amount without it, or null when it includes none', anyOf: [{ $ref: '#/components/schemas/SaleVat' }, { type: 'null' }] }
         contentVersionId: { type: [string, "null"], description: "The edition a template's order buys; none for a bundle's order" }
         editions:
           description: "Each edition the order grants, with the title it copied: one for a template's order, one for each of a bundle's templates."
@@ -3804,7 +4194,7 @@ components:
           description: "For a replaced edition the workspace holds: whether its purchase carries to the replacement, under the access rule its order recorded. None otherwise, and on a notice written before orders recorded a rule, when every purchase carried."
         documents: { type: integer, minimum: 0, description: "How many of the workspace's documents were made from the edition." }
         createdAt: { type: string, format: date-time, description: "When the edition was replaced or withdrawn." }
-    SourceControlAction: {"oneOf": [{"type": "object", "required": ["requestKey", "reason", "action", "sourceId"], "properties": {"requestKey": {"type": "string", "format": "uuid"}, "reason": {"type": "string", "minLength": 20, "maxLength": 1000}, "action": {"type": "string", "enum": ["watch_source"]}, "sourceId": {"type": "string", "minLength": 1, "maxLength": 100}}, "additionalProperties": false}, {"type": "object", "required": ["requestKey", "reason", "action", "kind", "id", "version"], "properties": {"requestKey": {"type": "string", "format": "uuid"}, "reason": {"type": "string", "minLength": 20, "maxLength": 1000}, "action": {"type": "string", "enum": ["hold_version"]}, "kind": {"type": "string", "enum": ["content", "rule"]}, "id": {"type": "string", "format": "uuid"}, "version": {"type": "integer", "minimum": 1}}, "additionalProperties": false}, {"type": "object", "required": ["requestKey", "reason", "action", "kind", "id", "version"], "properties": {"requestKey": {"type": "string", "format": "uuid"}, "reason": {"type": "string", "minLength": 20, "maxLength": 1000}, "action": {"type": "string", "enum": ["withdraw_version"]}, "kind": {"type": "string", "enum": ["content", "rule"]}, "id": {"type": "string", "format": "uuid"}, "version": {"type": "integer", "minimum": 1}}, "additionalProperties": false}, {"type": "object", "required": ["requestKey", "reason", "action", "service"], "properties": {"requestKey": {"type": "string", "format": "uuid"}, "reason": {"type": "string", "minLength": 20, "maxLength": 1000}, "action": {"type": "string", "enum": ["pause_service"]}, "service": {"type": "string", "enum": ["ai", "checkout", "messages"]}}, "additionalProperties": false}, {"type": "object", "required": ["requestKey", "reason", "action", "service"], "properties": {"requestKey": {"type": "string", "format": "uuid"}, "reason": {"type": "string", "minLength": 20, "maxLength": 1000}, "action": {"type": "string", "enum": ["resume_service"]}, "service": {"type": "string", "enum": ["ai", "checkout", "messages"]}}, "additionalProperties": false}]}
+    SourceControlAction: {"oneOf": [{"type": "object", "required": ["requestKey", "reason", "action", "sourceId"], "properties": {"requestKey": {"type": "string", "format": "uuid"}, "reason": {"type": "string", "minLength": 20, "maxLength": 1000}, "action": {"type": "string", "enum": ["watch_source"]}, "sourceId": {"type": "string", "minLength": 1, "maxLength": 100}}, "additionalProperties": false}, {"type": "object", "required": ["requestKey", "reason", "action", "kind", "id", "version"], "properties": {"requestKey": {"type": "string", "format": "uuid"}, "reason": {"type": "string", "minLength": 20, "maxLength": 1000}, "action": {"type": "string", "enum": ["hold_version"]}, "kind": {"type": "string", "enum": ["content", "rule"]}, "id": {"type": "string", "format": "uuid"}, "version": {"type": "integer", "minimum": 1}}, "additionalProperties": false}, {"type": "object", "required": ["requestKey", "reason", "action", "kind", "id", "version"], "properties": {"requestKey": {"type": "string", "format": "uuid"}, "reason": {"type": "string", "minLength": 20, "maxLength": 1000}, "action": {"type": "string", "enum": ["withdraw_version"]}, "kind": {"type": "string", "enum": ["content", "rule"]}, "id": {"type": "string", "format": "uuid"}, "version": {"type": "integer", "minimum": 1}}, "additionalProperties": false}, {"type": "object", "required": ["requestKey", "reason", "action", "service"], "properties": {"requestKey": {"type": "string", "format": "uuid"}, "reason": {"type": "string", "minLength": 20, "maxLength": 1000}, "action": {"type": "string", "enum": ["pause_service"]}, "service": {"type": "string", "enum": ["ai", "drafting", "checkout", "messages"]}}, "additionalProperties": false}, {"type": "object", "required": ["requestKey", "reason", "action", "service"], "properties": {"requestKey": {"type": "string", "format": "uuid"}, "reason": {"type": "string", "minLength": 20, "maxLength": 1000}, "action": {"type": "string", "enum": ["resume_service"]}, "service": {"type": "string", "enum": ["ai", "drafting", "checkout", "messages"]}}, "additionalProperties": false}]}
     SourceControlResult: {"type": "object", "required": ["auditId", "replayed", "result"], "properties": {"auditId": {"type": "string", "format": "uuid"}, "replayed": {"type": "boolean"}, "result": {"type": "object", "additionalProperties": true}}}
     SourceControlVersion: {"type": "object", "required": ["kind", "id", "key", "version", "status", "reviewBy", "safetyHeld"], "properties": {"kind": {"type": "string", "enum": ["content", "rule"]}, "id": {"type": "string", "format": "uuid"}, "key": {"type": "string"}, "version": {"type": "integer"}, "status": {"type": "string"}, "reviewBy": {"type": ["string", "null"]}, "safetyHeld": {"type": "boolean"}}}
     SourceControlWatch: {"type": "object", "required": ["sourceId", "url", "risk", "checkedAt", "failureCode", "nextCheckAt", "stoppedAt"], "properties": {"sourceId": {"type": "string"}, "url": {"type": "string"}, "risk": {"type": "string"}, "checkedAt": {"type": ["string", "null"]}, "failureCode": {"type": ["string", "null"]}, "nextCheckAt": {"type": "string", "format": "date-time"}, "stoppedAt": {"type": ["string", "null"], "description": "When the daily check stopped because the source register retired the source."}}}
@@ -4305,7 +4695,7 @@ components:
     LibraryExport:
       type: object
       additionalProperties: false
-      required: [id, documentId, documentTitle, revisionId, revision, format, finished, readyAt, expiresAt, downloadUrl, template]
+      required: [id, documentId, documentTitle, revisionId, revision, format, finished, readyAt, expiresAt, downloadUrl, template, questions]
       properties:
         id: { type: string, format: uuid }
         documentId: { type: string, format: uuid }
@@ -4321,6 +4711,18 @@ components:
           anyOf:
             - { $ref: "#/components/schemas/LibraryTemplateVersion" }
             - { type: "null" }
+        questions:
+          description: "For a file made from Valo's own questions for a guided template, which template: such a document came from no released version, so its `template` is null. Null for any other file."
+          anyOf:
+            - { $ref: "#/components/schemas/LibraryQuestions" }
+            - { type: "null" }
+    LibraryQuestions:
+      type: object
+      additionalProperties: false
+      required: [templateId, title]
+      properties:
+        templateId: { type: string, pattern: "^TPL-[0-9]{2}$" }
+        title: { type: string, description: "The guided template's name, such as Invoice." }
     LibraryTemplateVersion:
       type: object
       additionalProperties: false
@@ -4328,7 +4730,8 @@ components:
       properties:
         versionId: { type: string, format: uuid }
         templateId: { type: string }
-        title: { type: string, description: "The title a staff-library template was released under, for a document copied from it." }
+        title: { type: string, description: "The title a staff-library template was released under, for a document copied from it or made from its form." }
+        form: { type: boolean, description: "True for a document made by answering a staff-library template's form (forms v2), not copied from its text." }
         version: { type: integer }
     SessionMfaVerification:
       type: object
@@ -4478,16 +4881,32 @@ components:
         templateId: { type: [string, 'null'] }
         state: { type: string, enum: [no_template, no_form, fits, does_not_fit] }
         problems: { type: array, maxItems: 200, items: { type: string, maxLength: 400 } }
+    UnsubscribeInput:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        # The token from the link, as it was written there.
+        token: { type: string, minLength: 1, maxLength: 181 }
+    UnsubscribeAck:
+      type: object
+      required: [consent, state]
+      properties:
+        # The kind of optional message that is now off.
+        consent: { type: string, enum: [reminders] }
+        state: { type: string, enum: ["off"] }
     WorkspaceMessage:
       type: object
-      required: [id, kind, orderId, orderReference, refundReference, forYou, status, reason, attempts, createdAt, lastAttemptAt, nextAttemptAt, acceptedAt]
+      required: [id, kind, orderId, orderReference, refundReference, noticesDay, forYou, status, reason, attempts, createdAt, lastAttemptAt, nextAttemptAt, acceptedAt, delivery, deliveryAt]
       properties:
         id: { type: string, format: uuid }
-        kind: { type: string, enum: [purchase_receipt, refund_processed] }
+        kind: { type: string, enum: [purchase_receipt, refund_processed, notices_digest] }
         # The order the message is about: a receipt's own, or a refund notice's refund's.
         orderId: { type: [string, "null"] }
         orderReference: { type: [string, "null"] }
         refundReference: { type: [string, "null"] }
+        # The Lagos day whose notices a notices message is about, as YYYY-MM-DD. Null for any other kind.
+        noticesDay: { type: [string, "null"] }
         # Whether the message is for the member asking, or for another member of the workspace.
         forYou: { type: boolean }
         # accepted: an email service took the message; nothing shows it reached an inbox.
@@ -4499,6 +4918,55 @@ components:
         lastAttemptAt: { type: [string, "null"] }
         nextAttemptAt: { type: [string, "null"] }
         acceptedAt: { type: [string, "null"] }
+        # What the email service last reported about an accepted message, and its time for that. Null while it
+        # has reported nothing, and always for a message that was only recorded.
+        delivery: { anyOf: [{ $ref: "#/components/schemas/MessageDelivery" }, { type: "null" }] }
+        deliveryAt: { type: [string, "null"] }
+    PageTimingReport:
+      type: object
+      additionalProperties: false
+      required: [page, device]
+      properties:
+        page:
+          description: >-
+            The page the visit opened on: a server-rendered page by its path, and a released item's page by its
+            section, never the item.
+          type: string
+          enum:
+            - /
+            - /terms
+            - /about
+            - /help
+            - /contact
+            - /privacy
+            - /pricing
+            - /library
+            - /resources
+            - /industries
+            - /compliance
+            - /services
+            - /library/*
+            - /resources/*
+            - /industries/*
+        device:
+          description: "`phone` when the window is narrower than 768 pixels, `computer` otherwise."
+          type: string
+          enum: [phone, computer]
+        lcp:
+          description: The largest contentful paint, in milliseconds.
+          type: number
+          minimum: 0
+          maximum: 600000
+        inp:
+          description: The longest response to a tap, click or key, in milliseconds.
+          type: number
+          minimum: 0
+          maximum: 600000
+        cls:
+          description: The largest sum of layout shifts in a session window.
+          type: number
+          minimum: 0
+          maximum: 100
     OperationalAlerts:
       type: object
       additionalProperties: false
@@ -6572,6 +7040,19 @@ components:
         createdAt: { type: string, format: date-time }
         authorKind: { type: string, enum: [customer, staff] }
         visibility: { type: string, enum: [customer, internal] }
+        # A reply sent by email to someone who could not sign in, as staff read how it stands
+        # (docs/architecture/messages.md, part 6). Only a staff member's case has it.
+        email: { $ref: "#/components/schemas/SupportEmail" }
+    SupportEmail:
+      type: object
+      description: How a reply sent by email stands. `accepted` means a sender took it, never that it arrived; `recorded` that it was handed to the stand-in, so nothing left Valo. `delivery` is what the email service last reported about it, and `deliveryAt` when.
+      required: [status, reason, delivery, deliveryAt, updatedAt]
+      properties:
+        status: { type: string, enum: [queued, sending, held, accepted, recorded, failed, cancelled] }
+        reason: { type: [string, "null"] }
+        delivery: { anyOf: [{ $ref: "#/components/schemas/MessageDelivery" }, { type: "null" }] }
+        deliveryAt: { type: [string, "null"] }
+        updatedAt: { type: string, format: date-time }
     SupportEvent:
       type: object
       required: [id, caseId, actorId, action, createdAt]
@@ -6611,7 +7092,7 @@ components:
         notice: { type: string }
     StaffSupportCaseDetail:
       type: object
-      required: [case, messages, messagesPage, messagePageSize, moreMessages, events, eventsTruncated, escalations, escalationsTruncated, notice]
+      required: [case, messages, messagesPage, messagePageSize, moreMessages, events, eventsTruncated, escalations, escalationsTruncated, replyByEmail, notice]
       properties:
         case: { $ref: "#/components/schemas/StaffSupportCase" }
         messages: { type: array, items: { $ref: "#/components/schemas/SupportMessage" } }
@@ -6622,6 +7103,9 @@ components:
         eventsTruncated: { type: boolean }
         escalations: { type: array, items: { $ref: "#/components/schemas/SupportCaseEscalation" } }
         escalationsTruncated: { type: boolean }
+        # Whether a reply on this case may be sent by email: only on a request from someone who could not sign
+        # in, while the owner's switch for such replies is on.
+        replyByEmail: { type: boolean }
         notice: { type: string }
     SupportAssignees:
       type: object
@@ -6658,7 +7142,9 @@ components:
           properties:
             idempotencyKey: { type: string, format: uuid }
             expectedVersion: { type: integer, minimum: 1 }
-            action: { type: string, enum: [reply, resolve, reopen] }
+            # `email_reply` saves the reply and sends it by email to the address on a request from someone who
+            # could not sign in, which Valo has not verified (docs/architecture/messages.md, part 6).
+            action: { type: string, enum: [reply, resolve, reopen, email_reply] }
             body: { type: string, minLength: 8, maxLength: 4000 }
         - type: object
           additionalProperties: false
@@ -6810,7 +7296,7 @@ components:
         deliveryBlocker: { type: [string, "null"] }
     ReminderRecord:
       type: object
-      required: [id, taskId, scheduledAt, status, reason, deliveredAt, attempts, nextAttemptAt, lastAttemptAt]
+      required: [id, taskId, scheduledAt, status, reason, deliveredAt, attempts, nextAttemptAt, lastAttemptAt, delivery, deliveryAt]
       properties:
         id: { type: string }
         taskId: { type: string }
@@ -6820,7 +7306,12 @@ components:
         nextAttemptAt: { type: string, nullable: true }
         lastAttemptAt: { type: string, nullable: true }
         reason: { type: [string, "null"] }
+        # When the email service reported that the address's email service took the reminder, or null.
         deliveredAt: { type: [string, "null"] }
+        # What the email service last reported about a reminder it accepted, and its time for that. Null
+        # while it has reported nothing.
+        delivery: { anyOf: [{ $ref: "#/components/schemas/MessageDelivery" }, { type: "null" }] }
+        deliveryAt: { type: [string, "null"] }
     Profile:
       type: object
       additionalProperties: false
@@ -6862,3 +7353,21 @@ components:
             - { $ref: "#/components/schemas/Profile" }
             - { type: "null" }
         documentCount: { type: integer }
+        recheck:
+          description: Present when a new requirements check is offered (PRO-003). The business profile has changed an answer the check reads since the latest saved result, and that result was not worked out from the new answer. A change to the business name or the marketing choice alone offers nothing.
+          $ref: "#/components/schemas/ProfileRecheck"
+    ProfileRecheck:
+      type: object
+      additionalProperties: false
+      required: [assessmentId, savedAt, changed]
+      properties:
+        assessmentId: { type: string, format: uuid, description: "The workspace's latest saved result, which a new check would follow. It is kept as it was saved." }
+        savedAt: { type: string, format: date-time, description: "When that result was saved." }
+        changed:
+          type: array
+          minItems: 1
+          maxItems: 14
+          description: The profile's changed answers, in the order the profile asks them.
+          items:
+            type: string
+            enum: [legalForm, registrationStatus, activities, state, lga, employees, turnoverBand, turnoverYear, turnoverMetric, turnoverCurrency, premises, manufacturing, importing, personalData]

@@ -9,6 +9,7 @@ import {
   bundleTermsId,
   recordBundleIn,
 } from "./bundles";
+import { orderVat } from "./sale-vat";
 
 /**
  * The owner's bundles on the owner's screen (docs/architecture/commercial-settings.md, slice 4b; ADM-006).
@@ -30,7 +31,8 @@ export async function previewOwnerBundle(actor: StaffActor, raw: unknown) {
   const terms = bundleTerms(PreviewOwnerBundleBody.strict().parse(raw));
   const templates = await asDevelopmentOwner(actor, (tx) => bundleTemplates(tx, terms.items), refusal);
   if (templates.length !== terms.items.length) throw new ValoProblem(409, NOT_BUNDLEABLE);
-  return { templates, terms, checksum: bundleTermsId(terms) };
+  // The VAT the amount includes, which the confirmation names (docs/architecture/live-payments.md, slice 2b).
+  return { templates, terms, vat: orderVat(terms), checksum: bundleTermsId(terms) };
 }
 
 /**

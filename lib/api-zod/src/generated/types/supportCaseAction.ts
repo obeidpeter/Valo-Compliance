@@ -20,7 +20,7 @@ export type SupportCaseAction = {
   idempotencyKey: string;
   /** @minimum 1 */
   expectedVersion: number;
-  action: 'reply' | 'resolve' | 'reopen';
+  action: 'reply' | 'resolve' | 'reopen' | 'email_reply';
   /**
      * @minLength 8
      * @maxLength 4000

@@ -7,6 +7,7 @@ import { OwnerReviewedGuides } from "@/components/owner-reviewed-guides";
 import { OwnerPrices } from "@/components/owner-prices";
 import { OwnerBundles } from "@/components/owner-bundles";
 import { OwnerSettings } from "@/components/owner-settings";
+import { OwnerRefundPolicy } from "@/components/owner-refund-policy";
 import { MfaVerification } from "@/components/mfa-verification";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
@@ -198,6 +199,7 @@ export default function StaffPage() {
             {area === "system" && <OwnerPrices />}
             {area === "system" && <OwnerBundles />}
             {area === "system" && <OwnerSettings />}
+            {area === "system" && <OwnerRefundPolicy />}
             {area === "system" && <ReviewQueue mode="owner" />}
             {area === "content" && <ContentEscalations onDirtyChange={setContentDirty} />}
             {area === "content" && (

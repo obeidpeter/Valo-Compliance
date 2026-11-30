@@ -3,7 +3,7 @@
   "issues": [
     {
       "id": "KI-001",
-      "summary": "Production mode serves only /api/healthz until a reviewed launch change exists. Public launch, production deployment and live payments are not enabled, and each needs the owner's approval.",
+      "summary": "Production mode serves only /api/healthz until the owner approves the launch: the launch change is built (docs/architecture/launch-change.md) but applies only once LAUNCH_APPROVAL names the owner's approval of the launch checklist's exact text, which it does not. Public launch, production deployment and live payments (KI-013) are not enabled, and each needs the owner's approval.",
       "requirements": []
     },
     {
@@ -18,7 +18,7 @@
     },
     {
       "id": "KI-004",
-      "summary": "Customer AI drafting runs only inside an owner-approved finite AI allocation, and none is approved. The production preflight requires customer AI to be off.",
+      "summary": "Customer AI drafting runs only inside an owner-approved finite AI allocation, or under the owner's standing daily drafting allowance (decision 0021). No allocation is approved and no daily amount is recorded, so no customer request reaches a model. The production preflight requires customer AI to be off.",
       "requirements": []
     },
     {
@@ -45,6 +45,21 @@
       "id": "KI-009",
       "summary": "No requirement is accepted. Cited CI tests are partial evidence, and acceptance needs the owner's review of each requirement.",
       "requirements": []
+    },
+    {
+      "id": "KI-011",
+      "summary": "Browsers are checked only in Playwright's own builds of Chromium, Firefox and WebKit on Linux, with phones emulated: no branded Edge, Firefox or Safari, no preceding major version and no real Android phone or iPhone has been checked. The real-device checks in docs/valo/supported-browsers.md wait on a person with the devices before a release.",
+      "requirements": ["NFR-007"]
+    },
+    {
+      "id": "KI-012",
+      "summary": "No real visit's timings have been measured: page timing from real visits is built, and only development counts it. Production gets it with the launch change, once the owner turns it on and decides the minimum sample, how long the daily counts are kept and the privacy notice's sentence (docs/architecture/page-timing.md). Until then NFR-002 rests on the lab check alone.",
+      "requirements": ["NFR-002"]
+    },
+    {
+      "id": "KI-013",
+      "summary": "No real payment can be taken: live payments are built but apply only in a launched production whose code holds the owner's approval of docs/valo/live-payments-checklist.md, which it does not, with their own switch and a live key, by the steps in docs/valo/live-payments-runbook.md. No request has run in Paystack's live mode, the receipt names Valo's business only once its four settings are set, its VAT is the rate the owner records with each price, and a live order's refund waits until the owner records Valo's refund policy, in words of the owner's.",
+      "requirements": ["PAY-002", "PAY-009", "PAY-010"]
     }
   ]
 }

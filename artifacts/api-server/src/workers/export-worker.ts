@@ -1,4 +1,8 @@
-import { initializeApplicationRuntime, verifyRehearsalDatabase } from "../platform/valo-runtime-activation";
+import {
+  initializeApplicationRuntime,
+  verifyRuntimeDatabase,
+  verifyRuntimeLogin,
+} from "../platform/valo-runtime-activation";
 import { reconcileSourceMonitoring } from "../modules/sources";
 import { checkDueGuidance } from "../modules/manual-guidance";
 import { prepareRequestedCandidates } from "../modules/editorial";
@@ -17,19 +21,18 @@ import { executeExport, developmentExportsOnly } from "../modules/exports";
 import { closeRenderer } from "../lib/valo-render";
 import { logger } from "../platform/logger";
 import { reconcileDueReminders } from "../modules/tasks";
-import { configuredMessageSender, dispatchDueMessages } from "../modules/messages";
+import { configuredMessageSender, runMessagesJob } from "../modules/messages";
 import { recoverAbandonedExports, reconcileExportOrphans } from "../modules/exports";
 import { expireGeneratedExports } from "../modules/exports";
 import {
   processPaymentEvents,
-  reconcilePayments,
+  runPaymentReconciliationJob,
   processRefundQueue,
   reconcileDisputeActions,
   reconcileKnownDisputes,
 } from "../modules/commerce";
 import {
   OPERATIONS_QUEUE,
-  OPERATIONAL_DOMAINS,
   OPERATIONS_QUEUE_OPTIONS,
   operationalJobRunner,
   operationsHealthy,
@@ -40,6 +43,8 @@ import {
   copyAlertChanges,
   publishAlertChanges,
   countHistories,
+  scheduledDomains,
+  assertOperationsSchedules,
 } from "../modules/operations";
 import { assertRecoveryEffectsAllowed } from "../platform/valo-recovery-effects";
 import {
@@ -52,6 +57,7 @@ import {
 import { environment, setting } from "../platform/settings";
 import { logConnectionFailures } from "../platform/database-failures";
 import { requestLimits } from "../lib/valo-quota-policy";
+import { allows } from "../platform/profile-capabilities";
 
 // The worker's alerts read each request limit's setting: a value outside its bounds stops it here, before it
 // works (SEC-005).
@@ -65,8 +71,11 @@ await initializeApplicationRuntime();
 developmentExportsOnly();
 assertRecoveryEffectsAllowed();
 const payload = z.object({ jobId: z.string().uuid(), workspaceId: z.string().uuid() }).strict();
-// Outside production the worker runs the schedule timekeeper for the scheduled operations queue.
-const operationsEnabled = setting("NODE_ENV") !== "production";
+// The tasks this profile schedules (modules/operations, `scheduledDomains`): all eleven in development, the
+// eight that are not content tools in staging, and none in production. With any, the worker runs the
+// schedule timekeeper for the scheduled operations queue.
+const domains = scheduledDomains();
+const operationsEnabled = domains.length > 0;
 const boss = exportQueue({ schedules: operationsEnabled });
 const operationalHealth = new Map<OperationalDomain, boolean>();
 const runOperationalJob = operationalJobRunner(
@@ -77,16 +86,17 @@ const runOperationalJob = operationalJobRunner(
     refunds: () => processRefundQueue(),
     disputes: () => reconcileKnownDisputes(),
     disputeActions: () => reconcileDisputeActions(),
-    paymentReconciliation: () => reconcilePayments(),
+    paymentReconciliation: () => runPaymentReconciliationJob(),
     guidance: () => checkDueGuidance(),
     preparations: () => prepareRequestedCandidates(),
     historyIntegrity: () => countHistories(),
-    messages: () => dispatchDueMessages(messageSender),
+    messages: () => runMessagesJob(messageSender),
   },
   (domain, healthy) => {
     operationalHealth.set(domain, healthy);
     if (!healthy) logger.error({ event: "operational.dispatch_failed", domain });
   },
+  domains,
 );
 const health = new WorkerHealth();
 let heartbeatWrite = Promise.resolve();
@@ -157,7 +167,7 @@ startup = (async () => {
   const exportConcurrency = exportWorkerConcurrency(
     setting("VALO_EXPORT_CONCURRENCY"),
     pool.options.max ?? 10,
-    operationsEnabled ? OPERATIONAL_DOMAINS.length : 0,
+    domains.length,
   );
   await boss.work(
     EXPORT_QUEUE,
@@ -166,8 +176,7 @@ startup = (async () => {
       for (const entry of jobs) {
         const input = payload.parse(entry.data);
         const faultHarness =
-          setting("NODE_ENV") === "development" &&
-          !setting("REPLIT_DEPLOYMENT") &&
+          allows("development-tooling") &&
           setting("VALO_RUN_EXPORT_CRASH_TESTS") === "synthetic-development-only" &&
           process.send &&
           setting("VALO_EXPORT_CRASH_JOB") === input.jobId;
@@ -198,11 +207,11 @@ startup = (async () => {
       await executeWorkspaceExport(input.jobId, input.workspaceId, entry.id);
     }
   });
-  // Each domain's job runs on its own, so all seven can run at once, as the minute loop did.
+  // Each domain's job runs on its own, so all the profile's tasks can run at once, as the minute loop did.
   if (operationsEnabled && !stopping)
     await boss.work(
       OPERATIONS_QUEUE,
-      { batchSize: 1, localConcurrency: OPERATIONAL_DOMAINS.length, pollingIntervalSeconds: 2 },
+      { batchSize: 1, localConcurrency: domains.length, pollingIntervalSeconds: 2 },
       async (jobs) => {
         for (const job of jobs) await runOperationalJob(job.data);
       },
@@ -222,13 +231,16 @@ async function dispatch() {
     finishDispatch = resolve;
   });
   try {
-    if (setting("NODE_ENV") === "production")
-      await verifyRehearsalDatabase((sql) => {
-        const query = { text: sql, query_timeout: 1500 };
-        return pool.query(query);
-      }, environment());
-    // An idle queue must still prove that every configured queue is reachable, and outside
-    // production that each operational domain still has its schedule.
+    // Staging's and production's database, and that the login owns nothing, are checked again each time;
+    // development has nothing to check.
+    const runtimeQuery = (sql: string) => {
+      const query = { text: sql, query_timeout: 1500 };
+      return pool.query(query);
+    };
+    await verifyRuntimeLogin(runtimeQuery, environment());
+    await verifyRuntimeDatabase(runtimeQuery, environment());
+    // An idle queue must still prove that every configured queue is reachable, and, where the profile
+    // schedules tasks, that each of them still has its schedule and no other task has one.
     const names = operationsEnabled
       ? [EXPORT_QUEUE, WORKSPACE_EXPORT_QUEUE, OPERATIONS_QUEUE]
       : [EXPORT_QUEUE, WORKSPACE_EXPORT_QUEUE];
@@ -260,8 +272,8 @@ async function dispatch() {
         values: [OPERATIONS_QUEUE],
         query_timeout: 1500,
       };
-      const keys = new Set((await pool.query(scheduleQuery)).rows.map((r) => r.key));
-      if (OPERATIONAL_DOMAINS.some((domain) => !keys.has(domain))) throw Error("WORKER_SCHEDULES_MISSING");
+      const keys = (await pool.query(scheduleQuery)).rows.map((r) => String(r.key));
+      assertOperationsSchedules(keys, domains);
     }
     if (maintenance.due()) {
       await recoverAbandonedExports();
@@ -350,7 +362,7 @@ try {
         });
       }, 3000);
   }
-  if (!stopping) logger.info({ event: "export.worker_started", mode: "synthetic-development-only" });
+  if (!stopping) logger.info({ event: "export.worker_started", scheduled: domains });
 } catch (error) {
   health.fail();
   logger.error({ event: "export.startup_failed", err: error });

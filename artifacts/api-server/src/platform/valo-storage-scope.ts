@@ -4,7 +4,7 @@ import { environment as processEnvironment } from "./settings";
 
 type Environment = Record<string, string | undefined>;
 export type StorageScope = Readonly<{
-  environment: "development" | "production";
+  environment: "development" | "staging" | "production";
   bucket: string;
   prefix: string;
   fingerprint: string;
@@ -39,8 +39,21 @@ export function privateStorageScope(
   env: Environment = processEnvironment(),
 ): StorageScope {
   if (environment === "development") assertDevelopmentRuntime(env);
-  else if (environment !== "production" || env.NODE_ENV !== "production")
+  else if (environment === "staging") {
+    if (env.NODE_ENV !== "production" || env.VALO_ENVIRONMENT !== "staging")
+      fail("STAGING_STORAGE_CONTEXT_REQUIRED");
+  } else if (environment !== "production" || env.NODE_ENV !== "production")
     fail("PRODUCTION_STORAGE_CONTEXT_REQUIRED");
+  if (environment === "staging") {
+    // Staging's own root, apart from any other environment's this host names.
+    const staging = root(env.VALO_STAGING_PRIVATE_OBJECT_DIR);
+    for (const other of [env.PRIVATE_OBJECT_DIR, env.VALO_PRODUCTION_PRIVATE_OBJECT_DIR])
+      if (other !== undefined && overlaps(root(other), staging)) fail("PRIVATE_STORAGE_ENVIRONMENTS_OVERLAP");
+    const fingerprint = createHash("sha256")
+      .update(JSON.stringify([environment, staging.bucket, staging.prefix]))
+      .digest("hex");
+    return Object.freeze({ environment, ...staging, fingerprint });
+  }
   const development = root(env.PRIVATE_OBJECT_DIR);
   const selected = environment === "development" ? development : root(env.VALO_PRODUCTION_PRIVATE_OBJECT_DIR);
   if (environment === "production" && overlaps(development, selected))

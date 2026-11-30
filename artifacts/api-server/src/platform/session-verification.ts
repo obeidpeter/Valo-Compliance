@@ -18,6 +18,8 @@
  * unchanged and fails the request.
  */
 
+import { admitsIdentity } from "./synthetic-identities";
+
 export type ProviderSession = { status: string; userId: string };
 export type ProviderUser = {
   id: string;
@@ -78,6 +80,7 @@ function evaluate(
   identity: { userId: string },
   session: ProviderSession,
   user: ProviderUser,
+  admits: (address: string) => boolean,
 ): Refusal | { ok: true; account: VerifiedAccount } {
   if (session.status !== "active" || session.userId !== identity.userId || user.id !== identity.userId)
     return { ok: false, status: 401, error: "Your session has ended. Sign in again." };
@@ -90,12 +93,21 @@ function evaluate(
       status: 403,
       error: "Confirm your main email address first. Your workspace opens once it is confirmed.",
     };
+  // Staging lets in test accounts only (docs/architecture/launch-profiles.md, slice 1b).
+  if (!admits(primary.emailAddress))
+    return {
+      ok: false,
+      status: 403,
+      error: "This copy of Valo is for testing. Only test accounts can sign in to it.",
+    };
   return { ok: true, account: { identityId: user.id, contactEmail: primary.emailAddress } };
 }
 
 export function makeSessionVerifier(deps: {
   session: (sessionId: string) => Promise<ProviderSession>;
   user: (userId: string) => Promise<ProviderUser>;
+  /** Whose verified main address may sign in: everyone's, except in staging (admitsIdentity). */
+  admits?: (address: string) => boolean;
   now?: () => number;
   ttlMs?: number;
   maxEntries?: number;
@@ -103,12 +115,13 @@ export function makeSessionVerifier(deps: {
   const now = deps.now ?? Date.now;
   const ttlMs = deps.ttlMs ?? SESSION_CACHE_TTL_MS;
   const maxEntries = deps.maxEntries ?? 10_000;
+  const admits = deps.admits ?? ((address: string) => admitsIdentity(address));
   const passed = new Map<string, { account: VerifiedAccount; expiresAt: number }>();
   const inFlight = new Map<string, Promise<SessionCheck>>();
 
   async function checkLive(identity: { userId: string; sessionId: string }, key: string) {
     const [session, user] = await Promise.all([deps.session(identity.sessionId), deps.user(identity.userId)]);
-    const result = evaluate(identity, session, user);
+    const result = evaluate(identity, session, user, admits);
     passed.delete(key);
     if (!result.ok) return result;
     if (passed.size >= maxEntries) passed.delete(passed.keys().next().value!);

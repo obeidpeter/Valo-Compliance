@@ -1,6 +1,6 @@
 import { boolean, check, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import { workspaceRowPolicy } from "./valo-workspace-scope";
+import { workspaceRowPolicy, serviceRowPolicy } from "./valo-workspace-scope";
 import { valoWorkspaces } from "./valo-workspaces";
 
 /**
@@ -29,6 +29,7 @@ export const valoConsentChanges = pgTable(
       sql`${t.consent} IN ('marketing', 'reminders') AND ${t.noticeVersion} ~ '^[0-9a-f]{64}$'`,
     ),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export type ValoConsentChange = typeof valoConsentChanges.$inferSelect;

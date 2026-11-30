@@ -12,6 +12,12 @@ export interface OwnerPrice {
   amountKobo: number;
   licenceVersion: string;
   taxTreatment: string;
+  /**
+     * The VAT the amount includes, in basis points: 750 is 7.5%, 0 none
+     * @minimum 0
+     * @maximum 10000
+     */
+  vatBasisPoints: number;
   effectiveFrom: Date;
   /** @nullable */
   effectiveTo: Date | null;

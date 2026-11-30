@@ -26,8 +26,8 @@ import { trustedSiteOrigin } from "../lib/valo-site-origin";
 import { clientAddress } from "../lib/valo-proxy-boundary";
 import { logger } from "../platform/logger";
 import { setting } from "../platform/settings";
+import { CLERK_FAPI } from "../platform/signin-hosts";
 
-const CLERK_FAPI = "https://frontend-api.clerk.dev";
 export const CLERK_PROXY_PATH = "/api/__clerk";
 
 /**

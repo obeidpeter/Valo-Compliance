@@ -1,4 +1,5 @@
-// Explicit development capture only. All source transactions are read-only.
+// Explicit development capture only, or a synthetic one for the restore drill (VALO_RECOVERY_OBJECT_SOURCE,
+// below). All source transactions are read-only.
 import { createRequire } from "node:module";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -7,6 +8,7 @@ import { mkdir, readFile, writeFile, chmod, stat, realpath } from "node:fs/promi
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
 import { signJournal, privacyTable } from "./recovery_contract.mjs";
+import { rows, snapshot } from "./recovery_inventory.mjs";
 import { captureExportRetention } from "./export_retention_contract.mjs";
 const exec = promisify(execFile),
   root = resolve(process.env.VALO_RECOVERY_SOURCE_ROOT || ".");
@@ -41,38 +43,8 @@ function backupEnvironment() {
     PGOPTIONS: "-c default_transaction_read_only=on",
   };
 }
-async function snapshot(c, ownerNames) {
-  const sql = {
-    columns: `SELECT table_name,column_name,ordinal_position,data_type,udt_name,is_nullable,column_default,is_identity,is_generated FROM information_schema.columns WHERE table_schema='public' ORDER BY table_name,ordinal_position`,
-    constraints: `SELECT c.relname,k.conname,k.contype,pg_get_constraintdef(k.oid,true) AS definition FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' ORDER BY c.relname,k.conname`,
-    indexes: `SELECT tablename,indexname,indexdef FROM pg_indexes WHERE schemaname='public' ORDER BY tablename,indexname`,
-    triggers: `SELECT c.relname,t.tgname,t.tgenabled,pg_get_triggerdef(t.oid,true) AS definition FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND NOT t.tgisinternal ORDER BY c.relname,t.tgname`,
-    functions: `SELECT p.proname,pg_get_function_identity_arguments(p.oid) AS arguments,pg_get_functiondef(p.oid) AS definition FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.prokind='f' ORDER BY p.proname,arguments`,
-    grants: `SELECT grantee,table_name,privilege_type,is_grantable FROM information_schema.role_table_grants WHERE table_schema='public' ORDER BY grantee,table_name,privilege_type`,
-    columnGrants: `SELECT grantee,table_name,column_name,privilege_type FROM information_schema.role_column_grants WHERE table_schema='public' ORDER BY grantee,table_name,column_name,privilege_type`,
-    roles: `SELECT rolname,rolsuper,rolinherit,rolcreaterole,rolcreatedb,rolcanlogin,rolbypassrls FROM pg_roles WHERE rolname LIKE 'valo_content_%' ORDER BY rolname`,
-    relations: `SELECT c.relname,c.relkind,c.relrowsecurity,c.relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' ORDER BY c.relname`,
-  };
-  const result = {};
-  for (const [key, q] of Object.entries(sql)) result[key] = (await c.query(q)).rows;
-  for (const key of ["grants", "columnGrants"])
-    result[key] = result[key]
-      .map((r) => ({ ...r, grantee: ownerNames.includes(r.grantee) ? "$OWNER" : r.grantee }))
-      .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
-  return result;
-}
-async function rows(c, tables) {
-  const result = {};
-  for (const { schema, name } of tables) {
-    result[schema + "." + name] = (
-      await c.query(
-        `SELECT count(*)::text AS count,md5(COALESCE(string_agg(md5(to_jsonb(t)::text),'' ORDER BY md5(to_jsonb(t)::text)),'')) AS digest FROM ${ident(schema)}.${ident(name)} t`,
-      )
-    ).rows[0];
-  }
-  return result;
-}
-async function capturePrivateObjects(c, boundary, bundle) {
+/** The development store: Replit's private object storage, through its authenticated sidecar. */
+function nativeObjectStore() {
   const { Client: Storage } = require("@replit/object-storage");
   const parts = String(process.env.PRIVATE_OBJECT_DIR || "")
       .replace(/^\/+|\/+$/g, "")
@@ -85,8 +57,54 @@ async function capturePrivateObjects(c, boundary, bundle) {
       parts.every((p) => /^[a-zA-Z0-9._-]+$/.test(p) && p !== "." && p !== ".."),
   );
   const prefix = parts.join("/"),
-    storage = new Storage({ bucketId: bucket }),
-    inventory = new Map();
+    storage = new Storage({ bucketId: bucket });
+  return {
+    scope: "development",
+    fingerprint: hash(["development", bucket, prefix]),
+    async exists(key) {
+      const exists = await storage.exists(prefix + "/" + key);
+      assert.ok(exists.ok, "Object existence check failed");
+      return exists.value;
+    },
+    async read(key) {
+      const read = await storage.downloadAsBytes(prefix + "/" + key);
+      assert.ok(read.ok, "Private object read failed");
+      return read.value[0];
+    },
+  };
+}
+
+/**
+ * The restore drill's store: the portable private files the API's tests write (test-support/
+ * private-file-process.mts), one file per object named by the SHA-256 of its key, in a directory named
+ * valo-portable-private-*. Only a loopback database whose every workspace and membership belongs to a
+ * synthetic restore-drill identity is captured this way, never with the native store configured, and its
+ * bundle is marked synthetic: the archive keeps a synthetic bundle only in a local repository, never in B2.
+ */
+async function syntheticObjectStore(c) {
+  assert.ok(!process.env.PRIVATE_OBJECT_DIR, "SYNTHETIC_CAPTURE_WITHOUT_NATIVE_STORAGE");
+  assert.ok(
+    ["127.0.0.1", "localhost", "[::1]"].includes(new URL(process.env.DATABASE_URL).hostname),
+    "LOOPBACK_SYNTHETIC_SOURCE_REQUIRED",
+  );
+  const others = await c.query(
+    `SELECT (SELECT count(*) FROM valo_workspaces WHERE owner_identity_id NOT LIKE 'synthetic-restore-drill-%')
+      + (SELECT count(*) FROM valo_memberships WHERE identity_id NOT LIKE 'synthetic-restore-drill-%') AS n`,
+  );
+  assert.equal(Number(others.rows[0].n), 0, "SYNTHETIC_RESTORE_DRILL_WORKSPACES_REQUIRED");
+  const directory = await realpath(process.env.VALO_TEST_PRIVATE_FILE_DIR || "");
+  assert.match(directory, /\/valo-portable-private-[^/]+$/, "PORTABLE_PRIVATE_FILES_REQUIRED");
+  const file = (key) => join(directory, hash(key));
+  return {
+    scope: "synthetic",
+    fingerprint: hash(["synthetic", "portable", directory]),
+    exists: async (key) => (await stat(file(key)).catch(() => null))?.isFile() === true,
+    read: (key) => readFile(file(key)),
+  };
+}
+
+async function capturePrivateObjects(c, boundary, bundle, store) {
+  const inventory = new Map();
   const objectPattern =
     /^valo\/development\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.(docx|pdf|json)$/;
   function add(key, table, metadata, required, checksum, size) {
@@ -135,27 +153,19 @@ async function capturePrivateObjects(c, boundary, bundle) {
   let totalBytes = 0,
     absent = 0;
   for (const item of inventory.values()) {
-    const name = prefix + "/" + item.key,
-      exists = await storage.exists(name);
-    assert.ok(exists.ok, "Object existence check failed");
-    if (!exists.value) {
+    if (!(await store.exists(item.key))) {
       assert.ok(!item.required, "Required completed object is absent");
       item.physicalState = "absent_nonreadable_reservation";
       absent++;
       continue;
     }
-    const read = await storage.downloadAsBytes(name);
-    assert.ok(read.ok, "Private object read failed");
-    const bytes = read.value[0],
+    const bytes = await store.read(item.key),
       digest = hash(bytes);
     assert.ok(bytes.length <= 50 * 1024 * 1024);
     if (item.checksum) assert.equal(digest, item.checksum);
     if (item.size !== undefined) assert.equal(bytes.length, item.size);
     // Unknown cleanup/incomplete bytes receive a second read, never a success state.
-    if (!item.checksum) {
-      const second = await storage.downloadAsBytes(name);
-      assert.ok(second.ok && hash(second.value[0]) === digest, "Unstable nonready object");
-    }
+    if (!item.checksum) assert.equal(hash(await store.read(item.key)), digest, "Unstable nonready object");
     totalBytes += bytes.length;
     assert.ok(totalBytes <= 100 * 1024 * 1024, "Free-tier rehearsal size limit");
     const relative = "objects/" + digest + ".bin";
@@ -170,9 +180,9 @@ async function capturePrivateObjects(c, boundary, bundle) {
   }
   const index = {
     version: 1,
-    scope: "development",
+    scope: store.scope,
     snapshotCutoff: boundary.cutoff,
-    storageScopeFingerprint: hash(["development", bucket, prefix]),
+    storageScopeFingerprint: store.fingerprint,
     consistency:
       "Completed immutable bytes verified against snapshot checksums; nonready reservations remain nonreadable and require recovery reconciliation",
     objects: [...inventory.values()],
@@ -198,6 +208,8 @@ try {
   const [mode, destination, expectedIdentity, releaseSha] = process.argv.slice(2),
     out = resolve(destination || "");
   assert.ok(["snapshot", "journal"].includes(mode) && process.argv.length === 6, "CAPTURE_ARGUMENTS_INVALID");
+  const objectSource = process.env.VALO_RECOVERY_OBJECT_SOURCE || "native";
+  assert.ok(["native", "synthetic-portable"].includes(objectSource), "CAPTURE_OBJECT_SOURCE_INVALID");
   assert.ok(
     process.env.NODE_ENV === "development" &&
       !Object.keys(process.env).some((k) => k.startsWith("REPLIT_DEPLOYMENT") && process.env[k]),
@@ -307,7 +319,15 @@ try {
         "SELECT rolname,rolinherit,rolsuper,rolcreaterole,rolcreatedb,rolcanlogin,rolbypassrls FROM pg_roles WHERE rolname NOT LIKE 'pg_%' ORDER BY rolname",
       )
     ).rows;
-    const captured = await capturePrivateObjects(client, boundary, bundle),
+    // Which role is granted to which: global, so not in the dump, and what a restored login needs to act.
+    const sourceRoleMemberships = (
+      await client.query(
+        "SELECT r.rolname AS role,m.rolname AS member,a.admin_option FROM pg_auth_members a JOIN pg_roles r ON r.oid=a.roleid JOIN pg_roles m ON m.oid=a.member WHERE r.rolname NOT LIKE 'pg_%' AND m.rolname NOT LIKE 'pg_%' ORDER BY r.rolname,m.rolname",
+      )
+    ).rows;
+    const store =
+      objectSource === "synthetic-portable" ? await syntheticObjectStore(client) : nativeObjectStore();
+    const captured = await capturePrivateObjects(client, boundary, bundle, store),
       dump = join(bundle, "database.dump");
     await command(
       "pg_dump",
@@ -319,7 +339,7 @@ try {
     assert.ok(dumpBytes.length <= 100 * 1024 * 1024, "BOUNDED_DUMP_REQUIRED");
     const payload = {
       version: 1,
-      kind: "native-development-snapshot-controls",
+      kind: `native-${store.scope}-snapshot-controls`,
       releaseSha,
       sourceIdentitySha256: expectedIdentity,
       cutoff: boundary.cutoff,
@@ -330,6 +350,7 @@ try {
       sourceSchema,
       sourceRows,
       sourceRoles,
+      sourceRoleMemberships,
     };
     const controlBytes =
       JSON.stringify({
@@ -345,7 +366,7 @@ try {
     await writeFile(join(bundle, "recovery-controls.json"), controlBytes, { mode: 0o600, flag: "wx" });
     const manifest = {
       version: 1,
-      scope: "development",
+      scope: store.scope,
       releaseSha,
       files: [
         ...captured.files,
@@ -376,8 +397,12 @@ try {
       }),
     );
   }
-} catch {
-  console.error("RECOVERY_CAPTURE_FAILED");
+} catch (error) {
+  // Only the capture's own codes are added, from the first line of its own assertions (the lines after
+  // it hold the values compared): never a path, a row or a connection string.
+  const first = String(error?.message ?? "").split("\n")[0];
+  const code = /^[A-Z_]+$/.test(first) ? " " + first : "";
+  console.error("RECOVERY_CAPTURE_FAILED" + code);
   process.exitCode = 1;
 } finally {
   if (client) {

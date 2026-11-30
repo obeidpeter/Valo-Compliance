@@ -106,7 +106,8 @@ Rules that apply now:
   may call `runInWorkspaceScope`: the middleware with the workspace it resolved from
   the membership, a background job for one workspace with the workspace of the stored
   record it processes, reading that workspace's data in the scope and keeping its
-  bookkeeping outside. Never give the login or the scoped role another privilege or
+  bookkeeping outside, and the unsubscribe link's action with the workspace a link
+  Valo signed names. Never give the login or the scoped role another privilege or
   membership outside a reviewed migration, and in customer code never change the
   role, `search_path` or `valo.workspace_credential`, or use session-level `SET`
   (use `SET LOCAL`). A customer
@@ -115,6 +116,13 @@ Rules that apply now:
   that returns only that total, like `valo_customer_ai_reservations`. The shared
   inference ledger is written only through its functions
   (`valo_inference_budget_commit` and the others in decision 0008).
+- Outside development the API and the worker connect as `valo_service_login`, their `DATABASE_URL`
+  there, which may use `valo_service`'s privileges and owns nothing (docs/architecture/launch-profiles.md,
+  slice 4): start-up refuses a login that owns or can change the schema, and the migration command a
+  login that does not own every table, so only the migration's own login (`VALO_MIGRATION_DATABASE_URL`)
+  changes the schema. Never give either role another privilege or membership, or ownership of anything,
+  outside a reviewed migration; `lib/db/scripts/service-login.mjs --check` and the migration tests fail
+  on any difference. Development keeps its owning login.
 - A content version is released only on the publisher's own connection (`publisherDb`,
   `VALO_PUBLISHER_DATABASE_URL`): the database publishes a version only in a session that logged
   in as `valo_publisher_login`, which may become the publisher role and nothing else. Only
@@ -140,13 +148,22 @@ Rules that apply now:
   that connection; the `reviewer-connection` repository rule enforces this. Never give the login
   another privilege or membership outside a reviewed migration, and never give its connection string
   to the API or the worker.
-- A requirements-check rule's version is released on the reviewed route (`applyStoredRuleRelease`)
-  or, in development, on the owner's sign-off (decision 0020, `modules/editorial/owner-rule-signoff.ts`).
+- A requirements-check rule's version is released on the reviewed route (`applyStoredRuleRelease`,
+  from the request `assembleReviewedRuleRelease` keeps once the rule's two reviews have passed) or, in
+  development, on the owner's sign-off (decision 0020, `modules/editorial/owner-rule-signoff.ts`).
   The rule table's trigger, `valo_guard_owner_signed_rule`, refuses an owner-signed release unless
   the development owner's sign-off of its exact manifest was made in the same transaction, on a
   source check under a day old; such a release changes only its status, and is never published
   again once superseded or withdrawn. Its sources are marked current only by `guideSourceDecision`,
   as a guide's are.
+- A rule is prepared for the reviewed route only from the repository's prepared rules
+  (`preparedRuleIds`), by `buildReviewedRule` (`docs/architecture/reviewed-route.md`, part 3). Each
+  rule's rights record adopts a version's wording by the owner's signature, which that route does not
+  have, so the route holds a rule until the owner chooses a rights record for it there
+  (`reviewedRouteRights`). Never set one without the owner's explicit, current choice of its exact
+  text. A rule's two reviews run only under a package of their own kind
+  (`finitePackagePreparers.rulePairs`), which admits nothing else: never admit a rule's pair under
+  another kind of package, or other work under that one.
 - A guide that says what the law requires is released only under the guidance policy
   (`guidancePolicy`, read from `docs/valo/policies/guidance-publication-policy.md`), never under
   the templates' policy; the owner's sign-off in the staff library and its readers check the same
@@ -156,14 +173,93 @@ Rules that apply now:
   current only by `guideSourceDecision`, from its text's amendment record
   (`guidance-amendments.ts`); record there only a search, a reading or a comparison that was
   really made, with what it did not cover.
+- A template that states the law, which is any template not prepared as an original form that quotes
+  no law, is checked only against the policy for templates that state the law (`templateLawPolicy`,
+  read from `docs/valo/policies/template-law-publication-policy.md`), never against the templates'
+  own policy (`releasePolicyKind`). Only the product owner approves it: it counts as approved only
+  while `templateLawPolicyApprovedHash` returns that file's own SHA-256, and today it returns none.
+  Never change that function without the owner's explicit, current approval of the file's exact
+  text. A template's claim map (`template-claim-map.ts`) places every sentence of its words; a term
+  the parties agree, a limit or a heading rests on no passage, and a contract states the parties and
+  use it assumes and the clauses it leaves open. Its two reviews are admitted only under a package of
+  their own kind (`law-template-review-pair-v1`), and a released one is shown only while that policy
+  stands.
+- An order keeps the terms it was made with. The database refuses any change to its amount,
+  currency, line, price or bundle, and to what says which order it is
+  (`valo_orders_keep_terms`, `docs/architecture/order-safety.md`). Only its status, provider
+  transaction, checkout address and last check change, and an erasure's mark replaces who placed
+  it. Never turn the trigger off to change an order: a correction is a finance decision with its
+  own record. A test goes beneath it only to plant the fault it is about, in a synthetic order of
+  its own.
+- An order is made from the price book. The database refuses a new order unless the price or the
+  bundle's version it names is in effect and its amount, currency and whole line are that offer's
+  (`valo_orders_made_from_price_book`, `docs/architecture/order-safety.md`, slice 2). Take an
+  order's terms from `priceOrderTerms` or `bundleOrderTerms`, in tests as in the application. A
+  change to what a line holds changes the trigger in the same migration.
+- An order is made, and a payment started or its saved page handed out, only after the provider
+  has been asked again about each earlier order of the workspace for the same edition that ended
+  abandoned or failed (`afterALookAtEndedOrders`, `docs/architecture/order-safety.md`, slice 4).
+  A new path that makes an order or starts a payment runs through it. The provider is asked
+  outside any transaction, and where it cannot be asked nothing new is made or started.
+- The daily payment check compares the provider's answer with the order before it settles
+  anything (`orderDifferences`, `docs/architecture/reconciliation.md`, slice 1). An answer that
+  differs is recorded as the check's finding, names what differs, and settles nothing. A provider
+  that gives no answer is not a difference: the attempt is counted, and the check reads
+  `NO_ANSWER` only after its third, an hour apart. Never correct an order, a payment or a grant
+  from the check's finding.
+- A finished payment check is history. Finance settles a difference only through
+  `settlePaymentCheck`, which records why in the staff access audit in the same transaction; the
+  database's guard `valo_payment_checks_kept` refuses a settlement made any other way, and any
+  other change to a finished check but an erasure's rewrite of its finding
+  (`docs/architecture/reconciliation.md`, slice 2). A test that needs a settled check settles it
+  as finance would.
+- A provider event that the event worker left for finance is settled only through
+  `settlePaymentEvent`, as a row of `valo_payment_event_settlements` with why in the staff access
+  audit in the same transaction; the event itself is never changed for it, and the database's guard
+  `valo_payment_event_settlements_kept` refuses a settlement made any other way, and any change to
+  or removal of one (`docs/architecture/reconciliation.md`, slice 3a). When the worker leaves an
+  event for finance, its `failure` says why, with a name `paymentEventFinding` gives.
+- Paystack's own list of a day's payments is read only by `listProviderTransactions`, outside any
+  transaction, once the day has ended (`docs/architecture/reconciliation.md`, slice 3b). What it
+  finds is recorded only as provider events that wait for finance, keyed as the webhook keys them so
+  that a payment is recorded once whichever way it came. Never correct an order, a payment or a
+  grant from the list.
 - Only the operator commands in `FINITE_WORK_BINDING_ENTRIES` hand the inference
   dispatcher its work-binding checks (`provideFiniteWorkBindings`), and only the real
   `assertFiniteWorkBindings`; the `inference-bindings` repository rule enforces this.
+- A customer's own request asks the drafting assistant's model only under the owner's standing
+  daily allowance (decision 0021), through `standingDraftingCompletion`, which only the drafting
+  service calls; the `drafting-allowance` repository rule enforces this. Each attempt reserves just
+  before its call and settles, or is marked unknown, after it, each in a short transaction of the
+  customer's own workspace through the allowance's database functions; nothing is held during the
+  call. Only the owner records the daily amount, and its default is nought.
 - A message to a customer is never sent where its event happens. The event's transaction
   records it with `queueMessage` (`modules/messages`, `docs/architecture/messages.md`), and only
   the dispatcher hands it to a sender, after checking again whatever could stop it. A row of
   `valo_messages` holds no message text and no address. The only sender is a stand-in that
   sends nothing: a sender that reaches a real address needs the owner's approval (section 1).
+- What an email provider reports about a message arrives signed at `routes/valo-email-webhook.ts`.
+  Keep of a report only what `valo_email_events` holds: never the address, the subject or the
+  provider's own words, and nothing of an open or a click. A message or reminder is called
+  delivered only where the provider reported it (`valo_message_deliveries`), and a message the
+  stand-in took never is.
+- An address whose email service sent a message back for good, or where one was marked as spam,
+  gets no more optional messages (`modules/messages/valo-email-suppression.ts`). Keep of it only
+  a keyed checksum, in `valo_email_suppressions`, never the address. A sender that reaches a real
+  address asks `addressSuppressed` of the recipient's address before it hands an optional message
+  to a provider, and sends nothing when it cannot ask. Customer code reaches the list only through
+  `valo_email_address_suppressed`, which answers yes or no.
+- An optional message never goes without its unsubscribe link, in its words and in its
+  `List-Unsubscribe` headers (`modules/messages/unsubscribe-token.ts`, `routes/valo-unsubscribe.ts`).
+  A link's token holds no identifier of a person, no time and nothing random, so a retried send
+  carries the same words. Opening a link changes nothing. Only a POST does: it turns that one kind of
+  message off for the link's workspace, as its owner, and records the choice. Answer every link Valo
+  does not honour alike, and log nothing of a link.
+- A notice of a change is emailed only as its workspace's one message for the day. A change writes
+  its notice where it happens, and sends nothing. The worker's task records each ended day in
+  `valo_notice_digests` and queues its message (`modules/messages/valo-notice-digests.ts`); a kind of
+  notice that should be emailed joins `emailedNotices` there, with the owner's approval of the
+  choice. The message holds Valo's own words for a change, never what a customer wrote.
 - API code is moving into one folder per capability under
   `artifacts/api-server/src/modules/`. Code outside a module imports it only through
   its `index.ts`; the `module-boundary` repository rule enforces this, and tests may
@@ -190,7 +286,9 @@ non-root user). It never uses a database from your environment and passes the st
 none of your credentials. Add a database group to the workflow and it runs there too;
 `--keep-going` reports every failing step. Every test file must be run by a package
 script that CI calls; `scripts/src/valo/test-inventory.test.ts` fails otherwise,
-unless the exception and its reason are recorded there. A test that is skipped or a todo in every
+unless the exception and its reason are recorded there. A test file that writes a safety switch every
+workspace shares, such as a staff pause, is run by a script that runs one file at a time
+(`--test-concurrency=1`); that inventory fails otherwise. A test that is skipped or a todo in every
 job that runs it fails the evidence job, unless `scripts/src/valo/skipped-tests.ts` records why it
 cannot run in CI. Tests create only
 synthetic records and never call real providers. A green local run is not hosted CI; check the actual
@@ -200,6 +298,17 @@ workflow run for the exact commit before reporting CI status.
 
 - Migrations in `lib/db/drizzle` are append-only. Never edit, rename or delete a
   migration that has been merged into the integration branch.
+- A migration only adds, so that the previous release still runs on the schema it
+  leaves (OPS-008, `docs/valo/release-and-rollback.md`). CI's rollback job refuses one
+  that removes, renames or narrows what the previous release may use, or changes data,
+  unless `lib/db/expand-only-exceptions.json` names the exact statement with a reviewed
+  reason, and a change of data its runbook, which the owner approves before merge. It
+  then runs the previous release's own database job against the new schema, where only
+  the failures `lib/db/rollback-expected-failures.json` records may happen: tests that
+  check the schema itself, or that set themselves up by writing rows straight into the
+  database in a shape the release's own code never writes and a new guard refuses; never
+  what the release does. Never add an exception or an expected failure to let a migration
+  through: make it only add, and remove the old shape in a later release.
 - Change the Drizzle schema, then run
   `pnpm --filter @workspace/db exec drizzle-kit generate --name <change>`. New
   files are timestamp-named. For functions, triggers or grants use
@@ -212,7 +321,11 @@ workflow run for the exact commit before reporting CI status.
   migration tests fail on any difference.
 - A table that holds workspace rows needs `workspaceRowPolicy` (or a policy
   through its parent row) in the schema, created in the same migration. The
-  migration tests fail on any `workspace_id` table without it.
+  migration tests fail on any `workspace_id` table without it. Every table with row
+  security also needs `serviceRowPolicy` beside it, or the API and the worker find none of
+  its rows outside development; the migration tests fail on any table without it. A new
+  table the service role may only read revokes its writes in the migration that creates it,
+  and is added to `SERVICE_READ_ONLY_TABLES` (`lib/db/scripts/service-login.mjs`).
 - The scoped role holds only the privileges in `WORKSPACE_SCOPE_PRIVILEGES`
   (`lib/db/scripts/workspace-row-security.mjs`), and new tables give it nothing.
   When customer requests start using a table, command or column, grant exactly
@@ -223,7 +336,9 @@ workflow run for the exact commit before reporting CI status.
   journal `idx` values on merge so they stay contiguous.
 - The Replit development database has no migration ledger. New migrations are
   applied there one file at a time, following `docs/valo/phase1-migration-plan.md`.
-  Never run the full migrator against it and never fabricate ledger rows.
+  Never run the full migrator against it and never fabricate ledger rows. The release's migration
+  command (`dist/database-migrate.mjs`, `docs/architecture/packaging.md`) refuses a database with tables
+  but no ledger; it is for a new database and for one it has migrated before.
 - Every table whose rows a trigger guards against deletion keeps a history digest (ADM-009,
   `docs/architecture/audit-trail.md`). A migration that adds, drops, renames or retypes one of its
   columns calls `valo_history_digest_reseed('<table>')` after the change, in the same migration; the
@@ -255,6 +370,23 @@ A citation never accepts a requirement.
   commit as published: no secrets, credentials, real customer data or private
   business details in source, logs, tests, docs or commit messages.
   Configuration comes from the server secret store.
-- Development-only features check the runtime with the existing guards
-  (`assertDevelopmentRuntime`). Production mode serves only `/api/healthz`
-  until a reviewed launch change exists.
+- Development-only features check the runtime with the existing guards. In the API's own code a guard
+  asks for a capability of the profile (`allows` or `assertCapability`,
+  `platform/profile-capabilities.ts`), whose table says which profile has each, and production none but
+  the launch capabilities, and those only once the owner has approved the launch; the
+  `profile-capability` repository rule refuses any other check of the profile there; the operator
+  scripts and the web app keep their own checks. Production mode serves only `/api/healthz` until the
+  owner approves the launch (`docs/architecture/launch-change.md`): `LAUNCH_APPROVAL`
+  (`lib/valo-core/src/launch-approval.ts`) stays null until the owner approves the exact text of
+  `docs/valo/launch-checklist.md`, and then names the day and that file's SHA-256, which a test checks.
+  Never change it without that approval. Product code reads it and never makes or passes another; the
+  `launch-approval` repository rule enforces this. Live payments wait for an approval of their own
+  (`docs/architecture/live-payments.md`): `LIVE_PAYMENTS_APPROVAL`
+  (`lib/valo-core/src/live-payments-approval.ts`) stays null until the owner approves the exact text of
+  `docs/valo/live-payments-checklist.md`, and only a launched production then takes a real payment, with
+  its own switch and a live key. Never change it without that approval; the same rule enforces it.
+  Staging (`VALO_ENVIRONMENT=staging`, `docs/architecture/launch-profiles.md`) is a production build
+  that serves past the health check, on a database and private files of its own and with no live key,
+  and lets in only test accounts (an address at a domain reserved for testing); what it may do beyond
+  that is each capability's to say. Check a deployment with a capability or `deploymentMarked`, never
+  by reading one `REPLIT_DEPLOYMENT` variable.

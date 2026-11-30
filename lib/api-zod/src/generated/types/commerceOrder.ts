@@ -8,6 +8,7 @@
 import type { CommerceOrderEditionsItem } from './commerceOrderEditionsItem';
 import type { CommerceOrderStatus } from './commerceOrderStatus';
 import type { RefundRecord } from './refundRecord';
+import type { SaleVat } from './saleVat';
 
 export interface CommerceOrder {
   id: string;
@@ -22,6 +23,8 @@ export interface CommerceOrder {
   licenceVersion: string;
   licenceText: string;
   taxTreatment: string;
+  /** The VAT the amount includes and the amount without it, or null when it includes none */
+  vat: SaleVat | null;
   /**
      * The edition a template's order buys; none for a bundle's order
      * @nullable

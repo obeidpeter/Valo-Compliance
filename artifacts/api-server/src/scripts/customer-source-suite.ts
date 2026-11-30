@@ -183,7 +183,9 @@ async function main() {
             prompt: customerPromptVersion,
             notice: customerNoticeVersion,
           }),
-          ...(entry.run === "draft" ? { organize: organizeCustomerDraft } : {}),
+          ...(entry.run === "draft"
+            ? { organize: (input, stillOn) => organizeCustomerDraft(input, undefined, stillOn) }
+            : {}),
         });
         if (run.outcome.kind === "stored") record.actualProviderAttempts = run.outcome.draft.providerCalls;
       }

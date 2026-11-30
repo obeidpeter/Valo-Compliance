@@ -1,9 +1,9 @@
 import { controlDisputeAction } from "./valo-dispute-actions";
 import { makeDisputeTransport } from "./valo-dispute-provider";
 import { setting } from "../../platform/settings";
+import { allows } from "../../platform/profile-capabilities";
 if (
-  setting("NODE_ENV") !== "development" ||
-  setting("REPLIT_DEPLOYMENT") ||
+  !allows("development-tooling") ||
   setting("VALO_RUN_DISPUTE_TESTS") !== "synthetic-development-only" ||
   setting("PAYSTACK_SECRET_KEY") ||
   !process.send

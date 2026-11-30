@@ -999,7 +999,8 @@ export const GetCustomerAIUsageResponse = zod.object({
   "minuteLimit": zod.int(),
   "globalAvailable": zod.boolean(),
   "manualFallbackAvailable": zod.boolean(),
-  "policyNotice": zod.string()
+  "policyNotice": zod.string(),
+  "allowanceNotice": zod.string().nullable().describe('Why the owner\'s daily drafting allowance (decision 0021) stops the assistant today: its room is used up, or it is stopped while its cost is checked. None otherwise.')
 })
 
 
@@ -1173,7 +1174,8 @@ export const ListPublicCatalogueResponse = zod.object({
 })),
   "total": zod.int(),
   "page": zod.int(),
-  "heldTemplates": zod.int()
+  "heldTemplates": zod.int(),
+  "closest": zod.boolean().optional().describe('True when no item has every word of the search, and the items listed are the ones that have the most of its words (docs/architecture/public-search.md). Absent otherwise.')
 })
 
 
@@ -1440,7 +1442,8 @@ export const ListOperationalRecommendationsResponse = zod.object({
 })),
   "total": zod.int(),
   "page": zod.int(),
-  "heldTemplates": zod.int()
+  "heldTemplates": zod.int(),
+  "closest": zod.boolean().optional().describe('True when no item has every word of the search, and the items listed are the ones that have the most of its words (docs/architecture/public-search.md). Absent otherwise.')
 })
 
 
@@ -1618,6 +1621,12 @@ export const ListOwnedTemplateEditionsResponseItem = zod.uuid()
 export const ListOwnedTemplateEditionsResponse = zod.array(ListOwnedTemplateEditionsResponseItem)
 
 
+export const getCustomerPurchasesResponseOrdersItemVatOneBasisPointsMax = 10000;
+
+export const getCustomerPurchasesResponseOrdersItemVatOneVatKoboMin = 0;
+
+export const getCustomerPurchasesResponseOrdersItemVatOneWithoutVatKoboMin = 0;
+
 export const getCustomerPurchasesResponseOrdersItemEditionsMax = 10;
 
 
@@ -1627,9 +1636,14 @@ export const getCustomerPurchasesResponseBundlesItemTemplatesMax = 10;
 
 
 export const GetCustomerPurchasesResponse = zod.object({
+  "liveRefundPolicy": zod.union([zod.object({
+  "version": zod.string(),
+  "words": zod.string()
+}).describe('The version of Valo\'s refund policy in effect, under which a live order\'s refund is asked for (PAY-008)'),zod.null()]).describe('The version of Valo\'s refund policy in effect, under which a live order\'s refund is asked for, or null for test orders and while none is recorded (docs/architecture/live-payments.md, slice 2c).'),
   "available": zod.boolean(),
   "message": zod.string(),
-  "livePaymentsEnabled": zod.boolean(),
+  "livePaymentsEnabled": zod.boolean().describe('Whether payments are taken in Paystack\'s live mode: only in a launched production whose code holds the owner\'s approval of live payments, with its switch on and a live key (docs/architecture/live-payments.md).'),
+  "ordersInTestMode": zod.boolean().describe('Whether the orders here are made in Paystack\'s test mode, as every order is wherever test payments are taken: in development and staging. A launched production\'s orders are live ones, whether live payments are on now or not, and its screens say nothing of a test.'),
   "purchaseCarriesToLaterEditions": zod.boolean().describe('The access rule a purchase made now records: whether it carries to its template\'s later editions at no further charge, or covers only the edition bought, while it stays released (docs/architecture/commercial-settings.md, slice 3b). An order is made only with this rule accepted.'),
   "hasMoreOrders": zod.boolean().optional(),
   "orders": zod.array(zod.object({
@@ -1644,6 +1658,11 @@ export const GetCustomerPurchasesResponse = zod.object({
   "licenceVersion": zod.string(),
   "licenceText": zod.string(),
   "taxTreatment": zod.string(),
+  "vat": zod.union([zod.object({
+  "basisPoints": zod.int().min(1).max(getCustomerPurchasesResponseOrdersItemVatOneBasisPointsMax).describe('The rate in basis points: 750 is 7.5%'),
+  "vatKobo": zod.int().min(getCustomerPurchasesResponseOrdersItemVatOneVatKoboMin),
+  "withoutVatKobo": zod.int().min(getCustomerPurchasesResponseOrdersItemVatOneWithoutVatKoboMin)
+}).describe('The VAT an amount includes, worked out once in kobo from its rate, half a kobo up, and the amount without it (docs/architecture/live-payments.md, slice 2b)'),zod.null()]).describe('The VAT the amount includes and the amount without it, or null when it includes none'),
   "contentVersionId": zod.string().nullable().describe('The edition a template\'s order buys; none for a bundle\'s order'),
   "editions": zod.array(zod.object({
   "contentVersionId": zod.string(),
@@ -1722,6 +1741,12 @@ export const CreateCommerceOrderBody = zod.object({
   "requestKey": zod.uuid()
 }).describe('An order buys one template\'s price or one bundle\'s version, and names exactly one of them.')
 
+export const createCommerceOrderResponseVatOneBasisPointsMax = 10000;
+
+export const createCommerceOrderResponseVatOneVatKoboMin = 0;
+
+export const createCommerceOrderResponseVatOneWithoutVatKoboMin = 0;
+
 export const createCommerceOrderResponseEditionsMax = 10;
 
 
@@ -1738,6 +1763,11 @@ export const CreateCommerceOrderResponse = zod.object({
   "licenceVersion": zod.string(),
   "licenceText": zod.string(),
   "taxTreatment": zod.string(),
+  "vat": zod.union([zod.object({
+  "basisPoints": zod.int().min(1).max(createCommerceOrderResponseVatOneBasisPointsMax).describe('The rate in basis points: 750 is 7.5%'),
+  "vatKobo": zod.int().min(createCommerceOrderResponseVatOneVatKoboMin),
+  "withoutVatKobo": zod.int().min(createCommerceOrderResponseVatOneWithoutVatKoboMin)
+}).describe('The VAT an amount includes, worked out once in kobo from its rate, half a kobo up, and the amount without it (docs/architecture/live-payments.md, slice 2b)'),zod.null()]).describe('The VAT the amount includes and the amount without it, or null when it includes none'),
   "contentVersionId": zod.string().nullable().describe('The edition a template\'s order buys; none for a bundle\'s order'),
   "editions": zod.array(zod.object({
   "contentVersionId": zod.string(),
@@ -1790,6 +1820,12 @@ export const RefreshCommerceOrderBody = zod.object({
 
 })
 
+export const refreshCommerceOrderResponseVatOneBasisPointsMax = 10000;
+
+export const refreshCommerceOrderResponseVatOneVatKoboMin = 0;
+
+export const refreshCommerceOrderResponseVatOneWithoutVatKoboMin = 0;
+
 export const refreshCommerceOrderResponseEditionsMax = 10;
 
 
@@ -1806,6 +1842,11 @@ export const RefreshCommerceOrderResponse = zod.object({
   "licenceVersion": zod.string(),
   "licenceText": zod.string(),
   "taxTreatment": zod.string(),
+  "vat": zod.union([zod.object({
+  "basisPoints": zod.int().min(1).max(refreshCommerceOrderResponseVatOneBasisPointsMax).describe('The rate in basis points: 750 is 7.5%'),
+  "vatKobo": zod.int().min(refreshCommerceOrderResponseVatOneVatKoboMin),
+  "withoutVatKobo": zod.int().min(refreshCommerceOrderResponseVatOneWithoutVatKoboMin)
+}).describe('The VAT an amount includes, worked out once in kobo from its rate, half a kobo up, and the amount without it (docs/architecture/live-payments.md, slice 2b)'),zod.null()]).describe('The VAT the amount includes and the amount without it, or null when it includes none'),
   "contentVersionId": zod.string().nullable().describe('The edition a template\'s order buys; none for a bundle\'s order'),
   "editions": zod.array(zod.object({
   "contentVersionId": zod.string(),
@@ -1841,6 +1882,12 @@ export const GetCommerceReceiptParams = zod.object({
   "id": zod.uuid()
 })
 
+export const getCommerceReceiptResponseOneVatOneBasisPointsMax = 10000;
+
+export const getCommerceReceiptResponseOneVatOneVatKoboMin = 0;
+
+export const getCommerceReceiptResponseOneVatOneWithoutVatKoboMin = 0;
+
 export const getCommerceReceiptResponseOneEditionsMax = 10;
 
 
@@ -1857,6 +1904,11 @@ export const GetCommerceReceiptResponse = zod.object({
   "licenceVersion": zod.string(),
   "licenceText": zod.string(),
   "taxTreatment": zod.string(),
+  "vat": zod.union([zod.object({
+  "basisPoints": zod.int().min(1).max(getCommerceReceiptResponseOneVatOneBasisPointsMax).describe('The rate in basis points: 750 is 7.5%'),
+  "vatKobo": zod.int().min(getCommerceReceiptResponseOneVatOneVatKoboMin),
+  "withoutVatKobo": zod.int().min(getCommerceReceiptResponseOneVatOneWithoutVatKoboMin)
+}).describe('The VAT an amount includes, worked out once in kobo from its rate, half a kobo up, and the amount without it (docs/architecture/live-payments.md, slice 2b)'),zod.null()]).describe('The VAT the amount includes and the amount without it, or null when it includes none'),
   "contentVersionId": zod.string().nullable().describe('The edition a template\'s order buys; none for a bundle\'s order'),
   "editions": zod.array(zod.object({
   "contentVersionId": zod.string(),
@@ -1907,13 +1959,14 @@ export const requestCommerceRefundBodyReasonMax = 1500;
 
 export const requestCommerceRefundBodyAmountKoboMax = 2147483647;
 
+export const requestCommerceRefundBodyAcceptedPolicyVersionRegExp = new RegExp('^[a-z0-9][a-z0-9.-]{1,62}$');
 
 
 export const RequestCommerceRefundBody = zod.object({
   "reason": zod.string().min(requestCommerceRefundBodyReasonMin).max(requestCommerceRefundBodyReasonMax),
   "amountKobo": zod.int().min(1).max(requestCommerceRefundBodyAmountKoboMax),
   "requestKey": zod.uuid(),
-  "acceptedPolicyVersion": zod.enum(['test-refund-v1'])
+  "acceptedPolicyVersion": zod.string().regex(requestCommerceRefundBodyAcceptedPolicyVersionRegExp).describe('The refund policy\'s version the customer accepted, test-refund-v1 for a test order\'s')
 })
 
 export const RequestCommerceRefundResponse = zod.object({
@@ -2107,7 +2160,11 @@ export const GetFinanceRefundsResponse = zod.object({
   "failure": zod.string().nullable()
 })),
   "disputes": zod.array(zod.record(zod.string(), zod.unknown())),
-  "policy": zod.string()
+  "policy": zod.string().describe('The test refund policy, under which a test order\'s refund is asked for'),
+  "liveRefundPolicy": zod.union([zod.object({
+  "version": zod.string(),
+  "words": zod.string()
+}).describe('The version of Valo\'s refund policy in effect, under which a live order\'s refund is asked for (PAY-008)'),zod.null()]).describe('The version of Valo\'s refund policy in effect, or null while none is recorded (slice 2c).')
 })
 
 
@@ -2172,10 +2229,147 @@ export const ReconcileFinanceRefundResponse = zod.object({
 
 
 /**
+ * Each order whose latest finished daily check found a difference that no settlement covers, and the latest settlements with what finance found and why (docs/architecture/reconciliation.md, slice 2). An active finance role and a fresh second factor are required.
+ * @summary The daily payment checks' differences nobody has settled, and the latest settled (PAY-007)
+ */
+export const GetFinancePaymentChecksResponse = zod.object({
+  "differences": zod.array(zod.object({
+  "id": zod.uuid(),
+  "orderId": zod.uuid(),
+  "reference": zod.string(),
+  "amountKobo": zod.int(),
+  "currency": zod.string(),
+  "orderStatus": zod.string(),
+  "day": zod.string().describe('The UTC date the check is for, as YYYY-MM-DD'),
+  "status": zod.enum(['needs_review', 'resolved']),
+  "finding": zod.string().describe('What differs: one or more names, joined with \';\''),
+  "attempts": zod.int(),
+  "outcome": zod.union([zod.literal('explained'),zod.literal('no_payment_stands'),zod.literal(null)]).nullable(),
+  "resolvedAt": zod.coerce.date().nullable(),
+  "resolvedByYou": zod.boolean(),
+  "reason": zod.string().nullable().describe('Why finance settled it, as the staff access audit keeps it')
+})),
+  "settled": zod.array(zod.object({
+  "id": zod.uuid(),
+  "orderId": zod.uuid(),
+  "reference": zod.string(),
+  "amountKobo": zod.int(),
+  "currency": zod.string(),
+  "orderStatus": zod.string(),
+  "day": zod.string().describe('The UTC date the check is for, as YYYY-MM-DD'),
+  "status": zod.enum(['needs_review', 'resolved']),
+  "finding": zod.string().describe('What differs: one or more names, joined with \';\''),
+  "attempts": zod.int(),
+  "outcome": zod.union([zod.literal('explained'),zod.literal('no_payment_stands'),zod.literal(null)]).nullable(),
+  "resolvedAt": zod.coerce.date().nullable(),
+  "resolvedByYou": zod.boolean(),
+  "reason": zod.string().nullable().describe('Why finance settled it, as the staff access audit keeps it')
+}))
+})
+
+
+/**
+ * @summary Finance records what it found about a difference a daily payment check found (PAY-007)
+ */
+export const SettleFinancePaymentCheckParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const settleFinancePaymentCheckBodyReasonMin = 10;
+export const settleFinancePaymentCheckBodyReasonMax = 1500;
+
+
+
+export const SettleFinancePaymentCheckBody = zod.object({
+  "outcome": zod.enum(['explained', 'no_payment_stands']),
+  "reason": zod.string().min(settleFinancePaymentCheckBodyReasonMin).max(settleFinancePaymentCheckBodyReasonMax)
+})
+
+export const SettleFinancePaymentCheckResponse = zod.object({
+  "id": zod.uuid(),
+  "orderId": zod.uuid(),
+  "reference": zod.string(),
+  "amountKobo": zod.int(),
+  "currency": zod.string(),
+  "orderStatus": zod.string(),
+  "day": zod.string().describe('The UTC date the check is for, as YYYY-MM-DD'),
+  "status": zod.enum(['needs_review', 'resolved']),
+  "finding": zod.string().describe('What differs: one or more names, joined with \';\''),
+  "attempts": zod.int(),
+  "outcome": zod.union([zod.literal('explained'),zod.literal('no_payment_stands'),zod.literal(null)]).nullable(),
+  "resolvedAt": zod.coerce.date().nullable(),
+  "resolvedByYou": zod.boolean(),
+  "reason": zod.string().nullable().describe('Why finance settled it, as the staff access audit keeps it')
+})
+
+
+/**
+ * Each provider event that the event worker left for finance, with why, that no settlement covers with the finding it has now, and the latest settlements with who made them and why (docs/architecture/reconciliation.md, slice 3a). An active finance role and a fresh second factor are required.
+ * @summary The Paystack events Valo could not match or process that finance has not settled, and the latest settled (PAY-007)
+ */
+export const GetFinancePaymentEventsResponse = zod.object({
+  "waiting": zod.array(zod.object({
+  "id": zod.uuid(),
+  "eventType": zod.string().describe('Paystack\'s name for the event, such as charge.success, or listing for what Paystack\'s own list of a day\'s successful payments could not give'),
+  "reference": zod.string().nullable().describe('The reference the event names, if it names one; for a day\'s list, the day, as YYYY-MM-DD'),
+  "receivedAt": zod.coerce.date(),
+  "finding": zod.string().describe('Why the event worker left it for finance'),
+  "attempts": zod.int(),
+  "resolvedAt": zod.coerce.date().nullable(),
+  "resolvedByYou": zod.boolean(),
+  "reason": zod.string().nullable().describe('Why finance settled it, as the staff access audit keeps it')
+})),
+  "settled": zod.array(zod.object({
+  "id": zod.uuid(),
+  "eventType": zod.string().describe('Paystack\'s name for the event, such as charge.success, or listing for what Paystack\'s own list of a day\'s successful payments could not give'),
+  "reference": zod.string().nullable().describe('The reference the event names, if it names one; for a day\'s list, the day, as YYYY-MM-DD'),
+  "receivedAt": zod.coerce.date(),
+  "finding": zod.string().describe('Why the event worker left it for finance'),
+  "attempts": zod.int(),
+  "resolvedAt": zod.coerce.date().nullable(),
+  "resolvedByYou": zod.boolean(),
+  "reason": zod.string().nullable().describe('Why finance settled it, as the staff access audit keeps it')
+}))
+})
+
+
+/**
+ * @summary Finance records what it found about a Paystack event Valo could not match or process (PAY-007)
+ */
+export const SettleFinancePaymentEventParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const settleFinancePaymentEventBodyReasonMin = 10;
+export const settleFinancePaymentEventBodyReasonMax = 1500;
+
+
+
+export const SettleFinancePaymentEventBody = zod.object({
+  "reason": zod.string().min(settleFinancePaymentEventBodyReasonMin).max(settleFinancePaymentEventBodyReasonMax)
+})
+
+export const SettleFinancePaymentEventResponse = zod.object({
+  "id": zod.uuid(),
+  "eventType": zod.string().describe('Paystack\'s name for the event, such as charge.success, or listing for what Paystack\'s own list of a day\'s successful payments could not give'),
+  "reference": zod.string().nullable().describe('The reference the event names, if it names one; for a day\'s list, the day, as YYYY-MM-DD'),
+  "receivedAt": zod.coerce.date(),
+  "finding": zod.string().describe('Why the event worker left it for finance'),
+  "attempts": zod.int(),
+  "resolvedAt": zod.coerce.date().nullable(),
+  "resolvedByYou": zod.boolean(),
+  "reason": zod.string().nullable().describe('Why finance settled it, as the staff access audit keeps it')
+})
+
+
+/**
  * Each published premium template from the staff library, with its open price and any price scheduled to start (docs/architecture/commercial-settings.md, slice 1). Read-only. Development only.
  * @summary The published premium templates and their prices, for the development owner (ADM-006)
  */
 
+
+export const listOwnerPricesResponseItemsItemPricesItemVatBasisPointsMin = 0;
+export const listOwnerPricesResponseItemsItemPricesItemVatBasisPointsMax = 10000;
 
 export const listOwnerPricesResponseItemsItemPricesMax = 100;
 
@@ -2195,6 +2389,7 @@ export const ListOwnerPricesResponse = zod.object({
   "amountKobo": zod.int().min(1),
   "licenceVersion": zod.string(),
   "taxTreatment": zod.string(),
+  "vatBasisPoints": zod.int().min(listOwnerPricesResponseItemsItemPricesItemVatBasisPointsMin).max(listOwnerPricesResponseItemsItemPricesItemVatBasisPointsMax).describe('The VAT the amount includes, in basis points: 750 is 7.5%, 0 none'),
   "effectiveFrom": zod.coerce.date(),
   "effectiveTo": zod.coerce.date().nullable(),
   "carriesToLaterEditions": zod.boolean(),
@@ -2216,6 +2411,7 @@ export const recordOwnerPriceBodyLicenceTextMax = 20000;
 export const recordOwnerPriceBodyTaxTreatmentMin = 3;
 export const recordOwnerPriceBodyTaxTreatmentMax = 300;
 
+export const recordOwnerPriceBodyVatRegExp = new RegExp('^(0|[1-9]\\d{0,2})(\\.\\d{1,2})?$');
 export const recordOwnerPriceBodyFromMin = 3;
 export const recordOwnerPriceBodyFromMax = 40;
 
@@ -2232,6 +2428,7 @@ export const RecordOwnerPriceBody = zod.object({
   "licenceVersion": zod.string().regex(recordOwnerPriceBodyLicenceVersionRegExp),
   "licenceText": zod.string().min(recordOwnerPriceBodyLicenceTextMin).max(recordOwnerPriceBodyLicenceTextMax),
   "taxTreatment": zod.string().min(recordOwnerPriceBodyTaxTreatmentMin).max(recordOwnerPriceBodyTaxTreatmentMax),
+  "vat": zod.string().regex(recordOwnerPriceBodyVatRegExp).describe('The VAT the amount includes, as a percentage from 0 to 100 with up to two decimals, such as 0 or 7.5'),
   "from": zod.string().min(recordOwnerPriceBodyFromMin).max(recordOwnerPriceBodyFromMax),
   "reference": zod.string().min(recordOwnerPriceBodyReferenceMin).max(recordOwnerPriceBodyReferenceMax).describe('Where the owner\'s approval is written'),
   "confirm": zod.string().regex(recordOwnerPriceBodyConfirmRegExp).describe('The checksum the preview gave')
@@ -2268,6 +2465,7 @@ export const previewOwnerPriceBodyLicenceTextMax = 20000;
 export const previewOwnerPriceBodyTaxTreatmentMin = 3;
 export const previewOwnerPriceBodyTaxTreatmentMax = 300;
 
+export const previewOwnerPriceBodyVatRegExp = new RegExp('^(0|[1-9]\\d{0,2})(\\.\\d{1,2})?$');
 export const previewOwnerPriceBodyFromMin = 3;
 export const previewOwnerPriceBodyFromMax = 40;
 
@@ -2280,9 +2478,19 @@ export const PreviewOwnerPriceBody = zod.object({
   "licenceVersion": zod.string().regex(previewOwnerPriceBodyLicenceVersionRegExp),
   "licenceText": zod.string().min(previewOwnerPriceBodyLicenceTextMin).max(previewOwnerPriceBodyLicenceTextMax),
   "taxTreatment": zod.string().min(previewOwnerPriceBodyTaxTreatmentMin).max(previewOwnerPriceBodyTaxTreatmentMax),
+  "vat": zod.string().regex(previewOwnerPriceBodyVatRegExp).describe('The VAT the amount includes, as a percentage from 0 to 100 with up to two decimals, such as 0 or 7.5'),
   "from": zod.string().min(previewOwnerPriceBodyFromMin).max(previewOwnerPriceBodyFromMax).describe('now, or a time with its offset, such as 2026-12-01T00:00:00+01:00')
 })
 
+
+export const previewOwnerPriceResponseTermsVatBasisPointsMin = 0;
+export const previewOwnerPriceResponseTermsVatBasisPointsMax = 10000;
+
+export const previewOwnerPriceResponseVatOneBasisPointsMax = 10000;
+
+export const previewOwnerPriceResponseVatOneVatKoboMin = 0;
+
+export const previewOwnerPriceResponseVatOneWithoutVatKoboMin = 0;
 
 export const previewOwnerPriceResponseChecksumRegExp = new RegExp('^[0-9a-f]{64}$');
 
@@ -2296,8 +2504,14 @@ export const PreviewOwnerPriceResponse = zod.object({
   "licenceVersion": zod.string(),
   "licenceText": zod.string(),
   "taxTreatment": zod.string(),
+  "vatBasisPoints": zod.int().min(previewOwnerPriceResponseTermsVatBasisPointsMin).max(previewOwnerPriceResponseTermsVatBasisPointsMax).describe('The VAT the amount includes, in basis points: 750 is 7.5%, 0 none'),
   "from": zod.string()
 }),
+  "vat": zod.union([zod.object({
+  "basisPoints": zod.int().min(1).max(previewOwnerPriceResponseVatOneBasisPointsMax).describe('The rate in basis points: 750 is 7.5%'),
+  "vatKobo": zod.int().min(previewOwnerPriceResponseVatOneVatKoboMin),
+  "withoutVatKobo": zod.int().min(previewOwnerPriceResponseVatOneWithoutVatKoboMin)
+}).describe('The VAT an amount includes, worked out once in kobo from its rate, half a kobo up, and the amount without it (docs/architecture/live-payments.md, slice 2b)'),zod.null()]).describe('The VAT the amount includes and the amount without it, or null when it includes none'),
   "checksum": zod.string().regex(previewOwnerPriceResponseChecksumRegExp)
 })
 
@@ -2309,6 +2523,9 @@ export const PreviewOwnerPriceResponse = zod.object({
 export const listOwnerBundlesResponseVersionsItemItemsMin = 2;
 export const listOwnerBundlesResponseVersionsItemItemsMax = 10;
 
+
+export const listOwnerBundlesResponseVersionsItemVatBasisPointsMin = 0;
+export const listOwnerBundlesResponseVersionsItemVatBasisPointsMax = 10000;
 
 export const listOwnerBundlesResponseVersionsMax = 500;
 
@@ -2325,6 +2542,7 @@ export const ListOwnerBundlesResponse = zod.object({
   "amountKobo": zod.int().min(1),
   "licenceVersion": zod.string(),
   "taxTreatment": zod.string(),
+  "vatBasisPoints": zod.int().min(listOwnerBundlesResponseVersionsItemVatBasisPointsMin).max(listOwnerBundlesResponseVersionsItemVatBasisPointsMax).describe('The VAT the amount includes, in basis points: 750 is 7.5%, 0 none'),
   "effectiveFrom": zod.coerce.date(),
   "effectiveTo": zod.coerce.date().nullable()
 })).max(listOwnerBundlesResponseVersionsMax).describe('Each bundle\'s open version and any scheduled to start, by bundle and then earliest first.'),
@@ -2355,6 +2573,7 @@ export const recordOwnerBundleBodyLicenceTextMax = 20000;
 export const recordOwnerBundleBodyTaxTreatmentMin = 3;
 export const recordOwnerBundleBodyTaxTreatmentMax = 300;
 
+export const recordOwnerBundleBodyVatRegExp = new RegExp('^(0|[1-9]\\d{0,2})(\\.\\d{1,2})?$');
 export const recordOwnerBundleBodyFromMin = 3;
 export const recordOwnerBundleBodyFromMax = 40;
 
@@ -2372,6 +2591,7 @@ export const RecordOwnerBundleBody = zod.object({
   "licenceVersion": zod.string().regex(recordOwnerBundleBodyLicenceVersionRegExp),
   "licenceText": zod.string().min(recordOwnerBundleBodyLicenceTextMin).max(recordOwnerBundleBodyLicenceTextMax),
   "taxTreatment": zod.string().min(recordOwnerBundleBodyTaxTreatmentMin).max(recordOwnerBundleBodyTaxTreatmentMax),
+  "vat": zod.string().regex(recordOwnerBundleBodyVatRegExp).describe('The VAT the amount includes, as a percentage from 0 to 100 with up to two decimals, such as 0 or 7.5'),
   "from": zod.string().min(recordOwnerBundleBodyFromMin).max(recordOwnerBundleBodyFromMax),
   "reference": zod.string().min(recordOwnerBundleBodyReferenceMin).max(recordOwnerBundleBodyReferenceMax).describe('Where the owner\'s approval is written'),
   "confirm": zod.string().regex(recordOwnerBundleBodyConfirmRegExp).describe('The checksum the preview gave')
@@ -2415,6 +2635,7 @@ export const previewOwnerBundleBodyLicenceTextMax = 20000;
 export const previewOwnerBundleBodyTaxTreatmentMin = 3;
 export const previewOwnerBundleBodyTaxTreatmentMax = 300;
 
+export const previewOwnerBundleBodyVatRegExp = new RegExp('^(0|[1-9]\\d{0,2})(\\.\\d{1,2})?$');
 export const previewOwnerBundleBodyFromMin = 3;
 export const previewOwnerBundleBodyFromMax = 40;
 
@@ -2428,6 +2649,7 @@ export const PreviewOwnerBundleBody = zod.object({
   "licenceVersion": zod.string().regex(previewOwnerBundleBodyLicenceVersionRegExp),
   "licenceText": zod.string().min(previewOwnerBundleBodyLicenceTextMin).max(previewOwnerBundleBodyLicenceTextMax),
   "taxTreatment": zod.string().min(previewOwnerBundleBodyTaxTreatmentMin).max(previewOwnerBundleBodyTaxTreatmentMax),
+  "vat": zod.string().regex(previewOwnerBundleBodyVatRegExp).describe('The VAT the amount includes, as a percentage from 0 to 100 with up to two decimals, such as 0 or 7.5'),
   "from": zod.string().min(previewOwnerBundleBodyFromMin).max(previewOwnerBundleBodyFromMax).describe('now, or a time with its offset, such as 2026-12-01T00:00:00+01:00')
 })
 
@@ -2437,6 +2659,15 @@ export const previewOwnerBundleResponseTemplatesMax = 10;
 export const previewOwnerBundleResponseTermsItemsMin = 2;
 export const previewOwnerBundleResponseTermsItemsMax = 10;
 
+
+export const previewOwnerBundleResponseTermsVatBasisPointsMin = 0;
+export const previewOwnerBundleResponseTermsVatBasisPointsMax = 10000;
+
+export const previewOwnerBundleResponseVatOneBasisPointsMax = 10000;
+
+export const previewOwnerBundleResponseVatOneVatKoboMin = 0;
+
+export const previewOwnerBundleResponseVatOneWithoutVatKoboMin = 0;
 
 export const previewOwnerBundleResponseChecksumRegExp = new RegExp('^[0-9a-f]{64}$');
 
@@ -2455,9 +2686,115 @@ export const PreviewOwnerBundleResponse = zod.object({
   "licenceVersion": zod.string(),
   "licenceText": zod.string(),
   "taxTreatment": zod.string(),
+  "vatBasisPoints": zod.int().min(previewOwnerBundleResponseTermsVatBasisPointsMin).max(previewOwnerBundleResponseTermsVatBasisPointsMax).describe('The VAT the amount includes, in basis points: 750 is 7.5%, 0 none'),
   "from": zod.string()
 }),
+  "vat": zod.union([zod.object({
+  "basisPoints": zod.int().min(1).max(previewOwnerBundleResponseVatOneBasisPointsMax).describe('The rate in basis points: 750 is 7.5%'),
+  "vatKobo": zod.int().min(previewOwnerBundleResponseVatOneVatKoboMin),
+  "withoutVatKobo": zod.int().min(previewOwnerBundleResponseVatOneWithoutVatKoboMin)
+}).describe('The VAT an amount includes, worked out once in kobo from its rate, half a kobo up, and the amount without it (docs/architecture/live-payments.md, slice 2b)'),zod.null()]).describe('The VAT the amount includes and the amount without it, or null when it includes none'),
   "checksum": zod.string().regex(previewOwnerBundleResponseChecksumRegExp)
+})
+
+
+/**
+ * Each version of Valo's refund policy, the newest first (docs/architecture/live-payments.md, slice 2c). Read-only. Development only.
+ * @summary Valo's refund policy and its versions, for the development owner (PAY-008)
+ */
+export const listOwnerRefundPolicyResponseVersionsItemWordsSha256RegExp = new RegExp('^[0-9a-f]{64}$');
+export const listOwnerRefundPolicyResponseVersionsMax = 20;
+
+
+
+export const ListOwnerRefundPolicyResponse = zod.object({
+  "versions": zod.array(zod.object({
+  "policyId": zod.uuid(),
+  "version": zod.string(),
+  "words": zod.string(),
+  "wordsSha256": zod.string().regex(listOwnerRefundPolicyResponseVersionsItemWordsSha256RegExp),
+  "approvalReference": zod.string(),
+  "from": zod.coerce.date(),
+  "to": zod.coerce.date().nullable()
+})).max(listOwnerRefundPolicyResponseVersionsMax).describe('The versions of Valo\'s refund policy, the newest first.')
+})
+
+
+/**
+ * Refused unless `confirm` is the checksum the preview gave for exactly these terms. The open version closes when the new one starts.
+ * @summary Record a version of Valo's refund policy
+ */
+export const recordOwnerRefundPolicyBodyVersionMin = 2;
+export const recordOwnerRefundPolicyBodyVersionMax = 63;
+
+export const recordOwnerRefundPolicyBodyWordsMin = 20;
+export const recordOwnerRefundPolicyBodyWordsMax = 40000;
+
+export const recordOwnerRefundPolicyBodyFromMin = 3;
+export const recordOwnerRefundPolicyBodyFromMax = 40;
+
+export const recordOwnerRefundPolicyBodyReferenceMin = 3;
+export const recordOwnerRefundPolicyBodyReferenceMax = 160;
+
+export const recordOwnerRefundPolicyBodyConfirmRegExp = new RegExp('^[0-9a-f]{64}$');
+
+
+export const RecordOwnerRefundPolicyBody = zod.object({
+  "version": zod.string().min(recordOwnerRefundPolicyBodyVersionMin).max(recordOwnerRefundPolicyBodyVersionMax),
+  "words": zod.string().min(recordOwnerRefundPolicyBodyWordsMin).max(recordOwnerRefundPolicyBodyWordsMax),
+  "from": zod.string().min(recordOwnerRefundPolicyBodyFromMin).max(recordOwnerRefundPolicyBodyFromMax),
+  "reference": zod.string().min(recordOwnerRefundPolicyBodyReferenceMin).max(recordOwnerRefundPolicyBodyReferenceMax).describe('Where the owner\'s approval is written'),
+  "confirm": zod.string().regex(recordOwnerRefundPolicyBodyConfirmRegExp).describe('The checksum the preview gave')
+})
+
+export const recordOwnerRefundPolicyResponseClosedMax = 100;
+
+
+
+export const RecordOwnerRefundPolicyResponse = zod.object({
+  "policyId": zod.uuid(),
+  "version": zod.string(),
+  "from": zod.coerce.date(),
+  "closed": zod.array(zod.object({
+  "policyId": zod.uuid(),
+  "version": zod.string()
+})).max(recordOwnerRefundPolicyResponseClosedMax)
+})
+
+
+/**
+ * Writes nothing.
+ * @summary The exact terms of a version of Valo's refund policy and their checksum, which recording confirms
+ */
+export const previewOwnerRefundPolicyBodyVersionMin = 2;
+export const previewOwnerRefundPolicyBodyVersionMax = 63;
+
+export const previewOwnerRefundPolicyBodyWordsMin = 20;
+export const previewOwnerRefundPolicyBodyWordsMax = 40000;
+
+export const previewOwnerRefundPolicyBodyFromMin = 3;
+export const previewOwnerRefundPolicyBodyFromMax = 40;
+
+
+
+export const PreviewOwnerRefundPolicyBody = zod.object({
+  "version": zod.string().min(previewOwnerRefundPolicyBodyVersionMin).max(previewOwnerRefundPolicyBodyVersionMax).describe('The version\'s label, such as refunds-2026-12'),
+  "words": zod.string().min(previewOwnerRefundPolicyBodyWordsMin).max(previewOwnerRefundPolicyBodyWordsMax).describe('The policy\'s words, as the owner approves them: 20 to 20,000 characters'),
+  "from": zod.string().min(previewOwnerRefundPolicyBodyFromMin).max(previewOwnerRefundPolicyBodyFromMax).describe('now, or a time with its offset, such as 2026-12-01T00:00:00+01:00')
+})
+
+export const previewOwnerRefundPolicyResponseWordsSha256RegExp = new RegExp('^[0-9a-f]{64}$');
+export const previewOwnerRefundPolicyResponseChecksumRegExp = new RegExp('^[0-9a-f]{64}$');
+
+
+export const PreviewOwnerRefundPolicyResponse = zod.object({
+  "terms": zod.object({
+  "version": zod.string(),
+  "words": zod.string(),
+  "from": zod.string()
+}),
+  "wordsSha256": zod.string().regex(previewOwnerRefundPolicyResponseWordsSha256RegExp).describe('The SHA-256 of the words, which the database checks'),
+  "checksum": zod.string().regex(previewOwnerRefundPolicyResponseChecksumRegExp)
 })
 
 
@@ -2479,7 +2816,7 @@ export const listOwnerSettingsResponseItemsMax = 20;
 
 export const ListOwnerSettingsResponse = zod.object({
   "items": zod.array(zod.object({
-  "key": zod.enum(['drafting_workspace_daily', 'drafting_daily_in_all', 'purchase_carries_to_later_editions']),
+  "key": zod.enum(['drafting_workspace_daily', 'drafting_daily_in_all', 'drafting_daily_spend', 'purchase_carries_to_later_editions']),
   "kind": zod.enum(['count', 'yes-no']).describe('A whole number, or yes or no'),
   "title": zod.string(),
   "unit": zod.string().nullable().describe('What a whole number counts; none for yes or no'),
@@ -2512,7 +2849,7 @@ export const recordOwnerSettingBodyConfirmRegExp = new RegExp('^[0-9a-f]{64}$');
 
 
 export const RecordOwnerSettingBody = zod.object({
-  "key": zod.enum(['drafting_workspace_daily', 'drafting_daily_in_all', 'purchase_carries_to_later_editions']),
+  "key": zod.enum(['drafting_workspace_daily', 'drafting_daily_in_all', 'drafting_daily_spend', 'purchase_carries_to_later_editions']),
   "value": zod.string().regex(recordOwnerSettingBodyValueRegExp),
   "from": zod.string().min(recordOwnerSettingBodyFromMin).max(recordOwnerSettingBodyFromMax),
   "reference": zod.string().min(recordOwnerSettingBodyReferenceMin).max(recordOwnerSettingBodyReferenceMax).describe('Where the owner\'s approval is written'),
@@ -2529,7 +2866,7 @@ export const recordOwnerSettingResponseClosedMax = 100;
 
 export const RecordOwnerSettingResponse = zod.object({
   "settingId": zod.uuid(),
-  "key": zod.enum(['drafting_workspace_daily', 'drafting_daily_in_all', 'purchase_carries_to_later_editions']),
+  "key": zod.enum(['drafting_workspace_daily', 'drafting_daily_in_all', 'drafting_daily_spend', 'purchase_carries_to_later_editions']),
   "value": zod.union([zod.int().min(recordOwnerSettingResponseValueMinOne),zod.boolean()]),
   "from": zod.coerce.date(),
   "closed": zod.array(zod.object({
@@ -2550,7 +2887,7 @@ export const previewOwnerSettingBodyFromMax = 40;
 
 
 export const PreviewOwnerSettingBody = zod.object({
-  "key": zod.enum(['drafting_workspace_daily', 'drafting_daily_in_all', 'purchase_carries_to_later_editions']),
+  "key": zod.enum(['drafting_workspace_daily', 'drafting_daily_in_all', 'drafting_daily_spend', 'purchase_carries_to_later_editions']),
   "value": zod.string().regex(previewOwnerSettingBodyValueRegExp).describe('A whole number, such as 30, or yes or no'),
   "from": zod.string().min(previewOwnerSettingBodyFromMin).max(previewOwnerSettingBodyFromMax).describe('now, or a time with its offset, such as 2026-12-01T00:00:00+01:00')
 })
@@ -2567,7 +2904,7 @@ export const PreviewOwnerSettingResponse = zod.object({
   "yes": zod.string().nullable(),
   "no": zod.string().nullable(),
   "terms": zod.object({
-  "key": zod.enum(['drafting_workspace_daily', 'drafting_daily_in_all', 'purchase_carries_to_later_editions']),
+  "key": zod.enum(['drafting_workspace_daily', 'drafting_daily_in_all', 'drafting_daily_spend', 'purchase_carries_to_later_editions']),
   "value": zod.union([zod.int().min(previewOwnerSettingResponseTermsValueMinOne),zod.boolean()]),
   "from": zod.string()
 }),
@@ -4489,12 +4826,12 @@ export const ActOnSourceControlsBody = zod.union([zod.object({
   "requestKey": zod.uuid(),
   "reason": zod.string().min(actOnSourceControlsBodyFourReasonMin).max(actOnSourceControlsBodyFourReasonMax),
   "action": zod.enum(['pause_service']),
-  "service": zod.enum(['ai', 'checkout', 'messages'])
+  "service": zod.enum(['ai', 'drafting', 'checkout', 'messages'])
 }),zod.object({
   "requestKey": zod.uuid(),
   "reason": zod.string().min(actOnSourceControlsBodyFiveReasonMin).max(actOnSourceControlsBodyFiveReasonMax),
   "action": zod.enum(['resume_service']),
-  "service": zod.enum(['ai', 'checkout', 'messages'])
+  "service": zod.enum(['ai', 'drafting', 'checkout', 'messages'])
 })])
 
 export const ActOnSourceControlsResponse = zod.object({
@@ -5488,6 +5825,9 @@ export const CreateDocumentExportResponse = zod.object({
 })
 
 
+export const listWorkspaceExportsResponseQuestionsOneTemplateIdRegExp = new RegExp('^TPL-[0-9]{2}$');
+
+
 export const ListWorkspaceExportsResponseItem = zod.object({
   "id": zod.uuid(),
   "documentId": zod.uuid(),
@@ -5502,9 +5842,14 @@ export const ListWorkspaceExportsResponseItem = zod.object({
   "template": zod.union([zod.object({
   "versionId": zod.uuid(),
   "templateId": zod.string(),
-  "title": zod.string().optional().describe('The title a staff-library template was released under, for a document copied from it.'),
+  "title": zod.string().optional().describe('The title a staff-library template was released under, for a document copied from it or made from its form.'),
+  "form": zod.boolean().optional().describe('True for a document made by answering a staff-library template\'s form (forms v2), not copied from its text.'),
   "version": zod.int()
-}),zod.null()])
+}),zod.null()]),
+  "questions": zod.union([zod.object({
+  "templateId": zod.string().regex(listWorkspaceExportsResponseQuestionsOneTemplateIdRegExp),
+  "title": zod.string().describe('The guided template\'s name, such as Invoice.')
+}),zod.null()]).describe('For a file made from Valo\'s own questions for a guided template, which template: such a document came from no released version, so its `template` is null. Null for any other file.')
 })
 export const ListWorkspaceExportsResponse = zod.array(ListWorkspaceExportsResponseItem)
 
@@ -6304,10 +6649,11 @@ export const listWorkspaceMessagesResponseAttemptsMin = 0;
 
 export const ListWorkspaceMessagesResponseItem = zod.object({
   "id": zod.uuid(),
-  "kind": zod.enum(['purchase_receipt', 'refund_processed']),
+  "kind": zod.enum(['purchase_receipt', 'refund_processed', 'notices_digest']),
   "orderId": zod.string().nullable(),
   "orderReference": zod.string().nullable(),
   "refundReference": zod.string().nullable(),
+  "noticesDay": zod.string().nullable(),
   "forYou": zod.boolean(),
   "status": zod.enum(['queued', 'sending', 'held', 'accepted', 'recorded', 'failed', 'cancelled']),
   "reason": zod.string().nullable(),
@@ -6315,9 +6661,28 @@ export const ListWorkspaceMessagesResponseItem = zod.object({
   "createdAt": zod.string(),
   "lastAttemptAt": zod.string().nullable(),
   "nextAttemptAt": zod.string().nullable(),
-  "acceptedAt": zod.string().nullable()
+  "acceptedAt": zod.string().nullable(),
+  "delivery": zod.union([zod.enum(['delivered', 'delayed', 'bounced', 'complained', 'undelivered']).describe('What the email service last reported about a message it took. `delivered` means the address\'s email service took it, never that anyone read it; `delayed` that the email service is still trying; `bounced` that the address\'s email service refused it; `complained` that it was marked as spam; `undelivered` that the email service could not send it.'),zod.null()]),
+  "deliveryAt": zod.string().nullable()
 })
 export const ListWorkspaceMessagesResponse = zod.array(ListWorkspaceMessagesResponseItem)
+
+
+/**
+ * @summary Stop one kind of optional message, from the link in one of them; needs no account
+ */
+export const unsubscribeBodyTokenMax = 181;
+
+
+
+export const UnsubscribeBody = zod.object({
+  "token": zod.string().min(1).max(unsubscribeBodyTokenMax)
+})
+
+export const UnsubscribeResponse = zod.object({
+  "consent": zod.enum(['reminders']),
+  "state": zod.enum(['off'])
+})
 
 
 export const getOperationalAlertsResponseActiveItemCodeRegExp = new RegExp('^[A-Z][A-Z_]{2,80}$');
@@ -6374,6 +6739,32 @@ export const GetOperationalAlertsResponse = zod.object({
 })
 
 
+/**
+ * Sent once by a public page's own script, as Valo's pages send a change, when the page is hidden or the visitor moves to another page (docs/architecture/page-timing.md). Each measure is counted in a bucket by the day, the page and the device; nothing about the visit itself is kept. Off unless the profile allows page timings and VALO_PAGE_TIMING is on.
+ * @summary Count a visit's timings of the public page it opened on (NFR-002); needs no account
+ */
+export const reportPageTimingBodyLcpMin = 0;
+export const reportPageTimingBodyLcpMax = 600000;
+
+export const reportPageTimingBodyInpMin = 0;
+export const reportPageTimingBodyInpMax = 600000;
+
+export const reportPageTimingBodyClsMin = 0;
+export const reportPageTimingBodyClsMax = 100;
+
+
+
+export const ReportPageTimingBody = zod.object({
+  "page": zod.enum(['/', '/terms', '/about', '/help', '/contact', '/privacy', '/pricing', '/library', '/resources', '/industries', '/compliance', '/services', '/library/*', '/resources/*', '/industries/*']).describe('The page the visit opened on: a server-rendered page by its path, and a released item\'s page by its section, never the item.'),
+  "device": zod.enum(['phone', 'computer']).describe('`phone` when the window is narrower than 768 pixels, `computer` otherwise.'),
+  "lcp": zod.number().min(reportPageTimingBodyLcpMin).max(reportPageTimingBodyLcpMax).optional().describe('The largest contentful paint, in milliseconds.'),
+  "inp": zod.number().min(reportPageTimingBodyInpMin).max(reportPageTimingBodyInpMax).optional().describe('The longest response to a tap, click or key, in milliseconds.'),
+  "cls": zod.number().min(reportPageTimingBodyClsMin).max(reportPageTimingBodyClsMax).optional().describe('The largest sum of layout shifts in a session window.')
+})
+
+export const ReportPageTimingResponse = zod.void()
+
+
 export const GetBuildStatusResponse = zod.object({
   "receivedRequirements": zod.int(),
   "expectedRequirements": zod.int(),
@@ -6420,7 +6811,8 @@ export const RequestCustomerPrivacyBody = zod.object({
 export const RequestCustomerPrivacyResponse = zod.object({
   "reference": zod.string(),
   "message": zod.string(),
-  "delivery": zod.enum(['not_dispatched'])
+  "delivery": zod.enum(['not_dispatched']),
+  "replyByEmail": zod.boolean()
 })
 
 
@@ -10083,7 +10475,8 @@ export const RequestAccessSupportBody = zod.object({
 export const RequestAccessSupportResponse = zod.object({
   "reference": zod.string(),
   "message": zod.string(),
-  "delivery": zod.enum(['not_dispatched'])
+  "delivery": zod.enum(['not_dispatched']),
+  "replyByEmail": zod.boolean()
 })
 
 
@@ -10178,7 +10571,14 @@ export const GetCustomerSupportCaseResponse = zod.object({
   "body": zod.string(),
   "createdAt": zod.coerce.date(),
   "authorKind": zod.enum(['customer', 'staff']),
-  "visibility": zod.enum(['customer', 'internal'])
+  "visibility": zod.enum(['customer', 'internal']),
+  "email": zod.object({
+  "status": zod.enum(['queued', 'sending', 'held', 'accepted', 'recorded', 'failed', 'cancelled']),
+  "reason": zod.string().nullable(),
+  "delivery": zod.union([zod.enum(['delivered', 'delayed', 'bounced', 'complained', 'undelivered']).describe('What the email service last reported about a message it took. `delivered` means the address\'s email service took it, never that anyone read it; `delayed` that the email service is still trying; `bounced` that the address\'s email service refused it; `complained` that it was marked as spam; `undelivered` that the email service could not send it.'),zod.null()]),
+  "deliveryAt": zod.string().nullable(),
+  "updatedAt": zod.coerce.date()
+}).optional().describe('How a reply sent by email stands. `accepted` means a sender took it, never that it arrived; `recorded` that it was handed to the stand-in, so nothing left Valo. `delivery` is what the email service last reported about it, and `deliveryAt` when.')
 })),
   "messagesPage": zod.int(),
   "messagePageSize": zod.int(),
@@ -10229,7 +10629,14 @@ export const ReplyToSupportCaseResponse = zod.object({
   "body": zod.string(),
   "createdAt": zod.coerce.date(),
   "authorKind": zod.enum(['customer', 'staff']),
-  "visibility": zod.enum(['customer', 'internal'])
+  "visibility": zod.enum(['customer', 'internal']),
+  "email": zod.object({
+  "status": zod.enum(['queued', 'sending', 'held', 'accepted', 'recorded', 'failed', 'cancelled']),
+  "reason": zod.string().nullable(),
+  "delivery": zod.union([zod.enum(['delivered', 'delayed', 'bounced', 'complained', 'undelivered']).describe('What the email service last reported about a message it took. `delivered` means the address\'s email service took it, never that anyone read it; `delayed` that the email service is still trying; `bounced` that the address\'s email service refused it; `complained` that it was marked as spam; `undelivered` that the email service could not send it.'),zod.null()]),
+  "deliveryAt": zod.string().nullable(),
+  "updatedAt": zod.coerce.date()
+}).optional().describe('How a reply sent by email stands. `accepted` means a sender took it, never that it arrived; `recorded` that it was handed to the stand-in, so nothing left Valo. `delivery` is what the email service last reported about it, and `deliveryAt` when.')
 })),
   "messagesPage": zod.int(),
   "messagePageSize": zod.int(),
@@ -10325,7 +10732,14 @@ export const GetStaffSupportCaseResponse = zod.object({
   "body": zod.string(),
   "createdAt": zod.coerce.date(),
   "authorKind": zod.enum(['customer', 'staff']),
-  "visibility": zod.enum(['customer', 'internal'])
+  "visibility": zod.enum(['customer', 'internal']),
+  "email": zod.object({
+  "status": zod.enum(['queued', 'sending', 'held', 'accepted', 'recorded', 'failed', 'cancelled']),
+  "reason": zod.string().nullable(),
+  "delivery": zod.union([zod.enum(['delivered', 'delayed', 'bounced', 'complained', 'undelivered']).describe('What the email service last reported about a message it took. `delivered` means the address\'s email service took it, never that anyone read it; `delayed` that the email service is still trying; `bounced` that the address\'s email service refused it; `complained` that it was marked as spam; `undelivered` that the email service could not send it.'),zod.null()]),
+  "deliveryAt": zod.string().nullable(),
+  "updatedAt": zod.coerce.date()
+}).optional().describe('How a reply sent by email stands. `accepted` means a sender took it, never that it arrived; `recorded` that it was handed to the stand-in, so nothing left Valo. `delivery` is what the email service last reported about it, and `deliveryAt` when.')
 })),
   "messagesPage": zod.int(),
   "messagePageSize": zod.int(),
@@ -10353,6 +10767,7 @@ export const GetStaffSupportCaseResponse = zod.object({
   "updatedAt": zod.coerce.date()
 })),
   "escalationsTruncated": zod.boolean(),
+  "replyByEmail": zod.boolean(),
   "notice": zod.string()
 })
 
@@ -10386,7 +10801,7 @@ export const ActOnSupportCaseBody = zod.union([zod.object({
 }),zod.object({
   "idempotencyKey": zod.uuid(),
   "expectedVersion": zod.int().min(1),
-  "action": zod.enum(['reply', 'resolve', 'reopen']),
+  "action": zod.enum(['reply', 'resolve', 'reopen', 'email_reply']),
   "body": zod.string().min(actOnSupportCaseBodyTwoBodyMin).max(actOnSupportCaseBodyTwoBodyMax)
 }),zod.object({
   "idempotencyKey": zod.uuid(),
@@ -10422,7 +10837,14 @@ export const ActOnSupportCaseResponse = zod.object({
   "body": zod.string(),
   "createdAt": zod.coerce.date(),
   "authorKind": zod.enum(['customer', 'staff']),
-  "visibility": zod.enum(['customer', 'internal'])
+  "visibility": zod.enum(['customer', 'internal']),
+  "email": zod.object({
+  "status": zod.enum(['queued', 'sending', 'held', 'accepted', 'recorded', 'failed', 'cancelled']),
+  "reason": zod.string().nullable(),
+  "delivery": zod.union([zod.enum(['delivered', 'delayed', 'bounced', 'complained', 'undelivered']).describe('What the email service last reported about a message it took. `delivered` means the address\'s email service took it, never that anyone read it; `delayed` that the email service is still trying; `bounced` that the address\'s email service refused it; `complained` that it was marked as spam; `undelivered` that the email service could not send it.'),zod.null()]),
+  "deliveryAt": zod.string().nullable(),
+  "updatedAt": zod.coerce.date()
+}).optional().describe('How a reply sent by email stands. `accepted` means a sender took it, never that it arrived; `recorded` that it was handed to the stand-in, so nothing left Valo. `delivery` is what the email service last reported about it, and `deliveryAt` when.')
 })),
   "messagesPage": zod.int(),
   "messagePageSize": zod.int(),
@@ -10450,6 +10872,7 @@ export const ActOnSupportCaseResponse = zod.object({
   "updatedAt": zod.coerce.date()
 })),
   "escalationsTruncated": zod.boolean(),
+  "replyByEmail": zod.boolean(),
   "notice": zod.string()
 })
 
@@ -10779,7 +11202,9 @@ export const ListRemindersResponseItem = zod.object({
   "nextAttemptAt": zod.string().nullable(),
   "lastAttemptAt": zod.string().nullable(),
   "reason": zod.string().nullable(),
-  "deliveredAt": zod.string().nullable()
+  "deliveredAt": zod.string().nullable(),
+  "delivery": zod.union([zod.enum(['delivered', 'delayed', 'bounced', 'complained', 'undelivered']).describe('What the email service last reported about a message it took. `delivered` means the address\'s email service took it, never that anyone read it; `delayed` that the email service is still trying; `bounced` that the address\'s email service refused it; `complained` that it was marked as spam; `undelivered` that the email service could not send it.'),zod.null()]),
+  "deliveryAt": zod.string().nullable()
 })
 export const ListRemindersResponse = zod.array(ListRemindersResponseItem)
 
@@ -10794,6 +11219,8 @@ export const getWorkspaceResponseProfileOneLgaMax = 100;
 
 export const getWorkspaceResponseProfileOneEmployeesRegExp = new RegExp('^(unknown|unanswered|not_applicable|[0-9]{1,7})$');
 export const getWorkspaceResponseProfileOneTurnoverYearRegExp = new RegExp('^(unknown|[0-9]{4})$');
+export const getWorkspaceResponseRecheckChangedMax = 14;
+
 
 
 export const GetWorkspaceResponse = zod.object({
@@ -10817,7 +11244,12 @@ export const GetWorkspaceResponse = zod.object({
   "personalData": zod.enum(['yes', 'no', 'unknown', 'unanswered', 'not_applicable']),
   "marketingConsent": zod.boolean()
 }),zod.null()]),
-  "documentCount": zod.int()
+  "documentCount": zod.int(),
+  "recheck": zod.object({
+  "assessmentId": zod.uuid().describe('The workspace\'s latest saved result, which a new check would follow. It is kept as it was saved.'),
+  "savedAt": zod.coerce.date().describe('When that result was saved.'),
+  "changed": zod.array(zod.enum(['legalForm', 'registrationStatus', 'activities', 'state', 'lga', 'employees', 'turnoverBand', 'turnoverYear', 'turnoverMetric', 'turnoverCurrency', 'premises', 'manufacturing', 'importing', 'personalData'])).min(1).max(getWorkspaceResponseRecheckChangedMax).describe('The profile\'s changed answers, in the order the profile asks them.')
+}).optional().describe('Present when a new requirements check is offered (PRO-003). The business profile has changed an answer the check reads since the latest saved result, and that result was not worked out from the new answer. A change to the business name or the marketing choice alone offers nothing.')
 })
 
 
@@ -10867,6 +11299,8 @@ export const saveBusinessProfileResponseProfileOneLgaMax = 100;
 
 export const saveBusinessProfileResponseProfileOneEmployeesRegExp = new RegExp('^(unknown|unanswered|not_applicable|[0-9]{1,7})$');
 export const saveBusinessProfileResponseProfileOneTurnoverYearRegExp = new RegExp('^(unknown|[0-9]{4})$');
+export const saveBusinessProfileResponseRecheckChangedMax = 14;
+
 
 
 export const SaveBusinessProfileResponse = zod.object({
@@ -10890,7 +11324,12 @@ export const SaveBusinessProfileResponse = zod.object({
   "personalData": zod.enum(['yes', 'no', 'unknown', 'unanswered', 'not_applicable']),
   "marketingConsent": zod.boolean()
 }),zod.null()]),
-  "documentCount": zod.int()
+  "documentCount": zod.int(),
+  "recheck": zod.object({
+  "assessmentId": zod.uuid().describe('The workspace\'s latest saved result, which a new check would follow. It is kept as it was saved.'),
+  "savedAt": zod.coerce.date().describe('When that result was saved.'),
+  "changed": zod.array(zod.enum(['legalForm', 'registrationStatus', 'activities', 'state', 'lga', 'employees', 'turnoverBand', 'turnoverYear', 'turnoverMetric', 'turnoverCurrency', 'premises', 'manufacturing', 'importing', 'personalData'])).min(1).max(saveBusinessProfileResponseRecheckChangedMax).describe('The profile\'s changed answers, in the order the profile asks them.')
+}).optional().describe('Present when a new requirements check is offered (PRO-003). The business profile has changed an answer the check reads since the latest saved result, and that result was not worked out from the new answer. A change to the business name or the marketing choice alone offers nothing.')
 })
 
 

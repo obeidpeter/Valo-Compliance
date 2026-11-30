@@ -13,7 +13,7 @@ import { AddSourceRegisterEntryBody, ReviseSourceRegisterEntryBody } from "@work
 import type { db } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
 import { guidanceOfficialHosts } from "../../platform/guidance-hosts";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 import { repositorySourceFacts } from "../publication";
 import {
   assertOfficialAddress,
@@ -52,7 +52,7 @@ async function asEditor<T>(
   work: (tx: Tx) => Promise<T>,
   options: { sourceState?: boolean } = {},
 ) {
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   const { db } = await import("@workspace/db");
   try {
     return await db.transaction(async (tx) => {

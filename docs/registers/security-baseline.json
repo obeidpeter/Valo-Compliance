@@ -428,7 +428,7 @@
       "tests": [
         {
           "file": "artifacts/api-server/src/modules/commerce/valo-paystack-contract.test.ts",
-          "test": "server verification rejects live domain, unsafe amounts and mismatched immutable order facts"
+          "test": "server verification rejects a domain of no mode, unsafe amounts and mismatched immutable order facts"
         },
         {
           "file": "artifacts/api-server/src/modules/commerce/valo-commerce.integration.test.ts",
@@ -531,7 +531,7 @@
         },
         {
           "file": "artifacts/api-server/src/modules/commerce/valo-paystack-contract.test.ts",
-          "test": "server verification rejects live domain, unsafe amounts and mismatched immutable order facts"
+          "test": "server verification rejects a domain of no mode, unsafe amounts and mismatched immutable order facts"
         }
       ],
       "gap": "No document lists the combinations each form checks."
@@ -627,7 +627,7 @@
       "tests": [
         {
           "file": "artifacts/api-server/src/modules/commerce/valo-paystack-contract.test.ts",
-          "test": "server verification rejects live domain, unsafe amounts and mismatched immutable order facts"
+          "test": "server verification rejects a domain of no mode, unsafe amounts and mismatched immutable order facts"
         },
         {
           "file": "artifacts/api-server/src/lib/valo-validation.test.ts",
@@ -977,7 +977,7 @@
       "bears_on": [
         "SEC-003"
       ],
-      "control": "The API's answers and the web app's pages and files carry Referrer-Policy: same-origin, so no address is sent to another site.",
+      "control": "The API's answers and the web app's pages and files carry Referrer-Policy: same-origin, so no address is sent to another site. The page an unsubscribe link opens, whose address holds the link's token, carries no-referrer, so no request it makes names it, to Valo's own servers or anyone's.",
       "code": [
         "artifacts/api-server/src/platform/security-headers.ts#securityHeaders",
         "artifacts/valo/next.config.mjs"
@@ -2982,12 +2982,13 @@
       "bears_on": [
         "SEC-006"
       ],
-      "control": "Each process holds only the secrets it needs: only the publisher's code names the publisher's connection, only the drafting paths name drafting's, and only the review's record names review's. On a self-hosted machine the supervisor gives drafting's connection to the worker alone, and the publisher's and review's to neither the API nor the worker.",
+      "control": "Each process holds only the secrets it needs: only the publisher's code names the publisher's connection, only the drafting paths name drafting's, and only the review's record names review's. On a self-hosted machine the supervisor gives drafting's connection to the worker alone, the publisher's and review's to neither the API nor the worker, and the web app none of the host's secrets: it starts with only the settings its server reads.",
       "code": [
         "artifacts/api-server/src/modules/publication",
         "artifacts/api-server/src/modules/publication/drafting-login.ts",
         "artifacts/api-server/src/modules/editorial/operational-review.ts",
-        "scripts/ops/runtime_host.py#process_environment"
+        "scripts/ops/runtime_host.py#process_environment",
+        "scripts/ops/runtime_host.py#web_environment"
       ],
       "tests": [
         {
@@ -3013,6 +3014,10 @@
         {
           "file": "scripts/src/valo/architecture-check.test.ts",
           "test": "only the review's record names review's database connection"
+        },
+        {
+          "file": "scripts/ops/supervised_web.test.mjs",
+          "test": "the host supervisor starts the built web app on this machine's loopback address with its own configuration, and stops it within the web app's grace"
         }
       ],
       "gap": "Who may read the secret store itself is the host's to set. On Replit every workflow gets every secret, so there the API's process holds drafting's and review's connections, though no API code uses them."
@@ -4006,7 +4011,7 @@
       "tests": [
         {
           "file": "artifacts/api-server/src/modules/commerce/valo-paystack-contract.test.ts",
-          "test": "server verification rejects live domain, unsafe amounts and mismatched immutable order facts"
+          "test": "server verification rejects a domain of no mode, unsafe amounts and mismatched immutable order facts"
         },
         {
           "file": "artifacts/api-server/src/platform/http-logging.test.ts",

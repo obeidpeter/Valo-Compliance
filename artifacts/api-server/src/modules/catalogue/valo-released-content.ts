@@ -16,6 +16,8 @@ import {
   guidancePolicy,
   guidePageText,
   guideReferences,
+  releasePolicyKind,
+  templateLawPolicy,
 } from "../publication";
 import { createDocumentInTransaction, getDocument } from "../documents";
 import { authorizeWorkspaceWrite, type WorkspaceActor } from "../workspaces";
@@ -29,7 +31,6 @@ import {
   type CatalogueQuery,
   type ReleasedLibraryItem,
 } from "./valo-catalogue";
-import { setting } from "../../platform/settings";
 import { lockSourceState, sourceTargetAllowed } from "../sources";
 import { freeLibraryEdition, isManualTemplate, releasedManualEntries } from "../manual-library";
 import { libraryCopy } from "./library-copy";
@@ -41,6 +42,7 @@ import {
   isFreeBaselineTemplate,
   offerForReleasedEdition,
 } from "./template-prices";
+import { allows } from "../../platform/profile-capabilities";
 function parseVisibleBundle(
   row: typeof valoContentVersions.$inferSelect,
   policyHash: string,
@@ -78,7 +80,7 @@ export function guidePolicyStands(
 }
 export async function liveReleasedVersions() {
   const { db, valoContentVersions, valoPublicationPolicies } = await import("@workspace/db");
-  if (setting("NODE_ENV") !== "development" || setting("REPLIT_DEPLOYMENT")) return [];
+  if (!allows("customer-features")) return [];
   const [currentPolicy, rows, released] = await Promise.all([
     operationalPolicy(),
     db
@@ -107,6 +109,10 @@ export async function liveReleasedVersions() {
     ({ bundle }) => bundle.candidate.contentClass === "sourced_guidance",
   );
   const currentGuidance = needsGuidancePolicy ? (await guidancePolicy()).policy : undefined;
+  const needsTemplateLawPolicy = visible.some(
+    ({ bundle }) => releasePolicyKind(bundle.candidate) === "template_law",
+  );
+  const currentTemplateLaw = needsTemplateLawPolicy ? (await templateLawPolicy()).policy : undefined;
   const checked = await Promise.all(
     visible.map(async ({ row: r, bundle }) => {
       if (!(await sourceTargetAllowed(db, "content", r.content.id, r.content.bundle))) return null;
@@ -129,6 +135,16 @@ export async function liveReleasedVersions() {
         if (
           !currentGuidance ||
           !guidePolicyStands(r.policy.hash, currentGuidance) ||
+          !(await currentOperationalPermission(r.content))
+        )
+          return null;
+      }
+      // So does a template that states the law, to the policy for such templates, as it stands now
+      // (docs/architecture/reviewed-route.md, part 4).
+      if (releasePolicyKind(candidate) === "template_law") {
+        if (
+          !currentTemplateLaw ||
+          !guidePolicyStands(r.policy.hash, currentTemplateLaw) ||
           !(await currentOperationalPermission(r.content))
         )
           return null;

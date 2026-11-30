@@ -28,6 +28,11 @@ export interface OwnerPriceTerms {
      */
   taxTreatment: string;
   /**
+     * The VAT the amount includes, as a percentage from 0 to 100 with up to two decimals, such as 0 or 7.5
+     * @pattern ^(0|[1-9]\d{0,2})(\.\d{1,2})?$
+     */
+  vat: string;
+  /**
      * now, or a time with its offset, such as 2026-12-01T00:00:00+01:00
      * @minLength 3
      * @maxLength 40

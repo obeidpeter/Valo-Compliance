@@ -6,25 +6,20 @@ import {
   getDownloadCommerceReceiptUrl,
   requestCommerceRefund,
   type CommerceOrder,
+  type LiveRefundPolicy,
   type OwnedCheckoutDownload,
   type WorkspaceMessage,
 } from "@workspace/api-client-react";
 import { PaymentConcerns } from "@/components/payment-concerns";
 import { CustomerDisputeInformation, useDisputeDirty } from "@/components/dispute-workflows";
 import { describeError } from "@/lib/api";
-import { formatDateTime, formatNaira } from "@/lib/format";
+import { formatDateTime, formatNaira, formatPercent } from "@/lib/format";
 import { basePath } from "@/lib/env";
-import { MESSAGE_STATUS, messageMeaning } from "@/lib/message-words";
+import { messageLabel, messageMeaning } from "@/lib/message-words";
+import { orderStatusLabel } from "@/lib/order-status-words";
 
-const labels: Record<string, string> = {
-  created: "Order saved — not paid",
-  pending: "Awaiting verified payment",
-  abandoned: "Payment not completed",
-  failed: "Payment failed",
-  verified_success: "Test purchase verified",
-  needs_review: "Staff reconciliation required",
-  reversed: "Payment reversed — access suspended",
-};
+/** The test refund policy's version, under which a test order's refund is asked for. */
+const TEST_REFUND_POLICY_VERSION = "test-refund-v1";
 
 /** A template a bundle's order grants, with its download while the purchase holds it. */
 export type BundleFile = {
@@ -39,7 +34,7 @@ function MessageState({ label, message }: { label: string; message: WorkspaceMes
     <>
       {label}:{" "}
       {message
-        ? `${MESSAGE_STATUS[message.status]?.label ?? message.status}. ${messageMeaning(message)}`
+        ? `${messageLabel(message)}. ${messageMeaning(message)}`
         : "none. Valo emailed nothing about it."}
     </>
   );
@@ -50,6 +45,9 @@ export function OrderCard({
   download,
   bundleFiles,
   messages,
+  test,
+  livePolicy,
+  paymentsOpen,
   changed,
 }: {
   order: CommerceOrder;
@@ -61,6 +59,20 @@ export function OrderCard({
    * it the card says nothing of this order's messages, rather than that there were none.
    */
   messages?: readonly WorkspaceMessage[] | undefined;
+  /** Whether the order was made in Paystack's test mode, as every order is in development and staging. A launched
+   * production's orders are live ones, and their card says nothing of a test (docs/architecture/live-payments.md). */
+  test: boolean;
+  /**
+   * The version of Valo's refund policy in effect (docs/architecture/live-payments.md, slice 2c), under which a live
+   * order's refund is asked for. Without one, a live order's card says where to go instead.
+   */
+  livePolicy?: LiveRefundPolicy | null | undefined;
+  /**
+   * Whether Paystack can be asked about a live order now: only while live payments are on (live payments, slice 3).
+   * While they are not, a live order's card offers no payment page and no status check, and says why. A test order's
+   * card offers both, and the server says what a test merchant needs.
+   */
+  paymentsOpen: boolean;
   changed: () => Promise<unknown>;
 }) {
   const about = (kind: WorkspaceMessage["kind"], refundReference: string | null) =>
@@ -72,10 +84,19 @@ export function OrderCard({
     [error, setError] = useState<string | null>(null);
   const [reason, setReason] = useState(""),
     [notice, setNotice] = useState<string | null>(null);
+  // The version the customer accepted: acceptance is of the version shown, and a new one asks for it again.
   const [amount, setAmount] = useState(""),
-    [policyAccepted, setPolicyAccepted] = useState(false);
+    [acceptedVersion, setAcceptedVersion] = useState<string | null>(null);
   const refundKey = useRef<{ fingerprint: string; key: string } | null>(null);
   useDisputeDirty(Boolean(amount.trim() || reason.trim() || busy));
+  // The policy a refund is asked for under: the test policy for a test order; for a live order, the version of
+  // Valo's refund policy in effect, or none until one is recorded (docs/architecture/live-payments.md, slice 2c).
+  const refundTerms = test
+    ? { version: TEST_REFUND_POLICY_VERSION, words: order.refundPolicy }
+    : (livePolicy ?? null);
+  const policyAccepted = refundTerms !== null && acceptedVersion === refundTerms.version;
+  // Whether Paystack can be asked about this order now (live payments, slice 3).
+  const askable = test || paymentsOpen;
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError(null);
@@ -94,7 +115,7 @@ export function OrderCard({
       <div className="flex flex-wrap justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold">{order.title}</h2>
-          <p className="mt-1 text-sm">{labels[order.status]}</p>
+          <p className="mt-1 text-sm">{orderStatusLabel(order.status, test)}</p>
         </div>
         <p className="font-semibold">{formatNaira(order.amountKobo)}</p>
       </div>
@@ -115,6 +136,21 @@ export function OrderCard({
           <dt className="text-muted-foreground">Tax treatment</dt>
           <dd>{order.taxTreatment}</dd>
         </div>
+        {order.vat && (
+          // The VAT the amount includes, as the order recorded it (docs/architecture/live-payments.md, slice 2b).
+          <>
+            <div>
+              <dt className="text-muted-foreground">
+                VAT included at {formatPercent(order.vat.basisPoints)}
+              </dt>
+              <dd data-testid="order-vat">{formatNaira(order.vat.vatKobo)}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Amount without VAT</dt>
+              <dd data-testid="order-without-vat">{formatNaira(order.vat.withoutVatKobo)}</dd>
+            </div>
+          </>
+        )}
         <div>
           {/* The access rule this order recorded when it was made, and keeps (ADM-006). */}
           <dt className="text-muted-foreground">Later editions</dt>
@@ -183,6 +219,12 @@ export function OrderCard({
           no further charge, and the download below is that version.
         </p>
       )}
+      {!askable && ["created", "pending"].includes(order.status) && (
+        <p className="my-3 text-sm text-muted-foreground" data-testid="order-payments-closed">
+          Payments are not open at the moment, so this order cannot be paid, or its payment checked, now. It
+          stays in your purchases.
+        </p>
+      )}
       <div className="flex flex-wrap gap-3">
         {download && order.status === "verified_success" && (
           <>
@@ -207,7 +249,7 @@ export function OrderCard({
             )}
           </>
         )}
-        {!download && ["created", "pending"].includes(order.status) && (
+        {!download && askable && ["created", "pending"].includes(order.status) && (
           <button
             className="btn btn-primary"
             disabled={busy}
@@ -218,40 +260,43 @@ export function OrderCard({
               })
             }
           >
-            Continue hosted test checkout
+            {test ? "Continue hosted test checkout" : "Continue to Paystack's checkout"}
           </button>
         )}
-        <button
-          className="btn btn-secondary"
-          disabled={busy}
-          onClick={() =>
-            void run(async () => {
-              await refreshCommerceOrder(order.id, {});
-              setNotice(
-                "Status checked with Paystack. A browser return URL is never treated as proof of payment.",
-              );
-            })
-          }
-        >
-          Check payment status
-        </button>
+        {askable && (
+          <button
+            className="btn btn-secondary"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                await refreshCommerceOrder(order.id, {});
+                setNotice(
+                  "Status checked with Paystack. A browser return URL is never treated as proof of payment.",
+                );
+              })
+            }
+          >
+            Check payment status
+          </button>
+        )}
         {order.receiptReference && (
           // PAY-009: the receipt as a file, made from the order's record each time it is asked for. Its
           // words are short enough to stay on one line of a 320-pixel screen.
           <a
             href={basePath + getDownloadCommerceReceiptUrl(order.id)}
             className="btn btn-secondary"
-            aria-label={`Download test receipt (PDF) for order ${order.reference}`}
+            aria-label={`Download ${test ? "test receipt" : "receipt"} (PDF) for order ${order.reference}`}
             data-testid="order-receipt-download"
           >
-            <Download className="h-4 w-4" aria-hidden /> Test receipt (PDF)
+            <Download className="h-4 w-4" aria-hidden /> {test ? "Test receipt (PDF)" : "Receipt (PDF)"}
           </a>
         )}
       </div>
       {order.receiptReference && (
         <p className="mt-3 text-sm text-muted-foreground" data-testid="order-receipt-note">
-          This is Valo's receipt for a test purchase. It is not a live payment, a business invoice, a
-          government receipt or an official tax invoice.
+          {test
+            ? "This is Valo's receipt for a test purchase. It is not a live payment, a business invoice, a government receipt or an official tax invoice."
+            : "This is Valo's receipt for this purchase. It is not a business invoice, a government receipt or an official tax invoice."}
           {messages && (
             <>
               {" "}
@@ -302,7 +347,13 @@ export function OrderCard({
           </ul>
         </section>
       )}
-      {order.status === "verified_success" && order.refundableKobo > 0 && (
+      {/* A live order's refund waits for Valo's own refund policy (live payments, slice 2): its card says where to go. */}
+      {!refundTerms && order.status === "verified_success" && order.refundableKobo > 0 && (
+        <p className="mt-6 border-t pt-4 text-sm" data-testid="order-refund-wait">
+          {order.refundPolicy}
+        </p>
+      )}
+      {refundTerms && order.status === "verified_success" && order.refundableKobo > 0 && (
         <form
           className="mt-6 border-t pt-4"
           onSubmit={(e) => {
@@ -313,18 +364,26 @@ export function OrderCard({
               const kobo = BigInt(match[1]!) * 100n + BigInt((match[2] ?? "").padEnd(2, "0"));
               if (kobo <= 0n || kobo > BigInt(order.refundableKobo))
                 throw Error("The amount must fit within the unreserved balance.");
-              const fingerprint = JSON.stringify([reason, String(kobo)]);
+              // A request is these details under this version: another version is another request.
+              const fingerprint = JSON.stringify([reason, String(kobo), refundTerms.version]);
               if (refundKey.current?.fingerprint !== fingerprint)
                 refundKey.current = { fingerprint, key: crypto.randomUUID() };
-              await requestCommerceRefund(order.id, {
-                reason,
-                amountKobo: Number(kobo),
-                requestKey: refundKey.current!.key,
-                acceptedPolicyVersion: "test-refund-v1",
-              });
+              try {
+                await requestCommerceRefund(order.id, {
+                  reason,
+                  amountKobo: Number(kobo),
+                  requestKey: refundKey.current!.key,
+                  acceptedPolicyVersion: refundTerms.version,
+                });
+              } catch (e) {
+                // A request refused because the policy changed is answered by the version now in effect: the card
+                // reads it, and asks for it to be accepted before the next request.
+                await changed();
+                throw e;
+              }
               setReason("");
               setAmount("");
-              setPolicyAccepted(false);
+              setAcceptedVersion(null);
               refundKey.current = null;
               setNotice(
                 "Refund request saved for finance review. No refund has been completed and your drafts remain unchanged.",
@@ -360,15 +419,35 @@ export function OrderCard({
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />
-          <p className="my-3 text-sm">{order.refundPolicy}</p>
+          {test ? (
+            <p className="my-3 text-sm">{refundTerms.words}</p>
+          ) : (
+            <>
+              <h3 className="mt-3 text-sm font-medium" id={`refund-policy-${order.id}`}>
+                Valo's refund policy, version {refundTerms.version}
+              </h3>
+              {/* The words may be long: the box scrolls, and takes the keyboard so that it can be scrolled. */}
+              <div
+                className="my-2 max-h-60 overflow-y-auto whitespace-pre-wrap rounded-lg border p-3 text-sm"
+                tabIndex={0}
+                role="region"
+                aria-labelledby={`refund-policy-${order.id}`}
+                data-testid="order-refund-policy"
+              >
+                {refundTerms.words}
+              </div>
+            </>
+          )}
           <label className="my-3 flex items-start gap-2 text-sm">
             <input
               type="checkbox"
               required
               checked={policyAccepted}
-              onChange={(e) => setPolicyAccepted(e.target.checked)}
+              onChange={(e) => setAcceptedVersion(e.target.checked ? refundTerms.version : null)}
             />
-            I accept this test-only refund policy for this request.
+            {test
+              ? "I accept this test-only refund policy for this request."
+              : `I accept Valo's refund policy, version ${refundTerms.version}, for this request.`}
           </label>
           <button className="btn btn-secondary" disabled={busy || !policyAccepted}>
             Request refund review
@@ -390,7 +469,7 @@ export function OrderCard({
           {notice}
         </p>
       )}
-      <PaymentConcerns orderId={order.id} orderReference={order.reference} />
+      <PaymentConcerns orderId={order.id} orderReference={order.reference} test={test} />
     </article>
   );
 }

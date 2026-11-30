@@ -122,11 +122,12 @@ test("public pages get a title, description and canonical URL; private or unknow
         robots: { index: false, follow: false },
       });
   });
-  // Every page stays out of search engines until a reviewed launch change (AGENTS.md section 8).
-  assert.equal(
-    readFileSync(fileURLToPath(new URL("../../public/robots.txt", import.meta.url)), "utf8"),
-    "User-agent: *\nDisallow: /\n",
-  );
+  // Every page stays out of search engines until the owner approves the launch (AGENTS.md section 8,
+  // docs/architecture/launch-change.md).
+  const { GET: robots } = await import("../../app/robots.txt/route");
+  const sent = robots();
+  assert.equal(sent.headers.get("content-type"), "text/plain; charset=utf-8");
+  assert.equal(await sent.text(), "User-Agent: *\nDisallow: /\n");
 });
 
 test("the web app shows no testimonials, customer counts, ratings or regulator endorsements", () => {

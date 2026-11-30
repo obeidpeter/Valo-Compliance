@@ -1,7 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { inferenceProposal, type BudgetLane } from "./inference-budget";
+import type { BudgetLane } from "./inference-budget";
+import { approvedRequest } from "./approved-request";
 import type { FiniteInferenceDispatcher } from "./inference-batch-dispatch";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 import type { ManagedSDKClient } from "./managed-sdk-transport";
 import type { ManagedCompletionResult, ManagedRequest } from "./inference-types";
 export type { ManagedCompletionResult, ManagedRequest } from "./inference-types";
@@ -57,7 +58,7 @@ export function provideFiniteWorkBindings(checks: WorkBindingChecks) {
 let runtime: Promise<FiniteInferenceDispatcher> | undefined;
 function requireDevelopment() {
   try {
-    assertDevelopmentRuntime();
+    assertCapability("finite-ai");
   } catch {
     throw new InferenceHeld("INFERENCE_DEVELOPMENT_ONLY");
   }
@@ -121,18 +122,7 @@ export async function managedCompletion(
   request: ManagedRequest,
   options: { timeout: number; maxRetries: 0; onOutbound?: () => void },
 ): Promise<ManagedCompletionResult> {
-  const limits = inferenceProposal.lanes[lane];
-  if (
-    !limits ||
-    request.model !== inferenceProposal.model ||
-    request.max_completion_tokens !== 8192 ||
-    request.stream ||
-    request.tools?.length ||
-    request.tool_choice !== undefined ||
-    (request.n !== undefined && request.n !== 1) ||
-    options.maxRetries !== 0
-  )
-    throw new InferenceHeld("UNAPPROVED_INFERENCE_REQUEST");
+  if (!approvedRequest(lane, request, options)) throw new InferenceHeld("UNAPPROVED_INFERENCE_REQUEST");
   const d = active.getStore();
   if (!d?.current()) throw new InferenceHeld();
   requireDevelopment();

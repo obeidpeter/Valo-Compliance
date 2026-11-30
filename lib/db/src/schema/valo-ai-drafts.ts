@@ -10,7 +10,7 @@ import {
   index,
   foreignKey,
 } from "drizzle-orm/pg-core";
-import { workspaceRowPolicy } from "./valo-workspace-scope";
+import { workspaceRowPolicy, serviceRowPolicy } from "./valo-workspace-scope";
 import { valoWorkspaces } from "./valo-workspaces";
 import { valoDocuments } from "./valo-documents";
 export const valoAIDrafts = pgTable(
@@ -48,6 +48,7 @@ export const valoAIDrafts = pgTable(
       foreignColumns: [valoDocuments.id, valoDocuments.workspaceId],
     }),
     workspaceRowPolicy(t.workspaceId),
+    serviceRowPolicy(),
   ],
 );
 export const valoSafetySwitches = pgTable("valo_safety_switches", {

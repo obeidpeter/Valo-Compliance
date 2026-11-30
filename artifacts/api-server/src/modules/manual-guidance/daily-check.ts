@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 import { checkManualRegulatorySources } from "./regulatory-evidence";
 
 /** A guide is due a day after its newest check, or an hour after it when that check held it. */
@@ -50,7 +50,7 @@ export async function checkDueGuidance({
   boundMs = GUIDANCE_CHECK_BOUND_MS,
   due = dueGuidance,
 } = {}) {
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   if (inFlight) return null;
   const [id] = await due(now);
   if (!id) return null;

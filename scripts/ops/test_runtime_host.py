@@ -1,4 +1,6 @@
+import json
 import os
+import re
 from pathlib import Path
 import signal
 import subprocess
@@ -22,14 +24,165 @@ class RuntimeConfigTest(unittest.TestCase):
     def test_each_service_login_reaches_only_the_process_that_uses_it(self):
         env = {'NODE_ENV': 'production', 'DATABASE_URL': 'synthetic-db',
                'VALO_DRAFTER_DATABASE_URL': 'synthetic-drafting', 'VALO_REVIEWER_DATABASE_URL': 'synthetic-review',
-               'VALO_PUBLISHER_DATABASE_URL': 'synthetic-publishing', 'VALO_DRAFTER_LOGIN_PASSWORD': 'private',
-               'VALO_REVIEWER_LOGIN_PASSWORD': 'private', 'VALO_PUBLISHER_LOGIN_PASSWORD': 'private'}
+               'VALO_PUBLISHER_DATABASE_URL': 'synthetic-publishing', 'VALO_MIGRATION_DATABASE_URL': 'synthetic-migrating',
+               'VALO_DRAFTER_LOGIN_PASSWORD': 'private',
+               'VALO_REVIEWER_LOGIN_PASSWORD': 'private', 'VALO_PUBLISHER_LOGIN_PASSWORD': 'private',
+               'VALO_WORKSPACE_LOGIN_PASSWORD': 'private', 'VALO_SERVICE_LOGIN_PASSWORD': 'private'}
         serving = {'NODE_ENV': 'production', 'DATABASE_URL': 'synthetic-db'}
-        # Drafting's connection reaches the worker alone; review's and the publisher's, and any login's
-        # password, neither.
+        # Drafting's connection reaches the worker alone; review's, the publisher's and the migration
+        # command's, and any login's password, neither.
         self.assertEqual(host.process_environment(env, 'worker'), {**serving, 'VALO_DRAFTER_DATABASE_URL': 'synthetic-drafting'})
         self.assertEqual(host.process_environment(env, 'api'), serving)
         self.assertEqual(host.process_environment(env), serving)
+
+    def test_the_web_app_gets_its_own_configuration_and_the_apis_loopback_address_only(self):
+        env = {'PATH': '/usr/bin', 'NODE_ENV': 'production', 'PORT': '8080', 'VALO_WEB_PORT': '3000',
+               'VALO_TRUSTED_ORIGIN': 'https://valo.example', 'CLERK_PUBLISHABLE_KEY': 'synthetic-publishable',
+               'DATABASE_URL': 'synthetic-db', 'VALO_CUSTOMER_DATABASE_URL': 'synthetic-customer-db',
+               'VALO_DRAFTER_DATABASE_URL': 'synthetic-drafting', 'CLERK_SECRET_KEY': 'synthetic',
+               'SESSION_SECRET': 'synthetic', 'AI_INTEGRATIONS_OPENAI_API_KEY': 'synthetic',
+               'VALO_RESTIC_PASSWORD': 'private', 'NODE_OPTIONS': '--require unsafe',
+               'VALO_API_INTERNAL_ORIGIN': 'https://elsewhere.example', 'NEXT_TELEMETRY_DISABLED': '0'}
+        # Only what the web server reads; the API's address is this host's loopback, from PORT, whatever
+        # else the host's environment says.
+        self.assertEqual(host.web_environment(env), {
+            'PATH': '/usr/bin', 'NODE_ENV': 'production', 'VALO_TRUSTED_ORIGIN': 'https://valo.example',
+            'CLERK_PUBLISHABLE_KEY': 'synthetic-publishable', 'NEXT_TELEMETRY_DISABLED': '1',
+            'VALO_API_INTERNAL_ORIGIN': 'http://127.0.0.1:8080'})
+
+    def test_each_host_mode_runs_its_own_profile_and_no_other(self):
+        for mode, env in (('development', {'NODE_ENV': 'development'}),
+                          ('development', {'NODE_ENV': 'development', 'VALO_ENVIRONMENT': 'development'}),
+                          ('staging', {'NODE_ENV': 'production', 'VALO_ENVIRONMENT': 'staging', 'REPLIT_DEPLOYMENT': '1'}),
+                          ('production', {'NODE_ENV': 'production'}),
+                          ('production', {'NODE_ENV': 'production', 'VALO_ENVIRONMENT': 'production'})):
+            host.require_mode(mode, env)
+        # A staging host's environment must name staging, and a production or development host's must not.
+        for mode, env in (('staging', {'NODE_ENV': 'production'}),
+                          ('staging', {'NODE_ENV': 'development', 'VALO_ENVIRONMENT': 'staging'}),
+                          ('staging', {'NODE_ENV': 'staging'}),
+                          ('production', {'NODE_ENV': 'production', 'VALO_ENVIRONMENT': 'staging'}),
+                          ('production', {'NODE_ENV': 'production', 'VALO_ENVIRONMENT': 'Staging'}),
+                          ('production', {'NODE_ENV': 'staging'}),
+                          ('development', {'NODE_ENV': 'development', 'VALO_ENVIRONMENT': 'staging'})):
+            with self.assertRaisesRegex(Exception, 'EXPLICIT_LINUX_HOST_MODE_REQUIRED', msg=f'{mode} {env}'):
+                host.require_mode(mode, env)
+        with self.assertRaisesRegex(Exception, 'DEPLOYED_DEVELOPMENT_FORBIDDEN'):
+            host.require_mode('development', {'NODE_ENV': 'development', 'REPLIT_DEPLOYMENT_ID': 'synthetic'})
+        with self.assertRaisesRegex(Exception, 'HOST_RELEASE_REQUIRED'):
+            host.require_mode('preview', {'NODE_ENV': 'production'})
+
+    def test_a_staging_host_checks_its_release_as_production_does(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d).resolve(); source = root/'source'; state = root/'state'
+            source.mkdir(); state.mkdir(); state.chmod(0o700)
+            config, sha = root/'runtime.json', 'b' * 40
+            config.write_text(json.dumps({'version': 1, 'sourceRoot': str(source), 'stateDirectory': str(state),
+                                          'releaseSha': sha, 'mode': 'staging'}))
+            config.chmod(0o600)
+            env = {'NODE_ENV': 'production', 'VALO_ENVIRONMENT': 'staging', 'VALO_RELEASE_SHA': sha}
+            with patch('release_manifest.verify') as verify:
+                self.assertEqual(host.runtime_configuration(config, env)['mode'], 'staging')
+                verify.assert_called_once_with(source, sha)
+                with self.assertRaisesRegex(Exception, 'PINNED_HOST_RELEASE_REQUIRED'):
+                    host.runtime_configuration(config, {**env, 'VALO_RELEASE_SHA': 'c' * 40})
+                with self.assertRaisesRegex(Exception, 'EXPLICIT_LINUX_HOST_MODE_REQUIRED'):
+                    host.runtime_configuration(config, {**env, 'VALO_ENVIRONMENT': ''})
+
+    def test_each_deployed_mode_runs_its_own_activation_and_development_none(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d); gate = root/'artifacts/api-server/dist/production-preflight.mjs'
+            gate.parent.mkdir(parents=True); gate.write_text('')
+            for mode, option, refusal in (('production', '--activate-rehearsal', 'PRODUCTION_ACTIVATION_NOT_APPROVED'),
+                                          ('staging', '--activate-staging', 'STAGING_ACTIVATION_REFUSED')):
+                with patch.object(host.subprocess, 'run', return_value=subprocess.CompletedProcess([], 1)) as call:
+                    with self.assertRaisesRegex(Exception, refusal):
+                        host.production_gate({'mode': mode, 'sourceRoot': str(root)}, {'NODE_ENV': 'production'})
+                    self.assertEqual(call.call_args.args[0][1:], [str(gate), option])
+                with patch.object(host.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)):
+                    host.production_gate({'mode': mode, 'sourceRoot': str(root)}, {'NODE_ENV': 'production'})
+            with patch.object(host.subprocess, 'run') as call:
+                host.production_gate({'mode': 'development', 'sourceRoot': str(root)}, {'NODE_ENV': 'development'})
+                call.assert_not_called()
+
+    def test_the_ports_are_whole_numbers_and_differ(self):
+        for api, web in (('8080', '8080'), ('8080', None), (None, '3000'), ('8080', '0'), ('8080', '65536'),
+                         ('8080', '03000'), ('8080', '3000 '), ('8080', '3_000'), ('8080', ''), ('80.8', '3000')):
+            env = {k: v for k, v in {'PORT': api, 'VALO_WEB_PORT': web}.items() if v is not None}
+            with self.assertRaisesRegex(Exception, 'HOST_PORTS_INVALID', msg=str(env)):
+                host.web_environment(env)
+        self.assertEqual(host.web_environment({'PORT': '1', 'VALO_WEB_PORT': '65535'})['VALO_API_INTERNAL_ORIGIN'],
+                         'http://127.0.0.1:1')
+
+    def test_the_built_web_app_starts_first_on_the_loopback_address(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d).resolve(); dist = root / 'artifacts/api-server/dist'; web = root / 'artifacts/valo'
+            dist.mkdir(parents=True); (web / '.next').mkdir(parents=True)
+            for name in ('index.mjs', 'export-supervisor.mjs', 'export-worker.mjs'): (dist / name).write_text('synthetic')
+            next_bin = web / 'node_modules/next/dist/bin/next'; next_bin.parent.mkdir(parents=True); next_bin.write_text('synthetic')
+            env = {'PORT': '8080', 'VALO_WEB_PORT': '3000'}
+            with self.assertRaisesRegex(Exception, 'BUILT_WEB_REQUIRED'): host.runtime_commands(root, env)
+            (web / '.next/BUILD_ID').write_text('synthetic')
+            commands = host.runtime_commands(root, env)
+            self.assertEqual(tuple(commands), host.SERVICES)
+            self.assertEqual(host.SERVICES, ('web', 'api', 'worker'))
+            self.assertEqual(commands['web'], ['node', str(next_bin), 'start', str(web), '--hostname', '127.0.0.1', '--port', '3000'])
+            self.assertEqual(commands['api'], ['node', str(dist / 'index.mjs')])
+            self.assertEqual(commands['worker'], ['node', str(dist / 'export-supervisor.mjs')])
+            with self.assertRaisesRegex(Exception, 'HOST_PORTS_INVALID'): host.runtime_commands(root, {'PORT': '8080'})
+            next_bin.unlink()
+            with self.assertRaisesRegex(Exception, 'BUILT_WEB_REQUIRED'): host.runtime_commands(root, env)
+            next_bin.write_text('synthetic')
+            # A build that is a link to another folder is not the release's build.
+            (web / '.next').rename(root / 'elsewhere'); (web / '.next').symlink_to(root / 'elsewhere')
+            with self.assertRaisesRegex(Exception, 'BUILT_WEB_REQUIRED'): host.runtime_commands(root, env)
+            (web / '.next').unlink(); (root / 'elsewhere').rename(web / '.next')
+            (dist / 'export-worker.mjs').unlink()
+            with self.assertRaisesRegex(Exception, 'BUILT_RUNTIME_REQUIRED'): host.runtime_commands(root, env)
+
+    def test_a_release_without_the_web_apps_build_or_port_starts_nothing(self):
+        previous = os.umask(0o077); os.umask(previous); self.addCleanup(os.umask, previous)  # run() sets it
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d).resolve(); root = base / 'release'; state = base / 'state'
+            root.mkdir(); state.mkdir(mode=0o700)
+            git = ['git', '-c', 'user.name=synthetic', '-c', 'user.email=synthetic@example.invalid']
+            subprocess.run(['git', 'init', '-q', str(root)], check=True)
+            (root / 'README').write_text('synthetic')
+            subprocess.run([*git, '-C', str(root), 'add', 'README'], check=True)
+            subprocess.run([*git, '-C', str(root), 'commit', '-q', '-m', 'synthetic'], check=True)
+            sha = subprocess.run(['git', '-C', str(root), 'rev-parse', 'HEAD'], capture_output=True, text=True, check=True).stdout.strip()
+            config = base / 'runtime.json'
+            config.write_text(json.dumps({'version': 1, 'sourceRoot': str(root), 'stateDirectory': str(state),
+                                          'releaseSha': sha, 'mode': 'development'}))
+            config.chmod(0o600)
+            dist = root / 'artifacts/api-server/dist'; dist.mkdir(parents=True)
+            for name in ('index.mjs', 'export-supervisor.mjs', 'export-worker.mjs'): (dist / name).write_text('synthetic')
+            env = {'PATH': os.environ['PATH'], 'NODE_ENV': 'development', 'PORT': '8080', 'VALO_WEB_PORT': '3000'}
+            with patch.object(host, 'supervise') as supervise:
+                with self.assertRaisesRegex(Exception, 'BUILT_WEB_REQUIRED'): host.run(config, env, threading.Event())
+                web = root / 'artifacts/valo'; (web / '.next').mkdir(parents=True); (web / '.next/BUILD_ID').write_text('synthetic')
+                next_bin = web / 'node_modules/next/dist/bin/next'; next_bin.parent.mkdir(parents=True); next_bin.write_text('synthetic')
+                with self.assertRaisesRegex(Exception, 'HOST_PORTS_INVALID'):
+                    host.run(config, {**env, 'VALO_WEB_PORT': '8080'}, threading.Event())
+                supervise.assert_not_called()
+                host.run(config, env, threading.Event())
+                commands, cwd = supervise.call_args.args[:2]
+                self.assertEqual(tuple(commands), host.SERVICES)
+                self.assertEqual(cwd, root / 'artifacts/api-server')
+                kwargs = supervise.call_args.kwargs
+                self.assertEqual(kwargs['graces'], host.STOP_GRACES)
+                self.assertEqual(host.STOP_GRACES, {'web': host.WEB_STOP_GRACE_SECONDS})
+                self.assertEqual(kwargs['environments']['web'], host.web_environment(env))
+                self.assertEqual(kwargs['environments']['api'], host.process_environment(env, 'api'))
+            self.assertEqual(sorted(p.name for p in state.iterdir()), ['runtime-host.lock'])
+
+    def test_the_host_unit_gives_every_group_its_grace_to_stop(self):
+        unit = (Path(host.__file__).parent / 'systemd/valo-runtime.service').read_text()
+        allowed = int(re.search(r'^TimeoutStopSec=(\d+)$', unit, re.M).group(1))
+        # The supervisor stops its groups one after another, each within its grace and the wait after a kill.
+        needed = sum(host.STOP_GRACES.get(name, host.STOP_GRACE_SECONDS) + host.KILL_CONFIRM_SECONDS for name in host.SERVICES)
+        self.assertEqual(needed, 210)
+        self.assertGreater(allowed, needed)
 
     def test_production_gate_never_uses_configuration_only_or_overrides_mode(self):
         with tempfile.TemporaryDirectory() as d:
@@ -63,7 +216,6 @@ class ProcessSupervisionTest(unittest.TestCase):
                 if parent.poll() is None:parent.kill();parent.wait()
 
     def test_reused_pid_is_never_signalled(self):
-        import json
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);record={'pid':123456,'group':123456,'startTicks':'1','uid':os.getuid()}
             path=root/'runtime-children.json';path.write_text(json.dumps([record]));path.chmod(0o600)
@@ -109,6 +261,68 @@ class ProcessSupervisionTest(unittest.TestCase):
                 self.assertEqual(seen['api'].read_text(),'absent')
             finally:stop.set();thread.join(5)
             self.assertFalse(thread.is_alive());self.assertEqual(failures,[])
+
+    def test_the_journal_holds_one_record_for_each_service(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d); path = root / 'runtime-children.json'
+            records = [{'pid': 4194000 + n, 'group': 4194000 + n, 'startTicks': '1', 'uid': os.getuid()} for n in range(4)]
+            with patch.object(host, 'process_identity', return_value=None), patch.object(host, 'group_alive', return_value=False), \
+                    patch.object(host.os, 'killpg') as kill:
+                path.write_text(json.dumps(records[:3])); path.chmod(0o600)
+                host.recover_previous(root, grace=.01)
+                path.write_text(json.dumps(records)); path.chmod(0o600)
+                with self.assertRaisesRegex(Exception, 'HOST_PROCESS_JOURNAL_INVALID'): host.recover_previous(root, grace=.01)
+                kill.assert_not_called()
+
+    def test_real_children_start_and_stop_in_order_the_web_app_first(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d); events = root / 'events'
+            script = root / 'child.py'
+            script.write_text("import pathlib,signal,time,sys\nname,events=sys.argv[1],pathlib.Path(sys.argv[2])\n"
+                              "def note(word):\n with events.open('a') as f: f.write(word+' '+name+'\\n')\n"
+                              "def stop(*_):\n note('stopped');sys.exit(0)\n"
+                              "signal.signal(signal.SIGTERM,stop);note('started')\nwhile True:time.sleep(.01)\n")
+            commands = {name: [sys.executable, str(script), name, str(events)] for name in host.SERVICES}
+            stop = threading.Event(); failures = []
+            def run():
+                try: host.supervise(commands, root, dict(os.environ), root, stop, grace=2, restart_delay=.01, poll=.01)
+                except Exception as error: failures.append(error)
+            # The order the supervisor starts them in is its own start events'; how soon each child is ready
+            # depends on the machine. Each is stopped only once the one before it has ended, so the order
+            # they stop in is theirs.
+            with patch.object(host, 'print', create=True) as printed:
+                thread = threading.Thread(target=run); thread.start()
+                try:
+                    until = time.monotonic() + 8
+                    while time.monotonic() < until and (not events.exists() or events.read_text().count('started') < 3): time.sleep(.02)
+                finally: stop.set(); thread.join(10)
+            self.assertFalse(thread.is_alive()); self.assertEqual(failures, [])
+            started = [event['service'] for event in (json.loads(call.args[0]) for call in printed.call_args_list)
+                       if event['event'] == 'runtime_host.started']
+            self.assertEqual(started, list(host.SERVICES))
+            lines = events.read_text().split()
+            self.assertEqual(sorted(lines[1::2][:3]), sorted(host.SERVICES))
+            self.assertEqual([lines[i + 1] for i in range(0, len(lines), 2) if lines[i] == 'stopped'], list(host.SERVICES))
+
+    def test_the_web_app_is_stopped_after_its_own_shorter_grace(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d); ready = root / 'ready'
+            # A web app that ignores the stop signal: the supervisor ends it after the web app's grace, not
+            # the API's, and does not call that a clean stop.
+            stubborn = [sys.executable, '-c', f"import pathlib,signal,time;signal.signal(signal.SIGTERM,signal.SIG_IGN);pathlib.Path({str(ready)!r}).write_text('ready');time.sleep(60)"]
+            stop = threading.Event(); failures = []
+            def run():
+                try: host.supervise({'web': stubborn}, root, dict(os.environ), root, stop, grace=60, restart_delay=.01,
+                                    poll=.01, graces={'web': .3})
+                except Exception as error: failures.append(error)
+            thread = threading.Thread(target=run); thread.start()
+            until = time.monotonic() + 8
+            while not ready.exists() and time.monotonic() < until: time.sleep(.02)
+            self.assertTrue(ready.exists())
+            started = time.monotonic(); stop.set(); thread.join(20)
+            self.assertFalse(thread.is_alive())
+            self.assertLess(time.monotonic() - started, 10)
+            self.assertEqual(len(failures), 1); self.assertRegex(str(failures[0]), 'HOST_SHUTDOWN_UNCONFIRMED')
 
     def test_restart_budget_fails_closed_for_real_crash_loop(self):
         with tempfile.TemporaryDirectory() as d:

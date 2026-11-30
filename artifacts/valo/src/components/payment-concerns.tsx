@@ -93,7 +93,16 @@ function Concern({ row, refresh }: { row: PaymentConcern; refresh: () => Promise
 }
 
 /** A customer service concern is separate from a cardholder's bank dispute. */
-export function PaymentConcerns({ orderId, orderReference }: { orderId: string; orderReference: string }) {
+export function PaymentConcerns({
+  orderId,
+  orderReference,
+  test,
+}: {
+  orderId: string;
+  orderReference: string;
+  /** Whether the order was made in Paystack's test mode (docs/architecture/live-payments.md). */
+  test: boolean;
+}) {
   const qc = useQueryClient(),
     q = useQuery({
       queryKey,
@@ -117,8 +126,8 @@ export function PaymentConcerns({ orderId, orderReference }: { orderId: string; 
         your access. Your bank handles any dispute you raise with it.
       </p>
       <p className="mb-3 text-sm text-muted-foreground">
-        Use only test information here. Do not include card numbers, bank details, identity documents or
-        private draft contents.
+        {test ? "Use only test information here. " : ""}Do not include card numbers, bank details, identity
+        documents or private draft contents.
       </p>
       {q.isLoading ? (
         <p role="status" className="text-sm">

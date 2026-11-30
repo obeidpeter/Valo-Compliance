@@ -20,5 +20,6 @@ export interface StaffSupportCaseDetail {
   eventsTruncated: boolean;
   escalations: SupportCaseEscalation[];
   escalationsTruncated: boolean;
+  replyByEmail: boolean;
   notice: string;
 }

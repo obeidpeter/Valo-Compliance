@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccountEpoch } from "./account-state-boundary";
 import { ErrorState } from "./states";
 import { formatDateTime } from "@/lib/format";
+import { supportEmailLabel, supportEmailMeaning } from "@/lib/support-email-words";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
 import { supportStatusWords, supportTopic } from "@/lib/support-words";
 import {
@@ -87,11 +88,18 @@ export function SupportMessages({
                 {message.authorKind === "staff" ? "Valo staff" : staff ? "Customer" : "You"} ·{" "}
                 {formatDateTime(message.createdAt)}
                 {staff &&
-                  ` · ${message.visibility === "internal" ? "Internal record · not sent" : "Customer portal"}`}
+                  (message.email
+                    ? ` · Reply by email · ${supportEmailLabel(message.email)}`
+                    : ` · ${message.visibility === "internal" ? "Internal record · not sent" : "Customer portal"}`)}
               </p>
               <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]">
                 {message.body}
               </p>
+              {staff && message.email && (
+                <p className="mt-2 text-xs text-muted-foreground" data-testid="support-email-state">
+                  {supportEmailMeaning(message.email)}
+                </p>
+              )}
             </li>
           ))}
         </ol>

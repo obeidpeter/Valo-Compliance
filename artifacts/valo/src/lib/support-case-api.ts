@@ -22,7 +22,7 @@ import {
 // Requests and response types come from the API contract. The view types below let one
 // component render both the customer and the staff shape of a case.
 export type SupportStatus = SupportCaseStatus;
-export type SupportAction = "assign" | "reply" | "resolve" | "reopen" | "escalate_content";
+export type SupportAction = "assign" | "reply" | "resolve" | "reopen" | "escalate_content" | "email_reply";
 /** What a referral points at: a reviewed content version, a rule release, or a staff-library edition. */
 export type SupportTargetKind = "content" | "rule" | "library";
 export interface SupportCase {
@@ -56,6 +56,8 @@ export interface SupportCaseDetail {
     reason: string;
     createdAt: string;
   }[];
+  /** Staff only: whether a reply may be sent by email, on a request from someone who could not sign in. */
+  replyByEmail?: boolean;
   notice: string;
 }
 export interface SupportCaseList {

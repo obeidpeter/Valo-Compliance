@@ -6,7 +6,7 @@ import {
   type OwnerBundlePreview,
   type OwnerBundleTerms,
 } from "@workspace/api-client-react";
-import { formatDateTime, formatNaira, lagosClockTime } from "@/lib/format";
+import { formatDateTime, formatNaira, formatPercent, lagosClockTime } from "@/lib/format";
 import { describeError } from "@/lib/describe-error";
 import { ErrorState } from "./states";
 
@@ -27,6 +27,7 @@ export function OwnerBundles() {
   const [licenceVersion, setLicenceVersion] = useState("");
   const [licenceText, setLicenceText] = useState("");
   const [taxTreatment, setTaxTreatment] = useState("");
+  const [vat, setVat] = useState("");
   const [startsNow, setStartsNow] = useState(true);
   const [startsAt, setStartsAt] = useState("");
   const [reference, setReference] = useState("");
@@ -52,6 +53,7 @@ export function OwnerBundles() {
     licenceVersion: licenceVersion.trim(),
     licenceText: licenceText.trim(),
     taxTreatment: taxTreatment.trim(),
+    vat: vat.trim(),
     from: startsNow ? "now" : lagosClockTime(startsAt),
   });
   async function act(run: () => Promise<void>) {
@@ -92,7 +94,8 @@ export function OwnerBundles() {
     amount.trim() &&
     licenceVersion.trim() &&
     licenceText.trim() &&
-    taxTreatment.trim(),
+    taxTreatment.trim() &&
+    vat.trim(),
   );
   const titleOf = (item: string) =>
     result.data?.templates.find((template) => template.item === item)?.title ?? "A template";
@@ -123,6 +126,9 @@ export function OwnerBundles() {
                     {formatNaira(version.amountKobo)} from {formatDateTime(version.effectiveFrom)}
                     {version.effectiveTo ? ` to ${formatDateTime(version.effectiveTo)}` : ""} · licence{" "}
                     {version.licenceVersion} · {version.taxTreatment}
+                    {version.vatBasisPoints
+                      ? ` · includes VAT at ${formatPercent(version.vatBasisPoints)}`
+                      : ""}
                   </p>
                   <p className="mt-1">Holds: {version.items.map(titleOf).join("; ")}</p>
                 </li>
@@ -232,6 +238,19 @@ export function OwnerBundles() {
                     disabled={busy}
                   />
                 </div>
+                <div>
+                  <label className="block text-sm font-medium" htmlFor={id + "-vat"}>
+                    VAT the amount includes, as a percentage: 0 if none, such as 7.5
+                  </label>
+                  <input
+                    id={id + "-vat"}
+                    className={field}
+                    inputMode="decimal"
+                    value={vat}
+                    onChange={(e) => edit(setVat)(e.target.value)}
+                    disabled={busy}
+                  />
+                </div>
                 <fieldset className="text-sm">
                   <legend className="font-medium">When it starts</legend>
                   <label className="mt-1 flex items-center gap-2">
@@ -311,6 +330,14 @@ export function OwnerBundles() {
                     <div>
                       <dt className="font-semibold">Tax treatment</dt>
                       <dd>{preview.terms.taxTreatment}</dd>
+                    </div>
+                    <div>
+                      <dt className="font-semibold">VAT included</dt>
+                      <dd data-testid="owner-bundle-vat">
+                        {preview.vat
+                          ? `${formatPercent(preview.vat.basisPoints)}: ${formatNaira(preview.vat.vatKobo)} of the amount, ${formatNaira(preview.vat.withoutVatKobo)} without it`
+                          : "None"}
+                      </dd>
                     </div>
                     <div>
                       <dt className="font-semibold">Starts</dt>

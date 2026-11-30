@@ -17,10 +17,13 @@ import ts from "typescript";
  * - publisher-connection: see publisherConnectionViolations.
  * - drafter-connection: see drafterConnectionViolations.
  * - reviewer-connection: see reviewerConnectionViolations.
+ * - drafting-allowance: see draftingAllowanceViolations.
  * - module-boundary: see moduleBoundaryViolations.
  * - public-server: see publicServerViolations.
  * - web-formatting: see webFormattingViolations.
  * - history-reseed: see historyReseedViolations.
+ * - deployment-marker: see deploymentMarkerViolations.
+ * - profile-capability: see profileCheckViolations.
  */
 
 export const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -182,15 +185,18 @@ export const isHttpSource = (path: string) =>
 
 /**
  * The only code that may enter a workspace's database scope (runInWorkspaceScope): the
- * identity middleware, for the workspace it resolved from the membership, and background
- * work for the workspace of the stored record it processes. A new caller needs review.
+ * identity middleware, for the workspace it resolved from the membership; background
+ * work, for the workspace of the stored record it processes; and the unsubscribe link's
+ * action, for the workspace a link Valo signed names. A new caller needs review.
  */
 export const WORKSPACE_SCOPE_ENTRIES = [
   "artifacts/api-server/src/middlewares/valo-identity.ts",
   "artifacts/api-server/src/modules/exports/valo-exports.ts",
   "artifacts/api-server/src/modules/privacy/valo-privacy-processing.ts",
   "artifacts/api-server/src/modules/tasks/valo-reminder-worker.ts",
+  "artifacts/api-server/src/modules/tasks/reminder-unsubscribe.ts",
   "artifacts/api-server/src/modules/messages/valo-message-dispatcher.ts",
+  "artifacts/api-server/src/modules/messages/valo-email-events.ts",
   "artifacts/api-server/src/modules/privacy/valo-workspace-export-jobs.ts",
 ];
 
@@ -362,8 +368,14 @@ export function publisherConnectionReport(root = repositoryRoot): string[] {
 export const DRAFTER_CONNECTION_ENTRIES = [
   "artifacts/api-server/src/modules/ai-lanes/inference-reviewed-publication.ts",
   "artifacts/api-server/src/modules/editorial/guidance-preparation.ts",
+  // A template that states the law is kept as a candidate, as a guide is
+  // (docs/architecture/reviewed-route.md, part 4).
+  "artifacts/api-server/src/modules/editorial/law-template-preparation.ts",
   "artifacts/api-server/src/modules/editorial/operational-authoring.ts",
   "artifacts/api-server/src/modules/editorial/operational-preparation.ts",
+  // A rule prepared for the reviewed route is kept as a candidate, as a guide is
+  // (docs/architecture/reviewed-route.md, part 3).
+  "artifacts/api-server/src/modules/editorial/reviewed-rule-preparation.ts",
   "artifacts/api-server/src/modules/publication/drafting-login.ts",
 ];
 
@@ -434,6 +446,37 @@ export function reviewerConnectionViolations(path: string, text: string): string
 export function reviewerConnectionReport(root = repositoryRoot): string[] {
   return sourceFiles(join(root, "artifacts/api-server/src"), isProductSource).flatMap((file) =>
     reviewerConnectionViolations(posixRelative(root, file), readFileSync(file, "utf8")),
+  );
+}
+
+/**
+ * The files that may name the drafting assistant's call under the standing daily allowance (decision
+ * 0021): where it is defined, and the drafting service, its one caller.
+ */
+export const DRAFTING_ALLOWANCE_ENTRIES = [
+  "artifacts/api-server/src/modules/ai/standing-drafting.ts",
+  "artifacts/api-server/src/modules/ai-lanes/valo-customer-ai.ts",
+];
+
+/**
+ * drafting-allowance (decision 0021): `standingDraftingCompletion` asks the drafting assistant's model
+ * under the owner's standing daily allowance, so it may be named only where it is defined and by the
+ * drafting service, which reserves each attempt for a draft of the customer's own workspace after that
+ * service's own checks. Any other caller could spend the allowance past them. Tests may name it, to
+ * stand in for it or to check the boundary.
+ */
+export function draftingAllowanceViolations(path: string, text: string): string[] {
+  return serviceConnectionViolations(path, text, {
+    rule: "drafting-allowance",
+    names: ["standingDraftingCompletion"],
+    entries: DRAFTING_ALLOWANCE_ENTRIES,
+    message: "only the drafting service may ask the model under the standing daily allowance",
+  });
+}
+
+export function draftingAllowanceReport(root = repositoryRoot): string[] {
+  return sourceFiles(join(root, "artifacts/api-server/src"), isProductSource).flatMap((file) =>
+    draftingAllowanceViolations(posixRelative(root, file), readFileSync(file, "utf8")),
   );
 }
 
@@ -666,6 +709,312 @@ export function historyReseedReport(root = repositoryRoot): string[] {
     sourceFiles(join(root, dir), isProductSource).flatMap((file) =>
       historyReseedViolations(posixRelative(root, file), readFileSync(file, "utf8")),
     ),
+  );
+}
+
+/** The files that may read the host's deployment markers by name: the helper that reads them all, the
+ * settings registry, and the activation's fingerprint of the configuration. */
+export const DEPLOYMENT_MARKER_ENTRIES = [
+  "artifacts/api-server/src/platform/valo-development-runtime.ts",
+  "artifacts/api-server/src/platform/settings.ts",
+  "artifacts/api-server/src/platform/valo-runtime-activation.ts",
+];
+
+/**
+ * deployment-marker: a deployment is told by any REPLIT_DEPLOYMENT variable, or one whose name starts
+ * REPLIT_DEPLOYMENT_, so the API's code asks for a capability (`allows`, platform/profile-capabilities.ts)
+ * or `deploymentMarked` (platform/valo-development-runtime.ts), which read them all, and never reads one
+ * by its name: a check
+ * of the exact name alone lets a deployment that sets only another of them pass as development. The
+ * operator scripts in src/scripts are development tooling, outside the API image, and keep their own.
+ */
+export function deploymentMarkerViolations(path: string, text: string): string[] {
+  if (DEPLOYMENT_MARKER_ENTRIES.includes(path) || !text.includes("REPLIT_DEPLOYMENT")) return [];
+  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const violations: string[] = [];
+  const marker = /^REPLIT_DEPLOYMENT(_[A-Z0-9_]*)?$/;
+  const visit = (node: ts.Node) => {
+    if (
+      (ts.isPropertyAccessExpression(node) && marker.test(node.name.text)) ||
+      (ts.isStringLiteralLike(node) && marker.test(node.text))
+    )
+      violations.push(
+        `${path}:${lineOf(source, node.getStart(source))} deployment-marker read a deployment through a capability or deploymentMarked, which read every marker`,
+      );
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return violations;
+}
+
+export function deploymentMarkerReport(root = repositoryRoot): string[] {
+  return sourceFiles(
+    join(root, "artifacts/api-server/src"),
+    (path) => isProductSource(path) && !posixPath(path).includes("/src/scripts/"),
+  ).flatMap((file) => deploymentMarkerViolations(posixRelative(root, file), readFileSync(file, "utf8")));
+}
+
+/** The files of the API that may read the profile itself, each with why. Every other guard asks
+ * `allows` or `assertCapability` (platform/profile-capabilities.ts) for its capability. */
+export const PROFILE_CHECK_ENTRIES: Record<string, string> = {
+  "artifacts/api-server/src/platform/valo-development-runtime.ts":
+    "names the profile from NODE_ENV, VALO_ENVIRONMENT and the deployment markers",
+  "artifacts/api-server/src/platform/profile-capabilities.ts": "the table of each profile's capabilities",
+  "artifacts/api-server/src/platform/valo-runtime-activation.ts":
+    "start-up checks each profile's own configuration and database",
+  "artifacts/api-server/src/platform/valo-production-readiness.ts":
+    "the deployed preflight needs a production build",
+  "artifacts/api-server/src/platform/valo-storage-scope.ts":
+    "each profile keeps its private files under a root of its own",
+  "artifacts/api-server/src/platform/synthetic-identities.ts": "staging lets in only test accounts",
+  "artifacts/api-server/src/platform/logger.ts": "a production build writes its log without colour",
+  "artifacts/api-server/src/platform/production-gate.ts":
+    "the gate: a production build serves only the health check, unless it is staging",
+  "artifacts/api-server/src/middlewares/clerkProxyMiddleware.ts":
+    "the sign-in provider's proxy, which its production instances need, runs in a production build",
+};
+
+/**
+ * profile-capability: what each profile may do is in one table, PROFILE_CAPABILITIES
+ * (platform/profile-capabilities.ts; docs/architecture/launch-profiles.md), so the API's code asks
+ * `allows` or `assertCapability` for a capability and never checks for development itself: it calls
+ * neither `assertDevelopmentRuntime`, `isDevelopmentRuntime` nor `runtimeProfile`, and reads neither
+ * NODE_ENV nor VALO_ENVIRONMENT, outside the files in PROFILE_CHECK_ENTRIES. A guard that checked for
+ * development alone would stay shut in staging, and open in production, whatever the table says. The
+ * operator scripts in src/scripts are development tooling, outside the API image, and keep their own.
+ */
+export function profileCheckViolations(path: string, text: string): string[] {
+  return path in PROFILE_CHECK_ENTRIES ? [] : profileReads(path, text);
+}
+
+/** Where a file reads the profile itself, whether or not PROFILE_CHECK_ENTRIES lets it. */
+export function profileReads(path: string, text: string): string[] {
+  if (!/DevelopmentRuntime|runtimeProfile|NODE_ENV|VALO_ENVIRONMENT/.test(text)) return [];
+  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const violations: string[] = [];
+  const checks = new Set(["assertDevelopmentRuntime", "isDevelopmentRuntime", "runtimeProfile"]);
+  const names = new Set(["NODE_ENV", "VALO_ENVIRONMENT"]);
+  const visit = (node: ts.Node) => {
+    const call =
+      ts.isCallExpression(node) &&
+      ((ts.isIdentifier(node.expression) && checks.has(node.expression.text)) ||
+        (ts.isPropertyAccessExpression(node.expression) && checks.has(node.expression.name.text)));
+    const read =
+      (ts.isPropertyAccessExpression(node) && names.has(node.name.text)) ||
+      (ts.isStringLiteralLike(node) && names.has(node.text));
+    if (call || read)
+      violations.push(
+        `${path}:${lineOf(source, node.getStart(source))} profile-capability ask allows or assertCapability for the capability (platform/profile-capabilities.ts), not for the profile itself`,
+      );
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return violations;
+}
+
+export function profileCheckReport(root = repositoryRoot): string[] {
+  return sourceFiles(
+    join(root, "artifacts/api-server/src"),
+    (path) => isProductSource(path) && !posixPath(path).includes("/src/scripts/"),
+  ).flatMap((file) => profileCheckViolations(posixRelative(root, file), readFileSync(file, "utf8")));
+}
+
+/** The functions that take the owner's approval of the launch, each with the place of that parameter. Product
+ * code passes them no approval, so each reads LAUNCH_APPROVAL, and only a test passes another. */
+export const LAUNCH_APPROVAL_PARAMETERS: Record<string, number> = {
+  launchedProduction: 1,
+  allows: 2,
+  assertCapability: 2,
+  productionGate: 0,
+  checkDomain: 3,
+  verifyRuntimeDatabase: 2,
+  recordIdentityKeys: 3,
+  launchProductionDatabase: 3,
+  launchedSite: 1,
+  livePayments: 1,
+  rehearsalConfiguration: 1,
+  scheduleLivePayments: 3,
+  paymentsSwitchedOn: 1,
+  paymentsMode: 1,
+};
+/** The same for the owner's approval of live payments (docs/architecture/live-payments.md): each reads
+ * LIVE_PAYMENTS_APPROVAL, and only a test passes another. */
+export const LIVE_PAYMENTS_APPROVAL_PARAMETERS: Record<string, number> = {
+  allows: 3,
+  assertCapability: 3,
+  livePayments: 2,
+  rehearsalConfiguration: 2,
+  scheduleLivePayments: 4,
+  paymentsSwitchedOn: 2,
+  paymentsMode: 2,
+};
+/** An approval of the owner's that product code reads from lib/valo-core and never makes or passes on its own: its
+ * type, the constant that holds it, its own file, the functions that take it and the words its violations use. */
+export type OwnerApproval = {
+  readonly type: string;
+  readonly constant: string;
+  readonly file: string;
+  readonly parameters: Record<string, number>;
+  readonly parametersName: string;
+  readonly named: string;
+  readonly reads: string;
+};
+export const OWNER_APPROVALS: readonly OwnerApproval[] = [
+  {
+    type: "LaunchApproval",
+    constant: "LAUNCH_APPROVAL",
+    file: "lib/valo-core/src/launch-approval.ts",
+    parameters: LAUNCH_APPROVAL_PARAMETERS,
+    parametersName: "LAUNCH_APPROVAL_PARAMETERS",
+    named: "an approval of the launch",
+    reads: "the approval in the code",
+  },
+  {
+    type: "LivePaymentsApproval",
+    constant: "LIVE_PAYMENTS_APPROVAL",
+    file: "lib/valo-core/src/live-payments-approval.ts",
+    parameters: LIVE_PAYMENTS_APPROVAL_PARAMETERS,
+    parametersName: "LIVE_PAYMENTS_APPROVAL_PARAMETERS",
+    named: "an approval of live payments",
+    reads: "the approval of live payments in the code",
+  },
+];
+const LAUNCH_APPROVAL_RULE = "scripts/src/valo/architecture-check.ts";
+
+const mentionsApproval = (type: ts.Node, name: string): boolean =>
+  (ts.isTypeReferenceNode(type) && ts.isIdentifier(type.typeName) && type.typeName.text === name) ||
+  (ts.forEachChild(type, (child) => (mentionsApproval(child, name) ? true : undefined)) ?? false);
+
+function declaredName(fn: ts.SignatureDeclaration): string | undefined {
+  if ((ts.isFunctionDeclaration(fn) || ts.isMethodDeclaration(fn)) && fn.name && ts.isIdentifier(fn.name))
+    return fn.name.text;
+  if (
+    (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) &&
+    ts.isVariableDeclaration(fn.parent) &&
+    ts.isIdentifier(fn.parent.name)
+  )
+    return fn.parent.name.text;
+  return undefined;
+}
+
+/** Whether an argument hands on the approval its own function was given, or the one in the code. */
+function forwardsApproval(argument: ts.Expression, approval: OwnerApproval): boolean {
+  if (!ts.isIdentifier(argument)) return false;
+  if (argument.text === approval.constant) return true;
+  for (let node: ts.Node | undefined = argument.parent; node; node = node.parent)
+    if (ts.isFunctionLike(node))
+      for (const parameter of node.parameters)
+        if (
+          ts.isIdentifier(parameter.name) &&
+          parameter.name.text === argument.text &&
+          parameter.type &&
+          mentionsApproval(parameter.type, approval.type)
+        )
+          return true;
+  return false;
+}
+
+/**
+ * launch-approval (docs/architecture/launch-change.md, docs/architecture/live-payments.md): the owner's approval of
+ * the launch is LAUNCH_APPROVAL and of live payments LIVE_PAYMENTS_APPROVAL, each in its own file in lib/valo-core,
+ * and product code makes no other. Outside those files and the tests, it names no `checklistSha256`, makes no value
+ * an approval by assertion, passes a function that takes one no approval but the one its own caller was given or
+ * the one in the code, and declares no parameter of an approval's type but the listed ones, each defaulting to the
+ * approval in the code. So production opens, and takes a real payment, only when the approval in the code is the
+ * owner's, which a test checks against the checklist's text.
+ */
+export function launchApprovalViolations(path: string, text: string): string[] {
+  if (path === LAUNCH_APPROVAL_RULE || OWNER_APPROVALS.some((approval) => approval.file === path)) return [];
+  const names = [...new Set(OWNER_APPROVALS.flatMap((approval) => Object.keys(approval.parameters)))];
+  const types = OWNER_APPROVALS.map((approval) => approval.type);
+  if (!new RegExp(`checklistSha256|${types.join("|")}|\\b(${names.join("|")})\\(`).test(text)) return [];
+  const kind = path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, kind);
+  const violations: string[] = [];
+  const flag = (node: ts.Node, what: string) =>
+    violations.push(`${path}:${lineOf(source, node.getStart(source))} launch-approval ${what}`);
+  const visit = (node: ts.Node) => {
+    if ((ts.isIdentifier(node) || ts.isStringLiteralLike(node)) && node.text === "checklistSha256")
+      flag(node, "only an approval's own file writes an approval of the owner's");
+    else if (
+      ts.isAsExpression(node) ||
+      ts.isTypeAssertionExpression(node) ||
+      ts.isSatisfiesExpression(node)
+    ) {
+      for (const approval of OWNER_APPROVALS)
+        if (mentionsApproval(node.type, approval.type)) flag(node, `makes no value ${approval.named}`);
+    } else if (ts.isCallExpression(node)) {
+      const callee = node.expression;
+      const name = ts.isIdentifier(callee)
+        ? callee.text
+        : ts.isPropertyAccessExpression(callee)
+          ? callee.name.text
+          : undefined;
+      for (const approval of OWNER_APPROVALS) {
+        const place = name === undefined ? undefined : approval.parameters[name];
+        const argument = place === undefined ? undefined : node.arguments[place];
+        if (argument && !forwardsApproval(argument, approval))
+          flag(node, `${name}() reads ${approval.reads}, and only a test passes it another`);
+      }
+    } else if (ts.isParameter(node) && node.type) {
+      for (const approval of OWNER_APPROVALS) {
+        if (!mentionsApproval(node.type, approval.type)) continue;
+        const fn = node.parent;
+        const name = declaredName(fn);
+        const listed =
+          name !== undefined &&
+          approval.parameters[name] === fn.parameters.indexOf(node) &&
+          node.initializer !== undefined &&
+          ts.isIdentifier(node.initializer) &&
+          node.initializer.text === approval.constant;
+        if (!listed)
+          flag(
+            node,
+            `an approval parameter is listed in ${approval.parametersName} and defaults to ${approval.constant}`,
+          );
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return violations;
+}
+
+/** Where product code declares a parameter that takes the approval, by function and place. */
+export function launchApprovalDeclarations(
+  root = repositoryRoot,
+  approval: OwnerApproval = OWNER_APPROVALS[0]!,
+): Record<string, number> {
+  const declared: Record<string, number> = {};
+  for (const file of launchApprovalFiles(root)) {
+    const text = readFileSync(file, "utf8");
+    if (!text.includes(approval.type)) continue;
+    const kind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
+    const visit = (node: ts.Node) => {
+      if (ts.isParameter(node) && node.type && mentionsApproval(node.type, approval.type)) {
+        const name = declaredName(node.parent);
+        if (name !== undefined) declared[name] = node.parent.parameters.indexOf(node);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  return declared;
+}
+
+const launchApprovalFiles = (root: string) =>
+  productSourceUnder(root, [
+    "artifacts/api-server/src",
+    "artifacts/valo/src",
+    "artifacts/valo/app",
+    ...libraryDirs(root),
+    "scripts/src",
+  ]);
+
+export function launchApprovalReport(root = repositoryRoot): string[] {
+  return launchApprovalFiles(root).flatMap((file) =>
+    launchApprovalViolations(posixRelative(root, file), readFileSync(file, "utf8")),
   );
 }
 
@@ -1082,10 +1431,14 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     ...publisherConnectionReport(),
     ...drafterConnectionReport(),
     ...reviewerConnectionReport(),
+    ...draftingAllowanceReport(),
     ...moduleBoundaryViolations(),
     ...publicServerViolations(),
     ...webFormattingReport(),
     ...historyReseedReport(),
+    ...deploymentMarkerReport(),
+    ...profileCheckReport(),
+    ...launchApprovalReport(),
     ...rawHtmlReport(),
     ...rawSqlReport(),
     ...noShellReport(),

@@ -10,12 +10,27 @@ on:
   # only from the default branch, main, so this runs once the workflow reaches main.
   schedule:
     - cron: "41 5 * * 1"
+  # The requirement's 30-minute load run (NFR-003), started by hand from the Actions tab: the whole
+  # workflow runs, and the postgres job's load step sends its 20 requests a second for the time chosen.
+  # GitHub offers it only once this workflow is on the default branch, main, as with the schedule.
+  workflow_dispatch:
+    inputs:
+      load_seconds:
+        description: How long the NFR-003 load step runs, in seconds (1800 is the requirement's 30 minutes)
+        type: choice
+        options: ["1800", "600", "60"]
+        default: "1800"
 
 permissions:
   contents: read
 
+# The load step's length: the hand-started run's choice, otherwise the 60 seconds of every other run.
+env:
+  VALO_LOAD_SECONDS: ${{ inputs.load_seconds || '60' }}
+
+# Each event has its own group, so a push does not cancel a hand-started load run, nor it a push's run.
 concurrency:
-  group: valo-foundation-${{ github.ref }}
+  group: valo-foundation-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -131,6 +146,7 @@ jobs:
         run: |
           pnpm --filter @workspace/db test:schema-drift
           pnpm --filter @workspace/db test:schema-guard
+          pnpm --filter @workspace/db test:expand-only
       - name: Reject first-factor-only staff sessions and untrusted proxy chains
         run: pnpm --filter @workspace/api-server exec node --import tsx --test src/lib/valo-managed-session.test.ts src/lib/valo-proxy-boundary.test.ts src/middlewares/valo-quota.test.ts src/middlewares/clerkProxyMiddleware.test.ts ../valo/src/lib/content-security-policy.test.ts
       - name: Prove bounded native workspace storage and versioned UI helpers
@@ -178,6 +194,17 @@ jobs:
         run: pnpm --filter @workspace/api-server test:valo
       - name: Open every guided template's Word file in LibreOffice and compare its text with the page (EDT-006)
         run: pnpm --filter @workspace/api-server test:valo-word-files
+      - name: Compare every guided template's page and files with its kept golden samples (UAT-03)
+        env:
+          VALO_GOLDEN_FILES: ${{ github.workspace }}/generated-artifacts/golden-samples
+        run: pnpm --filter @workspace/api-server test:valo-golden-samples
+      - name: Retain the golden samples' pages, Word files and PDFs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: uat-03-golden-samples
+          path: generated-artifacts/golden-samples
+          if-no-files-found: ignore
       - name: Retain the draft guides' sample Word and PDF files
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -225,7 +252,7 @@ jobs:
           echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
       - name: Reject stale recovery controls, unsafe archives and false backup success
         run: |
-          node --test scripts/ops/recovery_contract.test.mjs scripts/ops/export_retention_contract.test.mjs
+          node --test scripts/ops/recovery_contract.test.mjs scripts/ops/export_retention_contract.test.mjs scripts/ops/previous_release.test.mjs
           VALO_REQUIRE_REAL_RESTIC=1 python3 -m unittest discover -s scripts/ops -p 'test_*.py'
           systemd-analyze verify scripts/ops/systemd/*.service scripts/ops/systemd/*.timer
       - name: Restore old export deadlines with authenticated current controls
@@ -238,12 +265,25 @@ jobs:
           path: generated-artifacts/valo-retention-recovery/report.json
       - name: Activate real production-mode API and worker against an isolated empty database
         run: pnpm --filter @workspace/api-server test:valo-production-rehearsal
+      - name: Start the real API and worker as staging on a database of their own, serving past the health check that production keeps shut (OPS-001)
+        run: pnpm --filter @workspace/api-server test:valo-staging-rehearsal
       - name: Restore disposable synthetic database and fixture objects
         run: pnpm --filter @workspace/api-server test:valo-isolated-recovery
       - name: Validate phase 2 migrations, applied phase 1 bytes and existing staff preservation
         run: VALO_RUN_MIGRATION_TESTS=synthetic-isolated-only pnpm --filter @workspace/db test:phase1-migrations
       - name: Rehearse rotating, revoking and restoring each database login (SEC-002, OPS-004)
         run: pnpm --filter @workspace/api-server test:valo-login-rotation
+      - name: Apply and check the release's migrations with its own command on a cluster of its own, and refuse an untracked, changed, newer or busy database (OPS-003)
+        run: pnpm --filter @workspace/api-server test:valo-database-migrate
+      - name: Restore a synthetic backup from its archive alone into an isolated cluster, and measure its loss window and recovery time (UAT-08, NFR-005, OPS-008)
+        run: pnpm --filter @workspace/api-server test:valo-restore-drill
+      - name: Retain the restore drill's report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: uat-08-restore-drill
+          path: artifacts/api-server/generated-artifacts/valo-recovery/restore-drill.json
+          if-no-files-found: ignore
       - name: Retain isolated recovery report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -273,6 +313,8 @@ jobs:
         with:
           name: compiled-frontend-security
           path: generated-artifacts/valo-completion/frontend-security-browser.json
+      - name: Start the built web app as the host supervisor does, on this machine's loopback address with its own configuration (OPS-002)
+        run: node --test scripts/ops/supervised_web.test.mjs
       - name: Prove controlled profile and checker state does not cross accounts
         run: NODE_ENV=development VALO_RUN_ACCOUNT_SCOPE_BROWSER=synthetic-development-only pnpm --filter @workspace/api-server exec tsx src/scripts/account-switch-browser.ts
       - name: Prove staff role confirmation, stable retry and private account boundary
@@ -320,8 +362,9 @@ jobs:
     runs-on: ubuntu-24.04
     # The NFR-011 coverage steps run the payment, auth and rules tests a second time and fail an
     # area below 80% branch coverage. The job takes 10 to 13 minutes, of which the Chromium
-    # download has taken up to 5, so 15 left too little room; 25 still stops a hang.
-    timeout-minutes: 25
+    # download has taken up to 5, so 15 left too little room; 25 still stops a hang. A hand-started
+    # run's load step may take its 30 minutes on top.
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 60 || 25 }}
     services:
       postgres:
         image: postgres:16
@@ -398,6 +441,8 @@ jobs:
         run: |
           url=$(node lib/db/scripts/reviewer-login.mjs --print-url)
           echo "VALO_REVIEWER_DATABASE_URL=$url" >> "$GITHUB_ENV"
+      - name: Check the service login owns nothing and holds what the API and the worker use (OPS-003)
+        run: node lib/db/scripts/service-login.mjs --check
       - name: Record pooled connections taken inside transactions in every later step
         run: |
           echo "VALO_NESTED_PRELOAD=file://$PWD/artifacts/api-server/src/test-support/nested-connection-preload.mjs" >> "$GITHUB_ENV"
@@ -473,6 +518,18 @@ jobs:
           PUBLIC_OBJECT_SEARCH_PATHS: ""
       - name: Prove tenant boundaries, conflicts and history
         run: pnpm --filter @workspace/api-server test:valo-db-core
+      - name: Prove the messages' outbox, log, delivery reports, suppression and daily notices, one file at a time
+        # Each of these files writes the staff pause on messages, which is one row for every
+        # workspace, so they run one at a time. They were part of the step before, and run
+        # whatever became of it.
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @workspace/api-server test:valo-messages-db
+      - name: Prove reminders are delivered with no transaction or lock held while the provider is called, on its own
+        # This file counts every workspace session left inside a transaction while the provider is
+        # called, so no other file may run beside it: one that did failed it once. It was part of the
+        # step before the messages', and runs whatever became of it.
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @workspace/api-server test:valo-reminders-db
       - name: Prove actual HTTP privacy-role and session boundary
         if: ${{ !cancelled() }}
         run: pnpm --filter @workspace/api-server test:valo-privacy-http-db
@@ -508,6 +565,20 @@ jobs:
           name: tester-tasks-invoices
           path: generated-artifacts/tester-tasks
           if-no-files-found: ignore
+      # UAT-01's recorded journey (docs/architecture/acceptance-pack.md): the home page from the
+      # compiled web server built above, then sign-up and the workspace from the browser app, each
+      # against this job's API and database, on a phone and on a desktop.
+      - name: Record the free journey on a phone and a desktop against the real API and database (UAT-01)
+        env:
+          VALO_FREE_JOURNEY_FILES: ${{ github.workspace }}/generated-artifacts/free-journey
+        run: pnpm --filter @workspace/api-server test:valo-free-journey-db
+      - name: Retain the free journey's recordings, files and what they were made from
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: uat-01-free-journey
+          path: generated-artifacts/free-journey
+          if-no-files-found: ignore
       - name: Draw markup saved through the API on the customer's and staff's screens, and find it shown as text (SEC-003)
         run: pnpm --filter @workspace/api-server test:valo-stored-markup-db
       - name: Prove the release record names the commit, migrations, content and rule versions and known issues (OPS-005)
@@ -540,7 +611,8 @@ jobs:
       - name: Prove a rule version is released only after its plan, source check and confirmation (ADM-004)
         run: pnpm --filter @workspace/api-server test:valo-rule-release-db
       # Adds many synthetic workspaces and request counts, so it runs after every other suite. The
-      # requirement's 30-minute run is the same test with VALO_LOAD_SECONDS=1800.
+      # requirement's 30-minute run is the same test with VALO_LOAD_SECONDS=1800, which a run started
+      # by hand from the Actions tab sets (the workflow's env above).
       - name: Measure ordinary requests and catalogue search at 20 requests per second (NFR-003)
         run: pnpm --filter @workspace/api-server test:valo-load-db
       - name: Measure export times under five parallel jobs, queue time included (NFR-004)
@@ -574,11 +646,64 @@ jobs:
           persist-credentials: false
       - name: Build the API and web images and prove PDF rendering, refusal without configuration, web headers and no source control metadata
         run: scripts/ops/check-container-images.sh
+  rollback:
+    # OPS-008 (docs/architecture/rollback.md): the release before this one still runs on the schema
+    # this one leaves, so that a code fault is rolled back by deploying it again.
+    name: The previous release on this schema (OPS-008)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    # Two installs, a browser download and, only when a migration was added, the previous release's
+    # database job, which takes 10 to 13 minutes on its own.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          # The previous release's commit and its migrations are read from the history.
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+      - name: Set up pinned pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.26.1 --activate
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Name the previous release
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+          REF: ${{ github.ref }}
+        run: node scripts/ops/previous_release.mjs >> "$GITHUB_ENV"
+      - name: Check that every migration since the previous release only adds, and none it has changed (OPS-008)
+        run: node lib/db/scripts/expand-only.mjs --since "$VALO_PREVIOUS_RELEASE"
+      - name: Install PostgreSQL, Chromium and the PDF reader the previous release's database job needs
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-16 poppler-utils
+          pnpm --filter @workspace/api-server exec playwright install --with-deps chromium
+          echo "CHROMIUM_EXECUTABLE_PATH=$(pnpm --filter @workspace/api-server exec node --input-type=module -e 'import {chromium} from "playwright"; process.stdout.write(chromium.executablePath())')" >> "$GITHUB_ENV"
+      - name: Run the previous release's database job on this schema, when a migration was added since it (OPS-008)
+        # The previous release's load step runs its usual minute; a hand-started run's long load is this
+        # release's alone, in the postgres job.
+        env:
+          VALO_LOAD_SECONDS: "60"
+        run: |
+          if git diff --quiet "$VALO_PREVIOUS_RELEASE" HEAD -- lib/db/drizzle; then
+            echo "No migration was added since $VALO_PREVIOUS_RELEASE: its schema is this one."
+            exit 0
+          fi
+          git worktree add --detach "$RUNNER_TEMP/previous-release" "$VALO_PREVIOUS_RELEASE"
+          (cd "$RUNNER_TEMP/previous-release" && pnpm install --frozen-lockfile)
+          pnpm test:db --previous "$RUNNER_TEMP/previous-release" --keep-going
   web-performance:
     name: Public pages on an emulated phone (NFR-002 lab check)
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
-    # The same Playwright download as the foundation job; a run has taken 13 minutes.
+    # The same Playwright download as the foundation job, and Playwright's Firefox and WebKit besides;
+    # a run with Chromium alone has taken 13 minutes.
     timeout-minutes: 30
     env:
       # How each test ends, for the requirement evidence register (decision 0010).
@@ -612,6 +737,10 @@ jobs:
         run: |
           pnpm --filter @workspace/api-server exec playwright install --with-deps chromium
           echo "CHROMIUM_EXECUTABLE_PATH=$(pnpm --filter @workspace/api-server exec node --input-type=module -e 'import {chromium} from "playwright"; process.stdout.write(chromium.executablePath())')" >> "$GITHUB_ENV"
+      # The other two engines the locked Playwright pins, for the checks in Firefox and WebKit
+      # (NFR-007, docs/valo/supported-browsers.md).
+      - name: Install the locked Playwright Firefox and WebKit
+        run: pnpm --filter @workspace/api-server exec playwright install --with-deps firefox webkit
       - name: Measure public pages on an emulated mid-range phone over slow 4G (NFR-002)
         run: pnpm --filter @workspace/api-server test:valo-page-performance
       - name: Check the public pages' keyboard, loading, empty, error and phone states and automated accessibility (WEB-002, NFR-006)
@@ -626,6 +755,14 @@ jobs:
         run: pnpm --filter @workspace/api-server test:valo-component-styles
       - name: Prove both journeys are one tap from the home page's hero, the mobile menu and the dock (WEB-001)
         run: pnpm --filter @workspace/api-server test:valo-primary-journeys-browser
+      - name: Check the public pages in Firefox and WebKit, on a phone with touch and at desktop width (NFR-007)
+        run: pnpm --filter @workspace/api-server test:valo-other-browsers
+      - name: Check that a public page reports its visit's timings once, and only with page timing on (NFR-002)
+        run: pnpm --filter @workspace/api-server test:valo-page-timing-browser
+      # The harness the browser tests above share. A page they close, or an answer that fails, must
+      # not fail whichever test is running at the time.
+      - name: Check that a page closed while its answers are on their way, or an answer that fails, fails no other browser test
+        run: pnpm --filter @workspace/api-server test:valo-browser-harness
       - name: Check every test the evidence register cites for this job passed
         run: pnpm --filter @workspace/scripts valo:ci-evidence --job web-performance
       - name: Retain this job's test results for the evidence job
@@ -668,6 +805,10 @@ jobs:
         run: |
           mkdir -p generated-artifacts/readiness
           VALO_EVIDENCE_RESULTS_DIR="$PWD/generated-artifacts/test-results" pnpm --filter @workspace/scripts exec tsx src/valo/readiness.ts > generated-artifacts/readiness/readiness.json
+      - name: Write the acceptance pack, each user-test pack's evidence from this run
+        # It accepts no pack: it places each part of a pack's required evidence as a script's, the
+        # owner's or a person's, with the cited tests' results (docs/architecture/acceptance-pack.md).
+        run: VALO_EVIDENCE_RESULTS_DIR="$PWD/generated-artifacts/test-results" pnpm --filter @workspace/scripts valo:acceptance-pack "$PWD/generated-artifacts/readiness/acceptance-pack.json"
       - name: Check every cited test passed in this run
         run: VALO_EVIDENCE_RESULTS_DIR="$PWD/generated-artifacts/test-results" pnpm --filter @workspace/scripts valo:ci-evidence --all
       - name: Check no test was skipped in every job that ran it
@@ -681,4 +822,11 @@ jobs:
         with:
           name: readiness-report
           path: generated-artifacts/readiness/readiness.json
+          if-no-files-found: ignore
+      - name: Retain the acceptance pack
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: acceptance-pack
+          path: generated-artifacts/readiness/acceptance-pack.json
           if-no-files-found: ignore

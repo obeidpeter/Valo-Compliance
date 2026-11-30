@@ -372,6 +372,9 @@ test(
                 if (revoked) throw Error("CONTROLLED_SESSION_REVOKED_AFTER_LOCK_WAIT");
               },
             );
+            // The refusal can come while the test still waits on its own connection, before the assertion below
+            // awaits it; a handler now keeps it from counting as unhandled, and the assertion still reads it.
+            void waiting.catch(() => undefined);
             await bounded(rechecked.promise);
             await new Promise((r) => setTimeout(r, 25));
             revoked = true;

@@ -8,7 +8,7 @@ import {
   processSourceImpact,
   queueExpiredSourceReviews,
 } from "./valo-source-corrections";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 export async function registerSourceWatch(tx: SourceTx, id: string) {
   // A lead kept in the repository, or a source a Content editor added to the register at an address on
   // a policy host. No request URL or newly discovered domain is fetched.
@@ -190,7 +190,7 @@ export async function completeSourceCheckIn(
 }
 let captureInFlight: Promise<string> | null = null;
 export async function reconcileSourceMonitoring() {
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   await scheduleSourceChecks();
   // One bounded source fetch per wake-up. No provider review or external message
   // is performed; required review work remains explicitly held for authorization.

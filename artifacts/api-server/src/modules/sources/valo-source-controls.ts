@@ -6,7 +6,7 @@ import { lockSourceState, sourceTime, type SourceReader, type SourceTx } from ".
 import { closeWithdrawnReviewWork, recordSourceImpact } from "./valo-source-corrections";
 import { registerSourceWatch } from "./valo-source-monitor";
 import { ValoProblem } from "../../platform/valo-problem";
-import { assertDevelopmentRuntime } from "../../platform/valo-development-runtime";
+import { assertCapability } from "../../platform/profile-capabilities";
 import type { StaffActor } from "../staff";
 import type { WorkspaceActor } from "../../platform/workspace-context";
 export type SourceStaffActor = StaffActor;
@@ -63,10 +63,18 @@ export const sourceControlInput = z.discriminatedUnion("action", [
     })
     .strict(),
   z
-    .object({ ...base, action: z.literal("pause_service"), service: z.enum(["ai", "checkout", "messages"]) })
+    .object({
+      ...base,
+      action: z.literal("pause_service"),
+      service: z.enum(["ai", "drafting", "checkout", "messages"]),
+    })
     .strict(),
   z
-    .object({ ...base, action: z.literal("resume_service"), service: z.enum(["ai", "checkout", "messages"]) })
+    .object({
+      ...base,
+      action: z.literal("resume_service"),
+      service: z.enum(["ai", "drafting", "checkout", "messages"]),
+    })
     .strict(),
 ]);
 /** Staff reads and writes use the shared authority checks: fresh MFA, an active and
@@ -133,7 +141,7 @@ export async function sourceControls(actor: SourceStaffActor, area: "content" | 
       area === "system"
         ? (
             await tx.execute(
-              sql`select key,enabled,reason,updated_at from valo_safety_switches where key in ('all_ai','checkout','messages') order by key`,
+              sql`select key,enabled,reason,updated_at from valo_safety_switches where key in ('all_ai','customer_ai','checkout','messages') order by key`,
             )
           ).rows
         : [];
@@ -186,13 +194,21 @@ export async function sourceControls(actor: SourceStaffActor, area: "content" | 
  * (ADM-007). A pause refuses only new work of that service: free guidance, saved documents and
  * what customers already have stay available, because none of them reads the safety switches.
  */
-/** The safety switch each service's pause sets. Messages' switch stops every send (docs/architecture/messages.md). */
-const SERVICE_SWITCHES = { ai: "all_ai", checkout: "checkout", messages: "messages" } as const;
+/** The safety switch each service's pause sets. AI's stops all AI, drafting and content review alike;
+ * drafting's stops the customer drafting assistant alone, which both of its lanes read before a call
+ * (docs/architecture/drafting-pause.md). Messages' switch stops every send (docs/architecture/messages.md). */
+const SERVICE_SWITCHES = {
+  ai: "all_ai",
+  drafting: "customer_ai",
+  checkout: "checkout",
+  messages: "messages",
+} as const;
 async function serviceImpact(tx: SourceTx, service: keyof typeof SERVICE_SWITCHES, paused: boolean) {
   if (!paused)
     return {
       restored: {
         ai: "AI drafting and review",
+        drafting: "the drafting assistant",
         checkout: "new orders and checkout",
         messages: "sending messages",
       }[service],
@@ -201,6 +217,12 @@ async function serviceImpact(tx: SourceTx, service: keyof typeof SERVICE_SWITCHE
     return {
       refused: "new AI drafting and review",
       unaffected: "free guidance, saved documents and accepted drafts",
+    };
+  if (service === "drafting")
+    return {
+      refused: "new drafts from the drafting assistant; the editor stays open to write by hand",
+      unaffected:
+        "AI review of content, free guidance, saved documents and accepted drafts, purchases and downloads",
     };
   if (service === "messages") {
     // The messages code and the database schema it reads load here, when staff pause or resume messages,
@@ -231,7 +253,7 @@ async function serviceImpact(tx: SourceTx, service: keyof typeof SERVICE_SWITCHE
 }
 
 export async function actOnSourceControls(actor: SourceStaffActor, raw: unknown) {
-  assertDevelopmentRuntime();
+  assertCapability("content-tools");
   const input = sourceControlInput.parse(raw),
     area = "service" in input ? "system" : "content";
   const hash = createHash("sha256").update(JSON.stringify(input)).digest("hex");

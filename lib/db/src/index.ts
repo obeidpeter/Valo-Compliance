@@ -15,6 +15,7 @@ import {
 import { endPublisherPool, publisherPool } from "./publisher-login";
 import { drafterLogin, reviewerLogin } from "./service-login";
 import { connectWith, loginRefused, reportIdleFailures, type ConnectCallback } from "./login-pool";
+import { configuredPoolMax, DEFAULT_POOL_MAX } from "./pool-sizes";
 
 if (!process.env.DATABASE_URL) {
   throw new Error("DATABASE_URL must be set. Did you forget to provision a database?");
@@ -28,22 +29,11 @@ if (!process.env.DATABASE_URL) {
  * stop answering.
  */
 export const POOL_ACQUIRE_TIMEOUT_MS = 10_000;
-export const DEFAULT_POOL_MAX = 10;
-export const MAX_CONFIGURED_POOL_SIZE = 100;
+export { configuredPoolMax, DEFAULT_POOL_MAX, MAX_CONFIGURED_POOL_SIZE } from "./pool-sizes";
 /** Codes set on the timeout errors. pg reports them with a message only, and logs never
  * keep messages. */
 export const POOL_ACQUIRE_TIMEOUT_CODE = "DB_POOL_ACQUIRE_TIMEOUT";
 export const CONNECT_TIMEOUT_CODE = "DB_CONNECT_TIMEOUT";
-
-/** Parses an explicit pool size (1–100) or falls back when unset. Refuses invalid values. */
-export function configuredPoolMax(raw: string | undefined, fallback = DEFAULT_POOL_MAX): number {
-  if (raw === undefined || raw === "") return fallback;
-  if (raw.trim() !== raw || !/^[1-9][0-9]{0,2}$/.test(raw)) throw Error("INVALID_DB_POOL_MAX");
-  const value = Number(raw);
-  if (!Number.isInteger(value) || value < 1 || value > MAX_CONFIGURED_POOL_SIZE)
-    throw Error("INVALID_DB_POOL_MAX");
-  return value;
-}
 
 function withTimeoutCode(error: Error) {
   // The exact messages pg-pool uses for each kind of timeout.

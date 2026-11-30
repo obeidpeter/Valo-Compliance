@@ -49,16 +49,20 @@ is that inventory, part 4 of [alerts that reach a person](../architecture/alerts
 | `request.failed` | The API's error handler | A request failed in a way Valo did not expect, by the error's class |
 | `request.refused_by_guard` | The API's error handler | A database guard refused what a request sent, by the guard's name |
 | `origin.rejected` | The API's identity check | A change was sent from another site's page |
-| `quota.denied` | The API's read limit | A limit refused a read, by the limit's name |
+| `quota.denied` | The API's read limit, its unsubscribe routes and its page timing reports | A limit refused a read, a use of an unsubscribe link or a page's timing report, by the limit's name |
 | `quota.purge_failed` | The API's limits | Expired limit counters could not be removed |
 | `security_signal.failed` | The API's security signals | A refusal could not be counted, by its kind and the error's class |
 | `security_signal.unavailable` | The API's security signals | A refusal could not be counted because the key for its hash is not set |
 | `security_signal.purge_failed` | The API's security signals | Expired signals could not be removed |
 | `clerk_proxy.upstream_failed` | The API's identity provider proxy | The identity provider could not be reached |
 | `payment.signature_rejected` | The API's payment webhook | A message from the payment provider failed its signature check |
+| `email.signature_rejected` | The API's email webhook | A delivery report failed its signature check |
+| `email.event_unreadable` | The API's email webhook | A signed delivery report was not in the form the email provider documents |
+| `unsubscribe.refused` | The API's unsubscribe routes | An unsubscribe link was not one Valo made, or not one it still honours. The link is not logged |
 | `price.recorded` | The owner's price screen | The owner recorded a price |
 | `bundle.recorded` | The owner's bundle screen | The owner recorded a bundle |
 | `commercial_setting.recorded` | The owner's settings screen | The owner recorded a commercial setting |
+| `refund_policy.recorded` | The owner's refund policy screen | The owner recorded a version of Valo's refund policy |
 | `staff.role_changed` | The staff roles screen | A staff role was granted or revoked |
 | `source_inspection.capture_unreadable` | Source checks | A source's captured copy could not be read |
 | `review_preparation.failed` | Review preparation | A review could not be prepared, by its code |
@@ -69,6 +73,9 @@ is that inventory, part 4 of [alerts that reach a person](../architecture/alerts
 | `operations.request_counts_unwritten` | The API's request counts | The counts could not be written, and wait for the next write |
 | `operations.request_counts_written` | The API's request counts | The counts were written again after a failure |
 | `operations.request_minutes_not_removed` | The API's request counts | Minutes older than a week could not be removed |
+| `operations.page_timings_unwritten` | The API's page timing counts | The counts of the timings public pages reported could not be written, and wait for the next write |
+| `operations.page_timings_written` | The API's page timing counts | The counts were written again after a failure, with how many were dropped meanwhile |
+| `operations.page_timings_not_removed` | The API's page timing counts | Days older than 400 could not be removed |
 | `export.worker_started` | The worker | The worker started |
 | `export.startup_failed` | The worker | The worker could not start |
 | `export.shutdown_failed` | The worker | The worker could not stop cleanly |

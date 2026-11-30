@@ -30,6 +30,20 @@ export interface RuleChange {
 }
 
 /**
+ * What the email service last reported about a message it took. `delivered` means the address's email service took it, never that anyone read it; `delayed` that the email service is still trying; `bounced` that the address's email service refused it; `complained` that it was marked as spam; `undelivered` that the email service could not send it.
+ */
+export type MessageDelivery = typeof MessageDelivery[keyof typeof MessageDelivery];
+
+
+export const MessageDelivery = {
+  delivered: 'delivered',
+  delayed: 'delayed',
+  bounced: 'bounced',
+  complained: 'complained',
+  undelivered: 'undelivered',
+} as const;
+
+/**
  * The authority's own official page for a requirement, as its rule records it. Absent when the rule records none, and in a result saved before routes were recorded.
  */
 export interface RequirementRoute {
@@ -68,6 +82,7 @@ export interface AccessSupportAck {
   reference: string;
   message: string;
   delivery: AccessSupportAckDelivery;
+  replyByEmail: boolean;
 }
 
 export type CustomerAITask = typeof CustomerAITask[keyof typeof CustomerAITask];
@@ -681,6 +696,11 @@ export interface CustomerAIUsage {
   globalAvailable: boolean;
   manualFallbackAvailable: boolean;
   policyNotice: string;
+  /**
+     * Why the owner's daily drafting allowance (decision 0021) stops the assistant today: its room is used up, or it is stopped while its cost is checked. None otherwise.
+     * @nullable
+     */
+  allowanceNotice: string | null;
 }
 
 export type ReleasedResourceKind = typeof ReleasedResourceKind[keyof typeof ReleasedResourceKind];
@@ -895,6 +915,8 @@ export interface CataloguePage {
   total: number;
   page: number;
   heldTemplates: number;
+  /** True when no item has every word of the search, and the items listed are the ones that have the most of its words (docs/architecture/public-search.md). Absent otherwise. */
+  closest?: boolean;
 }
 
 export type DisputeHistoryActorType = typeof DisputeHistoryActorType[keyof typeof DisputeHistoryActorType];
@@ -1011,6 +1033,12 @@ export interface OwnerPrice {
   amountKobo: number;
   licenceVersion: string;
   taxTreatment: string;
+  /**
+     * The VAT the amount includes, in basis points: 750 is 7.5%, 0 none
+     * @minimum 0
+     * @maximum 10000
+     */
+  vatBasisPoints: number;
   effectiveFrom: string;
   /** @nullable */
   effectiveTo: string | null;
@@ -1064,6 +1092,11 @@ export interface OwnerPriceTerms {
      */
   taxTreatment: string;
   /**
+     * The VAT the amount includes, as a percentage from 0 to 100 with up to two decimals, such as 0 or 7.5
+     * @pattern ^(0|[1-9]\d{0,2})(\.\d{1,2})?$
+     */
+  vat: string;
+  /**
      * now, or a time with its offset, such as 2026-12-01T00:00:00+01:00
      * @minLength 3
      * @maxLength 40
@@ -1079,12 +1112,36 @@ export interface OwnerPriceExactTerms {
   licenceVersion: string;
   licenceText: string;
   taxTreatment: string;
+  /**
+     * The VAT the amount includes, in basis points: 750 is 7.5%, 0 none
+     * @minimum 0
+     * @maximum 10000
+     */
+  vatBasisPoints: number;
   from: string;
+}
+
+/**
+ * The VAT an amount includes, worked out once in kobo from its rate, half a kobo up, and the amount without it (docs/architecture/live-payments.md, slice 2b)
+ */
+export interface SaleVat {
+  /**
+     * The rate in basis points: 750 is 7.5%
+     * @minimum 1
+     * @maximum 10000
+     */
+  basisPoints: number;
+  /** @minimum 0 */
+  vatKobo: number;
+  /** @minimum 0 */
+  withoutVatKobo: number;
 }
 
 export interface OwnerPricePreview {
   title: string;
   terms: OwnerPriceExactTerms;
+  /** The VAT the amount includes and the amount without it, or null when it includes none */
+  vat: SaleVat | null;
   /** @pattern ^[0-9a-f]{64}$ */
   checksum: string;
 }
@@ -1106,6 +1163,11 @@ export interface OwnerPriceRecord {
      * @maxLength 300
      */
   taxTreatment: string;
+  /**
+     * The VAT the amount includes, as a percentage from 0 to 100 with up to two decimals, such as 0 or 7.5
+     * @pattern ^(0|[1-9]\d{0,2})(\.\d{1,2})?$
+     */
+  vat: string;
   /**
      * @minLength 3
      * @maxLength 40
@@ -1156,6 +1218,12 @@ export interface OwnerBundleVersion {
   amountKobo: number;
   licenceVersion: string;
   taxTreatment: string;
+  /**
+     * The VAT the amount includes, in basis points: 750 is 7.5%, 0 none
+     * @minimum 0
+     * @maximum 10000
+     */
+  vatBasisPoints: number;
   effectiveFrom: string;
   /** @nullable */
   effectiveTo: string | null;
@@ -1218,6 +1286,11 @@ export interface OwnerBundleTerms {
      */
   taxTreatment: string;
   /**
+     * The VAT the amount includes, as a percentage from 0 to 100 with up to two decimals, such as 0 or 7.5
+     * @pattern ^(0|[1-9]\d{0,2})(\.\d{1,2})?$
+     */
+  vat: string;
+  /**
      * now, or a time with its offset, such as 2026-12-01T00:00:00+01:00
      * @minLength 3
      * @maxLength 40
@@ -1239,6 +1312,12 @@ export interface OwnerBundleExactTerms {
   licenceVersion: string;
   licenceText: string;
   taxTreatment: string;
+  /**
+     * The VAT the amount includes, in basis points: 750 is 7.5%, 0 none
+     * @minimum 0
+     * @maximum 10000
+     */
+  vatBasisPoints: number;
   from: string;
 }
 
@@ -1250,6 +1329,8 @@ export interface OwnerBundlePreview {
      */
   templates: OwnerBundleTemplate[];
   terms: OwnerBundleExactTerms;
+  /** The VAT the amount includes and the amount without it, or null when it includes none */
+  vat: SaleVat | null;
   /** @pattern ^[0-9a-f]{64}$ */
   checksum: string;
 }
@@ -1281,6 +1362,11 @@ export interface OwnerBundleRecord {
      * @maxLength 300
      */
   taxTreatment: string;
+  /**
+     * The VAT the amount includes, as a percentage from 0 to 100 with up to two decimals, such as 0 or 7.5
+     * @pattern ^(0|[1-9]\d{0,2})(\.\d{1,2})?$
+     */
+  vat: string;
   /**
      * @minLength 3
      * @maxLength 40
@@ -1322,6 +1408,7 @@ export type OwnerSettingKey = typeof OwnerSettingKey[keyof typeof OwnerSettingKe
 export const OwnerSettingKey = {
   drafting_workspace_daily: 'drafting_workspace_daily',
   drafting_daily_in_all: 'drafting_daily_in_all',
+  drafting_daily_spend: 'drafting_daily_spend',
   purchase_carries_to_later_editions: 'purchase_carries_to_later_editions',
 } as const;
 
@@ -1460,6 +1547,114 @@ export interface OwnerSettingRecorded {
   closed: OwnerSettingRecordedClosedItem[];
 }
 
+export interface OwnerRefundPolicyVersion {
+  policyId: string;
+  version: string;
+  words: string;
+  /** @pattern ^[0-9a-f]{64}$ */
+  wordsSha256: string;
+  approvalReference: string;
+  from: string;
+  /** @nullable */
+  to: string | null;
+}
+
+export interface OwnerRefundPolicyPage {
+  /**
+     * The versions of Valo's refund policy, the newest first.
+     * @maxItems 20
+     */
+  versions: OwnerRefundPolicyVersion[];
+}
+
+export interface OwnerRefundPolicyTerms {
+  /**
+     * The version's label, such as refunds-2026-12
+     * @minLength 2
+     * @maxLength 63
+     */
+  version: string;
+  /**
+     * The policy's words, as the owner approves them: 20 to 20,000 characters
+     * @minLength 20
+     * @maxLength 40000
+     */
+  words: string;
+  /**
+     * now, or a time with its offset, such as 2026-12-01T00:00:00+01:00
+     * @minLength 3
+     * @maxLength 40
+     */
+  from: string;
+}
+
+export interface OwnerRefundPolicyExactTerms {
+  version: string;
+  words: string;
+  from: string;
+}
+
+export interface OwnerRefundPolicyPreview {
+  terms: OwnerRefundPolicyExactTerms;
+  /**
+     * The SHA-256 of the words, which the database checks
+     * @pattern ^[0-9a-f]{64}$
+     */
+  wordsSha256: string;
+  /** @pattern ^[0-9a-f]{64}$ */
+  checksum: string;
+}
+
+export interface OwnerRefundPolicyRecord {
+  /**
+     * @minLength 2
+     * @maxLength 63
+     */
+  version: string;
+  /**
+     * @minLength 20
+     * @maxLength 40000
+     */
+  words: string;
+  /**
+     * @minLength 3
+     * @maxLength 40
+     */
+  from: string;
+  /**
+     * Where the owner's approval is written
+     * @minLength 3
+     * @maxLength 160
+     */
+  reference: string;
+  /**
+     * The checksum the preview gave
+     * @pattern ^[0-9a-f]{64}$
+     */
+  confirm: string;
+}
+
+export type OwnerRefundPolicyRecordedClosedItem = {
+  policyId: string;
+  version: string;
+};
+
+export interface OwnerRefundPolicyRecorded {
+  policyId: string;
+  version: string;
+  from: string;
+  /** @maxItems 100 */
+  closed: OwnerRefundPolicyRecordedClosedItem[];
+}
+
+/**
+ * The version of Valo's refund policy in effect, under which a live order's refund is asked for (PAY-008)
+ */
+export interface LiveRefundPolicy {
+  version: string;
+  words: string;
+}
+
 export type CommerceOrderStatus = typeof CommerceOrderStatus[keyof typeof CommerceOrderStatus];
 
 
@@ -1513,6 +1708,8 @@ export interface CommerceOrder {
   licenceVersion: string;
   licenceText: string;
   taxTreatment: string;
+  /** The VAT the amount includes and the amount without it, or null when it includes none */
+  vat: SaleVat | null;
   /**
      * The edition a template's order buys; none for a bundle's order
      * @nullable
@@ -1585,9 +1782,14 @@ export interface OwnedCheckoutDownload {
 }
 
 export interface CustomerPurchases {
+  /** The version of Valo's refund policy in effect, under which a live order's refund is asked for, or null for test orders and while none is recorded (docs/architecture/live-payments.md, slice 2c). */
+  liveRefundPolicy: LiveRefundPolicy | null;
   available: boolean;
   message: string;
+  /** Whether payments are taken in Paystack's live mode: only in a launched production whose code holds the owner's approval of live payments, with its switch on and a live key (docs/architecture/live-payments.md). */
   livePaymentsEnabled: boolean;
+  /** Whether the orders here are made in Paystack's test mode, as every order is wherever test payments are taken: in development and staging. A launched production's orders are live ones, whether live payments are on now or not, and its screens say nothing of a test. */
+  ordersInTestMode: boolean;
   /** The access rule a purchase made now records: whether it carries to its template's later editions at no further charge, or covers only the edition bought, while it stays released (docs/architecture/commercial-settings.md, slice 3b). An order is made only with this rule accepted. */
   purchaseCarriesToLaterEditions: boolean;
   hasMoreOrders?: boolean;
@@ -1616,13 +1818,6 @@ export interface CommerceOrderInput {
   requestKey: string;
 }
 
-export type CommerceRefundInputAcceptedPolicyVersion = typeof CommerceRefundInputAcceptedPolicyVersion[keyof typeof CommerceRefundInputAcceptedPolicyVersion];
-
-
-export const CommerceRefundInputAcceptedPolicyVersion = {
-  'test-refund-v1': 'test-refund-v1',
-} as const;
-
 export interface CommerceRefundInput {
   /**
      * @minLength 10
@@ -1635,7 +1830,11 @@ export interface CommerceRefundInput {
      */
   amountKobo: number;
   requestKey: string;
-  acceptedPolicyVersion: CommerceRefundInputAcceptedPolicyVersion;
+  /**
+     * The refund policy's version the customer accepted, test-refund-v1 for a test order's
+     * @pattern ^[a-z0-9][a-z0-9.-]{1,62}$
+     */
+  acceptedPolicyVersion: string;
 }
 
 export type RefundDecisionInputDecision = typeof RefundDecisionInputDecision[keyof typeof RefundDecisionInputDecision];
@@ -1655,6 +1854,108 @@ export interface RefundDecisionInput {
   reason: string;
   /** @minimum 1 */
   expectedVersion: number;
+}
+
+export type PaymentCheckStatus = typeof PaymentCheckStatus[keyof typeof PaymentCheckStatus];
+
+
+export const PaymentCheckStatus = {
+  needs_review: 'needs_review',
+  resolved: 'resolved',
+} as const;
+
+/**
+ * @nullable
+ */
+export type PaymentCheckOutcome = typeof PaymentCheckOutcome[keyof typeof PaymentCheckOutcome] | null;
+
+
+export const PaymentCheckOutcome = {
+  explained: 'explained',
+  no_payment_stands: 'no_payment_stands',
+} as const;
+
+export interface PaymentCheck {
+  id: string;
+  orderId: string;
+  reference: string;
+  amountKobo: number;
+  currency: string;
+  orderStatus: string;
+  /** The UTC date the check is for, as YYYY-MM-DD */
+  day: string;
+  status: PaymentCheckStatus;
+  /** What differs: one or more names, joined with ';' */
+  finding: string;
+  attempts: number;
+  /** @nullable */
+  outcome: PaymentCheckOutcome;
+  /** @nullable */
+  resolvedAt: string | null;
+  resolvedByYou: boolean;
+  /**
+     * Why finance settled it, as the staff access audit keeps it
+     * @nullable
+     */
+  reason: string | null;
+}
+
+export interface FinancePaymentChecks {
+  differences: PaymentCheck[];
+  settled: PaymentCheck[];
+}
+
+export type PaymentCheckSettlementInputOutcome = typeof PaymentCheckSettlementInputOutcome[keyof typeof PaymentCheckSettlementInputOutcome];
+
+
+export const PaymentCheckSettlementInputOutcome = {
+  explained: 'explained',
+  no_payment_stands: 'no_payment_stands',
+} as const;
+
+export interface PaymentCheckSettlementInput {
+  outcome: PaymentCheckSettlementInputOutcome;
+  /**
+     * @minLength 10
+     * @maxLength 1500
+     */
+  reason: string;
+}
+
+export interface PaymentEvent {
+  id: string;
+  /** Paystack's name for the event, such as charge.success, or listing for what Paystack's own list of a day's successful payments could not give */
+  eventType: string;
+  /**
+     * The reference the event names, if it names one; for a day's list, the day, as YYYY-MM-DD
+     * @nullable
+     */
+  reference: string | null;
+  receivedAt: string;
+  /** Why the event worker left it for finance */
+  finding: string;
+  attempts: number;
+  /** @nullable */
+  resolvedAt: string | null;
+  resolvedByYou: boolean;
+  /**
+     * Why finance settled it, as the staff access audit keeps it
+     * @nullable
+     */
+  reason: string | null;
+}
+
+export interface FinancePaymentEvents {
+  waiting: PaymentEvent[];
+  settled: PaymentEvent[];
+}
+
+export interface PaymentEventSettlementInput {
+  /**
+     * @minLength 10
+     * @maxLength 1500
+     */
+  reason: string;
 }
 
 export type DisputeInformationInputConsentVersion = typeof DisputeInformationInputConsentVersion[keyof typeof DisputeInformationInputConsentVersion];
@@ -1788,7 +2089,10 @@ export type FinanceRefundsDisputesItem = { [key: string]: unknown };
 export interface FinanceRefunds {
   refunds: RefundRecord[];
   disputes: FinanceRefundsDisputesItem[];
+  /** The test refund policy, under which a test order's refund is asked for */
   policy: string;
+  /** The version of Valo's refund policy in effect, or null while none is recorded (slice 2c). */
+  liveRefundPolicy: LiveRefundPolicy | null;
 }
 
 export interface CommerceActionInput { [key: string]: never }
@@ -2260,7 +2564,7 @@ export type SourceControlAction = {
      */
   reason: string;
   action: 'pause_service';
-  service: 'ai' | 'checkout' | 'messages';
+  service: 'ai' | 'drafting' | 'checkout' | 'messages';
 } | {
   requestKey: string;
   /**
@@ -2269,7 +2573,7 @@ export type SourceControlAction = {
      */
   reason: string;
   action: 'resume_service';
-  service: 'ai' | 'checkout' | 'messages';
+  service: 'ai' | 'drafting' | 'checkout' | 'messages';
 };
 
 export type SourceControlResultResult = { [key: string]: unknown };
@@ -3195,9 +3499,18 @@ export const LibraryExportFormat = {
 export interface LibraryTemplateVersion {
   versionId: string;
   templateId: string;
-  /** The title a staff-library template was released under, for a document copied from it. */
+  /** The title a staff-library template was released under, for a document copied from it or made from its form. */
   title?: string;
+  /** True for a document made by answering a staff-library template's form (forms v2), not copied from its text. */
+  form?: boolean;
   version: number;
+}
+
+export interface LibraryQuestions {
+  /** @pattern ^TPL-[0-9]{2}$ */
+  templateId: string;
+  /** The guided template's name, such as Invoice. */
+  title: string;
 }
 
 export interface LibraryExport {
@@ -3214,6 +3527,8 @@ export interface LibraryExport {
   expiresAt: string | null;
   downloadUrl: string;
   template: LibraryTemplateVersion | null;
+  /** For a file made from Valo's own questions for a guided template, which template: such a document came from no released version, so its `template` is null. Null for any other file. */
+  questions: LibraryQuestions | null;
 }
 
 export interface SessionMfaVerification {
@@ -3892,12 +4207,40 @@ export interface ManualLibraryHold {
   reason: string;
 }
 
+export interface UnsubscribeInput {
+  /**
+     * @minLength 1
+     * @maxLength 181
+     */
+  token: string;
+}
+
+export type UnsubscribeAckConsent = typeof UnsubscribeAckConsent[keyof typeof UnsubscribeAckConsent];
+
+
+export const UnsubscribeAckConsent = {
+  reminders: 'reminders',
+} as const;
+
+export type UnsubscribeAckState = typeof UnsubscribeAckState[keyof typeof UnsubscribeAckState];
+
+
+export const UnsubscribeAckState = {
+  off: 'off',
+} as const;
+
+export interface UnsubscribeAck {
+  consent: UnsubscribeAckConsent;
+  state: UnsubscribeAckState;
+}
+
 export type WorkspaceMessageKind = typeof WorkspaceMessageKind[keyof typeof WorkspaceMessageKind];
 
 
 export const WorkspaceMessageKind = {
   purchase_receipt: 'purchase_receipt',
   refund_processed: 'refund_processed',
+  notices_digest: 'notices_digest',
 } as const;
 
 export type WorkspaceMessageStatus = typeof WorkspaceMessageStatus[keyof typeof WorkspaceMessageStatus];
@@ -3922,6 +4265,8 @@ export interface WorkspaceMessage {
   orderReference: string | null;
   /** @nullable */
   refundReference: string | null;
+  /** @nullable */
+  noticesDay: string | null;
   forYou: boolean;
   status: WorkspaceMessageStatus;
   /** @nullable */
@@ -3935,6 +4280,69 @@ export interface WorkspaceMessage {
   nextAttemptAt: string | null;
   /** @nullable */
   acceptedAt: string | null;
+  delivery: MessageDelivery | null;
+  /** @nullable */
+  deliveryAt: string | null;
+}
+
+/**
+ * The page the visit opened on: a server-rendered page by its path, and a released item's page by its section, never the item.
+ */
+export type PageTimingReportPage = typeof PageTimingReportPage[keyof typeof PageTimingReportPage];
+
+
+export const PageTimingReportPage = {
+  '/': '/',
+  '/terms': '/terms',
+  '/about': '/about',
+  '/help': '/help',
+  '/contact': '/contact',
+  '/privacy': '/privacy',
+  '/pricing': '/pricing',
+  '/library': '/library',
+  '/resources': '/resources',
+  '/industries': '/industries',
+  '/compliance': '/compliance',
+  '/services': '/services',
+  '/library/*': '/library/*',
+  '/resources/*': '/resources/*',
+  '/industries/*': '/industries/*',
+} as const;
+
+/**
+ * `phone` when the window is narrower than 768 pixels, `computer` otherwise.
+ */
+export type PageTimingReportDevice = typeof PageTimingReportDevice[keyof typeof PageTimingReportDevice];
+
+
+export const PageTimingReportDevice = {
+  phone: 'phone',
+  computer: 'computer',
+} as const;
+
+export interface PageTimingReport {
+  /** The page the visit opened on: a server-rendered page by its path, and a released item's page by its section, never the item. */
+  page: PageTimingReportPage;
+  /** `phone` when the window is narrower than 768 pixels, `computer` otherwise. */
+  device: PageTimingReportDevice;
+  /**
+     * The largest contentful paint, in milliseconds.
+     * @minimum 0
+     * @maximum 600000
+     */
+  lcp?: number;
+  /**
+     * The longest response to a tap, click or key, in milliseconds.
+     * @minimum 0
+     * @maximum 600000
+     */
+  inp?: number;
+  /**
+     * The largest sum of layout shifts in a session window.
+     * @minimum 0
+     * @maximum 100
+     */
+  cls?: number;
 }
 
 export type OperationalAlertState = typeof OperationalAlertState[keyof typeof OperationalAlertState];
@@ -5630,12 +6038,39 @@ export const SupportMessageVisibility = {
   internal: 'internal',
 } as const;
 
+export type SupportEmailStatus = typeof SupportEmailStatus[keyof typeof SupportEmailStatus];
+
+
+export const SupportEmailStatus = {
+  queued: 'queued',
+  sending: 'sending',
+  held: 'held',
+  accepted: 'accepted',
+  recorded: 'recorded',
+  failed: 'failed',
+  cancelled: 'cancelled',
+} as const;
+
+/**
+ * How a reply sent by email stands. `accepted` means a sender took it, never that it arrived; `recorded` that it was handed to the stand-in, so nothing left Valo. `delivery` is what the email service last reported about it, and `deliveryAt` when.
+ */
+export interface SupportEmail {
+  status: SupportEmailStatus;
+  /** @nullable */
+  reason: string | null;
+  delivery: MessageDelivery | null;
+  /** @nullable */
+  deliveryAt: string | null;
+  updatedAt: string;
+}
+
 export interface SupportMessage {
   id: string;
   body: string;
   createdAt: string;
   authorKind: SupportMessageAuthorKind;
   visibility: SupportMessageVisibility;
+  email?: SupportEmail;
 }
 
 export interface SupportEvent {
@@ -5701,6 +6136,7 @@ export interface StaffSupportCaseDetail {
   eventsTruncated: boolean;
   escalations: SupportCaseEscalation[];
   escalationsTruncated: boolean;
+  replyByEmail: boolean;
   notice: string;
 }
 
@@ -5737,7 +6173,7 @@ export type SupportCaseAction = {
   idempotencyKey: string;
   /** @minimum 1 */
   expectedVersion: number;
-  action: 'reply' | 'resolve' | 'reopen';
+  action: 'reply' | 'resolve' | 'reopen' | 'email_reply';
   /**
      * @minLength 8
      * @maxLength 4000
@@ -6003,6 +6439,9 @@ export interface ReminderRecord {
   reason: string | null;
   /** @nullable */
   deliveredAt: string | null;
+  delivery: MessageDelivery | null;
+  /** @nullable */
+  deliveryAt: string | null;
 }
 
 export type ProfileLegalForm = typeof ProfileLegalForm[keyof typeof ProfileLegalForm];
@@ -6139,11 +6578,46 @@ export interface ProfileInput {
   profile: Profile;
 }
 
+export type ProfileRecheckChangedItem = typeof ProfileRecheckChangedItem[keyof typeof ProfileRecheckChangedItem];
+
+
+export const ProfileRecheckChangedItem = {
+  legalForm: 'legalForm',
+  registrationStatus: 'registrationStatus',
+  activities: 'activities',
+  state: 'state',
+  lga: 'lga',
+  employees: 'employees',
+  turnoverBand: 'turnoverBand',
+  turnoverYear: 'turnoverYear',
+  turnoverMetric: 'turnoverMetric',
+  turnoverCurrency: 'turnoverCurrency',
+  premises: 'premises',
+  manufacturing: 'manufacturing',
+  importing: 'importing',
+  personalData: 'personalData',
+} as const;
+
+export interface ProfileRecheck {
+  /** The workspace's latest saved result, which a new check would follow. It is kept as it was saved. */
+  assessmentId: string;
+  /** When that result was saved. */
+  savedAt: string;
+  /**
+     * The profile's changed answers, in the order the profile asks them.
+     * @minItems 1
+     * @maxItems 14
+     */
+  changed: ProfileRecheckChangedItem[];
+}
+
 export interface Workspace {
   id: string;
   profileRevision: number;
   profile: Profile | null;
   documentCount: number;
+  /** Present when a new requirements check is offered (PRO-003). The business profile has changed an answer the check reads since the latest saved result, and that result was not worked out from the new answer. A change to the business name or the marketing choice alone offers nothing. */
+  recheck?: ProfileRecheck;
 }
 
 export type WriteLimitResponseCode = typeof WriteLimitResponseCode[keyof typeof WriteLimitResponseCode];
