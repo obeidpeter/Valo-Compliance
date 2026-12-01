@@ -356,7 +356,7 @@ export async function releasedCatalogue(query: CatalogueQuery = {}) {
     ...page,
     items: page.items.map((item) => {
       const price = prices.get(item.id);
-      return { ...item, ...(price ?? {}), summary: publicSummary(item.summary) };
+      return { ...item, ...price, summary: publicSummary(item.summary) };
     }),
     heldTemplates: baselineTemplates.filter(
       (entry) => !reviewedIds.has(entry.id) && !manualTitles.has(entry.title.toLowerCase()),
