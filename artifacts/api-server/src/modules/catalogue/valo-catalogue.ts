@@ -25,6 +25,7 @@ export type ReleasedLibraryItem = {
   amountKobo?: number;
   priceId?: string;
   freeDownloadPath?: string;
+  downloadFormat?: "docx" | "pdf";
   premiumDownloadPath?: string;
   reviewedAt?: string;
   href?: string;
@@ -52,6 +53,14 @@ function read(text: string) {
     things: new Set(words.flatMap((word) => [word, ...(sameAs(word) ?? [])])),
   };
 }
+/** Everyday names for topics when a guide's published heading describes the work.
+ * The topic is searchable alongside the original title and never overrides a filter. */
+const guideTopics: readonly (readonly [string, string])[] = [
+  ["transaction details", "customer receipts"],
+  ["collecting customer information", "customer privacy notices"],
+  ["organise business records", "document filing"],
+  ["customer data goes outside nigeria", "sharing personal information abroad"],
+];
 /** Whether a text has a word that begins with this one, or with the word it comes from. */
 function begins(text: ReturnType<typeof read>, word: string) {
   const starts = [word, baseWord(word)].filter((start): start is string => start !== null);
@@ -89,9 +98,18 @@ export function searchScore(q: string) {
   const phrases = [said(all), said(all, false)];
   return (item: ReleasedLibraryItem) => {
     const title = read(item.title),
+      topics = read(
+        item.type === "article" || item.type === "guidance"
+          ? guideTopics
+              .filter(([heading]) => runAt(title.words, searchWords(heading)) >= 0)
+              .map(([, topic]) => topic)
+              .join(" ")
+          : "",
+      ),
       whole = read(
         [
           item.title,
+          ...topics.typed,
           item.summary,
           item.category ?? "",
           item.industry === "All industries" ? "" : item.industry,
@@ -121,6 +139,8 @@ export function searchScore(q: string) {
       } else if (begins(title, word)) {
         score += 10;
         titleHits++;
+      } else if (sameIn(topics)) {
+        score += 8;
       } else {
         score += 1;
       }

@@ -45,7 +45,7 @@ export function SaveIndicator({
   const [text, cls] = map[state];
   if (!text) return null;
   return (
-    <div className="flex items-center gap-2" aria-live="polite">
+    <div className="flex flex-wrap items-center gap-2" aria-live="polite">
       <span className={"pill " + cls} data-testid="status-save">
         {state === "saving" ? (
           <Loader2 className="h-3 w-3 animate-spin" />
@@ -59,9 +59,17 @@ export function SaveIndicator({
         {text}
       </span>
       {state === "error" && (
-        <button className="text-sm underline" onClick={onRetry} data-testid="button-retry-save">
-          Retry
-        </button>
+        <>
+          <span className="text-sm text-muted-foreground">Your edits are still on this page.</span>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={onRetry}
+            data-testid="button-retry-save"
+          >
+            Retry saving
+          </button>
+        </>
       )}
     </div>
   );

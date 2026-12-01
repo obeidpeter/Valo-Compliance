@@ -22,7 +22,7 @@ export function MobileDock() {
           className={DOCK_BUTTON + " btn-primary"}
           data-testid="link-dock-documents"
         >
-          {signedIn ? "Your documents" : "Create a document"}
+          {signedIn ? "My documents" : "Create a document"}
         </a>
         <a
           href={`${basePath}/checker`}

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { expect, type Page } from "@playwright/test";
 import * as api from "@workspace/api-zod";
-import { sha256 } from "@workspace/valo-core";
+import { baselineTemplates, sha256 } from "@workspace/valo-core";
 import { buildBusinessDraft } from "@workspace/valo-core/customer-document";
 import { parseFormText } from "@workspace/valo-core/form-text";
 import { DRAFT_NOTICE } from "@workspace/valo-core/printed-page";
@@ -571,6 +571,7 @@ const answers: Record<string, unknown> = {
     message: "Synthetic test fixture: payments run in test mode only.",
     livePaymentsEnabled: false,
     ordersInTestMode: true,
+    checkoutAvailable: true,
     liveRefundPolicy: null,
     purchaseCarriesToLaterEditions: true,
     bundles: [],
@@ -1488,7 +1489,7 @@ test("account security fits a two-column profile and an authenticator square at 
 /** Each signed-in screen, the title it gives the page, and for the staff screen the area shown. */
 const SIGNED_IN: { path: string; title: string; area?: string }[] = [
   { path: "/workspace", title: "Your workspace" },
-  { path: "/workspace/documents", title: "Your documents" },
+  { path: "/workspace/documents", title: "My documents" },
   { path: "/workspace/documents/new", title: "New document" },
   { path: `/workspace/documents/${DOCUMENT}`, title: "Document editor" },
   { path: "/workspace/checker", title: "Check your requirements" },
@@ -1690,14 +1691,14 @@ const SECTIONS: {
 }[] = [
   { label: "Home", bar: "Home", href: "/workspace", tabs: [], screens: [["/workspace", null]] },
   {
-    label: "Documents",
-    bar: "Documents",
+    label: "My documents",
+    bar: "My documents",
     href: "/workspace/documents",
-    tabs: ["Your documents", "Drafting assistant"],
+    tabs: ["My documents", "Drafting assistant"],
     screens: [
-      ["/workspace/documents", "Your documents"],
+      ["/workspace/documents", "My documents"],
       // The page where a document starts is a page of the documents.
-      ["/workspace/documents/new", "Your documents"],
+      ["/workspace/documents/new", "My documents"],
       ["/workspace/ai", "Drafting assistant"],
       [`/workspace/ai/${DRAFT}`, "Drafting assistant"],
       // The editor is one document's own screen and shows no tabs.
@@ -1912,7 +1913,7 @@ test("on a phone, the workspace's bottom bar lists the five sections with every 
     await ready(outside.page);
     await expect(outside.page.getByTestId("workspace-bar")).toHaveCount(0);
     // Signed in, the first button names the documents screen and opens it.
-    await expect(outside.page.getByTestId("link-dock-documents")).toHaveText("Your documents");
+    await expect(outside.page.getByTestId("link-dock-documents")).toHaveText("My documents");
     await expect(outside.page.getByTestId("link-dock-documents")).toHaveAttribute(
       "href",
       "/workspace/documents",
@@ -2235,7 +2236,9 @@ test("the phone's opened menu closes when keyboard focus moves on from the heade
     await expect(menu).toBeHidden();
     assert.ok(presses > 3, `Tab left the menu after ${presses} presses, before going through it`);
     await expect(button).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByTestId("link-new-document")).toBeFocused();
+    await expect(
+      page.locator("main header").getByRole("link", { name: "My templates", exact: true }),
+    ).toBeFocused();
     // Shift+Tab goes back to the header without opening the menu again.
     await page.keyboard.press("Shift+Tab");
     await expect(menu).toBeHidden();
@@ -2357,7 +2360,7 @@ test("the document editor shows a draft status and the saved version, lists the 
       "Your own document: not a Valo template, and not reviewed.",
     );
     await expect(page.getByTestId("status-save")).toHaveText("Saved · version 3");
-    await expect(page.getByTestId("link-back")).toHaveText("Your documents");
+    await expect(page.getByTestId("link-back")).toHaveText("My documents");
     await expect(page.getByTestId("link-back")).toHaveAttribute("href", "/workspace/documents");
 
     // Its versions, newest first, the current one marked and the earlier one restorable.
@@ -4763,6 +4766,7 @@ test("a direct checkout shows only the chosen price and leaves an obsolete link 
         ],
         livePaymentsEnabled: false,
         ordersInTestMode: true,
+        checkoutAvailable: true,
         liveRefundPolicy: null,
         purchaseCarriesToLaterEditions: true,
         bundles: [],
@@ -4774,7 +4778,7 @@ test("a direct checkout shows only the chosen price and leaves an obsolete link 
   try {
     await ready(page);
     await expect(page.getByRole("heading", { name: "Template checkout" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "My Templates" })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "My templates" })).toHaveCount(0);
     await expect(
       page.getByRole("heading", { name: "Synthetic service agreement · ₦4,000.00" }),
     ).toBeVisible();
@@ -4793,7 +4797,7 @@ test("a direct checkout shows only the chosen price and leaves an obsolete link 
     await expect(save).toBeEnabled();
     await page.goto(new URL("/workspace/purchases?offer=" + retiredId, page.url()).href);
     await expect(page.getByRole("heading", { name: "Previously purchased template" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Download", exact: true })).toHaveAttribute(
+    await expect(page.getByRole("link", { name: "Download original template", exact: true })).toHaveAttribute(
       "href",
       downloadPath,
     );
@@ -4867,6 +4871,7 @@ test("a bundle on sale lists its templates and terms, and a bundle's order downl
       message: "Synthetic bundles.",
       livePaymentsEnabled: false,
       ordersInTestMode: true,
+      checkoutAvailable: true,
       liveRefundPolicy: null,
       purchaseCarriesToLaterEditions: true,
       bundles: [bundle],
@@ -5313,6 +5318,7 @@ test("back from the payment page, the purchases screen asks once for the status 
           message: "Synthetic purchases.",
           livePaymentsEnabled: false,
           ordersInTestMode: true,
+          checkoutAvailable: true,
           liveRefundPolicy: null,
           purchaseCarriesToLaterEditions: true,
           bundles: [],
@@ -5434,6 +5440,7 @@ test("an owned guided card starts its exact downloadable edition and keeps a den
     message: "Test purchases.",
     livePaymentsEnabled: false,
     ordersInTestMode: true,
+    checkoutAvailable: true,
     liveRefundPolicy: null,
     purchaseCarriesToLaterEditions: true,
     bundles: [],
@@ -5471,10 +5478,14 @@ test("an owned guided card starts its exact downloadable edition and keeps a den
       );
     } else await except({ "GET /workspace/purchases": listing })(route, method, path, query);
   };
-  const { page, close } = await phone("/workspace/purchases", fixture);
+  const { page, close } = await phone("/workspace", fixture);
   try {
     await ready(page);
-    const mine = page.getByRole("region", { name: "My Templates", exact: true });
+    await page.getByRole("link", { name: "My templates", exact: true }).click();
+    await expect(page).toHaveURL(/\/workspace\/purchases\?view=templates$/);
+    await expect(page.getByRole("heading", { level: 1, name: "My templates" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Your orders" })).toHaveCount(0);
+    const mine = page.getByRole("region", { name: "My templates", exact: true });
     const btn = mine.getByRole("button", { name: "Start a document with " + title });
     await btn.click();
     await expect(mine.getByRole("alert")).toBeVisible();
@@ -5485,6 +5496,57 @@ test("an owned guided card starts its exact downloadable edition and keeps a den
       { templateId: "TPL-13", ownedEdition: edition },
       { templateId: "TPL-13", ownedEdition: edition },
     ]);
+  } finally {
+    await close();
+  }
+});
+
+test("all 28 owned editions have original downloads and only their five guided starts in My templates", async () => {
+  const paid = baselineTemplates.filter((template) => template.access === "premium");
+  const ownedDownloads = paid.map((template, index) => {
+    const edition = "30000000-0000-4000-8000-" + String(index + 1).padStart(12, "0");
+    return {
+      offerId: edition,
+      edition,
+      title: template.title,
+      downloadVersion: 1,
+      downloadPath: "/api/workspace/manual-premium-templates/" + edition + "/download",
+      ...(template.guided && { guidedStart: { templateId: template.id, edition } }),
+    };
+  });
+  const listing = api.GetCustomerPurchasesResponse.parse({
+    ...(answers["GET /workspace/purchases"] as object),
+    checkoutAvailable: false,
+    orders: [],
+    products: [],
+    bundles: [],
+    ownedDownloads,
+  });
+  const { page, close, errors, unknown } = await phone(
+    "/workspace/purchases?view=templates",
+    except({ "GET /workspace/purchases": listing }),
+  );
+  try {
+    await ready(page);
+    const mine = page.getByRole("region", { name: "My templates", exact: true });
+    assert.equal(paid.length, 28);
+    await expect(mine.getByRole("listitem")).toHaveCount(28);
+    await expect(mine.getByRole("button", { name: /^Start a document with / })).toHaveCount(5);
+    for (const file of ownedDownloads) {
+      const card = mine
+        .getByRole("listitem")
+        .filter({ has: page.getByRole("heading", { name: file.title, exact: true }) });
+      await expect(card.getByText("Edition 1", { exact: true })).toBeVisible();
+      await expect(
+        card.getByRole("link", { name: "Download original template for " + file.title, exact: true }),
+      ).toHaveAttribute("href", file.downloadPath);
+      await expect(card.getByTestId("start-owned-document")).toHaveCount(file.guidedStart ? 1 : 0);
+    }
+    await mine.getByRole("searchbox", { name: "Search by title" }).fill("non-disclosure");
+    await expect(mine.getByRole("listitem")).toHaveCount(1);
+    await expect(mine.getByTestId("start-owned-document")).toBeVisible();
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unknown, []);
   } finally {
     await close();
   }
@@ -5517,6 +5579,7 @@ test("My Templates lists owned editions once, including older purchases and clos
     message: "Test purchases.",
     livePaymentsEnabled: false,
     ordersInTestMode: true,
+    checkoutAvailable: true,
     liveRefundPolicy: null,
     purchaseCarriesToLaterEditions: true,
     bundles: [],
@@ -5535,8 +5598,8 @@ test("My Templates lists owned editions once, including older purchases and clos
   );
   try {
     await ready(page);
-    const mine = page.getByRole("region", { name: "My Templates", exact: true });
-    const shop = page.getByRole("region", { name: "Documents you can buy" });
+    const mine = page.getByRole("region", { name: "My templates", exact: true });
+    const shop = page.getByRole("region", { name: "Template prices and licences" });
     const links = mine.getByRole("link");
     await expect(links).toHaveCount(3);
     assert.deepEqual(await mine.getByRole("heading", { level: 3 }).allTextContents(), [
@@ -5549,7 +5612,9 @@ test("My Templates lists owned editions once, including older purchases and clos
       letter.downloadPath,
       otherLetter.downloadPath,
     ]);
-    await expect(mine.getByRole("link", { name: "Download Budget planner" })).toBeVisible();
+    await expect(
+      mine.getByRole("link", { name: "Download original template for Budget planner" }),
+    ).toBeVisible();
     await expect(shop.getByRole("heading", { level: 3 })).toHaveCount(1);
     await expect(shop.getByRole("heading", { name: /Another template/ })).toBeVisible();
     const search = mine.getByRole("searchbox", { name: "Search by title" });
@@ -5630,16 +5695,18 @@ test("purchase history offers the exact owned file on a verified order and keeps
     const order = history
       .getByRole("article")
       .filter({ has: page.getByText(paid.reference, { exact: true }) });
-    const download = history.getByRole("link", { name: "Download " + paid.title, exact: true });
+    const download = history.getByRole("link", {
+      name: "Download original template for " + paid.title,
+      exact: true,
+    });
     // PAY-009: the receipt downloads as a file, by a plain link to the order's own receipt.
     const receipt = order.getByRole("link", {
       name: `Download test receipt (PDF) for order ${paid.reference}`,
     });
     await expect(download).toHaveCount(1);
-    await expect(order.getByRole("link", { name: "Download " + paid.title })).toHaveAttribute(
-      "href",
-      downloadPath,
-    );
+    await expect(
+      order.getByRole("link", { name: "Download original template for " + paid.title }),
+    ).toHaveAttribute("href", downloadPath);
     await expect(receipt).toBeVisible();
     await expect(receipt).toHaveText("Test receipt (PDF)");
     await expect(receipt).toHaveAttribute("href", `/api/workspace/orders/${paid.id}/receipt/file`);
@@ -5957,6 +6024,7 @@ test("with nothing for sale and no order, the purchases screen says so in plain 
         ownedDownloads: [],
         livePaymentsEnabled: false,
         ordersInTestMode: true,
+        checkoutAvailable: true,
         liveRefundPolicy: null,
         purchaseCarriesToLaterEditions: true,
         bundles: [],
@@ -5975,9 +6043,9 @@ test("with nothing for sale and no order, the purchases screen says so in plain 
     // What is switched off, and what a checkout on this screen is.
     await expect(main).toContainText("Real payments are switched off");
     await expect(main).toContainText(
-      "Where a checkout is offered here, it is a test, in Paystack's test mode. Do not enter a real card, or real or confidential customer details. A receipt sent by email is not shown as delivered unless its delivery is confirmed.",
+      "Only test checkout is available here. Do not enter a real card, or real or confidential customer details. A receipt sent by email is not shown as delivered unless its delivery is confirmed.",
     );
-    await expect(page.getByRole("heading", { name: "Documents you can buy" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Template prices and licences" })).toBeVisible();
     await expect(page.getByTestId("text-nothing-to-buy")).toHaveText(
       "Nothing can be bought yet. A document is listed here once it is published with a price and a licence. The documents you have made, and their files, stay in your workspace.",
     );

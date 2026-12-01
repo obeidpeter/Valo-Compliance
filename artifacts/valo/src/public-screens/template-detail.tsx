@@ -153,7 +153,13 @@ export function CustomerActions({ t, canUse }: { t: ReleasedTemplate; canUse: bo
   const createErr = create.isError ? describeError(create.error) : null;
   return (
     <div className="grid gap-3 empty:hidden">
-      {canUse && <StartTemplateDocument templateId={t.templateId} title={t.title} />}
+      {canUse && (
+        <StartTemplateDocument
+          templateId={t.templateId}
+          title={t.title}
+          {...(t.access !== "free" && { ownedEdition: t.id })}
+        />
+      )}
       <SaveTemplateButton releaseId={t.id} templateId={t.templateId} />
       {/* A staff-library template is copied from its released text, which only a free one keeps here
           (docs/architecture/library-entries.md, slice 3). */}
@@ -179,7 +185,8 @@ export function CustomerActions({ t, canUse }: { t: ReleasedTemplate; canUse: bo
       )}
       {canUse && t.publicationMethod === "manual" && t.access === "premium" && (
         <p className="text-sm text-muted-foreground" data-testid="text-copy-unavailable">
-          This template&apos;s text comes in its Word file, so it cannot be copied into a document here.
+          Download the original {t.formats[0] === "pdf" ? "PDF" : "Word"} file to use this edition’s published
+          wording.
         </p>
       )}
       {t.access === "free" && t.formats.length > 0 && (
@@ -236,16 +243,16 @@ export function TemplateDetail({
   const signedIn = identity.status === "signed-in";
   // A reviewed edition can omit its access label after its sale offer closes.
   const owned = useOwnedTemplateEditions(identity, !!t && t.access !== "free");
-  const ownsEdition = !!t && owned.has(t.id);
+  const ownsEdition = !!t && owned.editions.has(t.id);
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-14 lg:px-8">
       <Link
-        href="/library"
+        href="/library?type=template"
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         data-testid="link-library"
       >
-        <ArrowLeft className="h-4 w-4" aria-hidden /> Documents
+        <ArrowLeft className="h-4 w-4" aria-hidden /> Templates
       </Link>
       <div className="mt-6">
         {/* A template the server found missing is shown unavailable while the browser checks again,
@@ -336,15 +343,30 @@ export function TemplateDetail({
                 {t.offer && (
                   <>
                     <p className="font-display text-3xl" data-testid="template-price">
-                      {formatNaira(t.offer.amountKobo)}
+                      {formatNaira(t.offer.amountKobo)} <span className="text-base">one-time price</span>
                     </p>
                     <p className="text-sm text-muted-foreground">{t.offer.taxTreatment}</p>
                   </>
                 )}
-                {(t.access === "premium" || ownsEdition) && (
-                  <PremiumTemplateDetailAction edition={t} owned={ownsEdition} />
+                {owned.checking ? (
+                  <p role="status">Checking your access to this edition…</p>
+                ) : owned.failed ? (
+                  <div role="alert">
+                    <p>Your access to this edition could not be checked.</p>
+                    <button type="button" className="btn btn-secondary mt-2" onClick={owned.retry}>
+                      Retry access check
+                    </button>
+                  </div>
+                ) : (
+                  (t.access === "premium" || ownsEdition) && (
+                    <PremiumTemplateDetailAction
+                      edition={t}
+                      owned={ownsEdition}
+                      checkout={identity.status === "unknown" ? "closed" : owned.checkout}
+                    />
+                  )
                 )}
-                {t.access === "premium" && !ownsEdition && (
+                {t.access === "premium" && !ownsEdition && !owned.checking && !owned.failed && (
                   <p className="text-sm text-muted-foreground" data-testid="text-purchase-needed">
                     {guidedTemplateFor(t.templateId, t.title)
                       ? "Downloading this version, or answering its questions, requires an active purchase in your workspace."
@@ -392,6 +414,7 @@ export function TemplateDetail({
                   <h2 id="licence-heading" className="font-display text-2xl">
                     Licence terms · version {t.offer.licenceVersion}
                   </h2>
+                  <p className="mt-3 font-medium">{formatNaira(t.offer.amountKobo)} for this edition</p>
                   <p className="mt-3 whitespace-pre-line leading-relaxed">{t.offer.licenceText}</p>
                 </section>
               )}

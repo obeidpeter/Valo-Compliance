@@ -12,7 +12,7 @@ import {
 } from "@workspace/api-client-react";
 import { PublicLink as Link } from "@/components/public-link";
 import { PremiumTemplateCardAction } from "@/components/premium-template-card-action";
-import { EmptyState, ErrorState, Notice, PageHeader, Skel } from "@/components/states";
+import { EmptyState, ErrorState, PageHeader, Skel } from "@/components/states";
 import { useIdentity } from "@/islands/identity-store";
 import { formatCount, formatNaira } from "@/lib/format";
 import { templateDownloadSignInPath } from "@/lib/template-download";
@@ -28,6 +28,7 @@ import {
   typeName,
 } from "@/lib/library-filters";
 import { clippedSearch, SEARCH_LENGTH } from "@/lib/page-filters";
+import { pageTitle } from "@/lib/page-titles";
 import { fromServer } from "@/lib/server-data";
 import { ANY_DOCUMENT, signUpFor } from "@/lib/start";
 
@@ -51,6 +52,10 @@ export function Library({
   const setLocation = (href: string) => window.history.pushState(null, "", href);
   const filters = useMemo(() => libraryFilters(new URLSearchParams(search)), [search]);
   const { q, type, industry, page, category, access, sort } = filters;
+  const title = type === "template" ? "Document templates" : "Documents and guidance";
+  useEffect(() => {
+    document.title = pageTitle(title);
+  }, [title]);
   // The server's results are for the address the page was first opened at.
   const serverResults = search === initialSearch ? initialCatalogue : undefined;
   const [draft, setDraft] = useState(q);
@@ -122,6 +127,7 @@ export function Library({
     access !== "all" ||
     sort !== "relevance"
   );
+  const allResources = libraryHref(filters, { type: "all", category: "", industry: "", access: "all" });
   const d = cat.data;
   // Catalogue API has a fixed 20-row page, including a short final page.
   const pageSize = 20;
@@ -129,10 +135,17 @@ export function Library({
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-14 lg:px-8">
-      <PageHeader eyebrow="Documents" title="Documents and guidance">
-        Search everything Valo has published: ready-made templates, guidance, industry pages and service
-        enquiries. An industry or service page being listed does not mean guidance or a provider is available
-        for it.
+      <PageHeader eyebrow="Library" title={title}>
+        {type === "template" ? (
+          <>
+            Find a blank file to adapt for your business. Each paid edition shows its one-time price.{" "}
+            <Link href={allResources} className="underline">
+              Search all resources
+            </Link>
+          </>
+        ) : (
+          "Search templates, practical guides, regulatory guidance, industries and service enquiries. Choose a type to narrow the results."
+        )}
       </PageHeader>
 
       <form
@@ -325,6 +338,19 @@ export function Library({
       )}
 
       <div className="mt-10">
+        {owned.checking && (
+          <p role="status" className="mb-3 text-sm">
+            Checking your template access…
+          </p>
+        )}
+        {owned.failed && (
+          <p className="mb-3 text-sm" role="alert">
+            Your template access could not be checked.{" "}
+            <button type="button" className="btn btn-secondary btn-sm" onClick={owned.retry}>
+              Retry access check
+            </button>
+          </p>
+        )}
         {cat.isLoading ? (
           <div className="grid gap-3">
             {[0, 1, 2].map((i) => (
@@ -340,7 +366,7 @@ export function Library({
                 Nothing has all the words you typed. These have some of them.
               </p>
             )}
-            <p className="mb-4 text-sm text-muted-foreground" data-testid="text-result-count">
+            <p className="mb-4 text-sm text-muted-foreground" role="status" data-testid="text-result-count">
               {formatCount(d.total)} result{d.total === 1 ? "" : "s"}
               {d.total > pageSize && `, page ${formatCount(d.page)}`}
             </p>
@@ -357,7 +383,7 @@ export function Library({
                     data-testid={"link-item-" + it.slug}
                   >
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="pill pill-forest">{typeName(it.type)}</span>
+                      <span className="pill pill-forest">{typeName(it.type, it.category)}</span>
                       {industryLabel(it.industry, industryNames) && (
                         <span className="pill pill-ink">{industryLabel(it.industry, industryNames)}</span>
                       )}
@@ -376,7 +402,15 @@ export function Library({
                     <p className="mt-1 text-sm text-muted-foreground">{it.summary}</p>
                   </Link>
                   {it.type === "template" && it.access === "premium" && (
-                    <PremiumTemplateCardAction item={it} owned={owned} />
+                    <PremiumTemplateCardAction
+                      item={it}
+                      owned={owned.editions}
+                      checkout={
+                        owned.checking || owned.failed || identity.status === "unknown"
+                          ? "closed"
+                          : owned.checkout
+                      }
+                    />
                   )}
                   {it.type === "template" && it.access === "free" && it.freeDownloadPath && (
                     <div className="px-5 pb-5">
@@ -386,6 +420,8 @@ export function Library({
                         data-testid="card-download"
                       >
                         {signedIn ? "Download" : "Sign in to download"}
+                        {it.downloadFormat &&
+                          (it.downloadFormat === "docx" ? " Word template" : " PDF template")}
                         <span className="sr-only"> {it.title}</span>
                       </Link>
                     </div>
@@ -416,26 +452,49 @@ export function Library({
           <div className="grid gap-4">
             <EmptyState
               mark={<BookOpen className="h-5 w-5 text-muted-foreground" />}
-              title={filtered ? "Nothing matches these filters" : "Nothing is published yet"}
+              title={
+                d && d.total > 0
+                  ? "This results page is empty"
+                  : filtered
+                    ? "Nothing matches these filters"
+                    : "Nothing is published yet"
+              }
               action={
                 <>
-                  <Link href={signUpFor(ANY_DOCUMENT)} className="btn btn-primary">
-                    Create a document
+                  {!filtered && (
+                    <Link href={signUpFor(ANY_DOCUMENT)} className="btn btn-primary">
+                      Create a document
+                    </Link>
+                  )}
+                  {d && d.total > 0 ? (
+                    <Link href={libraryHref(filters, { page: 1 })} className="btn btn-primary">
+                      Return to the first page
+                    </Link>
+                  ) : (
+                    filtered && (
+                      <Link
+                        href={allResources === libraryHref(filters, {}) ? "/library" : allResources}
+                        className="btn btn-primary"
+                      >
+                        {allResources === libraryHref(filters, {})
+                          ? "Clear search and filters"
+                          : "Search all resources"}
+                      </Link>
+                    )
+                  )}
+                  <Link href="/industries" className="btn btn-ghost">
+                    Browse by industry
                   </Link>
-                  <Link href="/workspace" className="btn btn-ghost">
-                    Open your workspace
+                  <Link href="/help" className="btn btn-ghost">
+                    Get help searching
                   </Link>
                 </>
               }
             >
               {filtered
                 ? "Try a shorter word, remove a filter, or choose all access levels. Documents that are not published, and your own private documents, never appear in this search."
-                : "Nothing is published right now. You can still make your own document and download it from your workspace."}
+                : "You can browse by industry or get help finding a business resource."}
             </EmptyState>
-            <Notice title="Two kinds of download">
-              A document you make in your workspace can be downloaded now. A ready-made template's blank file
-              is offered only when the template is listed here.
-            </Notice>
           </div>
         )}
       </div>

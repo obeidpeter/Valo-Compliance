@@ -1,10 +1,11 @@
 import {
+  useGetBuildStatus,
   getListOwnedTemplateEditionsQueryKey,
   useListOwnedTemplateEditions,
 } from "@workspace/api-client-react";
 import type { Identity } from "@/islands/identity-store";
 
-export function useOwnedTemplateEditions(identity: Identity, hasPremium: boolean): ReadonlySet<string> {
+export function useOwnedTemplateEditions(identity: Identity, hasPremium: boolean) {
   const session = identity.status === "signed-in" ? identity.sessionId : null;
   const ownership = useListOwnedTemplateEditions({
     query: {
@@ -17,5 +18,16 @@ export function useOwnedTemplateEditions(identity: Identity, hasPremium: boolean
       refetchOnWindowFocus: true,
     },
   });
-  return new Set(session && hasPremium && ownership.isSuccess ? ownership.data : []);
+  const build = useGetBuildStatus({ query: { enabled: hasPremium, staleTime: 60_000, retry: false } });
+  return {
+    editions: new Set(session && hasPremium && ownership.isSuccess ? ownership.data : []),
+    checking: !!session && hasPremium && ownership.isLoading,
+    failed: !!session && hasPremium && ownership.isError,
+    retry: () => void ownership.refetch(),
+    checkout: build.data?.livePaymentsEnabled
+      ? ("live" as const)
+      : build.data?.checkoutAvailable
+        ? ("test" as const)
+        : ("closed" as const),
+  };
 }

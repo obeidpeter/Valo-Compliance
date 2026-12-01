@@ -52,6 +52,7 @@ let noGuidance = false;
 /** While a test sets it, the API answers this staff-library guide's page, released with its record
  * (docs/architecture/guidance-record.md, slice 2). */
 let recordedGuide: { slug: string } | null = null;
+let industryGuides: ReturnType<typeof GetReleasedResourceResponse.parse>[] | null = null;
 /** While a test sets it, the web server's read of the catalogue is answered after this many
  * milliseconds, inside the web server's own time limit. */
 let slowCatalogue = 0;
@@ -79,6 +80,8 @@ function answerFor(method: string, url: URL, from: "server" | "browser") {
   if (noGuidance && url.pathname === "/api/public/resources") return { status: 200, body: [] };
   if (recordedGuide && url.pathname === `/api/public/resources/${recordedGuide.slug}`)
     return { status: 200, body: recordedGuide };
+  if (industryGuides && url.pathname === "/api/public/resources")
+    return { status: 200, body: industryGuides };
   if (withdrawn && url.pathname === "/api/public/resources")
     return { status: 200, body: resources.filter((resource) => resource.id !== goneGuidance.id) };
   const listed = catalogueItems ?? (withdrawn ? items.filter((item) => item.id !== gone.id) : null);
@@ -112,13 +115,13 @@ after(() => web.close());
 /** The heading each server-rendered page's own content starts with: every fixed page the server
  * renders, and one released item's page of each kind. */
 const HEADINGS: Record<string, string> = {
-  "/": "Make your business documents. Know which rules apply.",
+  "/": "Make your business documents. See which requirements may apply.",
   "/terms": "Terms of use, not yet approved",
   "/about": "Documents and guidance for Nigerian small businesses",
   "/help": "Questions and answers",
   "/contact": "Contact us",
   "/privacy": "What Valo does with your data",
-  "/pricing": "Prices have not been set",
+  "/pricing": "Free and paid templates",
   "/library": "Documents and guidance",
   "/resources": "Guides",
   "/industries": "Guidance by industry",
@@ -202,10 +205,10 @@ const linksIn = (html: string, opens: RegExp, closes: string) => {
 /** The header's links in their order, with the server-rendered pages that belong to each one's
  * section. The checker is a page of the browser app, so its own mark is checked in a browser. */
 const HEADER: { label: string; href: string; pages: string[] }[] = [
-  { label: "Documents", href: "/library", pages: ["/library", items[0]!.href] },
+  { label: "Templates", href: "/library?type=template", pages: ["/library", items[0]!.href] },
   { label: "Check requirements", href: "/checker", pages: [] },
   {
-    label: "Guidance",
+    label: "Guides & industries",
     href: "/compliance",
     pages: [
       "/compliance",
@@ -221,16 +224,16 @@ const HEADER: { label: string; href: string; pages: string[] }[] = [
 /** The tabs that join the three guidance pages. */
 const GUIDANCE_TABS = [
   ["Overview", "/compliance"],
-  ["Guides", "/resources"],
+  ["By topic", "/resources"],
   ["By industry", "/industries"],
 ];
 /** The footer's three groups. */
 const FOOTER_GROUPS = [
   [
     "Product",
-    "Documents /library",
+    "Templates /library?type=template",
     "Check requirements /checker",
-    "Guidance /compliance",
+    "Guides & industries /compliance",
     "Pricing /pricing",
   ],
   ["Help", "Help centre /help", "Contact us /contact", "Trouble signing in /account-access"],
@@ -270,7 +273,8 @@ test("every server-rendered page has the same five header links and marks its ow
       `${path}: the footer's groups`,
     );
     assert.ok(!footer.includes("/development"), `${path}: the developer notes are not in the footer`);
-    for (const link of [...header, ...tabs, ...linksIn(footer, /^/, "\u0000")]) reached.add(link.href);
+    for (const link of [...header, ...tabs, ...linksIn(footer, /^/, "\u0000")])
+      reached.add(link.href.split("?")[0]!);
     if (path === "/help") for (const link of linksIn(html, /<main/, "</main>")) reached.add(link.href);
     reached.add(/<a[^>]*href="([^"]*)"[^>]*data-testid="link-dev-notes"/.exec(html)?.[1] ?? "");
   }
@@ -319,7 +323,7 @@ test("the browser app's header has the same links and marks the checker's sectio
     await narrow.page.getByRole("button", { name: "Open menu" }).tap();
     const menu = narrow.page.getByRole("navigation", { name: "Mobile" });
     await expect(menu.getByRole("link")).toHaveText(HEADER.map((link) => link.label));
-    await expect(menu.locator('[aria-current="page"]')).toHaveText(["Guidance"]);
+    await expect(menu.locator('[aria-current="page"]')).toHaveText(["Guides & industries"]);
   } finally {
     await narrow.close();
   }
@@ -456,7 +460,7 @@ test("a server-rendered page's opened menu closes when keyboard focus moves on f
 /** Each page the site's own links reach, the link that opens it, and the title it gives the page: the
  * footer's links, then the pages a footer link's page links on to. */
 const LINKED: [string, string, string][] = [
-  ['footer a[href="/library"]', "/library", "Documents and guidance — Valo"],
+  ['footer a[href="/library?type=template"]', "/library?type=template", "Document templates — Valo"],
   ['footer a[href="/pricing"]', "/pricing", "Pricing — Valo"],
   ['footer a[href="/checker"]', "/checker", "Check your requirements — Valo"],
   ['footer a[href="/compliance"]', "/compliance", "Guidance — Valo"],
@@ -505,9 +509,17 @@ test("moving between public pages in the app, from the site's own links and from
     await ready(page);
     for (const [selector, path, title] of LINKED) await follow(selector, path, title);
     // A released item's page is titled for the item, and its section again on the way back.
-    await follow(`footer a[href="/library"]`, "/library", "Documents and guidance — Valo");
+    await follow(
+      `footer a[href="/library?type=template"]`,
+      "/library?type=template",
+      "Document templates — Valo",
+    );
     await follow(`main a[href="${items[0]!.href}"]`, items[0]!.href, `${items[0]!.title} — Valo`);
-    await follow(`main a[href="/library"]`, "/library", "Documents and guidance — Valo");
+    await follow(
+      `main a[href="/library?type=template"]`,
+      "/library?type=template",
+      "Document templates — Valo",
+    );
     problems.push(...unknown.map((call) => `no test answer for ${call}`));
     problems.push(...errors.map((error) => `page error ${error}`));
   } finally {
@@ -535,8 +547,8 @@ test("a click on a link to another server-rendered page says at once that the pa
       "the bar is drawn",
     );
     // Then the page arrives without a full load, and nothing says it is still on its way.
-    await page.waitForURL(web.origin + "/library");
-    await expect(page.locator("main h1").first()).toHaveText(HEADINGS["/library"]!);
+    await page.waitForURL(web.origin + "/library?type=template");
+    await expect(page.locator("main h1").first()).toHaveText("Document templates");
     await page.waitForFunction('!document.documentElement.hasAttribute("data-opening")');
     assert.equal(await page.locator("#main-content").getAttribute("aria-busy"), null);
     assert.equal(await page.evaluate<string>('getComputedStyle(document.body, "::after").content'), "none");
@@ -578,10 +590,83 @@ test("a server-rendered page reached inside the browser app without a full load 
   }
 });
 
+test("all 40 template cards preserve the edition in the next step for a signed-out visitor", async () => {
+  catalogueItems = baselineTemplates.map((template, index) => {
+    const id = "30000000-0000-4000-8000-" + String(index + 1).padStart(12, "0");
+    const slug = "synthetic-" + template.id.toLowerCase();
+    return {
+      ...items[0]!,
+      id,
+      slug,
+      title: template.title,
+      type: "template",
+      href: "/library/" + slug,
+      access: template.access,
+      downloadFormat: "docx",
+      ...(template.access === "free"
+        ? { freeDownloadPath: "/api/workspace/templates/" + id + "/files/docx" }
+        : {
+            amountKobo: 400000,
+            priceId: id,
+            premiumDownloadPath: "/api/workspace/manual-premium-templates/" + id + "/download",
+          }),
+    };
+  });
+  const address = "/library?type=template";
+  const { page, close, errors, unknown } = await web.phone(address);
+  try {
+    await ready(page);
+    const seen = new Set<string>();
+    let freeCount = 0;
+    let paidCount = 0;
+    for (const currentPage of [1, 2]) {
+      if (currentPage === 2) {
+        await page.getByTestId("button-next").click();
+        await expect(page).toHaveURL(/[?&]page=2/);
+      }
+      const records = paginateReleasedItems(catalogueItems, { type: "template", page: currentPage }).items;
+      await expect(page.locator('li[data-testid^="card-item-"]')).toHaveCount(records.length);
+      for (const edition of records) {
+        assert.ok(!seen.has(edition.id));
+        seen.add(edition.id);
+        const card = page.getByTestId("card-item-" + edition.id);
+        if (edition.access === "free") {
+          freeCount++;
+          await expect(card.getByTestId("card-access")).toHaveText("Free");
+          const download = card.getByTestId("card-download");
+          await expect(download).toHaveText("Sign in to download Word template " + edition.title);
+          await expect(download).toHaveAttribute(
+            "href",
+            "/sign-in?start=download-" + edition.id + "-" + edition.slug,
+          );
+        } else {
+          paidCount++;
+          await expect(card.getByTestId("card-access")).toHaveText("Premium · ₦4,000.00");
+          await expect(card.getByTestId("card-licence")).toHaveAttribute(
+            "href",
+            edition.href + "#licence-heading",
+          );
+          await expect(card.getByTestId("card-download")).toHaveCount(0);
+          await expect(card.getByTestId("card-checkout")).toHaveCount(0);
+        }
+      }
+    }
+    assert.deepEqual(
+      { free: freeCount, premium: paidCount, total: seen.size },
+      { free: 12, premium: 28, total: 40 },
+    );
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unknown, []);
+  } finally {
+    catalogueItems = null;
+    await close();
+  }
+});
+
 test("library cards show approved naira prices and free access before and after filtering", async () => {
   const [free, priced, unpriced] = items;
   const priceId = "aa66f97d-bc68-4623-94b1-4a055278ee64";
-  const checkout = "/workspace/purchases?offer=" + priceId;
+  const licence = "/library/" + priced!.slug + "#licence-heading";
   const purchaserFile = "/api/workspace/templates/" + priced!.id + "/files/docx";
   const signIn = "/sign-in?start=download-" + free!.id + "-" + free!.slug;
   catalogueItems = [
@@ -596,7 +681,7 @@ test("library cards show approved naira prices and free access before and after 
       ...html.replaceAll("<!-- -->", "").matchAll(/data-testid="card-access">([^<]*)<\/span>/g),
     ].map((match) => match[1]);
     assert.deepEqual(labels, ["Free", "Premium · ₦4,000.00", "Premium"]);
-    assert.ok(html.includes('href="' + checkout + '"'));
+    assert.ok(html.includes('href="' + licence + '"'));
     assert.ok(!html.includes('href="' + purchaserFile + '"'));
     assert.ok(html.includes('href="' + signIn + '"'));
     const { page, close } = await web.phone(address);
@@ -605,7 +690,8 @@ test("library cards show approved naira prices and free access before and after 
       await expect(page.locator('li[data-testid^="card-item-"] a a')).toHaveCount(0);
       await page.getByTestId("select-access").selectOption("premium");
       await expect(page.getByTestId("card-access")).toHaveText(["Premium · ₦4,000.00", "Premium"]);
-      await expect(page.getByTestId("card-checkout")).toHaveAttribute("href", checkout);
+      await expect(page.getByTestId("card-licence")).toHaveAttribute("href", licence);
+      await expect(page.getByTestId("card-checkout")).toHaveCount(0);
       await expect(page.getByTestId("card-download")).toHaveCount(0);
       await page.getByTestId("select-access").selectOption("free");
       await expect(page.getByTestId("card-access")).toHaveText(["Free"]);
@@ -964,7 +1050,7 @@ const HOME_TASK_IDS = [
   "agreement",
 ];
 
-test("the home page offers both actions in its hero, beside its tasks and at its end, lists its eight everyday tasks, labels its examples as made up, shows the template count the server read and uses no price words", async () => {
+test("the home page preserves the selected task and explains accounts, one-time edition prices and article-specific review before any script runs", async () => {
   const html = await (await fetch(web.origin + "/")).text();
   const main = html.slice(html.indexOf("<main"), html.indexOf("</main>"));
   const link = (testId: string) => {
@@ -1002,8 +1088,34 @@ test("the home page offers both actions in its hero, beside its tasks and at its
     text(main).includes(`There are also ${items.length} ready-made templates to start from.`),
     "the count is the one the API gave",
   );
-  // No price is named and nothing is called free: the only amounts are on the example invoice.
-  assert.doesNotMatch(text(main.replace(figure, "")), /\bfree\b|₦|\bNGN\b|\bnaira\b|\bkobo\b/i);
+  const words = text(main.replace(figure, ""));
+  assert.match(words, /Sign in to save your draft/);
+  assert.match(words, /Start without an account/);
+  assert.match(words, /Free templates are labelled Free/);
+  assert.match(words, /one-time price and licence/);
+  assert.match(words, /Real payments are switched off/);
+  assert.match(words, /how that version was checked/);
+  assert.doesNotMatch(words, /₦|\bNGN\b|\bkobo\b|prices have not been set|all.*reviewed by AI/i);
+});
+
+test("pricing explains one-time editions, separates payment availability and offers both catalogue views", async () => {
+  const html = await (await fetch(web.origin + "/pricing")).text();
+  const main = html.slice(html.indexOf("<main"), html.indexOf("</main>"));
+  assert.match(text(main), /one-time price in naira and the licence/);
+  assert.match(text(main), /Switched off/);
+  assert.doesNotMatch(text(main), /Prices have not been set|Plans will be listed/);
+  const links = linksIn(html, /<main/, "</main>");
+  for (const [label, access] of [
+    ["Browse free templates", "free"],
+    ["View paid editions and prices", "premium"],
+  ]) {
+    const destination = links.find((link) => link.label === label);
+    assert.ok(destination, label);
+    const url = new URL(destination.href.replaceAll("&amp;", "&"), web.origin);
+    assert.equal(url.pathname, "/library");
+    assert.equal(url.searchParams.get("type"), "template");
+    assert.equal(url.searchParams.get("access"), access);
+  }
 });
 
 test("when the API answers the web server as its production gate does, refuses or does not answer, the home page still renders its headline, both actions and its tasks within the time limit, leaving out only the template count", async () => {
@@ -1098,6 +1210,97 @@ test("a template or guidance entry the API stops listing is gone from the next p
 // CMP-001 (docs/architecture/guidance-record.md, slice 2): a regulatory guide released with its record
 // says whom it is for and what to do and keep, links its released related templates, and names each
 // source's issuing body and the day its text took effect.
+test("all industry pages put the introduction and walkthrough before templates and rules and link back to that industry", async () => {
+  assert.equal(industries.length, 20);
+  industryGuides = industries.flatMap((ind) =>
+    (["industry_introduction", "industry_pack", "guidance"] as const).map((kind) =>
+      GetReleasedResourceResponse.parse({
+        ...resources[0],
+        id: ind.slug + kind,
+        slug: ind.slug + "-" + kind,
+        title: ind.title + " " + kind,
+        industrySlugs: [ind.slug],
+        kind,
+      }),
+    ),
+  );
+  try {
+    for (const ind of industries) {
+      const html = (await (await fetch(web.origin + "/industries/" + ind.slug)).text()).split("</main>")[0]!;
+      const headings = ["industry-introduction", "ind-guidance", "ind-templates", "ind-rules"].map((id) =>
+        html.indexOf(`id="${id}"`),
+      );
+      assert.ok(
+        headings.every(
+          (position, index) => position >= 0 && (index === 0 || position > headings[index - 1]!),
+        ),
+        ind.slug,
+      );
+      assert.ok(html.includes(`/resources/${ind.slug}-industry_pack?fromIndustry=${ind.slug}`), ind.slug);
+    }
+  } finally {
+    industryGuides = null;
+  }
+});
+
+test("invoice and quotation guides show the exact released free edition, a guided start and their opening only once", async () => {
+  try {
+    for (const [slug, task, number] of [
+      ["prepare-an-invoice", "invoice", "TPL-01"],
+      ["write-a-quotation", "quotation", "TPL-02"],
+    ] as const) {
+      const opening = "Synthetic opening describing this document.";
+      recordedGuide = GetReleasedResourceResponse.parse({
+        ...resources[0],
+        slug,
+        kind: "guide",
+        version: 2,
+        summary: opening,
+        body: [
+          opening,
+          ...(task === "invoice"
+            ? ["Collect the seller's details.", "For each line, calculate the cost.", "Before sending:"]
+            : ["Begin with the customer's request.", "List each priced item.", "Review before sharing:"]),
+          "- Check the amounts.",
+        ].join("\n\n"),
+      });
+      catalogueItems = [
+        {
+          ...items[0]!,
+          slug: task + "-edition",
+          type: "template",
+          templateNumber: number,
+          access: "free",
+          freeDownloadPath: "/api/workspace/templates/synthetic/files/docx",
+        },
+      ];
+      const main = (await (await fetch(web.origin + "/resources/" + slug)).text())
+        .split("</main>")[0]!
+        .split("<main")[1]!;
+      assert.equal(text(main).split(opening).length, 2);
+      for (const heading of [
+        ...(task === "invoice"
+          ? ["Gather the details", "Calculate the total"]
+          : ["Agree the scope", "Set out the price"]),
+        "Check before sending",
+      ]) {
+        assert.ok(main.includes(">" + heading + "</h2>"), heading);
+      }
+      assert.doesNotMatch(main, />(?:Before sending|Review before sharing):<\/p>/);
+      assert.ok(main.includes("Version <!-- -->2") || text(main).includes("Version 2"));
+      assert.match(main, new RegExp(`href="/sign-up\\?start=${task}"`));
+      assert.ok(main.includes(`href="/library/${task}-edition"`));
+      catalogueItems = [];
+      const missing = (await (await fetch(web.origin + "/resources/" + slug)).text()).split("</main>")[0]!;
+      assert.ok(missing.includes("The blank template is currently unavailable"));
+      assert.ok(!missing.includes(`href="/library/${task}-edition"`));
+    }
+  } finally {
+    recordedGuide = null;
+    catalogueItems = null;
+  }
+});
+
 test("a staff-library guide released with its record says whom it is for, what to do and keep, its related templates and each source's issuer and start date, in the server's HTML", async () => {
   const slug = "manual-00000000-0000-4000-8000-0000000000d1";
   recordedGuide = GetReleasedResourceResponse.parse({
@@ -1270,13 +1473,14 @@ test("the help page groups its questions by task and answers what a visitor asks
       "Checking your requirements",
       "Dates and reminders",
       "Your account and your data",
+      "Finding your work and purchases",
       "Getting help",
     ],
   );
-  // Fourteen questions, numbered in the order they are read.
+  // The questions are numbered in the order they are read.
   assert.deepEqual(
     [...main.matchAll(/data-testid="faq-(\d+)"/g)].map((question) => Number(question[1])),
-    Array.from({ length: 14 }, (_, number) => number),
+    Array.from({ length: 17 }, (_, number) => number),
   );
   const words = text(main).replace(/\s+/g, " ");
   for (const sentence of [
@@ -1300,8 +1504,10 @@ test("the help page groups its questions by task and answers what a visitor asks
     ["Trouble signing in", "/account-access"],
   ] as const)
     assert.match(main, new RegExp(`<a[^>]*href="${href}"[^>]*>${label}</a>`), `${label} is a link`);
-  // No price is set, so the page names none.
-  assert.doesNotMatch(words, /\bfree\b|₦|\bprices?\b/i);
+  assert.match(words, /check the existing order before trying to buy again/i);
+  assert.match(main, /href="\/workspace\/purchases\?view=templates"/);
+  assert.match(main, /href="\/workspace\/documents"/);
+  assert.doesNotMatch(words, /₦|Prices have not been set/i);
 });
 
 // PRV-001: "the privacy notice reflects actual production processing and optional consent is not
@@ -1369,7 +1575,7 @@ test("the contact form links what Valo does with your data before a message is s
 test("the guidance page names the tax authority and its number as the specification does, says what each replaced, and gives every official source a link of its own", async () => {
   const html = await (await fetch(web.origin + "/compliance")).text();
   // The page's own notice is an aside too: the list is the one that opens with these words.
-  const opens = /<p class="eyebrow">Official sources<\/p>/;
+  const opens = /<h2\b[^>]*id="official-sources"[^>]*>Official sources<\/h2>/;
   const from = html.search(opens);
   assert.ok(from > 0, "the list of official sources is in the server's HTML");
   const aside = html.slice(from, html.indexOf("</aside>", from));
@@ -1439,7 +1645,7 @@ test("a server-rendered page's banner tells a visitor to use made-up details, an
     ],
     [
       "/resources",
-      "Browse the business guidance Valo has published, with its sources and the dates they were checked.",
+      "Find practical business guides and regulatory articles. Regulatory articles show the official sources used and when they were checked.",
     ],
   ] as const) {
     const html = await (await fetch(web.origin + path)).text();

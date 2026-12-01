@@ -8,10 +8,19 @@ test("a premium card uses exact edition ownership independently of its current c
   const otherEdition = "00000000-0000-4000-8000-000000000002";
   const priceId = "00000000-0000-4000-8000-000000000003";
   const file = "/api/workspace/manual-premium-templates/" + edition + "/download";
-  const card = { id: edition, title: "Synthetic agreement", premiumDownloadPath: file };
+  const card = {
+    id: edition,
+    slug: "synthetic-agreement",
+    title: "Synthetic agreement",
+    premiumDownloadPath: file,
+  };
   const action = (editions: string[], forSale: boolean) =>
     renderToStaticMarkup(
-      <PremiumTemplateCardAction item={forSale ? { ...card, priceId } : card} owned={new Set(editions)} />,
+      <PremiumTemplateCardAction
+        item={forSale ? { ...card, priceId } : card}
+        checkout="live"
+        owned={new Set(editions)}
+      />,
     );
   for (const forSale of [true, false]) {
     const owned = action([edition], forSale);
@@ -24,4 +33,19 @@ test("a premium card uses exact edition ownership independently of its current c
     assert.ok(!unowned.includes("card-download"));
     assert.equal(action(editions, false), "");
   }
+  const unavailable = renderToStaticMarkup(
+    <PremiumTemplateCardAction item={{ ...card, priceId }} owned={new Set()} checkout="closed" />,
+  );
+  assert.match(unavailable, /href="\/library\/synthetic-agreement#licence-heading"/);
+  assert.doesNotMatch(unavailable, /workspace\/purchases/);
+  const testing = renderToStaticMarkup(
+    <PremiumTemplateCardAction item={{ ...card, priceId }} owned={new Set()} checkout="test" />,
+  );
+  assert.match(testing, /Open test checkout/);
+  assert.ok(testing.includes('href="/workspace/purchases?offer=' + priceId + '"'));
+  const downloaded = renderToStaticMarkup(
+    <PremiumTemplateCardAction item={{ ...card, priceId }} owned={new Set([edition])} checkout="closed" />,
+  );
+  assert.ok(downloaded.includes('href="' + file + '"'));
+  assert.doesNotMatch(downloaded, /card-licence|card-checkout/);
 });

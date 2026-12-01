@@ -95,11 +95,16 @@ export default function WorkspaceHome() {
           </h1>
         </div>
         {/* With nothing saved yet, the empty list below offers this instead: one button, not two. */}
-        {documents > 0 && (
-          <Link href="/workspace/documents/new" className="btn btn-primary" data-testid="link-new-document">
-            <FilePlus2 className="h-4 w-4" aria-hidden="true" /> New document
+        <div className="flex flex-wrap gap-2">
+          <Link href="/workspace/purchases?view=templates" className="btn btn-secondary">
+            My templates
           </Link>
-        )}
+          {documents > 0 && (
+            <Link href="/workspace/documents/new" className="btn btn-primary" data-testid="link-new-document">
+              <FilePlus2 className="h-4 w-4" aria-hidden="true" /> New document
+            </Link>
+          )}
+        </div>
       </header>
       {ws.isSuccess && <CorrectionNotices />}
       {ws.isSuccess && <EditionNotices />}
@@ -228,7 +233,7 @@ export default function WorkspaceHome() {
                   className="btn btn-ghost btn-sm mt-4"
                   data-testid="link-all-documents"
                 >
-                  All documents <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  My documents <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               )}
             </section>

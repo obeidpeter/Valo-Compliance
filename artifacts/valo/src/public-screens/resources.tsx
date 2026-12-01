@@ -1,13 +1,17 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft, BookOpen, ExternalLink, FileX, Search, X } from "lucide-react";
 import {
   useListReleasedResources,
   useGetReleasedResource,
   getListReleasedResourcesQueryKey,
   getGetReleasedResourceQueryKey,
+  useListPublicCatalogue,
+  getListPublicCatalogueQueryKey,
   type ReleasedResource,
+  type CataloguePage,
 } from "@workspace/api-client-react";
 import { GuidanceTabs } from "@/components/guidance-tabs";
 import { PublicLink as Link } from "@/components/public-link";
@@ -23,8 +27,11 @@ import {
 import { describeError } from "@/lib/describe-error";
 import { formatCount, formatDay } from "@/lib/format";
 import { industryName } from "@/lib/library-filters";
+import { useIdentity } from "@/islands/identity-store";
+import { practicalGuideJourney, guideFileParams, type PracticalJourney } from "@/lib/practical-guide-journey";
+import { startPath } from "@/lib/landing-tasks";
 import { fromServer } from "@/lib/server-data";
-import { SEARCH_LENGTH } from "@/lib/page-filters";
+import { SEARCH_LENGTH, filteredHref, pickedFilter, typedSearch } from "@/lib/page-filters";
 import { useAddressFilters } from "@/lib/use-address-filters";
 import { ANY_DOCUMENT, signUpFor } from "@/lib/start";
 import { updatedLine } from "@/lib/library-change";
@@ -46,10 +53,9 @@ export function Resources({ initial }: { initial?: ReleasedResource[] | undefine
   const searchRef = useRef<HTMLInputElement>(null);
   const industries = [...new Set(items.flatMap((r) => r.industrySlugs))].sort();
   const hasGeneral = items.some((r) => r.industrySlugs.length === 0);
-  const selected =
-    industries.includes(selectedIndustry) || (selectedIndustry === "general" && hasGeneral)
-      ? selectedIndustry
-      : "";
+  const selected = selectedIndustry;
+  const missingIndustry =
+    selected && !industries.includes(selected) && !(selected === "general" && hasGeneral);
   const trimmedSearch = searchQuery.trim().toLowerCase();
   const visible = items.filter((r) => {
     if (selected) {
@@ -117,7 +123,7 @@ export function Resources({ initial }: { initial?: ReleasedResource[] | undefine
                 />
               </div>
             </div>
-            {industries.length > 0 && (
+            {(industries.length > 0 || selected) && (
               <div>
                 <label htmlFor="guide-industry" className="label">
                   Filter guides by industry
@@ -129,6 +135,11 @@ export function Resources({ initial }: { initial?: ReleasedResource[] | undefine
                   onChange={(e) => address.go({ industry: e.target.value })}
                 >
                   <option value="">All industries</option>
+                  {missingIndustry && (
+                    <option value={selected}>
+                      {industryName(selected.replaceAll("-", " "))} (no guides)
+                    </option>
+                  )}
                   {hasGeneral && <option value="general">General business</option>}
                   {industries.map((slug) => (
                     <option key={slug} value={slug}>
@@ -160,7 +171,7 @@ export function Resources({ initial }: { initial?: ReleasedResource[] | undefine
             <ul className="grid gap-3 md:grid-cols-2">
               {visible.map((r) => (
                 <li key={r.id} data-testid={"card-resource-" + r.id}>
-                  <ResourceCard r={r} />
+                  <ResourceCard r={r} context={filteredHref("", { industry: selected, q: searchQuery })} />
                 </li>
               ))}
             </ul>
@@ -208,12 +219,69 @@ export function Resources({ initial }: { initial?: ReleasedResource[] | undefine
 
 /** A released resource, starting from what the server read. When the server found none, the page says
  * so at once while the browser checks again. */
+function PracticalGuideActions({
+  guide,
+  initial,
+}: {
+  guide: PracticalJourney;
+  initial?: CataloguePage | undefined;
+}) {
+  const identity = useIdentity();
+  const params = guideFileParams(guide);
+  const editions = useListPublicCatalogue(params, {
+    query: { queryKey: getListPublicCatalogueQueryKey(params), ...liveContent, ...fromServer(initial) },
+  });
+  const file =
+    !editions.isError &&
+    editions.data?.items.find((item) => item.templateNumber === guide.number && item.freeDownloadPath);
+  return (
+    <section className="surface mt-8 p-5" aria-labelledby="use-guide">
+      <h2 id="use-guide" className="font-display text-2xl">
+        Use this guide
+      </h2>
+      <p className="mt-2 text-sm">
+        Answer questions to make a private draft in your account, or get the blank template to fill in
+        yourself.
+      </p>
+      <div className="mt-4 flex flex-wrap gap-3">
+        <Link
+          href={identity.status === "signed-in" ? startPath(guide.task)! : signUpFor(guide.task)}
+          className="btn btn-primary"
+        >
+          {guide.label}
+        </Link>
+        {file && (
+          <Link href={"/library/" + encodeURIComponent(file.slug)} className="btn btn-ghost">
+            Get the free {guide.task} template
+          </Link>
+        )}
+      </div>
+      {editions.isError ? (
+        <ErrorState
+          title="Could not check for a blank template"
+          error={editions.error}
+          onRetry={() => editions.refetch()}
+        />
+      ) : (
+        editions.isSuccess &&
+        !file && (
+          <p className="mt-3 text-sm">
+            The blank template is currently unavailable. You can still start a guided draft.
+          </p>
+        )
+      )}
+    </section>
+  );
+}
+
 export function ResourceDetail({
   slug,
   initial,
+  initialTemplates,
 }: {
   slug: string;
   initial?: ReleasedResource | "missing" | undefined;
+  initialTemplates?: CataloguePage | undefined;
 }) {
   const q = useGetReleasedResource(slug, {
     query: {
@@ -223,6 +291,15 @@ export function ResourceDetail({
     },
   });
   const r = q.data;
+  const sp = new URLSearchParams(useSearchParams()?.toString() ?? "");
+  const originIndustry = pickedFilter(sp, "fromIndustry");
+  const industryOrigin = originIndustry && r?.industrySlugs.includes(originIndustry);
+  const guideList = filteredHref("/resources", {
+    industry: pickedFilter(sp, "industry"),
+    q: typedSearch(sp),
+  });
+  const backHref = industryOrigin ? "/industries/" + encodeURIComponent(originIndustry) : guideList;
+  const practicalStart = r?.kind === "guide" ? practicalGuideJourney(r.slug) : undefined;
   const notFound =
     (q.isError && describeError(q.error).kind === "notFound") || (initial === "missing" && q.isLoading);
   // A resource the server found missing is shown unavailable while the browser checks again, in the
@@ -231,11 +308,12 @@ export function ResourceDetail({
   return (
     <div className="mx-auto max-w-6xl px-5 py-14 lg:px-8">
       <Link
-        href="/resources"
+        href={backHref}
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         data-testid="link-resources"
       >
-        <ArrowLeft className="h-4 w-4" aria-hidden /> Guides
+        <ArrowLeft className="h-4 w-4" aria-hidden />{" "}
+        {industryOrigin ? industryName(originIndustry.replaceAll("-", " ")) : "Guides"}
       </Link>
       <div className="mt-6">
         {unavailable ? (
@@ -267,6 +345,7 @@ export function ResourceDetail({
                 <span className="pill pill-ink">
                   {resourceCheckLabel(r)} {formatDay(r.reviewedAt)}
                 </span>
+                {r.version !== undefined && <span className="pill pill-ink">Version {r.version}</span>}
               </div>
               <h1
                 className="font-display mt-4 text-4xl leading-tight sm:text-5xl"
@@ -274,9 +353,10 @@ export function ResourceDetail({
               >
                 {r.title}
               </h1>
-              {r.publicationMethod !== "manual" && (
-                <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">{r.summary}</p>
-              )}
+              {r.publicationMethod !== "manual" &&
+                !r.body.replace(/\s+/g, " ").trimStart().startsWith(r.summary.replace(/…$/, "")) && (
+                  <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">{r.summary}</p>
+                )}
               {/* A version released after an earlier one says what changed (CMP-005). */}
               {r.change && (
                 <p className="mt-6 max-w-2xl border-l-2 border-border pl-3 text-sm" data-testid="text-change">
@@ -285,6 +365,7 @@ export function ResourceDetail({
               )}
               <PlainText
                 text={r.body}
+                sections={practicalStart?.sections}
                 sourceUrls={
                   r.kind === "guidance" && r.publicationMethod === "manual"
                     ? r.sources.map((s) => s.url)
@@ -292,6 +373,20 @@ export function ResourceDetail({
                 }
                 className="mt-10 grid max-w-2xl gap-4 font-display text-[1.1rem] leading-relaxed"
               />
+              {practicalStart && <PracticalGuideActions guide={practicalStart} initial={initialTemplates} />}
+              {r.industrySlugs.length > 0 && (
+                <nav aria-label="Related industries" className="mt-5 flex flex-wrap gap-3">
+                  {r.industrySlugs.map((industry) => (
+                    <Link
+                      key={industry}
+                      href={"/industries/" + encodeURIComponent(industry)}
+                      className="underline"
+                    >
+                      More for {industry.replaceAll("-", " ")}
+                    </Link>
+                  ))}
+                </nav>
+              )}
               {(r.publicationMethod !== "manual" || r.kind === "guidance") && (
                 <section className="mt-10 grid gap-6 border-t border-border pt-8 text-sm leading-relaxed">
                   {/* A guide released with its record says whom it is for, as its owner signed it
@@ -384,7 +479,11 @@ export function ResourceDetail({
                 </div>
               )}
               <Notice
-                title={r.publicationMethod === "manual" ? "Publisher" : "How it was written and checked"}
+                title={
+                  r.publicationMethod === "manual" && r.kind === "guidance"
+                    ? "Who checked these official sources"
+                    : "How it was written and checked"
+                }
               >
                 <p className="whitespace-pre-line">{r.disclosure}</p>
               </Notice>

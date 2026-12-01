@@ -67,7 +67,7 @@ test("a section opens its first page, and every page of every section marks only
     WORKSPACE_SECTIONS.map((s) => [s.label, s.short, s.href]),
     [
       ["Home", "Home", "/workspace"],
-      ["Documents", "Documents", "/workspace/documents"],
+      ["My documents", "My documents", "/workspace/documents"],
       ["Requirements", "Requirements", "/workspace/checker"],
       ["Tasks", "Tasks", "/workspace/tasks"],
       ["Business profile", "Profile", "/workspace/profile"],

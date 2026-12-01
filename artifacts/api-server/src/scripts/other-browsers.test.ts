@@ -169,9 +169,9 @@ for (const { engine, name } of ENGINES) {
       await page.getByRole("button", { name: "Open menu" }).tap();
       await expect(menu).toBeVisible();
       await expect(menu.getByRole("link")).toHaveText([
-        "Documents",
+        "Templates",
         "Check requirements",
-        "Guidance",
+        "Guides & industries",
         "Pricing",
         "Help",
       ]);
@@ -179,9 +179,9 @@ for (const { engine, name } of ENGINES) {
       await expect(menu).toBeHidden();
 
       await page.getByRole("button", { name: "Open menu" }).tap();
-      await menu.getByRole("link", { name: "Documents" }).tap();
-      await expect(page).toHaveURL(web.origin + "/library");
-      await expect(page).toHaveTitle("Documents and guidance — Valo");
+      await menu.getByRole("link", { name: "Templates" }).tap();
+      await expect(page).toHaveURL(web.origin + "/library?type=template");
+      await expect(page).toHaveTitle("Document templates — Valo");
       await ready(page);
       await expect(menu, "the next page opens with its menu closed").toBeHidden();
       await page.getByRole("button", { name: "Open menu" }).tap();
@@ -244,9 +244,9 @@ for (const { engine, name } of ENGINES) {
         await ready(page);
         const links = page.getByRole("navigation", { name: "Primary" }).getByRole("link");
         await expect(links, where).toHaveText([
-          "Documents",
+          "Templates",
           "Check requirements",
-          "Guidance",
+          "Guides & industries",
           "Pricing",
           "Help",
         ]);

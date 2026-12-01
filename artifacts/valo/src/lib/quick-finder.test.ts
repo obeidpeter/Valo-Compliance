@@ -17,7 +17,7 @@ test("filterQuickFinderItems ranks prefix and label matches ahead of keyword mat
       label: "Invoice — Synthetic Buyer Ltd",
       description: "Saved document · Version 2",
       href: "/workspace/documents/doc-1",
-      group: "Your documents",
+      group: "My documents",
       keywords: "invoice synthetic buyer",
     },
   ];

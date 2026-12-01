@@ -53,7 +53,13 @@ const TASK_ICONS: Record<string, Icon> = {
   agreement: PenLine,
 };
 
-export function Home({ templates }: { templates: number | undefined }) {
+export function Home({
+  templates,
+  livePayments,
+}: {
+  templates: number | undefined;
+  livePayments: boolean | null;
+}) {
   const tasks = landingTasks();
   return (
     <div>
@@ -61,7 +67,7 @@ export function Home({ templates }: { templates: number | undefined }) {
       <Tasks tasks={tasks} templates={templates} />
       <HowItWorks />
       <Reliance />
-      <Questions />
+      <Questions livePayments={livePayments} />
       <Closing />
     </div>
   );
@@ -81,19 +87,26 @@ function Hero() {
           className="font-display mt-4 text-[2.25rem] leading-[1.06] sm:text-5xl xl:text-[3.5rem]"
           data-testid="text-headline"
         >
-          Make your business documents. <span className="block text-primary">Know which rules apply.</span>
+          Make your business documents.{" "}
+          <span className="block text-primary">See which requirements may apply.</span>
         </h1>
         <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted-foreground">
           Create invoices, quotations, receipts and agreements by answering a few questions. Then check which
           registrations and rules may apply to your business, each with the official source it comes from.
         </p>
         <div className="mt-7 grid gap-3 sm:flex sm:flex-wrap">
-          <Link href={DOCUMENTS.href} className={BIG + " btn-primary"} data-testid="link-hero-documents">
-            {DOCUMENTS.label} <ArrowRight className="h-4 w-4" aria-hidden />
-          </Link>
-          <Link href={REQUIREMENTS.href} className={BIG + " btn-ink"} data-testid="link-hero-compliance">
-            {REQUIREMENTS.label} <ArrowRight className="h-4 w-4" aria-hidden />
-          </Link>
+          <div className="grid gap-1.5">
+            <Link href={DOCUMENTS.href} className={BIG + " btn-primary"} data-testid="link-hero-documents">
+              {DOCUMENTS.label} <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+            <p className="text-center text-sm text-muted-foreground">Sign in to save your draft</p>
+          </div>
+          <div className="grid gap-1.5">
+            <Link href={REQUIREMENTS.href} className={BIG + " btn-ink"} data-testid="link-hero-compliance">
+              {REQUIREMENTS.label} <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+            <p className="text-center text-sm text-muted-foreground">Start without an account</p>
+          </div>
         </div>
         <ul className="mt-6 grid gap-2 text-sm text-muted-foreground sm:flex sm:flex-wrap sm:gap-x-5">
           {["Private to your account", "Download as PDF or Word", "Every rule shows its source"].map(
@@ -266,8 +279,11 @@ function Tasks({ tasks, templates }: { tasks: LandingTask[]; templates: number |
             {templates === 1
               ? "There is also 1 ready-made template to start from. "
               : `There are also ${formatCount(templates)} ready-made templates to start from. `}
-            <Link href="/library" className="font-medium text-primary underline underline-offset-4">
-              Browse documents
+            <Link
+              href="/library?type=template"
+              className="font-medium text-primary underline underline-offset-4"
+            >
+              Browse templates
             </Link>
           </p>
         )}
@@ -343,7 +359,7 @@ function Reliance() {
     [
       Link2,
       "Every rule shows its source",
-      "Guidance names the official text it comes from, with the date it was last checked.",
+      "Regulatory guides name the official text and show the date its sources were checked.",
     ],
     [
       Lock,
@@ -379,8 +395,7 @@ function Reliance() {
         >
           <strong className="font-semibold">Good to know.</strong> Valo is not legal, tax or accounting
           advice, and no regulator endorses it. A document you make is your own draft, and nobody at Valo
-          reviews it. Templates and guidance are drafted and reviewed by AI, not by a Nigerian legal, tax or
-          sector specialist.{" "}
+          reviews it. Each published guide describes how that version was prepared and checked.{" "}
           <Link href="/about" className="whitespace-nowrap font-medium underline underline-offset-4">
             How Valo works
           </Link>
@@ -390,7 +405,7 @@ function Reliance() {
   );
 }
 
-function Questions() {
+function Questions({ livePayments }: { livePayments: boolean | null }) {
   const answers: [string, ReactNode][] = [
     [
       "What can I do with Valo today?",
@@ -403,7 +418,7 @@ function Questions() {
     ],
     [
       "Who checks the guidance?",
-      "AI drafts and reviews it against official sources, and each entry names the source it comes from. No Nigerian legal, tax or sector specialist has reviewed it.",
+      "Read the review information on each guide to see how that version was checked. Regulatory guides also list their official sources and the date they were checked. A source check does not provide professional advice.",
     ],
     [
       "Who can see my documents?",
@@ -417,10 +432,17 @@ function Questions() {
     [
       "What does it cost?",
       <>
-        Prices have not been set, and nothing can be bought yet.{" "}
+        Free templates are labelled Free. Each paid edition with an offer shows its one-time price and
+        licence.{" "}
+        {livePayments === null
+          ? "Check payment availability on"
+          : livePayments
+            ? "Real payments are enabled. See"
+            : "Real payments are switched off. See"}{" "}
         <Link href="/pricing" className="font-medium text-primary underline underline-offset-4">
           Pricing
         </Link>
+        .
       </>,
     ],
   ];

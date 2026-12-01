@@ -2927,6 +2927,7 @@ components:
         slug: { type: string }
         title: { type: string }
         kind: { type: string, enum: [guidance, guide, industry_introduction, industry_pack, location_pack] }
+        version: { type: integer, minimum: 1, description: "The number of this released guide version." }
         publicationMethod: { type: string, enum: [manual] }
         industrySlugs: { type: array, items: { type: string } }
         summary: { type: string }
@@ -3004,6 +3005,7 @@ components:
         access: { type: string, enum: [free, premium] }
         amountKobo: { type: integer, minimum: 1, description: Current approved NGN price in kobo for a released premium template edition. }
         priceId: { type: string, format: uuid, description: Current approved checkout offer for this premium edition. }
+        downloadFormat: { type: string, enum: [docx, pdf], description: The format of the primary template download when recorded. }
         freeDownloadPath: { type: string, description: Same-origin authenticated attachment path for this released free edition. }
         premiumDownloadPath: { type: string, description: Same-origin attachment path requiring an active workspace purchase of this released edition. }
         reviewedAt: { type: string }
@@ -3525,6 +3527,9 @@ components:
             - { type: "null" }
         available: { type: boolean }
         message: { type: string }
+        checkoutAvailable:
+          type: boolean
+          description: Whether hosted checkout is configured in this environment. Saving a test order is separate from paying it.
         livePaymentsEnabled:
           type: boolean
           description: "Whether payments are taken in Paystack's live mode: only in a launched production whose code holds the owner's approval of live payments, with its switch on and a live key (docs/architecture/live-payments.md)."
@@ -3579,6 +3584,7 @@ components:
         offerId: { type: string, format: uuid }
         title: { type: string }
         edition: { type: string, format: uuid, description: The edition bought. }
+        downloadVersion: { type: integer, minimum: 1, description: The published version number of the file when available. }
         downloadPath: { type: string, description: Same-origin file path that rechecks the purchase on every download. }
         pdfDownloadPath: { type: string, description: Optional same-origin PDF file path for multi-format reviewed editions. }
         guidedStart:
@@ -3810,6 +3816,7 @@ components:
       properties:
         id: { type: string }
         reference: { type: string }
+        offerId: { type: string, format: uuid, description: The template price or bundle version chosen for this order. }
         title: { type: string }
         amountKobo: { type: integer }
         currency: { type: string }
@@ -5020,6 +5027,9 @@ components:
         p0Passed: { type: boolean }
         r2Unlocked: { type: boolean }
         livePaymentsEnabled: { type: boolean }
+        checkoutAvailable:
+          type: boolean
+          description: Whether hosted checkout is configured in the current environment's permitted payment mode.
         notice: { type: string }
     HealthStatus:
       type: object

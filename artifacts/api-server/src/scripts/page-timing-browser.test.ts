@@ -84,7 +84,7 @@ for (const { engine, name, shifts } of ENGINES)
 
       // The page moved to is not timed, and the visit's report goes once: a move to a third page sends
       // nothing more.
-      await moveOn(page, "Guidance");
+      await moveOn(page, "Guides & industries");
       await expect(page).toHaveURL(on.origin + "/compliance");
       assert.deepEqual(await sent(0), []);
       assert.deepEqual(unknown, []);

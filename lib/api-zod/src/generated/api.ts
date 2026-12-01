@@ -1034,6 +1034,7 @@ export const GetPublicDiscoveryResponse = zod.object({
 })
 
 
+
 export const listReleasedResourcesResponseRelatedTemplatesItemNumberRegExp = new RegExp('^TPL-[0-9]{2}$');
 
 
@@ -1042,6 +1043,7 @@ export const ListReleasedResourcesResponseItem = zod.object({
   "slug": zod.string(),
   "title": zod.string(),
   "kind": zod.enum(['guidance', 'guide', 'industry_introduction', 'industry_pack', 'location_pack']),
+  "version": zod.int().min(1).optional().describe('The number of this released guide version.'),
   "publicationMethod": zod.enum(['manual']).optional(),
   "industrySlugs": zod.array(zod.string()),
   "summary": zod.string(),
@@ -1080,6 +1082,7 @@ export const GetReleasedResourceParams = zod.object({
   "slug": zod.coerce.string().max(getReleasedResourcePathSlugMax)
 })
 
+
 export const getReleasedResourceResponseRelatedTemplatesItemNumberRegExp = new RegExp('^TPL-[0-9]{2}$');
 
 
@@ -1088,6 +1091,7 @@ export const GetReleasedResourceResponse = zod.object({
   "slug": zod.string(),
   "title": zod.string(),
   "kind": zod.enum(['guidance', 'guide', 'industry_introduction', 'industry_pack', 'location_pack']),
+  "version": zod.int().min(1).optional().describe('The number of this released guide version.'),
   "publicationMethod": zod.enum(['manual']).optional(),
   "industrySlugs": zod.array(zod.string()),
   "summary": zod.string(),
@@ -1186,6 +1190,7 @@ export const ListPublicCatalogueResponse = zod.object({
   "access": zod.enum(['free', 'premium']).optional(),
   "amountKobo": zod.int().min(1).optional().describe('Current approved NGN price in kobo for a released premium template edition.'),
   "priceId": zod.uuid().optional().describe('Current approved checkout offer for this premium edition.'),
+  "downloadFormat": zod.enum(['docx', 'pdf']).optional().describe('The format of the primary template download when recorded.'),
   "freeDownloadPath": zod.string().optional().describe('Same-origin authenticated attachment path for this released free edition.'),
   "premiumDownloadPath": zod.string().optional().describe('Same-origin attachment path requiring an active workspace purchase of this released edition.'),
   "reviewedAt": zod.string().optional(),
@@ -1271,6 +1276,7 @@ export const ListSavedTemplatesResponse = zod.object({
   "access": zod.enum(['free', 'premium']).optional(),
   "amountKobo": zod.int().min(1).optional().describe('Current approved NGN price in kobo for a released premium template edition.'),
   "priceId": zod.uuid().optional().describe('Current approved checkout offer for this premium edition.'),
+  "downloadFormat": zod.enum(['docx', 'pdf']).optional().describe('The format of the primary template download when recorded.'),
   "freeDownloadPath": zod.string().optional().describe('Same-origin authenticated attachment path for this released free edition.'),
   "premiumDownloadPath": zod.string().optional().describe('Same-origin attachment path requiring an active workspace purchase of this released edition.'),
   "reviewedAt": zod.string().optional(),
@@ -1296,6 +1302,7 @@ export const ListSavedTemplatesResponse = zod.object({
   "access": zod.enum(['free', 'premium']).optional(),
   "amountKobo": zod.int().min(1).optional().describe('Current approved NGN price in kobo for a released premium template edition.'),
   "priceId": zod.uuid().optional().describe('Current approved checkout offer for this premium edition.'),
+  "downloadFormat": zod.enum(['docx', 'pdf']).optional().describe('The format of the primary template download when recorded.'),
   "freeDownloadPath": zod.string().optional().describe('Same-origin authenticated attachment path for this released free edition.'),
   "premiumDownloadPath": zod.string().optional().describe('Same-origin attachment path requiring an active workspace purchase of this released edition.'),
   "reviewedAt": zod.string().optional(),
@@ -1333,6 +1340,7 @@ export const SaveReleasedTemplateResponse = zod.object({
   "access": zod.enum(['free', 'premium']).optional(),
   "amountKobo": zod.int().min(1).optional().describe('Current approved NGN price in kobo for a released premium template edition.'),
   "priceId": zod.uuid().optional().describe('Current approved checkout offer for this premium edition.'),
+  "downloadFormat": zod.enum(['docx', 'pdf']).optional().describe('The format of the primary template download when recorded.'),
   "freeDownloadPath": zod.string().optional().describe('Same-origin authenticated attachment path for this released free edition.'),
   "premiumDownloadPath": zod.string().optional().describe('Same-origin attachment path requiring an active workspace purchase of this released edition.'),
   "reviewedAt": zod.string().optional(),
@@ -1358,6 +1366,7 @@ export const SaveReleasedTemplateResponse = zod.object({
   "access": zod.enum(['free', 'premium']).optional(),
   "amountKobo": zod.int().min(1).optional().describe('Current approved NGN price in kobo for a released premium template edition.'),
   "priceId": zod.uuid().optional().describe('Current approved checkout offer for this premium edition.'),
+  "downloadFormat": zod.enum(['docx', 'pdf']).optional().describe('The format of the primary template download when recorded.'),
   "freeDownloadPath": zod.string().optional().describe('Same-origin authenticated attachment path for this released free edition.'),
   "premiumDownloadPath": zod.string().optional().describe('Same-origin attachment path requiring an active workspace purchase of this released edition.'),
   "reviewedAt": zod.string().optional(),
@@ -1401,6 +1410,7 @@ export const UnsaveTemplateResponse = zod.object({
   "access": zod.enum(['free', 'premium']).optional(),
   "amountKobo": zod.int().min(1).optional().describe('Current approved NGN price in kobo for a released premium template edition.'),
   "priceId": zod.uuid().optional().describe('Current approved checkout offer for this premium edition.'),
+  "downloadFormat": zod.enum(['docx', 'pdf']).optional().describe('The format of the primary template download when recorded.'),
   "freeDownloadPath": zod.string().optional().describe('Same-origin authenticated attachment path for this released free edition.'),
   "premiumDownloadPath": zod.string().optional().describe('Same-origin attachment path requiring an active workspace purchase of this released edition.'),
   "reviewedAt": zod.string().optional(),
@@ -1426,6 +1436,7 @@ export const UnsaveTemplateResponse = zod.object({
   "access": zod.enum(['free', 'premium']).optional(),
   "amountKobo": zod.int().min(1).optional().describe('Current approved NGN price in kobo for a released premium template edition.'),
   "priceId": zod.uuid().optional().describe('Current approved checkout offer for this premium edition.'),
+  "downloadFormat": zod.enum(['docx', 'pdf']).optional().describe('The format of the primary template download when recorded.'),
   "freeDownloadPath": zod.string().optional().describe('Same-origin authenticated attachment path for this released free edition.'),
   "premiumDownloadPath": zod.string().optional().describe('Same-origin attachment path requiring an active workspace purchase of this released edition.'),
   "reviewedAt": zod.string().optional(),
@@ -1454,6 +1465,7 @@ export const ListOperationalRecommendationsResponse = zod.object({
   "access": zod.enum(['free', 'premium']).optional(),
   "amountKobo": zod.int().min(1).optional().describe('Current approved NGN price in kobo for a released premium template edition.'),
   "priceId": zod.uuid().optional().describe('Current approved checkout offer for this premium edition.'),
+  "downloadFormat": zod.enum(['docx', 'pdf']).optional().describe('The format of the primary template download when recorded.'),
   "freeDownloadPath": zod.string().optional().describe('Same-origin authenticated attachment path for this released free edition.'),
   "premiumDownloadPath": zod.string().optional().describe('Same-origin attachment path requiring an active workspace purchase of this released edition.'),
   "reviewedAt": zod.string().optional(),
@@ -1657,6 +1669,7 @@ export const getCustomerPurchasesResponseOrdersItemEditionsMax = 10;
 export const getCustomerPurchasesResponseBundlesItemTemplatesMin = 2;
 export const getCustomerPurchasesResponseBundlesItemTemplatesMax = 10;
 
+
 export const getCustomerPurchasesResponseOwnedDownloadsItemGuidedStartTemplateIdRegExp = new RegExp('^TPL-[0-9]{2}$');
 
 
@@ -1667,6 +1680,7 @@ export const GetCustomerPurchasesResponse = zod.object({
 }).describe('The version of Valo\'s refund policy in effect, under which a live order\'s refund is asked for (PAY-008)'),zod.null()]).describe('The version of Valo\'s refund policy in effect, under which a live order\'s refund is asked for, or null for test orders and while none is recorded (docs/architecture/live-payments.md, slice 2c).'),
   "available": zod.boolean(),
   "message": zod.string(),
+  "checkoutAvailable": zod.boolean().optional().describe('Whether hosted checkout is configured in this environment. Saving a test order is separate from paying it.'),
   "livePaymentsEnabled": zod.boolean().describe('Whether payments are taken in Paystack\'s live mode: only in a launched production whose code holds the owner\'s approval of live payments, with its switch on and a live key (docs/architecture/live-payments.md).'),
   "ordersInTestMode": zod.boolean().describe('Whether the orders here are made in Paystack\'s test mode, as every order is wherever test payments are taken: in development and staging. A launched production\'s orders are live ones, whether live payments are on now or not, and its screens say nothing of a test.'),
   "purchaseCarriesToLaterEditions": zod.boolean().describe('The access rule a purchase made now records: whether it carries to its template\'s later editions at no further charge, or covers only the edition bought, while it stays released (docs/architecture/commercial-settings.md, slice 3b). An order is made only with this rule accepted.'),
@@ -1674,6 +1688,7 @@ export const GetCustomerPurchasesResponse = zod.object({
   "orders": zod.array(zod.object({
   "id": zod.string(),
   "reference": zod.string(),
+  "offerId": zod.uuid().optional().describe('The template price or bundle version chosen for this order.'),
   "title": zod.string(),
   "amountKobo": zod.int(),
   "currency": zod.string(),
@@ -1744,6 +1759,7 @@ export const GetCustomerPurchasesResponse = zod.object({
   "offerId": zod.uuid(),
   "title": zod.string(),
   "edition": zod.uuid().describe('The edition bought.'),
+  "downloadVersion": zod.int().min(1).optional().describe('The published version number of the file when available.'),
   "downloadPath": zod.string().describe('Same-origin file path that rechecks the purchase on every download.'),
   "pdfDownloadPath": zod.string().optional().describe('Optional same-origin PDF file path for multi-format reviewed editions.'),
   "guidedStart": zod.object({
@@ -1783,6 +1799,7 @@ export const createCommerceOrderResponseEditionsMax = 10;
 export const CreateCommerceOrderResponse = zod.object({
   "id": zod.string(),
   "reference": zod.string(),
+  "offerId": zod.uuid().optional().describe('The template price or bundle version chosen for this order.'),
   "title": zod.string(),
   "amountKobo": zod.int(),
   "currency": zod.string(),
@@ -1862,6 +1879,7 @@ export const refreshCommerceOrderResponseEditionsMax = 10;
 export const RefreshCommerceOrderResponse = zod.object({
   "id": zod.string(),
   "reference": zod.string(),
+  "offerId": zod.uuid().optional().describe('The template price or bundle version chosen for this order.'),
   "title": zod.string(),
   "amountKobo": zod.int(),
   "currency": zod.string(),
@@ -1924,6 +1942,7 @@ export const getCommerceReceiptResponseOneEditionsMax = 10;
 export const GetCommerceReceiptResponse = zod.object({
   "id": zod.string(),
   "reference": zod.string(),
+  "offerId": zod.uuid().optional().describe('The template price or bundle version chosen for this order.'),
   "title": zod.string(),
   "amountKobo": zod.int(),
   "currency": zod.string(),
@@ -6834,6 +6853,7 @@ export const GetBuildStatusResponse = zod.object({
   "p0Passed": zod.boolean(),
   "r2Unlocked": zod.boolean(),
   "livePaymentsEnabled": zod.boolean(),
+  "checkoutAvailable": zod.boolean().optional().describe('Whether hosted checkout is configured in the current environment\'s permitted payment mode.'),
   "notice": zod.string()
 })
 

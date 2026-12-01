@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { PublicItemAccess } from './publicItemAccess';
+import type { PublicItemDownloadFormat } from './publicItemDownloadFormat';
 
 export interface PublicItem {
   id: string;
@@ -29,6 +30,8 @@ export interface PublicItem {
   amountKobo?: number;
   /** Current approved checkout offer for this premium edition. */
   priceId?: string;
+  /** The format of the primary template download when recorded. */
+  downloadFormat?: PublicItemDownloadFormat;
   /** Same-origin authenticated attachment path for this released free edition. */
   freeDownloadPath?: string;
   /** Same-origin attachment path requiring an active workspace purchase of this released edition. */

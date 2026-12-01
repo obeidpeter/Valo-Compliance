@@ -179,6 +179,7 @@ router.get("/public/status", async (_req, res) => {
       r2Unlocked: false,
       // Only a launched production takes live payments, once the owner approves them (docs/architecture/live-payments.md).
       livePaymentsEnabled: paymentsMode() === "live",
+      checkoutAvailable: paymentsMode() !== null,
       notice:
         "Development only. Synthetic data only. R1 gates have not passed; unreviewed content, live payments and public launch remain disabled.",
     }),

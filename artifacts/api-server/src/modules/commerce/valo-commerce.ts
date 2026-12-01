@@ -95,6 +95,7 @@ function display(
   return {
     id: order.id,
     reference: order.reference,
+    offerId: order.priceId ?? order.bundleId ?? undefined,
     title: order.line.title,
     amountKobo: order.amountKobo,
     currency: order.currency,
@@ -161,6 +162,7 @@ type OwnedPrice = { offerId: string; edition: string; title: string; carries: bo
 async function commercialCatalogue(ownedPrices: OwnedPrice[] = []) {
   const [released, prices] = await Promise.all([liveOperationalVersions(), activeTemplatePrices()]);
   const reviewedIds = new Set(released.filter((v) => !isFreeBaselineTemplate(v.templateId)).map((v) => v.id));
+  const editionVersions = new Map(released.map((v) => [v.id, v.version]));
   const guided = baselineTemplates.filter((t) => t.access === "premium" && t.guided);
   const guidedEditions = new Map<string, string>();
   for (const version of released) {
@@ -178,6 +180,7 @@ async function commercialCatalogue(ownedPrices: OwnedPrice[] = []) {
     }
     if (ownedPrices.length && offeredManualIds.size) {
       for (const row of await liveLibraryTemplates(db)) {
+        editionVersions.set(row.id, row.version);
         const template = guided.find((t) => t.title.toLowerCase() === row.title.toLowerCase());
         if (template && offeredManualIds.has(row.id)) guidedEditions.set(row.id, template.id);
       }
@@ -233,6 +236,7 @@ async function commercialCatalogue(ownedPrices: OwnedPrice[] = []) {
     }
   }
   const download = (edition: string, manual: boolean) => ({
+    downloadVersion: editionVersions.get(edition),
     ...(guidedEditions.has(edition) && {
       guidedStart: { templateId: guidedEditions.get(edition)!, edition },
     }),
@@ -382,6 +386,7 @@ export async function purchases(actor: WorkspaceActor) {
       purchaseCarriesToLaterEditions: await commercialSettingChoice(tx, "purchase_carries_to_later_editions"),
       available: true,
       livePaymentsEnabled: paymentsMode() === "live",
+      checkoutAvailable: paymentsMode() !== null,
       // A launched production's orders are live ones, whether live payments are on now or not.
       ordersInTestMode: testOrders(),
       // The version of Valo's refund policy in effect, under which a live order's refund is asked for (live

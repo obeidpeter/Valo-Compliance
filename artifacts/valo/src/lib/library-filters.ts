@@ -108,7 +108,13 @@ const TYPE_NAMES: Record<string, string> = {
   industry: "Industry page",
   service: "Service enquiry",
 };
-export const typeName = (type: string) => TYPE_NAMES[type] ?? type;
+export function typeName(type: string, category?: string) {
+  if (category === "Practical business guides") return "Practical guide";
+  if (category === "Industry introductions") return "Industry introduction";
+  if (category === "Industry packs") return "Industry walkthrough";
+  if (category === "Regulatory guidance") return "Regulatory guidance";
+  return TYPE_NAMES[type] ?? type;
+}
 
 /** An industry's name as a page writes it. The list of industries has them in lower case; a page
  * starts each with a capital, and changes nothing else. */

@@ -36,8 +36,7 @@ export default function DocumentsPage() {
       <WorkspaceNav />
       <header className="reveal flex flex-wrap items-end justify-between gap-6">
         <div>
-          <p className="eyebrow">Documents</p>
-          <h1 className="font-display mt-2 text-4xl sm:text-5xl">Your documents</h1>
+          <h1 className="font-display mt-2 text-4xl sm:text-5xl">My documents</h1>
           {ws.data && (
             <p className="mt-3 text-sm text-muted-foreground" data-testid="text-document-count">
               {formatCount(ws.data.documentCount)} saved
@@ -45,8 +44,15 @@ export default function DocumentsPage() {
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <a href={basePath + "/library"} className="btn btn-ghost" data-testid="link-browse-templates">
-            <BookOpen className="h-4 w-4" aria-hidden="true" /> Published templates
+          <Link href="/workspace/purchases?view=templates" className="btn btn-secondary">
+            My templates
+          </Link>
+          <a
+            href={basePath + "/library?type=template"}
+            className="btn btn-ghost"
+            data-testid="link-browse-templates"
+          >
+            <BookOpen className="h-4 w-4" aria-hidden="true" /> Browse templates
           </a>
           {/* With nothing saved yet, the empty list below offers this instead: one button, not two. */}
           {(ws.data?.documentCount ?? 0) > 0 && (

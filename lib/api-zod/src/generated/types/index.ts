@@ -378,6 +378,7 @@ export * from './proofSuite';
 export * from './publicCoverage';
 export * from './publicItem';
 export * from './publicItemAccess';
+export * from './publicItemDownloadFormat';
 export * from './publicSourceReference';
 export * from './quotaErrorResponse';
 export * from './referenceEvidence';

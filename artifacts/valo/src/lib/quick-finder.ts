@@ -1,4 +1,4 @@
-export type QuickFinderGroup = "Actions" | "Your documents" | "Your tasks" | "Pages" | "Account";
+export type QuickFinderGroup = "Actions" | "My documents" | "Your tasks" | "Pages" | "Account";
 
 export type QuickFinderItem = {
   id: string;
@@ -22,16 +22,16 @@ export const PUBLIC_QUICK_ITEMS: readonly QuickFinderItem[] = [
   },
   {
     id: "pub-documents",
-    label: "Browse documents and templates",
-    description: "Explore published business templates and everyday document types.",
-    href: "/library",
+    label: "Browse templates",
+    description: "Find a blank business template and see its file format and price.",
+    href: "/library?type=template",
     group: "Pages",
     keywords: "invoice receipt quotation agreement employment contract templates documents",
     serverPage: true,
   },
   {
     id: "pub-guidance",
-    label: "Guidance overview",
+    label: "Guides & industries",
     description: "How Valo checks official sources and what is covered.",
     href: "/compliance",
     group: "Pages",
@@ -40,7 +40,7 @@ export const PUBLIC_QUICK_ITEMS: readonly QuickFinderItem[] = [
   },
   {
     id: "pub-guides",
-    label: "Practical guides",
+    label: "Guides by topic",
     description: "Step-by-step guides for everyday business and regulatory topics.",
     href: "/resources",
     group: "Pages",
@@ -59,7 +59,7 @@ export const PUBLIC_QUICK_ITEMS: readonly QuickFinderItem[] = [
   {
     id: "pub-pricing",
     label: "Pricing",
-    description: "Current development status and pricing plans.",
+    description: "Free editions, one-time template prices and payment availability.",
     href: "/pricing",
     group: "Pages",
     keywords: "cost free paid plans",
@@ -120,11 +120,19 @@ export const WORKSPACE_QUICK_ITEMS: readonly QuickFinderItem[] = [
   },
   {
     id: "ws-documents",
-    label: "Your documents",
+    label: "My documents",
     description: "Search, filter, and download all saved documents.",
     href: "/workspace/documents",
     group: "Pages",
     keywords: "saved files pdf word invoices receipts",
+  },
+  {
+    id: "ws-templates",
+    label: "My templates",
+    description: "Find a template edition you own and download its original file.",
+    href: "/workspace/purchases?view=templates",
+    group: "Pages",
+    keywords: "owned bought purchased downloads original editions",
   },
   {
     id: "ws-results",

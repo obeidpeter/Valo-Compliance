@@ -171,6 +171,7 @@ schemas:
       slug: { type: string }
       title: { type: string }
       kind: { type: string, enum: [guidance, guide, industry_introduction, industry_pack, location_pack] }
+      version: { type: integer, minimum: 1, description: "The number of this released guide version." }
       publicationMethod: { type: string, enum: [manual] }
       industrySlugs: { type: array, items: { type: string } }
       summary: { type: string }
@@ -248,6 +249,7 @@ schemas:
       access: { type: string, enum: [free, premium] }
       amountKobo: { type: integer, minimum: 1, description: Current approved NGN price in kobo for a released premium template edition. }
       priceId: { type: string, format: uuid, description: Current approved checkout offer for this premium edition. }
+      downloadFormat: { type: string, enum: [docx, pdf], description: The format of the primary template download when recorded. }
       freeDownloadPath: { type: string, description: Same-origin authenticated attachment path for this released free edition. }
       premiumDownloadPath: { type: string, description: Same-origin attachment path requiring an active workspace purchase of this released edition. }
       reviewedAt: { type: string }

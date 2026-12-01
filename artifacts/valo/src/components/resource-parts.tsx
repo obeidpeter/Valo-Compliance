@@ -1,13 +1,14 @@
 import { SiteLinkTo as Link } from "./site-link";
+import { Fragment } from "react";
 import type { ReleasedResource, ReleasedResourceKind } from "@workspace/api-client-react";
 import { formatDay } from "@/lib/format";
 import { safeExternalHref } from "@/lib/safe-href";
 
 export const KIND_LABEL: Record<ReleasedResourceKind, string> = {
-  guidance: "Guidance",
+  guidance: "Regulatory guidance",
   guide: "Practical guide",
   industry_introduction: "Industry introduction",
-  industry_pack: "Industry pack",
+  industry_pack: "Industry walkthrough",
   location_pack: "Location pack",
 };
 
@@ -33,10 +34,12 @@ export function PlainText({
   text,
   className,
   sourceUrls,
+  sections,
 }: {
   text: string;
   className?: string;
   sourceUrls?: readonly string[] | undefined;
+  sections?: readonly (readonly [string, string])[] | undefined;
 }) {
   const paras = text
     .split(/\n{2,}/)
@@ -46,6 +49,7 @@ export function PlainText({
     <div className={className}>
       {paras.map((p, i) => {
         const lines = p.split("\n");
+        const section = sections?.find(([opening]) => p.startsWith(opening));
         // A paragraph that is all list lines, written with "• " or with "- ", is a list.
         return lines.every((line) => /^(?:• |- )/.test(line)) ? (
           <ul key={i} className="list-disc space-y-1 pl-5">
@@ -54,9 +58,12 @@ export function PlainText({
             ))}
           </ul>
         ) : (
-          <p key={i} className="whitespace-pre-line">
-            {sourceUrls ? referenceLinks(p, sourceUrls) : p}
-          </p>
+          <Fragment key={i}>
+            {section && <h2 className="mt-3 font-display text-2xl">{section[1]}</h2>}
+            {(!section || p.replace(/:$/, "") !== section[0]) && (
+              <p className="whitespace-pre-line">{sourceUrls ? referenceLinks(p, sourceUrls) : p}</p>
+            )}
+          </Fragment>
         );
       })}
     </div>
@@ -68,10 +75,10 @@ export function resourceCheckLabel(r: ReleasedResource) {
   return r.kind === "guide" && r.sources.length === 0 ? "Draft and evidence checked" : "Sources checked";
 }
 
-export function ResourceCard({ r }: { r: ReleasedResource }) {
+export function ResourceCard({ r, context = "" }: { r: ReleasedResource; context?: string }) {
   return (
     <Link
-      href={"/resources/" + encodeURIComponent(r.slug)}
+      href={"/resources/" + encodeURIComponent(r.slug) + context}
       className="surface group block p-5 transition-colors hover:bg-secondary/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       data-testid={"link-resource-" + r.slug}
     >

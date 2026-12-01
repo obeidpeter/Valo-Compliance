@@ -703,7 +703,7 @@ export default function DocumentEditor({ id }: { id: string }) {
         <Breadcrumbs
           items={[
             { label: "Home", href: "/workspace" },
-            { label: "Your documents", href: "/workspace/documents", testId: "link-back" },
+            { label: "My documents", href: "/workspace/documents", testId: "link-back" },
             { label: title.trim() || "Untitled document" },
           ]}
         />

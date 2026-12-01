@@ -356,7 +356,7 @@ test("the industries page waiting for its data shows a loading placeholder, then
 });
 
 // The pricing page's one read, made in the browser when the web server could not make it.
-test("the pricing page waiting to learn whether payments are on shows a placeholder, then says what the API answered; when the API refuses or cannot be reached it says they are switched off, and shows no error", async () => {
+test("the pricing page distinguishes enabled, switched off and unknown payment status and lets the visitor retry a failed read", async () => {
   const said = (page: Page) => page.getByTestId("text-payments-status");
   for (const [live, words] of [
     [false, "Switched off"],
@@ -392,20 +392,30 @@ test("the pricing page waiting to learn whether payments are on shows a placehol
     }
   }
   for (const failure of ["refuses", "cannot be reached"] as const) {
+    let retry = false;
     const { page, close } = await phone("/pricing", (route) =>
-      failure === "refuses"
+      retry
         ? route.fulfill({
-            status: 500,
+            status: 200,
             contentType: "application/json",
-            body: '{"error":"Synthetic failure"}',
+            body: JSON.stringify(answers(true)["/public/status"]),
           })
-        : route.abort(),
+        : failure === "refuses"
+          ? route.fulfill({
+              status: 500,
+              contentType: "application/json",
+              body: '{"error":"Synthetic failure"}',
+            })
+          : route.abort(),
     );
     try {
-      await expect(said(page)).toHaveText("Switched off");
+      await expect(said(page)).toHaveText("Payment availability could not be checked.");
       await expect(page.locator("main .animate-pulse")).toHaveCount(0);
       assert.equal(await page.getByTestId("status-error").count(), 0, "the page shows no error");
       assert.deepEqual((await wcagFailures(page)).failures, [], `/pricing when the API ${failure}`);
+      retry = true;
+      await page.getByRole("button", { name: "Check payment availability again" }).click();
+      await expect(said(page)).toHaveText("Switched off");
     } finally {
       await close();
     }

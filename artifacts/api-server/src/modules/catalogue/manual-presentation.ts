@@ -2,6 +2,7 @@ import { baselineTemplates, libraryTemplateStatement } from "@workspace/valo-cor
 import { isManualTemplate, type releasedManualEntries } from "../manual-library";
 import { templateCategory, type ReleasedLibraryItem } from "./valo-catalogue";
 import { templatePreview } from "./template-preview";
+import { publicSummary } from "./summary";
 
 type PublicRevision = Awaited<ReturnType<typeof releasedManualEntries>>[number];
 /** What the library lists of an entry; a customer request reads only this of a template
@@ -9,7 +10,8 @@ type PublicRevision = Awaited<ReturnType<typeof releasedManualEntries>>[number];
 export type CatalogueRow = Pick<
   PublicRevision,
   "id" | "slug" | "title" | "kind" | "industry" | "body" | "purpose" | "sourceCheckedAt" | "publishedAt"
->;
+> &
+  Partial<Pick<PublicRevision, "fileFormat">>;
 export const manualResourceKind = (row: Pick<PublicRevision, "kind">) =>
   row.kind === "regulatory_article"
     ? ("guidance" as const)
@@ -75,9 +77,10 @@ export function manualResource(row: PublicRevision, released: readonly PublicRev
     slug: row.slug,
     title: row.title,
     kind: manualResourceKind(row),
+    version: row.version,
     publicationMethod: "manual" as const,
     industrySlugs: row.industry ? [row.industry] : [],
-    summary: summary(row),
+    summary: publicSummary(row.body),
     body: row.body,
     reviewedAt: (row.sourceCheckedAt ?? row.publishedAt)!.toISOString(),
     disclosure: regulatory
@@ -123,6 +126,7 @@ export function manualCatalogue(row: CatalogueRow): ReleasedLibraryItem {
             ? "Regulatory guidance"
             : "Practical business guides",
     access: row.kind === "premium_template" ? "premium" : "free",
+    ...(template && row.fileFormat && { downloadFormat: row.fileFormat }),
     ...(row.kind === "premium_template" && {
       premiumDownloadPath: "/api/workspace/manual-premium-templates/" + row.id + "/download",
     }),

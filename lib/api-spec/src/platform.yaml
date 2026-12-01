@@ -35,6 +35,9 @@ schemas:
       p0Passed: { type: boolean }
       r2Unlocked: { type: boolean }
       livePaymentsEnabled: { type: boolean }
+      checkoutAvailable:
+        type: boolean
+        description: Whether hosted checkout is configured in the current environment's permitted payment mode.
       notice: { type: string }
   HealthStatus:
     type: object

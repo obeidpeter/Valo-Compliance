@@ -25,7 +25,7 @@ const WORKS = [
 const NOT = [
   "Legal, tax or accounting advice, or a substitute for it.",
   "A professional's review of your documents. A document you write is not professional advice or a certified legal document.",
-  "A way to pay, subscribe or book. None of these is switched on.",
+  "A booking service. A service enquiry is saved for Valo staff.",
   "Endorsed by any regulator or government body.",
 ];
 
@@ -36,7 +36,8 @@ export default function About() {
     <div className="mx-auto max-w-6xl px-5 py-14 lg:px-8">
       <PageHeader eyebrow="About Valo" title="Documents and guidance for Nigerian small businesses">
         Valo is a place to make the documents a small business in Nigeria writes every week, and to see which
-        requirements may apply to it. Guidance is shown only when it can name the official text it comes from.
+        requirements may apply to it. Practical guides walk through business tasks. Regulatory articles show
+        their official sources and how the published version was checked.
       </PageHeader>
       <div className="grid gap-12 lg:grid-cols-[1.2fr_1fr]">
         <section>
@@ -64,8 +65,12 @@ export default function About() {
             <div className="mt-8 rounded-2xl border border-border bg-sidebar p-5 text-sm leading-relaxed">
               <p className="font-medium">Still being built</p>
               <p className="mt-1 text-muted-foreground">
-                Please use made-up details only. A template or guide is listed only once it can name its
-                sources, and a page with nothing to list says so.
+                Use made-up details on this preview. Open a published template for its access terms, or check
+                <PublicLink href="/pricing" className="text-primary underline underline-offset-4">
+                  {" "}
+                  payment availability
+                </PublicLink>
+                .
               </p>
             </div>
           )}

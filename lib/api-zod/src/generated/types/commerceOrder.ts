@@ -13,6 +13,8 @@ import type { SaleVat } from './saleVat';
 export interface CommerceOrder {
   id: string;
   reference: string;
+  /** The template price or bundle version chosen for this order. */
+  offerId?: string;
   title: string;
   amountKobo: number;
   currency: string;
