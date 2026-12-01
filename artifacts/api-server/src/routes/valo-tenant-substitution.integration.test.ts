@@ -121,6 +121,8 @@ const REQUEST_FIELDS_NOT_WORKSPACE_OWNED: Record<string, string> = {
     "Block identifiers inside the draft's own content, chosen by the client.",
   "POST /workspace/form-documents body.templateId":
     "Public catalogue template identifier; the document is started in the caller's own workspace.",
+  "POST /workspace/form-documents body.ownedEdition":
+    "Shared published edition identifier. The manual premium form test checks the caller's purchase, equal refusal of an unowned or unknown edition, a different template family, replacement and reversal.",
   "POST /workspace/form-documents body.formAnswers.templateId":
     "The public catalogue template the starting answers belong to; answers of any template but the one the document starts from are refused.",
   "POST /workspace/documents body.content.formAnswers.templateId":
