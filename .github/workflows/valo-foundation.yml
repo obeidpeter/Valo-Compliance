@@ -674,6 +674,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
           BEFORE: ${{ github.event.before }}
           REF: ${{ github.ref }}
         run: node scripts/ops/previous_release.mjs >> "$GITHUB_ENV"

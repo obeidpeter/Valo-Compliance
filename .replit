@@ -17,8 +17,8 @@ mode = "parallel"
 author = "agent"
 
 [[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "Valo development export worker"
+task = "shell.exec"
+args = "echo 'The development export worker is paused. Start it through its separate named workflow when authorised.'"
 
 [[workflows.workflow]]
 name = "Valo development export worker"
