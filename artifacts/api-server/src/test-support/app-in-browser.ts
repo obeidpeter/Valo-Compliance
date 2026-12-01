@@ -385,11 +385,15 @@ export async function phoneProblems(page: Page, path: string, { minimumStops = 3
   const { passes, failures } = await wcagFailures(page);
   if (passes <= 10) problems.push(`${path}: axe ran only ${passes} passing rules`);
   problems.push(...failures.map((failure) => `${path}: ${failure}`));
-  await page.setViewportSize({ width: 320, height: 640 });
-  await delay(300);
-  const narrow = await page.evaluate<number>("document.documentElement.scrollWidth");
-  if (narrow > 320)
-    problems.push(`${path}: ${narrow} pixels wide on a 320-pixel screen (${await overflowing(page)})`);
+  for (const width of [412, 390, 320]) {
+    await page.setViewportSize({ width, height: 640 });
+    await delay(300);
+    const contentWidth = await page.evaluate<number>("document.documentElement.scrollWidth");
+    if (contentWidth > width)
+      problems.push(
+        `${path}: ${contentWidth} pixels wide on a ${width}-pixel screen (${await overflowing(page)})`,
+      );
+  }
   return problems;
 }
 

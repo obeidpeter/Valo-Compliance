@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Link } from "wouter";
+import { CheckerAccountActions } from "./checker-account-actions";
 import { Plus } from "lucide-react";
 import {
   NAMING_QUESTIONS,
@@ -17,7 +17,6 @@ import {
 import { AnswerOr, ChecksOr, Choice, ListOr, type Change, type Opt } from "@/components/checker-controls";
 import type { Marker } from "@/lib/checker";
 import { isRichMarker, updateRichAnswer, type RichCheckerFacts, type RichValue } from "@/lib/rich-checker";
-import { CHECKER_START, signUpFor } from "@/lib/start";
 
 type Answers = Record<string, RichValue>;
 
@@ -347,7 +346,7 @@ export function NameQuestionsNeedSignIn({
   onKeep,
 }: {
   titles: readonly string[];
-  onKeep: () => void;
+  onKeep: (destination: string) => void;
 }) {
   return (
     <section
@@ -363,24 +362,7 @@ export function NameQuestionsNeedSignIn({
         Its questions ask for the exact name the business trades under and the names of the people behind it,
         so they are asked only once you are signed in. We never ask for your business name here.
       </p>
-      <div className="flex flex-wrap gap-2">
-        <Link
-          href={signUpFor(CHECKER_START)}
-          className="btn btn-primary btn-sm"
-          onClick={onKeep}
-          data-testid="link-signup-business-name"
-        >
-          Create account and keep these answers
-        </Link>
-        <Link
-          href={`/sign-in?start=${CHECKER_START}`}
-          className="btn btn-ghost btn-sm"
-          onClick={onKeep}
-          data-testid="link-signin-business-name"
-        >
-          Sign in and keep these answers
-        </Link>
-      </div>
+      <CheckerAccountActions suffix="business-name" onContinue={onKeep} />
     </section>
   );
 }

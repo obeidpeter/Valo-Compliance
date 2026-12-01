@@ -5,6 +5,7 @@ import {
   CHECKER_HANDOFF_TTL_MS,
   clearCheckerHandoff,
   peekCheckerHandoff,
+  readCheckerHandoff,
   stashCheckerHandoff,
 } from "./checker-handoff";
 
@@ -50,5 +51,25 @@ test("peekCheckerHandoff discards corrupt JSON or invalid shapes safely", () => 
 
   store.setItem("valo-checker-handoff-v1", JSON.stringify({ v: 2, savedAt: Date.now() }));
   assert.equal(peekCheckerHandoff(store), null);
+  assert.equal(store.size(), 0);
+});
+
+test("a failed write clears any previous handoff and reports failure before navigation", () => {
+  const store = memoryStorage();
+  const payload = { facts: EMPTY_FACTS, skipped: [], amountText: "" };
+  assert.equal(stashCheckerHandoff(payload, store), true);
+  assert.equal(
+    stashCheckerHandoff(payload, {
+      ...store,
+      setItem() {
+        throw new Error("storage unavailable");
+      },
+    }),
+    false,
+  );
+  assert.equal(peekCheckerHandoff(store), null);
+  assert.equal(stashCheckerHandoff(payload, null), false);
+  assert.equal(stashCheckerHandoff(payload, store, 1), true);
+  assert.equal(readCheckerHandoff(store, 1 + CHECKER_HANDOFF_TTL_MS), "expired");
   assert.equal(store.size(), 0);
 });

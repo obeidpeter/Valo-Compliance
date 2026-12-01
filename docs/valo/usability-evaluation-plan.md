@@ -104,3 +104,15 @@ The engineering controls below run continuously in Valo's automated test suites 
 - **Staff operations formatting & dirty-panel lock reporting:** `artifacts/valo/src/lib/staff-table.test.ts`
 - **Plain customer wording & non-advice truthfulness:** `artifacts/api-server/src/test-support/old-words.test.ts`, `scripts/src/valo/customer-wording.test.ts`
 - **WCAG 2.2 AA & browser journeys (Linux CI with Chromium):** `artifacts/api-server/src/scripts/workspace-accessibility.test.ts`, `artifacts/api-server/src/scripts/public-screens-accessibility.test.ts`, `artifacts/api-server/src/scripts/primary-journeys-browser.test.ts`
+
+## Visitor checks for each release
+
+For a development change, the engineer records the revision, page, account state, device, intended action, outcome and any untested condition. Use fictional business details and isolated simulated orders. Keep names, document text, credentials, order identifiers and free-text searches out of the record.
+
+- **First visit.** Show Home for ten seconds. Ask who Valo helps and where the visitor would go to prepare a quotation. Record the first click and the point of greatest difficulty without coaching.
+- **Reading to acting.** From each invoice and quotation guide, follow the guided start and the free-file link. Follow a shared industry link, open its introduction and its longer guide, then go back. Check that a regulatory article identifies its own review and official source.
+- **Comparing and returning.** Ask the visitor to explain the edition, total price, licence and available formats. Check a signed-out visitor, a buyer with a pending order and an owner. An owner can find the original in My templates and their saved draft in My documents. Verify the 12 free and 28 paid editions using synthetic records and check the five guided premium starts after reload.
+- **Accessible use and recovery.** Retest the changed journey on narrow screens, with a keyboard, enlarged text, a screen reader and interrupted connectivity. Record the specific action that blocked progress. Separate results from automated browsers, direct manual checks and participant sessions.
+- **Search.** Agree expected results and ambiguous meanings with the product owner before using the proposed 50-phrase set for human acceptance. Check critical invoice, quotation and official-source lookups independently. Exercise empty and withdrawn results separately. A technical fixture score is a baseline for regression testing.
+
+Each month the editor checks the invoice and quotation links, a rotating group of industries, source dates and price statements against the catalogue. The owner prioritises repeated failures and records a responsible person and a retest date. Use counts alongside sample sizes. Measure return after 14 days with a returning participant.
