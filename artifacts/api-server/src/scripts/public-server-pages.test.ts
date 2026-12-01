@@ -841,8 +841,13 @@ test("the server renders the view a guides, industries or help address asks for:
   // fills the box; the browser then shows the questions the search finds.
   const help = await page("/help?q=reminder");
   assert.match(box(help, "input-help-search"), / value="reminder"/);
+  const totalQuestions = listed(help, "faq-").length;
+  assert.ok(
+    !help.includes(`Showing ${totalQuestions} of ${totalQuestions} questions.`),
+    "the initial count does not report unfiltered questions as matches",
+  );
   assert.equal(
-    listed(help, "faq-").length,
+    totalQuestions,
     listed(await page("/help"), "faq-").length,
     "every question is in the server's HTML",
   );
