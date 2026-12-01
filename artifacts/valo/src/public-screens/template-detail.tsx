@@ -151,6 +151,9 @@ export function CustomerActions({ t, canUse }: { t: ReleasedTemplate; canUse: bo
   }, [download, t.id, t.access, t.formats]);
 
   const createErr = create.isError ? describeError(create.error) : null;
+  const originalFormat = t.formats.length === 1 ? t.formats[0] : undefined;
+  const originalFile =
+    originalFormat === "docx" ? "Word file" : originalFormat === "pdf" ? "PDF file" : "file";
   return (
     <div className="grid gap-3 empty:hidden">
       {canUse && (
@@ -185,8 +188,7 @@ export function CustomerActions({ t, canUse }: { t: ReleasedTemplate; canUse: bo
       )}
       {canUse && t.publicationMethod === "manual" && t.access === "premium" && (
         <p className="text-sm text-muted-foreground" data-testid="text-copy-unavailable">
-          Download the original {t.formats[0] === "pdf" ? "PDF" : "Word"} file to use this edition’s published
-          wording.
+          Download the original {originalFile} to use this edition’s published wording.
         </p>
       )}
       {t.access === "free" && t.formats.length > 0 && (

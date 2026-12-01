@@ -135,7 +135,7 @@ export function Library({
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-14 lg:px-8">
-      <PageHeader eyebrow="Library" title={title}>
+      <PageHeader eyebrow="Search resources" title={title}>
         {type === "template" ? (
           <>
             Find a blank file to adapt for your business. Each paid edition shows its one-time price.{" "}
