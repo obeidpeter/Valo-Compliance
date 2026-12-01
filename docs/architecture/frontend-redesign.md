@@ -847,7 +847,7 @@ things in the customer's words.
 | Before | Now |
 | --- | --- |
 | "Development-only delivery: sending stays off unless an approved sender and the specifically authorized verified owner recipient are configured. Provider acceptance is not inbox delivery." and "Delivery not available", with a note written for operators | "Reminder emails are not being sent yet", with "You can save your choices now. Nothing is sent, and each reminder stays on hold, until sending is switched on." |
-| "Delivery available" | "Test emails only", with "Valo is still being built. A reminder is sent only as a test, to the workspace owner's verified email address." |
+| "Delivery available" | "Test emails only", with "Test reminders go only to the workspace owner's verified email address." |
 | "Remind me about due tasks", "Opt-in. You can turn this off at any time." | "Send email reminders before a task is due", "Off unless you turn it on. You can turn it off at any time." |
 | "When (choose 1 to 4)" | "How long before the due date (choose up to 4)" |
 | "Times use Africa/Lagos." | "Each reminder is planned for 09:00, Lagos time." |
