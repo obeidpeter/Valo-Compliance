@@ -17,6 +17,7 @@ import { verifiedStaffSession } from "../lib/valo-managed-session";
 import { mutationOriginFor, sameOriginMutation } from "../middlewares/valo-identity";
 import { requestComplexityLimit } from "../platform/request-complexity";
 import { exportMime } from "../lib/valo-render";
+import { safeAttachmentDisposition } from "../lib/safe-attachment";
 import type { SourceStaffActor } from "../modules/sources";
 import {
   listOwnerGuidance,
@@ -46,7 +47,7 @@ const uuid = z
 function sendManualFile(res: Response, file: Awaited<ReturnType<typeof releasedManualFile>>) {
   res.set({
     "Content-Type": exportMime[file.format],
-    "Content-Disposition": 'attachment; filename="' + file.filename + '"',
+    "Content-Disposition": safeAttachmentDisposition(file.filename),
     "X-Content-Type-Options": "nosniff",
     "Cache-Control": "private, no-store",
   });

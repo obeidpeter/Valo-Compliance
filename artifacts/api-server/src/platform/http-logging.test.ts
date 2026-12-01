@@ -7,6 +7,7 @@ import express from "express";
 import { createApplicationLogger } from "./logger";
 import { requestLogging, routePattern } from "./http-logging";
 import { guardRefusal, onError, saysUnexpectedFailure } from "./http-errors";
+import { requestComplexityLimit } from "./request-complexity";
 test("real HTTP request, parser and application error logs omit private markers but retain correlation/status", async () => {
   const marker = "SYNTHETIC_PRIVATE_HTTP_A_B_912836";
   let captured = "";
@@ -234,4 +235,78 @@ test("a database guard's refusal is answered as a failure, counted as a security
   } finally {
     server.close();
   }
+});
+
+// OWASP ASVS v5.0.0-1.1.1 (SEC-003): path, query and JSON body are decoded once before validation.
+test("double-encoded path, query and JSON inputs are decoded only once before validation", async () => {
+  const host = express();
+  host.use(express.json({ limit: "128kb", inflate: false }));
+  host.use(requestComplexityLimit);
+  host.post("/echo/:value", (req, res) => {
+    res.json({
+      param: req.params.value,
+      query: req.query.q,
+      body: req.body,
+    });
+  });
+  host.use(onError);
+  const server = host.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  try {
+    const response = await fetch(
+      `http://127.0.0.1:${address.port}/echo/%252e%252e%252fsecret?q=%253Cscript%253E`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          escapedUnicode: "\\u003cscript\\u003e",
+          doublePercent: "%2520",
+        }),
+      },
+    );
+    assert.equal(response.status, 200);
+    const received = (await response.json()) as {
+      param: string;
+      query: string;
+      body: { escapedUnicode: string; doublePercent: string };
+    };
+    assert.equal(received.param, "%2e%2e%2fsecret");
+    assert.equal(received.query, "%3Cscript%3E");
+    assert.equal(received.body.escapedUnicode, "\\u003cscript\\u003e");
+    assert.equal(received.body.doublePercent, "%2520");
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));
+  }
+});
+
+// OWASP ASVS v5.0.0-16.2.2 and v5.0.0-16.4.1 (SEC-008): JSON log lines carry UTC epoch timestamps
+// and escape line breaks and control characters so untrusted strings cannot forge log entries.
+test("application logs emit UTC epoch timestamps and serialize line breaks and control characters inside single JSON lines", async () => {
+  let captured = "";
+  const sink = new Writable({
+    write(chunk, _encoding, next) {
+      captured += String(chunk);
+      next();
+    },
+  });
+  const log = createApplicationLogger(sink);
+  const before = Date.now();
+  const injection = 'line-one\n{"level":30,"msg":"forged"}\r\n\t\u0000\u001b[31mred';
+  log.info({ event: "log.encoding_check", detail: injection }, "checked");
+  log.warn({ event: "log.encoding_check_second", detail: "cr\ronly\nlf" }, "second");
+  await new Promise((resolve) => setImmediate(resolve));
+  const after = Date.now();
+  const lines = captured.trim().split("\n");
+  assert.equal(lines.length, 2, "newlines in logged values must not create extra log lines");
+  for (const line of lines) {
+    assert.equal(line.includes("\r"), false);
+    const parsed = JSON.parse(line) as { time?: unknown; event?: string; detail?: string };
+    assert.equal(typeof parsed.time, "number");
+    assert.ok(Number.isInteger(parsed.time));
+    assert.ok((parsed.time as number) >= before - 5000 && (parsed.time as number) <= after + 5000);
+    assert.notEqual((parsed as { msg?: string }).msg, "forged");
+  }
+  assert.equal((JSON.parse(lines[0]!) as { detail: string }).detail, injection);
 });

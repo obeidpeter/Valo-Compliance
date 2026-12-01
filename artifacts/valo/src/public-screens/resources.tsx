@@ -12,6 +12,7 @@ import {
 import { GuidanceTabs } from "@/components/guidance-tabs";
 import { PublicLink as Link } from "@/components/public-link";
 import { EmptyState, ErrorState, Notice, PageHeader, Skel } from "@/components/states";
+import { safeExternalHref } from "@/lib/safe-href";
 import {
   KIND_LABEL,
   PlainText,
@@ -349,7 +350,7 @@ export function ResourceDetail({
                       {r.sources.map((s, i) => (
                         <li key={i} className="py-3">
                           <a
-                            href={s.url}
+                            href={safeExternalHref(s.url)}
                             target="_blank"
                             rel="noopener noreferrer nofollow"
                             className="group flex items-start justify-between gap-3"

@@ -4,6 +4,7 @@ import { Router, type Request } from "express";
 import { verifiedStaffSession } from "../lib/valo-managed-session";
 export { makeVerifiedStaffSession } from "../lib/valo-managed-session";
 import { clientAddress } from "../lib/valo-proxy-boundary";
+import { safeAttachmentDisposition } from "../lib/safe-attachment";
 import { z } from "zod";
 import {
   RequestAccessSupportResponse as AccessSupportAck,
@@ -71,6 +72,12 @@ import {
   ListPrivacyHoldsResponse,
   PlacePrivacyHoldResponse,
   ReleasePrivacyHoldResponse,
+  GetOrderDisputeInformationResponse,
+  SaveOrderDisputeInformationResponse,
+  DownloadPrivacyCaseResultResponse,
+  GetFinanceDisputeResponse,
+  PrepareFinanceDisputeResponse,
+  ControlFinanceDisputeResponse,
 } from "@workspace/api-zod";
 import { db } from "@workspace/db";
 export const publicAccessRouter = Router();
@@ -81,7 +88,11 @@ publicAccessRouter.post("/public/access-support", sameOriginMutation, async (req
 export const customerAccessRouter = Router();
 customerAccessRouter.get("/workspace/orders/:id/dispute-information", async (req, res) => {
   res.set("Cache-Control", "private, no-store");
-  res.json(await orderDisputeInformation(res.locals.valoActor, z.string().uuid().parse(req.params.id)));
+  res.json(
+    GetOrderDisputeInformationResponse.parse(
+      await orderDisputeInformation(res.locals.valoActor, z.string().uuid().parse(req.params.id)),
+    ),
+  );
 });
 customerAccessRouter.post(
   "/workspace/orders/:id/dispute-information",
@@ -91,11 +102,13 @@ customerAccessRouter.post(
     res
       .status(201)
       .json(
-        await saveDisputeInformation(
-          res.locals.valoActor,
-          res.locals.valoContactEmail,
-          z.string().uuid().parse(req.params.id),
-          req.body,
+        SaveOrderDisputeInformationResponse.parse(
+          await saveDisputeInformation(
+            res.locals.valoActor,
+            res.locals.valoContactEmail,
+            z.string().uuid().parse(req.params.id),
+            req.body,
+          ),
         ),
       );
   },
@@ -152,10 +165,10 @@ customerAccessRouter.post("/workspace/privacy-cases/:id/cancel", sameOriginMutat
 customerAccessRouter.get("/workspace/privacy-cases/:id/result", async (req, res) => {
   const id = z.string().uuid().parse(req.params.id);
   res.set({
-    "Content-Disposition": `attachment; filename="valo-privacy-${id}.json"`,
+    "Content-Disposition": safeAttachmentDisposition(`valo-privacy-${id}.json`),
     "X-Content-Type-Options": "nosniff",
   });
-  res.json(await privacyPreparedResult(res.locals.valoActor, id));
+  res.json(DownloadPrivacyCaseResultResponse.parse(await privacyPreparedResult(res.locals.valoActor, id)));
 });
 export const staffOperationsRouter = Router();
 export { verifiedStaffSession };
@@ -219,20 +232,30 @@ export function makeDisputeOperationsRouter(resolve: typeof financeIdentity = fi
     next();
   });
   router.get("/admin/disputes/:id", async (req, res) => {
-    res.json(await financeDispute(await resolve(req), z.string().uuid().parse(req.params.id)));
+    res.json(
+      GetFinanceDisputeResponse.parse(
+        await financeDispute(await resolve(req), z.string().uuid().parse(req.params.id)),
+      ),
+    );
   });
   router.post("/admin/disputes/:id/actions", sameOriginMutation, async (req, res) => {
     res
       .status(201)
-      .json(await prepareDisputeAction(await resolve(req), z.string().uuid().parse(req.params.id), req.body));
+      .json(
+        PrepareFinanceDisputeResponse.parse(
+          await prepareDisputeAction(await resolve(req), z.string().uuid().parse(req.params.id), req.body),
+        ),
+      );
   });
   router.post("/admin/dispute-actions/:id/:operation", sameOriginMutation, async (req, res) => {
     res.json(
-      await controlDisputeAction(
-        await resolve(req),
-        z.string().uuid().parse(req.params.id),
-        z.enum(["execute", "reconcile", "cancel"]).parse(req.params.operation),
-        req.body,
+      ControlFinanceDisputeResponse.parse(
+        await controlDisputeAction(
+          await resolve(req),
+          z.string().uuid().parse(req.params.id),
+          z.enum(["execute", "reconcile", "cancel"]).parse(req.params.operation),
+          req.body,
+        ),
       ),
     );
   });

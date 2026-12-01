@@ -8,6 +8,7 @@ import {
 } from "@workspace/api-client-react";
 import { formatDateTime, formatDay } from "@/lib/format";
 import { describeError } from "@/lib/describe-error";
+import { safeExternalHref } from "@/lib/safe-href";
 import { ErrorState } from "./states";
 
 const KIND_LABELS: Record<ReviewedGuideClaimKind, string> = {
@@ -174,7 +175,12 @@ export function OwnerReviewedGuides() {
                 <ul className="mt-2 space-y-3">
                   {item.sources.map((source) => (
                     <li key={source.id}>
-                      <a href={source.url} target="_blank" rel="noopener noreferrer" className="underline">
+                      <a
+                        href={safeExternalHref(source.url)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline"
+                      >
                         {source.title}
                       </a>
                       <p className="text-sm">{sourceState(source)}</p>

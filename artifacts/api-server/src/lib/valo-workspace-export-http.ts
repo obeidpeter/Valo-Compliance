@@ -3,9 +3,17 @@ import { getAuth, clerkClient } from "@clerk/express";
 import { z } from "zod";
 import { createReadStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
-import { CreateWorkspaceDataExportBody } from "@workspace/api-zod";
+import {
+  CancelWorkspaceDataExportResponse,
+  CreateWorkspaceDataExportBody,
+  CreateWorkspaceDataExportResponse,
+  GetWorkspaceDataExportResponse,
+  ListWorkspaceDataExportsResponse,
+  RetryWorkspaceDataExportResponse,
+} from "@workspace/api-zod";
 import { sameOriginMutation } from "../middlewares/valo-identity";
 import { assertWorkspaceDownloadSession } from "./valo-download-session";
+import { safeAttachmentDisposition } from "./safe-attachment";
 import {
   createWorkspaceExport,
   listWorkspaceExports,
@@ -41,25 +49,42 @@ export function makeWorkspaceExportRouter(
   });
   router.get("/workspace/data-exports", async (req, res) => {
     res.json(
-      await listWorkspaceExports(res.locals.valoActor, z.string().uuid().optional().parse(req.query.cursor)),
+      ListWorkspaceDataExportsResponse.parse(
+        await listWorkspaceExports(
+          res.locals.valoActor,
+          z.string().uuid().optional().parse(req.query.cursor),
+        ),
+      ),
     );
   });
   router.get("/workspace/data-exports/:id", async (req, res) => {
-    res.json(await getWorkspaceExport(res.locals.valoActor, z.string().uuid().parse(req.params.id)));
+    res.json(
+      GetWorkspaceDataExportResponse.parse(
+        await getWorkspaceExport(res.locals.valoActor, z.string().uuid().parse(req.params.id)),
+      ),
+    );
   });
   router.post("/workspace/data-exports", sameOriginMutation, async (req, res) => {
     const input = CreateWorkspaceDataExportBody.strict().parse(req.body);
     await verify(req, res.locals.valoActor);
-    res.status(201).json(await createWorkspaceExport(res.locals.valoActor, input.requestKey));
+    res
+      .status(201)
+      .json(
+        CreateWorkspaceDataExportResponse.parse(
+          await createWorkspaceExport(res.locals.valoActor, input.requestKey),
+        ),
+      );
   });
   router.post("/workspace/data-exports/:id/cancel", sameOriginMutation, async (req, res) => {
     await verify(req, res.locals.valoActor);
     const input = z.object({ expectedVersion: z.number().int().positive() }).strict().parse(req.body);
     res.json(
-      await cancelWorkspaceExport(
-        res.locals.valoActor,
-        z.string().uuid().parse(req.params.id),
-        input.expectedVersion,
+      CancelWorkspaceDataExportResponse.parse(
+        await cancelWorkspaceExport(
+          res.locals.valoActor,
+          z.string().uuid().parse(req.params.id),
+          input.expectedVersion,
+        ),
       ),
     );
   });
@@ -67,10 +92,12 @@ export function makeWorkspaceExportRouter(
     await verify(req, res.locals.valoActor);
     const input = z.object({ expectedVersion: z.number().int().positive() }).strict().parse(req.body);
     res.json(
-      await retryWorkspaceExport(
-        res.locals.valoActor,
-        z.string().uuid().parse(req.params.id),
-        input.expectedVersion,
+      RetryWorkspaceDataExportResponse.parse(
+        await retryWorkspaceExport(
+          res.locals.valoActor,
+          z.string().uuid().parse(req.params.id),
+          input.expectedVersion,
+        ),
       ),
     );
   });
@@ -111,7 +138,7 @@ export function makeWorkspaceExportRouter(
           }
           releaseSignal.throwIfAborted();
           res.set({
-            "Content-Disposition": 'attachment; filename="valo-workspace-data.json"',
+            "Content-Disposition": safeAttachmentDisposition("valo-workspace-data.json"),
             "Content-Type": partial ? "application/octet-stream" : "application/json; charset=utf-8",
             "Content-Length": String(end - start + 1),
             ETag: `"${proof.checksum}"`,

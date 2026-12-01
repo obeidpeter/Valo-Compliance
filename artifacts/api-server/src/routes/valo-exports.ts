@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   CreateDocumentExportHeader,
   CreateDocumentExportParams,
+  CreateDocumentExportResponse,
   ListDocumentExportsParams,
   ListDocumentExportsResponse,
   ListWorkspaceExportsResponse,
@@ -19,6 +20,7 @@ import {
   downloadExport,
 } from "../modules/exports";
 import { consumeQuota, quotaSubjectHash } from "../lib/valo-quota";
+import { safeAttachmentDisposition } from "../lib/safe-attachment";
 import { setting } from "../platform/settings";
 const router = Router();
 const paths = ["/v1/documents/:id/exports", "/v1/exports", "/v1/exports/:id/retry", "/v1/exports/:id/file"];
@@ -47,7 +49,13 @@ router.get("/v1/documents/:id/exports", async (req, res) => {
 router.post("/v1/documents/:id/exports", async (req, res) => {
   const { id } = CreateDocumentExportParams.parse(req.params);
   const headers = CreateDocumentExportHeader.parse({ "Idempotency-Key": req.get("Idempotency-Key") });
-  res.status(202).json(await requestExport(res.locals.valoActor, id, headers["Idempotency-Key"], req.body));
+  res
+    .status(202)
+    .json(
+      CreateDocumentExportResponse.parse(
+        await requestExport(res.locals.valoActor, id, headers["Idempotency-Key"], req.body),
+      ),
+    );
 });
 // The business library (DOC-005): the workspace's ready exports and the template version of each.
 router.get("/v1/exports", async (_req, res) => {
@@ -63,7 +71,7 @@ router.get("/v1/exports/:id/file", async (req, res) => {
   const file = await downloadExport(res.locals.valoActor, id);
   res.set({
     "Content-Type": file.mime,
-    "Content-Disposition": `attachment; filename="${file.filename}"`,
+    "Content-Disposition": safeAttachmentDisposition(file.filename),
     "Cache-Control": "private, no-store",
     Vary: "Cookie, Authorization",
     "X-Content-Type-Options": "nosniff",

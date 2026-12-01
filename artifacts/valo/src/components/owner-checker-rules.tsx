@@ -9,6 +9,7 @@ import {
 } from "@workspace/api-client-react";
 import { formatCount, formatDateTime, formatDay } from "@/lib/format";
 import { describeError } from "@/lib/describe-error";
+import { safeExternalHref } from "@/lib/safe-href";
 import { referralLine, referralsHeading, referralsHint } from "@/lib/library-referrals";
 import { FIGURE_LABELS } from "@/lib/result-words";
 import { ErrorState } from "./states";
@@ -238,7 +239,7 @@ export function OwnerCheckerRules() {
                   <dd>
                     {item.officialRoute ? (
                       <a
-                        href={item.officialRoute.url}
+                        href={safeExternalHref(item.officialRoute.url)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="underline"
@@ -274,7 +275,12 @@ export function OwnerCheckerRules() {
                   {item.sources.map((s, i) => (
                     <li key={`${s.title}/${i}`}>
                       {s.url ? (
-                        <a href={s.url} target="_blank" rel="noopener noreferrer" className="underline">
+                        <a
+                          href={safeExternalHref(s.url)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline"
+                        >
                           {s.title}
                         </a>
                       ) : (

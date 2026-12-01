@@ -1,6 +1,7 @@
 import { SiteLinkTo as Link } from "./site-link";
 import type { ReleasedResource, ReleasedResourceKind } from "@workspace/api-client-react";
 import { formatDay } from "@/lib/format";
+import { safeExternalHref } from "@/lib/safe-href";
 
 export const KIND_LABEL: Record<ReleasedResourceKind, string> = {
   guidance: "Guidance",
@@ -16,8 +17,9 @@ function referenceLinks(text: string, urls: readonly string[]) {
   return text.split(/(\[[^\]\n]+\]\(https:\/\/[^\s)]+\))/g).map((part, index) => {
     const link = /^\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)$/.exec(part);
     if (!link) return part;
-    return urls.includes(link[2]!) ? (
-      <a key={index} href={link[2]} target="_blank" rel="noopener noreferrer" className="underline">
+    const safeUrl = urls.includes(link[2]!) ? safeExternalHref(link[2]) : undefined;
+    return safeUrl ? (
+      <a key={index} href={safeUrl} target="_blank" rel="noopener noreferrer" className="underline">
         {link[1]}
       </a>
     ) : (
