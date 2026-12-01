@@ -16,12 +16,12 @@ The previous-version smoke check covers the purchase journey. The full release g
 
 | Migration | Statements | What the release review must account for |
 | --- | --- | --- |
-| `20261125171850_source_watch_stops` | 5 | Stops existing source watches. Reconcile affected watches and the recovery procedure. |
-| `20261125174829_source_review_owners` | 9, 10 | Updates existing source-review ownership data. Reconcile the two backfills and their recovery. |
+| `20261125171850_source_watch_stops` | 5 | Stops watches for sources whose latest registered version is retired. Record the affected watches and verify their recovery. |
+| `20261125174829_source_review_owners` | 9, 10 | Marks existing source-review work withdrawn or superseded and records completion or replacement. Reconcile both backfills against the pre-upgrade copy. |
 | `20261125221340_staff_access_object` | 2 | Removes a column default. Exercise older staff-audit writes. |
 | `20261125230122_history_digest_triggers` | 8 | Installs triggers through dynamic SQL. Check the exact affected tables and their digest continuity. |
 | `20261126032901_bundle_orders` | 1 | Removes the old single-order entitlement index. Check the older issuance and reversal paths. |
 | `20261126151429_drafter_login` and `20261126160415_reviewer_login` | 1 each | Create or change roles through procedural SQL. Verify their grants and older drafting and review connections. |
-| `20261126174600_history_digest_change_triggers` | 2 | Revokes a public function privilege. Check which roles older code uses for that function. |
+| `20261126174600_history_digest_change_triggers` | 2 | Revokes public privileges on the history-digest change sequence. Exercise older history writes and confirm that the trigger owner can obtain sequence values. |
 
 For an approved live upgrade, take a new backup and capture the current privacy controls under the established migration plan. Preserve the development checkout's local edits. The tested fallback is the recorded application revision with the pre-upgrade restore. Reconcile financial changes and replay authenticated erasures before switching traffic to any restored database. The original database received no migrations in this rehearsal.
