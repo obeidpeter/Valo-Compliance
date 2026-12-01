@@ -147,7 +147,8 @@
         "20261127194345_payment_check_guard",
         "20261127203546_payment_event_settlements",
         "20261127203554_payment_event_settlement_guard",
-        "20261127231133_payment_lists"
+        "20261127231133_payment_lists",
+        "20261201185510_skip_erased_edition_notices"
       ],
       "file": "artifacts/api-server/src/lib/valo-release-record.integration.test.ts",
       "tests": [
