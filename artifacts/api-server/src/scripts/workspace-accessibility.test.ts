@@ -4001,8 +4001,7 @@ test("the reminders screen says in plain words whether emails are being sent and
   try {
     await ready(page);
     await expect(page.getByTestId("status-delivery")).toHaveText(
-      "Test emails only" +
-        "Test reminders go only to the workspace owner's verified email address.",
+      "Test emails only" + "Test reminders go only to the workspace owner's verified email address.",
     );
     assert.deepEqual(await phoneProblems(page, "the reminders, with five in the log"), []);
     assert.deepEqual(errors, []);
