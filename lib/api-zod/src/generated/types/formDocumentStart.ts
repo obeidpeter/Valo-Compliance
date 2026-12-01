@@ -10,6 +10,8 @@ import type { FormAnswers } from './formAnswers';
 export interface FormDocumentStart {
   /** @pattern ^TPL-[0-9]{2}$ */
   templateId: string;
+  /** The currently downloadable edition selected in My Templates. Starting rechecks access to this specific edition. */
+  ownedEdition?: string;
   /**
      * The document's title. The template's own name when it is not given.
      * @minLength 1

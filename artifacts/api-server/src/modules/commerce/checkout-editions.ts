@@ -12,15 +12,7 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
  * editions, under the access rule its order recorded (slice 3b): an order made before the rule had a
  * record carries.
  */
-export function verifiedEditions(actor: WorkspaceActor) {
-  return sql`select e.content_version_id as edition, bool_or(o.carries_to_later_editions is not false) as carries
-    from public.valo_entitlements e
-    join public.valo_orders o on o.id = e.order_id and o.workspace_id = e.workspace_id
-    where e.workspace_id = ${actor.workspaceId}::uuid and e.status = 'active'
-      and o.status = 'verified_success' and length(o.provider_transaction_id) > 0
-      and public.valo_order_terms_hold(o.id, e.content_version_id)
-    group by e.content_version_id`;
-}
+export { verifiedEditions } from "../workspaces";
 
 export async function lockCheckoutWorkspace(tx: Tx, workspaceId: string) {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${workspaceId}))`);

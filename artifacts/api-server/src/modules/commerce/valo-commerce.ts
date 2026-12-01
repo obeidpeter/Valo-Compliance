@@ -1,6 +1,8 @@
 import { randomUUID, createHash } from "node:crypto";
 import { syntheticReceiptBlockers } from "./valo-receipt-provenance";
 import { premiumEditions, type PremiumEdition } from "./premium-editions";
+import { baselineTemplates } from "@workspace/valo-core";
+import { liveLibraryTemplates } from "../manual-library";
 import { and, desc, eq, sql, inArray } from "drizzle-orm";
 import {
   db,
@@ -159,6 +161,11 @@ type OwnedPrice = { offerId: string; edition: string; title: string; carries: bo
 async function commercialCatalogue(ownedPrices: OwnedPrice[] = []) {
   const [released, prices] = await Promise.all([liveOperationalVersions(), activeTemplatePrices()]);
   const reviewedIds = new Set(released.filter((v) => !isFreeBaselineTemplate(v.templateId)).map((v) => v.id));
+  const guided = baselineTemplates.filter((t) => t.access === "premium" && t.guided);
+  const guidedEditions = new Map<string, string>();
+  for (const version of released) {
+    if (guided.some((t) => t.id === version.templateId)) guidedEditions.set(version.id, version.templateId);
+  }
   // The staff library's published premium editions download for their buyers; one held for its review
   // is not offered (docs/architecture/guidance-currency.md, slice 2).
   const manualIds = new Set<string>();
@@ -168,6 +175,12 @@ async function commercialCatalogue(ownedPrices: OwnedPrice[] = []) {
     for (const { edition, held } of rows) {
       manualIds.add(edition);
       if (!held) offeredManualIds.add(edition);
+    }
+    if (ownedPrices.length && offeredManualIds.size) {
+      for (const row of await liveLibraryTemplates(db)) {
+        const template = guided.find((t) => t.title.toLowerCase() === row.title.toLowerCase());
+        if (template && offeredManualIds.has(row.id)) guidedEditions.set(row.id, template.id);
+      }
     }
   }
   const offers = prices
@@ -220,6 +233,9 @@ async function commercialCatalogue(ownedPrices: OwnedPrice[] = []) {
     }
   }
   const download = (edition: string, manual: boolean) => ({
+    ...(guidedEditions.has(edition) && {
+      guidedStart: { templateId: guidedEditions.get(edition)!, edition },
+    }),
     downloadPath: manual
       ? "/api/workspace/manual-premium-templates/" + edition + "/download"
       : "/api/workspace/templates/" + edition + "/files/docx",

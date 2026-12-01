@@ -3,6 +3,7 @@ import { Download } from "lucide-react";
 import type { OwnedCheckoutDownload } from "@workspace/api-client-react";
 import { formatCount } from "@/lib/format";
 import { basePath } from "@/lib/env";
+import { StartTemplateDocument } from "./start-template-document";
 
 export function OwnedChoice({ file }: { file: OwnedCheckoutDownload }) {
   return (
@@ -86,6 +87,13 @@ export function MyTemplates({ editions }: { editions: ReadonlyMap<string, OwnedC
             >
               <h3 className="min-w-0 break-words font-semibold">{file.title}</h3>
               <div className="flex flex-wrap gap-2">
+                {file.guidedStart && (
+                  <StartTemplateDocument
+                    templateId={file.guidedStart.templateId}
+                    title={file.title}
+                    ownedEdition={file.guidedStart.edition}
+                  />
+                )}
                 <a
                   href={basePath + file.downloadPath}
                   aria-label={`Download ${file.title}`}

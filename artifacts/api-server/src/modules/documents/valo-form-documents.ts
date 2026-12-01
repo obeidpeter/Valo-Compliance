@@ -11,6 +11,7 @@ import { formAnswerIssues, formDocumentContent, formFit } from "@workspace/valo-
 import { GUIDED_SPECS_V2 } from "@workspace/valo-core/guided-specs-v2";
 import { GUIDED_V2_PREFIX, type GuidedDataV2, type GuidedSpecV2 } from "@workspace/valo-core/guided-v2";
 import { ValoProblem } from "../../platform/valo-problem";
+import { verifiedEditions, type WorkspaceActor } from "../workspaces";
 
 /**
  * Form documents (forms v2, docs/architecture/forms-v2.md, slice 5): a document started from a
@@ -48,6 +49,36 @@ export async function holdsTemplate(tx: Tx, templateId: string) {
 }
 /** The premium forms (TPL-13 to TPL-17), by template id. */
 export const premiumFormIds = () => [...premiumForms.keys()];
+
+/** Authorize the edition named by the card inside the write transaction. Library titles are the
+ * registered keys for manual releases; reviewed versions have their own canonical template IDs. */
+export async function assertOwnedFormEdition(
+  tx: Tx,
+  actor: WorkspaceActor,
+  templateId: string,
+  edition: string,
+) {
+  const title = premiumForms.get(templateId);
+  if (!title) throw new ValoProblem(404, "This edition has no guided document.");
+  const { rows } = await tx.execute<{ available: boolean }>(sql`
+    with bought as (${verifiedEditions(actor)})
+    select exists (
+      select 1 from public.valo_live_manual_templates() m
+      where m.id = ${edition}::uuid and m.kind = 'premium_template' and lower(m.title) = lower(${title})
+        and (exists (select from bought where edition = m.id)
+          or exists (select from public.valo_workspace_carried_editions() c join bought b on b.edition = c.bought where c.edition = m.id and b.carries))
+    ) or exists (
+      select from public.valo_content_versions v
+      join public.valo_content_versions original on original.template_id = v.template_id
+      join bought b on b.edition = original.id
+      where v.id = ${edition}::uuid and v.template_id = ${templateId}
+        and v.status = 'published' and v.review_by > now() and (b.edition = v.id or b.carries)
+        and not exists (select from public.valo_content_versions later where later.template_id = v.template_id
+          and later.version > v.version and later.status in ('published','withdrawn'))
+    ) as available`);
+  if (!rows[0]?.available)
+    throw new ValoProblem(403, "This edition is no longer available to start. Refresh My Templates.");
+}
 /** A workspace may start a premium form, or add one to a document, only while it holds a verified
  * purchase of a live edition of its template (forms v2, slice 1). The database function answers for
  * the workspace this transaction is scoped to and for nothing else. A document already made stays the

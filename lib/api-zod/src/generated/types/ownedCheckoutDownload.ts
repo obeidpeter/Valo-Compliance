@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { OwnedCheckoutDownloadCarried } from './ownedCheckoutDownloadCarried';
+import type { OwnedCheckoutDownloadGuidedStart } from './ownedCheckoutDownloadGuidedStart';
 
 export interface OwnedCheckoutDownload {
   offerId: string;
@@ -16,6 +17,7 @@ export interface OwnedCheckoutDownload {
   downloadPath: string;
   /** Optional same-origin PDF file path for multi-format reviewed editions. */
   pdfDownloadPath?: string;
+  guidedStart?: OwnedCheckoutDownloadGuidedStart;
   /** Present when the edition bought was replaced: the download is the template's released edition, which the purchase carries to at no further charge (docs/architecture/editions.md). */
   carried?: OwnedCheckoutDownloadCarried;
 }

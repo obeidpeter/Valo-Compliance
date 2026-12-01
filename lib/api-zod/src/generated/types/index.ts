@@ -257,6 +257,7 @@ export * from './operationalAlerts';
 export * from './operationalAlertState';
 export * from './ownedCheckoutDownload';
 export * from './ownedCheckoutDownloadCarried';
+export * from './ownedCheckoutDownloadGuidedStart';
 export * from './ownerBundleExactTerms';
 export * from './ownerBundlePage';
 export * from './ownerBundlePreview';
