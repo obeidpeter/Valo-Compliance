@@ -2,7 +2,7 @@ import { relative, sep } from "node:path";
 
 /**
  * The roles that own a dependency advisory, as the specification names them. The owner names who
- * holds each role, outside this public repository.
+ * holds each role, outside this repository.
  */
 export const ADVISORY_OWNERS = ["Engineering lead", "Security lead"] as const;
 export type AdvisoryOwner = (typeof ADVISORY_OWNERS)[number];

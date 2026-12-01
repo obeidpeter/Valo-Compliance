@@ -38,7 +38,7 @@
     },
     {
       "id": "KI-008",
-      "summary": "The repository is public by owner decision (16 November 2026), so OPS-005's private repository does not hold, and whether main is protected is an account setting the repository cannot show.",
+      "summary": "The repository was made private on 1 December 2026 (commits before that date were public by the 16 November 2026 decision); current private visibility and main branch protection remain GitHub account settings the repository itself cannot prove.",
       "requirements": ["OPS-005"]
     },
     {

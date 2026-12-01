@@ -206,10 +206,11 @@ Each slice is its own pull request.
 - **The database test** gives each of two workspaces one notice of each kind, erases one workspace, and
   finds that workspace's notices gone and the other's kept. Its replay check calls the replay once for
   each phase the erasure has, rather than a fixed number of times.
-- **What it does not reach.** A purchase is kept after an erasure, as a financial record. If the
-  template it bought is later replaced or withdrawn, a notice to the erased workspace is written again.
-  It names the template, its version and how many of the workspace's documents it concerns, not the
-  person. A replay after a restore removes it; nothing else does yet.
+- **Later template editions after erasure.** A purchase is kept after an erasure, as a financial record.
+  Migration `20261201185510_skip_erased_edition_notices` updates `valo_note_library_edition()` and
+  `valo_note_reviewed_edition()` so replacing or withdrawing a bought template edition skips any
+  workspace that holds a row in `valo_privacy_tombstones`, matching `valo_rule_notices`
+  ([runbook](../valo/migration-erased-edition-notices.md)).
 
 ## The owner's points
 

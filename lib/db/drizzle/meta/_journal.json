@@ -967,6 +967,13 @@
       "when": 1795993887098,
       "tag": "20261129231127_support_emails",
       "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "7",
+      "when": 1796151310736,
+      "tag": "20261201185510_skip_erased_edition_notices",
+      "breakpoints": true
     }
   ]
 }
