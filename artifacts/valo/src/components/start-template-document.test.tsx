@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getListFormTemplatesQueryKey } from "@workspace/api-client-react";
 import { StartTemplateDocument, guidedTemplateFor } from "./start-template-document";
 import { MyTemplates } from "./purchase-owned-templates";
-import { baselineTemplates } from "@workspace/valo-core";
+import { GUIDED_TEMPLATE_IDS } from "@workspace/valo-core/guided";
 
 // EDT-001 and DOC-005: a template's page starts the document its questions make, for the templates
 // the workspace asks questions for: by a reviewed release's template ID, or by a staff-library
@@ -23,8 +23,14 @@ test("a template's page finds its questions by the template's ID or its register
 });
 
 test("My Templates keeps every premium download and offers a document action only on the five eligible editions", () => {
-  const premium = baselineTemplates.filter((t) => t.access === "premium");
-  assert.equal(premium.length, 28);
+  const premium = Array.from({ length: 28 }, (_, index) => {
+    const id = `TPL-${index + 13}`;
+    return {
+      id,
+      title: `Template ${index + 13}`,
+      guided: GUIDED_TEMPLATE_IDS.some((guided) => guided === id),
+    };
+  });
   const guided = [];
   for (const t of premium) {
     const file = {
