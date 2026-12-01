@@ -72,8 +72,7 @@ approves them. Development uses synthetic data and sandbox transactions only.
 
 ## Repository safeguards
 
-The repository is public by owner decision (16 November 2026), so every commit
-is published: never commit secrets, credentials or real customer data. `main`
-is the release branch and holds only the initial commit;
-`feature/valo-p0-foundation` is the integration branch. Do not force-push,
-delete history or bypass review.
+The repository was public from 16 November 2026 and made private by owner decision on 1 December 2026
+(historical commits before that date were previously public): never commit secrets, credentials or real
+customer data. `main` is the release branch and holds only the initial commit;
+`feature/valo-p0-foundation` is the integration branch. Do not force-push, delete history or bypass review.
