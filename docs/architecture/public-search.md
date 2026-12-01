@@ -72,7 +72,11 @@ item has every word came second, and is under "The closest items" below.
 
 **The order of results.** An item scores for each wanted word: most where its title has the word or
 another word for the same thing, less where its title is only filed under it, less again where a
-title word only begins with it, and least where the word is elsewhere in the item. A title that is
+title word only begins with it, and least where the word is elsewhere in the item. When two items
+have the same matched-word score, a smaller tie-breaker (< 1, so an extra matched word anywhere
+still wins) prefers the title that matches a higher share of its own wanted words, so a concise
+title like "Tax" ranks ahead of a long guide title that mentions "tax" once regardless of list
+order. A title that is
 the search comes first, then one that begins with it, then one that has its words together. Those
 three now count whole words only, so "hospital" is not found inside "hospitality". Without that, a
 search for "hospital" put the hospitality pages above the healthcare ones it is filed under.
@@ -86,7 +90,7 @@ search finds. It says nothing about what an item covers.
 | --- | --- | --- | --- | --- |
 | The curated 50 | Before any change | 29 | 50 | 50 |
 | A second 50 | After the changes made for the first | 41 | 47 | 50 |
-| A third 50, worded more loosely | After the changes made for the second | 29 | 42 | 45 |
+| A third 50, worded more loosely | After the changes made for the second | 29 | 42 | 47 |
 
 **The first number of each row is the honest one for searches the search has not met.** The curated
 set was the one the changes were made against. The second and third were each written after the
@@ -119,13 +123,16 @@ typed. These have some of them." above the results.
 - **A search an item answers in full is as it was.** The closest items are listed only where the
   results would have been empty.
 
-**Six of the eleven are now found**: all three of the second set, and "data access request", "minutes
-and actions" and "NAFDAC permit" of the third. **Five are still missed**, and are named in the test,
+**Eight of the eleven are now found**: all three of the second set, and "data access request",
+"employment letter", "minutes and actions", "NAFDAC permit" and "tax consultant" of the third (the
+title-coverage tie-breaker resolves "employment letter" and "tax consultant" in both list orders).
+**Three are still missed**, and are named in the test,
 which fails if one of them starts to pass or another starts to fail:
 
 - "customer receipts": an item has both words, and it is not the guide the search was written for.
-- "employment letter", "privacy notice for customers", "filing documents" and "tax consultant": other
-  items have as many of the search's words as its own item has, or more.
+- "privacy notice for customers" and "filing documents": other items have as many of the search's
+  words as its own item has, or more, because the typed words do not appear in the target's title
+  and opening summary.
 
 ## The filters
 

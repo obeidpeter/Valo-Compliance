@@ -278,24 +278,19 @@ test("50 curated searches across templates, guides to the rules, articles, indus
   assert.deepEqual(missed(curated), []);
 });
 
-test("of two further sets of 50 searches across the five kinds, 50 and 45 find their item in the first three results, and the five that do not are the ones named", () => {
+test("of two further sets of 50 searches across the five kinds, 50 and 47 find their item in the first three results, and the three that do not are the ones named", () => {
   for (const set of [second, third]) {
     assert.equal(set.length, 50);
     assert.deepEqual(byKind(set), spread);
   }
   assert.equal(new Set([...curated, ...second, ...third].map(([q]) => q.toLowerCase())).size, 150);
   // Where no item has every word of a search, the items that have the most of its words are listed,
-  // and its item is among the first three of them: so 3 of the second set and 3 of the third are found.
+  // and concise titles that match a higher share of their words break equal-score ties: so all 3 of
+  // the second set and 5 of the third are found.
   assert.deepEqual(missed(second), []);
-  // The five still missed: other items have every word of one of them, or as many of its words as its
-  // own item has.
-  assert.deepEqual(missed(third), [
-    "employment letter",
-    "privacy notice for customers",
-    "customer receipts",
-    "filing documents",
-    "tax consultant",
-  ]);
+  // The three still missed: another item has every word of one of them, or the expected item lacks
+  // the typed words in its title and opening summary.
+  assert.deepEqual(missed(third), ["privacy notice for customers", "customer receipts", "filing documents"]);
 });
 
 test("the type and industry filters narrow a search over all five kinds, alone and together", () => {
@@ -420,8 +415,9 @@ test("the small words of a question are left out of a search that has other word
   // No item has "how", and the search still finds the two that have "write" and "quotation".
   assert.deepEqual(order(items, "how to write a quotation"), ["guide"]);
   assert.deepEqual(order(items, "what is a quotation"), ["form", "guide"]);
-  // No item has "keep": the two that have "quotation" are the closest, and "long" is not asked of them.
-  assert.deepEqual(order(items, "how long should I keep a quotation for"), ["~guide", "~form"]);
+  // No item has "keep": the two that have "quotation" are the closest, "long" is not asked of them,
+  // and the focused single-word title ranks ahead of the longer sentence title.
+  assert.deepEqual(order(items, "how long should I keep a quotation for"), ["~form", "~guide"]);
   assert.deepEqual(order(items, "how much is the quotation"), ["form", "guide"]);
   // A search of small words alone is a search for them.
   assert.deepEqual(order(items, "how to"), ["about"]);
@@ -593,4 +589,19 @@ test("an item that has every wanted word is found; when none has, the items that
   assert.equal("closest" in paginateReleasedItems(items), false);
   assert.deepEqual(order(items, "?!"), ["a", "b", "c"]);
   assert.deepEqual(order(items, "   "), ["a", "b", "c"]);
+});
+
+test("when matched-word scores tie, a title with a higher share of matched words ranks first without overriding an extra word match", () => {
+  const longItem = entry("long", "Keep company annual returns separate from tax filings");
+  const shortItem = entry("short", "Tax");
+  const extraItem = entry(
+    "extra",
+    "Keep company annual returns separate from tax filings",
+    "Also covers zebra topics.",
+  );
+  // Both "long" and "short" match only "tax" in their titles on a closest-item search; "short" wins in both list orders.
+  assert.deepEqual(order([longItem, shortItem], "tax unknownword"), ["~short", "~long"]);
+  assert.deepEqual(order([shortItem, longItem], "tax unknownword"), ["~short", "~long"]);
+  // An item that matches an extra word in its summary still beats a shorter title that matches fewer words.
+  assert.deepEqual(order([longItem, shortItem, extraItem], "tax zebra"), ["extra"]);
 });

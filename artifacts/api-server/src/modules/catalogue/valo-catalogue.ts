@@ -73,7 +73,9 @@ function runAt(title: readonly string[], run: readonly string[]) {
 /**
  * How well an item answers a search (docs/architecture/public-search.md): how many of the words it
  * must have it has and lacks, and a score that is more the more of the wanted words its title has,
- * and most when its title is the search, begins with it or has its words together.
+ * and most when its title is the search, begins with it or has its words together. When two items
+ * tie on matched-word score, a title with a higher share of its words matched ranks ahead of a
+ * longer title that happens to contain one matched word.
  *
  * A word is found where the item has a word that begins with it, another word for the same thing, or
  * the word the site files it under. An item's title, description, category, industry and kind are all
@@ -98,7 +100,8 @@ export function searchScore(q: string) {
       );
     let score = 0,
       has = 0,
-      lacks = 0;
+      lacks = 0,
+      titleHits = 0;
     for (const word of wanted) {
       const same = sameAs(word) ?? [word],
         filed = filedUnder(word);
@@ -109,7 +112,22 @@ export function searchScore(q: string) {
         continue;
       }
       if (needed.has(word)) has++;
-      score += sameIn(title) ? 30 : filedIn(title) ? 20 : begins(title, word) ? 10 : 1;
+      if (sameIn(title)) {
+        score += 30;
+        titleHits++;
+      } else if (filedIn(title)) {
+        score += 20;
+        titleHits++;
+      } else if (begins(title, word)) {
+        score += 10;
+        titleHits++;
+      } else {
+        score += 1;
+      }
+    }
+    if (titleHits > 0) {
+      const titleLength = Math.max(1, wantedWords(title.words).length);
+      score += Math.round((Math.min(titleHits, titleLength) / titleLength) * 100) / 1000;
     }
     const names = [said(title.words), said(title.words, false)];
     const together = Math.max(
