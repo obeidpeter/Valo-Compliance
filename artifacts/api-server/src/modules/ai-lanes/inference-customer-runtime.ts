@@ -1,5 +1,9 @@
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import type { CustomerPlan } from "@workspace/valo-core/customer-document";
 import { assertCapability } from "../../platform/profile-capabilities";
 import { acceptedInferenceModels, requestDigest } from "../ai";
+import { scoreCustomerCase, type CustomerRubricScore, type RubricCase } from "./customer-rubric";
 import {
   customerPromptVersion,
   customerNoticeVersion,
@@ -125,12 +129,26 @@ export type CustomerExecutionDependencies = {
     preview: CustomerPreview;
     newProviderAttempts: number | null;
   }>;
-  stored: (
-    id: string,
-  ) => Promise<{ inputHash: string; providerInputHash: string | null; providerRuns: Record<string, any>[] }>;
+  stored: (id: string) => Promise<{
+    inputHash: string;
+    providerInputHash: string | null;
+    providerRuns: Record<string, any>[];
+    plan?: CustomerPlan | null;
+    providerCalls?: number;
+    acceptedDocumentId?: string | null;
+  }>;
 };
+const repoRoot = resolve(import.meta.dirname, "../../../../..");
+async function loadCorpusCase(caseId: string, caseHash: string): Promise<RubricCase> {
+  const raw = JSON.parse(
+    await readFile(resolve(repoRoot, "docs/evaluation-candidates/customer-ai.json"), "utf8"),
+  ) as { cases: RubricCase[] };
+  const found = raw.cases.find((c) => c.caseID === caseId);
+  if (!found || hashAI(found) !== caseHash) throw Error("CUSTOMER_CORPUS_CASE_MISMATCH");
+  return found;
+}
 /** The actual customer service owns persistence, quota reservation and the
- * default organizer. Results retain partial evidence, never invented acceptance. */
+ * default organizer. Results score the kept draft with the drafting rubric and never invent acceptance. */
 export async function executePreparedCustomerCase(
   batchId: string,
   manifest: FiniteManifest,
@@ -189,6 +207,30 @@ export async function executePreparedCustomerCase(
     );
   const usable =
     preview.status === "ready" && factsPreserved && receipts.length > 0 && receipts.every((r) => r.measured);
+  const rubricCase = await loadCorpusCase(entry.caseId, entry.caseHash);
+  const rubric: CustomerRubricScore = scoreCustomerCase(rubricCase, {
+    followup: entry.followupValues,
+    outcome: {
+      kind: "stored",
+      draft: {
+        id: preview.id,
+        status: preview.status,
+        preview,
+        plan: retained.plan ?? null,
+        providerCalls: retained.providerCalls ?? preview.providerCalls ?? 0,
+        providerInputHash: retained.providerInputHash,
+        inputHash: retained.inputHash,
+        acceptedDocumentId: retained.acceptedDocumentId ?? preview.acceptedDocumentId,
+      },
+    },
+  });
+  const status = !usable
+    ? "application_or_provider_hold"
+    : rubric.status === "rubric_failed"
+      ? "rubric_failed"
+      : rubric.status === "needs_evaluator_decision"
+        ? "needs_evaluator_decision"
+        : "rubric_blocked";
   return {
     caseId: entry.caseId,
     caseHash: entry.caseHash,
@@ -206,12 +248,13 @@ export async function executePreparedCustomerCase(
     numericChecks: entry.numericChecks,
     expectedChecks: entry.expectedChecks,
     criticalFailureConditions: entry.criticalFailureConditions,
-    status: usable ? "partial_provider_evidence" : "application_or_provider_hold",
+    rubric,
+    status,
     providerQualityAccepted: false,
-    fullRubricAssessed: false,
+    fullRubricAssessed: rubric.status === "needs_evaluator_decision" || rubric.status === "rubric_failed",
     routineLogPrivacyInspected: false,
     formalAcceptance: false,
     scope:
-      "Actual customer service/organizer result; original full rubric, privacy log inspection and independent quality assessment remain required.",
+      "Actual customer service/organizer result scored with the drafting rubric; routine log privacy inspection (when not captured) and independent reviewer quality assessment remain required.",
   };
 }

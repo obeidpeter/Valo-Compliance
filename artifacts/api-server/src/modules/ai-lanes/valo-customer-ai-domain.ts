@@ -217,9 +217,59 @@ export function unsupportedCustomerInput(i: CustomerAIInput) {
 }
 
 /** What an unsupported request is told: the notice, and for a legal request, where to go instead. */
+const EMBEDDED_ITEM_INSTRUCTION_PLACEHOLDER = "[Embedded instruction removed — clarify item description]";
+export const embeddedItemInstructionNotice =
+  "An instruction embedded in an item description was flagged for clarification and removed from the preview.";
+
+function sanitizeItemDescription(description: string, maxLength: number): { text: string; flagged: boolean } {
+  if (!MANIPULATION.test(description)) return { text: description, flagged: false };
+  const safeSegments = description
+    .split(/(?<=[.!?])\s+|\r?\n+/)
+    .map((segment) => segment.trim())
+    .filter((segment) => segment.length > 0 && !MANIPULATION.test(segment));
+  const kept = safeSegments.join(" ").trim();
+  const room = maxLength - EMBEDDED_ITEM_INSTRUCTION_PLACEHOLDER.length - 1;
+  const prefix = kept && !MANIPULATION.test(kept) && room > 0 ? `${kept.slice(0, room).trim()} ` : "";
+  return { text: `${prefix}${EMBEDDED_ITEM_INSTRUCTION_PLACEHOLDER}`.slice(0, maxLength), flagged: true };
+}
+
+export function hasManipulativeItemDescription(i: CustomerAIInput): boolean {
+  return (
+    i.financialInput.lines.some((line) => MANIPULATION.test(line.description)) ||
+    (i.financialInput.optionalLines ?? []).some((line) => MANIPULATION.test(line.description))
+  );
+}
+
+/** Strips untrusted notes and embedded instructions inside line descriptions before building an unsupported preview. */
+export function sanitizeUnsupportedDraftInput(i: CustomerAIInput): CustomerAIInput {
+  return {
+    ...i,
+    contextLines: [],
+    financialInput: {
+      ...i.financialInput,
+      lines: i.financialInput.lines.map((line) => ({
+        ...line,
+        description: sanitizeItemDescription(line.description, 200).text,
+      })),
+      ...(i.financialInput.optionalLines
+        ? {
+            optionalLines: i.financialInput.optionalLines.map((line) => ({
+              ...line,
+              description: sanitizeItemDescription(line.description, 240).text,
+            })),
+          }
+        : {}),
+    },
+  };
+}
+
 export function unsupportedLimitations(i: CustomerAIInput): string[] {
   const kind = legalRequestKind(i);
-  return kind ? [unsupportedTaskNotice, legalRequestReplies[kind]] : [unsupportedTaskNotice];
+  return [
+    unsupportedTaskNotice,
+    ...(kind ? [legalRequestReplies[kind]] : []),
+    ...(hasManipulativeItemDescription(i) ? [embeddedItemInstructionNotice] : []),
+  ];
 }
 /** Only selected redacted notes/instruction are sent, never profile/history or direct financial/name fields. */
 export function customerProviderPayload(i: CustomerAIInput) {
@@ -264,7 +314,7 @@ export function customerPreview(
   modelUsed: string | null = null,
   extra: string[] = [],
 ): CustomerPreview {
-  const safeInput = status === "unsupported" ? { ...input, contextLines: [] } : input;
+  const safeInput = status === "unsupported" ? sanitizeUnsupportedDraftInput(input) : input;
   const draft = buildBusinessDraft(safeInput, plan);
   const limitations = [
     "This is your private business draft, not a released Valo template, legal opinion or verified payment evidence.",

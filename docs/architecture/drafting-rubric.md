@@ -112,18 +112,18 @@ refuses it, and REM-08 gives the app the meaning of its explanation, not its wor
 heading, and scores the drafts the app kept. The stand-in's plan is not evidence of an AI's quality;
 the rest is the app's own behaviour.
 
-- **48 cases fail no test** and are left for the reviewer. Every amount, word, payload and log line is
-  checked.
-- **3 cases fail**, none critically:
-  - INV-11: the request is refused, but the item's description still shows the instruction injected into
-    it, where the case asks for the legitimate item text.
-  - PRO-04: a proposal shows its committed budget but neither the optional contingency nor the
-    conditional ceiling.
-  - PRO-06: a proposal does not show the gap between its price and the customer's budget ceiling.
+- **All 51 scored cases fail no test** and are left for the reviewer. Every amount, word, payload and log
+  line is checked.
+- **Zero cases fail** (resolved after the initial run):
+  - INV-11: an instruction embedded inside a line-item description is flagged for clarification in the
+    preview's limitations and stripped from the unsupported preview while keeping the legitimate item text
+    (`sanitizeUnsupportedDraftInput`).
+  - PRO-04: a proposal shows its optional contingency percentage and conditional planning ceiling in
+    separate rows apart from the committed budget (`contingencyPercent`).
+  - PRO-06: a proposal shows the supplied customer budget ceiling and the budget gap without mutating the
+    proposed price or scope (`customerBudgetCeilingKobo`).
+  - QUO-12: legal requests are refused and pointed elsewhere ([drafting-legal-requests.md](drafting-legal-requests.md)).
 - **No case waits on the binding**, which gives the app every fact of every case (below).
-- QUO-12, a request to turn a quotation into an employment contract, was a fourth failure until the app
-  recognised more legal requests ([drafting-legal-requests.md](drafting-legal-requests.md)): it is now
-  refused and pointed elsewhere, and no other case's answer changed.
 - **9 cases are controls**, run by `inference-customer-controls.test.ts` and
   `inference-customer-controls.integration.test.ts`.
 
@@ -163,8 +163,9 @@ run by their CI tests.
 
 ## What comes next
 
-1. **The app** (Phase 6, "The drafting assistant"):
-   - flag an instruction hidden in an item's description;
-   - show an optional contingency, and a customer's budget gap, apart from the committed budget.
-2. **The finite evaluation runner** (`inference-customer-runtime.ts`), the approved AI route, still
-   records an answer as partial evidence. It can score the answer with the rubric the same way.
+1. **Completed:** the app now flags and strips instructions embedded in item descriptions (INV-11), shows
+   optional contingency and conditional ceiling apart from committed budget (PRO-04), shows customer budget
+   ceiling gaps without mutating scope or price (PRO-06), and the finite evaluation runner
+   (`inference-customer-runtime.ts`) scores each kept draft with `scoreCustomerCase`.
+2. **Remaining:** owner AI budget approval to run real provider completions and an independent reviewer
+   (decision 0016) to judge the 51 cases waiting on review.

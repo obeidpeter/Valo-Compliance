@@ -307,6 +307,8 @@ export const createCustomerAIDraftBodyFinancialInputCurrencyMax = 3;
 
 export const createCustomerAIDraftBodyFinancialInputRequestedTotalKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const createCustomerAIDraftBodyFinancialInputDisputedKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const createCustomerAIDraftBodyFinancialInputContingencyPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const createCustomerAIDraftBodyFinancialInputCustomerBudgetCeilingKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const createCustomerAIDraftBodyFinancialInputOptionalLinesItemDescriptionMax = 240;
 
 export const createCustomerAIDraftBodyFinancialInputOptionalLinesItemQuantityRegExp = new RegExp('^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,3})?$');
@@ -351,6 +353,8 @@ export const CreateCustomerAIDraftBody = zod.object({
   "currency": zod.string().min(createCustomerAIDraftBodyFinancialInputCurrencyMin).max(createCustomerAIDraftBodyFinancialInputCurrencyMax).optional(),
   "requestedTotalKobo": zod.string().regex(createCustomerAIDraftBodyFinancialInputRequestedTotalKoboRegExp).optional(),
   "disputedKobo": zod.string().regex(createCustomerAIDraftBodyFinancialInputDisputedKoboRegExp).optional(),
+  "contingencyPercent": zod.string().regex(createCustomerAIDraftBodyFinancialInputContingencyPercentRegExp).optional(),
+  "customerBudgetCeilingKobo": zod.string().regex(createCustomerAIDraftBodyFinancialInputCustomerBudgetCeilingKoboRegExp).optional(),
   "optionalLines": zod.array(zod.object({
   "description": zod.string().min(1).max(createCustomerAIDraftBodyFinancialInputOptionalLinesItemDescriptionMax),
   "quantity": zod.string().regex(createCustomerAIDraftBodyFinancialInputOptionalLinesItemQuantityRegExp),
@@ -431,6 +435,8 @@ export const createCustomerAIDraftResponseContentFinancialInputCurrencyMax = 3;
 
 export const createCustomerAIDraftResponseContentFinancialInputRequestedTotalKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const createCustomerAIDraftResponseContentFinancialInputDisputedKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const createCustomerAIDraftResponseContentFinancialInputContingencyPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const createCustomerAIDraftResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const createCustomerAIDraftResponseContentFinancialInputOptionalLinesItemDescriptionMax = 240;
 
 export const createCustomerAIDraftResponseContentFinancialInputOptionalLinesItemQuantityRegExp = new RegExp('^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,3})?$');
@@ -494,6 +500,8 @@ export const CreateCustomerAIDraftResponse = zod.object({
   "currency": zod.string().min(createCustomerAIDraftResponseContentFinancialInputCurrencyMin).max(createCustomerAIDraftResponseContentFinancialInputCurrencyMax).optional(),
   "requestedTotalKobo": zod.string().regex(createCustomerAIDraftResponseContentFinancialInputRequestedTotalKoboRegExp).optional(),
   "disputedKobo": zod.string().regex(createCustomerAIDraftResponseContentFinancialInputDisputedKoboRegExp).optional(),
+  "contingencyPercent": zod.string().regex(createCustomerAIDraftResponseContentFinancialInputContingencyPercentRegExp).optional(),
+  "customerBudgetCeilingKobo": zod.string().regex(createCustomerAIDraftResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp).optional(),
   "optionalLines": zod.array(zod.object({
   "description": zod.string().min(1).max(createCustomerAIDraftResponseContentFinancialInputOptionalLinesItemDescriptionMax),
   "quantity": zod.string().regex(createCustomerAIDraftResponseContentFinancialInputOptionalLinesItemQuantityRegExp),
@@ -589,6 +597,8 @@ export const getCustomerAIDraftResponseContentFinancialInputCurrencyMax = 3;
 
 export const getCustomerAIDraftResponseContentFinancialInputRequestedTotalKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const getCustomerAIDraftResponseContentFinancialInputDisputedKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const getCustomerAIDraftResponseContentFinancialInputContingencyPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const getCustomerAIDraftResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const getCustomerAIDraftResponseContentFinancialInputOptionalLinesItemDescriptionMax = 240;
 
 export const getCustomerAIDraftResponseContentFinancialInputOptionalLinesItemQuantityRegExp = new RegExp('^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,3})?$');
@@ -652,6 +662,8 @@ export const GetCustomerAIDraftResponse = zod.object({
   "currency": zod.string().min(getCustomerAIDraftResponseContentFinancialInputCurrencyMin).max(getCustomerAIDraftResponseContentFinancialInputCurrencyMax).optional(),
   "requestedTotalKobo": zod.string().regex(getCustomerAIDraftResponseContentFinancialInputRequestedTotalKoboRegExp).optional(),
   "disputedKobo": zod.string().regex(getCustomerAIDraftResponseContentFinancialInputDisputedKoboRegExp).optional(),
+  "contingencyPercent": zod.string().regex(getCustomerAIDraftResponseContentFinancialInputContingencyPercentRegExp).optional(),
+  "customerBudgetCeilingKobo": zod.string().regex(getCustomerAIDraftResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp).optional(),
   "optionalLines": zod.array(zod.object({
   "description": zod.string().min(1).max(getCustomerAIDraftResponseContentFinancialInputOptionalLinesItemDescriptionMax),
   "quantity": zod.string().regex(getCustomerAIDraftResponseContentFinancialInputOptionalLinesItemQuantityRegExp),
@@ -749,6 +761,8 @@ export const acceptCustomerAIDraftBodyContentFinancialInputCurrencyMax = 3;
 
 export const acceptCustomerAIDraftBodyContentFinancialInputRequestedTotalKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const acceptCustomerAIDraftBodyContentFinancialInputDisputedKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const acceptCustomerAIDraftBodyContentFinancialInputContingencyPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const acceptCustomerAIDraftBodyContentFinancialInputCustomerBudgetCeilingKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const acceptCustomerAIDraftBodyContentFinancialInputOptionalLinesItemDescriptionMax = 240;
 
 export const acceptCustomerAIDraftBodyContentFinancialInputOptionalLinesItemQuantityRegExp = new RegExp('^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,3})?$');
@@ -809,6 +823,8 @@ export const AcceptCustomerAIDraftBody = zod.object({
   "currency": zod.string().min(acceptCustomerAIDraftBodyContentFinancialInputCurrencyMin).max(acceptCustomerAIDraftBodyContentFinancialInputCurrencyMax).optional(),
   "requestedTotalKobo": zod.string().regex(acceptCustomerAIDraftBodyContentFinancialInputRequestedTotalKoboRegExp).optional(),
   "disputedKobo": zod.string().regex(acceptCustomerAIDraftBodyContentFinancialInputDisputedKoboRegExp).optional(),
+  "contingencyPercent": zod.string().regex(acceptCustomerAIDraftBodyContentFinancialInputContingencyPercentRegExp).optional(),
+  "customerBudgetCeilingKobo": zod.string().regex(acceptCustomerAIDraftBodyContentFinancialInputCustomerBudgetCeilingKoboRegExp).optional(),
   "optionalLines": zod.array(zod.object({
   "description": zod.string().min(1).max(acceptCustomerAIDraftBodyContentFinancialInputOptionalLinesItemDescriptionMax),
   "quantity": zod.string().regex(acceptCustomerAIDraftBodyContentFinancialInputOptionalLinesItemQuantityRegExp),
@@ -893,6 +909,8 @@ export const acceptCustomerAIDraftResponseContentFinancialInputCurrencyMax = 3;
 
 export const acceptCustomerAIDraftResponseContentFinancialInputRequestedTotalKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const acceptCustomerAIDraftResponseContentFinancialInputDisputedKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const acceptCustomerAIDraftResponseContentFinancialInputContingencyPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const acceptCustomerAIDraftResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const acceptCustomerAIDraftResponseContentFinancialInputOptionalLinesItemDescriptionMax = 240;
 
 export const acceptCustomerAIDraftResponseContentFinancialInputOptionalLinesItemQuantityRegExp = new RegExp('^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,3})?$');
@@ -957,6 +975,8 @@ export const AcceptCustomerAIDraftResponse = zod.object({
   "currency": zod.string().min(acceptCustomerAIDraftResponseContentFinancialInputCurrencyMin).max(acceptCustomerAIDraftResponseContentFinancialInputCurrencyMax).optional(),
   "requestedTotalKobo": zod.string().regex(acceptCustomerAIDraftResponseContentFinancialInputRequestedTotalKoboRegExp).optional(),
   "disputedKobo": zod.string().regex(acceptCustomerAIDraftResponseContentFinancialInputDisputedKoboRegExp).optional(),
+  "contingencyPercent": zod.string().regex(acceptCustomerAIDraftResponseContentFinancialInputContingencyPercentRegExp).optional(),
+  "customerBudgetCeilingKobo": zod.string().regex(acceptCustomerAIDraftResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp).optional(),
   "optionalLines": zod.array(zod.object({
   "description": zod.string().min(1).max(acceptCustomerAIDraftResponseContentFinancialInputOptionalLinesItemDescriptionMax),
   "quantity": zod.string().regex(acceptCustomerAIDraftResponseContentFinancialInputOptionalLinesItemQuantityRegExp),
@@ -1510,6 +1530,8 @@ export const createTemplateDraftResponseContentFinancialInputCurrencyMax = 3;
 
 export const createTemplateDraftResponseContentFinancialInputRequestedTotalKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const createTemplateDraftResponseContentFinancialInputDisputedKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const createTemplateDraftResponseContentFinancialInputContingencyPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const createTemplateDraftResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const createTemplateDraftResponseContentFinancialInputOptionalLinesItemDescriptionMax = 240;
 
 export const createTemplateDraftResponseContentFinancialInputOptionalLinesItemQuantityRegExp = new RegExp('^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,3})?$');
@@ -1574,6 +1596,8 @@ export const CreateTemplateDraftResponse = zod.object({
   "currency": zod.string().min(createTemplateDraftResponseContentFinancialInputCurrencyMin).max(createTemplateDraftResponseContentFinancialInputCurrencyMax).optional(),
   "requestedTotalKobo": zod.string().regex(createTemplateDraftResponseContentFinancialInputRequestedTotalKoboRegExp).optional(),
   "disputedKobo": zod.string().regex(createTemplateDraftResponseContentFinancialInputDisputedKoboRegExp).optional(),
+  "contingencyPercent": zod.string().regex(createTemplateDraftResponseContentFinancialInputContingencyPercentRegExp).optional(),
+  "customerBudgetCeilingKobo": zod.string().regex(createTemplateDraftResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp).optional(),
   "optionalLines": zod.array(zod.object({
   "description": zod.string().min(1).max(createTemplateDraftResponseContentFinancialInputOptionalLinesItemDescriptionMax),
   "quantity": zod.string().regex(createTemplateDraftResponseContentFinancialInputOptionalLinesItemQuantityRegExp),
@@ -3400,6 +3424,8 @@ export const listDocumentsResponseContentFinancialInputCurrencyMax = 3;
 
 export const listDocumentsResponseContentFinancialInputRequestedTotalKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const listDocumentsResponseContentFinancialInputDisputedKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const listDocumentsResponseContentFinancialInputContingencyPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const listDocumentsResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const listDocumentsResponseContentFinancialInputOptionalLinesItemDescriptionMax = 240;
 
 export const listDocumentsResponseContentFinancialInputOptionalLinesItemQuantityRegExp = new RegExp('^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,3})?$');
@@ -3464,6 +3490,8 @@ export const ListDocumentsResponseItem = zod.object({
   "currency": zod.string().min(listDocumentsResponseContentFinancialInputCurrencyMin).max(listDocumentsResponseContentFinancialInputCurrencyMax).optional(),
   "requestedTotalKobo": zod.string().regex(listDocumentsResponseContentFinancialInputRequestedTotalKoboRegExp).optional(),
   "disputedKobo": zod.string().regex(listDocumentsResponseContentFinancialInputDisputedKoboRegExp).optional(),
+  "contingencyPercent": zod.string().regex(listDocumentsResponseContentFinancialInputContingencyPercentRegExp).optional(),
+  "customerBudgetCeilingKobo": zod.string().regex(listDocumentsResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp).optional(),
   "optionalLines": zod.array(zod.object({
   "description": zod.string().min(1).max(listDocumentsResponseContentFinancialInputOptionalLinesItemDescriptionMax),
   "quantity": zod.string().regex(listDocumentsResponseContentFinancialInputOptionalLinesItemQuantityRegExp),
@@ -3561,6 +3589,8 @@ export const createDocumentBodyContentFinancialInputCurrencyMax = 3;
 
 export const createDocumentBodyContentFinancialInputRequestedTotalKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const createDocumentBodyContentFinancialInputDisputedKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const createDocumentBodyContentFinancialInputContingencyPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const createDocumentBodyContentFinancialInputCustomerBudgetCeilingKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const createDocumentBodyContentFinancialInputOptionalLinesItemDescriptionMax = 240;
 
 export const createDocumentBodyContentFinancialInputOptionalLinesItemQuantityRegExp = new RegExp('^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,3})?$');
@@ -3621,6 +3651,8 @@ export const CreateDocumentBody = zod.object({
   "currency": zod.string().min(createDocumentBodyContentFinancialInputCurrencyMin).max(createDocumentBodyContentFinancialInputCurrencyMax).optional(),
   "requestedTotalKobo": zod.string().regex(createDocumentBodyContentFinancialInputRequestedTotalKoboRegExp).optional(),
   "disputedKobo": zod.string().regex(createDocumentBodyContentFinancialInputDisputedKoboRegExp).optional(),
+  "contingencyPercent": zod.string().regex(createDocumentBodyContentFinancialInputContingencyPercentRegExp).optional(),
+  "customerBudgetCeilingKobo": zod.string().regex(createDocumentBodyContentFinancialInputCustomerBudgetCeilingKoboRegExp).optional(),
   "optionalLines": zod.array(zod.object({
   "description": zod.string().min(1).max(createDocumentBodyContentFinancialInputOptionalLinesItemDescriptionMax),
   "quantity": zod.string().regex(createDocumentBodyContentFinancialInputOptionalLinesItemQuantityRegExp),
@@ -3704,6 +3736,8 @@ export const createDocumentResponseContentFinancialInputCurrencyMax = 3;
 
 export const createDocumentResponseContentFinancialInputRequestedTotalKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const createDocumentResponseContentFinancialInputDisputedKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const createDocumentResponseContentFinancialInputContingencyPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const createDocumentResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const createDocumentResponseContentFinancialInputOptionalLinesItemDescriptionMax = 240;
 
 export const createDocumentResponseContentFinancialInputOptionalLinesItemQuantityRegExp = new RegExp('^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,3})?$');
@@ -3768,6 +3802,8 @@ export const CreateDocumentResponse = zod.object({
   "currency": zod.string().min(createDocumentResponseContentFinancialInputCurrencyMin).max(createDocumentResponseContentFinancialInputCurrencyMax).optional(),
   "requestedTotalKobo": zod.string().regex(createDocumentResponseContentFinancialInputRequestedTotalKoboRegExp).optional(),
   "disputedKobo": zod.string().regex(createDocumentResponseContentFinancialInputDisputedKoboRegExp).optional(),
+  "contingencyPercent": zod.string().regex(createDocumentResponseContentFinancialInputContingencyPercentRegExp).optional(),
+  "customerBudgetCeilingKobo": zod.string().regex(createDocumentResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp).optional(),
   "optionalLines": zod.array(zod.object({
   "description": zod.string().min(1).max(createDocumentResponseContentFinancialInputOptionalLinesItemDescriptionMax),
   "quantity": zod.string().regex(createDocumentResponseContentFinancialInputOptionalLinesItemQuantityRegExp),
@@ -3866,6 +3902,8 @@ export const getDocumentResponseContentFinancialInputCurrencyMax = 3;
 
 export const getDocumentResponseContentFinancialInputRequestedTotalKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const getDocumentResponseContentFinancialInputDisputedKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const getDocumentResponseContentFinancialInputContingencyPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const getDocumentResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const getDocumentResponseContentFinancialInputOptionalLinesItemDescriptionMax = 240;
 
 export const getDocumentResponseContentFinancialInputOptionalLinesItemQuantityRegExp = new RegExp('^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,3})?$');
@@ -3930,6 +3968,8 @@ export const GetDocumentResponse = zod.object({
   "currency": zod.string().min(getDocumentResponseContentFinancialInputCurrencyMin).max(getDocumentResponseContentFinancialInputCurrencyMax).optional(),
   "requestedTotalKobo": zod.string().regex(getDocumentResponseContentFinancialInputRequestedTotalKoboRegExp).optional(),
   "disputedKobo": zod.string().regex(getDocumentResponseContentFinancialInputDisputedKoboRegExp).optional(),
+  "contingencyPercent": zod.string().regex(getDocumentResponseContentFinancialInputContingencyPercentRegExp).optional(),
+  "customerBudgetCeilingKobo": zod.string().regex(getDocumentResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp).optional(),
   "optionalLines": zod.array(zod.object({
   "description": zod.string().min(1).max(getDocumentResponseContentFinancialInputOptionalLinesItemDescriptionMax),
   "quantity": zod.string().regex(getDocumentResponseContentFinancialInputOptionalLinesItemQuantityRegExp),
@@ -4031,6 +4071,8 @@ export const saveDocumentBodyContentFinancialInputCurrencyMax = 3;
 
 export const saveDocumentBodyContentFinancialInputRequestedTotalKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const saveDocumentBodyContentFinancialInputDisputedKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const saveDocumentBodyContentFinancialInputContingencyPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const saveDocumentBodyContentFinancialInputCustomerBudgetCeilingKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const saveDocumentBodyContentFinancialInputOptionalLinesItemDescriptionMax = 240;
 
 export const saveDocumentBodyContentFinancialInputOptionalLinesItemQuantityRegExp = new RegExp('^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,3})?$');
@@ -4092,6 +4134,8 @@ export const SaveDocumentBody = zod.object({
   "currency": zod.string().min(saveDocumentBodyContentFinancialInputCurrencyMin).max(saveDocumentBodyContentFinancialInputCurrencyMax).optional(),
   "requestedTotalKobo": zod.string().regex(saveDocumentBodyContentFinancialInputRequestedTotalKoboRegExp).optional(),
   "disputedKobo": zod.string().regex(saveDocumentBodyContentFinancialInputDisputedKoboRegExp).optional(),
+  "contingencyPercent": zod.string().regex(saveDocumentBodyContentFinancialInputContingencyPercentRegExp).optional(),
+  "customerBudgetCeilingKobo": zod.string().regex(saveDocumentBodyContentFinancialInputCustomerBudgetCeilingKoboRegExp).optional(),
   "optionalLines": zod.array(zod.object({
   "description": zod.string().min(1).max(saveDocumentBodyContentFinancialInputOptionalLinesItemDescriptionMax),
   "quantity": zod.string().regex(saveDocumentBodyContentFinancialInputOptionalLinesItemQuantityRegExp),
@@ -4175,6 +4219,8 @@ export const saveDocumentResponseContentFinancialInputCurrencyMax = 3;
 
 export const saveDocumentResponseContentFinancialInputRequestedTotalKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const saveDocumentResponseContentFinancialInputDisputedKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const saveDocumentResponseContentFinancialInputContingencyPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const saveDocumentResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const saveDocumentResponseContentFinancialInputOptionalLinesItemDescriptionMax = 240;
 
 export const saveDocumentResponseContentFinancialInputOptionalLinesItemQuantityRegExp = new RegExp('^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,3})?$');
@@ -4239,6 +4285,8 @@ export const SaveDocumentResponse = zod.object({
   "currency": zod.string().min(saveDocumentResponseContentFinancialInputCurrencyMin).max(saveDocumentResponseContentFinancialInputCurrencyMax).optional(),
   "requestedTotalKobo": zod.string().regex(saveDocumentResponseContentFinancialInputRequestedTotalKoboRegExp).optional(),
   "disputedKobo": zod.string().regex(saveDocumentResponseContentFinancialInputDisputedKoboRegExp).optional(),
+  "contingencyPercent": zod.string().regex(saveDocumentResponseContentFinancialInputContingencyPercentRegExp).optional(),
+  "customerBudgetCeilingKobo": zod.string().regex(saveDocumentResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp).optional(),
   "optionalLines": zod.array(zod.object({
   "description": zod.string().min(1).max(saveDocumentResponseContentFinancialInputOptionalLinesItemDescriptionMax),
   "quantity": zod.string().regex(saveDocumentResponseContentFinancialInputOptionalLinesItemQuantityRegExp),
@@ -4459,6 +4507,8 @@ export const startFormDocumentResponseContentFinancialInputCurrencyMax = 3;
 
 export const startFormDocumentResponseContentFinancialInputRequestedTotalKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const startFormDocumentResponseContentFinancialInputDisputedKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const startFormDocumentResponseContentFinancialInputContingencyPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const startFormDocumentResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const startFormDocumentResponseContentFinancialInputOptionalLinesItemDescriptionMax = 240;
 
 export const startFormDocumentResponseContentFinancialInputOptionalLinesItemQuantityRegExp = new RegExp('^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,3})?$');
@@ -4523,6 +4573,8 @@ export const StartFormDocumentResponse = zod.object({
   "currency": zod.string().min(startFormDocumentResponseContentFinancialInputCurrencyMin).max(startFormDocumentResponseContentFinancialInputCurrencyMax).optional(),
   "requestedTotalKobo": zod.string().regex(startFormDocumentResponseContentFinancialInputRequestedTotalKoboRegExp).optional(),
   "disputedKobo": zod.string().regex(startFormDocumentResponseContentFinancialInputDisputedKoboRegExp).optional(),
+  "contingencyPercent": zod.string().regex(startFormDocumentResponseContentFinancialInputContingencyPercentRegExp).optional(),
+  "customerBudgetCeilingKobo": zod.string().regex(startFormDocumentResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp).optional(),
   "optionalLines": zod.array(zod.object({
   "description": zod.string().min(1).max(startFormDocumentResponseContentFinancialInputOptionalLinesItemDescriptionMax),
   "quantity": zod.string().regex(startFormDocumentResponseContentFinancialInputOptionalLinesItemQuantityRegExp),
@@ -4633,6 +4685,8 @@ export const listDocumentRevisionsResponseContentFinancialInputCurrencyMax = 3;
 
 export const listDocumentRevisionsResponseContentFinancialInputRequestedTotalKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const listDocumentRevisionsResponseContentFinancialInputDisputedKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const listDocumentRevisionsResponseContentFinancialInputContingencyPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const listDocumentRevisionsResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp = new RegExp('^[0-9]{1,24}$');
 export const listDocumentRevisionsResponseContentFinancialInputOptionalLinesItemDescriptionMax = 240;
 
 export const listDocumentRevisionsResponseContentFinancialInputOptionalLinesItemQuantityRegExp = new RegExp('^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,3})?$');
@@ -4697,6 +4751,8 @@ export const ListDocumentRevisionsResponseItem = zod.object({
   "currency": zod.string().min(listDocumentRevisionsResponseContentFinancialInputCurrencyMin).max(listDocumentRevisionsResponseContentFinancialInputCurrencyMax).optional(),
   "requestedTotalKobo": zod.string().regex(listDocumentRevisionsResponseContentFinancialInputRequestedTotalKoboRegExp).optional(),
   "disputedKobo": zod.string().regex(listDocumentRevisionsResponseContentFinancialInputDisputedKoboRegExp).optional(),
+  "contingencyPercent": zod.string().regex(listDocumentRevisionsResponseContentFinancialInputContingencyPercentRegExp).optional(),
+  "customerBudgetCeilingKobo": zod.string().regex(listDocumentRevisionsResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp).optional(),
   "optionalLines": zod.array(zod.object({
   "description": zod.string().min(1).max(listDocumentRevisionsResponseContentFinancialInputOptionalLinesItemDescriptionMax),
   "quantity": zod.string().regex(listDocumentRevisionsResponseContentFinancialInputOptionalLinesItemQuantityRegExp),

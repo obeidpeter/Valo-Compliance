@@ -13,6 +13,8 @@ export type FinancialInput = {
   currency?: string;
   requestedTotalKobo?: string;
   disputedKobo?: string;
+  contingencyPercent?: string;
+  customerBudgetCeilingKobo?: string;
   optionalLines?: {
     description: string;
     quantity: string;
@@ -106,6 +108,28 @@ export function financialBlocks(input: Parsed<FinancialInput>): FinancialBlock[]
     throw Error("DISPUTE_REQUIRES_REMINDER");
   if (input.paymentRecord && input.kind !== "payment_reminder")
     throw Error("PAYMENT_RECORD_REQUIRES_REMINDER");
+  if (input.contingencyPercent !== undefined && input.kind !== "business_proposal")
+    throw Error("CONTINGENCY_REQUIRES_PROPOSAL");
+  if (input.customerBudgetCeilingKobo !== undefined && input.kind !== "business_proposal")
+    throw Error("BUDGET_CEILING_REQUIRES_PROPOSAL");
+  const appendProposalPlanningRows = (rows: string[][], base: bigint) => {
+    if (input.contingencyPercent !== undefined) {
+      const contingency = amount(percentageKobo(base.toString(), input.contingencyPercent));
+      rows.push(
+        ["Optional contingency (not approved expenditure)", formatKobo(contingency)],
+        [
+          "Conditional planning ceiling (if optional contingency is approved)",
+          formatKobo(base + contingency),
+        ],
+      );
+    }
+    if (input.customerBudgetCeilingKobo !== undefined) {
+      const ceiling = amount(input.customerBudgetCeilingKobo);
+      rows.push(["Customer budget ceiling supplied", formatKobo(ceiling)]);
+      if (base > ceiling)
+        rows.push(["Budget gap (no change to scope or price approved)", formatKobo(base - ceiling)]);
+    }
+  };
   if (input.kind === "payment_reminder") {
     if (input.paymentRecord) {
       const balance = recordedBalance(input.paymentRecord);
@@ -160,18 +184,27 @@ export function financialBlocks(input: Parsed<FinancialInput>): FinancialBlock[]
     ];
   }
   if (input.lines.length === 0) {
-    if (input.kind === "business_proposal" && input.amountDueKobo !== null)
+    if (input.kind === "business_proposal" && input.amountDueKobo !== null) {
+      const base = amount(input.amountDueKobo);
+      const rows = [
+        ["Description", "Amount"],
+        ["Proposed budget", formatKobo(base)],
+      ];
+      appendProposalPlanningRows(rows, base);
       return [
         {
           id: "financial-summary-v1",
           type: "table",
           text: "Proposed budget supplied by the business",
-          rows: [
-            ["Description", "Amount"],
-            ["Proposed budget", formatKobo(input.amountDueKobo)],
-          ],
+          rows,
         },
       ];
+    }
+    if (
+      input.kind === "business_proposal" &&
+      (input.contingencyPercent !== undefined || input.customerBudgetCeilingKobo !== undefined)
+    )
+      throw Error("PROPOSAL_BASE_REQUIRED");
     return [];
   }
   let subtotal = 0n;
@@ -229,6 +262,7 @@ export function financialBlocks(input: Parsed<FinancialInput>): FinancialBlock[]
   if (input.requestedTotalKobo !== undefined && amount(input.requestedTotalKobo) !== total)
     throw Error("UNEXPLAINED_TOTAL_MISMATCH");
   summary.push(["Draft total from supplied amounts", formatKobo(total)]);
+  if (input.kind === "business_proposal") appendProposalPlanningRows(summary, total);
   for (const extra of (input.optionalLines ?? []).filter((l) => !l.selected))
     summary.push([
       `Optional, not selected: ${extra.description}`,

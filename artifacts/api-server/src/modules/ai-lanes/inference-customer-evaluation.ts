@@ -28,6 +28,7 @@ export const customerEvaluationCodePaths = [
   "artifacts/api-server/src/modules/ai-lanes/inference-customer-evaluation.ts",
   "artifacts/api-server/src/modules/ai-lanes/inference-customer-runtime.ts",
   "artifacts/api-server/src/modules/ai-lanes/inference-customer-controls.ts",
+  "artifacts/api-server/src/modules/ai-lanes/customer-rubric.ts",
   "artifacts/api-server/src/scripts/finite-customer-evaluation.ts",
   "lib/valo-core/src/customer-document.ts",
   "lib/valo-core/src/money.ts",
