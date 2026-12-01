@@ -29,7 +29,8 @@ with open(sys.argv[2],"w") as f:
 sys.exit(0 if detected else 2)
 PY
 rm -f "$scratch/result.json"
-run_scan --config p/ci --config .semgrep/valo.yml \
+# Allow larger TypeScript files up to 30 seconds per rule. A timeout still fails the scan.
+run_scan --config p/ci --config .semgrep/valo.yml --timeout 30 \
   --exclude .local --exclude .agents --exclude generated-artifacts --exclude '**/generated-artifacts/**' .
 python - "$scratch/result.json" "$report" "$scan_status" <<'PY'
 import json,sys

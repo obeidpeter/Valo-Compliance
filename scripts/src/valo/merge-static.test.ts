@@ -11,6 +11,7 @@ for (const scenario of [
   "wrong-canary",
   "empty-canary",
   "repository-failure",
+  "scan-timeout",
   "finding",
   "clear",
 ]) {
@@ -42,7 +43,8 @@ if((canary&&scenario==="startup-failure")||(!canary&&scenario==="repository-fail
 const finding={check_id:canary&&scenario!=="wrong-canary"?"rules.valo-no-runtime-eval":"other-rule",
  path:"fixture.ts",start:{line:7},extra:{severity:"ERROR",message:"${marker}"},lines:"${marker}"};
 const found=canary?scenario!=="empty-canary":scenario==="finding";
-fs.writeFileSync(output,JSON.stringify({results:found?[finding]:[],errors:[]}));
+const errors=!canary&&scenario==="scan-timeout"?[{type:"Timeout",code:2}]:[];
+fs.writeFileSync(output,JSON.stringify({results:found?[finding]:[],errors}));
 process.exit(found?1:0);
 `,
         { mode: 0o700 },
@@ -64,6 +66,7 @@ process.exit(found?1:0);
         ]);
       if (scenario === "repository-failure")
         assert.deepEqual(result.errors, [{ type: "ScannerOutputUnavailable", code: 2 }]);
+      if (scenario === "scan-timeout") assert.deepEqual(result.errors, [{ type: "Timeout", code: 2 }]);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
