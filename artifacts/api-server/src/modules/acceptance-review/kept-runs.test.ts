@@ -49,7 +49,8 @@ test("the live check leaves each scenario whose result differs for a reviewer, w
   assert.deepEqual(left.map((k) => k.caseId).sort(), Object.keys(corpusDifferences).sort());
   assert.ok(left.every((k) => k.status === "differs"));
   assert.ok(kept.filter((k) => !k.review).every((k) => k.status === "matches_expected" && k.reason === null));
-  const ndpa = left.find((k) => k.caseId === "CHK-CAND-NDPA-009")!;
+  assert.equal(kept.find((k) => k.caseId === "CHK-CAND-NDPA-009")?.status, "matches_expected");
+  const ndpa = left.find((k) => k.caseId === "CHK-CAND-NDPA-018")!;
   const headings = ndpa.review!.sections.map((s) => s.heading);
   assert.deepEqual(headings.slice(0, 3), ["The scenario", "Expected", "The live check"]);
   assert.ok(headings.includes("The difference as recorded"));
@@ -57,9 +58,9 @@ test("the live check leaves each scenario whose result differs for a reviewer, w
   assert.ok(live.includes("result: More information needed"));
   assert.ok(live.some((l) => l.startsWith("reason: ")));
   const recorded = ndpa.review!.sections.find((s) => s.heading === "The difference as recorded")!.lines;
-  assert.equal(recorded[0], "whose result: the check's own");
-  assert.equal(recorded[1], corpusDifferences["CHK-CAND-NDPA-009"]!.why);
-  assert.equal(ndpa.reason, corpusDifferences["CHK-CAND-NDPA-009"]!.why);
+  assert.equal(recorded[0], "whose result: the research note's, which the check repeats");
+  assert.equal(recorded[1], corpusDifferences["CHK-CAND-NDPA-018"]!.why);
+  assert.equal(ndpa.reason, corpusDifferences["CHK-CAND-NDPA-018"]!.why);
   const note = left.find((k) => k.caseId === "CHK-CAND-NAFDAC-005")!;
   assert.equal(
     note.review!.sections.find((s) => s.heading === "The difference as recorded")!.lines[0],

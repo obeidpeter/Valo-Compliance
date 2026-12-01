@@ -2,6 +2,7 @@ import {
   checkerFactsSchema,
   sha256,
   sourceFamilyAlgorithmHashes,
+  privacyV2Hash,
   type OwnerRuleBundle,
   type PublicationBundle,
   type ReleasedRule,
@@ -384,8 +385,8 @@ const collectionInformationRule: OwnerRuleCandidate = {
     officialRoute: { authority: "Nigeria Data Protection Commission", url: "https://ndpc.gov.ng/" },
     evaluator: {
       family: "privacy",
-      version: "source-family-v1",
-      algorithmHash: sourceFamilyAlgorithmHashes.privacy,
+      version: "privacy-household-v2",
+      algorithmHash: privacyV2Hash,
     },
   },
   risk: "privacy",
@@ -546,6 +547,19 @@ const collectionInformationRule: OwnerRuleCandidate = {
         },
       },
       "More information needed",
+    ),
+    scenario(
+      "household-contacts-reused-for-promotions",
+      {
+        privacy: {
+          ...controller,
+          section3Exception: "personal_household",
+          processingPurpose: "household_and_commercial_promotions",
+          commercialUse: true,
+          newCollectionEvent: false,
+        },
+      },
+      "Likely relevant",
     ),
     scenario(
       "legal-claim-asserted",

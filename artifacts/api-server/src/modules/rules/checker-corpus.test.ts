@@ -4,7 +4,12 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { ownerConfirmedChecks } from "@workspace/valo-core";
+import {
+  ownerConfirmedChecks,
+  evaluateReleasedSourceFamily,
+  privacyV2Hash,
+  sourceFamilyAlgorithmHashes,
+} from "@workspace/valo-core";
 import { corpusDifferences, mapCorpusCase, runCorpusCase, type CorpusCase } from "./checker-corpus";
 
 // RUL-008 (docs/architecture/checker-scenarios.md): the frozen corpus of 80 scenarios, put to the live
@@ -125,9 +130,9 @@ const allTrue = {
   reviewHoldOffersNoTask: true,
 };
 
-test("the live check gives the corpus's expected result for 71 of the 80, and for each of the other 9 exactly the result recorded with its reason", () => {
+test("the prepared rules give the frozen expectation for 72 cases and the recorded research result for the other eight", () => {
   const differing = runs.filter((r) => !r.matchesExpected);
-  assert.equal(runs.length - differing.length, 71);
+  assert.equal(runs.length - differing.length, 72);
   assert.deepEqual(
     Object.fromEntries(
       differing.map((r) => [r.caseId, r.live.outcome === "result" ? r.live.label : r.live.outcome]),
@@ -136,16 +141,38 @@ test("the live check gives the corpus's expected result for 71 of the 80, and fo
   );
 });
 
-test("the mapping keeps each research note's own answer: on every case not held the check gives its note's label, but on the one case where the check's own calculation differs", () => {
+test("the mapping keeps the research note's answer for every case that returns a result", () => {
   for (const run of runs) {
     if (run.live.outcome !== "result") continue;
-    const own = corpusDifferences[run.caseId]?.source === "check";
-    assert.equal(
-      run.live.label === run.noteLabel,
-      !own,
-      `${run.caseId}: ${run.live.label} / ${run.noteLabel}`,
-    );
+    assert.equal(run.live.label, run.noteLabel, run.caseId);
   }
+});
+
+test("the versioned household calculation keeps signed v1 results and binds the replacement to its own implementation", () => {
+  const hash = createHash("sha256");
+  for (const name of ["checker-source-candidates.ts", "checker-privacy-v2.ts"])
+    hash.update(readFileSync(`${root}lib/valo-core/src/${name}`, "utf8").replaceAll("\r\n", "\n"));
+  assert.equal(hash.digest("hex"), privacyV2Hash);
+  const example = corpus.cases.find((c) => c.caseID === "CHK-CAND-NDPA-009")!;
+  const { facts } = mapCorpusCase(example);
+  const rule = rules.find((r) => r.evaluator?.family === "privacy")!;
+  const context = {
+    version: rule.version,
+    manifestHash: rule.manifestHash,
+    sources: rule.sources,
+    asOfDate: example.assessmentDate,
+  };
+  const v1 = {
+    family: "privacy",
+    version: "source-family-v1",
+    algorithmHash: sourceFamilyAlgorithmHashes.privacy,
+  } as const;
+  assert.equal(evaluateReleasedSourceFamily(v1, facts.rich, context).label, "More information needed");
+  assert.equal(evaluateReleasedSourceFamily(rule.evaluator!, facts.rich, context).label, "Likely relevant");
+  assert.throws(
+    () => evaluateReleasedSourceFamily({ ...v1, algorithmHash: privacyV2Hash }, facts.rich, context),
+    /Unsupported/,
+  );
 });
 
 test("the run's report names, for each scenario, the live result, the research note's, the corpus's expected one, the checks and how its facts were put", () => {
@@ -175,8 +202,8 @@ test("the run's report names, for each scenario, the live result, the research n
   };
   assert.deepEqual(report.summary, {
     cases: 80,
-    matchingExpected: 71,
-    differing: 9,
+    matchingExpected: 72,
+    differing: 8,
     checksKept: 80,
     accepted: 0,
   });
