@@ -259,8 +259,8 @@ export function mapCorpusCase(c: CorpusCase): CorpusMapping {
 }
 
 /**
- * The cases whose live result is not the corpus's expected one, as the run found them on 25 November
- * 2026, with the result the check gives and why. The corpus's expected results are not changed by
+ * The remaining research differences with the prepared privacy v2 rule, with the result the check
+ * gives and why. The corpus's expected results are not changed by
  * this record, and nothing here accepts a result: a case leaves this list only when the check, or an
  * accepted correction of the corpus, gives the expected result. The run's test fails when any case's
  * result moves away from what is recorded here.

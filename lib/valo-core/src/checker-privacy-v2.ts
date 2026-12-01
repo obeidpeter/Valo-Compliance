@@ -12,3 +12,20 @@ export function householdUse(facts: Record<string, unknown>) {
     return "household_claim";
   return "unresolved_household_claim";
 }
+
+/** The household clarification belongs only to processing within the rule's controller scope. */
+export function needsHouseholdClarification(facts: Record<string, unknown>) {
+  return (
+    facts.section3Exception === "unresolved_household_claim" &&
+    facts.processesPersonalData === true &&
+    facts.controllerRole === "controller" &&
+    [
+      "operatesInNigeria",
+      "processingOccursInNigeria",
+      "dataSubjectsInNigeria",
+      "controllerDomiciledInNigeria",
+      "controllerResidentInNigeria",
+      "processorConnectionInNigeria",
+    ].some((key) => facts[key] === true)
+  );
+}

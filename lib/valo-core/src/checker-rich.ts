@@ -2,7 +2,7 @@ import { z } from "zod";
 import { digest } from "./publication";
 import { evaluateBusinessNameCandidate } from "./checker-business-name";
 import { evaluateSourceCandidateOffline } from "./checker-source-candidates";
-import { householdUse } from "./checker-privacy-v2";
+import { householdUse, needsHouseholdClarification } from "./checker-privacy-v2";
 
 /** Customer facts are assertions, never source policy, proof of permission or a
  * publication manifest. No defaults: saved v1 snapshots must retain their bytes. */
@@ -191,7 +191,7 @@ export const sourceFamilyAlgorithmHashes = {
   product: "eddb88ec068d4151b8dae69e9ac293beec23eb31c67b5a5ef1a380bb5f5b4f24",
 } as const;
 // SHA-256 of the unchanged source candidate followed by the v2 household adapter (UTF-8, LF).
-export const privacyV2Hash = "552929687fbe00435b14fecfbbcafa7e2513e5bc0e24123ab224265de47d3873";
+export const privacyV2Hash = "3e357b4a914604e939e3dca433a52218ec9a242bc510d95a73ec5760773f4ea4";
 export const sourceFamilyReleaseSchema = z
   .object({
     family: z.enum(["businessName", "privacy", "tax", "product"]),
@@ -297,7 +297,7 @@ export function evaluateReleasedSourceFamily(
     "section3Exception" in raw &&
     raw.section3Exception === "personal_household" &&
     (binding.version === "privacy-household-v2"
-      ? facts.section3Exception === "unresolved_household_claim"
+      ? needsHouseholdClarification(facts)
       : facts.processingPurpose !== "solely_personal_household" && facts.commercialUse !== true)
   ) {
     label = "More information needed";
