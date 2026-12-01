@@ -7,6 +7,7 @@ import {
 import { ErrorState, Skel } from "@/components/states";
 import { describeError } from "@/lib/api";
 import { formatDateTime, formatDay } from "@/lib/format";
+import { safeExternalHref } from "@/lib/safe-href";
 import { EditorialRecordPanel } from "@/components/editorial-record";
 /** The safety switch each service's pause sets, what the screen calls the service, and what its pause
  * stops. The drafting assistant has a switch of its own, so it can be stopped while AI review goes on. */
@@ -244,7 +245,7 @@ export function SourceSafetyControls({ area }: { area: "content" | "system" }) {
               <ul className="mt-3 grid gap-3">
                 {q.data.sources.map((s) => (
                   <li key={s.sourceId} className="rounded-xl border p-3 text-sm">
-                    <a href={s.url} target="_blank" rel="noreferrer" className="underline">
+                    <a href={safeExternalHref(s.url)} target="_blank" rel="noreferrer" className="underline">
                       {s.sourceId}
                     </a>{" "}
                     ·{" "}

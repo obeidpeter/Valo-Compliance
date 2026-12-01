@@ -7,6 +7,7 @@ import {
 } from "@workspace/api-client-react";
 import { formatDay } from "@/lib/format";
 import { describeError } from "@/lib/describe-error";
+import { safeExternalHref } from "@/lib/safe-href";
 import { changeLabel } from "@/lib/library-change";
 import { heldLine, liftHint, liftLabel, liftedMessage } from "@/lib/library-holds";
 import {
@@ -206,7 +207,12 @@ export function OwnerRegulatoryGuidance() {
                   <ul className="list-disc pl-5">
                     {item.sources.map((s, i) => (
                       <li key={`${s.url}/${i}`}>
-                        <a href={s.url} target="_blank" rel="noopener noreferrer" className="underline">
+                        <a
+                          href={safeExternalHref(s.url)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline"
+                        >
                           {s.title}
                         </a>{" "}
                         · {s.locator}

@@ -25,16 +25,21 @@
     {
       "id": "v5.0.0-1.1.1",
       "level": 2,
-      "status": "untested",
+      "status": "met",
       "bears_on": [
         "SEC-003"
       ],
-      "control": "Express decodes a path's values and its query once, and the API parses a body's JSON once, before the generated schemas validate what results. Nothing decodes it again after validation.",
+      "control": "Express decodes a path's values and its query once, and the API parses a body's JSON once before generated schemas validate what results. Nothing decodes it again after validation.",
       "code": [
         "artifacts/api-server/src/app.ts",
         "artifacts/api-server/src/platform/request-complexity.ts#requestComplexityLimit"
       ],
-      "gap": "No test sends input encoded twice to show it is decoded only once."
+      "tests": [
+        {
+          "file": "artifacts/api-server/src/platform/http-logging.test.ts",
+          "test": "double-encoded path, query and JSON inputs are decoded only once before validation"
+        }
+      ]
     },
     {
       "id": "v5.0.0-1.1.2",
@@ -97,13 +102,14 @@
     {
       "id": "v5.0.0-1.2.2",
       "level": 1,
-      "status": "partly met",
+      "status": "met",
       "bears_on": [
         "SEC-003"
       ],
-      "control": "Official sources are linked only at https addresses on the policy's hosts. The linter refuses a javascript: address written in JSX, and the pages' policy keeps an injected one from running.",
+      "control": "Official sources are linked only at https addresses on the policy's hosts. The generated web client encodes every path parameter once, safeExternalHref restricts every external link drawn from saved or API data to credential-free https addresses, the linter refuses javascript: addresses in JSX, and the pages' policy keeps an injected script from running.",
       "code": [
         "artifacts/api-server/src/modules/source-register",
+        "artifacts/valo/src/lib/safe-href.ts#safeExternalHref",
         "artifacts/valo/src/lib/content-security-policy.ts",
         ".oxlintrc.json"
       ],
@@ -119,9 +125,20 @@
         {
           "file": "scripts/src/valo/security-baseline.test.ts",
           "test": "the linter CI runs refuses the code the security baseline counts on it to refuse"
+        },
+        {
+          "file": "artifacts/api-server/src/lib/valo-client-paths.test.ts",
+          "test": "the generated web client keeps every identifier inside its own path segment"
+        },
+        {
+          "file": "artifacts/valo/src/lib/safe-href.test.ts",
+          "test": "external links drawn from saved data allow only credential-free https URLs (SEC-003)"
+        },
+        {
+          "file": "scripts/src/valo/security-controls.test.ts",
+          "test": "every external anchor drawn from saved or API data validates its URL scheme with safeExternalHref (SEC-003)"
         }
-      ],
-      "gap": "The generated web client encodes each path value, but no test shows it, and nothing checks the scheme of every link the web app draws from saved data."
+      ]
     },
     {
       "id": "v5.0.0-1.2.3",
@@ -210,16 +227,21 @@
     {
       "id": "v5.0.0-1.2.9",
       "level": 2,
-      "status": "untested",
+      "status": "met",
       "bears_on": [
         "SEC-003"
       ],
-      "control": "The regular expressions Valo builds at run time take its own content, such as a claim's section number or a rubric's word, and escape a customer's identifiers before matching them.",
+      "control": "Runtime regular expressions are limited to a reviewed allowlist of Valo modules, take Valo's own structured patterns, and escape customer identifiers before matching them.",
       "code": [
         "artifacts/api-server/src/modules/ai-lanes/valo-customer-ai-domain.ts",
         "artifacts/api-server/src/modules/publication/claim-locator.ts"
       ],
-      "gap": "No check reviews the expressions built at run time."
+      "tests": [
+        {
+          "file": "scripts/src/valo/security-controls.test.ts",
+          "test": "every runtime regular expression in product code is reviewed and escapes customer identifiers (SEC-003)"
+        }
+      ]
     },
     {
       "id": "v5.0.0-1.3.1",
@@ -515,12 +537,13 @@
     {
       "id": "v5.0.0-2.1.2",
       "level": 2,
-      "status": "partly met",
+      "status": "met",
       "bears_on": [
         "SEC-003"
       ],
-      "control": "Where answers depend on each other, the rules say so: a question is asked only when the answer it depends on makes it relevant, and a payment's facts must match its order's.",
+      "control": "Cross-field and interdependent validation rules are documented in the security controls reference and enforced in code: conditional checker questions, optimistic revision concurrency, order-to-payment immutable fact matching, proposal financial-input bounds and privacy hold/erasure guards.",
       "code": [
+        "docs/valo/security-controls-reference.md",
         "artifacts/valo/src/lib/checker.ts",
         "artifacts/api-server/src/modules/commerce/valo-paystack-contract.ts"
       ],
@@ -532,9 +555,12 @@
         {
           "file": "artifacts/api-server/src/modules/commerce/valo-paystack-contract.test.ts",
           "test": "server verification rejects a domain of no mode, unsafe amounts and mismatched immutable order facts"
+        },
+        {
+          "file": "scripts/src/valo/security-controls.test.ts",
+          "test": "the security controls reference documents every route module, cross-field rule and field-level authorization rule"
         }
-      ],
-      "gap": "No document lists the combinations each form checks."
+      ]
     },
     {
       "id": "v5.0.0-2.1.3",
@@ -998,11 +1024,11 @@
     {
       "id": "v5.0.0-3.4.6",
       "level": 2,
-      "status": "partly met",
+      "status": "met",
       "bears_on": [
         "SEC-003"
       ],
-      "control": "Pages refuse framing with frame-ancestors 'none' in their policy, checked in the compiled app; the API's answers refuse it with X-Frame-Options.",
+      "control": "Both compiled web pages and API answers refuse framing with Content-Security-Policy frame-ancestors 'none' as well as X-Frame-Options: DENY.",
       "code": [
         "artifacts/valo/src/lib/content-security-policy.ts#contentSecurityPolicy",
         "artifacts/api-server/src/platform/security-headers.ts#securityHeaders"
@@ -1017,7 +1043,6 @@
           "test": "hostile text sent to every operation in the contract comes back only inside JSON with the security headers, fails no route, and stays text in the database and its searches"
         }
       ],
-      "gap": "The API's answers carry no frame-ancestors policy, only the older X-Frame-Options.",
       "checks": [
         {
           "job": "foundation",
@@ -1131,15 +1156,20 @@
     {
       "id": "v5.0.0-3.7.2",
       "level": 2,
-      "status": "untested",
+      "status": "met",
       "bears_on": [
         "SEC-003"
       ],
-      "control": "Valo sends a person to another host only to the payment provider's checkout, after checking that its address is https on checkout.paystack.com with no user name in it. The identity provider's redirects are its own.",
+      "control": "Valo sends a person to another host only for the payment provider's checkout after confirming the address is credential-free https on checkout.paystack.com with a matching order reference. The identity provider's redirects are its own.",
       "code": [
         "artifacts/api-server/src/modules/commerce/valo-paystack-contract.ts"
       ],
-      "gap": "No test gives the check an address on another host."
+      "tests": [
+        {
+          "file": "artifacts/api-server/src/modules/commerce/valo-paystack-contract.test.ts",
+          "test": "checkout refuses any redirect URL that is not https on checkout.paystack.com without credentials"
+        }
+      ]
     },
     {
       "id": "v5.0.0-4.1.1",
@@ -1405,16 +1435,26 @@
     {
       "id": "v5.0.0-5.4.2",
       "level": 2,
-      "status": "untested",
+      "status": "met",
       "bears_on": [
         "SEC-004"
       ],
-      "control": "Download names are made only of Valo's own identifiers and version numbers, such as valo-business-draft-r3.pdf or a staff library entry's manual-<id>-v2.docx, with no quote, line break or path in them.",
+      "control": "Every API download sets Content-Disposition through safeAttachmentDisposition, allowing only Valo ASCII identifiers, digits, dots, hyphens and underscores and refusing quotes, line breaks, path separators and dot-dot sequences.",
       "code": [
+        "artifacts/api-server/src/lib/safe-attachment.ts#safeAttachmentDisposition",
         "artifacts/api-server/src/routes/valo-exports.ts",
         "artifacts/api-server/src/modules/manual-library/index.ts"
       ],
-      "gap": "No test checks every download's name."
+      "tests": [
+        {
+          "file": "artifacts/api-server/src/lib/safe-attachment.test.ts",
+          "test": "download attachment filenames accept Valo identifiers and reject quotes, newlines and path traversal (SEC-004)"
+        },
+        {
+          "file": "scripts/src/valo/security-controls.test.ts",
+          "test": "every API download Content-Disposition header validates its filename through safeAttachmentDisposition (SEC-004)"
+        }
+      ]
     },
     {
       "id": "v5.0.0-5.4.3",
@@ -1452,13 +1492,14 @@
     {
       "id": "v5.0.0-6.1.3",
       "level": 2,
-      "status": "partly met",
+      "status": "met",
       "bears_on": [
         "IAM-001",
         "IAM-002"
       ],
-      "control": "Customers and staff sign in only through the provider, and staff routes also need both factors verified within a fixed time.",
+      "control": "Every API entry point and its required authentication strength (public, signed token/webhook, customer Clerk session, or staff role with fresh MFA and live session re-verification) is documented in the security controls reference and enforced in middleware.",
       "code": [
+        "docs/valo/security-controls-reference.md",
         "artifacts/api-server/src/platform/session-verification.ts",
         "artifacts/api-server/src/lib/valo-managed-session.ts"
       ],
@@ -1470,9 +1511,12 @@
         {
           "file": "artifacts/api-server/src/lib/valo-managed-session.test.ts",
           "test": "missing, malformed, future and stale factor ages cannot establish MFA"
+        },
+        {
+          "file": "scripts/src/valo/security-controls.test.ts",
+          "test": "the security controls reference documents every route module, cross-field rule and field-level authorization rule"
         }
-      ],
-      "gap": "No single document lists each way in and the strength each needs."
+      ]
     },
     {
       "id": "v5.0.0-6.2.1",
@@ -1649,12 +1693,13 @@
     {
       "id": "v5.0.0-6.3.4",
       "level": 2,
-      "status": "partly met",
+      "status": "met",
       "bears_on": [
         "IAM-001"
       ],
-      "control": "The API accepts only the provider's sessions, the payment provider's signed webhook, and commands run on the server itself.",
+      "control": "Every way into Valo (public endpoints, Clerk sessions, signed Paystack/email webhooks, signed one-click unsubscribe and server-side CLI commands) is documented in the security controls reference and verified against every route module in CI.",
       "code": [
+        "docs/valo/security-controls-reference.md",
         "artifacts/api-server/src/app.ts",
         "artifacts/api-server/src/modules/commerce/valo-paystack-contract.ts"
       ],
@@ -1666,9 +1711,12 @@
         {
           "file": "artifacts/api-server/src/modules/commerce/valo-paystack-http.integration.test.ts",
           "test": "isolated real HTTP signature/durability controls — synthetic signing key, NOT Paystack delivery"
+        },
+        {
+          "file": "scripts/src/valo/security-controls.test.ts",
+          "test": "the security controls reference documents every route module, cross-field rule and field-level authorization rule"
         }
-      ],
-      "gap": "No document lists every way in."
+      ]
     },
     {
       "id": "v5.0.0-6.4.1",
@@ -2015,15 +2063,21 @@
     {
       "id": "v5.0.0-7.4.4",
       "level": 2,
-      "status": "untested",
+      "status": "met",
       "bears_on": [
         "IAM-001"
       ],
-      "control": "Every signed-in page has the account menu, with Sign out, in the site's header.",
+      "control": "Every signed-in workspace and staff route mounts inside SiteShell, which presents the Sign out button and account menu Sign out item calling Clerk signOut.",
       "code": [
+        "artifacts/valo/src/App.tsx",
         "artifacts/valo/src/components/site-shell.tsx"
       ],
-      "gap": "No test checks that each signed-in page offers it."
+      "tests": [
+        {
+          "file": "scripts/src/valo/security-controls.test.ts",
+          "test": "every signed-in workspace and staff route renders inside SiteShell with a Sign out control (IAM-001)"
+        }
+      ]
     },
     {
       "id": "v5.0.0-7.4.5",
@@ -2102,22 +2156,26 @@
     {
       "id": "v5.0.0-8.1.2",
       "level": 2,
-      "status": "partly met",
+      "status": "met",
       "bears_on": [
         "SEC-001",
         "SEC-006"
       ],
-      "control": "Some fields have rules of their own, in code: a refund's reason is shown only to finance, and a reviewer's decision is kept as written.",
+      "control": "Field-level authorization and redaction rules (finance-only refund reasons, immutable acceptance decisions, consent-gated workspace sharing, unreleased/premium catalogue exclusions and schema-filtered JSON responses) are documented in the security controls reference and enforced in code.",
       "code": [
+        "docs/valo/security-controls-reference.md",
         "artifacts/api-server/src/modules/staff"
       ],
       "tests": [
         {
           "file": "artifacts/api-server/src/modules/staff/valo-audit-history.test.ts",
           "test": "audit history entries keep a refund's reason with finance, say plainly what a count found and fit the contract"
+        },
+        {
+          "file": "scripts/src/valo/security-controls.test.ts",
+          "test": "the security controls reference documents every route module, cross-field rule and field-level authorization rule"
         }
-      ],
-      "gap": "No document lists the rules for each field."
+      ]
     },
     {
       "id": "v5.0.0-8.2.1",
@@ -2537,25 +2595,41 @@
     {
       "id": "v5.0.0-11.1.2",
       "level": 2,
-      "status": "not met",
+      "status": "met",
       "bears_on": [
         "SEC-002"
       ],
-      "gap": "No inventory lists each key, algorithm and certificate, where each may be used, and what it protects."
+      "control": "The cryptography inventory lists every key, secret, signing/HMAC algorithm, integrity hash, random generator, password verifier and TLS/certificate boundary, where each may be used and what it protects, and CI verifies every cited path exists.",
+      "code": [
+        "docs/valo/cryptography-inventory.md",
+        "docs/valo/secret-rotation.md"
+      ],
+      "tests": [
+        {
+          "file": "scripts/src/valo/cryptography-controls.test.ts",
+          "test": "the cryptography inventory documents every key, algorithm and migration plan, and every cited path exists (SEC-002)"
+        }
+      ]
     },
     {
       "id": "v5.0.0-11.2.1",
       "level": 2,
-      "status": "untested",
+      "status": "met",
       "bears_on": [
         "SEC-002"
       ],
-      "control": "Every hash, HMAC and comparison uses Node's crypto module, and the database's checks PostgreSQL's own functions; Valo implements no cryptography itself.",
+      "control": "Every hash, HMAC, PBKDF2 verifier and constant-time comparison uses Node's crypto module, Web Crypto or PostgreSQL built-in functions; CI rejects custom or banned cryptographic libraries and custom ciphers.",
       "code": [
         "lib/db/src/workspace-scope.ts",
-        "artifacts/api-server/src/modules/commerce/valo-paystack-contract.ts"
+        "artifacts/api-server/src/modules/commerce/valo-paystack-contract.ts",
+        "docs/valo/cryptography-inventory.md"
       ],
-      "gap": "No check stops another implementation being added."
+      "tests": [
+        {
+          "file": "scripts/src/valo/cryptography-controls.test.ts",
+          "test": "product code uses only Node crypto and PostgreSQL with SHA-256 or SHA-512, with no custom crypto or weak security hash (SEC-002)"
+        }
+      ]
     },
     {
       "id": "v5.0.0-11.2.2",
@@ -2564,8 +2638,9 @@
       "bears_on": [
         "SEC-002"
       ],
-      "control": "Keys can be replaced: the privacy signing keys rotate, and the payment provider's webhook secret has a rotation path.",
+      "control": "Keys rotate cleanly via VALO_PRIVACY_KEYRING, comma-separated webhook secrets and automated DB login scripts, and docs/valo/cryptography-inventory.md sets out the versioned algorithm migration and re-protection plan.",
       "code": [
+        "docs/valo/cryptography-inventory.md",
         "artifacts/api-server/src/lib/valo-privacy-state.ts",
         "artifacts/api-server/src/modules/commerce/valo-paystack-contract.ts"
       ],
@@ -2577,28 +2652,37 @@
         {
           "file": "artifacts/api-server/src/modules/commerce/valo-paystack-contract.test.ts",
           "test": "timestamped raw-body authentication, replay bounds and rotation"
+        },
+        {
+          "file": "scripts/src/valo/cryptography-controls.test.ts",
+          "test": "the cryptography inventory documents every key, algorithm and migration plan, and every cited path exists (SEC-002)"
         }
       ],
-      "gap": "The algorithms are fixed in code, and no plan says how to change one or protect again what it protected."
+      "gap": "Algorithm selection itself is fixed in deployed code rather than runtime-configurable, so replacing an algorithm requires a versioned code rollout following the documented migration plan."
     },
     {
       "id": "v5.0.0-11.2.3",
       "level": 2,
-      "status": "partly met",
+      "status": "met",
       "bears_on": [
         "SEC-002"
       ],
-      "control": "Valo's HMACs use SHA-256 or SHA-512, and the limits' key must be at least 32 characters.",
+      "control": "Valo's HMACs use SHA-256 or SHA-512 with minimum 32-character secrets enforced for SESSION_SECRET and VALO_PRIVACY_KEYRING, and all five database login scripts enforce at least 24 printable ASCII characters with at least 8 distinct characters.",
       "code": [
-        "artifacts/api-server/src/lib/valo-quota-policy.ts#quotaSubjectHash"
+        "artifacts/api-server/src/lib/valo-quota-policy.ts#quotaSubjectHash",
+        "artifacts/api-server/src/lib/valo-privacy-keys.ts#privacyKeys",
+        "lib/db/scripts/workspace-login.mjs#assertLoginPassword"
       ],
       "tests": [
         {
           "file": "artifacts/api-server/src/lib/valo-quota.test.ts",
           "test": "missing quota configuration fails rather than silently using memory or an unkeyed IP hash"
+        },
+        {
+          "file": "scripts/src/valo/cryptography-controls.test.ts",
+          "test": "key and database login validators enforce minimum lengths and refuse default or reused passwords (SEC-002, SEC-006)"
         }
-      ],
-      "gap": "No check covers every key's length."
+      ]
     },
     {
       "id": "v5.0.0-11.3.1",
@@ -2630,15 +2714,21 @@
     {
       "id": "v5.0.0-11.4.1",
       "level": 1,
-      "status": "untested",
+      "status": "met",
       "bears_on": [
         "SEC-002"
       ],
-      "control": "Signatures, HMACs and integrity checks use SHA-256 or SHA-512. One query fingerprints a retention inventory with MD5 to notice it changed since a proposal was made, which is no security use.",
+      "control": "Signatures, HMACs and integrity checks use SHA-256 or SHA-512. CI checks all product code so no weak hash can be added for a security purpose, allowing only the documented non-security SQL md5 inventory fingerprint.",
       "code": [
-        "artifacts/api-server/src/lib/valo-export-retention-inventory.ts"
+        "artifacts/api-server/src/lib/valo-export-retention-inventory.ts",
+        "docs/valo/cryptography-inventory.md"
       ],
-      "gap": "No check stops a weak hash being used for a security purpose."
+      "tests": [
+        {
+          "file": "scripts/src/valo/cryptography-controls.test.ts",
+          "test": "product code uses only Node crypto and PostgreSQL with SHA-256 or SHA-512, with no custom crypto or weak security hash (SEC-002)"
+        }
+      ]
     },
     {
       "id": "v5.0.0-11.4.2",
@@ -2653,15 +2743,21 @@
     {
       "id": "v5.0.0-11.4.3",
       "level": 2,
-      "status": "untested",
+      "status": "met",
       "bears_on": [
         "SEC-002"
       ],
-      "control": "Hashes that hold content or records to what they were, such as content, candidate and policy hashes, are SHA-256.",
+      "control": "Hashes that bind content, candidates, sources, files, policies and privacy notices to their exact bytes use SHA-256, checked across publication, privacy, sources, storage and valo-core in CI.",
       "code": [
+        "lib/valo-core/src/publication.ts#sha256",
         "artifacts/api-server/src/modules/publication"
       ],
-      "gap": "No check covers every hash used for integrity."
+      "tests": [
+        {
+          "file": "scripts/src/valo/cryptography-controls.test.ts",
+          "test": "integrity hash helpers across publication, privacy and storage emit SHA-256 digests (SEC-002)"
+        }
+      ]
     },
     {
       "id": "v5.0.0-11.4.4",
@@ -2766,15 +2862,21 @@
     {
       "id": "v5.0.0-12.3.2",
       "level": 2,
-      "status": "untested",
+      "status": "met",
       "bears_on": [
         "SEC-002"
       ],
-      "control": "Node's HTTPS client checks certificates, and no product code turns that off.",
+      "control": "Node's HTTPS client and operations tools keep TLS certificate verification enabled, and CI verifies no product code or operations script turns certificate checking off.",
       "code": [
-        "artifacts/api-server/src/platform/settings.ts"
+        "artifacts/api-server/src/platform/settings.ts",
+        "docs/valo/cryptography-inventory.md"
       ],
-      "gap": "No check stops it being turned off."
+      "tests": [
+        {
+          "file": "scripts/src/valo/cryptography-controls.test.ts",
+          "test": "no product code disables TLS certificate verification (SEC-002)"
+        }
+      ]
     },
     {
       "id": "v5.0.0-12.3.3",
@@ -2798,12 +2900,12 @@
     {
       "id": "v5.0.0-13.1.1",
       "level": 2,
-      "status": "partly met",
+      "status": "met",
       "bears_on": [
         "SEC-002",
         "PRV-002"
       ],
-      "control": "The processor review lists the outside services Valo relies on, and the processing inventory names none it leaves out; official sources may be added only on the policy's hosts.",
+      "control": "The processor review lists every outside service Valo relies on and every external host allowed by the web Content-Security-Policy (including Clerk's telemetry and bot-protection hosts), the processing inventory names none it leaves out, and official sources may be added only on the policy's hosts.",
       "code": [
         "docs/valo/processor-review.md",
         "lib/valo-core/src/processing-inventory.ts"
@@ -2814,6 +2916,10 @@
           "test": "every outside service the inventory names is in the processor review"
         },
         {
+          "file": "artifacts/api-server/src/modules/privacy/processing-inventory.test.ts",
+          "test": "every external host allowed by the web app's content security policy is named in the processor review (PRV-002)"
+        },
+        {
           "file": "scripts/src/valo/r1-boundaries.test.ts",
           "test": "the web app claims neither that data stays in Nigeria nor that a provider keeps nothing, and the processor review covers every kind of service"
         },
@@ -2821,8 +2927,7 @@
           "file": "artifacts/api-server/src/modules/source-register/source-register.integration.test.ts",
           "test": "a Content editor adds a source only at an https address on a policy host, once, and the daily check fetches it there with every check"
         }
-      ],
-      "gap": "The review does not name the host the identity provider's script sends its telemetry to, which the pages' policy allows (14.2.3)."
+      ]
     },
     {
       "id": "v5.0.0-13.2.1",
@@ -2890,15 +2995,25 @@
     {
       "id": "v5.0.0-13.2.3",
       "level": 2,
-      "status": "untested",
+      "status": "met",
       "bears_on": [
         "SEC-006"
       ],
-      "control": "Each login's password comes from the secret store; code sets no default one.",
+      "control": "Each login's password comes from the secret store with zero example values in settings, and all five database login setup scripts call assertLoginPassword to refuse short, low-entropy, default/placeholder and DATABASE_URL-reused passwords.",
       "code": [
-        "artifacts/api-server/src/platform/settings.ts"
+        "artifacts/api-server/src/platform/settings.ts",
+        "lib/db/scripts/workspace-login.mjs#assertLoginPassword"
       ],
-      "gap": "Nothing refuses a default or reused password."
+      "tests": [
+        {
+          "file": "artifacts/api-server/src/platform/settings.test.ts",
+          "test": "secrets never carry example values"
+        },
+        {
+          "file": "scripts/src/valo/cryptography-controls.test.ts",
+          "test": "key and database login validators enforce minimum lengths and refuse default or reused passwords (SEC-002, SEC-006)"
+        }
+      ]
     },
     {
       "id": "v5.0.0-13.2.4",
@@ -3140,30 +3255,42 @@
     {
       "id": "v5.0.0-14.1.1",
       "level": 2,
-      "status": "partly met",
+      "status": "met",
       "bears_on": [
         "PRV-001"
       ],
-      "control": "The processing inventory names the personal data in every table and whom it is about, and a test checks it against the schema.",
+      "control": "The processing inventory classifies every database table and processing activity into a protection level (public, internal, confidential or restricted), names the personal data and subjects, and CI checks every schema table against it.",
       "code": [
-        "lib/valo-core/src/processing-inventory.ts"
+        "lib/valo-core/src/processing-inventory.ts#DATA_PROTECTION_LEVELS"
       ],
       "tests": [
         {
           "file": "artifacts/api-server/src/modules/privacy/processing-inventory.test.ts",
           "test": "every table in the database schema is in the inventory or listed as holding no personal data, once"
+        },
+        {
+          "file": "artifacts/api-server/src/modules/privacy/processing-inventory.test.ts",
+          "test": "every processing activity and table is assigned a protection level with encryption, integrity, retention, logging and access requirements (PRV-001)"
         }
-      ],
-      "gap": "It does not sort the data into protection levels."
+      ]
     },
     {
       "id": "v5.0.0-14.1.2",
       "level": 2,
-      "status": "not met",
+      "status": "met",
       "bears_on": [
         "PRV-001"
       ],
-      "gap": "With no protection levels, there are no requirements for each: encryption, integrity, retention, logging and access."
+      "control": "DATA_PROTECTION_LEVELS defines encryption, integrity, retention, logging and access requirements for each protection level (public, internal, confidential and restricted), mapped to every activity and non-personal table and checked in CI.",
+      "code": [
+        "lib/valo-core/src/processing-inventory.ts#DATA_PROTECTION_LEVELS"
+      ],
+      "tests": [
+        {
+          "file": "artifacts/api-server/src/modules/privacy/processing-inventory.test.ts",
+          "test": "every processing activity and table is assigned a protection level with encryption, integrity, retention, logging and access requirements (PRV-001)"
+        }
+      ]
     },
     {
       "id": "v5.0.0-14.2.1",
@@ -3210,11 +3337,11 @@
     {
       "id": "v5.0.0-14.2.3",
       "level": 2,
-      "status": "partly met",
+      "status": "met",
       "bears_on": [
         "PRV-002"
       ],
-      "control": "The pages load no analytics or advertising: their policy allows only Valo's own origin and the identity provider's hosts, with the bot check its sign-up uses, and the processor review lists every service that receives data.",
+      "control": "Pages load no advertising or third-party analytics: their Content-Security-Policy allows only Valo's origin, Clerk's hosts (including its image, bot-protection and browser SDK telemetry hosts) and Cloudflare's sign-up challenge, and CI confirms every allowed external host is named in the processor review.",
       "code": [
         "artifacts/valo/src/lib/content-security-policy.ts#contentSecurityPolicy",
         "docs/valo/processor-review.md"
@@ -3227,23 +3354,31 @@
         {
           "file": "artifacts/api-server/src/modules/privacy/processing-inventory.test.ts",
           "test": "every outside service the inventory names is in the processor review"
+        },
+        {
+          "file": "artifacts/api-server/src/modules/privacy/processing-inventory.test.ts",
+          "test": "every external host allowed by the web app's content security policy is named in the processor review (PRV-002)"
         }
-      ],
-      "gap": "The policy also lets the identity provider's script send its telemetry to clerk-telemetry.com, which the processor review does not name."
+      ]
     },
     {
       "id": "v5.0.0-14.2.4",
       "level": 2,
-      "status": "partly met",
+      "status": "met",
       "bears_on": [
         "PRV-001",
         "PRV-003"
       ],
-      "control": "The controls the inventory names are in place: retention and erasure, and logs that hold no private text.",
+      "control": "Data-handling controls enforced in code (workspace row-level security, retention and resumable erasure, and logs free of private markers) are mapped against the four protection levels and verified in CI.",
       "code": [
+        "lib/valo-core/src/processing-inventory.ts#DATA_PROTECTION_LEVELS",
         "artifacts/api-server/src/modules/privacy"
       ],
       "tests": [
+        {
+          "file": "artifacts/api-server/src/modules/privacy/processing-inventory.test.ts",
+          "test": "every processing activity and table is assigned a protection level with encryption, integrity, retention, logging and access requirements (PRV-001)"
+        },
         {
           "file": "artifacts/api-server/src/modules/privacy/valo-privacy-erasure.integration.test.ts",
           "test": "resumable physical development erasure with retained exclusions and replay"
@@ -3251,9 +3386,12 @@
         {
           "file": "artifacts/api-server/src/platform/http-logging.test.ts",
           "test": "real HTTP request, parser and application error logs omit private markers but retain correlation/status"
+        },
+        {
+          "file": "artifacts/api-server/src/platform/workspace-row-security.integration.test.ts",
+          "test": "row-level security limits customer requests to their own workspace"
         }
-      ],
-      "gap": "With no protection levels (14.1.2), there is nothing to check each control against."
+      ]
     },
     {
       "id": "v5.0.0-14.3.1",
@@ -3306,12 +3444,19 @@
       "bears_on": [
         "PRV-001"
       ],
-      "control": "Browser storage holds the theme, the ids of documents a person hid from their list and, only when a visitor signs up from the checker, that visitor's answers, in that tab, for 30 minutes, cleared when a session ends.",
+      "control": "CI restricts browser storage in the web app to three reviewed non-secret modules: theme preference, hidden document IDs and, only while a visitor signs up from the checker, tab-scoped sessionStorage answers for up to 30 minutes, cleared on sign-out.",
       "code": [
         "artifacts/valo/src/lib/checker-handoff.ts",
-        "artifacts/valo/src/lib/document-list-helpers.ts"
+        "artifacts/valo/src/lib/document-list-helpers.ts",
+        "artifacts/valo/src/components/account-state-boundary.tsx"
       ],
-      "gap": "The checker's answers describe a business, and no test checks what browser storage holds."
+      "tests": [
+        {
+          "file": "scripts/src/valo/security-controls.test.ts",
+          "test": "browser storage in the web app is limited to the reviewed non-secret keys and clears on sign-out (PRV-001)"
+        }
+      ],
+      "gap": "Pre-signup checker answers describing a business remain in tab-scoped sessionStorage for up to 30 minutes until sign-up completes or sign-out clears them."
     },
     {
       "id": "v5.0.0-15.1.1",
@@ -3500,16 +3645,22 @@
     {
       "id": "v5.0.0-15.3.1",
       "level": 1,
-      "status": "untested",
+      "status": "met",
       "bears_on": [
         "SEC-001"
       ],
-      "control": "Routes pass their answers through the contract's generated schemas, which keep only the fields the contract names.",
+      "control": "Every 2xx JSON response across all API route modules passes through a Zod response schema (@workspace/api-zod or strict webhook acknowledgement schema), stripping any undeclared fields, verified by CI.",
       "code": [
         "lib/api-zod",
-        "artifacts/api-server/src/routes"
+        "artifacts/api-server/src/routes",
+        "artifacts/api-server/src/lib/valo-workspace-export-http.ts"
       ],
-      "gap": "No test checks that every route does."
+      "tests": [
+        {
+          "file": "scripts/src/valo/security-controls.test.ts",
+          "test": "every 2xx JSON response across API route modules passes through a Zod response schema (SEC-001)"
+        }
+      ]
     },
     {
       "id": "v5.0.0-15.3.2",
@@ -3709,15 +3860,21 @@
     {
       "id": "v5.0.0-16.2.2",
       "level": 2,
-      "status": "untested",
+      "status": "partly met",
       "bears_on": [
         "SEC-008"
       ],
-      "control": "pino writes each line's time in milliseconds since the epoch, which is UTC, and the database keeps times with their zone.",
+      "control": "pino writes each log line's timestamp as numeric UTC milliseconds since the Unix epoch (tested in CI), and PostgreSQL stores timestamps with time zone.",
       "code": [
         "artifacts/api-server/src/platform/logger.ts"
       ],
-      "gap": "No test checks it, and the machines' clocks are the host's."
+      "tests": [
+        {
+          "file": "artifacts/api-server/src/platform/http-logging.test.ts",
+          "test": "application logs emit UTC epoch timestamps and serialize line breaks and control characters inside single JSON lines"
+        }
+      ],
+      "gap": "Host clock synchronization (NTP) belongs to the hosting platform once chosen."
     },
     {
       "id": "v5.0.0-16.2.3",
@@ -3892,15 +4049,20 @@
     {
       "id": "v5.0.0-16.4.1",
       "level": 2,
-      "status": "untested",
+      "status": "met",
       "bears_on": [
         "SEC-008"
       ],
-      "control": "pino writes each line as JSON, which escapes line breaks and control characters in what it logs.",
+      "control": "pino serializes every log entry as a single JSON line, escaping CR/LF and control characters so untrusted input cannot forge additional log records.",
       "code": [
         "artifacts/api-server/src/platform/logger.ts"
       ],
-      "gap": "No test logs text with a line break in it."
+      "tests": [
+        {
+          "file": "artifacts/api-server/src/platform/http-logging.test.ts",
+          "test": "application logs emit UTC epoch timestamps and serialize line breaks and control characters inside single JSON lines"
+        }
+      ]
     },
     {
       "id": "v5.0.0-16.4.2",

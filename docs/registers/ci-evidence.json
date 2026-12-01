@@ -7980,6 +7980,153 @@
       "file": "artifacts/api-server/src/modules/operations/valo-operations.test.ts",
       "test": "messages waiting past their time, and a message that failed, raise their own alerts under the worker's runbook, past their limits only",
       "proves": "The readings of messages waiting past their time and of messages that failed count support's emails, a reply to someone who could not sign in and the daily message to support staff, with the customers' messages, so either one that failed raises the failed messages' alert, whose words name no customer."
+    },
+    {
+      "requirement": "SEC-001",
+      "job": "foundation",
+      "file": "scripts/src/valo/security-controls.test.ts",
+      "test": "every 2xx JSON response across API route modules passes through a Zod response schema (SEC-001)",
+      "proves": "Every 2xx JSON response across all API route modules parses its output through a Zod response schema, stripping any fields not declared by the contract (ASVS v5.0.0-15.3.1)."
+    },
+    {
+      "requirement": "SEC-001",
+      "job": "foundation",
+      "file": "scripts/src/valo/security-controls.test.ts",
+      "test": "the security controls reference documents every route module, cross-field rule and field-level authorization rule",
+      "proves": "The security controls reference exists, cites valid repository paths and documents every API route module, cross-field validation rule and field-level authorization rule (ASVS v5.0.0-2.1.2, 6.1.3, 6.3.4, 8.1.2)."
+    },
+    {
+      "requirement": "SEC-002",
+      "job": "foundation",
+      "file": "scripts/src/valo/cryptography-controls.test.ts",
+      "test": "the cryptography inventory documents every key, algorithm and migration plan, and every cited path exists (SEC-002)",
+      "proves": "The cryptography inventory documents every key, signing algorithm, integrity hash, random generator, password verifier and algorithm migration plan, and every referenced repository path exists (ASVS v5.0.0-11.1.2, 11.2.2)."
+    },
+    {
+      "requirement": "SEC-002",
+      "job": "foundation",
+      "file": "scripts/src/valo/cryptography-controls.test.ts",
+      "test": "product code uses only Node crypto and PostgreSQL with SHA-256 or SHA-512, with no custom crypto or weak security hash (SEC-002)",
+      "proves": "Product packages depend on no custom or weak crypto library, every createHash/createHmac call uses SHA-256 or SHA-512, no custom cipher is added, and only the documented non-security retention-inventory fingerprint uses SQL md5 (ASVS v5.0.0-11.2.1, 11.4.1)."
+    },
+    {
+      "requirement": "SEC-002",
+      "job": "foundation",
+      "file": "scripts/src/valo/cryptography-controls.test.ts",
+      "test": "integrity hash helpers across publication, privacy and storage emit SHA-256 digests (SEC-002)",
+      "proves": "Shared and module integrity hash helpers emit 64-character lowercase SHA-256 hex digests matching Node crypto (ASVS v5.0.0-11.4.3)."
+    },
+    {
+      "requirement": "SEC-002",
+      "job": "foundation",
+      "file": "scripts/src/valo/cryptography-controls.test.ts",
+      "test": "key and database login validators enforce minimum lengths and refuse default or reused passwords (SEC-002, SEC-006)",
+      "proves": "Key validators enforce >= 32 characters for SESSION_SECRET and VALO_PRIVACY_KEYRING, and all five database login scripts enforce >= 24 printable ASCII characters with >= 8 distinct characters while refusing default/placeholder words and DATABASE_URL password reuse (ASVS v5.0.0-11.2.3, 13.2.3)."
+    },
+    {
+      "requirement": "SEC-002",
+      "job": "foundation",
+      "file": "scripts/src/valo/cryptography-controls.test.ts",
+      "test": "no product code disables TLS certificate verification (SEC-002)",
+      "proves": "No product code or operations script disables TLS certificate verification via rejectUnauthorized, NODE_TLS_REJECT_UNAUTHORIZED, verify=False, unverified SSL contexts or curl -k/--insecure (ASVS v5.0.0-12.3.2)."
+    },
+    {
+      "requirement": "SEC-003",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/http-logging.test.ts",
+      "test": "double-encoded path, query and JSON inputs are decoded only once before validation",
+      "proves": "Double-encoded path parameters, query parameters and JSON body strings are decoded once by Express before schema validation and never decoded a second time (ASVS v5.0.0-1.1.1)."
+    },
+    {
+      "requirement": "SEC-003",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/lib/valo-client-paths.test.ts",
+      "test": "the generated web client keeps every identifier inside its own path segment",
+      "proves": "Every contract operation with path parameters encodes each identifier once inside its segment and refuses empty or dot segments before any network request (ASVS v5.0.0-1.2.2)."
+    },
+    {
+      "requirement": "SEC-003",
+      "job": "foundation",
+      "file": "artifacts/valo/src/lib/safe-href.test.ts",
+      "test": "external links drawn from saved data allow only credential-free https URLs (SEC-003)",
+      "proves": "safeExternalHref accepts only credential-free https URLs and rejects javascript:, data:, vbscript:, http:, file:, protocol-relative and control-character links (ASVS v5.0.0-1.2.2)."
+    },
+    {
+      "requirement": "SEC-003",
+      "job": "foundation",
+      "file": "scripts/src/valo/security-controls.test.ts",
+      "test": "every external anchor drawn from saved or API data validates its URL scheme with safeExternalHref (SEC-003)",
+      "proves": "Every external anchor rendered from API or saved data in the web app passes its URL through safeExternalHref (ASVS v5.0.0-1.2.2)."
+    },
+    {
+      "requirement": "SEC-003",
+      "job": "foundation",
+      "file": "scripts/src/valo/security-controls.test.ts",
+      "test": "every runtime regular expression in product code is reviewed and escapes customer identifiers (SEC-003)",
+      "proves": "Every runtime RegExp construction in product code belongs to the reviewed allowlist and customer identifiers are escaped before matching (ASVS v5.0.0-1.2.9)."
+    },
+    {
+      "requirement": "SEC-003",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/commerce/valo-paystack-contract.test.ts",
+      "test": "checkout refuses any redirect URL that is not https on checkout.paystack.com without credentials",
+      "proves": "Checkout refuses off-host, spoofed-suffix, non-HTTPS, credential-bearing, javascript:, protocol-relative and reference-mismatched redirect URLs from Paystack (ASVS v5.0.0-3.7.2)."
+    },
+    {
+      "requirement": "SEC-004",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/lib/safe-attachment.test.ts",
+      "test": "download attachment filenames accept Valo identifiers and reject quotes, newlines and path traversal (SEC-004)",
+      "proves": "safeAttachmentDisposition accepts only safe Valo ASCII filenames and rejects quotes, newlines, spaces, semicolons and path traversal sequences (ASVS v5.0.0-5.4.2)."
+    },
+    {
+      "requirement": "SEC-004",
+      "job": "foundation",
+      "file": "scripts/src/valo/security-controls.test.ts",
+      "test": "every API download Content-Disposition header validates its filename through safeAttachmentDisposition (SEC-004)",
+      "proves": "Every API download endpoint setting Content-Disposition validates its filename through safeAttachmentDisposition (ASVS v5.0.0-5.4.2)."
+    },
+    {
+      "requirement": "SEC-006",
+      "job": "foundation",
+      "file": "scripts/src/valo/cryptography-controls.test.ts",
+      "test": "key and database login validators enforce minimum lengths and refuse default or reused passwords (SEC-002, SEC-006)",
+      "proves": "Database login setup scripts refuse weak, default/placeholder and DATABASE_URL-reused passwords (ASVS v5.0.0-13.2.3)."
+    },
+    {
+      "requirement": "SEC-008",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/http-logging.test.ts",
+      "test": "application logs emit UTC epoch timestamps and serialize line breaks and control characters inside single JSON lines",
+      "proves": "Application pino logs emit numeric UTC epoch-millisecond timestamps and escape CR/LF and control characters within single JSON lines so untrusted text cannot forge log entries (ASVS v5.0.0-16.2.2, 16.4.1)."
+    },
+    {
+      "requirement": "IAM-001",
+      "job": "foundation",
+      "file": "scripts/src/valo/security-controls.test.ts",
+      "test": "every signed-in workspace and staff route renders inside SiteShell with a Sign out control (IAM-001)",
+      "proves": "Every signed-in /workspace/* and /staff/* route mounts inside SiteShell, which renders desktop and menu Sign out controls invoking signOut (ASVS v5.0.0-7.4.4)."
+    },
+    {
+      "requirement": "PRV-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/privacy/processing-inventory.test.ts",
+      "test": "every processing activity and table is assigned a protection level with encryption, integrity, retention, logging and access requirements (PRV-001)",
+      "proves": "Every personal-data activity and non-personal table in the schema is classified into a protection level (public, internal, confidential, restricted) defining encryption, integrity, retention, logging and access requirements (ASVS v5.0.0-14.1.1, 14.1.2, 14.2.4)."
+    },
+    {
+      "requirement": "PRV-001",
+      "job": "foundation",
+      "file": "scripts/src/valo/security-controls.test.ts",
+      "test": "browser storage in the web app is limited to the reviewed non-secret keys and clears on sign-out (PRV-001)",
+      "proves": "Only theme, hidden document IDs and temporary checker handoff touch browser storage in the web app, with no secrets/tokens stored and checker handoff cleared on sign-out (ASVS v5.0.0-14.3.3)."
+    },
+    {
+      "requirement": "PRV-002",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/privacy/processing-inventory.test.ts",
+      "test": "every external host allowed by the web app's content security policy is named in the processor review (PRV-002)",
+      "proves": "Every external HTTPS host permitted by the production web Content-Security-Policy (including Clerk image, bot-protection and telemetry hosts and Cloudflare challenge host) is documented in docs/valo/processor-review.md (ASVS v5.0.0-13.1.1, 14.2.3)."
     }
   ]
 }

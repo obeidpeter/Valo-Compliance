@@ -5,6 +5,7 @@ import { pipeline } from "node:stream/promises";
 import { getAuth, clerkClient } from "@clerk/express";
 import { withWorkspaceDataFile } from "../modules/privacy";
 import { assertWorkspaceDownloadSession } from "./valo-download-session";
+import { safeAttachmentDisposition } from "./safe-attachment";
 import type { WorkspaceActor } from "../modules/workspaces";
 
 const liveSession = async (req: Request, actor: WorkspaceActor, _phase?: "preparation" | "release") =>
@@ -38,7 +39,7 @@ export function makeWorkspaceDataDownloadHandler(
           const file = await stat(path);
           controller.signal.throwIfAborted();
           res.set({
-            "Content-Disposition": 'attachment; filename="valo-workspace-data.json"',
+            "Content-Disposition": safeAttachmentDisposition("valo-workspace-data.json"),
             "Content-Type": "application/json; charset=utf-8",
             "Content-Length": String(file.size),
           });

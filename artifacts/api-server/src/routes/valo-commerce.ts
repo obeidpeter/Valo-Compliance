@@ -13,6 +13,7 @@ import {
 } from "@workspace/api-zod";
 import * as commerce from "../modules/commerce";
 import { consumeQuota, quotaSubjectHash } from "../lib/valo-quota";
+import { safeAttachmentDisposition } from "../lib/safe-attachment";
 import { setting } from "../platform/settings";
 export const commerceRouter = Router();
 const id = (value: unknown) => z.string().uuid().parse(value);
@@ -69,7 +70,7 @@ commerceRouter.get("/workspace/orders/:id/receipt/file", async (req, res) => {
   const file = await commerce.purchaseReceiptFile(res.locals.valoActor, id(req.params.id));
   res.set({
     "Content-Type": "application/pdf",
-    "Content-Disposition": `attachment; filename="${file.filename}"`,
+    "Content-Disposition": safeAttachmentDisposition(file.filename),
     "Cache-Control": "private, no-store",
     Vary: "Cookie, Authorization",
     "X-Content-Type-Options": "nosniff",

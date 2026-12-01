@@ -7,10 +7,32 @@ import {
   GetProofRegisterResponse,
   GetContentRegisterResponse,
   GetPublicCoverageResponse,
+  GetPublicDiscoveryResponse,
+  ListReleasedResourcesResponse,
+  ListPublicCatalogueResponse,
+  ListOperationalRecommendationsResponse,
+  GetBuildStatusResponse,
+  GetRequirementsRegisterResponse,
+  ListSavedTemplatesResponse,
+  SaveReleasedTemplateResponse,
+  UnsaveTemplateResponse,
+  GetWorkspaceResponse,
+  SaveBusinessProfileResponse,
+  ListDocumentsResponse,
+  CreateDocumentResponse,
+  GetDocumentResponse,
+  SaveDocumentResponse,
+  ListFormTemplatesResponse,
+  StartFormDocumentResponse,
+  GetDocumentFormResponse,
+  ListDocumentRevisionsResponse,
+  CreateSupportTicketResponse,
+  CreateTemplateDraftResponse,
 } from "@workspace/api-zod";
 import { contentReadiness, contentTraceRows, expansionReadiness } from "@workspace/valo-core";
 import { readiness } from "@workspace/valo-records";
 import { verifiedWorkspace, sameOriginMutation } from "../middlewares/valo-identity";
+import { safeAttachmentDisposition } from "../lib/safe-attachment";
 import { createTicket } from "../modules/support";
 import {
   listDocuments,
@@ -97,7 +119,7 @@ router.use(ownerRefundPolicyRouter);
 router.use(supportOperationsRouter);
 router.get("/public/discovery", async (_req, res) => {
   res.set("Cache-Control", "no-store");
-  res.json(await publicDiscovery());
+  res.json(GetPublicDiscoveryResponse.parse(await publicDiscovery()));
 });
 router.use(financePaymentConcernsRouter);
 // Register these case-only routes before the broad workspace-membership gate.
@@ -106,7 +128,7 @@ router.use(financePaymentConcernsRouter);
 router.use("/workspace/privacy-cases", createPrivacyRequesterRouter());
 router.get("/public/resources", async (_req, res) => {
   res.set("Cache-Control", "no-store");
-  res.json((await releasedResources()).map((r) => ReleasedResource.parse(r)));
+  res.json(ListReleasedResourcesResponse.parse(await releasedResources()));
 });
 router.get("/public/resources/:slug", async (req, res) => {
   const item = await releasedResource(z.string().max(100).parse(req.params.slug));
@@ -133,7 +155,7 @@ router.get("/public/catalogue", async (req, res) => {
   const query = ListPublicCatalogueQueryParams.parse(req.query);
   // Consult live eligibility on every request; never search held/private records.
   res.set("Cache-Control", "no-store");
-  res.json(await releasedCatalogue(query));
+  res.json(ListPublicCatalogueResponse.parse(await releasedCatalogue(query)));
 });
 router.get("/public/templates/:slug", async (req, res) => {
   res.set("Cache-Control", "no-store");
@@ -143,22 +165,24 @@ router.get("/public/templates/:slug", async (req, res) => {
 });
 router.get("/public/recommendations", async (_req, res) => {
   res.set("Cache-Control", "no-store");
-  res.json(await releasedCatalogue({ type: "template" }));
+  res.json(ListOperationalRecommendationsResponse.parse(await releasedCatalogue({ type: "template" })));
 });
 router.get("/public/status", async (_req, res) => {
   const state = readiness();
   res.set("Cache-Control", "no-store");
-  res.json({
-    receivedRequirements: state.receivedFormalRequirements,
-    expectedRequirements: state.expectedFormalRequirements,
-    publishedTemplates: await publishedTemplateCount(),
-    p0Passed: false,
-    r2Unlocked: false,
-    // Only a launched production takes live payments, once the owner approves them (docs/architecture/live-payments.md).
-    livePaymentsEnabled: paymentsMode() === "live",
-    notice:
-      "Development only. Synthetic data only. R1 gates have not passed; unreviewed content, live payments and public launch remain disabled.",
-  });
+  res.json(
+    GetBuildStatusResponse.parse({
+      receivedRequirements: state.receivedFormalRequirements,
+      expectedRequirements: state.expectedFormalRequirements,
+      publishedTemplates: await publishedTemplateCount(),
+      p0Passed: false,
+      r2Unlocked: false,
+      // Only a launched production takes live payments, once the owner approves them (docs/architecture/live-payments.md).
+      livePaymentsEnabled: paymentsMode() === "live",
+      notice:
+        "Development only. Synthetic data only. R1 gates have not passed; unreviewed content, live payments and public launch remain disabled.",
+    }),
+  );
 });
 router.get("/development/requirements", (_req, res) => {
   if (!allows("development-tooling")) {
@@ -166,7 +190,7 @@ router.get("/development/requirements", (_req, res) => {
     return;
   }
   res.setHeader("Cache-Control", "no-store");
-  res.json(readiness());
+  res.json(GetRequirementsRegisterResponse.parse(readiness()));
 });
 router.get("/development/proof", (_req, res) => {
   if (!allows("development-tooling")) {
@@ -205,36 +229,42 @@ router.use(commerceRouter);
 router.use(messagesRouter);
 router.get("/workspace/saved-templates", async (_req, res) => {
   res.set("Cache-Control", "private, no-store");
-  res.json(await savedTemplateList(res.locals.valoActor));
+  res.json(ListSavedTemplatesResponse.parse(await savedTemplateList(res.locals.valoActor)));
 });
 router.put("/workspace/saved-templates/:id", async (req, res) => {
   res.set("Cache-Control", "private, no-store");
-  res.json(await saveTemplate(res.locals.valoActor, z.string().uuid().parse(req.params.id)));
+  res.json(
+    SaveReleasedTemplateResponse.parse(
+      await saveTemplate(res.locals.valoActor, z.string().uuid().parse(req.params.id)),
+    ),
+  );
 });
 router.delete("/workspace/saved-templates/by-template/:templateId", async (req, res) => {
   res.set("Cache-Control", "private, no-store");
   res.json(
-    await unsaveTemplate(
-      res.locals.valoActor,
-      z
-        .string()
-        .regex(/^[A-Za-z0-9_-]{1,80}$/)
-        .parse(req.params.templateId),
+    UnsaveTemplateResponse.parse(
+      await unsaveTemplate(
+        res.locals.valoActor,
+        z
+          .string()
+          .regex(/^[A-Za-z0-9_-]{1,80}$/)
+          .parse(req.params.templateId),
+      ),
     ),
   );
 });
 router.use(customerPaymentConcernsRouter);
 router.get("/workspace", async (_req, res) => {
-  res.json(await getWorkspace(res.locals.valoActor));
+  res.json(GetWorkspaceResponse.parse(await getWorkspace(res.locals.valoActor)));
 });
 router.put("/workspace/profile", async (req, res) => {
-  res.json(await saveProfile(res.locals.valoActor, req.body));
+  res.json(SaveBusinessProfileResponse.parse(await saveProfile(res.locals.valoActor, req.body)));
 });
 router.get("/workspace/documents", async (_req, res) => {
-  res.json(await listDocuments(res.locals.valoActor));
+  res.json(ListDocumentsResponse.parse(await listDocuments(res.locals.valoActor)));
 });
 router.post("/workspace/documents", async (req, res) => {
-  res.status(201).json(await createDocument(res.locals.valoActor, req.body));
+  res.status(201).json(CreateDocumentResponse.parse(await createDocument(res.locals.valoActor, req.body)));
 });
 // Where the template edition behind each of the workspace's documents stands, for those whose edition
 // was replaced or withdrawn (docs/architecture/editions.md).
@@ -270,26 +300,44 @@ router.post("/workspace/rule-notices/:id/read", async (req, res) => {
   );
 });
 router.get("/workspace/documents/:id", async (req, res) => {
-  res.json(await getDocument(res.locals.valoActor, z.string().uuid().parse(req.params.id)));
+  res.json(
+    GetDocumentResponse.parse(
+      await getDocument(res.locals.valoActor, z.string().uuid().parse(req.params.id)),
+    ),
+  );
 });
 router.patch("/workspace/documents/:id", async (req, res) => {
-  res.json(await saveDocument(res.locals.valoActor, z.string().uuid().parse(req.params.id), req.body));
+  res.json(
+    SaveDocumentResponse.parse(
+      await saveDocument(res.locals.valoActor, z.string().uuid().parse(req.params.id), req.body),
+    ),
+  );
 });
 router.get("/workspace/form-templates", async (_req, res) => {
-  res.json(await listFormTemplates(res.locals.valoActor));
+  res.json(ListFormTemplatesResponse.parse(await listFormTemplates(res.locals.valoActor)));
 });
 router.post("/workspace/form-documents", async (req, res) => {
-  res.status(201).json(await startFormDocument(res.locals.valoActor, req.body));
+  res
+    .status(201)
+    .json(StartFormDocumentResponse.parse(await startFormDocument(res.locals.valoActor, req.body)));
 });
 router.get("/workspace/documents/:id/form", async (req, res) => {
   res.set("Cache-Control", "private, no-store");
-  res.json(await getDocumentForm(res.locals.valoActor, z.string().uuid().parse(req.params.id)));
+  res.json(
+    GetDocumentFormResponse.parse(
+      await getDocumentForm(res.locals.valoActor, z.string().uuid().parse(req.params.id)),
+    ),
+  );
 });
 router.get("/workspace/documents/:id/revisions", async (req, res) => {
-  res.json(await listRevisions(res.locals.valoActor, z.string().uuid().parse(req.params.id)));
+  res.json(
+    ListDocumentRevisionsResponse.parse(
+      await listRevisions(res.locals.valoActor, z.string().uuid().parse(req.params.id)),
+    ),
+  );
 });
 router.post("/workspace/support", async (req, res) => {
-  res.status(201).json(await createTicket(res.locals.valoActor, req.body));
+  res.status(201).json(CreateSupportTicketResponse.parse(await createTicket(res.locals.valoActor, req.body)));
 });
 // Mounted after the shared server identity, workspace and CSRF boundary above.
 router.use(requirementsRouter);
@@ -299,7 +347,11 @@ router.post("/workspace/templates/:id/draft", async (req, res) => {
   res.set("Cache-Control", "private, no-store");
   res
     .status(201)
-    .json(await createReleasedTemplateDraft(res.locals.valoActor, z.string().uuid().parse(req.params.id)));
+    .json(
+      CreateTemplateDraftResponse.parse(
+        await createReleasedTemplateDraft(res.locals.valoActor, z.string().uuid().parse(req.params.id)),
+      ),
+    );
 });
 router.get("/workspace/templates/:id/files/:format", async (req, res) => {
   const format = z.enum(["docx", "pdf"]).parse(req.params.format);
@@ -312,7 +364,7 @@ router.get("/workspace/templates/:id/files/:format", async (req, res) => {
     "Content-Type": exportMime[format],
     "Cache-Control": "private, no-store",
     "X-Content-Type-Options": "nosniff",
-    "Content-Disposition": `attachment; filename="${asset.templateId}-v${asset.version}.${format}"`,
+    "Content-Disposition": safeAttachmentDisposition(`${asset.templateId}-v${asset.version}.${format}`),
   });
   res.send(asset.bytes);
 });
