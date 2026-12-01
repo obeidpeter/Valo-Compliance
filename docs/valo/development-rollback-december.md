@@ -18,10 +18,12 @@ The previous-version smoke check covers the purchase journey. The full release g
 | --- | --- | --- |
 | `20261125171850_source_watch_stops` | 5 | Stops watches for sources whose latest registered version is retired. Record the affected watches and verify their recovery. |
 | `20261125174829_source_review_owners` | 9, 10 | Marks existing source-review work withdrawn or superseded and records completion or replacement. Reconcile both backfills against the pre-upgrade copy. |
-| `20261125221340_staff_access_object` | 2 | Removes a column default. Exercise older staff-audit writes. |
+| `20261125221340_staff_access_object` | 2 | Removes the default on the required staff-audit `object` field. The old application omits this field in its inserts. |
 | `20261125230122_history_digest_triggers` | 8 | Installs triggers through dynamic SQL. Check the exact affected tables and their digest continuity. |
 | `20261126032901_bundle_orders` | 1 | Removes the old single-order entitlement index. Check the older issuance and reversal paths. |
 | `20261126151429_drafter_login` and `20261126160415_reviewer_login` | 1 each | Create or change roles through procedural SQL. Verify their grants and older drafting and review connections. |
 | `20261126174600_history_digest_change_triggers` | 2 | Revokes public privileges on the history-digest change sequence. Exercise older history writes and confirm that the trigger owner can obtain sequence values. |
+
+The earlier staff source-controls and editorial-record queries insert `id`, `assignment_id`, `actor_id`, `area` and `reason`. On the upgraded schema their omitted `object` column would violate its non-null constraint. A code-only rollback to this revision would break these staff operations. [Source-controls insert](https://github.com/obeidpeter/Valo-Compliance/blob/8ea38ea49b9933b7d0db5b2eadd644257c404f89/artifacts/api-server/src/modules/sources/valo-source-controls.ts#L68). [Editorial-record insert](https://github.com/obeidpeter/Valo-Compliance/blob/8ea38ea49b9933b7d0db5b2eadd644257c404f89/artifacts/api-server/src/lib/valo-editorial-record.ts#L36).
 
 For an approved live upgrade, take a new backup and capture the current privacy controls under the established migration plan. Preserve the development checkout's local edits. The tested fallback is the recorded application revision with the pre-upgrade restore. Reconcile financial changes and replay authenticated erasures before switching traffic to any restored database. The original database received no migrations in this rehearsal.
