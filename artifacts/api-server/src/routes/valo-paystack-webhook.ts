@@ -1,4 +1,5 @@
 import { Router, raw } from "express";
+import { z } from "zod";
 import {
   authenticPaystackBody,
   PAYMENTS_KEY_PREFIX,
@@ -7,6 +8,8 @@ import {
   type WebhookConfiguration,
 } from "../modules/commerce";
 import { setting } from "../platform/settings";
+
+const PaystackWebhookAckResponse = z.object({ received: z.literal(true), duplicate: z.boolean() });
 /** Mounted before JSON, identity and browser-CSRF middleware. */
 export const paystackWebhookRouter = Router();
 paystackWebhookRouter.post(
@@ -41,6 +44,6 @@ paystackWebhookRouter.post(
       return;
     }
     // Persist before ACK; durable worker verifies with Paystack before any grant.
-    res.json(await recordPaymentEvent(req.body));
+    res.json(PaystackWebhookAckResponse.parse(await recordPaymentEvent(req.body)));
   },
 );

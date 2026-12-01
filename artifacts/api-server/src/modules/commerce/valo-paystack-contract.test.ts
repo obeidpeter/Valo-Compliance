@@ -754,3 +754,60 @@ test("an answer about another payment mode's records is never used, wherever it 
     Object.assign(process.env, saved);
   }
 });
+
+// OWASP ASVS v5.0.0-3.7.2 (SEC-003): external redirect targets are restricted to https on checkout.paystack.com.
+test("checkout refuses any redirect URL that is not https on checkout.paystack.com without credentials", async () => {
+  const saved = { ...process.env };
+  const realFetch = globalThis.fetch;
+  let returnedUrl = "https://checkout.paystack.com/synthetic";
+  let returnedReference: string | undefined;
+  globalThis.fetch = async (_input, init) => {
+    const body = JSON.parse(String(init?.body)) as { reference: string };
+    return Response.json({
+      status: true,
+      data: {
+        authorization_url: returnedUrl,
+        reference: returnedReference ?? body.reference,
+      },
+    });
+  };
+  try {
+    Object.assign(process.env, {
+      NODE_ENV: "development",
+      VALO_SANDBOX_CHECKOUT_ENABLED: "true",
+      PAYSTACK_SECRET_KEY: "sk_test_synthetic_control_not_a_credential",
+    });
+    delete process.env.REPLIT_DEPLOYMENT;
+    delete process.env.VALO_ISOLATED_RECOVERY;
+    const initialise = () =>
+      paystack.initialise(
+        { reference: "synthetic-order-ref", amountKobo: 150000, id: randomUUID(), workspaceId: randomUUID() },
+        "synthetic-buyer@example.invalid",
+        "https://valo.example.invalid/return",
+      );
+    for (const badUrl of [
+      "https://evil.example/pay",
+      "https://checkout.paystack.com.evil.example/pay",
+      "http://checkout.paystack.com/pay",
+      "https://user@checkout.paystack.com/pay",
+      "https://user:pass@checkout.paystack.com/pay",
+      "javascript:alert(1)",
+    ]) {
+      returnedUrl = badUrl;
+      returnedReference = undefined;
+      await assert.rejects(initialise(), { status: 503 }, badUrl);
+    }
+    returnedUrl = "//checkout.paystack.com/pay";
+    returnedReference = undefined;
+    await assert.rejects(initialise(), Error, "protocol-relative URL refused by schema");
+    returnedUrl = "https://checkout.paystack.com/synthetic";
+    returnedReference = "different-order-ref";
+    await assert.rejects(initialise(), { status: 503 }, "mismatched reference");
+    returnedReference = undefined;
+    assert.equal(await initialise(), "https://checkout.paystack.com/synthetic");
+  } finally {
+    globalThis.fetch = realFetch;
+    for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
+    Object.assign(process.env, saved);
+  }
+});

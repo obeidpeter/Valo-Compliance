@@ -87,7 +87,7 @@ oneClickUnsubscribeRouter.post("/api/public/unsubscribe/one-click", async (req, 
     res.set("Retry-After", String(outcome.retryAfter));
     res.status(429).json({ error: limited(outcome.retryAfter) });
   } else if (outcome.state === "refused") res.status(400).json({ error: REFUSED });
-  else res.json({ consent: outcome.consent, state: "off" });
+  else res.json(UnsubscribeResponse.parse({ consent: outcome.consent, state: "off" }));
 });
 // Some mail programs open the address instead of posting to it. Opening it changes nothing: the person is
 // sent to the page, which asks before anything is stopped.

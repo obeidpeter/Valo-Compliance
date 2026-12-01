@@ -1,7 +1,14 @@
 import { Router, raw } from "express";
+import { z } from "zod";
 import { emailWebhookKeys, recordEmailEvent, resendEvents } from "../modules/messages";
 import { allows } from "../platform/profile-capabilities";
 import { setting } from "../platform/settings";
+
+const EmailWebhookAckResponse = z.object({
+  received: z.literal(true),
+  kept: z.boolean(),
+  duplicate: z.boolean().optional(),
+});
 
 /**
  * The email provider's delivery reports (docs/architecture/messages.md, part 3). Mounted before JSON,
@@ -42,7 +49,7 @@ emailWebhookRouter.post(
       return;
     }
     if (!read.report) {
-      res.json({ received: true, kept: false });
+      res.json(EmailWebhookAckResponse.parse({ received: true, kept: false }));
       return;
     }
     const outcome = await recordEmailEvent(resendEvents.provider, read.eventKey, read.report, read.address);
@@ -51,6 +58,8 @@ emailWebhookRouter.post(
       res.status(503).json({ error: "Email delivery reports are not set up." });
       return;
     }
-    res.json({ received: true, kept: true, duplicate: outcome === "duplicate" });
+    res.json(
+      EmailWebhookAckResponse.parse({ received: true, kept: true, duplicate: outcome === "duplicate" }),
+    );
   },
 );

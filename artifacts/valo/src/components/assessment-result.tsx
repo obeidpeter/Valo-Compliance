@@ -5,6 +5,7 @@ import type { AssessmentItem, AssessmentResult, PublicItem } from "@workspace/ap
 import { Notice } from "@/components/states";
 import { factLabel } from "@/lib/checker";
 import { formatDay } from "@/lib/format";
+import { safeExternalHref } from "@/lib/safe-href";
 import { cn } from "@/lib/utils";
 import { MISSING_ANSWER_STATE_LABELS, RESULT_LABELS, RESULT_TONES } from "@/lib/rich-checker";
 import {
@@ -166,7 +167,7 @@ export function AssessmentResultView({
             {result.officialRoutes.map((r) => (
               <li key={r.url}>
                 <a
-                  href={r.url}
+                  href={safeExternalHref(r.url)}
                   target="_blank"
                   rel="noreferrer noopener"
                   className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline"
@@ -296,7 +297,7 @@ function Item({
           <p className="mt-2 text-sm" data-testid={"route-" + item.ruleId}>
             <span className="text-muted-foreground">Official page: </span>
             <a
-              href={route.url}
+              href={safeExternalHref(route.url)}
               target="_blank"
               rel="noreferrer noopener"
               className="inline-flex items-center gap-1 font-medium text-primary underline underline-offset-2"
@@ -339,7 +340,7 @@ function Item({
               <blockquote className="font-display mt-2 text-[1.05rem] leading-relaxed">{s.quote}</blockquote>
               <p className="mt-3 text-xs text-muted-foreground">
                 <a
-                  href={s.url}
+                  href={safeExternalHref(s.url)}
                   target="_blank"
                   rel="noreferrer noopener"
                   className="font-medium text-foreground underline underline-offset-2"

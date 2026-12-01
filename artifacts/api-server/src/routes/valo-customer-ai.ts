@@ -1,6 +1,11 @@
 import { Router } from "express";
 import { z } from "zod";
-import { AcceptCustomerAIDraftResponse } from "@workspace/api-zod";
+import {
+  AcceptCustomerAIDraftResponse,
+  CreateCustomerAIDraftResponse,
+  GetCustomerAIDraftResponse,
+  GetCustomerAIUsageResponse,
+} from "@workspace/api-zod";
 import {
   createCustomerAIDraft,
   getCustomerAIDraft,
@@ -12,7 +17,7 @@ import { quotaSubjectHash } from "../lib/valo-quota-policy";
 import { setting } from "../platform/settings";
 const router = Router();
 router.get("/workspace/ai-usage", async (_req, res) => {
-  res.json(await customerAIUsage(res.locals.valoActor));
+  res.json(GetCustomerAIUsageResponse.parse(await customerAIUsage(res.locals.valoActor)));
 });
 router.post("/workspace/ai-drafts", async (req, res): Promise<void> => {
   const quota = await consumeQuota(
@@ -27,10 +32,14 @@ router.post("/workspace/ai-drafts", async (req, res): Promise<void> => {
     });
     return;
   }
-  res.json(await createCustomerAIDraft(res.locals.valoActor, req.body));
+  res.json(CreateCustomerAIDraftResponse.parse(await createCustomerAIDraft(res.locals.valoActor, req.body)));
 });
 router.get("/workspace/ai-drafts/:id", async (req, res) => {
-  res.json(await getCustomerAIDraft(res.locals.valoActor, z.string().uuid().parse(req.params.id)));
+  res.json(
+    GetCustomerAIDraftResponse.parse(
+      await getCustomerAIDraft(res.locals.valoActor, z.string().uuid().parse(req.params.id)),
+    ),
+  );
 });
 router.post("/workspace/ai-drafts/:id/accept", async (req, res) => {
   res

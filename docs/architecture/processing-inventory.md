@@ -40,6 +40,8 @@ The requirements, verbatim from the specification:
   - who receives the data: Valo's staff and each outside service, by its entry in the processor review;
   - how long it is kept, or "not decided" where the owner has not decided;
   - whether it is optional, and if so the consent that starts and stops it;
+  - its data protection level (`public`, `internal`, `confidential` or `restricted`), linked to
+    `DATA_PROTECTION_LEVELS` encryption, integrity, retention, logging and access requirements;
   - the database tables that hold it.
 - **Checked against the code.** A test fails when:
   - a table in the database schema is named by no activity and is not on the short list of tables that

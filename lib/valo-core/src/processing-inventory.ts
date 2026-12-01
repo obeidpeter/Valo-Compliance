@@ -13,6 +13,83 @@ export type LawfulBasis =
   "consent" | "contract" | "legal_obligation" | "vital_interests" | "public_task" | "legitimate_interests";
 
 /**
+ * Data protection classification levels (OWASP ASVS v5.0.0-14.1.1 / v5.0.0-14.1.2).
+ * Each level specifies encryption, integrity, retention, logging and access requirements
+ * enforced across Valo's controls and checked against the schema in CI.
+ */
+export type DataProtectionLevel = "public" | "internal" | "confidential" | "restricted";
+
+export type DataProtectionRequirement = {
+  level: DataProtectionLevel;
+  summary: string;
+  encryption: string;
+  integrity: string;
+  retention: string;
+  logging: string;
+  access: string;
+};
+
+export const DATA_PROTECTION_LEVELS: Readonly<Record<DataProtectionLevel, DataProtectionRequirement>> = {
+  public: {
+    level: "public",
+    summary: "Released public guides, templates, prices, sale policies and requirements-check rules.",
+    encryption:
+      "Served over HTTPS with HSTS in transit; managed database encryption at rest and restic-encrypted backups.",
+    integrity:
+      "SHA-256 content, source and policy hashes verified at publication; only valo_publisher_login may publish.",
+    retention:
+      "Published editions remain archived for traceability when replaced or withdrawn; backups retained for 35 days.",
+    logging: "Route pattern, status code and latency logged; no private data exists at this level.",
+    access:
+      "Public read-only API; writes restricted to reviewed staff roles and isolated publication logins.",
+  },
+  internal: {
+    level: "internal",
+    summary:
+      "Operational telemetry, audit checksums, source snapshots, editorial runs and inference budget ledgers without personal data.",
+    encryption:
+      "HTTPS in transit for all provider and source calls; managed encryption at rest and restic-encrypted backups.",
+    integrity:
+      "Append-only history digests, SHA-256 source/candidate checksums and database trigger guards against tampering.",
+    retention:
+      "Retained according to operational, audit or source-evidence needs; encrypted backups retained for 35 days.",
+    logging: "Structured JSON operational events without credentials, raw payloads or customer identifiers.",
+    access:
+      "Restricted to Valo backend services, dedicated editorial/review/drafter database logins and authorised staff roles.",
+  },
+  confidential: {
+    level: "confidential",
+    summary:
+      "Account metadata, business profiles, requirements-check results, tasks, reminders and non-payment account messages.",
+    encryption:
+      "HTTPS/TLS in transit, managed database encryption at rest, restic-encrypted backups and keyed HMAC-SHA-256 for suppressions and unsubscribe marks.",
+    integrity:
+      "OpenAPI Zod schema validation, versioned profile/consent history and optimistic revision checks.",
+    retention:
+      "Kept while the account is open and deleted on verified erasure (with 35-day encrypted backup expiry); email delivery reports 30 days and keyed suppression hashes 180 days.",
+    logging:
+      "Zero personal values, emails, names or query parameters in process logs; only route pattern, correlation ID and status code.",
+    access:
+      "Authenticated workspace members only, enforced by API session verification and PostgreSQL row-level security via valo_workspace_login.",
+  },
+  restricted: {
+    level: "restricted",
+    summary:
+      "Customer document bodies and exports, payment/refund/dispute records, AI drafting inputs/outputs, support threads, privacy requests, security keys and staff audit trails.",
+    encryption:
+      "HTTPS/TLS in transit, managed encryption at rest, private non-public object storage, restic-encrypted backups and HMAC-SHA-256/SHA-512 seals, signatures and scoped credentials.",
+    integrity:
+      "Append-only database triggers on audit/privacy/payment histories, SHA-256 file and erasure seals, hourly digest verification and strict schema validation.",
+    retention:
+      "Documents/exports purged on expiry or verified erasure (with signed erasure seals); financial, privacy-tombstone and staff audit records retained per legal/owner schedule; encrypted backups 35 days.",
+    logging:
+      "Strictly prohibited in process logs; redaction enforced and verified with synthetic private-marker canary tests.",
+    access:
+      "Workspace RLS (valo_workspace_login) with per-transaction HMAC credentials for customer data; independent staff role plus fresh MFA and mandatory pre-read audit logging for authorised staff.",
+  },
+};
+
+/**
  * An outside service that may receive personal data, by its name in the processor review's table of
  * services. Healthchecks.io and GitHub are not among them: the review says they receive no customer data.
  */
@@ -28,6 +105,8 @@ export type ProcessingActivity = {
   id: string;
   /** What the activity is, as the notice names it. */
   title: string;
+  /** Sensitivity classification linking this activity to DATA_PROTECTION_LEVELS controls. */
+  protectionLevel: DataProtectionLevel;
   purpose: string;
   /** The proposed lawful basis, and why, for the privacy owner to decide. */
   basis: LawfulBasis;
@@ -55,6 +134,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
   {
     id: "accounts",
     title: "Your account and sign-in",
+    protectionLevel: "confidential",
     purpose:
       "To let you sign in, keep your workspace private to you, and tell your workspace apart from others.",
     basis: "contract",
@@ -75,6 +155,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
   {
     id: "business_profile",
     title: "Your business profile",
+    protectionLevel: "confidential",
     purpose:
       "To tailor the requirements check and your documents to your business, and to keep each earlier version of the profile.",
     basis: "contract",
@@ -97,6 +178,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
   {
     id: "documents",
     title: "Your documents and their files",
+    protectionLevel: "restricted",
     purpose:
       "To let you make, edit, keep and download your documents, and to tell you when a template they came from changes.",
     basis: "contract",
@@ -127,6 +209,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
   {
     id: "requirements_check",
     title: "The requirements check and your tasks",
+    protectionLevel: "confidential",
     purpose:
       "To show which requirements may apply to your business, keep the results you save, and track the tasks you make from them.",
     basis: "contract",
@@ -146,6 +229,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
   {
     id: "reminders",
     title: "Reminder emails",
+    protectionLevel: "confidential",
     purpose: "To email you before a task you made is due, only if you turn reminders on.",
     basis: "consent",
     basisReason: "Optional. You turn reminders on and off, and nothing else depends on them.",
@@ -167,6 +251,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
   {
     id: "orders",
     title: "Orders and payments",
+    protectionLevel: "restricted",
     purpose:
       "To sell premium templates, record what you bought and its terms, and handle refunds, disputes and payment concerns.",
     basis: "contract",
@@ -205,6 +290,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
   {
     id: "messages",
     title: "Messages about your account",
+    protectionLevel: "confidential",
     purpose:
       "To email you what you need to know about your account, such as the receipt for a purchase, a refund the payment provider processed, and a change that affects what you saved, made or bought.",
     basis: "contract",
@@ -233,6 +319,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
   {
     id: "ai_drafting",
     title: "The drafting assistant",
+    protectionLevel: "restricted",
     purpose:
       "To suggest wording for a document, only when you ask for it and agree to the inputs being sent.",
     basis: "consent",
@@ -253,6 +340,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
   {
     id: "support",
     title: "Support",
+    protectionLevel: "restricted",
     purpose:
       "To answer your questions, including from someone who cannot sign in, and to let support staff see what you agree to share.",
     basis: "contract",
@@ -284,6 +372,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
   {
     id: "privacy_requests",
     title: "Your privacy requests",
+    protectionLevel: "restricted",
     purpose:
       "To handle your requests to see, download, correct or delete your data, and to show later that each was handled.",
     basis: "legal_obligation",
@@ -314,6 +403,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
   {
     id: "security",
     title: "Security and abuse prevention",
+    protectionLevel: "restricted",
     purpose:
       "To keep each workspace's data apart, limit repeated requests, and notice and investigate misuse.",
     basis: "legitimate_interests",
@@ -334,6 +424,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
   {
     id: "staff",
     title: "Valo's staff and the record of their work",
+    protectionLevel: "restricted",
     purpose:
       "To give each member of staff only the access their role needs, and to record what they read, change, check and release.",
     basis: "legitimate_interests",
@@ -412,4 +503,33 @@ export const tablesWithoutPersonalData: Readonly<Record<string, string>> = {
   valo_page_timings: "how many visits to each public page each day took how long to show and respond",
   valo_payment_lists:
     "which days' lists of successful payments Valo read from Paystack, and how many each held",
+};
+
+/** Protection level assigned to each non-personal table (OWASP ASVS v5.0.0-14.1.1 / v5.0.0-14.1.2). */
+export const tableProtectionLevels: Readonly<Record<string, DataProtectionLevel>> = {
+  valo_commerce_versions: "internal",
+  valo_prices: "public",
+  valo_bundles: "public",
+  valo_commercial_settings: "internal",
+  valo_sale_policies: "public",
+  valo_publication_policies: "internal",
+  valo_content_versions: "public",
+  valo_prepared_candidates: "internal",
+  valo_publication_ai_attempts: "internal",
+  valo_editorial_runs: "internal",
+  valo_source_watches: "internal",
+  valo_source_check_jobs: "internal",
+  valo_source_snapshots: "internal",
+  valo_source_release_bindings: "internal",
+  valo_source_review_work: "internal",
+  valo_source_dependency_jobs: "internal",
+  valo_rule_releases: "public",
+  valo_inference_budgets: "internal",
+  valo_history_digests: "internal",
+  valo_history_digest_changes: "internal",
+  valo_history_checks: "internal",
+  valo_operational_alerts: "internal",
+  valo_request_minutes: "internal",
+  valo_page_timings: "internal",
+  valo_payment_lists: "internal",
 };

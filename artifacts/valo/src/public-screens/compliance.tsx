@@ -10,6 +10,7 @@ import { GuidanceTabs } from "@/components/guidance-tabs";
 import { PublicLink as Link } from "@/components/public-link";
 import { EmptyState, ErrorState, Notice, PageHeader, Skel } from "@/components/states";
 import { guidanceParams } from "@/lib/catalogue-requests";
+import { safeExternalHref } from "@/lib/safe-href";
 import { fromServer } from "@/lib/server-data";
 
 export const OFFICIAL_SOURCES: { name: string; topic: string; note?: string; url: string }[] = [
@@ -115,7 +116,7 @@ export function Compliance({ initial }: { initial?: CataloguePage | undefined })
             {OFFICIAL_SOURCES.map((s) => (
               <li key={s.url}>
                 <a
-                  href={s.url}
+                  href={safeExternalHref(s.url)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="group flex items-start justify-between gap-4 py-3.5"

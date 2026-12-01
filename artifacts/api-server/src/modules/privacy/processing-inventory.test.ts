@@ -4,7 +4,12 @@ import test from "node:test";
 import { getTableColumns, getTableName, is } from "drizzle-orm";
 import { PgTable } from "drizzle-orm/pg-core";
 import * as schema from "@workspace/db/schema";
-import { processingInventory, tablesWithoutPersonalData } from "@workspace/valo-core";
+import {
+  DATA_PROTECTION_LEVELS,
+  processingInventory,
+  tableProtectionLevels,
+  tablesWithoutPersonalData,
+} from "@workspace/valo-core";
 
 // PRV-001 (docs/architecture/processing-inventory.md, slice 1): the processing inventory is checked
 // against the database schema and the processor review, so that it says what the code actually stores.
@@ -99,4 +104,57 @@ test("optional processing rests on a consent that starts it, and the service nee
       id,
     );
   assert.equal(new Set(processingInventory.map((activity) => activity.id)).size, processingInventory.length);
+});
+
+test("every processing activity and table is assigned a protection level with encryption, integrity, retention, logging and access requirements (PRV-001)", () => {
+  const compare = (a: string, b: string) => a.localeCompare(b);
+  const levels = Object.keys(DATA_PROTECTION_LEVELS);
+  assert.deepEqual(levels.sort(compare), ["confidential", "internal", "public", "restricted"]);
+  for (const requirement of Object.values(DATA_PROTECTION_LEVELS)) {
+    for (const field of ["summary", "encryption", "integrity", "retention", "logging", "access"] as const) {
+      assert.ok(requirement[field].trim().length > 20, `${requirement.level}.${field}`);
+    }
+  }
+  for (const activity of processingInventory) {
+    assert.ok(activity.protectionLevel in DATA_PROTECTION_LEVELS, activity.id);
+    // Personal-data processing activities are never public.
+    assert.notEqual(activity.protectionLevel, "public", `${activity.id} holds personal data`);
+  }
+  assert.deepEqual(
+    Object.keys(tableProtectionLevels).sort(compare),
+    Object.keys(tablesWithoutPersonalData).sort(compare),
+    "every non-personal table has exactly one protection level",
+  );
+  for (const [table, level] of Object.entries(tableProtectionLevels)) {
+    assert.ok(
+      level === "public" || level === "internal",
+      `${table} should be public or internal, got ${level}`,
+    );
+  }
+});
+
+test("every external host allowed by the web app's content security policy is named in the processor review (PRV-002)", () => {
+  const cspSource = readFileSync(
+    new URL("../../../../valo/src/lib/content-security-policy.ts", import.meta.url),
+    "utf8",
+  );
+  const review = readFileSync(
+    new URL("../../../../../docs/valo/processor-review.md", import.meta.url),
+    "utf8",
+  );
+  // Extract every external https:// host literal allowed in production CSP directives (excluding development-only Replit preview).
+  const hosts = [
+    ...new Set(
+      [...cspSource.matchAll(/https:\/\/([a-z0-9*.-]+)(?::\*)?/gi)]
+        .map((match) => match[1]!.toLowerCase())
+        .filter((host) => host !== "replit.com" && host !== "*.replit.com"),
+    ),
+  ].sort((a, b) => a.localeCompare(b));
+  assert.ok(hosts.length >= 4, `expected Clerk and Cloudflare CSP hosts, got ${hosts.join(", ")}`);
+  for (const host of hosts) {
+    assert.ok(
+      review.toLowerCase().includes(host),
+      `CSP host ${host} is not documented in docs/valo/processor-review.md`,
+    );
+  }
 });

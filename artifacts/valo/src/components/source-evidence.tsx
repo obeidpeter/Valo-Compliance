@@ -1,5 +1,6 @@
 import { useGetSourceEvidence } from "@workspace/api-client-react";
 import { ErrorState, Skel } from "@/components/states";
+import { safeExternalHref } from "@/lib/safe-href";
 export function SourceEvidence() {
   const query = useGetSourceEvidence({
     query: { retry: false, refetchInterval: 30000, refetchOnWindowFocus: true },
@@ -86,7 +87,7 @@ export function SourceEvidence() {
                   </summary>
                   <a
                     className="mt-4 block break-all text-sm underline"
-                    href={r.url}
+                    href={safeExternalHref(r.url)}
                     target="_blank"
                     rel="noopener noreferrer"
                   >

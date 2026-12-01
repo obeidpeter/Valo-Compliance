@@ -168,21 +168,44 @@ Slice 5 made each request limit a setting of its own, today's ceiling by default
 limit ([request limits](../valo/request-limits.md)). A value outside 1 to 10,000 stops the API and the
 worker at start (2.1.3).
 
+Slice 6 closed the remaining code- and documentation-fixable ASVS gaps:
+- **Cryptography inventory and checks** ([cryptography-inventory.md](../valo/cryptography-inventory.md) and
+  `scripts/src/valo/cryptography-controls.test.ts`): documents every key, signing/HMAC algorithm, integrity
+  hash, random generator, password verifier, TLS policy and versioned algorithm migration plan; checks
+  that only Node `crypto` / PostgreSQL with SHA-256 or SHA-512 are used (with the documented non-security
+  SQL `md5` fingerprint exception), enforces minimum key lengths and refuses default/reused database login
+  passwords in `assertLoginPassword`, and confirms zero TLS verification bypasses (11.1.2, 11.2.1, 11.2.2,
+  11.2.3, 11.4.1, 11.4.3, 12.3.2, 13.2.3).
+- **Data protection levels** (`lib/valo-core/src/processing-inventory.ts#DATA_PROTECTION_LEVELS`): assigns
+  `public`, `internal`, `confidential` or `restricted` to every processing activity and non-personal table
+  with explicit encryption, integrity, retention, logging and access requirements (14.1.1, 14.1.2, 14.2.4).
+- **Processor review and CSP alignment** ([processor-review.md](../valo/processor-review.md)): documents
+  Clerk's browser SDK telemetry (`clerk-telemetry.com`, `*.clerk-telemetry.com`) and bot-protection
+  (`*.protect.clerk.com`) hosts and verifies in CI that every external CSP host is listed (13.1.1, 14.2.3).
+- **Input/output, link, download, redirect, schema and logging checks**: double-encoding test (1.1.1),
+  `safeExternalHref` scheme guard on every external anchor drawn from saved/API data (1.2.2), reviewed
+  runtime `RegExp` allowlist (1.2.9), API `frame-ancestors 'none'` recorded as met (3.4.6), Paystack
+  off-host/scheme/userinfo redirect rejection test (3.7.2), `safeAttachmentDisposition` filename guard on
+  every download route (5.4.2), signed-in `SiteShell` Sign out check (7.4.4), browser storage allowlist
+  check (14.3.3), Zod response schema parsing across all 2xx JSON routes (15.3.1), UTC epoch timestamps and
+  JSON line-break escaping in pino logs (16.2.2, 16.4.1), and
+  [security-controls-reference.md](../valo/security-controls-reference.md) covering cross-field rules,
+  entry-point authentication strength and field-level authorization (2.1.2, 6.1.3, 6.3.4, 8.1.2).
+
 ## What the map finds
 
 | Status | Requirements |
 | --- | --- |
-| met | 78 |
-| partly met | 32 |
-| untested | 13 |
-| not met | 3 |
+| met | 103 |
+| partly met | 22 |
+| untested | 0 |
+| not met | 1 |
 | not applicable | 63 |
 | identity provider | 54 |
 | host | 10 |
 
-- **Not met**: an inventory of keys and algorithms (v5.0.0-11.1.2); protection levels for sensitive
-  data, and requirements for each (v5.0.0-14.1.2); and logs sent to a system apart from the machine
-  that wrote them (v5.0.0-16.4.3). How each key is kept, rotated and revoked is now a runbook
+- **Not met**: logs sent to a system apart from the machine that wrote them (v5.0.0-16.4.3), which waits
+  for an owner-chosen off-host log sink. How each key is kept, rotated and revoked is a runbook
   (v5.0.0-11.1.1, partly met: no schedule sets when each is rotated).
 - **Not applicable** are mostly whole chapters Valo has nothing of: OAuth and OpenID (Valo is neither
   a server nor a client of its own; sign-in is the provider's), WebRTC, GraphQL and WebSockets; and
@@ -201,10 +224,6 @@ What is left falls to the plan's later rows and to the launch:
   Each request's log line now names its route (16.2.1), refused input is counted as a security event
   (16.3.3), and the log inventory lists what is logged, where it goes, for whom and for how long, with a
   test that keeps it to the code (16.1.1, 16.2.3).
-- **Documents**: the key policy and inventory, protection levels, field-level authorization rules,
-  and the ways in with the strength each needs; and, in the processor
-  review, the host the identity provider's script sends its telemetry to (`clerk-telemetry.com`),
-  which the pages' policy allows.
 - **The launch review**: the identity provider's settings and the host's, for the 64 entries that are
   theirs.
 
