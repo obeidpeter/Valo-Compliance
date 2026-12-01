@@ -178,6 +178,10 @@ export interface FinancialInput {
   requestedTotalKobo?: string;
   /** @pattern ^[0-9]{1,24}$ */
   disputedKobo?: string;
+  /** @pattern ^(0|[1-9][0-9]{0,2})(\.[0-9]{1,4})?$ */
+  contingencyPercent?: string;
+  /** @pattern ^[0-9]{1,24}$ */
+  customerBudgetCeilingKobo?: string;
   /** @maxItems 40 */
   optionalLines?: FinancialInputOptionalLinesItem[];
   /**

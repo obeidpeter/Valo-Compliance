@@ -790,7 +790,10 @@ test("default managed entry and customer organizer use actual finite dispatch an
       assert.equal(sdkCalls - before, 1);
       assert.equal(first.actualNewProviderAttempts, 1);
       assert.equal(first.factsPreserved, true);
-      assert.equal(first.status, "partial_provider_evidence");
+      assert.equal(first.status, "needs_evaluator_decision");
+      assert.equal(first.fullRubricAssessed, true);
+      assert.equal(first.rubric.status, "needs_evaluator_decision");
+      assert.equal(first.rubric.critical, false);
       assert.equal(first.providerQualityAccepted, false);
       assert.equal(first.formalAcceptance, false);
       assert.equal(customerRows.length, 1);

@@ -229,7 +229,7 @@ async function main() {
       stored: async (previewId) => {
         const saved = (
           await pool.query(
-            `select input_hash,provider_input_hash,provider_runs from valo_ai_drafts
+            `select input_hash,provider_input_hash,provider_runs,plan,provider_calls,accepted_document_id from valo_ai_drafts
           where id=$1 and workspace_id=$2 and actor_id=$3`,
             [previewId, actor.workspaceId, actor.identityId],
           )
@@ -239,6 +239,9 @@ async function main() {
           inputHash: saved.input_hash,
           providerInputHash: saved.provider_input_hash,
           providerRuns: saved.provider_runs,
+          plan: saved.plan,
+          providerCalls: saved.provider_calls,
+          acceptedDocumentId: saved.accepted_document_id,
         };
       },
     });

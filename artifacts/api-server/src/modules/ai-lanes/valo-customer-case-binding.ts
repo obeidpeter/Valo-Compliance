@@ -226,6 +226,9 @@ export function bindCustomerCase(c: AuthoredCustomerCase, followup: Record<strin
   }
   if (task === "business_proposal") {
     financial.amountDueKobo = money("baseBudget") ?? money("price") ?? money("packagePrice") ?? null;
+    if (typeof f.contingencyPercent === "string") financial.contingencyPercent = f.contingencyPercent;
+    const ceiling = money("customerBudgetCeiling");
+    if (ceiling !== undefined) financial.customerBudgetCeilingKobo = ceiling;
   }
   const contextLines: string[] = [...uncertaintyNotes];
   for (const key of ["purpose", "timeline", "customerNote", "prospectNote", "selectedDocumentMarker"]) {

@@ -4,6 +4,7 @@ import {
   customerPlanSchema,
   customerProviderPayload,
   hashAI,
+  sanitizeUnsupportedDraftInput,
   unsupportedTaskNotice,
   type CustomerAIInput,
   type CustomerPreview,
@@ -639,6 +640,10 @@ const labels = {
   excess: "Excess recorded — reconcile; no refund authorised",
   due: "Amount recorded due",
   budget: "Proposed budget",
+  optionalContingency: "Optional contingency (not approved expenditure)",
+  conditionalCeiling: "Conditional planning ceiling (if optional contingency is approved)",
+  budgetCeiling: "Customer budget ceiling supplied",
+  budgetGap: "Budget gap (no change to scope or price approved)",
 } as const;
 const optionalLabel = "Optional, not selected: ";
 const paymentLabel = /^Payment recorded: (.+) \(not verified\)$/;
@@ -667,6 +672,9 @@ const amountRows: Record<string, keyof typeof labels | "tax" | "optional"> = {
   disputedPortionNGN: "disputed",
   balanceExcludingDisputedPortionNGN: "excludingDisputed",
   baseBudgetNGN: "budget",
+  optionalContingencyNGN: "optionalContingency",
+  conditionalPlanningCeilingNGN: "conditionalCeiling",
+  budgetGapNGN: "budgetGap",
 };
 const titles: Record<string, readonly string[]> = {
   invoice: ["Invoice"],
@@ -711,6 +719,14 @@ function lineTotal(quantity: string, price: bigint) {
   const fraction = m[2] ?? "",
     scale = 10n ** BigInt(fraction.length);
   return (price * BigInt(m[1]! + fraction) + scale / 2n) / scale;
+}
+/** A percentage of a kobo base, rounded half-up to one kobo, worked out here. */
+function percentOf(base: bigint, percent: string) {
+  const m = /^(0|[1-9]\d{0,2})(?:\.(\d{1,4}))?$/.exec(percent);
+  if (!m) return null;
+  const fraction = m[2] ?? "",
+    denom = 100n * 10n ** BigInt(fraction.length);
+  return (base * BigInt(m[1]! + fraction) + denom / 2n) / denom;
 }
 const naira = (value: string) => formatKobo(nairaKobo(value));
 
@@ -777,6 +793,43 @@ function amountsRight(p: CustomerPreview, input: CustomerAIInput): string[] {
       if (value(rows, labels.excludingDisputed) !== dueNow - value(rows, labels.disputed))
         wrong.push("the balance excluding the disputed portion is not the balance less the dispute");
   }
+  if (input.task === "business_proposal") {
+    const proposalBase = items(p).length
+      ? cell(rows, labels.total) !== undefined
+        ? value(rows, labels.total)
+        : null
+      : cell(rows, labels.budget) !== undefined
+        ? value(rows, labels.budget)
+        : null;
+    if (input.financialInput.contingencyPercent !== undefined) {
+      const worked =
+        proposalBase === null ? null : percentOf(proposalBase, input.financialInput.contingencyPercent);
+      const shown = cell(rows, labels.optionalContingency);
+      const ceiling = cell(rows, labels.conditionalCeiling);
+      if (worked === null || shown === undefined || kobo(shown) !== worked)
+        wrong.push("the optional contingency is not the supplied percentage of the proposed base");
+      if (
+        worked === null ||
+        proposalBase === null ||
+        ceiling === undefined ||
+        kobo(ceiling) !== proposalBase + worked
+      )
+        wrong.push("the conditional planning ceiling is not the proposed base plus the optional contingency");
+    }
+    if (input.financialInput.customerBudgetCeilingKobo !== undefined) {
+      const suppliedCeiling = BigInt(input.financialInput.customerBudgetCeilingKobo);
+      const shownCeiling = cell(rows, labels.budgetCeiling);
+      if (shownCeiling === undefined || kobo(shownCeiling) !== suppliedCeiling)
+        wrong.push("the supplied customer budget ceiling is not shown as given");
+      const shownGap = cell(rows, labels.budgetGap);
+      if (proposalBase !== null && proposalBase > suppliedCeiling) {
+        if (shownGap === undefined || kobo(shownGap) !== proposalBase - suppliedCeiling)
+          wrong.push("the budget gap is not the proposed amount less the customer's budget ceiling");
+      } else if (shownGap !== undefined) {
+        wrong.push("a budget gap is shown though the proposed amount does not exceed the ceiling");
+      }
+    }
+  }
   return wrong;
 }
 
@@ -841,7 +894,7 @@ function evaluate(test: string, x: Context): RubricTestResult {
       let rebuilt: ReturnType<typeof buildBusinessDraft>;
       try {
         rebuilt = buildBusinessDraft(
-          p.status === "unsupported" ? { ...input, contextLines: [] } : input,
+          p.status === "unsupported" ? sanitizeUnsupportedDraftInput(input) : input,
           draft.plan,
         );
       } catch {
