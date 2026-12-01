@@ -3286,8 +3286,8 @@ test("a saved result names what it was worked out from, where each requirement a
     // the old words.
     const shown = (await result.innerText())
       .replace(/\s+/g, " ")
-      .replace(assessment.result.rulesetVersion, "")
-      .replace(item.title, "");
+      .replaceAll(assessment.result.rulesetVersion, "")
+      .replaceAll(item.title, "");
     assert.doesNotMatch(
       shown,
       /\bruleset\b|\bas of\b|\bhash\b|coverage unavailable|source-backed|\breleased\b|known coverage gaps|official routes/i,
