@@ -190,6 +190,10 @@ that tests a hold meets it like this:
 
 ## Slices
 
+### December development correction
+
+The proposed privacy evaluator distinguishes a household claim from its supporting facts. The prepared rules now match 72 of the 80 frozen expectations. All eight remaining differences have a [source decision](../valo/checker-source-decisions-december.md). Already-signed v1 manifests still use their original evaluator and keep their original difference report. The owner signs the replacement rule through the normal development release path.
+
 | # | Slice | Requirements |
 | --- | --- | --- |
 | 1 | **The 80 through the live check:** the mapping, the run with its checks, the record of differences, and the report, in CI. | RUL-008 |

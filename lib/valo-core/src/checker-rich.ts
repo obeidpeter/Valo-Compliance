@@ -2,6 +2,7 @@ import { z } from "zod";
 import { digest } from "./publication";
 import { evaluateBusinessNameCandidate } from "./checker-business-name";
 import { evaluateSourceCandidateOffline } from "./checker-source-candidates";
+import { householdUse, needsHouseholdClarification } from "./checker-privacy-v2";
 
 /** Customer facts are assertions, never source policy, proof of permission or a
  * publication manifest. No defaults: saved v1 snapshots must retain their bytes. */
@@ -189,15 +190,19 @@ export const sourceFamilyAlgorithmHashes = {
   tax: "eddb88ec068d4151b8dae69e9ac293beec23eb31c67b5a5ef1a380bb5f5b4f24",
   product: "eddb88ec068d4151b8dae69e9ac293beec23eb31c67b5a5ef1a380bb5f5b4f24",
 } as const;
+// SHA-256 of the unchanged source candidate followed by the v2 household adapter (UTF-8, LF).
+export const privacyV2Hash = "3e357b4a914604e939e3dca433a52218ec9a242bc510d95a73ec5760773f4ea4";
 export const sourceFamilyReleaseSchema = z
   .object({
     family: z.enum(["businessName", "privacy", "tax", "product"]),
-    version: z.literal("source-family-v1"),
+    version: z.enum(["source-family-v1", "privacy-household-v2"]),
     algorithmHash: z.string().regex(/^[a-f0-9]{64}$/),
   })
   .strict();
 export type SourceFamilyRelease = z.infer<typeof sourceFamilyReleaseSchema>;
 export function sourceFamilyBindingMatches(binding: SourceFamilyRelease) {
+  if (binding.version === "privacy-household-v2")
+    return binding.family === "privacy" && binding.algorithmHash === privacyV2Hash;
   return (
     binding.version === "source-family-v1" &&
     binding.algorithmHash === sourceFamilyAlgorithmHashes[binding.family]
@@ -253,7 +258,8 @@ export function evaluateReleasedSourceFamily(
   if (binding.family === "privacy") {
     if (facts.section3Exception === "legal_claim") facts.section3Exception = "legal_claim_asserted";
     if (facts.section3Exception === "personal_household") {
-      facts.section3Exception = "solely_household_confirmed";
+      facts.section3Exception =
+        binding.version === "privacy-household-v2" ? householdUse(facts) : "solely_household_confirmed";
     }
   }
   if (binding.family === "product") {
@@ -290,8 +296,9 @@ export function evaluateReleasedSourceFamily(
     raw &&
     "section3Exception" in raw &&
     raw.section3Exception === "personal_household" &&
-    facts.processingPurpose !== "solely_personal_household" &&
-    facts.commercialUse !== true
+    (binding.version === "privacy-household-v2"
+      ? needsHouseholdClarification(facts)
+      : facts.processingPurpose !== "solely_personal_household" && facts.commercialUse !== true)
   ) {
     label = "More information needed";
     reason =

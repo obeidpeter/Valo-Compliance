@@ -4,6 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getListFormTemplatesQueryKey } from "@workspace/api-client-react";
 import { StartTemplateDocument, guidedTemplateFor } from "./start-template-document";
+import { MyTemplates } from "./purchase-owned-templates";
+import { GUIDED_TEMPLATE_IDS } from "@workspace/valo-core/guided";
 
 // EDT-001 and DOC-005: a template's page starts the document its questions make, for the templates
 // the workspace asks questions for: by a reviewed release's template ID, or by a staff-library
@@ -18,6 +20,35 @@ test("a template's page finds its questions by the template's ID or its register
   // A template with no questions, or a title that only resembles one, starts nothing here.
   assert.equal(guidedTemplateFor("TPL-06", "Customer complaint log"), null);
   assert.equal(guidedTemplateFor("manual-x", "Offer letter template"), null);
+});
+
+test("My Templates keeps every premium download and offers a document action only on the five eligible editions", () => {
+  const premium = Array.from({ length: 28 }, (_, index) => {
+    const id = `TPL-${index + 13}`;
+    return {
+      id,
+      title: `Template ${index + 13}`,
+      guided: GUIDED_TEMPLATE_IDS.some((guided) => guided === id),
+    };
+  });
+  const guided = [];
+  for (const t of premium) {
+    const file = {
+      offerId: t.id,
+      edition: t.id,
+      title: t.title,
+      downloadPath: "/download/" + t.id,
+      ...(t.guided && { guidedStart: { templateId: t.id, edition: t.id } }),
+    };
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <MyTemplates editions={new Map([[t.id, file]])} />
+      </QueryClientProvider>,
+    );
+    assert.ok(html.includes(file.downloadPath));
+    if (html.includes('data-testid="start-owned-document"')) guided.push(t.id);
+  }
+  assert.deepEqual(guided, ["TPL-13", "TPL-14", "TPL-15", "TPL-16", "TPL-17"]);
 });
 
 test("the page offers to answer the template's questions only for a template that has them, and says whether the document uses the template's own wording", () => {

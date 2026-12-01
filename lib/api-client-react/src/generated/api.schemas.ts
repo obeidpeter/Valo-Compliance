@@ -1760,6 +1760,13 @@ export interface BundleOffer {
   templates: BundleOfferTemplatesItem[];
 }
 
+export type OwnedCheckoutDownloadGuidedStart = {
+  /** @pattern ^TPL-[0-9]{2}$ */
+  templateId: string;
+  /** The released edition accessible to this buyer, including an edition their purchase carries to. */
+  edition: string;
+};
+
 /**
  * Present when the edition bought was replaced: the download is the template's released edition, which the purchase carries to at no further charge (docs/architecture/editions.md).
  */
@@ -1777,6 +1784,7 @@ export interface OwnedCheckoutDownload {
   downloadPath: string;
   /** Optional same-origin PDF file path for multi-format reviewed editions. */
   pdfDownloadPath?: string;
+  guidedStart?: OwnedCheckoutDownloadGuidedStart;
   /** Present when the edition bought was replaced: the download is the template's released edition, which the purchase carries to at no further charge (docs/architecture/editions.md). */
   carried?: OwnedCheckoutDownloadCarried;
 }
@@ -2385,6 +2393,8 @@ export interface DocumentUpdate {
 export interface FormDocumentStart {
   /** @pattern ^TPL-[0-9]{2}$ */
   templateId: string;
+  /** The currently downloadable edition selected in My Templates. Starting rechecks access to this specific edition. */
+  ownedEdition?: string;
   /**
      * The document's title. The template's own name when it is not given.
      * @minLength 1

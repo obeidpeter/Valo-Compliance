@@ -26,13 +26,14 @@ async function main() {
   }
   const [
     { db, pool },
-    { CHECKER_CORPUS_PATH, corpusDifferences, releasedRegistry, runCorpusAgainstReleased },
+    { CHECKER_CORPUS_PATH, corpusDifferencesFor, releasedRegistry, runCorpusAgainstReleased },
   ] = await Promise.all([import("@workspace/db"), import("../modules/rules")]);
   try {
     const root = resolve(import.meta.dirname, "../../../..");
     const corpus = JSON.parse(await readFile(resolve(root, CHECKER_CORPUS_PATH), "utf8"));
     const now = new Date();
     const registry = await releasedRegistry(db, now);
+    const corpusDifferences = corpusDifferencesFor(registry.rules);
     const runs = runCorpusAgainstReleased(corpus.cases, registry.rules, { now, trusted: registry.trusted });
     const ran = runs.flatMap((r) => ("notReleased" in r ? [] : [r]));
     const differing = ran.filter((r) => !r.matchesExpected);

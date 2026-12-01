@@ -22,10 +22,19 @@ export function guidedTemplateFor(templateId: string, title: string): GuidedTemp
  * questions, and a line that says which. The document opens in the workspace, which is the browser
  * app: a full load (decision 0011).
  */
-export function StartTemplateDocument({ templateId, title }: { templateId: string; title: string }) {
+export function StartTemplateDocument({
+  templateId,
+  title,
+  ownedEdition,
+}: {
+  templateId: string;
+  title: string;
+  ownedEdition?: string;
+}) {
   const id = guidedTemplateFor(templateId, title);
-  const { start, starting, pending, formTemplates, error } = useStartGuided((doc) =>
-    window.location.assign(`${basePath}/workspace/documents/${encodeURIComponent(doc.id)}`),
+  const { start, starting, pending, formTemplates, error } = useStartGuided(
+    (doc) => window.location.assign(`${basePath}/workspace/documents/${encodeURIComponent(doc.id)}`),
+    ownedEdition,
   );
   if (!id) return null;
   const ownWording = formTemplates.data?.templates.some((t) => t.templateId === id) ?? false;
@@ -36,16 +45,23 @@ export function StartTemplateDocument({ templateId, title }: { templateId: strin
         className="btn btn-primary w-full"
         disabled={pending}
         onClick={() => start(id)}
-        data-testid="button-answer-questions"
+        aria-label={ownedEdition ? `Start a document with ${title}` : undefined}
+        data-testid={ownedEdition ? "start-owned-document" : "button-answer-questions"}
       >
         <ClipboardList className="h-4 w-4" aria-hidden />
-        {starting === id && pending ? "Starting your document…" : "Answer its questions"}
+        {starting === id && pending
+          ? "Starting your document…"
+          : ownedEdition
+            ? "Start a document"
+            : "Answer its questions"}
       </button>
-      <p className="text-sm text-muted-foreground" data-testid="text-start-hint">
-        {ownWording
-          ? "The document uses this template's own wording, filled in from your answers."
-          : "Valo sets the document out from your answers."}
-      </p>
+      {!ownedEdition && (
+        <p className="text-sm text-muted-foreground" data-testid="text-start-hint">
+          {ownWording
+            ? "The document uses this template's own wording, filled in from your answers."
+            : "Valo sets the document out from your answers."}
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-sm text-red-800" data-testid="text-start-error">
           {describeError(error).message}

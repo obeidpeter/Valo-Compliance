@@ -33,6 +33,9 @@ onlyBuiltDependencies:
   - unrs-resolver
 
 overrides:
+  # Orval uses execa to run its formatter and hooks. This Node 22+ release removes the Windows
+  # batch runner affected by GHSA-ghv9-86vm-4v8m and meets the existing package age policy.
+  orval@8.47.0>execa: 10.2.1
   next>postcss: 8.5.32
   '@tailwindcss/typography>postcss-selector-parser': 6.1.5
   openai>zod: 4.6.7

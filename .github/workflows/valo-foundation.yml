@@ -360,11 +360,9 @@ jobs:
     name: Synthetic PostgreSQL isolation and concurrency
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
-    # The NFR-011 coverage steps run the payment, auth and rules tests a second time and fail an
-    # area below 80% branch coverage. The job takes 10 to 13 minutes, of which the Chromium
-    # download has taken up to 5, so 15 left too little room; 25 still stops a hang. A hand-started
-    # run's load step may take its 30 minutes on top.
-    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 60 || 25 }}
+    # On the private runner the suite reached its last export timing test at 25 minutes. Allow time
+    # for that test and the evidence checks. A hand-started load run can add a further 30 minutes.
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 65 || 35 }}
     services:
       postgres:
         image: postgres:16
@@ -674,6 +672,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
           BEFORE: ${{ github.event.before }}
           REF: ${{ github.ref }}
         run: node scripts/ops/previous_release.mjs >> "$GITHUB_ENV"

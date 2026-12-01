@@ -217,7 +217,7 @@ test("the workflow starts the requirement's 30-minute load run by hand, and ever
   const load = postgres.steps.filter((step) => step.run?.includes("test:valo-load-db"));
   assert.equal(load.length, 1);
   assert.equal(load[0]!.env?.VALO_LOAD_SECONDS, undefined, "the load step takes the workflow's setting");
-  assert.equal(postgres["timeout-minutes"], "${{ github.event_name == 'workflow_dispatch' && 60 || 25 }}");
+  assert.equal(postgres["timeout-minutes"], "${{ github.event_name == 'workflow_dispatch' && 65 || 35 }}");
   // The previous release's load step, rerun by the rollback job, keeps its minute.
   const previous = parsed.jobs.rollback!.steps.filter((step) => step.run?.includes("test:db --previous"));
   assert.equal(previous.length, 1);

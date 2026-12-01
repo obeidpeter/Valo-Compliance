@@ -565,6 +565,12 @@ export async function exercisePremiumFormDocument(call: Call, editor: string) {
     runInWorkspaceScope(holder.workspaceId, work);
   const start = (holder: typeof buyer, body: unknown = { templateId: "TPL-17" }) =>
     inScope(holder, () => startFormDocument(holder, body));
+  const startOwned = (holder: typeof buyer, ownedEdition: string) =>
+    start(holder, { templateId: "TPL-17", ownedEdition });
+  const editionUnavailable = {
+    status: 403,
+    message: "This edition is no longer available to start. Refresh My Templates.",
+  };
   const startable = async (holder: typeof buyer) =>
     (await inScope(holder, () => listFormTemplates(holder))).templates.filter(
       (t) => t.templateId === "TPL-17",
@@ -614,6 +620,15 @@ export async function exercisePremiumFormDocument(call: Call, editor: string) {
   // A bought edition without form text starts the questions-only form.
   const first = await buy(plain.revision);
   await assert.rejects(start(buyer), questionsOnly);
+  const plainDocument = GetDocumentResponse.parse(await startOwned(buyer, plain.revision.id));
+  assert.equal(plainDocument.form, null);
+  assert.equal(plainDocument.title, "Offer letter");
+  await assert.rejects(startOwned(stranger, plain.revision.id), editionUnavailable);
+  await assert.rejects(startOwned(stranger, randomUUID()), editionUnavailable);
+  await assert.rejects(
+    start(buyer, { templateId: "TPL-13", ownedEdition: plain.revision.id }),
+    editionUnavailable,
+  );
   assert.deepEqual(await startable(buyer), []);
   assert.equal(await needsPurchase(buyer), false);
   // Once the edition with form text is bought, its form is offered and starts from it, under that
@@ -626,6 +641,8 @@ export async function exercisePremiumFormDocument(call: Call, editor: string) {
   await assert.rejects(start(stranger), buyFirst);
   const made = GetDocumentResponse.parse(await start(buyer));
   assert.deepEqual(made.form, { version: 2, edition: formed.revision.id, digest: sha256(formText) });
+  assert.deepEqual(GetDocumentResponse.parse(await startOwned(buyer, formed.revision.id)).form, made.form);
+  assert.equal(GetDocumentResponse.parse(await startOwned(buyer, plain.revision.id)).form, null);
   assert.equal(made.title, "Offer letter");
   const recorded = async () =>
     (
@@ -695,6 +712,8 @@ export async function exercisePremiumFormDocument(call: Call, editor: string) {
   assert.deepEqual(await startable(buyer), [{ templateId: "TPL-17", editionVersion: 2 }]);
   const carriedForm = GetDocumentResponse.parse(await start(buyer));
   assert.deepEqual(carriedForm.form, { version: 2, edition: nextEdition.id, digest: sha256(formText) });
+  assert.deepEqual(GetDocumentResponse.parse(await startOwned(buyer, nextEdition.id)).form, carriedForm.form);
+  await assert.rejects(startOwned(buyer, made.form!.edition), editionUnavailable);
   assert.equal(
     (
       await db
@@ -709,9 +728,11 @@ export async function exercisePremiumFormDocument(call: Call, editor: string) {
   // Reversed, the edition with form text starts no new form: the live edition still held without
   // one starts the questions-only form, and with no purchase left the business is told to buy first.
   await settleVerifiedOrder(second.order.id, { ...second.verified, status: "reversed" });
+  await assert.rejects(startOwned(buyer, nextEdition.id), editionUnavailable);
   await assert.rejects(start(buyer), questionsOnly);
   assert.deepEqual(await startable(buyer), []);
   await settleVerifiedOrder(first.order.id, { ...first.verified, status: "reversed" });
+  await assert.rejects(startOwned(buyer, plain.revision.id), editionUnavailable);
   await assert.rejects(start(buyer), buyFirst);
   assert.equal(await needsPurchase(buyer), true);
   // A document made like this one is a new start, refused the same way.

@@ -366,8 +366,9 @@ A citation never accepts a requirement.
 
 - Synthetic data only. Test identities start with `synthetic-` or
   `privacy-fixture-`; erasure refuses anything else.
-- The repository is public by owner decision (16 November 2026). Treat every
-  commit as published: no secrets, credentials, real customer data or private
+- The repository is private by owner decision (1 December 2026) to protect the
+  premium template sources. Treat every commit as shareable: no secrets,
+  credentials, real customer data or private
   business details in source, logs, tests, docs or commit messages.
   Configuration comes from the server secret store.
 - Development-only features check the runtime with the existing guards. In the API's own code a guard

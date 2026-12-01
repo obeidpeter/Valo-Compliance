@@ -5,13 +5,21 @@ import type { db, valoDocumentRevisions, valoDocuments } from "@workspace/db";
 import { sha256 } from "@workspace/valo-core";
 import { documentInput, documentUpdate } from "../../lib/valo-validation";
 import { z } from "zod";
-import { guidedDataFromBlocks, guidedFieldIssue } from "@workspace/valo-core/guided-runtime";
+import {
+  compileGuidedContent,
+  emptyGuidedData,
+  guidedDataFromBlocks,
+  guidedFieldIssue,
+} from "@workspace/valo-core/guided-runtime";
+import { GUIDED_SPECS_V1 } from "@workspace/valo-core/guided-specs";
+import type { GuidedTemplateId } from "@workspace/valo-core/guided";
 import { emptyFormData, formDocumentContent } from "@workspace/valo-core/guided-runtime-v2";
 import { GUIDED_SPECS_V2 } from "@workspace/valo-core/guided-specs-v2";
 import { StartFormDocumentBody } from "@workspace/api-zod";
 import { ValoProblem } from "../../platform/valo-problem";
 import {
   assertFormAvailable,
+  assertOwnedFormEdition,
   assertPlainContent,
   holdsTemplate,
   premiumFormIds,
@@ -248,11 +256,29 @@ export async function saveDocument(actor: WorkspaceActor, id: string, raw: unkno
  * edition and its text's SHA-256, which never change.
  */
 export async function startFormDocument(actor: WorkspaceActor, raw: unknown) {
-  const { templateId, title, formAnswers } = StartFormDocumentBody.strict().parse(raw);
+  const { templateId, title, formAnswers, ownedEdition } = StartFormDocumentBody.strict().parse(raw);
   const { db, valoDocuments } = await import("@workspace/db");
   const { document, revision } = await db.transaction(async (tx) => {
     await authorizeWorkspaceWrite(tx, actor);
-    const form = await formEdition(tx, templateId);
+    if (ownedEdition) await assertOwnedFormEdition(tx, actor, templateId, ownedEdition);
+    let form;
+    try {
+      form = await formEdition(tx, templateId);
+    } catch (error) {
+      if (!ownedEdition || !(error instanceof ValoProblem) || error.status !== 409) throw error;
+    }
+    if (!form || (ownedEdition && form.edition !== ownedEdition)) {
+      if (formAnswers) throw new ValoProblem(409, "This edition has no matching form for these answers.");
+      const id = templateId as GuidedTemplateId;
+      const data = emptyGuidedData(id);
+      const name = await savedBusinessName(tx, actor);
+      const issuer = GUIDED_SPECS_V1[id].fields.find((field) => field.id === "issuerName");
+      if (name && issuer && !guidedFieldIssue(issuer, name)) data.values.issuerName = name;
+      return createDocumentRecordInTransaction(tx, actor, {
+        title: title ?? GUIDED_SPECS_V1[id].title,
+        content: compileGuidedContent(data),
+      });
+    }
     await limitWorkspaceWrite(tx, actor, "document");
     let answers;
     if (formAnswers) answers = startingAnswers(form.spec, formAnswers);

@@ -195,6 +195,7 @@ schemas:
     required: [templateId]
     properties:
       templateId: { type: string, pattern: "^TPL-[0-9]{2}$" }
+      ownedEdition: { type: string, format: uuid, description: "The currently downloadable edition selected in My Templates. Starting rechecks access to this specific edition." }
       title:
         type: string
         minLength: 1

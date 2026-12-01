@@ -12,10 +12,19 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 export const INTEGRATION = "feature/valo-p0-foundation";
+// main initially contained only the repository scaffold. The original development workspace's
+// last runnable checkout supplies the first comparison. Compatibility still has to pass the job.
+export const FIRST_MAIN_COMMIT = "650e60d855da5fab61b98f3ec7d89c4c29c7fc57";
+export const FIRST_ROLLBACK_BASELINE = "8ea38ea49b9933b7d0db5b2eadd644257c404f89";
 const COMMIT = /^[0-9a-f]{40}$/;
 const NO_COMMIT = "0".repeat(40);
 
-export function previousRelease({ event, base, before, ref }, mergeBase) {
+export function previousRelease({ event, base, baseRef, before, ref }, mergeBase) {
+  if (
+    (event === "pull_request" && baseRef === "main" && base === FIRST_MAIN_COMMIT) ||
+    (event === "push" && ref === "refs/heads/main" && before === FIRST_MAIN_COMMIT)
+  )
+    return FIRST_ROLLBACK_BASELINE;
   if (event === "pull_request") {
     if (!COMMIT.test(base ?? ""))
       throw Error("PREVIOUS_RELEASE_UNKNOWN: the pull request names no base commit");
@@ -37,6 +46,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1])
       {
         event: process.env.EVENT,
         base: process.env.BASE,
+        baseRef: process.env.BASE_REF,
         before: process.env.BEFORE,
         ref: process.env.REF,
       },
@@ -46,6 +56,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1])
           stdio: ["ignore", "pipe", "pipe"],
         }),
     );
+    if (commit === FIRST_ROLLBACK_BASELINE) {
+      execFileSync("git", ["merge-base", "--is-ancestor", commit, "HEAD"]);
+      execFileSync("git", ["cat-file", "-e", `${commit}:lib/db/drizzle/meta/_journal.json`]);
+    }
     process.stdout.write(`VALO_PREVIOUS_RELEASE=${commit}\n`);
   } catch (error) {
     process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);

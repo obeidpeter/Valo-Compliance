@@ -1070,6 +1070,13 @@ schemas:
       edition: { type: string, format: uuid, description: The edition bought. }
       downloadPath: { type: string, description: Same-origin file path that rechecks the purchase on every download. }
       pdfDownloadPath: { type: string, description: Optional same-origin PDF file path for multi-format reviewed editions. }
+      guidedStart:
+        type: object
+        additionalProperties: false
+        required: [templateId, edition]
+        properties:
+          templateId: { type: string, pattern: "^TPL-[0-9]{2}$" }
+          edition: { type: string, format: uuid, description: "The released edition accessible to this buyer, including an edition their purchase carries to." }
       carried:
         type: object
         additionalProperties: false

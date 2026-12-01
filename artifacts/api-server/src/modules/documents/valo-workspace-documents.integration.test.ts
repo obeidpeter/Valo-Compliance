@@ -233,6 +233,10 @@ test(
             inA(() => startFormDocument(a, { templateId: "TPL-13" })),
             { status: 403, message: /comes with a template you buy/ },
           );
+          await assert.rejects(
+            inA(() => startFormDocument(a, { templateId: "TPL-13", ownedEdition: randomUUID() })),
+            { status: 403, message: /edition is no longer available/ },
+          );
           // A Content editor releases the invoice's form text in the staff library.
           const formText = (await proposedFormText("TPL-01"))!;
           const editor = `synthetic-form-editor-${run}`,

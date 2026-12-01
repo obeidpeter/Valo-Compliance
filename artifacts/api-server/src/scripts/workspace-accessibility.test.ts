@@ -5425,6 +5425,71 @@ test("back from the payment page, the purchases screen asks once for the status 
   }
 });
 
+test("an owned guided card starts its exact downloadable edition and keeps a denied start on Purchases", async () => {
+  const edition = "10000000-0000-4000-8000-000000000013";
+  const bought = "20000000-0000-4000-8000-000000000013";
+  const title = GUIDED_SPECS_V1["TPL-13"].title;
+  const listing = api.GetCustomerPurchasesResponse.parse({
+    available: true,
+    message: "Test purchases.",
+    livePaymentsEnabled: false,
+    ordersInTestMode: true,
+    liveRefundPolicy: null,
+    purchaseCarriesToLaterEditions: true,
+    bundles: [],
+    orders: [],
+    products: [],
+    ownedDownloads: [
+      {
+        offerId: bought,
+        edition: bought,
+        title,
+        downloadPath: "/api/workspace/manual-premium-templates/" + edition + "/download",
+        carried: { boughtVersion: 1, version: 2 },
+        guidedStart: { templateId: "TPL-13", edition },
+      },
+    ],
+  });
+  const starts: unknown[] = [];
+  const fixture: Api = async (route, method, path, query) => {
+    if (method === "POST" && path === "/workspace/form-documents") {
+      starts.push(route.request().postDataJSON());
+      await route.fulfill(
+        starts.length === 1
+          ? {
+              status: 403,
+              contentType: "application/json",
+              body: JSON.stringify({
+                error: "This edition is no longer available to start. Refresh My Templates.",
+              }),
+            }
+          : {
+              status: 201,
+              contentType: "application/json",
+              body: JSON.stringify(api.StartFormDocumentResponse.parse(document(1))),
+            },
+      );
+    } else await except({ "GET /workspace/purchases": listing })(route, method, path, query);
+  };
+  const { page, close } = await phone("/workspace/purchases", fixture);
+  try {
+    await ready(page);
+    const mine = page.getByRole("region", { name: "My Templates", exact: true });
+    const btn = mine.getByRole("button", { name: "Start a document with " + title });
+    await btn.click();
+    await expect(mine.getByRole("alert")).toBeVisible();
+    assert.ok(new URL(page.url()).pathname.endsWith("/workspace/purchases"));
+    await btn.click();
+    await expect(page).toHaveURL(new RegExp("/workspace/documents/" + DOCUMENT + "$"));
+    assert.deepEqual(starts, [
+      { templateId: "TPL-13", ownedEdition: edition },
+      { templateId: "TPL-13", ownedEdition: edition },
+    ]);
+  } finally {
+    await close();
+  }
+});
+
 test("My Templates lists owned editions once, including older purchases and closed offers", async () => {
   const id = (suffix: number) => "00000000-0000-4000-8000-" + String(suffix).padStart(12, "0");
   const edition = (n: number, title: string, reviewed = false) => ({

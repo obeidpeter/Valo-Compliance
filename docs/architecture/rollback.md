@@ -94,6 +94,10 @@ request:
 
 ## The trial
 
+For the first PR into `main`, the initial scaffold commit `650e60d855da5fab61b98f3ec7d89c4c29c7fc57` has no application or migration journal. The rollback job compares against `8ea38ea49b9933b7d0db5b2eadd644257c404f89`, the runnable checkout observed on the original development host on 1 December 2026. It verifies that this commit is an ancestor and has a journal before running the usual migration and compatibility checks. A failing check blocks release. Later release PRs use their actual base.
+
+The [development restore rehearsal](../valo/development-rollback-december.md) records the physical migration boundary, the buyer checks and the nine statements the first-release comparison still refuses.
+
 The integration branch at `7cc2ce2` was run, as CI's rollback job runs it, against this branch's schema,
 which adds 14 migrations to it.
 - **The check that a migration only adds** passes: every statement of the 14 adds or replaces. One, a call

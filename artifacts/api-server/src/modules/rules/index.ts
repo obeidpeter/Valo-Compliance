@@ -26,4 +26,4 @@ export async function executeCheckerChallenges(
 ) {
   return (await import("./checker-challenge-run")).executeCheckerChallenges(...args);
 }
-export { corpusDifferences, runCorpusAgainstReleased } from "./checker-corpus";
+export { corpusDifferencesFor, runCorpusAgainstReleased } from "./checker-corpus";

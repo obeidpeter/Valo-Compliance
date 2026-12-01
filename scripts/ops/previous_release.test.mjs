@@ -1,7 +1,12 @@
 // Which release the rollback job runs against this schema (OPS-008; docs/architecture/rollback.md).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { INTEGRATION, previousRelease } from "./previous_release.mjs";
+import {
+  FIRST_MAIN_COMMIT,
+  FIRST_ROLLBACK_BASELINE,
+  INTEGRATION,
+  previousRelease,
+} from "./previous_release.mjs";
 
 const a = "a".repeat(40),
   b = "b".repeat(40),
@@ -9,6 +14,22 @@ const a = "a".repeat(40),
 const never = () => {
   throw Error("the merge base was not asked for");
 };
+
+test("only the known empty main bootstrap uses the pinned runnable development baseline", () => {
+  assert.equal(
+    previousRelease({ event: "pull_request", base: FIRST_MAIN_COMMIT, baseRef: "main" }, never),
+    FIRST_ROLLBACK_BASELINE,
+  );
+  assert.equal(
+    previousRelease({ event: "push", ref: "refs/heads/main", before: FIRST_MAIN_COMMIT }, never),
+    FIRST_ROLLBACK_BASELINE,
+  );
+  assert.equal(
+    previousRelease({ event: "pull_request", base: FIRST_MAIN_COMMIT, baseRef: INTEGRATION }, never),
+    FIRST_MAIN_COMMIT,
+  );
+  assert.equal(previousRelease({ event: "pull_request", base: a, baseRef: "main" }, never), a);
+});
 
 test("a pull request is rolled back to the commit it would merge into", () => {
   assert.equal(

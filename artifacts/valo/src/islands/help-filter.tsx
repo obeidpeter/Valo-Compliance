@@ -14,7 +14,8 @@ import { useAddressFilters } from "@/lib/use-address-filters";
 export function HelpFilter({ total }: { total: number }) {
   const address = useAddressFilters("/help");
   const query = address.draft;
-  const [matches, setMatches] = useState(total);
+  const term = query.trim().toLowerCase();
+  const [result, setResult] = useState<{ term: string; matches: number } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -30,7 +31,6 @@ export function HelpFilter({ total }: { total: number }) {
   }, []);
 
   useEffect(() => {
-    const trimmed = query.trim().toLowerCase();
     const groups = document.querySelectorAll<HTMLElement>("[data-help-group]");
     let visible = 0;
     for (const group of groups) {
@@ -38,18 +38,18 @@ export function HelpFilter({ total }: { total: number }) {
       let groupVisible = 0;
       for (const item of items) {
         const text = (item.textContent ?? "").toLowerCase();
-        const show = !trimmed || text.includes(trimmed);
+        const show = !term || text.includes(term);
         item.hidden = !show;
         if (show) {
           groupVisible++;
           visible++;
-          if (trimmed) item.open = true;
+          if (term) item.open = true;
         }
       }
       group.hidden = groupVisible === 0;
     }
-    setMatches(visible);
-  }, [query]);
+    setResult({ term, matches: visible });
+  }, [term]);
 
   return (
     <div className="mb-8">
@@ -83,11 +83,11 @@ export function HelpFilter({ total }: { total: number }) {
           </button>
         )}
       </div>
-      {query.trim() && (
+      {term && result?.term === term && (
         <p role="status" className="mt-2 text-sm text-muted-foreground" data-testid="status-help-matches">
-          {matches === 0
+          {result.matches === 0
             ? `No questions match "${query.trim()}". Try another word or use the links above.`
-            : `Showing ${matches} of ${total} questions.`}
+            : `Showing ${result.matches} of ${total} questions.`}
         </p>
       )}
     </div>

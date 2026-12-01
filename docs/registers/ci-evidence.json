@@ -4338,8 +4338,8 @@
       "requirement": "RUL-008",
       "job": "foundation",
       "file": "artifacts/api-server/src/modules/rules/checker-corpus.test.ts",
-      "test": "the live check gives the corpus's expected result for 71 of the 80, and for each of the other 9 exactly the result recorded with its reason",
-      "proves": "The live check gives the corpus's expected result for 71 of the 80 scenarios and, for each of the other nine, exactly the result recorded with whose result it is and why; it does not show that those nine pass."
+      "test": "the prepared rules give the frozen expectation for 72 cases and the recorded research result for the other eight",
+      "proves": "The prepared privacy calculation resolves the commercial reuse scenario. The run matches 72 of the 80 frozen expectations and reports each of the eight remaining research differences."
     },
     {
       "requirement": "RUL-008",

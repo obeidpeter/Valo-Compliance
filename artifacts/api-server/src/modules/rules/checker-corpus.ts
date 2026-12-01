@@ -259,8 +259,8 @@ export function mapCorpusCase(c: CorpusCase): CorpusMapping {
 }
 
 /**
- * The cases whose live result is not the corpus's expected one, as the run found them on 25 November
- * 2026, with the result the check gives and why. The corpus's expected results are not changed by
+ * The remaining research differences with the prepared privacy v2 rule, with the result the check
+ * gives and why. The corpus's expected results are not changed by
  * this record, and nothing here accepts a result: a case leaves this list only when the check, or an
  * accepted correction of the corpus, gives the expected result. The run's test fails when any case's
  * result moves away from what is recorded here.
@@ -274,11 +274,6 @@ export const corpusDifferences: Record<
     why: string;
   }
 > = {
-  "CHK-CAND-NDPA-009": {
-    live: "More information needed",
-    source: "check",
-    why: 'The check\'s own calculation. The business claims the personal or household exception while it uses the list for promotions. The check takes the answer as the exception it names, and its calculation then asks whether privacy rights were violated, where the research note and the corpus say commercial reuse ends the exception. The answer cannot say "claimed" apart from "confirmed".',
-  },
   "CHK-CAND-NDPA-018": {
     live: "More information needed",
     source: "note",
@@ -320,6 +315,20 @@ export const corpusDifferences: Record<
     why: "The research note's own result, which the check repeats. Section 1(2) allows the confirmed sample activity under its permit; this says nothing of later commercial supply (oracle v2 proposal).",
   },
 };
+
+/** Older signed privacy manifests retain their original calculation and review explanation. */
+export function corpusDifferencesFor(rules: readonly ReleasedRule[]): typeof corpusDifferences {
+  if (!rules.some((r) => r.evaluator?.family === "privacy" && r.evaluator.version === "source-family-v1"))
+    return corpusDifferences;
+  return {
+    ...corpusDifferences,
+    "CHK-CAND-NDPA-009": {
+      live: "More information needed",
+      source: "check",
+      why: "The signed v1 calculation treats the household claim as confirmed even when the contacts are reused for promotions.",
+    },
+  };
+}
 
 export type CorpusRun = {
   caseId: string;

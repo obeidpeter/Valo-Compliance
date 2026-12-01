@@ -1633,6 +1633,7 @@ export const getCustomerPurchasesResponseOrdersItemEditionsMax = 10;
 export const getCustomerPurchasesResponseBundlesItemTemplatesMin = 2;
 export const getCustomerPurchasesResponseBundlesItemTemplatesMax = 10;
 
+export const getCustomerPurchasesResponseOwnedDownloadsItemGuidedStartTemplateIdRegExp = new RegExp('^TPL-[0-9]{2}$');
 
 
 export const GetCustomerPurchasesResponse = zod.object({
@@ -1721,6 +1722,10 @@ export const GetCustomerPurchasesResponse = zod.object({
   "edition": zod.uuid().describe('The edition bought.'),
   "downloadPath": zod.string().describe('Same-origin file path that rechecks the purchase on every download.'),
   "pdfDownloadPath": zod.string().optional().describe('Optional same-origin PDF file path for multi-format reviewed editions.'),
+  "guidedStart": zod.object({
+  "templateId": zod.string().regex(getCustomerPurchasesResponseOwnedDownloadsItemGuidedStartTemplateIdRegExp),
+  "edition": zod.uuid().describe('The released edition accessible to this buyer, including an edition their purchase carries to.')
+}).optional(),
   "carried": zod.object({
   "boughtVersion": zod.int(),
   "version": zod.int()
@@ -4385,6 +4390,7 @@ export const startFormDocumentBodyFormAnswersTablesMaxOne = 100;
 
 export const StartFormDocumentBody = zod.object({
   "templateId": zod.string().regex(startFormDocumentBodyTemplateIdRegExp),
+  "ownedEdition": zod.uuid().optional().describe('The currently downloadable edition selected in My Templates. Starting rechecks access to this specific edition.'),
   "title": zod.string().min(1).max(startFormDocumentBodyTitleMax).optional().describe('The document\'s title. The template\'s own name when it is not given.'),
   "formAnswers": zod.object({
   "schemaVersion": zod.literal(2),
