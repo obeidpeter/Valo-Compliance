@@ -614,8 +614,8 @@
       "requirement": "WEB-001",
       "job": "web-performance",
       "file": "artifacts/api-server/src/scripts/public-server-pages.test.ts",
-      "test": "the home page offers both actions in its hero, beside its tasks and at its end, lists its eight everyday tasks, labels its examples as made up, shows the template count the server read and uses no price words",
-      "proves": "In the HTML the compiled web server sends, the home page offers “Create a document”, to sign-up carrying that choice, and “Check my requirements”, to /checker, together in its hero and again at its end, lists eight document tasks that each lead to sign-up carrying the task, and offers the requirements check once more beside them."
+      "test": "the home page preserves the selected task and explains accounts, one-time edition prices and article-specific review before any script runs",
+      "proves": "The server-rendered home page links each document task to sign-up with that choice and offers the anonymous requirements check. It labels the examples as made up and explains when an account is needed, how free and paid editions differ, and where to see how an article version was checked."
     },
     {
       "requirement": "WEB-004",
@@ -887,8 +887,8 @@
       "requirement": "WEB-003",
       "job": "foundation",
       "file": "artifacts/api-server/src/modules/catalogue/public-search.test.ts",
-      "test": "of two further sets of 50 searches across the five kinds, 50 and 47 find their item in the first three results, and the three that do not are the ones named",
-      "proves": "Two further sets of 50 searches, each first run before anything was changed for it, now find 50 and 47 of their items, with focused titles breaking equal-score ties among closest items; the three they miss are named, so that a search that starts to pass or to fail fails the test."
+      "test": "each of two further sets of 50 searches finds its item in the first three results",
+      "proves": "Both additional 50-query fixtures cover all five public result kinds. Each of the 100 searches returns its intended item in the first three results."
     },
     {
       "requirement": "WEB-003",
@@ -7110,8 +7110,8 @@
       "requirement": "WEB-002",
       "job": "web-performance",
       "file": "artifacts/api-server/src/scripts/public-page-states.test.ts",
-      "test": "the pricing page waiting to learn whether payments are on shows a placeholder, then says what the API answered; when the API refuses or cannot be reached it says they are switched off, and shows no error",
-      "proves": "On an emulated phone, the compiled pricing page shows a placeholder while it waits to learn whether payments are on, then says what the API answered, and says \"Switched off\" with no error when the API refuses or cannot be reached."
+      "test": "the pricing page distinguishes enabled, switched off and unknown payment status and lets the visitor retry a failed read",
+      "proves": "On an emulated phone, Pricing waits for the API before reporting enabled or switched-off payments. A failed or unreachable status request shows that availability could not be checked, and the retry button displays the recovered status."
     },
     {
       "requirement": "WEB-002",
@@ -7138,8 +7138,8 @@
       "requirement": "NFR-006",
       "job": "web-performance",
       "file": "artifacts/api-server/src/scripts/public-page-states.test.ts",
-      "test": "the pricing page waiting to learn whether payments are on shows a placeholder, then says what the API answered; when the API refuses or cannot be reached it says they are switched off, and shows no error",
-      "proves": "axe-core finds no WCAG 2.0, 2.1 or 2.2 A or AA rule failing on the compiled pricing page at phone width once it says whether payments are on, or when the API refuses or cannot be reached; no manual or assistive-technology review is recorded."
+      "test": "the pricing page distinguishes enabled, switched off and unknown payment status and lets the visitor retry a failed read",
+      "proves": "On the compiled phone-width Pricing page, axe-core reports zero WCAG 2.0, 2.1 or 2.2 A or AA rule failures when payments are enabled, switched off, or unknown after a refused or unreachable status request."
     },
     {
       "requirement": "NFR-006",
@@ -7873,8 +7873,8 @@
       "requirement": "PAY-002",
       "job": "foundation",
       "file": "artifacts/valo/src/components/purchase-order-card.test.tsx",
-      "test": "while payments are not open, a live order's card offers no payment page or status check and says why, and a test order's card offers both",
-      "proves": "While live payments are not on, a live order's card offers no payment page and no status check and says the order cannot be paid or checked now and stays in the purchases, and offers both once they are on; a test order's card offers both."
+      "test": "live and test orders show payment actions only when the matching mode is available",
+      "proves": "A pending live or test order shows its checkout and payment-status action when that mode is available. When the mode is unavailable, the card explains the interruption and hides both actions. A paid live order also hides the status check when payments are off."
     },
     {
       "requirement": "PAY-002",

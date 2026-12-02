@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { ArrowLeft, ArrowRight, FileText, Scale, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, FileText, Scale, Search, X } from "lucide-react";
 import {
   useGetPublicCoverage,
   useListReleasedResources,
@@ -17,7 +17,7 @@ import { PublicLink as Link } from "@/components/public-link";
 import { EmptyState, ErrorState, Notice, PageHeader, Skel } from "@/components/states";
 import { PlainText, ResourceCard, liveContent } from "@/components/resource-parts";
 import { industryTemplatesParams } from "@/lib/catalogue-requests";
-import { formatCount } from "@/lib/format";
+import { formatCount, formatNaira } from "@/lib/format";
 import { industryName } from "@/lib/library-filters";
 import { fromServer } from "@/lib/server-data";
 import { SEARCH_LENGTH } from "@/lib/page-filters";
@@ -122,7 +122,11 @@ export function Industries({ initial }: { initial: IndustryReads }) {
                       <div className="min-w-0">
                         <p className="break-words font-medium">{industryName(ind.title)}</p>
                         <p className="mt-1 text-sm text-muted-foreground">
-                          {n > 0 ? `${formatCount(n)} guide${n === 1 ? "" : "s"}` : "No guides yet"}
+                          {res.isLoading || res.isError
+                            ? "Explore this industry"
+                            : n > 0
+                              ? `${formatCount(n)} guide${n === 1 ? "" : "s"}`
+                              : "No guides yet"}
                         </p>
                       </div>
                       <ArrowRight
@@ -179,8 +183,26 @@ export function IndustryDetail({
   const ind = coverage.data?.industries.find((i) => i.slug === slug);
   const matching = (res.data ?? []).filter((r) => r.industrySlugs.includes(slug));
   const intro = matching.find((r) => r.kind === "industry_introduction");
-  const resources = matching.filter((r) => r.kind !== "industry_introduction");
+  const guides = [
+    ...matching.filter((r) => r.kind === "industry_pack"),
+    ...matching.filter((r) => r.kind === "guide" || r.kind === "location_pack"),
+  ];
+  const regulations = matching.filter((r) => r.kind === "guidance");
   const templates = tpl.data?.items ?? [];
+  if (coverage.isError || (coverage.data && !ind)) {
+    return (
+      <div className="mx-auto max-w-6xl px-5 py-14 lg:px-8">
+        <PageHeader
+          eyebrow="Industry"
+          title={coverage.isError ? "Industry information unavailable" : "Industry not found"}
+        />
+        {coverage.isError && <ErrorState error={coverage.error} onRetry={() => coverage.refetch()} />}
+        <Link href="/industries" className="btn btn-primary mt-4">
+          Browse all industries
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-14 lg:px-8">
@@ -196,16 +218,16 @@ export function IndustryDetail({
           <Skel className="h-12 w-1/2" />
         ) : (
           <PageHeader eyebrow="Industry" title={industryName(ind?.title ?? slug.replace(/-/g, " "))}>
-            {coverage.data && !ind
-              ? "This industry is not on the current list. Choose another from the list of industries."
-              : "Published guidance and matching templates for this industry."}
+            Start with the introduction, then explore practical guides, templates and requirements for your
+            business.
           </PageHeader>
         )}
       </div>
 
       {intro && !res.isError && (
         <section className="mb-10 max-w-2xl" aria-labelledby="industry-introduction">
-          <h2 className="font-display text-2xl" id="industry-introduction">
+          <p className="eyebrow">Industry introduction</p>
+          <h2 className="font-display mt-2 text-2xl" id="industry-introduction">
             {intro.title}
           </h2>
           <PlainText text={intro.body} className="mt-4 grid gap-4 leading-relaxed" />
@@ -213,22 +235,22 @@ export function IndustryDetail({
       )}
       <section aria-labelledby="ind-guidance" className="mt-2">
         <h2 id="ind-guidance" className="flex items-center gap-2 font-display text-2xl">
-          <Scale className="h-5 w-5 text-primary" aria-hidden /> Guidance
+          <BookOpen className="h-5 w-5 text-primary" aria-hidden /> Practical guides for this industry
         </h2>
         <div className="mt-4">
           {res.isLoading ? (
             <Skel className="h-32" />
           ) : res.isError ? (
             <ErrorState error={res.error} onRetry={() => res.refetch()} />
-          ) : resources.length ? (
+          ) : guides.length ? (
             <ul className="grid gap-3 md:grid-cols-2">
-              {resources.map((r) => (
+              {guides.map((r) => (
                 <li key={r.id}>
-                  <ResourceCard r={r} />
+                  <ResourceCard r={r} context={"?fromIndustry=" + encodeURIComponent(slug)} />
                 </li>
               ))}
             </ul>
-          ) : intro ? (
+          ) : intro || regulations.length ? (
             <p className="text-sm text-muted-foreground">
               Further guides for this industry will appear here.
             </p>
@@ -270,7 +292,18 @@ export function IndustryDetail({
                     className="surface block p-5 transition-colors hover:bg-secondary/60"
                     data-testid={"link-industry-template-" + t.slug}
                   >
-                    <span className="pill pill-ink">Template</span>
+                    <span className="pill pill-ink">
+                      {t.industry === "All industries" ? "For all businesses" : "Industry template"}
+                    </span>
+                    {t.access && (
+                      <span className="pill pill-ink ml-2">
+                        {t.access === "free"
+                          ? "Free"
+                          : t.amountKobo === undefined
+                            ? "Paid template"
+                            : "One-time price " + formatNaira(t.amountKobo)}
+                      </span>
+                    )}
                     <p className="font-display mt-3 text-xl">{t.title}</p>
                     <p className="mt-1 text-sm text-muted-foreground">{t.summary}</p>
                   </Link>
@@ -285,17 +318,56 @@ export function IndustryDetail({
                   <Link href={signUpFor(ANY_DOCUMENT)} className="btn btn-primary">
                     Create a document
                   </Link>
-                  <Link href="/workspace/ai" className="btn btn-ghost">
-                    Use the drafting assistant
+                  <Link href="/library?type=template" className="btn btn-ghost">
+                    Browse all templates
                   </Link>
                 </>
               }
             >
-              You can still make your own invoice, quotation or letter in your workspace and download it.
+              You can make a private draft in your workspace or choose a template for all businesses.
             </EmptyState>
           )}
         </div>
+        {tpl.data && tpl.data.total > templates.length && (
+          <Link
+            href={"/library?type=template&industry=" + encodeURIComponent(slug)}
+            className="btn btn-ghost mt-4"
+          >
+            View all matching templates
+          </Link>
+        )}
       </section>
+      {!res.isLoading && !res.isError && ind && (
+        <section className="mt-12" aria-labelledby="ind-rules">
+          <h2 className="flex items-center gap-2 font-display text-2xl" id="ind-rules">
+            <Scale className="h-5 w-5 text-primary" aria-hidden /> Regulatory guidance
+          </h2>
+          {regulations.length ? (
+            <ul className="mt-4 grid gap-3 md:grid-cols-2">
+              {regulations.map((r) => (
+                <li key={r.id}>
+                  <ResourceCard r={r} context={"?fromIndustry=" + encodeURIComponent(slug)} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-sm">
+              No regulatory guide is filed specifically under this industry. Other requirements may apply.
+            </p>
+          )}
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Link
+              href={"/library?type=guidance&industry=" + encodeURIComponent(slug)}
+              className="btn btn-ghost"
+            >
+              Include guidance for all businesses
+            </Link>
+            <Link href="/checker" className="btn btn-primary">
+              Check my requirements
+            </Link>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

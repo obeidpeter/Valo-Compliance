@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { NextRequest } from "next/server";
@@ -171,14 +171,14 @@ test("every development notice in the web app's own words is kept from the launc
   // in a file that asks whether this is the launched site. The examples' own labels, which say their
   // details are made up, stay on the launched site, as does a development-only template's label, which only
   // development's catalogue lists.
-  const notice = /made-up details only|use made-up details|not launched|Still being built/;
+  const notice = /made-up details only|use made-up (?:business )?details|not launched|still being built/i;
   const gated: string[] = [];
   for (const file of files) {
     const text = readFileSync(file, "utf8");
-    if (!notice.test(text) || file.endsWith("lib/launch.ts")) continue;
-    const relative = file.slice(site.length);
-    gated.push(relative);
-    assert.match(text, /launchedSite\(\)/, relative);
+    const path = relative(site, file).split(sep).join("/");
+    if (!notice.test(text) || path === "src/lib/launch.ts") continue;
+    gated.push(path);
+    assert.match(text, /launchedSite\(\)/, path);
   }
   assert.deepEqual(gated.sort(), [
     "app/(public)/about/page.tsx",

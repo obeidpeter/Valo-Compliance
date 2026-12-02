@@ -1014,6 +1014,9 @@ schemas:
           - { type: "null" }
       available: { type: boolean }
       message: { type: string }
+      checkoutAvailable:
+        type: boolean
+        description: Whether hosted checkout is configured in this environment. Saving a test order is separate from paying it.
       livePaymentsEnabled:
         type: boolean
         description: "Whether payments are taken in Paystack's live mode: only in a launched production whose code holds the owner's approval of live payments, with its switch on and a live key (docs/architecture/live-payments.md)."
@@ -1068,6 +1071,7 @@ schemas:
       offerId: { type: string, format: uuid }
       title: { type: string }
       edition: { type: string, format: uuid, description: The edition bought. }
+      downloadVersion: { type: integer, minimum: 1, description: The published version number of the file when available. }
       downloadPath: { type: string, description: Same-origin file path that rechecks the purchase on every download. }
       pdfDownloadPath: { type: string, description: Optional same-origin PDF file path for multi-format reviewed editions. }
       guidedStart:
@@ -1299,6 +1303,7 @@ schemas:
     properties:
       id: { type: string }
       reference: { type: string }
+      offerId: { type: string, format: uuid, description: The template price or bundle version chosen for this order. }
       title: { type: string }
       amountKobo: { type: integer }
       currency: { type: string }

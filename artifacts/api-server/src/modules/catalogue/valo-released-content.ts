@@ -1,4 +1,5 @@
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
+import { publicSummary } from "./summary";
 import type { db, valoContentVersions } from "@workspace/db";
 import {
   baselineTemplates,
@@ -183,8 +184,9 @@ export function projectReleasedResource(row: typeof valoContentVersions.$inferSe
     slug: row.slug,
     title,
     kind,
+    version: row.version,
     industrySlugs: c.coverage?.industrySlugs ?? [],
-    summary: body.replace(/\s+/g, " ").slice(0, 260),
+    summary: publicSummary(body),
     body,
     reviewedAt: c.sourceCheckDate,
     disclosure: c.disclosure,
@@ -263,7 +265,8 @@ export function projectReleasedCatalogue(
         title: resource.title,
         type: resource.kind === "guide" ? "article" : "guidance",
         industry: resource.industrySlugs.join(",") || "All industries",
-        summary: resource.summary,
+        // Search includes up to 260 opening characters even when the visible summary ends earlier.
+        summary: resource.body.replace(/\s+/g, " ").slice(0, 260),
         category:
           resource.kind === "industry_pack"
             ? "Industry guidance"
@@ -290,6 +293,7 @@ export function projectReleasedCatalogue(
       ...(TEMPLATE_NUMBER.test(r.templateId) && { templateNumber: r.templateId }),
       category: templateCategory(r.templateId),
       access: free ? ("free" as const) : ("premium" as const),
+      downloadFormat: "docx" as const,
       ...(free ? { freeDownloadPath: file } : { premiumDownloadPath: file }),
       reviewedAt: c.sourceCheckDate,
       href: "/library/" + encodeURIComponent(r.slug),
@@ -352,7 +356,7 @@ export async function releasedCatalogue(query: CatalogueQuery = {}) {
     ...page,
     items: page.items.map((item) => {
       const price = prices.get(item.id);
-      return price ? { ...item, ...price } : item;
+      return { ...item, ...price, summary: publicSummary(item.summary) };
     }),
     heldTemplates: baselineTemplates.filter(
       (entry) => !reviewedIds.has(entry.id) && !manualTitles.has(entry.title.toLowerCase()),

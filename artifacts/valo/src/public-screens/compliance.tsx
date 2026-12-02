@@ -106,8 +106,10 @@ export function Compliance({ initial }: { initial?: CataloguePage | undefined })
           </Notice>
         </section>
 
-        <aside className="surface p-6 sm:p-7">
-          <p className="eyebrow">Official sources</p>
+        <aside className="surface p-6 sm:p-7" aria-labelledby="official-sources">
+          <h2 className="eyebrow" id="official-sources" tabIndex={-1}>
+            Official sources
+          </h2>
           <p className="mt-2 text-sm text-muted-foreground">
             Go straight to the authority. These are links, not endorsements, and none of these bodies has
             reviewed Valo.

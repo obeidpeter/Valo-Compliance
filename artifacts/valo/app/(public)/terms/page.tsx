@@ -19,7 +19,7 @@ export default function Terms() {
           ],
           [
             "Commercial terms",
-            "Pricing, refunds and service levels have not been approved. Nothing is sold in this build.",
+            "A paid template edition with an offer shows its one-time price and licence on its page. These development notes do not set a refund policy or service level.",
           ],
           ["Availability", "The service may change or be reset during development without notice."],
           ["No endorsement", "No regulator or professional body has reviewed or endorsed Valo."],

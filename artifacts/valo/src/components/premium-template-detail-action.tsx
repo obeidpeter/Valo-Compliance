@@ -9,15 +9,29 @@ import { PublicLink } from "./public-link";
 
 type Edition = Pick<ReleasedTemplate, "id" | "offer" | "formats" | "publicationMethod">;
 
-export function PremiumTemplateDetailAction({ edition, owned }: { edition: Edition; owned: boolean }) {
+export function PremiumTemplateDetailAction({
+  edition,
+  owned,
+  checkout,
+}: {
+  edition: Edition;
+  owned: boolean;
+  checkout: "test" | "live" | "closed";
+}) {
   if (!owned) {
+    if (edition.offer && checkout === "closed")
+      return (
+        <a href="#licence-heading" className="btn btn-secondary w-full">
+          View price and licence
+        </a>
+      );
     return edition.offer ? (
       <PublicLink
         href={templateCheckoutPath(edition.offer.id)}
         className="btn btn-primary w-full"
         data-testid="detail-checkout"
       >
-        Go to checkout
+        {checkout === "test" ? "Open test checkout" : "Go to checkout"}
       </PublicLink>
     ) : null;
   }
@@ -33,7 +47,7 @@ export function PremiumTemplateDetailAction({ edition, owned }: { edition: Editi
       data-testid={"detail-download-" + format}
     >
       <Download className="h-4 w-4" aria-hidden />
-      {edition.formats.length === 1 ? "Download" : format === "docx" ? "Download Word file" : "Download PDF"}
+      {format === "docx" ? "Download Word template" : "Download PDF template"}
     </PublicLink>
   ));
 }

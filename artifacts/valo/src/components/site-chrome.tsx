@@ -21,12 +21,12 @@ export type SiteLink = ComponentType<{
  * link's section covers, so every page of the section marks it as the current one.
  */
 export const NAV = [
-  { id: "documents", href: "/library", label: "Documents", under: ["/library"] },
+  { id: "documents", href: "/library?type=template", label: "Templates", under: ["/library"] },
   { id: "checker", href: "/checker", label: "Check requirements", under: ["/checker"] },
   {
     id: "guidance",
     href: "/compliance",
-    label: "Guidance",
+    label: "Guides & industries",
     under: ["/compliance", "/resources", "/industries"],
   },
   { id: "pricing", href: "/pricing", label: "Pricing", under: ["/pricing"] },
@@ -40,7 +40,7 @@ export const inSection = (section: { under: readonly string[] }, path: string) =
 /** The pages the header's Guidance link groups, with the name each has on the guidance tabs. */
 export const GUIDANCE_PAGES = [
   { href: "/compliance", label: "Overview" },
-  { href: "/resources", label: "Guides" },
+  { href: "/resources", label: "By topic" },
   { href: "/industries", label: "By industry" },
 ] as const;
 
@@ -48,9 +48,9 @@ export const FOOTER_COLUMNS = [
   {
     title: "Product",
     links: [
-      ["/library", "Documents"],
+      ["/library?type=template", "Templates"],
       ["/checker", "Check requirements"],
-      ["/compliance", "Guidance"],
+      ["/compliance", "Guides & industries"],
       ["/pricing", "Pricing"],
     ],
   },
@@ -76,12 +76,12 @@ export const FOOTER_COLUMNS = [
 /** A tab that joins the pages of one section, filled on the page shown. The guidance pages and the
  * workspace's sections use the same tabs. */
 export const sectionTab = (current: boolean) =>
-  "rounded-full border px-4 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring " +
+  "inline-flex min-h-11 items-center rounded-full border px-4 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring " +
   (current ? "border-foreground bg-foreground text-background" : "border-border hover:bg-secondary");
 
 /** A button of the phone's bar. Its words may wrap, so the two buttons fit side by side on the
  * narrowest phone. */
-export const DOCK_BUTTON = "btn w-full px-2 text-center text-sm leading-tight whitespace-normal";
+export const DOCK_BUTTON = "btn min-h-11 w-full px-2 text-center text-sm leading-tight whitespace-normal";
 
 /** The banner every page opens with. A build names its copy of Valo as it names its sign-in key: staging's
  * build says it is staging (docs/architecture/launch-profiles.md), and every other build what it has said,

@@ -139,11 +139,19 @@ test("a library template's page offers saving to a signed-in reader, a copy of a
   assert.match(free, /data-testid="button-save-template"/);
   assert.match(free, /data-testid="button-create-draft"[^>]*>.*Make my own copy/);
   assert.equal(/text-copy-unavailable/.test(free), false);
-  const premium = actions(edition("Synthetic premium register"));
-  assert.match(premium, /data-testid="button-save-template"/);
-  assert.equal(/button-create-draft/.test(premium), false);
-  assert.match(
-    premium,
-    /data-testid="text-copy-unavailable">This template&#x27;s text comes in its Word file, so it cannot be copied into a document here\.</,
-  );
+  const originals: [ReleasedTemplate["formats"], string][] = [
+    [["docx"], "Word file"],
+    [["pdf"], "PDF file"],
+    [[], "file"],
+    [["docx", "pdf"], "file"],
+  ];
+  for (const [formats, file] of originals) {
+    const premium = actions({ ...edition("Synthetic premium register"), formats });
+    assert.match(premium, /data-testid="button-save-template"/);
+    assert.equal(/button-create-draft/.test(premium), false);
+    assert.equal(
+      /data-testid="text-copy-unavailable">([^<]+)</.exec(premium)?.[1],
+      `Download the original ${file} to use this edition’s published wording.`,
+    );
+  }
 });

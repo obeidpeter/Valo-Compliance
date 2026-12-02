@@ -96,7 +96,7 @@ export function OrderCard({
     : (livePolicy ?? null);
   const policyAccepted = refundTerms !== null && acceptedVersion === refundTerms.version;
   // Whether Paystack can be asked about this order now (live payments, slice 3).
-  const askable = test || paymentsOpen;
+  const askable = paymentsOpen;
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError(null);
@@ -111,7 +111,7 @@ export function OrderCard({
     }
   }
   return (
-    <article className="rounded-2xl border bg-card p-5 sm:p-6">
+    <article id={"order-" + order.id} className="scroll-mt-24 rounded-2xl border bg-card p-5 sm:p-6">
       <div className="flex flex-wrap justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold">{order.title}</h2>
@@ -231,17 +231,17 @@ export function OrderCard({
             <a
               href={basePath + download.downloadPath}
               className="btn btn-primary"
-              aria-label={`Download ${order.title}`}
+              aria-label={`Download ${download.pdfDownloadPath ? "Word template" : "original template"} for ${order.title}`}
               data-testid="order-template-download"
             >
               <Download className="h-4 w-4" aria-hidden />{" "}
-              {download.pdfDownloadPath ? "Download Word" : "Download"}
+              {download.pdfDownloadPath ? "Download Word template" : "Download original template"}
             </a>
             {download.pdfDownloadPath && (
               <a
                 href={basePath + download.pdfDownloadPath}
                 className="btn btn-secondary"
-                aria-label={`Download ${order.title} PDF`}
+                aria-label={`Download PDF for ${order.title}`}
                 data-testid="order-template-download-pdf"
               >
                 <Download className="h-4 w-4" aria-hidden /> Download PDF

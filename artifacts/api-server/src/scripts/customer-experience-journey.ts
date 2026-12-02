@@ -147,7 +147,7 @@ try {
   await check("desktop_exact_hero_and_public_about_contact_routes", async () => {
     await page!.goto("/");
     await expect(page!.getByTestId("text-headline")).toHaveText(
-      "Make your business documents. Know which rules apply.",
+      "Make your business documents. See which requirements may apply.",
     );
     for (const path of [
       "/about",

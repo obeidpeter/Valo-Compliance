@@ -358,7 +358,7 @@ html { scroll-behavior: smooth; }
   /* Tailwind's reset removes the margin that puts a dialog in the middle of the screen. Without it
      every dialog opened in the top corner, and filled a phone's width edge to edge. The inset keeps
      a dialog clear of a narrow screen's sides. */
-  dialog { margin: auto; inset-inline: 1rem; }
+  dialog { margin: auto; inset-inline: 1rem; max-block-size: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; }
 }
 body { font-feature-settings: 'ss01', 'cv11'; }
 body::before {
@@ -396,6 +396,12 @@ body::before {
 
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem; padding: 0 1.15rem; border-radius: 999px; font-weight: 500; font-size: .95rem; transition: transform .18s ease, background-color .18s ease, opacity .18s ease, box-shadow .18s ease; white-space: nowrap; }
   .btn:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 3px; }
+  @media (max-width: 40rem) {
+    .btn { max-inline-size: 100%; white-space: normal; text-align: center; }
+  }
+  @media (pointer: coarse) {
+    .btn.btn-sm { min-block-size: 2.75rem; }
+  }
   .document-title:focus-visible, .preview-table:focus-visible, [role="tab"]:focus-visible, [aria-pressed]:focus-visible {
     outline: 2px solid hsl(var(--ring)); outline-offset: 4px;
   }

@@ -331,7 +331,7 @@ function WorkspaceQuickFinder() {
           ? `${subtitle} · Version ${d.revision}`
           : `Saved document · Version ${d.revision}`,
         href: "/workspace/documents/" + d.id,
-        group: "Your documents",
+        group: "My documents",
         keywords: `${d.title} ${subtitle} document`,
       };
     });
@@ -380,7 +380,7 @@ function MobileDock() {
             className={DOCK_BUTTON + " btn-primary"}
             data-testid="link-dock-documents"
           >
-            Your documents
+            My documents
           </Link>
         </Show>
         <Show when="signed-out">

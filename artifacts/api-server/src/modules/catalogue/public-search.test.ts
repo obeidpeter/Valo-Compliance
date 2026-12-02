@@ -5,6 +5,8 @@ import { manualCatalogue } from "./manual-presentation";
 import { directorySearchItems } from "./valo-released-content";
 import { retainedDrafts, retainedItemId } from "../manual-library/retained";
 import { RETAINED_ENTRY_DETAILS } from "../manual-library/retained-entry-details";
+import { visitorSearchQueries } from "./visitor-search-queries";
+import { publicSummary } from "./summary";
 
 /**
  * WEB-003: "Search approved public templates, guidance, industries, articles and service categories,
@@ -77,6 +79,26 @@ const byKind = (searches: readonly (readonly [string, string])[]) =>
     ]),
   );
 const spread = { template: 14, guidance: 12, article: 10, industry: 8, service: 6 };
+
+test("visitor task phrases return useful first-page choices across all five kinds", (t) => {
+  assert.equal(visitorSearchQueries.length, 50);
+  assert.deepEqual(byKind(visitorSearchQueries), spread);
+  assert.equal(
+    new Set([...curated, ...second, ...third, ...visitorSearchQueries].map(([q]) => q.toLowerCase())).size,
+    200,
+  );
+  const misses = missed(visitorSearchQueries);
+  t.diagnostic(`${50 - misses.length}/50 found. Misses: ${misses.join(", ")}`);
+  assert.ok(misses.length <= 5, misses.join(", "));
+  for (const q of [
+    "blank invoice for a customer",
+    "quotation for a job",
+    "retrieve my tax identification number",
+    "guide to preparing an invoice",
+    "guide to writing a quote",
+  ])
+    assert.ok(!misses.includes(q), q);
+});
 
 // The curated set. The search was built against it: before, 29 of the 50 found their item.
 const curated: [string, string][] = [
@@ -278,7 +300,7 @@ test("50 curated searches across templates, guides to the rules, articles, indus
   assert.deepEqual(missed(curated), []);
 });
 
-test("of two further sets of 50 searches across the five kinds, 50 and 47 find their item in the first three results, and the three that do not are the ones named", () => {
+test("each of two further sets of 50 searches finds its item in the first three results", () => {
   for (const set of [second, third]) {
     assert.equal(set.length, 50);
     assert.deepEqual(byKind(set), spread);
@@ -288,9 +310,16 @@ test("of two further sets of 50 searches across the five kinds, 50 and 47 find t
   // and concise titles that match a higher share of their words break equal-score ties: so all 3 of
   // the second set and 5 of the third are found.
   assert.deepEqual(missed(second), []);
-  // The three still missed: another item has every word of one of them, or the expected item lacks
-  // the typed words in its title and opening summary.
-  assert.deepEqual(missed(third), ["privacy notice for customers", "customer receipts", "filing documents"]);
+  assert.deepEqual(missed(third), []);
+});
+
+test("a long guide excerpt stops at a complete sentence or a marked whole word", () => {
+  const first = "Three books at ₦2.50 each cost ₦7.50.";
+  assert.equal(publicSummary(first + "\n\n" + "A longer example ".repeat(25)), first);
+  assert.equal(publicSummary("An invoice records an amount due."), "An invoice records an amount due.");
+  const long = publicSummary("This word ".repeat(40));
+  assert.ok(long.endsWith("word…") || long.endsWith("This…"));
+  assert.ok(long.length <= 260);
 });
 
 test("the type and industry filters narrow a search over all five kinds, alone and together", () => {

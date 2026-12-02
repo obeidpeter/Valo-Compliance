@@ -376,7 +376,7 @@ function ShellRoutes() {
         </Route>
         <Route path="/workspace/documents">
           {() => (
-            <RequireAuth title="Your documents">
+            <RequireAuth title="My documents">
               <DocumentsPage />
             </RequireAuth>
           )}

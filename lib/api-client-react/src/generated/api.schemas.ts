@@ -745,6 +745,11 @@ export interface ReleasedResource {
   slug: string;
   title: string;
   kind: ReleasedResourceKind;
+  /**
+     * The number of this released guide version.
+     * @minimum 1
+     */
+  version?: number;
   publicationMethod?: ReleasedResourcePublicationMethod;
   industrySlugs: string[];
   summary: string;
@@ -799,6 +804,17 @@ export const PublicItemAccess = {
   premium: 'premium',
 } as const;
 
+/**
+ * The format of the primary template download when recorded.
+ */
+export type PublicItemDownloadFormat = typeof PublicItemDownloadFormat[keyof typeof PublicItemDownloadFormat];
+
+
+export const PublicItemDownloadFormat = {
+  docx: 'docx',
+  pdf: 'pdf',
+} as const;
+
 export interface PublicItem {
   id: string;
   slug: string;
@@ -821,6 +837,8 @@ export interface PublicItem {
   amountKobo?: number;
   /** Current approved checkout offer for this premium edition. */
   priceId?: string;
+  /** The format of the primary template download when recorded. */
+  downloadFormat?: PublicItemDownloadFormat;
   /** Same-origin authenticated attachment path for this released free edition. */
   freeDownloadPath?: string;
   /** Same-origin attachment path requiring an active workspace purchase of this released edition. */
@@ -1702,6 +1720,8 @@ export type CommerceOrderEditionsItem = {
 export interface CommerceOrder {
   id: string;
   reference: string;
+  /** The template price or bundle version chosen for this order. */
+  offerId?: string;
   title: string;
   amountKobo: number;
   currency: string;
@@ -1784,6 +1804,11 @@ export interface OwnedCheckoutDownload {
   title: string;
   /** The edition bought. */
   edition: string;
+  /**
+     * The published version number of the file when available.
+     * @minimum 1
+     */
+  downloadVersion?: number;
   /** Same-origin file path that rechecks the purchase on every download. */
   downloadPath: string;
   /** Optional same-origin PDF file path for multi-format reviewed editions. */
@@ -1798,6 +1823,8 @@ export interface CustomerPurchases {
   liveRefundPolicy: LiveRefundPolicy | null;
   available: boolean;
   message: string;
+  /** Whether hosted checkout is configured in this environment. Saving a test order is separate from paying it. */
+  checkoutAvailable?: boolean;
   /** Whether payments are taken in Paystack's live mode: only in a launched production whose code holds the owner's approval of live payments, with its switch on and a live key (docs/architecture/live-payments.md). */
   livePaymentsEnabled: boolean;
   /** Whether the orders here are made in Paystack's test mode, as every order is wherever test payments are taken: in development and staging. A launched production's orders are live ones, whether live payments are on now or not, and its screens say nothing of a test. */
@@ -4413,6 +4440,8 @@ export interface BuildStatus {
   p0Passed: boolean;
   r2Unlocked: boolean;
   livePaymentsEnabled: boolean;
+  /** Whether hosted checkout is configured in the current environment's permitted payment mode. */
+  checkoutAvailable?: boolean;
   notice: string;
 }
 

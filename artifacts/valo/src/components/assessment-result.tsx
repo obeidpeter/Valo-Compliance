@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { ChevronDown, ExternalLink, Quote } from "lucide-react";
 import type { AssessmentItem, AssessmentResult, PublicItem } from "@workspace/api-client-react";
 import { Notice } from "@/components/states";
+import { SiteLinkTo } from "@/components/site-link";
 import { factLabel } from "@/lib/checker";
 import { formatDay } from "@/lib/format";
 import { safeExternalHref } from "@/lib/safe-href";
@@ -86,7 +87,15 @@ export function AssessmentResultView({
           </p>
           <p className="mt-3 max-w-xl leading-relaxed text-muted-foreground">
             This does not mean that you are exempt from anything. It only means Valo has no checked, published
-            rule to compare your answers with. Use the official sources below, or ask a qualified adviser.
+            rule to compare your answers with.{" "}
+            {result.officialRoutes.length > 0 ? (
+              "Use the official sources below"
+            ) : (
+              <SiteLinkTo href="/compliance#official-sources" className="font-medium text-primary underline">
+                Browse official sources
+              </SiteLinkTo>
+            )}
+            , or ask a qualified adviser.
           </p>
         </div>
       ) : (
@@ -215,7 +224,7 @@ function Item({
       <div className="p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="font-medium leading-snug">{item.title}</p>
+            <h3 className="font-medium leading-snug">{item.title}</h3>
             <p className="mt-1 text-xs text-muted-foreground">
               {place} · Rule {item.ruleId}, version {item.ruleVersion}
             </p>
@@ -328,7 +337,8 @@ function Item({
             data-testid={"button-sources-" + item.ruleId}
           >
             {open ? "Hide" : "Show"} {item.sources.length} source{item.sources.length > 1 ? "s" : ""}
-            <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
+            <span className="sr-only"> for {item.title}</span>
+            <ChevronDown aria-hidden className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
           </button>
         )}
       </div>

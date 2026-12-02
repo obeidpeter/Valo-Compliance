@@ -24,7 +24,7 @@ after(() => web.close());
 const TITLES: Record<string, string> = {
   "/sign-up": "Create account — Valo",
   "/checker": "Check your requirements — Valo",
-  "/library": "Documents and guidance — Valo",
+  "/library?type=template": "Document templates — Valo",
 };
 
 /** Opens the home page on a fresh emulated phone and runs the checks, then fails on any page error. */
@@ -44,7 +44,7 @@ async function onPhoneHome(checks: (page: Page) => Promise<void>) {
 async function tapOpens(page: Page, link: Locator, address: string) {
   await link.tap();
   await expect(page).toHaveURL(web.origin + address);
-  await expect(page).toHaveTitle(TITLES[address.split("?")[0]!]!);
+  await expect(page).toHaveTitle((TITLES[address] ?? TITLES[address.split("?")[0]!])!);
 }
 
 test("on a phone, the home page's hero links to both journeys, and one tap on either opens it", () =>
@@ -90,7 +90,7 @@ test("on a phone, the opened mobile menu and the bottom dock each link to both j
     // The menu's panel: its navigation, then the sign-in and account buttons.
     const panel = menu.locator("..");
     const menuLinks = [
-      [panel.getByRole("link", { name: "Documents", exact: true }), "/library"],
+      [panel.getByRole("link", { name: "Templates", exact: true }), "/library?type=template"],
       [panel.getByRole("link", { name: "Check requirements", exact: true }), "/checker"],
       [panel.getByRole("link", { name: "Create account", exact: true }), "/sign-up"],
     ] as const;

@@ -55,7 +55,9 @@ export function StartTemplateDocument({
             ? "Start a document"
             : "Answer its questions"}
       </button>
-      {!ownedEdition && (
+      {ownedEdition ? (
+        <p className="text-sm text-muted-foreground">Answer questions to create a new private draft.</p>
+      ) : (
         <p className="text-sm text-muted-foreground" data-testid="text-start-hint">
           {ownWording
             ? "The document uses this template's own wording, filled in from your answers."

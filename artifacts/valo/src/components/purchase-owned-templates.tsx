@@ -12,7 +12,8 @@ export function OwnedChoice({ file }: { file: OwnedCheckoutDownload }) {
       <p className="my-3 text-sm">Your workspace owns this edition.</p>
       <div className="flex flex-wrap gap-2">
         <a href={basePath + file.downloadPath} className="btn btn-primary" data-testid="checkout-download">
-          <Download className="h-4 w-4" aria-hidden /> {file.pdfDownloadPath ? "Download Word" : "Download"}
+          <Download className="h-4 w-4" aria-hidden />{" "}
+          {file.pdfDownloadPath ? "Download Word template" : "Download original template"}
         </a>
         {file.pdfDownloadPath && (
           <a
@@ -28,7 +29,13 @@ export function OwnedChoice({ file }: { file: OwnedCheckoutDownload }) {
   );
 }
 
-export function MyTemplates({ editions }: { editions: ReadonlyMap<string, OwnedCheckoutDownload> }) {
+export function MyTemplates({
+  editions,
+  standalone = false,
+}: {
+  editions: ReadonlyMap<string, OwnedCheckoutDownload>;
+  standalone?: boolean;
+}) {
   const [search, setSearch] = useState("");
   const searchInput = useRef<HTMLInputElement>(null);
   const query = search.trim().toLowerCase();
@@ -37,9 +44,14 @@ export function MyTemplates({ editions }: { editions: ReadonlyMap<string, OwnedC
     .sort((a, b) => a.title.localeCompare(b.title, "en-NG") || a.edition.localeCompare(b.edition));
   return (
     <section className="mb-8" aria-labelledby="my-templates">
-      <h2 id="my-templates" className="font-display mb-4 text-2xl">
-        My Templates
-      </h2>
+      {!standalone && (
+        <h2 id="my-templates" className="font-display mb-2 text-2xl">
+          My templates
+        </h2>
+      )}
+      <p className="mb-4 text-sm text-muted-foreground">
+        Download the original files your business owns. Saved drafts open in My documents.
+      </p>
       <div className="mb-4 max-w-xl">
         <label className="label" htmlFor="owned-template-search">
           Search by title
@@ -85,7 +97,14 @@ export function MyTemplates({ editions }: { editions: ReadonlyMap<string, OwnedC
               key={file.edition}
               className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4"
             >
-              <h3 className="min-w-0 break-words font-semibold">{file.title}</h3>
+              <div>
+                <h3 className="min-w-0 break-words font-semibold">{file.title}</h3>
+                {(file.downloadVersion ?? file.carried?.version) && (
+                  <p className="text-sm text-muted-foreground">
+                    Edition {file.downloadVersion ?? file.carried?.version}
+                  </p>
+                )}
+              </div>
               <div className="flex flex-wrap gap-2">
                 {file.guidedStart && (
                   <StartTemplateDocument
@@ -96,16 +115,16 @@ export function MyTemplates({ editions }: { editions: ReadonlyMap<string, OwnedC
                 )}
                 <a
                   href={basePath + file.downloadPath}
-                  aria-label={`Download ${file.title}`}
+                  aria-label={`Download ${file.pdfDownloadPath ? "Word template" : "original template"} for ${file.title}`}
                   className="btn btn-secondary shrink-0"
                 >
                   <Download className="h-4 w-4" aria-hidden />{" "}
-                  {file.pdfDownloadPath ? "Download Word" : "Download"}
+                  {file.pdfDownloadPath ? "Download Word template" : "Download original template"}
                 </a>
                 {file.pdfDownloadPath && (
                   <a
                     href={basePath + file.pdfDownloadPath}
-                    aria-label={`Download ${file.title} PDF`}
+                    aria-label={`Download PDF for ${file.title}`}
                     className="btn btn-secondary shrink-0"
                   >
                     <Download className="h-4 w-4" aria-hidden /> Download PDF

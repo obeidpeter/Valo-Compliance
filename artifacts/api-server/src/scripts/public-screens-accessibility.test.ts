@@ -157,6 +157,35 @@ function checking(rules: unknown = rulesInUse) {
 
 /** Chooses an answer as a visitor does, by its label: the radio button itself is not drawn. */
 const choose = (page: Page, id: string) => page.getByTestId(id).locator("xpath=..").click();
+
+test("a visitor can keep an unfinished check before sign-in, or stay on it when tab storage is unavailable", async () => {
+  for (const blocked of [false, true]) {
+    const { page, close } = await app.phone("/checker", checking().respond);
+    try {
+      await ready(page);
+      await choose(page, "radio-legalForm-limited_company");
+      if (blocked)
+        await page.evaluate(
+          "Object.defineProperty(Storage.prototype, 'setItem', { value() { throw new Error('Synthetic storage quota'); } })",
+        );
+      await page.getByTestId("link-signin-business-name").click();
+      if (blocked) {
+        const dialog = page.getByRole("dialog", { name: "This browser could not keep your answers" });
+        await expect(dialog).toBeVisible();
+        await dialog.getByRole("button", { name: "Stay on this check" }).click();
+        await expect(page.getByTestId("radio-legalForm-limited_company")).toBeChecked();
+        await page.getByTestId("link-signin-business-name").click();
+        await dialog.getByRole("button", { name: "Continue without my answers" }).click();
+      }
+      await expect(page).toHaveURL(/\/sign-in\?start=requirements$/);
+      const stored = await page.evaluate<string | null>("sessionStorage.getItem('valo-checker-handoff-v1')");
+      if (blocked) assert.equal(stored, null);
+      else assert.equal(JSON.parse(stored!).facts.legalForm, "limited_company");
+    } finally {
+      await close();
+    }
+  }
+});
 /** The answers that show as chosen on the step in view. */
 const chosen = (page: Page) =>
   page
@@ -302,10 +331,7 @@ test("each rule's questions are asked in their step under the requirement's name
     const signIn = page.getByTestId("rule-questions-businessName-sign-in");
     await expect(signIn.locator("h3")).toHaveText("Synthetic business-name requirement");
     await expect(signIn).toContainText("We never ask for your business name here.");
-    await expect(signIn.getByTestId("link-signin-business-name")).toHaveAttribute(
-      "href",
-      /^\/sign-in\?start=/,
-    );
+    await expect(signIn.getByRole("button", { name: "Sign in and keep these answers" })).toBeEnabled();
     await expect(step.locator('[id^="rich-businessName-"]')).toHaveCount(0);
 
     // The company-return questions, under their requirement's name, before any answer settles them.

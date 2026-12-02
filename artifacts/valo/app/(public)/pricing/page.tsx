@@ -13,26 +13,32 @@ export default async function Pricing() {
   const status = await readForPage<BuildStatus>("/public/status", GetBuildStatusResponse);
   return (
     <div className="mx-auto max-w-5xl px-5 py-14 lg:px-8">
-      <PageHeader eyebrow="Pricing" title="Prices have not been set">
-        No price is shown until it is final. Nothing can be bought yet, and you will not be asked for a card.
+      <PageHeader eyebrow="Pricing" title="Free and paid templates">
+        Free editions are labelled Free. Each paid edition with an offer shows its one-time price in naira and
+        the licence for using that edition.
       </PageHeader>
       <div className="grid gap-4 md:grid-cols-2">
         <div className="surface p-7">
-          <p className="eyebrow">What you can do now</p>
-          <p className="font-display mt-3 text-3xl">Make documents and check requirements</p>
+          <h2 className="font-display text-3xl">Choose a template</h2>
           <p className="mt-3 text-muted-foreground">
-            With an account you can make and save documents, and save the results of your requirements check.
-            {launchedSite() ? null : " Please use made-up details only for now."}
+            Open a template to check its file format and terms. Sign in to download a free edition or find an
+            edition you already own in My templates.
           </p>
-          <PublicLink href="/sign-up" className="btn btn-primary mt-6">
-            Create account
-          </PublicLink>
+          <div className="mt-6 flex flex-wrap gap-2">
+            <PublicLink href="/library?type=template&access=free" className="btn btn-primary">
+              Browse free templates
+            </PublicLink>
+            <PublicLink href="/library?type=template&access=premium" className="btn btn-ghost">
+              View paid editions and prices
+            </PublicLink>
+          </div>
         </div>
         <div className="surface p-7">
-          <p className="eyebrow">Payments</p>
+          <h2 className="eyebrow">Real payments</h2>
           <PaymentsStatus live={status.ok ? status.data.livePaymentsEnabled : null} />
           <p className="mt-3 text-muted-foreground">
-            Plans will be listed here once prices and terms are set.
+            You can check requirements without an account. Sign in to save a result or a document.{" "}
+            {launchedSite() ? null : "Use made-up business details on this preview."}
           </p>
         </div>
       </div>

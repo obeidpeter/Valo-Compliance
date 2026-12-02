@@ -14,7 +14,7 @@ export const publicPages: Record<string, { title: string; description: string }>
   "/resources": {
     title: "Guides — Valo",
     description:
-      "Browse the business guidance Valo has published, with its sources and the dates they were checked.",
+      "Find practical business guides and regulatory articles. Regulatory articles show the official sources used and when they were checked.",
   },
   "/industries": {
     title: "Guidance by industry — Valo",
@@ -35,7 +35,8 @@ export const publicPages: Record<string, { title: string; description: string }>
   },
   "/help": {
     title: "Help — Valo",
-    description: "Questions and answers about making documents, checking requirements and your account.",
+    description:
+      "Get help with sign-in, saved drafts, template downloads, payments and your requirements check.",
   },
   "/support": {
     title: "Report a problem — Valo",
@@ -58,7 +59,8 @@ export const publicPages: Record<string, { title: string; description: string }>
   },
   "/pricing": {
     title: "Pricing — Valo",
-    description: "See available access options and the current status of paid features.",
+    description:
+      "Find free templates, one-time prices for paid editions, licence details and the current status of real payments.",
   },
   "/privacy": {
     title: "Privacy — Valo",

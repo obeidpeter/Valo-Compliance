@@ -5,6 +5,7 @@ import {
 } from "./valo-released-content";
 import { releasedManualEntries } from "../manual-library";
 import { manualCatalogue } from "./manual-presentation";
+import { publicSummary } from "./summary";
 export async function publicDiscovery() {
   const [existing, manual] = await Promise.all([
     liveReleasedVersions(),
@@ -16,7 +17,7 @@ export async function publicDiscovery() {
       .map((i) => ({
         path: i.href!.split("?")[0]!,
         title: i.title,
-        description: i.summary,
+        description: publicSummary(i.summary),
         modifiedAt: i.reviewedAt ?? null,
       }))
       .filter((item, index, all) => all.findIndex((x) => x.path === item.path) === index),

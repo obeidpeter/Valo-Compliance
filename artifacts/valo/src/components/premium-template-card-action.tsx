@@ -2,26 +2,47 @@ import type { PublicItem } from "@workspace/api-client-react";
 import { templateCheckoutPath } from "../lib/template-checkout";
 import { PublicLink } from "./public-link";
 
-type PremiumCard = Pick<PublicItem, "id" | "title" | "priceId" | "premiumDownloadPath">;
+type PremiumCard = Pick<
+  PublicItem,
+  "id" | "title" | "slug" | "downloadFormat" | "priceId" | "premiumDownloadPath"
+>;
 
 export function PremiumTemplateCardAction({
   item,
   owned,
+  checkout,
 }: {
   item: PremiumCard;
   owned: ReadonlySet<string>;
+  checkout: "test" | "live" | "closed";
 }) {
   const download = owned.has(item.id) ? item.premiumDownloadPath : undefined;
-  const href = download ?? (item.priceId && templateCheckoutPath(item.priceId));
+  const canCheckOut = checkout !== "closed" && !!item.priceId;
+  const href =
+    download ??
+    (item.priceId &&
+      (canCheckOut
+        ? templateCheckoutPath(item.priceId)
+        : "/library/" + encodeURIComponent(item.slug) + "#licence-heading"));
   if (!href) return null;
   return (
     <div className="px-5 pb-5">
       <PublicLink
         href={href}
         className="btn btn-primary btn-sm"
-        data-testid={download ? "card-download" : "card-checkout"}
+        data-testid={download ? "card-download" : canCheckOut ? "card-checkout" : "card-licence"}
       >
-        {download ? "Download" : "Go to checkout"}
+        {download
+          ? item.downloadFormat === "docx"
+            ? "Download Word template"
+            : item.downloadFormat === "pdf"
+              ? "Download PDF template"
+              : "Download original template"
+          : !canCheckOut
+            ? "View price and licence"
+            : checkout === "test"
+              ? "Open test checkout"
+              : "Go to checkout"}
         <span className="sr-only">
           {download ? " " : " for "}
           {item.title}

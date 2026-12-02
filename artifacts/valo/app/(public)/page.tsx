@@ -17,7 +17,10 @@ export default async function HomePage() {
   return (
     <>
       <SignedInRedirect />
-      <Home templates={status.ok ? status.data.publishedTemplates : undefined} />
+      <Home
+        templates={status.ok ? status.data.publishedTemplates : undefined}
+        livePayments={status.ok ? status.data.livePaymentsEnabled : null}
+      />
     </>
   );
 }

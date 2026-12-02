@@ -40,7 +40,11 @@ const GROUPS: { title: string; questions: [question: string, answer: ReactNode][
       ],
       [
         "Can I download my document as a PDF or Word file?",
-        "Yes. Open the document in your workspace and go to its download section, where you can make a Word file or a PDF. The file is made from your own saved text, and every page is marked as a draft. A blank copy of a template can be downloaded only where the template is listed under Documents.",
+        <>
+          Open the saved draft in <To href="/workspace/documents">My documents</To>, then choose an available
+          format. Check the export status before downloading. For a blank starting file, open{" "}
+          <To href="/library?type=template">Templates</To> and check the edition’s available formats.
+        </>,
       ],
       [
         "What happens if I edit the same document in two tabs?",
@@ -52,7 +56,7 @@ const GROUPS: { title: string; questions: [question: string, answer: ReactNode][
       ],
       [
         "Why is the list of documents or guides empty?",
-        "A template or guide is listed only once it is published with its sources. Until then the page says so. You can still write a document of your own, or check your requirements.",
+        "Clear the filters or try another search. Only published items appear. You can still start a private document or check your requirements.",
       ],
     ],
   },
@@ -103,6 +107,37 @@ const GROUPS: { title: string; questions: [question: string, answer: ReactNode][
     ],
   },
   {
+    title: "Finding your work and purchases",
+    questions: [
+      [
+        "I cannot find my draft.",
+        <>
+          Sign in to the account where you saved it and open <To href="/workspace/documents">My documents</To>
+          . Search for the title and clear any filters. My templates lists purchased originals. A draft you
+          started from one lives in My documents.
+        </>,
+      ],
+      [
+        "I cannot download my template.",
+        <>
+          Open <To href="/workspace/purchases?view=templates">My templates</To> in the purchasing account.
+          Search for the title and check its edition. If a download is unavailable, open the order in{" "}
+          <To href="/workspace/purchases">Purchases</To> for its status. For a free edition, sign in and open
+          it in <To href="/library?type=template&access=free">Free templates</To>.
+        </>,
+      ],
+      [
+        "My payment is pending or my file is missing.",
+        <>
+          Open <To href="/workspace/purchases">Purchases</To> and check the existing order before trying to
+          buy again. If you still need help, <To href="/support">report a problem</To> with the order
+          reference and edition title. Keep card details, passwords, verification codes and private files out
+          of the message.
+        </>,
+      ],
+    ],
+  },
+  {
     title: "Getting help",
     questions: [
       [
@@ -129,7 +164,7 @@ export default function Help() {
   return (
     <div className="mx-auto max-w-4xl px-5 py-14 lg:px-8">
       <PageHeader eyebrow="Help" title="Questions and answers">
-        Cannot sign in?{" "}
+        Choose the task you need help with. Cannot sign in?{" "}
         <PublicLink href="/account-access" className="text-primary underline underline-offset-4">
           Trouble signing in
         </PublicLink>
@@ -143,6 +178,23 @@ export default function Help() {
         </PublicLink>
         .
       </PageHeader>
+      <nav aria-label="Common help tasks" className="mb-6 flex flex-wrap gap-2">
+        <PublicLink href="/account-access" className="btn btn-ghost">
+          I cannot sign in
+        </PublicLink>
+        <PublicLink
+          href="/help?q=I+cannot+find+my+draft#help-finding-your-work-and-purchases"
+          className="btn btn-ghost"
+        >
+          I cannot find my draft
+        </PublicLink>
+        <PublicLink
+          href="/help?q=I+cannot+download+my+template#help-finding-your-work-and-purchases"
+          className="btn btn-ghost"
+        >
+          I cannot download my template
+        </PublicLink>
+      </nav>
       <HelpFilter total={GROUPS.reduce((sum, group) => sum + group.questions.length, 0)} />
       <div className="grid gap-10">
         {NUMBERED.map((group) => (

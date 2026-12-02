@@ -26,21 +26,23 @@ export function stashCheckerHandoff(
   payload: CheckerHandoff,
   storage: StorageLike | null = defaultStorage(),
   now = Date.now(),
-): void {
-  if (!storage) return;
+): boolean {
+  if (!storage) return false;
   try {
     const record: StoredHandoff = { v: 1, ...payload, savedAt: now };
     storage.setItem(STORAGE_KEY, JSON.stringify(record));
+    return true;
   } catch {
-    // Ignore storage quota or private-mode restrictions; the flow still works without carry-over.
+    clearCheckerHandoff(storage);
+    return false;
   }
 }
 
 /** Read a valid, unexpired anonymous handoff from this browser tab without mutating it unless invalid/expired. */
-export function peekCheckerHandoff(
+export function readCheckerHandoff(
   storage: StorageLike | null = defaultStorage(),
   now = Date.now(),
-): CheckerHandoff | null {
+): CheckerHandoff | "expired" | null {
   if (!storage) return null;
   try {
     const raw = storage.getItem(STORAGE_KEY);
@@ -50,7 +52,6 @@ export function peekCheckerHandoff(
       !parsed ||
       parsed.v !== 1 ||
       typeof parsed.savedAt !== "number" ||
-      now - parsed.savedAt > CHECKER_HANDOFF_TTL_MS ||
       now < parsed.savedAt - 60_000 ||
       !parsed.facts ||
       typeof parsed.facts !== "object" ||
@@ -59,6 +60,10 @@ export function peekCheckerHandoff(
     ) {
       storage.removeItem(STORAGE_KEY);
       return null;
+    }
+    if (now - parsed.savedAt >= CHECKER_HANDOFF_TTL_MS) {
+      storage.removeItem(STORAGE_KEY);
+      return "expired";
     }
     return {
       facts: parsed.facts,
@@ -69,6 +74,11 @@ export function peekCheckerHandoff(
     clearCheckerHandoff(storage);
     return null;
   }
+}
+
+export function peekCheckerHandoff(storage?: StorageLike | null, now?: number): CheckerHandoff | null {
+  const handoff = readCheckerHandoff(storage, now);
+  return handoff === "expired" ? null : handoff;
 }
 
 /** Clear any stashed anonymous handoff from this browser tab. */

@@ -64,6 +64,11 @@ test("a template page's sign-in returns the visitor to that template's page, and
   }
 });
 
+test("the owned templates shortcut returns to the same page after sign-in", () => {
+  assert.equal(checkoutSignInPath("view=templates"), "/sign-in?start=owned-templates");
+  assert.equal(startPath("owned-templates"), "/workspace/purchases?view=templates");
+});
+
 test("a checkout link carries only the selected price through sign-in and sign-up", () => {
   const id = "684762b8-d9c3-4061-9348-b5bb6036d580";
   const checkout = templateCheckoutPath(id);

@@ -200,7 +200,7 @@ export default function RemindersPage() {
                 </p>
                 <p className="mt-1 text-foreground/80">
                   {p.deliveryAvailable
-                    ? "Valo is still being built. A reminder is sent only as a test, to the workspace owner's verified email address."
+                    ? "Test reminders go only to the workspace owner's verified email address."
                     : "You can save your choices now. Nothing is sent, and each reminder stays on hold, until sending is switched on."}
                 </p>
               </div>

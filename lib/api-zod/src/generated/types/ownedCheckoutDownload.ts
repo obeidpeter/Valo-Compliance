@@ -13,6 +13,11 @@ export interface OwnedCheckoutDownload {
   title: string;
   /** The edition bought. */
   edition: string;
+  /**
+     * The published version number of the file when available.
+     * @minimum 1
+     */
+  downloadVersion?: number;
   /** Same-origin file path that rechecks the purchase on every download. */
   downloadPath: string;
   /** Optional same-origin PDF file path for multi-format reviewed editions. */

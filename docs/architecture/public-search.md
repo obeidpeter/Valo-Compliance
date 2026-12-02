@@ -126,8 +126,7 @@ typed. These have some of them." above the results.
 **Eight of the eleven are now found**: all three of the second set, and "data access request",
 "employment letter", "minutes and actions", "NAFDAC permit" and "tax consultant" of the third (the
 title-coverage tie-breaker resolves "employment letter" and "tax consultant" in both list orders).
-**Three are still missed**, and are named in the test,
-which fails if one of them starts to pass or another starts to fail:
+At this earlier stage three searches still missed their guides:
 
 - "customer receipts": an item has both words, and it is not the guide the search was written for.
 - "privacy notice for customers" and "filing documents": other items have as many of the search's
@@ -159,6 +158,17 @@ owner's sign-off of a regulatory article on a source check of its exact text.
 - A held version leaves the search and comes back when the hold is lifted. A withdrawn one leaves it.
 
 Every entry in that test is synthetic and is withdrawn at its end.
+
+## Visitor search tasks
+
+The December visitor usability changes add everyday topic names to released guides whose
+headings describe customer privacy notices, receipts, filing records or overseas sharing of
+customer data. Exact title matches still lead. The original three sets now find 50, 50 and
+50 of their expected items in the first three results in both release orders.
+A fourth 50-phrase technical set spans all five kinds and was fixed before these changes.
+It found 49 at baseline and now finds 50, including all five critical lookups. The proposed
+threshold is 45 of 50 plus all critical lookups. Agreement with representative readers and
+the owner remains open.
 
 ## What is not done
 

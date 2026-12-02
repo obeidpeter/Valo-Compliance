@@ -186,9 +186,8 @@ test("a live order's card says nothing of a test, and offers no refund form unti
 });
 
 // docs/architecture/live-payments.md, slice 3: while live payments are not on, a live order's card offers no payment
-// page and no status check, which the server would refuse, and says why; a test order's card offers both, and the
-// server says what a test merchant needs.
-test("while payments are not open, a live order's card offers no payment page or status check and says why, and a test order's card offers both", () => {
+// page or status check. The same controls require a configured test merchant in development.
+test("live and test orders show payment actions only when the matching mode is available", () => {
   const unpaid = { ...order, status: "pending" as const, receiptReference: null };
   const closed = render(undefined, unpaid, false, null, false);
   assert.doesNotMatch(closed, /Continue to Paystack&#x27;s checkout|Check payment status/);
@@ -205,8 +204,10 @@ test("while payments are not open, a live order's card offers no payment page or
   // A paid live order offers no status check while payments are not open, and says nothing of paying.
   const paid = render(bought, order, false, null, false);
   assert.doesNotMatch(paid, /Check payment status|order-payments-closed/);
-  // A test order's card offers both whatever live payments are doing.
-  const tested = render(undefined, unpaid, true, null, false);
+  const noTestMerchant = render(undefined, unpaid, true, null, false);
+  assert.match(noTestMerchant, /order-payments-closed/);
+  assert.doesNotMatch(noTestMerchant, /Continue hosted test checkout|Check payment status/);
+  const tested = render(undefined, unpaid, true, null, true);
   assert.match(tested, /Continue hosted test checkout/);
   assert.match(tested, /Check payment status/);
   assert.doesNotMatch(tested, /order-payments-closed/);

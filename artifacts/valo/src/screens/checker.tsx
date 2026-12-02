@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearch } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { useUser } from "@clerk/react";
 import {
   ArrowLeft,
@@ -42,13 +42,8 @@ import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog"
 import { richQuestionTarget, type RichCheckerFacts } from "@/lib/rich-checker";
 import { Notice } from "@/components/states";
 import { describeError } from "@/lib/api";
-import {
-  clearCheckerHandoff,
-  peekCheckerHandoff,
-  stashCheckerHandoff,
-  type CheckerHandoff,
-} from "@/lib/checker-handoff";
-import { CHECKER_START, signUpFor } from "@/lib/start";
+import { clearCheckerHandoff, readCheckerHandoff, stashCheckerHandoff } from "@/lib/checker-handoff";
+import { CheckerAccountActions } from "@/components/checker-account-actions";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
 import {
   CHECKER_STEPS,
@@ -82,6 +77,7 @@ const questionControl = (answer: string) => (checkerQuestion(answer)?.kind === "
 export default function Checker() {
   const currentAccount = useAccountEpoch();
   const search = useSearch();
+  const [, navigate] = useLocation();
   const { isSignedIn } = useUser();
   const autoPrefillRequested = useMemo(
     () => new URLSearchParams(search).get("prefill") === "profile",
@@ -110,9 +106,16 @@ export default function Checker() {
   const [filledIn, setFilledIn] = useState(false);
   const [amountText, setAmountText] = useState("");
   const [amountError, setAmountError] = useState<string | null>(null);
-  const [pendingHandoff, setPendingHandoff] = useState<CheckerHandoff | null>(() =>
-    isSignedIn ? peekCheckerHandoff() : null,
-  );
+  const [pendingHandoff, setPendingHandoff] = useState<"ready" | "expired" | null>(null);
+  const [continueWithoutAnswers, setContinueWithoutAnswers] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isSignedIn) {
+      setPendingHandoff(null);
+      return;
+    }
+    const handoff = readCheckerHandoff();
+    if (handoff) setPendingHandoff(handoff === "expired" ? "expired" : "ready");
+  }, [isSignedIn]);
   const leavingForAuth = useRef(false);
   const publicPreview = usePreviewAssessment();
   const workspacePreview = usePreviewWorkspaceAssessment();
@@ -180,14 +183,16 @@ export default function Checker() {
   const navigation = useUnsavedNavigation(() => !leavingForAuth.current && mine && (!result || !!stale));
 
   function loadHandoff() {
-    if (!pendingHandoff) return;
-    setFacts(pendingHandoff.facts);
-    setSkipped(new Set(pendingHandoff.skipped));
-    setAmountText(pendingHandoff.amountText);
-    const k = nairaToKobo(pendingHandoff.amountText);
-    setAmountError(
-      pendingHandoff.amountText.trim() && !k ? "Use digits, with up to two decimal places." : null,
-    );
+    const handoff = readCheckerHandoff();
+    if (!handoff || handoff === "expired") {
+      setPendingHandoff("expired");
+      return;
+    }
+    setFacts(handoff.facts);
+    setSkipped(new Set(handoff.skipped));
+    setAmountText(handoff.amountText);
+    const k = nairaToKobo(handoff.amountText);
+    setAmountError(handoff.amountText.trim() && !k ? "Use digits, with up to two decimal places." : null);
     setOwn(true);
     setFilledIn(false);
     setPendingHandoff(null);
@@ -200,9 +205,13 @@ export default function Checker() {
     clearCheckerHandoff();
   }
 
-  function stashForAuth() {
-    stashCheckerHandoff({ facts, skipped: [...skipped], amountText });
+  function stashForAuth(destination: string) {
+    if (!stashCheckerHandoff({ facts, skipped: [...skipped], amountText })) {
+      setContinueWithoutAnswers(destination);
+      return;
+    }
     leavingForAuth.current = true;
+    navigate(destination);
   }
 
   const fillIn = useCallback(() => {
@@ -348,6 +357,7 @@ export default function Checker() {
         <h1 className="font-display mt-3 text-4xl leading-[1.08] sm:text-5xl">Check your requirements</h1>
         <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
           Answer a few questions about your business to see which requirements may apply, and why.
+          {!isSignedIn && " Start without an account. Sign in later if you want to save your result."}
         </p>
         <p className="mt-3 leading-relaxed text-muted-foreground">
           If you are not sure of an answer, choose "I do not know". To leave a question for later, choose
@@ -370,7 +380,30 @@ export default function Checker() {
         onStay={navigation.stay}
         onDiscard={navigation.proceed}
       />
-      {isSignedIn && pendingHandoff && !mine && !filledIn && (
+      <ConfirmDialog
+        open={continueWithoutAnswers !== null}
+        title="This browser could not keep your answers"
+        keep="Stay on this check"
+        confirm="Continue without my answers"
+        onKeep={() => setContinueWithoutAnswers(null)}
+        onConfirm={() => {
+          if (!continueWithoutAnswers) return;
+          leavingForAuth.current = true;
+          navigate(continueWithoutAnswers);
+        }}
+        testId="dialog-handoff-unavailable"
+      >
+        <p>
+          Your answers are still on this page. If you continue to your account, you will need to enter them
+          again.
+        </p>
+      </ConfirmDialog>
+      {isSignedIn && pendingHandoff === "expired" && !mine && !filledIn && (
+        <Notice className="mt-6" title="Your earlier answers are no longer available">
+          This tab keeps answers for up to 30 minutes during sign-in. Start with the questions below.
+        </Notice>
+      )}
+      {isSignedIn && pendingHandoff === "ready" && !mine && !filledIn && (
         <div className="mt-6" data-testid="notice-checker-handoff">
           <Notice tone="ink" title="Your earlier answers are ready to load">
             You answered these questions before signing in. Load them here to check and save your result, or
@@ -439,8 +472,7 @@ export default function Checker() {
             data-testid="text-anonymous"
           >
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-            You are not signed in. Your answers are not saved unless you choose to carry them into sign-up
-            after checking.
+            If you choose to sign in and keep your answers, this tab holds them for up to 30 minutes.
           </p>
         )}
         <p
@@ -632,12 +664,13 @@ export default function Checker() {
               className="mt-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
               data-testid="status-preview-error"
             >
-              {err.message}
+              {err.message} Your answers are still here. Return to the review step to try again.
             </p>
           )}
 
           {preview.isPending && !result && (
-            <div className="mt-8 grid gap-3" aria-live="polite">
+            <div className="mt-8 grid gap-3" role="status">
+              <p>Checking your answers against published rules…</p>
               <div className="h-28 animate-pulse rounded-2xl bg-muted" />
               <div className="h-28 animate-pulse rounded-2xl bg-muted" />
             </div>
@@ -727,25 +760,9 @@ export default function Checker() {
               ) : (
                 <Notice className="mt-6" tone="ink" title="Want to keep this?">
                   Nothing here has been saved yet. With an account you can save this result and turn it into
-                  tasks. Choose a button below to keep your answers in this browser tab while you sign in, so
-                  you do not have to enter them again.
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Link
-                      href={signUpFor(CHECKER_START)}
-                      className="btn btn-primary btn-sm"
-                      onClick={stashForAuth}
-                      data-testid="link-signup-keep-answers"
-                    >
-                      Create account and keep these answers
-                    </Link>
-                    <Link
-                      href={`/sign-in?start=${CHECKER_START}`}
-                      className="btn btn-ghost btn-sm"
-                      onClick={stashForAuth}
-                      data-testid="link-signin-keep-answers"
-                    >
-                      Sign in and keep these answers
-                    </Link>
+                  tasks. Use the same browser tab to sign in within 30 minutes, then choose Load my answers.
+                  <div className="mt-3">
+                    <CheckerAccountActions suffix="keep-answers" onContinue={stashForAuth} />
                   </div>
                 </Notice>
               )}

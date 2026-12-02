@@ -16,6 +16,11 @@ export interface ReleasedResource {
   slug: string;
   title: string;
   kind: ReleasedResourceKind;
+  /**
+     * The number of this released guide version.
+     * @minimum 1
+     */
+  version?: number;
   publicationMethod?: ReleasedResourcePublicationMethod;
   industrySlugs: string[];
   summary: string;

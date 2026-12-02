@@ -37,6 +37,7 @@ test("My Templates keeps every premium download and offers a document action onl
       offerId: t.id,
       edition: t.id,
       title: t.title,
+      downloadVersion: 2,
       downloadPath: "/download/" + t.id,
       ...(t.guided && { guidedStart: { templateId: t.id, edition: t.id } }),
     };
@@ -46,6 +47,9 @@ test("My Templates keeps every premium download and offers a document action onl
       </QueryClientProvider>,
     );
     assert.ok(html.includes(file.downloadPath));
+    assert.match(html, /Edition 2/);
+    assert.match(html, /Download original template/);
+    assert.equal(html.includes("Answer questions to create a new private draft."), t.guided);
     if (html.includes('data-testid="start-owned-document"')) guided.push(t.id);
   }
   assert.deepEqual(guided, ["TPL-13", "TPL-14", "TPL-15", "TPL-16", "TPL-17"]);
