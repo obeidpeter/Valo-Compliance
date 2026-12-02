@@ -39,8 +39,9 @@ export async function guidanceCandidate(
   now = new Date(),
   recorded?: { original: string; provenance: GuideProvenance },
   references: readonly GuideReference[] = [],
+  workflow: "reviewed" | "manual" = "reviewed",
 ) {
-  const intake = await readGuidanceIntake(id, version);
+  const intake = await readGuidanceIntake(id, version, workflow);
   const provenance = recorded?.provenance ?? intake.provenance,
     original = recorded?.original ?? intake.section.body;
   if (

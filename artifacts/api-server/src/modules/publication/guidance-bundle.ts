@@ -5,7 +5,7 @@ import { buildGuideClaims, type GuideClaimMap } from "./guidance-claim-map";
 import { employmentClaimMaps } from "./guidance-claims-employment";
 import { foodClaimMaps } from "./guidance-claims-food";
 import { privacyClaimMaps } from "./guidance-claims-privacy";
-import { registrationTaxClaimMaps } from "./guidance-claims-registration-tax";
+import { manualRegistrationTaxClaimMaps, registrationTaxClaimMaps } from "./guidance-claims-registration-tax";
 import { guideReferences } from "./guidance-document";
 import {
   retainedGuidePassages,
@@ -29,9 +29,16 @@ export const mappedGuideIds = guideClaimMaps.map((m) => m.id);
  */
 export const repositoryBuiltGuideIds = registrationTaxClaimMaps.map((m) => m.id);
 
-/** Every passage a guide's claim map names. */
-export function guidePassageIds(id: string) {
-  const map = guideClaimMaps.find((m) => m.id === id);
+function guideClaimMap(id: string, workflow: "reviewed" | "manual") {
+  return (
+    (workflow === "manual" ? manualRegistrationTaxClaimMaps.find((m) => m.id === id) : undefined) ??
+    guideClaimMaps.find((m) => m.id === id)
+  );
+}
+
+/** Every passage the edition's claim map names. */
+export function guidePassageIds(id: string, workflow: "reviewed" | "manual" = "reviewed") {
+  const map = guideClaimMap(id, workflow);
   if (!map) throw Error(`GUIDE_CLAIM_MAP_MISSING:${id}`);
   return [
     ...new Set(
@@ -81,9 +88,9 @@ export async function buildGuideCandidate(
   records?: readonly AmendmentRecord[],
   sourceWorkflow: "reviewed" | "manual" = "reviewed",
 ) {
-  const map = guideClaimMaps.find((m) => m.id === id);
+  const map = guideClaimMap(id, sourceWorkflow);
   if (!map) throw Error(`GUIDE_CLAIM_MAP_MISSING:${id}`);
-  const intake = await readGuidanceIntake(id, version);
+  const intake = await readGuidanceIntake(id, version, sourceWorkflow);
   const built = buildGuideClaims(map, intake.section.body, passages);
   if (!built.sources.length) throw Error(`GUIDE_HAS_NO_BOUND_SOURCE:${id}`);
 
@@ -118,6 +125,7 @@ export async function buildGuideCandidate(
     checked,
     undefined,
     guideReferences({ candidate: { claims: built.claims }, sources }),
+    sourceWorkflow,
   );
   const raw: Omit<PublicationBundle["candidate"], "hash"> = {
     id,

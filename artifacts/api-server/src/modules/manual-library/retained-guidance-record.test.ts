@@ -98,7 +98,7 @@ test("the retained drafts carry each guide's record beside its text, and the tex
   const guides = (await retainedDrafts()).filter((draft) => draft.kind === "regulatory_article");
   assert.equal(guides.length, 30);
   for (const draft of guides) {
-    const { section, provenance } = await readGuidanceIntake(draft.retainedId);
+    const { section, provenance } = await readGuidanceIntake(draft.retainedId, 1, "manual");
     assert.equal(draft.body, section.body, draft.retainedId);
     assert.deepEqual(
       draft.record,

@@ -91,7 +91,7 @@ test("the 108 drafts kept in the repository are each read once, under a library 
 
 test("a regulatory guide's draft is exactly the text the owner's source check recognises", async () => {
   for (const d of await ofKind("regulatory_article")) {
-    const { section } = await readGuidanceIntake(d.retainedId);
+    const { section } = await readGuidanceIntake(d.retainedId, 1, "manual");
     assert.equal(d.title, section.title);
     assert.equal(d.body, section.body);
     assert.equal(await registeredManualGuidance(d.title, d.body), d.retainedId);
