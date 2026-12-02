@@ -148,6 +148,7 @@ test("on a phone, the opened mobile menu and the bottom dock each link to both j
     await expect(compliance).toBeInViewport();
     await tapOpens(page, compliance, "/checker");
     await page.goBack();
-    await page.evaluate("window.scrollTo(0, document.body.scrollHeight)");
+    await expect(page.getByTestId("text-headline")).toBeVisible();
+    await page.getByRole("contentinfo").scrollIntoViewIfNeeded();
     await tapOpens(page, documents, "/sign-up?start=document");
   }));

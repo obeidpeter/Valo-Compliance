@@ -698,7 +698,14 @@ test("library cards show approved naira prices and free access before and after 
   const signIn = "/sign-in?start=download-" + free!.id + "-" + free!.slug;
   catalogueItems = [
     { ...free!, access: "free", freeDownloadPath: "/api/workspace/templates/" + free!.id + "/files/docx" },
-    { ...priced!, access: "premium", amountKobo: 400000, priceId, premiumDownloadPath: purchaserFile },
+    {
+      ...priced!,
+      title: "Employment agreement for a full-time employee",
+      access: "premium",
+      amountKobo: 400000,
+      priceId,
+      premiumDownloadPath: purchaserFile,
+    },
     { ...unpriced!, access: "premium" },
   ];
   try {
@@ -720,22 +727,27 @@ test("library cards show approved naira prices and free access before and after 
       await expect(filters).toHaveAttribute("aria-expanded", "false");
       await expect(page.getByTestId("select-access")).toBeHidden();
       await expect(page.getByTestId("text-result-count")).toHaveText("3 results");
-      const firstTitle = page
-        .getByTestId("link-item-" + free!.slug)
-        .locator("p")
-        .first();
-      const titleBox = await firstTitle.boundingBox();
-      const dock = await page.getByTestId("mobile-dock").boundingBox();
-      assert.ok(
-        titleBox && dock && titleBox.y + titleBox.height <= dock.y,
-        "a template title is visible above the dock before scrolling",
-      );
       await filters.click();
       await expect(filters).toHaveAttribute("aria-expanded", "true");
       await page.getByTestId("select-access").selectOption("premium");
       await expect(page.getByTestId("card-access")).toHaveText(["Premium · ₦4,000.00", "Premium"]);
       await filters.click();
       await expect(page.getByTestId("select-access")).toBeHidden();
+      await page.evaluate("window.scrollTo(0, 0)");
+      const paidCard = page.getByTestId("link-item-" + priced!.slug);
+      const titleBox = await paidCard
+        .getByText("Employment agreement for a full-time employee")
+        .boundingBox();
+      const priceBox = await paidCard.getByTestId("card-access").boundingBox();
+      const dock = await page.getByTestId("mobile-dock").boundingBox();
+      assert.ok(
+        titleBox &&
+          priceBox &&
+          dock &&
+          titleBox.y + titleBox.height <= dock.y &&
+          priceBox.y + priceBox.height <= dock.y,
+        "the first paid template's title and price fit above the phone dock before scrolling",
+      );
       await expect(
         page.getByTestId("list-active-filters").getByRole("button", { name: /Premium templates/ }),
       ).toBeVisible();

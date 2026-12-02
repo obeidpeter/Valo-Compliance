@@ -12,7 +12,7 @@ import {
 } from "@workspace/api-client-react";
 import { PublicLink as Link } from "@/components/public-link";
 import { PremiumTemplateCardAction } from "@/components/premium-template-card-action";
-import { EmptyState, ErrorState, PageHeader, Skel } from "@/components/states";
+import { EmptyState, ErrorState, Skel } from "@/components/states";
 import { useIdentity } from "@/islands/identity-store";
 import { formatCount, formatNaira } from "@/lib/format";
 import { templateDownloadSignInPath } from "@/lib/template-download";
@@ -136,18 +136,24 @@ export function Library({
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-6 sm:py-14 lg:px-8">
-      <PageHeader eyebrow="Search resources" title={title}>
-        {type === "template" ? (
-          <>
-            Find a blank file to adapt for your business. Each paid edition shows its one-time price.{" "}
-            <Link href={allResources} className="underline">
-              Search all resources
-            </Link>
-          </>
-        ) : (
-          "Search templates, practical guides, regulatory guidance, industries and service enquiries. Choose a type to narrow the results."
-        )}
-      </PageHeader>
+      <header className="mb-4 border-b border-border pb-4 sm:mb-12 sm:pb-9">
+        <p className="eyebrow hidden sm:block">Search resources</p>
+        <h1 className="font-display max-w-4xl text-[clamp(2rem,5vw,4.5rem)] leading-[1.05] sm:mt-3">
+          {title}
+        </h1>
+        <p className="mt-2 max-w-2xl text-base leading-6 text-muted-foreground sm:mt-4 sm:text-lg sm:leading-relaxed">
+          {type === "template" ? (
+            <>
+              Browse free templates and one-time prices for paid editions.{" "}
+              <Link href={allResources} className="underline">
+                Search all resources
+              </Link>
+            </>
+          ) : (
+            "Search templates, practical guides, regulatory guidance, industries and service enquiries."
+          )}
+        </p>
+      </header>
 
       <form
         onSubmit={submit}
@@ -307,7 +313,8 @@ export function Library({
               className="pill pill-ink hover:bg-secondary"
               onClick={() => go({ type: "all" })}
             >
-              Type: {TYPES.find((t) => t.v === type)?.l} <X className="h-3 w-3" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Type: </span>
+              {TYPES.find((t) => t.v === type)?.l} <X className="h-3 w-3" aria-hidden="true" />
             </button>
           )}
           {q && (
@@ -347,7 +354,14 @@ export function Library({
               className="pill pill-ink hover:bg-secondary"
               onClick={() => go({ access: "all" })}
             >
-              Access: {access === "premium" ? "Premium templates" : "Free"}{" "}
+              <span className="sr-only sm:not-sr-only">Access: </span>
+              {access === "premium" ? (
+                <>
+                  Premium<span className="sr-only sm:not-sr-only"> templates</span>
+                </>
+              ) : (
+                "Free"
+              )}{" "}
               <X className="h-3 w-3" aria-hidden="true" />
             </button>
           )}
@@ -421,10 +435,14 @@ export function Library({
                       (["guidance", "article"].includes(it.type) ? "/resources/" : "/library/") +
                         encodeURIComponent(it.slug)
                     }
-                    className="block rounded-[inherit] p-5 transition-colors hover:bg-secondary/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    className="flex flex-col rounded-[inherit] p-4 transition-colors hover:bg-secondary/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:p-5"
                     data-testid={"link-item-" + it.slug}
                   >
-                    <div className="flex flex-wrap items-center gap-2">
+                    {/* An industry page is listed under the industry's name, which is in lower case. */}
+                    <p className="font-display mb-2 text-[1.65rem] leading-tight sm:mt-4 sm:mb-0">
+                      {industryName(it.title)}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 sm:order-first">
                       <span className="eyebrow">{typeName(it.type, it.category)}</span>
                       {industryLabel(it.industry, industryNames) && (
                         <span className="pill pill-ink">{industryLabel(it.industry, industryNames)}</span>
@@ -442,8 +460,6 @@ export function Library({
                         </span>
                       )}
                     </div>
-                    {/* An industry page is listed under the industry's name, which is in lower case. */}
-                    <p className="font-display mt-4 text-[1.65rem] leading-tight">{industryName(it.title)}</p>
                     <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{it.summary}</p>
                   </Link>
                   {it.type === "template" && it.access === "premium" && (
