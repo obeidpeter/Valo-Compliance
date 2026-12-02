@@ -102,11 +102,12 @@ jobs:
     # PostgreSQL 16 recovery tooling is part of the supported CI target.
     # ubuntu-latest advanced to 26.04, which no longer supplies that package.
     runs-on: ubuntu-24.04
-    # The job's own steps take about four minutes, but its downloads have taken up to 14: the
-    # Playwright browser from 16 seconds to 9 minutes, and the two apt installs up to 5 minutes
-    # together. On 18 November 2026 a run took 17 minutes 38 seconds of a 20-minute limit.
-    # 30 still stops a hang.
-    timeout-minutes: 30
+    # The job's own steps take 9 to 22 minutes. Its system packages, 131 MB of them, install in about
+    # a minute when the runner's Ubuntu mirror is quick, and have taken 16 when it is slow: on
+    # 2 December 2026 a run took 28 minutes of a 30-minute limit, with LibreOffice's 97 MB arriving
+    # at 119 kB/s. 45 covers the slowest installs seen on top of the slowest run seen, 38 minutes
+    # together, and still stops a hang.
+    timeout-minutes: 45
     env:
       # How each test ends, for the requirement evidence register (decision 0010). NODE_OPTIONS
       # is set for the whole job here because the runner refuses it through $GITHUB_ENV.
@@ -701,11 +702,14 @@ jobs:
     name: Public pages on an emulated phone (NFR-002 lab check)
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
-    # The same Playwright download as the foundation job, and Playwright's Firefox and WebKit besides.
-    # The job takes 22 to 28 minutes when the three browsers download in about a minute. A run whose
-    # downloads took 13 minutes was cancelled at 30, in a step that passes. 45 covers both together
-    # and still stops a hang.
-    timeout-minutes: 45
+    # The same Playwright install as the foundation job, and Firefox and WebKit besides. The browsers
+    # themselves download in seconds: the time goes on the 138 MB of system packages they need. The
+    # job's own steps take 15 to 27 minutes. Those packages install in under a minute when the
+    # runner's Ubuntu mirror is quick, and have taken 19 when it is slow. On 1 and 2 December 2026
+    # three runs were cancelled at a 30-minute limit with no step failed, and one took 40 minutes.
+    # 60 covers the slowest installs seen on top of the slowest run seen, 46 minutes together, and
+    # still stops a hang.
+    timeout-minutes: 60
     env:
       # How each test ends, for the requirement evidence register (decision 0010).
       VALO_TEST_RESULTS_DIR: ${{ github.workspace }}/generated-artifacts/test-results/web-performance
