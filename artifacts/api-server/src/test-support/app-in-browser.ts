@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { readdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { build } from "esbuild";
@@ -131,15 +131,19 @@ export async function startApp(account: keyof typeof identities) {
   });
   const script = bundle.outputFiles.find((file) => file.path.endsWith(".js"))!.contents;
   const logo = await readFile(resolve(front, "public/logo.svg"));
-  // The compiled app's own CSS and the fonts it names.
-  const staticFolder = resolve(front, ".next/static");
-  const cssFiles = (
-    await readdir(resolve(staticFolder, "css"), { recursive: true }).catch(() => [] as string[])
-  ).filter((path) => path.endsWith(".css"));
+  // Load the same styles, in cascade order, as the Next route that hosts the browser app.
+  const nextFolder = resolve(front, ".next");
+  const staticFolder = resolve(nextFolder, "static");
+  const { pages } = JSON.parse(await readFile(resolve(nextFolder, "app-build-manifest.json"), "utf8")) as {
+    pages: Record<string, string[]>;
+  };
+  const cssFiles = [...new Set([...pages["/layout"]!, ...pages["/[...slug]/page"]!])].filter((path) =>
+    path.endsWith(".css"),
+  );
   assert.ok(cssFiles.length > 0, "build the web app first: pnpm --filter @workspace/valo run build");
-  const css = (
-    await Promise.all(cssFiles.map((path) => readFile(resolve(staticFolder, "css", path), "utf8")))
-  ).join("\n");
+  const css = (await Promise.all(cssFiles.map((path) => readFile(resolve(nextFolder, path), "utf8")))).join(
+    "\n",
+  );
   const types: Record<string, string> = {
     ".woff2": "font/woff2",
     ".woff": "font/woff",
