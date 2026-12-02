@@ -103,10 +103,10 @@ jobs:
     # ubuntu-latest advanced to 26.04, which no longer supplies that package.
     runs-on: ubuntu-24.04
     # The job's own steps take 9 to 22 minutes. Its system packages, 131 MB of them, install in about
-    # a minute when the runner's Ubuntu mirror is quick, and have taken 16 when it is slow: on
-    # 2 December 2026 a run took 28 minutes of a 30-minute limit, with LibreOffice's 97 MB arriving
-    # at 119 kB/s. 45 covers the slowest installs seen on top of the slowest run seen, 38 minutes
-    # together, and still stops a hang.
+    # a minute when the runner's Ubuntu mirror is quick. On 2 December 2026 it was slow: LibreOffice's
+    # 97 MB arrived at 102 kB/s, the installs took 19 minutes and the job 31, which its earlier
+    # 30-minute limit would have cancelled. 45 covers those 19 minutes on top of the slowest run
+    # seen, 41 minutes together, and still stops a hang.
     timeout-minutes: 45
     env:
       # How each test ends, for the requirement evidence register (decision 0010). NODE_OPTIONS
@@ -705,10 +705,10 @@ jobs:
     # The same Playwright install as the foundation job, and Firefox and WebKit besides. The browsers
     # themselves download in seconds: the time goes on the 138 MB of system packages they need. The
     # job's own steps take 15 to 27 minutes. Those packages install in under a minute when the
-    # runner's Ubuntu mirror is quick, and have taken 19 when it is slow. On 1 and 2 December 2026
-    # three runs were cancelled at a 30-minute limit with no step failed, and one took 40 minutes.
-    # 60 covers the slowest installs seen on top of the slowest run seen, 46 minutes together, and
-    # still stops a hang.
+    # runner's Ubuntu mirror is quick. On 1 and 2 December 2026 it was slow: three runs were
+    # cancelled at a 30-minute limit with no step failed, and in one the installs took 19 minutes
+    # and the job 40. 60 covers those 19 minutes on top of the slowest run seen, 46 minutes
+    # together, and still stops a hang.
     timeout-minutes: 60
     env:
       # How each test ends, for the requirement evidence register (decision 0010).
