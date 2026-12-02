@@ -69,6 +69,7 @@ function fixtures() {
   const items = Array.from({ length: 40 }, (_, i) => ({
     id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
     templateId: `TPL-${String(i + 1).padStart(2, "0")}`,
+    templateNumber: `TPL-${String(i + 1).padStart(2, "0")}`,
     slug: `synthetic-template-${i + 1}`,
     title: `Synthetic business template ${i + 1}`,
     type: "template",
@@ -79,10 +80,18 @@ function fixtures() {
     href: `/library/synthetic-template-${i + 1}`,
     reviewedAt,
   }));
-  const resources = Array.from({ length: 6 }, (_, i) => ({
+  const guideTitles = [
+    "Prepare the annual return for a registered business name",
+    "Retrieve the correct Tax ID before creating another record",
+    "Put agreed employment particulars in a clear record",
+    "What should I explain before collecting customer information?",
+    "What price and transaction details should customers receive?",
+    "Find the food-product route that matches your activity",
+  ];
+  const resources = guideTitles.map((title, i) => ({
     id: `00000000-0000-4000-9000-${String(i + 1).padStart(12, "0")}`,
     slug: `synthetic-guide-${i + 1}`,
-    title: `Synthetic guidance ${i + 1}`,
+    title,
     kind: "guidance" as const,
     industrySlugs: [industries[i % industries.length]!.slug],
     summary: "Synthetic lab fixture summarising a guidance entry.",
@@ -119,11 +128,33 @@ function fixtures() {
     }),
     catalogue: (url: URL) => {
       const q = (url.searchParams.get("q") ?? "").toLowerCase();
-      const found = items.filter((item) => !q || item.title.toLowerCase().includes(q));
+      const selected = url.searchParams.get("templateIds")?.split(",");
+      const access = url.searchParams.get("access");
+      const page = Number(url.searchParams.get("page") ?? 1);
+      const found =
+        url.searchParams.get("type") === "guidance"
+          ? resources.map((guide) => ({
+              id: guide.id,
+              slug: guide.slug,
+              title: guide.title,
+              type: "guidance",
+              industry: guide.industrySlugs.join(","),
+              category: "Regulatory guidance",
+              access: "free",
+              summary: guide.summary,
+              href: "/resources/" + guide.slug,
+              reviewedAt,
+            }))
+          : items.filter(
+              (item) =>
+                (!selected || selected.includes(item.templateNumber)) &&
+                (!access || item.access === access) &&
+                (!q || item.title.toLowerCase().includes(q)),
+            );
       return ListPublicCatalogueResponse.parse({
-        items: found.slice(0, 12),
+        items: found.slice((page - 1) * 12, page * 12),
         total: found.length,
-        page: 1,
+        page,
         heldTemplates: 0,
       });
     },

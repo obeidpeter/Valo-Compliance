@@ -90,7 +90,7 @@ export function Resources({ initial }: { initial?: ReleasedResource[] | undefine
         explains what it covers and links to any official sources it uses.
       </PageHeader>
       {q.isLoading ? (
-        <div className="grid gap-3 md:grid-cols-2" aria-busy="true">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3" aria-busy="true">
           {[0, 1, 2, 3].map((i) => (
             <Skel key={i} className="h-36" />
           ))}
@@ -168,7 +168,7 @@ export function Resources({ initial }: { initial?: ReleasedResource[] | undefine
             {formatCount(visible.length)} guide{visible.length === 1 ? "" : "s"}
           </p>
           {visible.length > 0 ? (
-            <ul className="grid gap-3 md:grid-cols-2">
+            <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {visible.map((r) => (
                 <li key={r.id} data-testid={"card-resource-" + r.id}>
                   <ResourceCard r={r} context={filteredHref("", { industry: selected, q: searchQuery })} />
@@ -348,7 +348,7 @@ export function ResourceDetail({
                 {r.version !== undefined && <span className="pill pill-ink">Version {r.version}</span>}
               </div>
               <h1
-                className="font-display mt-4 text-4xl leading-tight sm:text-5xl"
+                className="font-display mt-4 text-[clamp(2.5rem,4.5vw,4rem)] leading-[1.06]"
                 data-testid="text-resource-title"
               >
                 {r.title}
@@ -371,7 +371,7 @@ export function ResourceDetail({
                     ? r.sources.map((s) => s.url)
                     : undefined
                 }
-                className="mt-10 grid max-w-2xl gap-4 font-display text-[1.1rem] leading-relaxed"
+                className="mt-10 grid max-w-[68ch] gap-5 border-t border-border pt-7 text-[1.05rem] leading-[1.75]"
               />
               {practicalStart && <PracticalGuideActions guide={practicalStart} initial={initialTemplates} />}
               {r.industrySlugs.length > 0 && (

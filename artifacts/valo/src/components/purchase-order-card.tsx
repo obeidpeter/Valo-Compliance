@@ -111,18 +111,21 @@ export function OrderCard({
     }
   }
   return (
-    <article id={"order-" + order.id} className="scroll-mt-24 rounded-2xl border bg-card p-5 sm:p-6">
-      <div className="flex flex-wrap justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">{order.title}</h2>
+    <article
+      id={"order-" + order.id}
+      className="scroll-mt-24 rounded-md border border-border bg-card p-5 sm:p-6"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-border pb-4">
+        <div className="min-w-0">
+          <h2 className="font-display break-words text-2xl leading-tight">{order.title}</h2>
           <p className="mt-1 text-sm">{orderStatusLabel(order.status, test)}</p>
         </div>
-        <p className="font-semibold">{formatNaira(order.amountKobo)}</p>
+        <p className="font-mono text-base font-medium tabular-nums">{formatNaira(order.amountKobo)}</p>
       </div>
       <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
         <div>
           <dt className="text-muted-foreground">Order reference</dt>
-          <dd className="break-all">{order.reference}</dd>
+          <dd className="break-all font-mono">{order.reference}</dd>
         </div>
         <div>
           <dt className="text-muted-foreground">Saved</dt>

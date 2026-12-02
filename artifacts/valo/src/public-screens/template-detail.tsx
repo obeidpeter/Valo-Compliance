@@ -287,7 +287,10 @@ export function TemplateDetail({
                   </span>
                 )}
               </div>
-              <h1 className="font-display mt-4 text-4xl leading-tight sm:text-5xl" data-testid="text-title">
+              <h1
+                className="font-display mt-4 text-[clamp(2.5rem,4.5vw,4rem)] leading-[1.06]"
+                data-testid="text-title"
+              >
                 {t.title}
               </h1>
               {/* A staff-library template says what it is for once its release records it. */}
@@ -312,7 +315,7 @@ export function TemplateDetail({
                 </h2>
                 {t.preview.length > 0 ? (
                   <div
-                    className="surface relative mt-3 overflow-hidden p-6 sm:p-8"
+                    className="surface relative mt-3 overflow-hidden border-l-4 border-l-primary/50 p-6 sm:p-8"
                     data-testid="section-preview"
                   >
                     <div className="grid gap-3 font-display text-[1.05rem] leading-relaxed">
@@ -340,8 +343,8 @@ export function TemplateDetail({
             </div>
 
             <aside className="lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
-              <div className="surface grid gap-4 p-5">
-                <p className="font-display text-xl">Use this template</p>
+              <div className="surface grid gap-4 border-t-2 border-t-primary p-5 sm:p-6">
+                <p className="font-display text-2xl">Use this template</p>
                 {t.offer && (
                   <>
                     <p className="font-display text-3xl" data-testid="template-price">

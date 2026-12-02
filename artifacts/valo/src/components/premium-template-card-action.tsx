@@ -11,10 +11,12 @@ export function PremiumTemplateCardAction({
   item,
   owned,
   checkout,
+  className = "px-5 pb-5",
 }: {
   item: PremiumCard;
   owned: ReadonlySet<string>;
   checkout: "test" | "live" | "closed";
+  className?: string;
 }) {
   const download = owned.has(item.id) ? item.premiumDownloadPath : undefined;
   const canCheckOut = checkout !== "closed" && !!item.priceId;
@@ -26,7 +28,7 @@ export function PremiumTemplateCardAction({
         : "/library/" + encodeURIComponent(item.slug) + "#licence-heading"));
   if (!href) return null;
   return (
-    <div className="px-5 pb-5">
+    <div className={className}>
       <PublicLink
         href={href}
         className="btn btn-primary btn-sm"

@@ -17,8 +17,8 @@ export default async function Pricing() {
         Free editions are labelled Free. Each paid edition with an offer shows its one-time price in naira and
         the licence for using that edition.
       </PageHeader>
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="surface p-7">
+      <div className="directory-grid md:grid-cols-2">
+        <div className="bg-card p-6 sm:p-8">
           <h2 className="font-display text-3xl">Choose a template</h2>
           <p className="mt-3 text-muted-foreground">
             Open a template to check its file format and terms. Sign in to download a free edition or find an
@@ -33,7 +33,7 @@ export default async function Pricing() {
             </PublicLink>
           </div>
         </div>
-        <div className="surface p-7">
+        <div className="bg-accent p-6 sm:p-8">
           <h2 className="eyebrow">Real payments</h2>
           <PaymentsStatus live={status.ok ? status.data.livePaymentsEnabled : null} />
           <p className="mt-3 text-muted-foreground">

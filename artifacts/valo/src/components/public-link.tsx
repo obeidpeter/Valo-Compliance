@@ -18,7 +18,7 @@ export function PublicLink({
   "data-testid": testId,
 }: {
   href: string;
-  className?: string;
+  className?: string | undefined;
   children?: ReactNode;
   /** The link leads to the page being read, or to the section it belongs to. */
   current?: boolean;

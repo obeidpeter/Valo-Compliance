@@ -277,7 +277,7 @@ export function DocumentList({
             </p>
           )}
           {shown.length > 0 ? (
-            <ul className="grid gap-3">
+            <ul className="grid divide-y divide-border rounded-md border border-border bg-card">
               {shown.map((d) => {
                 const miss = missingFields(d.content).length;
                 const kind = documentKindLabel(d);
@@ -287,20 +287,17 @@ export function DocumentList({
                 const conversions = searchable ? availableConversions(d.content) : [];
                 const isHidden = hiddenIds.has(d.id);
                 return (
-                  <li
-                    key={d.id}
-                    className="surface overflow-hidden transition-shadow hover:shadow-[var(--shadow-md)]"
-                  >
+                  <li key={d.id} className="min-w-0 first:rounded-t-md last:rounded-b-md">
                     <Link
                       href={"/workspace/documents/" + d.id}
-                      className="group flex items-center gap-4 p-5 sm:gap-5"
+                      className="group flex items-center gap-3 rounded-md p-4 transition-colors hover:bg-secondary/60 sm:gap-5 sm:p-5"
                       data-testid={"link-doc-" + d.id}
                     >
-                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent text-primary">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-accent text-primary">
                         <FileText className="h-5 w-5" aria-hidden="true" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">{d.title}</span>
+                        <span className="font-display block truncate text-xl leading-snug">{d.title}</span>
                         {subtitle && (
                           <span
                             className="mt-0.5 block truncate text-xs text-foreground/75"

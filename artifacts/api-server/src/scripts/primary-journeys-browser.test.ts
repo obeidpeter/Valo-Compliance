@@ -51,8 +51,8 @@ test("on a phone, the home page's hero links to both journeys, and one tap on ei
   onPhoneHome(async (page) => {
     const documents = page.getByTestId("link-hero-documents");
     const compliance = page.getByTestId("link-hero-compliance");
-    await expect(documents).toHaveText("Create a document");
-    await expect(documents).toHaveAttribute("href", "/sign-up?start=document");
+    await expect(documents).toHaveText("Browse templates");
+    await expect(documents).toHaveAttribute("href", "/library?type=template");
     await expect(compliance).toHaveText("Check my requirements");
     await expect(compliance).toHaveAttribute("href", "/checker");
     // The two buttons are the same size, one under the other with documents first, and nothing but
@@ -72,10 +72,42 @@ test("on a phone, the home page's hero links to both journeys, and one tap on ei
     // The page fits a 360-pixel-wide screen without scrolling sideways.
     assert.equal(await page.evaluate("document.documentElement.scrollWidth"), 360);
 
-    await tapOpens(page, documents, "/sign-up?start=document");
+    await tapOpens(page, documents, "/library?type=template");
     await page.goBack();
     await tapOpens(page, compliance, "/checker");
+    await page.goBack();
+    await tapOpens(page, page.getByTestId("link-hero-create"), "/sign-up?start=document");
   }));
+
+test("with scripts off, the home page disclosures and library search work on the narrowest phone", async () => {
+  const { page, close } = await web.open("/", {
+    javaScriptEnabled: false,
+    viewport: { width: 320, height: 640 },
+  });
+  try {
+    const questions = page.getByTestId("list-questions").locator("details");
+    await expect(questions).toHaveCount(6);
+    for (const row of await questions.all()) {
+      const toggle = row.locator("summary");
+      await toggle.focus();
+      await page.keyboard.press("Enter");
+      await expect(row.locator("p")).toBeVisible();
+      await page.keyboard.press("Enter");
+      await expect(row.locator("p")).toBeHidden();
+    }
+    const search = page.getByRole("search", { name: "Search templates and guidance" });
+    await expect(search.getByRole("link")).toHaveCount(6);
+    const term = "invoice & receipt";
+    await search.getByRole("searchbox").fill(term);
+    await search.getByRole("button", { name: "Search", exact: true }).click();
+    const result = new URL(page.url());
+    assert.equal(result.pathname, "/library");
+    assert.equal(result.searchParams.get("q"), term);
+    assert.equal(await page.evaluate("document.documentElement.scrollWidth"), 320);
+  } finally {
+    await close();
+  }
+});
 
 test("on a phone, the opened mobile menu and the bottom dock each link to both journeys, and one tap on any of them opens it", () =>
   onPhoneHome(async (page) => {

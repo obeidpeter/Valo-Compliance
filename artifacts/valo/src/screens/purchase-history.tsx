@@ -110,9 +110,12 @@ function PurchaseHistoryContent() {
   return (
     <div className="mx-auto max-w-6xl px-5 py-10 lg:px-8">
       <WorkspaceNav />
-      <header className="mb-8">
+      <header className="mb-8 border-b border-border pb-6">
         <p className="eyebrow">Your workspace</p>
-        <h1 id={templatesOnly ? "my-templates" : undefined} className="font-display mt-2 text-4xl">
+        <h1
+          id={templatesOnly ? "my-templates" : undefined}
+          className="font-display mt-2 text-4xl leading-tight sm:text-5xl"
+        >
           {templatesOnly ? "My templates" : directCheckout ? "Template checkout" : "Purchases and licences"}
         </h1>
         {directCheckout || templatesOnly ? (
@@ -124,6 +127,22 @@ function PurchaseHistoryContent() {
             Your orders, their receipts and the licences you accepted are listed here. A saved order is not
             proof of payment, and neither is coming back from the payment page.
           </p>
+        )}
+        {q.isSuccess && !directCheckout && !templatesOnly && (
+          <nav
+            className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium text-primary"
+            aria-label="On this purchases page"
+          >
+            <a className="underline underline-offset-4" href="#my-templates">
+              Owned templates
+            </a>
+            <a className="underline underline-offset-4" href="#purchase-choices">
+              Prices and licences
+            </a>
+            <a className="underline underline-offset-4" href="#purchase-history">
+              Order history
+            </a>
+          </nav>
         )}
       </header>
       {templatesOnly ? (
@@ -160,7 +179,7 @@ function PurchaseHistoryContent() {
             <>
               {!directCheckout && <MyTemplates editions={editionDownloads} />}
               <section className="mb-8" aria-labelledby="purchase-choices">
-                <h2 id="purchase-choices" className="font-display mb-4 text-2xl">
+                <h2 id="purchase-choices" className="font-display mb-4 scroll-mt-24 text-3xl">
                   {directCheckout ? "Your selected template" : "Template prices and licences"}
                 </h2>
                 {selectedDownload ? (
@@ -183,8 +202,8 @@ function PurchaseHistoryContent() {
                 ) : (
                   <ul className={directCheckout ? "max-w-2xl" : "grid gap-4 sm:grid-cols-2"}>
                     {products.map((p) => (
-                      <li key={p.id} className="rounded-2xl border bg-card p-5">
-                        <h3 className="font-semibold">
+                      <li key={p.id} className="rounded-md border border-border bg-card p-5">
+                        <h3 className="font-display text-xl">
                           {p.title} · {formatNaira(p.amountKobo)}
                         </h3>
                         <p className="my-2 text-sm">{p.taxTreatment}</p>
@@ -320,7 +339,7 @@ function PurchaseHistoryContent() {
               )}
               {(!directCheckout || Boolean(q.data?.orders.length)) && (
                 <section aria-labelledby="purchase-history">
-                  <h2 id="purchase-history" className="font-display mb-4 text-2xl">
+                  <h2 id="purchase-history" className="font-display mb-4 scroll-mt-24 text-3xl">
                     Your orders
                   </h2>
                   {!q.data?.orders.length ? (

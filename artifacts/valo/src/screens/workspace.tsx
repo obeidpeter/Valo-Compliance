@@ -87,10 +87,10 @@ export default function WorkspaceHome() {
   return (
     <div className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
       <WorkspaceNav />
-      <header className="reveal flex flex-wrap items-end justify-between gap-6">
+      <header className="reveal flex flex-wrap items-end justify-between gap-5 border-b border-border pb-7">
         <div>
           <p className="eyebrow">Your workspace</p>
-          <h1 className="font-display mt-2 text-4xl sm:text-5xl">
+          <h1 className="font-display mt-2 text-4xl leading-tight sm:text-5xl">
             {name ? "Good to see you, " + name + "." : "Your workspace"}
           </h1>
         </div>
@@ -112,7 +112,7 @@ export default function WorkspaceHome() {
 
       {attentionItems.length > 0 && (
         <section
-          className="surface mt-8 p-5 sm:p-6"
+          className="mt-8 border-y border-border py-5 sm:py-6"
           aria-labelledby="home-attention-title"
           data-testid="card-needs-attention"
         >
@@ -124,7 +124,7 @@ export default function WorkspaceHome() {
               <li
                 key={item.id}
                 className={cn(
-                  "flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4",
+                  "flex flex-wrap items-center justify-between gap-3 rounded-md border p-4",
                   item.tone === "destructive"
                     ? "border-destructive/35 bg-destructive/5"
                     : item.tone === "ochre"
@@ -158,16 +158,12 @@ export default function WorkspaceHome() {
       )}
 
       {showStarterMap && (
-        <section
-          className="surface mt-8 p-6"
-          aria-labelledby="home-orientation-title"
-          data-testid="card-workspace-map"
-        >
+        <section className="mt-8" aria-labelledby="home-orientation-title" data-testid="card-workspace-map">
           <h2 id="home-orientation-title" className="eyebrow">
             How your workspace fits together
           </h2>
-          <ol className="mt-4 grid gap-4 md:grid-cols-3">
-            <li className="rounded-xl border border-border bg-sidebar/40 p-4">
+          <ol className="mt-4 grid overflow-hidden rounded-md border border-border bg-card md:grid-cols-3">
+            <li className="border-b border-border p-5 md:border-r md:border-b-0">
               <p className="font-mono text-xs text-muted-foreground">Step 1</p>
               <p className="mt-1 font-medium">Set up your business profile</p>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -180,7 +176,7 @@ export default function WorkspaceHome() {
                 Set up profile <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </li>
-            <li className="rounded-xl border border-border bg-sidebar/40 p-4">
+            <li className="border-b border-border p-5 md:border-r md:border-b-0">
               <p className="font-mono text-xs text-muted-foreground">Step 2</p>
               <p className="mt-1 font-medium">Check your requirements</p>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -193,7 +189,7 @@ export default function WorkspaceHome() {
                 Check requirements <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </li>
-            <li className="rounded-xl border border-border bg-sidebar/40 p-4">
+            <li className="p-5">
               <p className="font-mono text-xs text-muted-foreground">Step 3</p>
               <p className="mt-1 font-medium">Make business documents</p>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -218,11 +214,14 @@ export default function WorkspaceHome() {
         <div className="mt-10 grid gap-6 lg:grid-cols-[2fr_1fr]">
           <div className="grid h-fit gap-8">
             <section aria-labelledby="recent-documents-title">
-              <div className="mb-4 flex items-center justify-between gap-4">
-                <h2 id="recent-documents-title" className="eyebrow">
+              <div className="mb-4 flex items-baseline justify-between gap-4">
+                <h2 id="recent-documents-title" className="font-display text-3xl">
                   Recent documents
                 </h2>
-                <span className="text-sm text-muted-foreground" data-testid="text-document-count">
+                <span
+                  className="shrink-0 font-mono text-xs text-muted-foreground"
+                  data-testid="text-document-count"
+                >
                   {formatCount(documents)} saved
                 </span>
               </div>
@@ -241,7 +240,7 @@ export default function WorkspaceHome() {
             {readyFiles.length > 0 && (
               <section aria-labelledby="home-ready-files-title" data-testid="card-ready-files">
                 <div className="mb-4 flex items-center justify-between gap-4">
-                  <h2 id="home-ready-files-title" className="eyebrow">
+                  <h2 id="home-ready-files-title" className="font-display text-2xl">
                     Files ready to download
                   </h2>
                   <span className="text-sm text-muted-foreground">
@@ -277,9 +276,9 @@ export default function WorkspaceHome() {
             )}
           </div>
 
-          <div className="grid h-fit gap-6">
+          <div className="grid h-fit divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
             <section
-              className="surface p-6"
+              className="p-5 sm:p-6"
               aria-labelledby="home-requirements-title"
               data-testid="card-requirements"
             >
@@ -337,7 +336,7 @@ export default function WorkspaceHome() {
               </div>
             </section>
 
-            <section className="surface p-6" aria-labelledby="home-tasks-title" data-testid="card-tasks">
+            <section className="p-5 sm:p-6" aria-labelledby="home-tasks-title" data-testid="card-tasks">
               <div className="flex items-center justify-between gap-2">
                 <h2 id="home-tasks-title" className="eyebrow">
                   Open tasks
@@ -381,7 +380,7 @@ export default function WorkspaceHome() {
               </div>
             </section>
 
-            <section className="surface p-6" aria-labelledby="home-profile-title" data-testid="card-profile">
+            <section className="p-5 sm:p-6" aria-labelledby="home-profile-title" data-testid="card-profile">
               <h2 id="home-profile-title" className="eyebrow">
                 Business profile
               </h2>

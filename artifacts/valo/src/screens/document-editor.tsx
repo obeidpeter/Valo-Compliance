@@ -699,7 +699,7 @@ export default function DocumentEditor({ id }: { id: string }) {
       >
         {asking?.body}
       </ConfirmDialog>
-      <div className="no-print flex flex-wrap items-center justify-between gap-3">
+      <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <Breadcrumbs
           items={[
             { label: "Home", href: "/workspace" },
@@ -822,11 +822,11 @@ export default function DocumentEditor({ id }: { id: string }) {
         </div>
       )}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_20rem]">
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0">
-          <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-3 border-y border-border py-3">
             <div
-              className="inline-flex rounded-full border border-border p-1"
+              className="inline-flex rounded-md border border-border bg-card p-1"
               role="tablist"
               aria-label="Document view"
             >
@@ -857,8 +857,8 @@ export default function DocumentEditor({ id }: { id: string }) {
                   }}
                   onClick={() => setTab(t)}
                   className={cn(
-                    "rounded-full px-4 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                    tab === t ? "bg-foreground text-background" : "hover:bg-secondary",
+                    "rounded-sm px-4 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                    tab === t ? "bg-primary text-primary-foreground" : "hover:bg-secondary",
                   )}
                   data-testid={"tab-" + t}
                 >
@@ -991,7 +991,7 @@ export default function DocumentEditor({ id }: { id: string }) {
           ) : (
             <div className={cn(splitPreview && "xl:grid xl:grid-cols-2 xl:items-start xl:gap-6")}>
               <div
-                className="surface p-5 sm:p-8"
+                className="min-w-0 rounded-md border border-border bg-card p-4 sm:p-7"
                 role="tabpanel"
                 id="editor-edit-panel"
                 aria-labelledby="editor-tab-edit"
@@ -1004,7 +1004,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                 )}
                 {(reusableSources.length > 0 || reusableCustomers.length > 0) && !guidedError && (
                   <div
-                    className="mb-6 grid gap-4 rounded-2xl border border-border bg-sidebar/40 p-4"
+                    className="mb-6 grid gap-4 rounded-md border border-border bg-secondary/50 p-4"
                     data-testid="bar-reuse-issuer"
                   >
                     <div>
@@ -1365,8 +1365,12 @@ export default function DocumentEditor({ id }: { id: string }) {
           )}
         </div>
 
-        <aside className="no-print grid h-fit gap-4 lg:sticky lg:top-24">
-          <div className="surface p-5" id="still-needed-card" data-testid="card-missing">
+        <aside className="no-print grid h-fit min-w-0 gap-4">
+          <div
+            className="scroll-mt-24 rounded-md border border-border bg-card p-5"
+            id="still-needed-card"
+            data-testid="card-missing"
+          >
             <p className="eyebrow">Still needed</p>
             {missing.length ? (
               <ul className="mt-3 grid gap-1.5 text-sm">
@@ -1446,7 +1450,7 @@ export default function DocumentEditor({ id }: { id: string }) {
         </aside>
       </div>
       <div
-        className="held-actions sticky bottom-20 z-20 mt-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card/95 px-3 py-2.5 shadow-[var(--shadow-md)] backdrop-blur lg:hidden"
+        className="held-actions sticky bottom-20 z-20 mt-6 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2.5 shadow-[var(--shadow-md)] lg:hidden"
         aria-label="Quick document actions"
         data-testid="bar-mobile-editor"
       >

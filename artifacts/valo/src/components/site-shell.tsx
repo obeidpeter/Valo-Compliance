@@ -58,12 +58,6 @@ function ShellLink({
   );
 }
 
-/** A header link, marked when it leads to the section the page is in. */
-const headerLink = (current: boolean) =>
-  cn(
-    "rounded-full px-3 py-1.5 text-sm transition-colors hover:bg-secondary",
-    current ? "bg-secondary font-medium text-foreground" : "text-muted-foreground",
-  );
 /** A link in the phone's menu. */
 const MENU_LINK =
   "rounded-xl px-3 py-3 text-base hover:bg-secondary aria-[current=page]:bg-secondary aria-[current=page]:font-medium";
@@ -190,7 +184,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
       <DevBanner />
       {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape from any control in the header closes the menu, and so does focus moving on from the header; the header takes no focus */}
       <header
-        className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-md"
+        className="masthead"
         onKeyDown={(e) => {
           if (e.key === "Escape" && open) {
             setOpen(false);
@@ -213,7 +207,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
                   key={section.id}
                   href={section.href}
                   current={here?.id === section.id}
-                  className={headerLink(here?.id === section.id)}
+                  className="masthead-link"
                   data-testid={"link-section-" + section.id}
                 >
                   {section.label}
@@ -227,7 +221,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
                   key={n.id}
                   href={n.href}
                   current={inSection(n, location)}
-                  className={headerLink(inSection(n, location))}
+                  className="masthead-link"
                   data-testid={"link-nav-" + n.id}
                 >
                   {n.label}
@@ -238,7 +232,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
           <div className="hidden items-center gap-2 lg:flex">
             <QuickFinderTrigger />
             {workspace && (
-              <ShellLink href="/help" className={headerLink(false)} data-testid="link-workspace-help">
+              <ShellLink href="/help" className="masthead-link" data-testid="link-workspace-help">
                 Help
               </ShellLink>
             )}

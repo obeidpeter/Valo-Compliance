@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CheckerFacts } from "@workspace/api-client-react";
 import { CHECKER_QUESTIONS } from "@workspace/valo-core/checker-questionnaire";
+import { checkerExampleForPage, checkerExamples } from "./checker-examples";
 import {
   CHECKER_STEPS,
   EMPTY_FACTS,
@@ -17,6 +18,17 @@ import {
 
 const none: ReadonlySet<string> = new Set();
 const facts = (changes: Partial<CheckerFacts>): CheckerFacts => ({ ...EMPTY_FACTS, ...changes });
+
+test("fictional answers are available only by an exact public example link, with workspace entries taking priority", () => {
+  for (const example of checkerExamples) {
+    assert.equal(checkerExampleForPage("/checker", `?example=${example.id}`), example);
+    for (const query of ["prefill=profile", "fromAssessment=earlier", "example=second"])
+      assert.equal(checkerExampleForPage("/checker", `?example=${example.id}&${query}`), undefined);
+    assert.equal(checkerExampleForPage("/workspace/checker", `?example=${example.id}`), undefined);
+  }
+  assert.equal(checkerExampleForPage("/checker", "example=other"), undefined);
+  assert.equal(checkerExampleForPage("/checker", ""), undefined);
+});
 
 test("every answer the checker records is asked on exactly one step, and the last step only reviews", () => {
   const asks = CHECKER_STEPS.flatMap((step) => [...step.questions]);

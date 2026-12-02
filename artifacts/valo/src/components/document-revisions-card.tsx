@@ -47,10 +47,10 @@ export function DocumentRevisionsCard({
   );
 
   return (
-    <div className="surface p-5" data-testid="card-revisions">
-      <p className="eyebrow flex items-center gap-2">
-        <History className="h-3.5 w-3.5" aria-hidden="true" /> Versions
-      </p>
+    <section className="rounded-md border border-border bg-card p-5" data-testid="card-revisions">
+      <h2 className="font-display flex items-center gap-2 text-2xl">
+        <History className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Versions
+      </h2>
       {isLoading ? (
         <Skel className="mt-3 h-24" />
       ) : isError ? (
@@ -58,7 +58,7 @@ export function DocumentRevisionsCard({
           <ErrorState error={error} onRetry={onRetry} />
         </div>
       ) : (
-        <ol className="mt-3 grid max-h-80 gap-1 overflow-auto pr-1">
+        <ol className="mt-3 grid max-h-80 divide-y divide-border overflow-auto border-y border-border">
           {[...(revisions ?? [])]
             .sort((a, b) => b.revision - a.revision)
             .map((r) => {
@@ -67,7 +67,7 @@ export function DocumentRevisionsCard({
                 <li
                   key={r.revision}
                   className={cn(
-                    "flex flex-wrap items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm",
+                    "flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 text-sm",
                     current && "bg-accent",
                   )}
                   data-testid={"row-revision-" + r.revision}
@@ -77,7 +77,7 @@ export function DocumentRevisionsCard({
                     <span className="block text-xs text-muted-foreground">{formatDateTime(r.updatedAt)}</span>
                   </span>
                   {current ? (
-                    <span className="text-xs text-primary">Current</span>
+                    <span className="font-mono text-xs font-medium text-primary">Current</span>
                   ) : (
                     <div className="flex items-center gap-1.5">
                       {currentDoc && (
@@ -208,6 +208,6 @@ export function DocumentRevisionsCard({
           </div>
         )}
       </dialog>
-    </div>
+    </section>
   );
 }

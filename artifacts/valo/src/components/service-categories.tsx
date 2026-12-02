@@ -20,11 +20,11 @@ export const SERVICE_CATEGORIES = Object.keys(SERVICE_DESCRIPTIONS) as (keyof ty
 
 export function ServiceCategories() {
   return (
-    <ul className="grid gap-2">
+    <ul className="directory-grid">
       {SERVICE_CATEGORIES.map((c) => (
-        <li key={c} className="rounded-xl border border-border px-4 py-3.5">
+        <li key={c} className="bg-card px-5 py-4">
           <div className="flex items-center justify-between gap-4">
-            <span>{CATEGORY_LABELS[c]}</span>
+            <span className="font-display text-xl">{CATEGORY_LABELS[c]}</span>
             <span className="text-xs text-muted-foreground">No provider yet</span>
           </div>
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{SERVICE_DESCRIPTIONS[c]}</p>

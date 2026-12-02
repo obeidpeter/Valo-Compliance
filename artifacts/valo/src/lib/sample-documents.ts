@@ -11,7 +11,8 @@ export type SampleDocumentPreviewItem = {
   content: CanonicalDocument;
 };
 
-function buildSampleInvoice(): CanonicalDocument {
+/** The same made-up entries drive both the homepage illustration and the finished invoice viewer. */
+export function publicSampleInvoiceData() {
   const data = emptyGuidedData("TPL-01");
   data.values.issuerName = "Synthetic Trading Ltd";
   data.values.issuerAddress = "14 Synthetic Way, Ikeja, Lagos";
@@ -41,7 +42,7 @@ function buildSampleInvoice(): CanonicalDocument {
       unitPriceKobo: "850000",
     },
   ];
-  return compileGuidedContent(data) as CanonicalDocument;
+  return data;
 }
 
 function buildSampleQuotation(): CanonicalDocument {
@@ -101,7 +102,7 @@ export function buildPublicSampleDocuments(): SampleDocumentPreviewItem[] {
       label: "Invoice",
       title: "Sample invoice",
       caption: "Itemised charges, automatic totals, and your own payment instructions.",
-      content: buildSampleInvoice(),
+      content: compileGuidedContent(publicSampleInvoiceData()) as CanonicalDocument,
     },
     {
       id: "TPL-02",

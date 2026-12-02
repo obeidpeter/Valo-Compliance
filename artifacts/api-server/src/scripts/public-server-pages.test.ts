@@ -44,6 +44,7 @@ let browserGarbled = false;
 /** While a test sets it, the catalogue is answered from these items, filtered, sorted and paged as
  * the API's own catalogue code does. */
 let catalogueItems: ReleasedLibraryItem[] | null = null;
+let featuredTemplateReplies: Map<string, { status: number; body: unknown }> | null = null;
 /** While a test sets it, the API no longer lists the first released template and guidance entry, as
  * after their withdrawal: the lists and discovery leave them out, and reading either is not found. */
 let withdrawn = false;
@@ -68,6 +69,8 @@ function answerFor(method: string, url: URL, from: "server" | "browser") {
       : { status: serverFailure, body: { error: "Synthetic refusal" } };
   if (from === "browser" && browserGarbled && url.pathname.startsWith("/api/public/"))
     return { status: 200, body: { unexpected: "synthetic answer of the wrong shape" } };
+  const featured = featuredTemplateReplies?.get(url.pathname);
+  if (featured) return featured;
   if (
     withdrawn &&
     [`/api/public/templates/${gone.slug}`, `/api/public/resources/${goneGuidance.slug}`].includes(
@@ -115,7 +118,7 @@ after(() => web.close());
 /** The heading each server-rendered page's own content starts with: every fixed page the server
  * renders, and one released item's page of each kind. */
 const HEADINGS: Record<string, string> = {
-  "/": "Make your business documents. See which requirements may apply.",
+  "/": "Make your business documents. See which rules may apply.",
   "/terms": "Terms of use, not yet approved",
   "/about": "Documents and guidance for Nigerian small businesses",
   "/help": "Questions and answers",
@@ -1057,15 +1060,27 @@ test("the home page preserves the selected task and explains accounts, one-time 
     const found = new RegExp(`<a\\b[^>]*data-testid="${testId}"[^>]*>([\\s\\S]*?)</a>`).exec(main);
     return found && { href: /href="([^"]*)"/.exec(found[0])?.[1], label: text(found[1]!) };
   };
-  // Documents and requirements side by side, in the same words, wherever the page offers an action.
-  for (const place of ["hero", "closing"]) {
-    assert.deepEqual(link(`link-${place}-documents`), {
-      href: "/sign-up?start=document",
-      label: "Create a document",
-    });
-    assert.deepEqual(link(`link-${place}-compliance`), { href: "/checker", label: "Check my requirements" });
+  assert.deepEqual(link("link-hero-documents"), {
+    href: "/library?type=template",
+    label: "Browse templates",
+  });
+  assert.deepEqual(link("link-hero-compliance"), { href: "/checker", label: "Check my requirements" });
+  assert.deepEqual(link("link-hero-create"), { href: "/sign-up?start=document", label: "Create a document" });
+  const form =
+    /<form\b[^>]*aria-label="Search templates and guidance"[^>]*>[\s\S]*?<\/form>/.exec(main)?.[0] ?? "";
+  assert.match(form, /action="\/library"/);
+  assert.match(form, /method="get"/i);
+  assert.match(form, /name="q"/);
+  for (const term of [
+    "Invoice",
+    "Employment contract",
+    "Annual returns",
+    "NAFDAC",
+    "Tax ID",
+    "Data protection",
+  ]) {
+    assert.ok(form.includes('href="/library?q=' + encodeURIComponent(term) + '"'), term);
   }
-  assert.deepEqual(link("link-tasks-compliance"), { href: "/checker", label: "Check my requirements" });
 
   const tasks = linksIn(main, /<ul[^>]*data-testid="list-tasks"/, "</ul>");
   // Each task's link carries the task into sign-up.
@@ -1084,10 +1099,7 @@ test("the home page preserves the selected task and explains accounts, one-time 
     /^Examples with made-up details/,
   );
 
-  assert.ok(
-    text(main).includes(`There are also ${items.length} ready-made templates to start from.`),
-    "the count is the one the API gave",
-  );
+  assert.ok(text(main).includes(`${items.length} published templates`), "the count is the one the API gave");
   const words = text(main.replace(figure, ""));
   assert.match(words, /Sign in to save your draft/);
   assert.match(words, /Start without an account/);
@@ -1095,7 +1107,125 @@ test("the home page preserves the selected task and explains accounts, one-time 
   assert.match(words, /one-time price and licence/);
   assert.match(words, /Real payments are switched off/);
   assert.match(words, /how that version was checked/);
-  assert.doesNotMatch(words, /₦|\bNGN\b|\bkobo\b|prices have not been set|all.*reviewed by AI/i);
+  assert.match(text(figure), /₦83,500/);
+  assert.equal((main.match(/<details\b/g) ?? []).length, 6, "all six questions use native disclosure rows");
+  assert.doesNotMatch(words, /\bkobo\b|prices have not been set|all.*reviewed by AI/i);
+});
+
+test("the server renders featured editions, their access actions, sector links and only released topic destinations", async () => {
+  const numbers = ["TPL-01", "TPL-02", "TPL-16", "TPL-29", "TPL-25", "TPL-40"];
+  const titles = [
+    "Invoice",
+    "Quotation",
+    "Employment contract",
+    "Privacy notice",
+    "Board resolution",
+    "Compliance evidence checklist",
+  ];
+  const editions: ReleasedLibraryItem[] = items.map((item, index) => ({
+    ...item,
+    title: titles[index]!,
+    templateNumber: numbers[index]!,
+    downloadFormat: "docx",
+    ...(index < 2
+      ? { access: "free", freeDownloadPath: "/api/account/manual-templates/" + item.id + "/download" }
+      : {
+          access: "premium",
+          amountKobo: 340000,
+          priceId: item.id,
+          premiumDownloadPath: "/api/workspace/manual-premium-templates/" + item.id + "/download",
+        }),
+  }));
+  const topic = {
+    ...resources[0]!,
+    title: "Retrieve the correct Tax ID before creating another record",
+    category: "Regulatory guidance",
+    type: "guidance",
+    industry: "All industries",
+  };
+  const first = items[0]!;
+  const base = serverAnswer("GET", new URL("/api/public/templates/" + first.slug, web.origin))!
+    .body as object;
+  const replies = new Map(
+    editions.map((item) => [
+      "/api/public/templates/" + item.slug,
+      {
+        status: 200,
+        body: {
+          ...base,
+          id: item.id,
+          slug: item.slug,
+          title: item.title,
+          preview: ["Approved sample for " + item.title],
+          ...(item.priceId && {
+            offer: {
+              id: item.priceId,
+              title: item.title,
+              amountKobo: 340000,
+              currency: "NGN",
+              licenceVersion: "fixture-v1",
+              licenceText: "Fixture licence",
+              taxTreatment: "Fixture",
+            },
+          }),
+        },
+      },
+    ]),
+  );
+  const readHome = async () => {
+    const html = await (await fetch(web.origin + "/")).text();
+    return html.slice(html.indexOf("<main"), html.indexOf("</main>"));
+  };
+  catalogueItems = [...editions, topic];
+  featuredTemplateReplies = replies;
+  try {
+    const main = await readHome();
+    for (const item of editions) {
+      assert.ok(main.includes(`data-testid="home-template-${item.templateNumber}"`), item.title);
+      assert.ok(main.includes("Approved sample for " + item.title), item.title);
+      assert.ok(main.includes('href="/library/' + item.slug + '"'), item.title);
+    }
+    assert.equal((main.match(/data-testid="home-free-download"/g) ?? []).length, 2);
+    assert.equal((main.match(/data-testid="card-licence"/g) ?? []).length, 4);
+    assert.match(main, /₦3,400\.00/);
+    assert.match(main, /fixture-v1/);
+    assert.equal((main.match(/data-testid="card-checkout"/g) ?? []).length, 0);
+    assert.ok(main.includes("/sign-in?start=download-" + first.id + "-" + first.slug));
+    assert.ok(main.includes('href="/resources/' + topic.slug + '"'));
+    assert.match(text(main), /Sources checked\s*1 Nov 2026/);
+    assert.match(text(main), /2 free templates to download/);
+    for (const slug of [
+      "packaged-food-manufacturing",
+      "restaurants-hospitality",
+      "retail-wholesale",
+      "technology-software",
+      "general-manufacturing",
+      "construction",
+      "professional-services",
+      "import-export",
+    ])
+      assert.ok(main.includes('href="/industries/' + slug + '"'), slug);
+    for (const id of ["lagos-food", "fct-software", "kano-retail"])
+      assert.ok(main.includes('href="/checker?example=' + id + '"'), id);
+    assert.deepEqual(oldWordsIn(text(main)), []);
+
+    // The first has gone, the second was replaced between reads and the guide is no longer listed.
+    catalogueItems = editions;
+    featuredTemplateReplies.set("/api/public/templates/" + first.slug, { status: 404, body: {} });
+    const secondPath = "/api/public/templates/" + editions[1]!.slug;
+    featuredTemplateReplies.set(secondPath, {
+      status: 200,
+      body: { ...replies.get(secondPath)!.body, id: editions[2]!.id },
+    });
+    const changed = await readHome();
+    assert.doesNotMatch(changed, /home-template-TPL-0[12]/);
+    assert.ok(changed.includes("home-template-TPL-16"));
+    assert.ok(!changed.includes('href="/resources/' + topic.slug + '"'));
+    assert.ok(changed.includes('href="/compliance#official-sources"'));
+  } finally {
+    featuredTemplateReplies = null;
+    catalogueItems = null;
+  }
 });
 
 test("pricing explains one-time editions, separates payment availability and offers both catalogue views", async () => {
@@ -1119,7 +1249,7 @@ test("pricing explains one-time editions, separates payment availability and off
 });
 
 test("when the API answers the web server as its production gate does, refuses or does not answer, the home page still renders its headline, both actions and its tasks within the time limit, leaving out only the template count", async () => {
-  const shown = /\d+ ready-made templates? to start from/;
+  const shown = /data-testid="text-template-count"/;
   const problems: string[] = [];
   for (const failure of [404, 429, "silent"] as const) {
     serverFailure = failure;

@@ -110,17 +110,19 @@ export function Industries({ initial }: { initial: IndustryReads }) {
             </div>
           )}
           {visibleIndustries.length > 0 ? (
-            <ul className="grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="directory-grid sm:grid-cols-2 lg:grid-cols-4">
               {visibleIndustries.map((ind) => {
                 const n = counts.get(ind.slug) ?? 0;
                 return (
                   <li key={ind.slug} data-testid={"row-industry-" + ind.slug}>
                     <Link
                       href={"/industries/" + encodeURIComponent(ind.slug)}
-                      className="group flex h-full items-center justify-between gap-4 bg-card p-5 transition-colors hover:bg-secondary/60 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                      className="group flex h-full items-start justify-between gap-3 bg-card px-5 py-7 transition-colors hover:bg-secondary/60 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
                     >
                       <div className="min-w-0">
-                        <p className="break-words font-medium">{industryName(ind.title)}</p>
+                        <p className="break-words font-display text-2xl leading-tight">
+                          {industryName(ind.title)}
+                        </p>
                         <p className="mt-1 text-sm text-muted-foreground">
                           {res.isLoading || res.isError
                             ? "Explore this industry"
@@ -225,7 +227,10 @@ export function IndustryDetail({
       </div>
 
       {intro && !res.isError && (
-        <section className="mb-10 max-w-2xl" aria-labelledby="industry-introduction">
+        <section
+          className="mb-10 max-w-3xl border-l-2 border-primary/40 pl-5 sm:pl-7"
+          aria-labelledby="industry-introduction"
+        >
           <p className="eyebrow">Industry introduction</p>
           <h2 className="font-display mt-2 text-2xl" id="industry-introduction">
             {intro.title}

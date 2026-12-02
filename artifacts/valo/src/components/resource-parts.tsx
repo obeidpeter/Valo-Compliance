@@ -79,7 +79,7 @@ export function ResourceCard({ r, context = "" }: { r: ReleasedResource; context
   return (
     <Link
       href={"/resources/" + encodeURIComponent(r.slug) + context}
-      className="surface group block p-5 transition-colors hover:bg-secondary/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      className="surface group flex h-full flex-col p-5 sm:p-6 transition-colors hover:bg-secondary/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       data-testid={"link-resource-" + r.slug}
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -90,9 +90,9 @@ export function ResourceCard({ r, context = "" }: { r: ReleasedResource; context
           </span>
         )}
       </div>
-      <p className="font-display mt-3 text-xl">{r.title}</p>
+      <p className="font-display mt-4 text-[1.65rem] leading-tight">{r.title}</p>
       <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{r.summary}</p>
-      <p className="mt-3 text-xs text-muted-foreground">
+      <p className="mt-auto pt-4 text-xs text-muted-foreground">
         {resourceCheckLabel(r)} {formatDay(r.reviewedAt)}
       </p>
     </Link>
