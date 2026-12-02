@@ -60,7 +60,7 @@ Run `pnpm --filter @workspace/scripts valo:readiness` for the machine-readable r
 
 _Populate as you build — sharp edges, "always run X before Y" rules._
 
-- Recheck that the GitHub repository is private before pushing new source; do not change visibility, plans or protection automatically.
+- The GitHub repository is public by the owner's decision (decision 0006), so every push is published; do not change visibility, plans or protection automatically.
 - Browser auth uses Clerk cookies, never mobile-style explicit bearer-token handling.
 - A manual draft revision restore is not a backup/disaster-recovery drill.
 

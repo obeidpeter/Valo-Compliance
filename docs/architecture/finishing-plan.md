@@ -301,9 +301,10 @@ live payments, real customer data or a real message.
    built, switched off. The amount is an AI budget, which only the owner sets (AGENTS.md
    section 1). Until the owner records one, the allowance is nothing and no customer request
    reaches a model.
-5. **The premium drafts' text stays where it is.** It is frozen content (AGENTS.md section 7) and was
-   committed while the repository was public under decision 0006 (before it was made private on
-   1 December 2026); history cannot be rewritten (section 1). The site itself still never serves a premium
+5. **The premium drafts' text stays where it is.** It is frozen content (AGENTS.md section 7) and is
+   in the repository's public history, which cannot be rewritten (section 1). The repository is public
+   by the owner's decision 0006; it was private from 1 to 2 December 2026, and the owner confirmed on
+   2 December that it stays public. The site itself still never serves a premium
    text without a purchase (DOC-004), which phase 1's previews row tests.
 6. **The reviewer's record** (decision 0016, [design](reviewer-record.md)), decided on 25 November
    2026. The proposal is built as written, and its points for the owner are taken as follows:
