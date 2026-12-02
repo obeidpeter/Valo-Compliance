@@ -1380,9 +1380,9 @@ test("the workspace home link has one accessible brand name and a visible, loade
     const home = page.locator("header").getByRole("link", { name: /^valo$/i });
     await expect(home).toBeVisible();
     await expect(home).toHaveAttribute("href", "/workspace");
-    const mark = home.locator("img");
+    const mark = home.locator("svg use");
+    await expect(mark).toHaveAttribute("href", "/logo.svg#valo-mark");
     await expect(mark).toBeVisible();
-    await mark.evaluate((image) => (image as { decode(): Promise<void> }).decode());
   } finally {
     await close();
   }

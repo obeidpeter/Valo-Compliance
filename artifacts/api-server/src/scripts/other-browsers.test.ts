@@ -188,6 +188,10 @@ for (const { engine, name } of ENGINES) {
       await menu.getByRole("link", { name: "Help" }).tap();
       await expect(page).toHaveURL(web.origin + "/help");
       await expect(page).toHaveTitle("Help — Valo");
+      const home = page.locator("header").getByRole("link", { name: /^valo$/i });
+      await expect(home.locator("svg use")).toBeVisible();
+      await home.tap();
+      await expect(page).toHaveURL(web.origin + "/");
       assert.deepEqual(errors, []);
     } finally {
       await close();

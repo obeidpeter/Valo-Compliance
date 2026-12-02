@@ -9,7 +9,16 @@ export const WORDMARK_LINK_CLASS =
 export function WordmarkMark({ compact = false }: { compact?: boolean }) {
   return (
     <>
-      <img src={`${basePath}/logo.svg`} width={36} height={36} alt="" className="size-9 shrink-0" />
+      <svg
+        viewBox="0 0 48 48"
+        width={36}
+        height={36}
+        aria-hidden="true"
+        focusable="false"
+        className="size-9 shrink-0"
+      >
+        <use href={`${basePath}/logo.svg#valo-mark`} />
+      </svg>
       <span
         className={
           compact
