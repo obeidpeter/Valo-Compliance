@@ -974,6 +974,13 @@
       "when": 1796151310736,
       "tag": "20261201185510_skip_erased_edition_notices",
       "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1796244000000,
+      "tag": "20261202204000_catalogue_promotion",
+      "breakpoints": true
     }
   ]
 }
