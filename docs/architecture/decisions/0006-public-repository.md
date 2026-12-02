@@ -18,3 +18,9 @@ The repository stays public. Pushes are not held because of visibility.
   private business details must never be committed; CI secret scanning stays
   mandatory.
 - Earlier "must remain private" statements in historical documents are superseded.
+
+## December 2026
+
+On 1 December 2026 the owner made the repository private, to protect the premium template
+sources. On 2 December 2026 GitHub reported it public again, and the owner confirmed the same day
+that it stays public. This decision stands as written.
