@@ -130,6 +130,7 @@ export async function startApp(account: keyof typeof identities) {
     ],
   });
   const script = bundle.outputFiles.find((file) => file.path.endsWith(".js"))!.contents;
+  const logo = await readFile(resolve(front, "public/logo.svg"));
   // The compiled app's own CSS and the fonts it names.
   const staticFolder = resolve(front, ".next/static");
   const cssFiles = (
@@ -149,6 +150,7 @@ export async function startApp(account: keyof typeof identities) {
     res.setHeader("Cache-Control", "no-store");
     if (path === "/fixture.js") res.setHeader("Content-Type", "text/javascript").end(script);
     else if (path === "/fixture.css") res.setHeader("Content-Type", "text/css").end(css);
+    else if (path === "/logo.svg") res.setHeader("Content-Type", "image/svg+xml").end(logo);
     else if (path.startsWith("/_next/static/")) {
       const file = resolve(staticFolder, decodeURIComponent(path.slice("/_next/static/".length)));
       if (!file.startsWith(staticFolder + sep)) res.writeHead(404).end();
