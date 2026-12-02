@@ -25,10 +25,14 @@ export function MenuPanel({ children }: { children: ReactNode }) {
       element.style.maxHeight = `${Math.max(96, Math.floor(bottom - top))}px`;
     };
     fit();
+    const bar = document.querySelector("[data-bottom-bar]");
+    const resize = new ResizeObserver(fit);
+    if (bar) resize.observe(bar);
     // The room changes as the banner above the header scrolls away, and when the screen turns.
     window.addEventListener("scroll", fit, { passive: true });
     window.addEventListener("resize", fit);
     return () => {
+      resize.disconnect();
       window.removeEventListener("scroll", fit);
       window.removeEventListener("resize", fit);
     };

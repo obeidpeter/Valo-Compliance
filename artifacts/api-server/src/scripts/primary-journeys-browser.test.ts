@@ -136,7 +136,7 @@ test("on a phone, the opened mobile menu and the bottom dock each link to both j
       await openMenu();
     }
 
-    // The dock stays on screen on every page, with one button for each journey.
+    // Scroll beyond the introductory actions to use the two fixed shortcuts.
     const documents = page.getByTestId("link-dock-documents");
     const compliance = page.getByTestId("link-dock-compliance");
     await expect(documents).toHaveText("Create a document");
@@ -148,5 +148,6 @@ test("on a phone, the opened mobile menu and the bottom dock each link to both j
     await expect(compliance).toBeInViewport();
     await tapOpens(page, compliance, "/checker");
     await page.goBack();
+    await page.evaluate("window.scrollTo(0, document.body.scrollHeight)");
     await tapOpens(page, documents, "/sign-up?start=document");
   }));

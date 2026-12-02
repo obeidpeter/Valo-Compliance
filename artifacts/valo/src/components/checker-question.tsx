@@ -107,7 +107,23 @@ function Group({
 function QuestionOrNote({ question, context }: { question: CheckerQuestion; context: QuestionContext }) {
   if (!context.asked(question.answer))
     return question.skippedNote ? <p className="hint">{question.skippedNote}</p> : null;
-  return <Question question={question} context={context} />;
+  return (
+    <>
+      <Question question={question} context={context} />
+      {question.answer === "legalForm" && (
+        <details className="-mt-3 text-sm">
+          <summary className="w-fit cursor-pointer rounded-sm py-2 font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            Help with answer choices
+          </summary>
+          <p className="max-w-prose leading-relaxed text-muted-foreground">
+            Choose “I do not know” if you are unsure, or “Skip for now” to leave a question open. Valo keeps
+            both answers separate from “No”. Where “Not applicable” is offered, it skips follow-up questions
+            that do not fit your business.
+          </p>
+        </details>
+      )}
+    </>
+  );
 }
 
 /** One question, drawn by the kind of answer it takes. Its first control's id is the answer's name,

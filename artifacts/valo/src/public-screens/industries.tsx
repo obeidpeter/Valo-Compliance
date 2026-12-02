@@ -24,6 +24,8 @@ import { SEARCH_LENGTH } from "@/lib/page-filters";
 import { useAddressFilters } from "@/lib/use-address-filters";
 import { ANY_DOCUMENT, signUpFor } from "@/lib/start";
 
+const JUMP_LINK = "inline-flex min-h-11 items-center rounded-sm underline underline-offset-4";
+
 /** What an industry page starts from: the reads the server made, each missing if it failed. */
 export type IndustryReads = {
   coverage?: PublicCoverage | undefined;
@@ -191,6 +193,7 @@ export function IndustryDetail({
   ];
   const regulations = matching.filter((r) => r.kind === "guidance");
   const templates = tpl.data?.items ?? [];
+  const showRegulatorySection = Boolean(ind) && !res.isLoading && !res.isError;
   if (coverage.isError || (coverage.data && !ind)) {
     return (
       <div className="mx-auto max-w-6xl px-5 py-14 lg:px-8">
@@ -220,8 +223,22 @@ export function IndustryDetail({
           <Skel className="h-12 w-1/2" />
         ) : (
           <PageHeader eyebrow="Industry" title={industryName(ind?.title ?? slug.replace(/-/g, " "))}>
-            Start with the introduction, then explore practical guides, templates and requirements for your
-            business.
+            <nav
+              aria-label="On this industry page"
+              className="flex flex-wrap gap-x-5 text-sm font-medium text-primary"
+            >
+              <a className={JUMP_LINK} href="#ind-guidance">
+                Practical guides
+              </a>
+              <a className={JUMP_LINK} href="#ind-templates">
+                Templates
+              </a>
+              {showRegulatorySection && (
+                <a className={JUMP_LINK} href="#ind-rules">
+                  Regulatory guidance
+                </a>
+              )}
+            </nav>
           </PageHeader>
         )}
       </div>
@@ -239,7 +256,7 @@ export function IndustryDetail({
         </section>
       )}
       <section aria-labelledby="ind-guidance" className="mt-2">
-        <h2 id="ind-guidance" className="flex items-center gap-2 font-display text-2xl">
+        <h2 id="ind-guidance" tabIndex={-1} className="flex items-center gap-2 font-display text-2xl">
           <BookOpen className="h-5 w-5 text-primary" aria-hidden /> Practical guides for this industry
         </h2>
         <div className="mt-4">
@@ -277,7 +294,7 @@ export function IndustryDetail({
       </section>
 
       <section aria-labelledby="ind-templates" className="mt-12">
-        <h2 id="ind-templates" className="flex items-center gap-2 font-display text-2xl">
+        <h2 id="ind-templates" tabIndex={-1} className="flex items-center gap-2 font-display text-2xl">
           <FileText className="h-5 w-5 text-primary" aria-hidden /> Templates
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -342,9 +359,9 @@ export function IndustryDetail({
           </Link>
         )}
       </section>
-      {!res.isLoading && !res.isError && ind && (
+      {showRegulatorySection && (
         <section className="mt-12" aria-labelledby="ind-rules">
-          <h2 className="flex items-center gap-2 font-display text-2xl" id="ind-rules">
+          <h2 id="ind-rules" tabIndex={-1} className="flex items-center gap-2 font-display text-2xl">
             <Scale className="h-5 w-5 text-primary" aria-hidden /> Regulatory guidance
           </h2>
           {regulations.length ? (

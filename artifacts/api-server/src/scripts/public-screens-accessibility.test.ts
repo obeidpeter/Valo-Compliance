@@ -721,6 +721,40 @@ test("'Start over' has nothing to clear on a fresh page, asks before it clears a
   }
 });
 
+test("the checker opens with its progress and a usable first answer on a phone, with help and direct access to each step", async () => {
+  const { page, close } = await app.phone("/checker", checking().respond);
+  try {
+    await ready(page);
+    const firstChoice = page
+      .locator("label")
+      .filter({ has: page.getByTestId("radio-legalForm-sole_proprietor") });
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await settled(page);
+      const progress = page.getByText("Step 1 of 6", { exact: true });
+      await expect(progress).toBeInViewport();
+      const choice = await firstChoice.boundingBox();
+      const dock = await page.getByTestId("mobile-dock").boundingBox();
+      assert.ok(
+        choice && dock && choice.y >= 0 && choice.y + choice.height <= dock.y,
+        `the first answer is clear of the dock at ${width}px`,
+      );
+    }
+    await firstChoice.click();
+    const help = page.getByText("Help with answer choices", { exact: true });
+    await help.click();
+    await expect(page.getByText(/Valo keeps both answers separate/)).toBeVisible();
+    await page.getByRole("link", { name: "All steps" }).click();
+    await expect(page.getByTestId("button-step-0")).toBeInViewport();
+    await page.getByTestId("button-step-5").click();
+    await expect(page.getByText("Step 6 of 6", { exact: true })).toBeInViewport();
+    await page.getByTestId("button-step-0").click();
+    await expect(page.getByTestId("radio-legalForm-sole_proprietor")).toBeChecked();
+  } finally {
+    await close();
+  }
+});
+
 test("on a phone, every step of the requirements check, its review, its results and its 'Start over' dialog fit 360 and 320 pixels, move keyboard focus only to visible outlined elements and have no automated WCAG 2.2 AA failure", async () => {
   const { respond } = checking();
   const { page, unknown, errors, close } = await app.phone("/checker", respond);

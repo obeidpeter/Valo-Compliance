@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
-import { BookOpen, Search, X } from "lucide-react";
+import { BookOpen, ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
 import {
   useListPublicCatalogue,
   getListPublicCatalogueQueryKey,
@@ -59,6 +59,7 @@ export function Library({
   // The server's results are for the address the page was first opened at.
   const serverResults = search === initialSearch ? initialCatalogue : undefined;
   const [draft, setDraft] = useState(q);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   // The search the box itself last put in the address, a moment after the visitor stopped typing.
   // Any other change to the address's search, such as the Back button's, refills the box. The box's
   // own does not: a space typed at the end of a word stays there for the next word.
@@ -134,7 +135,7 @@ export function Library({
   const hasMore = d ? d.page * pageSize < d.total : false;
 
   return (
-    <div className="mx-auto max-w-7xl px-5 py-14 lg:px-8">
+    <div className="mx-auto max-w-7xl px-5 py-6 sm:py-14 lg:px-8">
       <PageHeader eyebrow="Search resources" title={title}>
         {type === "template" ? (
           <>
@@ -150,7 +151,7 @@ export function Library({
 
       <form
         onSubmit={submit}
-        className="surface grid gap-3 p-4 sm:grid-cols-[1fr_auto_auto] sm:items-center"
+        className="surface grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-2 sm:gap-3 sm:p-4"
         role="search"
       >
         <label className="relative">
@@ -163,127 +164,152 @@ export function Library({
             maxLength={SEARCH_LENGTH}
             aria-keyshortcuts="/"
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="Search by name, topic or keyword (press /)"
-            className="field !border-transparent !bg-transparent pl-11"
+            placeholder="Search resources"
+            className="field !border-transparent !bg-transparent pl-11 sm:pr-12"
             data-testid="input-search"
           />
+          <kbd
+            aria-hidden="true"
+            className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-border px-1.5 text-xs text-muted-foreground sm:inline"
+          >
+            /
+          </kbd>
         </label>
-        <select
-          aria-label="Industry"
-          className="field sm:w-56"
-          value={industry}
-          disabled={coverage.isLoading || coverage.isError}
-          onChange={(e) => go({ industry: e.target.value })}
-          data-testid="select-industry"
-        >
-          <option value="">All industries</option>
-          {unknownIndustry && <option value={industry}>Selected filter: {industry}</option>}
-          {coverage.data?.industries.map((i) => (
-            <option key={i.id} value={i.slug}>
-              {industryName(i.title)}
-            </option>
-          ))}
-        </select>
         <button className="btn btn-primary" type="submit" data-testid="button-search">
           Search
         </button>
       </form>
-      <div className="mt-3 grid gap-3 sm:grid-cols-3">
-        <label className="text-sm">
-          Category
-          <select
-            className="field mt-1"
-            value={category}
-            onChange={(e) => go({ category: e.target.value })}
-            data-testid="select-category"
-          >
-            <option value="">All categories</option>
-            {LIBRARY_CATEGORIES.map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-            {category && !(LIBRARY_CATEGORIES as readonly string[]).includes(category) && (
-              <option value={category}>{category}</option>
-            )}
-          </select>
-        </label>
-        <label className="text-sm">
-          Access
-          <select
-            className="field mt-1"
-            value={access}
-            onChange={(e) => go({ access: e.target.value })}
-            data-testid="select-access"
-          >
-            <option value="all">All access levels</option>
-            <option value="free">Free</option>
-            <option value="premium">Premium templates</option>
-          </select>
-        </label>
-        <label className="text-sm">
-          Sort by
-          <select
-            className="field mt-1"
-            value={sort}
-            onChange={(e) => go({ sort: e.target.value })}
-            data-testid="select-sort"
-          >
-            <option value="relevance">Relevance</option>
-            <option value="name">Name</option>
-            <option value="recently_checked">Most recent</option>
-          </select>
-        </label>
-      </div>
-      {coverage.isError && (
-        <div className="mt-3">
-          <ErrorState
-            error={coverage.error}
-            title="Industry filters unavailable"
-            onRetry={() => coverage.refetch()}
-          />
+      <button
+        type="button"
+        aria-expanded={filtersOpen}
+        aria-controls="library-filters"
+        onClick={() => setFiltersOpen(!filtersOpen)}
+        className="btn btn-secondary mt-3 sm:hidden"
+      >
+        <SlidersHorizontal aria-hidden="true" className="size-4" />
+        Filters
+        <ChevronDown aria-hidden="true" className={filtersOpen ? "size-4 rotate-180" : "size-4"} />
+      </button>
+      <div id="library-filters" className={filtersOpen ? "block" : "hidden sm:block"}>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="text-sm">
+            Industry
+            <select
+              className="field mt-1"
+              value={industry}
+              disabled={coverage.isLoading || coverage.isError}
+              onChange={(e) => go({ industry: e.target.value })}
+              data-testid="select-industry"
+            >
+              <option value="">All industries</option>
+              {unknownIndustry && <option value={industry}>Selected filter: {industry}</option>}
+              {coverage.data?.industries.map((i) => (
+                <option key={i.id} value={i.slug}>
+                  {industryName(i.title)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm">
+            Category
+            <select
+              className="field mt-1"
+              value={category}
+              onChange={(e) => go({ category: e.target.value })}
+              data-testid="select-category"
+            >
+              <option value="">All categories</option>
+              {LIBRARY_CATEGORIES.map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+              {category && !(LIBRARY_CATEGORIES as readonly string[]).includes(category) && (
+                <option value={category}>{category}</option>
+              )}
+            </select>
+          </label>
+          <label className="text-sm">
+            Access
+            <select
+              className="field mt-1"
+              value={access}
+              onChange={(e) => go({ access: e.target.value })}
+              data-testid="select-access"
+            >
+              <option value="all">All access levels</option>
+              <option value="free">Free</option>
+              <option value="premium">Premium templates</option>
+            </select>
+          </label>
+          <label className="text-sm">
+            Sort by
+            <select
+              className="field mt-1"
+              value={sort}
+              onChange={(e) => go({ sort: e.target.value })}
+              data-testid="select-sort"
+            >
+              <option value="relevance">Relevance</option>
+              <option value="name">Name</option>
+              <option value="recently_checked">Most recent</option>
+            </select>
+          </label>
         </div>
-      )}
+        {coverage.isError && (
+          <div className="mt-3">
+            <ErrorState
+              error={coverage.error}
+              title="Industry filters unavailable"
+              onRetry={() => coverage.refetch()}
+            />
+          </div>
+        )}
+        <div
+          className="mt-4 flex flex-wrap items-center gap-2"
+          role="group"
+          aria-label="Content type filters"
+        >
+          {TYPES.map((t) => (
+            <button
+              key={t.v}
+              type="button"
+              aria-pressed={type === t.v}
+              onClick={() => go({ type: t.v })}
+              className={
+                "rounded-full border px-4 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring " +
+                (type === t.v
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-border hover:bg-secondary")
+              }
+              data-testid={"tab-type-" + t.v}
+            >
+              {t.l}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {unknownIndustry && coverage.data && (
         <p className="mt-3 text-sm text-muted-foreground">
           This address asks for an industry that is no longer on the list. Choose a listed industry or clear
           the filters. No other industry is assumed.
         </p>
       )}
-
-      <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Content type filters">
-        {TYPES.map((t) => (
-          <button
-            key={t.v}
-            type="button"
-            aria-pressed={type === t.v}
-            onClick={() => go({ type: t.v })}
-            className={
-              "rounded-full border px-4 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring " +
-              (type === t.v
-                ? "border-foreground bg-foreground text-background"
-                : "border-border hover:bg-secondary")
-            }
-            data-testid={"tab-type-" + t.v}
-          >
-            {t.l}
-          </button>
-        ))}
-        {filtered && (
-          <button
-            className="ml-1 inline-flex items-center gap-1 text-sm text-muted-foreground underline-offset-2 hover:underline"
-            onClick={() => setLocation("/library")}
-            data-testid="button-clear-filters"
-          >
-            <X className="h-3.5 w-3.5" aria-hidden="true" /> Clear all
-          </button>
-        )}
-      </div>
-
       {filtered && (
         <div
           className="mt-3 flex flex-wrap items-center gap-2 text-xs"
+          role="group"
           aria-label="Active filters"
           data-testid="list-active-filters"
         >
+          {type !== "all" && (
+            <button
+              type="button"
+              className="pill pill-ink hover:bg-secondary"
+              onClick={() => go({ type: "all" })}
+            >
+              Type: {TYPES.find((t) => t.v === type)?.l} <X className="h-3 w-3" aria-hidden="true" />
+            </button>
+          )}
           {q && (
             <button
               type="button"
@@ -334,10 +360,22 @@ export function Library({
               Sort: {sort === "name" ? "Name" : "Most recent"} <X className="h-3 w-3" aria-hidden="true" />
             </button>
           )}
+          <button
+            type="button"
+            className="inline-flex min-h-8 items-center gap-1 text-sm text-muted-foreground underline underline-offset-2"
+            onClick={() => {
+              setDraft("");
+              setLocation("/library");
+              searchInputRef.current?.focus({ preventScroll: true });
+            }}
+            data-testid="button-clear-filters"
+          >
+            Clear all
+          </button>
         </div>
       )}
 
-      <div className="mt-10">
+      <div className="mt-5 sm:mt-10">
         {owned.checking && (
           <p role="status" className="mb-3 text-sm">
             Checking your template access…
@@ -351,15 +389,7 @@ export function Library({
             </button>
           </p>
         )}
-        {cat.isLoading ? (
-          <div className="grid gap-3">
-            {[0, 1, 2].map((i) => (
-              <Skel key={i} className="h-24" />
-            ))}
-          </div>
-        ) : cat.isError ? (
-          <ErrorState error={cat.error} onRetry={() => cat.refetch()} />
-        ) : d && d.items.length > 0 ? (
+        {d && !cat.isError && (
           <>
             {d.closest && (
               <p className="mb-2 text-sm font-medium" data-testid="text-closest">
@@ -370,6 +400,18 @@ export function Library({
               {formatCount(d.total)} result{d.total === 1 ? "" : "s"}
               {d.total > pageSize && `, page ${formatCount(d.page)}`}
             </p>
+          </>
+        )}
+        {cat.isLoading ? (
+          <div className="grid gap-3">
+            {[0, 1, 2].map((i) => (
+              <Skel key={i} className="h-24" />
+            ))}
+          </div>
+        ) : cat.isError ? (
+          <ErrorState error={cat.error} onRetry={() => cat.refetch()} />
+        ) : d && d.items.length > 0 ? (
+          <>
             <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {d.items.map((it) => (
                 <li key={it.id} className="surface edition-card" data-testid={"card-item-" + it.id}>

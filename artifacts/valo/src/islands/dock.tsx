@@ -1,5 +1,7 @@
 "use client";
 
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { BOTTOM_BAR } from "@/components/menu-panel";
 import { DOCK_BUTTON } from "@/components/site-chrome";
 import { basePath } from "@/lib/env";
@@ -10,8 +12,33 @@ import { useIdentity } from "./identity-store";
  * Both lead into the browser app, so both are plain links. */
 export function MobileDock() {
   const signedIn = useIdentity().status === "signed-in";
+  const home = usePathname() === "/";
+  const [pastIntroduction, setPastIntroduction] = useState(false);
+  useEffect(() => {
+    if (!home) {
+      setPastIntroduction(false);
+      return;
+    }
+    const introduction = document.getElementById("home-introduction");
+    if (!introduction) return;
+    const headerRow = document.querySelector("header.masthead > div");
+    const update = () => {
+      const headerHeight = headerRow?.getBoundingClientRect().height ?? 0;
+      setPastIntroduction(introduction.getBoundingClientRect().bottom <= headerHeight);
+    };
+    update();
+    const resize = new ResizeObserver(update);
+    resize.observe(introduction);
+    if (headerRow) resize.observe(headerRow);
+    window.addEventListener("scroll", update, { passive: true });
+    return () => {
+      resize.disconnect();
+      window.removeEventListener("scroll", update);
+    };
+  }, [home]);
   return (
     <div
+      hidden={home && !pastIntroduction}
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-3 pb-[calc(env(safe-area-inset-bottom)+0.6rem)] pt-2.5 backdrop-blur lg:hidden"
       data-testid="mobile-dock"
       {...BOTTOM_BAR}
