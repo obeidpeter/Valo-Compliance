@@ -199,7 +199,7 @@ export default function Help() {
       <div className="grid gap-10">
         {NUMBERED.map((group) => (
           <section key={group.id} aria-labelledby={group.id} data-help-group={group.id}>
-            <h2 id={group.id} className="font-display text-2xl">
+            <h2 id={group.id} className="font-display text-3xl">
               {group.title}
             </h2>
             <div className="mt-3 divide-y divide-border border-y border-border">
@@ -209,10 +209,8 @@ export default function Help() {
                     {question}
                     <span
                       aria-hidden="true"
-                      className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border text-sm transition-transform group-open:rotate-45"
-                    >
-                      +
-                    </span>
+                      className="h-2 w-2 shrink-0 -translate-y-0.5 rotate-45 border-b-2 border-r-2 border-current text-muted-foreground transition-transform group-open:translate-y-0.5 group-open:-rotate-[135deg]"
+                    />
                   </summary>
                   <p className="mt-3 max-w-2xl leading-relaxed text-muted-foreground">{answer}</p>
                 </details>

@@ -64,6 +64,7 @@ import { formatRequirementsBrief } from "@/lib/requirements-brief";
 import { cn } from "@/lib/utils";
 import { useAccountEpoch } from "@/components/account-state-boundary";
 import { WorkspaceNav } from "@/components/workspace-nav";
+import { checkerExampleForPage, type CheckerExample } from "@/lib/checker-examples";
 
 const STEPS = CHECKER_STEPS.map((step) => step.name);
 const REVIEW = STEPS.length - 1;
@@ -75,10 +76,19 @@ const RULE_STEP_NUMBERS: ReadonlySet<number> = new Set(Object.values(RULE_STEPS)
 const questionControl = (answer: string) => (checkerQuestion(answer)?.kind === "amount" ? "amount" : answer);
 
 export default function Checker() {
+  const [path] = useLocation();
+  const example = checkerExampleForPage(path, useSearch());
+  return <RequirementsCheck key={example?.id ?? "own"} example={example} />;
+}
+
+function RequirementsCheck({ example }: { example: CheckerExample | undefined }) {
   const currentAccount = useAccountEpoch();
   const search = useSearch();
   const [, navigate] = useLocation();
-  const { isSignedIn } = useUser();
+  const { isSignedIn: hasAccountSession } = useUser();
+  // A fictional check is public even for an account holder. It cannot prefill, save or carry its
+  // answers into the workspace, and it leaves any existing sign-in handoff intact.
+  const isSignedIn = !example && hasAccountSession;
   const autoPrefillRequested = useMemo(
     () => new URLSearchParams(search).get("prefill") === "profile",
     [search],
@@ -93,7 +103,8 @@ export default function Checker() {
   const loadedFromAssessment = useRef<string | null>(null);
   const [loadedPreviousCheck, setLoadedPreviousCheck] = useState(false);
   const [copiedLiveBrief, setCopiedLiveBrief] = useState(false);
-  const [facts, setFacts] = useState<RichCheckerFacts>(EMPTY_FACTS);
+  const initialFacts = useMemo(() => ({ ...EMPTY_FACTS, ...example?.answers }), [example]);
+  const [facts, setFacts] = useState<RichCheckerFacts>(initialFacts);
   /** The questions the visitor chose "Skip for now" on. A question nobody has touched holds the same
    * "unanswered", and shows nothing chosen. */
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
@@ -101,7 +112,7 @@ export default function Checker() {
    * was filled in from the profile. */
   const [own, setOwn] = useState(false);
   const [asking, setAsking] = useState<"start-over" | "fill-in" | null>(null);
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(example ? REVIEW : 0);
   const [result, setResult] = useState<{ r: AssessmentResult; sig: string } | null>(null);
   const [filledIn, setFilledIn] = useState(false);
   const [amountText, setAmountText] = useState("");
@@ -179,7 +190,7 @@ export default function Checker() {
   const stale = result && result.sig !== sig;
   /** Answers that only this page holds: starting over would lose them. */
   const mine = own || !!facts.rich;
-  const untouched = !mine && !filledIn && !result && step === 0;
+  const untouched = !mine && !filledIn && !result && step === (example ? REVIEW : 0);
   const navigation = useUnsavedNavigation(() => !leavingForAuth.current && mine && (!result || !!stale));
 
   function loadHandoff() {
@@ -257,7 +268,7 @@ export default function Checker() {
   }, [fromAssessmentId, isSignedIn, sourceAssessment.data]);
 
   function reset() {
-    setFacts(EMPTY_FACTS);
+    setFacts(initialFacts);
     setSkipped(new Set());
     setOwn(false);
     setAmountText("");
@@ -265,10 +276,10 @@ export default function Checker() {
     setResult(null);
     setFilledIn(false);
     setPendingHandoff(null);
-    clearCheckerHandoff();
+    if (!example) clearCheckerHandoff();
     publicPreview.reset();
     workspacePreview.reset();
-    show(0);
+    show(example ? REVIEW : 0);
   }
 
   function run() {
@@ -349,17 +360,33 @@ export default function Checker() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-5 py-12 lg:px-8">
+    <div className="mx-auto max-w-6xl px-5 py-10 sm:py-14 lg:px-8">
       {/* Inside the workspace this is a page of its Requirements section; elsewhere it shows nothing. */}
       <WorkspaceNav />
-      <header className="reveal max-w-3xl">
+      <header className="reveal border-b border-border pb-8">
         <p className="eyebrow">Requirements</p>
-        <h1 className="font-display mt-3 text-4xl leading-[1.08] sm:text-5xl">Check your requirements</h1>
-        <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
-          Answer a few questions about your business to see which requirements may apply, and why.
-          {!isSignedIn && " Start without an account. Sign in later if you want to save your result."}
-        </p>
-        <p className="mt-3 leading-relaxed text-muted-foreground">
+        <h1 className="font-display mt-3 text-4xl leading-[1.08] sm:text-5xl">
+          {example ? example.title : "Check your requirements"}
+        </h1>
+        {example ? (
+          <div className="mt-4 max-w-2xl space-y-3">
+            <p className="text-lg leading-relaxed text-muted-foreground">
+              Fictional example. {example.summary} Change any of the suggested answers, then run the check.
+            </p>
+            <Link
+              href="/checker"
+              className="inline-flex items-center gap-2 font-medium text-primary underline underline-offset-4"
+            >
+              Start a check for my own business <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+        ) : (
+          <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">
+            Answer a few questions about your business to see which requirements may apply, and why.
+            {!isSignedIn && " Start without an account. Sign in later if you want to save your result."}
+          </p>
+        )}
+        <p className="mt-3 max-w-3xl leading-relaxed text-muted-foreground">
           If you are not sure of an answer, choose "I do not know". To leave a question for later, choose
           "Skip for now". Neither is taken to mean "No". Results come only from published rules that have been
           checked against an official source.
@@ -463,10 +490,10 @@ export default function Checker() {
             data-testid="button-reset"
           >
             <RotateCcw className="h-4 w-4" />
-            Start over
+            {example ? "Restore example answers" : "Start over"}
           </button>
         </div>
-        {!isSignedIn && (
+        {!isSignedIn && !example && (
           <p
             className="mt-3 flex items-start gap-2 text-sm text-muted-foreground"
             data-testid="text-anonymous"
@@ -486,9 +513,9 @@ export default function Checker() {
 
       <ConfirmDialog
         open={asking === "start-over"}
-        title="Start over?"
+        title={example ? "Restore the example answers?" : "Start over?"}
         keep="Keep my answers"
-        confirm="Clear my answers"
+        confirm={example ? "Restore example answers" : "Clear my answers"}
         onKeep={() => setAsking(null)}
         onConfirm={() => {
           setAsking(null);
@@ -496,8 +523,9 @@ export default function Checker() {
         }}
       >
         <p>
-          This clears every answer on this page{result ? " and the results below it" : ""}. It cannot be
-          undone.
+          {example
+            ? "This returns the check to the original fictional answers and clears any result."
+            : `This clears every answer on this page${result ? " and the results below it" : ""}. It cannot be undone.`}
         </p>
         {isSignedIn && <p className="mt-2">Anything you have already saved stays in your workspace.</p>}
       </ConfirmDialog>
@@ -519,7 +547,7 @@ export default function Checker() {
       </ConfirmDialog>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[14rem_1fr]">
-        <ol className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible" aria-label="Steps">
+        <ol className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:flex lg:flex-col" aria-label="Steps">
           {STEPS.map((s, i) => {
             const done = progress.stepsDone[i] ?? false;
             return (
@@ -528,10 +556,8 @@ export default function Checker() {
                   type="button"
                   onClick={() => go(i)}
                   aria-current={i === step ? "step" : undefined}
-                  // Positioned, so that the tick's hidden words stay inside the strip of steps, which
-                  // scrolls sideways on a phone. Otherwise they widen the page.
                   className={cn(
-                    "relative flex w-full items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm transition-colors",
+                    "relative flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm transition-colors lg:gap-3 lg:px-3",
                     i === step
                       ? "bg-accent font-medium text-accent-foreground"
                       : "text-muted-foreground hover:bg-secondary",
@@ -595,7 +621,7 @@ export default function Checker() {
                       onChange={setFacts}
                       onGoTo={goToQuestion}
                     />
-                  ) : (
+                  ) : example ? null : (
                     <NameQuestionsNeedSignIn
                       key={family}
                       titles={inUse.get(family) ?? []}
@@ -652,7 +678,7 @@ export default function Checker() {
                   data-testid="button-run"
                 >
                   {preview.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {result ? "Check again" : "Check my requirements"}
+                  {result ? "Check again" : example ? "Check example requirements" : "Check my requirements"}
                 </button>
               )}
             </div>
@@ -680,7 +706,7 @@ export default function Checker() {
             <section className="mt-10" aria-live="polite" aria-label="Results">
               <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-3">
-                  <h2 className="font-display text-3xl">Results</h2>
+                  <h2 className="font-display text-3xl">{example ? "Example results" : "Results"}</h2>
                   {stale && (
                     <span className="pill pill-ochre" data-testid="status-stale">
                       Answers changed since this result. Check again.
@@ -757,6 +783,10 @@ export default function Checker() {
                   stale={!!stale}
                   follows={follows}
                 />
+              ) : example ? (
+                <Link href="/checker" className="btn btn-primary mt-6">
+                  Check my own business <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
               ) : (
                 <Notice className="mt-6" tone="ink" title="Want to keep this?">
                   Nothing here has been saved yet. With an account you can save this result and turn it into

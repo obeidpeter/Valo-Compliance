@@ -1373,6 +1373,47 @@ const phone = (path: string, api: Api = answer) => app.phone(path, api);
 /** The same on a desktop-sized page. */
 const desktop = (path: string, api: Api = answer) => app.desktop(path, api);
 
+test("the document editor distinguishes waiting, failed and unavailable files from a downloadable version", async () => {
+  const path = `/v1/documents/${DOCUMENT}/exports`;
+  const readyFile = api.ListDocumentExportsResponse.parse(answers[`GET ${path}`])[0]!;
+  const jobs = api.ListDocumentExportsResponse.parse([
+    readyFile,
+    { ...readyFile, id: "aca00000-0000-4000-8000-000000000001", status: "queued", downloadUrl: null },
+    {
+      ...readyFile,
+      id: "aca00000-0000-4000-8000-000000000002",
+      status: "failed",
+      downloadUrl: null,
+      errorCode: "RENDER_OR_STORAGE_UNAVAILABLE",
+    },
+    { ...readyFile, id: "aca00000-0000-4000-8000-000000000003", status: "ready", downloadUrl: null },
+  ]);
+  const { page, close, unknown, errors } = await phone(
+    `/workspace/documents/${DOCUMENT}`,
+    async (route, method, requestPath, query) =>
+      method === "GET" && requestPath === path
+        ? route.fulfill({ json: jobs })
+        : answer(route, method, requestPath, query),
+  );
+  try {
+    const rows = page.getByTestId("private-exports").getByRole("listitem");
+    await expect(rows).toHaveCount(4);
+    for (const [index, status] of [
+      "ready",
+      "waiting to be made",
+      "not made",
+      "download unavailable",
+    ].entries()) {
+      await expect(rows.nth(index).getByText(status, { exact: true })).toBeVisible();
+      await expect(rows.nth(index).getByRole("link")).toHaveCount(index === 0 ? 1 : 0);
+    }
+    await expect(rows.nth(2).getByRole("button", { name: "Try again" })).toBeVisible();
+    assert.deepEqual([...unknown, ...errors], []);
+  } finally {
+    await close();
+  }
+});
+
 // PRV-001: the privacy notice is linked where data is collected (docs/architecture/processing-inventory.md,
 // slice 3b), outside each choice's label so that following it ticks nothing.
 test("the support form and the drafting assistant link the privacy notice beside the choice each asks for", async () => {
@@ -1767,15 +1808,32 @@ test("on a desktop, every workspace screen's header lists the five sections and 
         await expect(shown.locator('[aria-current="page"]'), `${path}: the tab marked`).toHaveText([tab]);
       // At 1024 pixels, the narrowest screen with the wide header, its links still share one line.
       await page.setViewportSize({ width: 1024, height: 768 });
-      const narrow = await page.evaluate<{ width: number; lines: number; wrapped: number }>(`(() => {
-        const boxes = [...document.querySelectorAll('header nav[aria-label="Workspace"] a')].map((a) => a.getBoundingClientRect());
+      const narrow = await page.evaluate<{
+        width: number;
+        lines: number;
+        wrapped: number;
+        outsideHeader: number;
+      }>(`(() => {
+        const nav = document.querySelector('header nav[aria-label="Workspace"]');
+        const header = nav.closest('header').getBoundingClientRect();
+        const links = [...nav.querySelectorAll('a')];
+        const boxes = links.map((link) => link.getBoundingClientRect());
         return {
           width: document.documentElement.scrollWidth,
           lines: new Set(boxes.map((box) => Math.round(box.top))).size,
-          wrapped: boxes.filter((box) => box.height > 40).length,
+          wrapped: links.filter((link) => {
+            const range = document.createRange();
+            range.selectNodeContents(link);
+            return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size !== 1;
+          }).length,
+          outsideHeader: boxes.filter((box) => box.top < header.top || box.bottom > header.bottom || box.left < header.left || box.right > header.right).length,
         };
       })()`);
-      assert.deepEqual(narrow, { width: 1024, lines: 1, wrapped: 0 }, `${path} at 1024 pixels`);
+      assert.deepEqual(
+        narrow,
+        { width: 1024, lines: 1, wrapped: 0, outsideHeader: 0 },
+        `${path} at 1024 pixels`,
+      );
       assert.deepEqual(unknown, [], `${path}: every API call has a test answer`);
       assert.deepEqual(errors, [], path);
     } finally {
@@ -2001,6 +2059,34 @@ test("the requirements check fills in from the business profile at once while th
     } finally {
       await close();
     }
+  }
+});
+
+test("a signed-in visitor tries a fictional example publicly and the workspace still fills from their own profile", async () => {
+  const writes: string[] = [];
+  const { page, unknown, errors, close } = await phone(
+    "/checker?example=kano-retail",
+    async (route, method, path, query) => {
+      if (method !== "GET") writes.push(`${method} ${path}`);
+      if (method === "POST" && path === "/checker/preview")
+        return route.fulfill({ json: api.PreviewAssessmentResponse.parse(assessment.result) });
+      return answer(route, method, path, query);
+    },
+  );
+  try {
+    await expect(page.getByTestId("list-review")).toContainText("Kano");
+    await expect(page.getByTestId("button-prefill")).toHaveCount(0);
+    await page.getByTestId("button-run").click();
+    await expect(page.getByRole("heading", { name: "Example results" })).toBeVisible();
+    await expect(page.getByTestId("button-save-assessment")).toHaveCount(0);
+    await page.goto(new URL("/workspace/checker?example=kano-retail&prefill=profile", page.url()).href);
+    await expect(page.getByTestId("status-filled-in")).toHaveText("Filled in from your business profile.");
+    await page.getByTestId("button-step-2").click();
+    await expect(page.getByTestId("select-state")).toHaveValue(profile.state);
+    assert.deepEqual(writes, ["POST /checker/preview"]);
+    assert.deepEqual([...unknown, ...errors], []);
+  } finally {
+    await close();
   }
 });
 
@@ -5521,9 +5607,16 @@ test("all 28 owned editions have original downloads and only their five guided s
     bundles: [],
     ownedDownloads,
   });
+  const starts: unknown[] = [];
   const { page, close, errors, unknown } = await phone(
     "/workspace/purchases?view=templates",
-    except({ "GET /workspace/purchases": listing }),
+    async (route, method, path, query) => {
+      if (method === "POST" && path === "/workspace/form-documents") {
+        starts.push(route.request().postDataJSON());
+        return route.fulfill({ status: 201, json: api.StartFormDocumentResponse.parse(document(1)) });
+      }
+      return except({ "GET /workspace/purchases": listing })(route, method, path, query);
+    },
   );
   try {
     await ready(page);
@@ -5544,6 +5637,19 @@ test("all 28 owned editions have original downloads and only their five guided s
     await mine.getByRole("searchbox", { name: "Search by title" }).fill("non-disclosure");
     await expect(mine.getByRole("listitem")).toHaveCount(1);
     await expect(mine.getByTestId("start-owned-document")).toBeVisible();
+    for (const file of ownedDownloads.filter((entry) => entry.guidedStart)) {
+      await mine.getByRole("searchbox", { name: "Search by title" }).fill(file.title);
+      await mine.getByRole("button", { name: "Start a document with " + file.title, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp("/workspace/documents/" + DOCUMENT + "$"));
+      await expect(page.getByTestId("input-title")).toBeVisible();
+      await page.goBack();
+    }
+    assert.deepEqual(
+      starts,
+      ownedDownloads.flatMap((file) =>
+        file.guidedStart ? [{ templateId: file.guidedStart.templateId, ownedEdition: file.edition }] : [],
+      ),
+    );
     assert.deepEqual(errors, []);
     assert.deepEqual(unknown, []);
   } finally {

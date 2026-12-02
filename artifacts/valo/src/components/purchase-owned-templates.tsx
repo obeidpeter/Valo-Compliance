@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Download } from "lucide-react";
+import { Download, Search } from "lucide-react";
 import type { OwnedCheckoutDownload } from "@workspace/api-client-react";
 import { formatCount } from "@/lib/format";
 import { basePath } from "@/lib/env";
@@ -7,9 +7,9 @@ import { StartTemplateDocument } from "./start-template-document";
 
 export function OwnedChoice({ file }: { file: OwnedCheckoutDownload }) {
   return (
-    <li className="rounded-2xl border bg-card p-5">
-      <h3 className="font-semibold">{file.title}</h3>
-      <p className="my-3 text-sm">Your workspace owns this edition.</p>
+    <li className="rounded-md border border-border bg-card p-5">
+      <h3 className="font-display text-2xl">{file.title}</h3>
+      <p className="my-3 text-sm font-medium text-primary">Your workspace owns this edition.</p>
       <div className="flex flex-wrap gap-2">
         <a href={basePath + file.downloadPath} className="btn btn-primary" data-testid="checkout-download">
           <Download className="h-4 w-4" aria-hidden />{" "}
@@ -45,7 +45,7 @@ export function MyTemplates({
   return (
     <section className="mb-8" aria-labelledby="my-templates">
       {!standalone && (
-        <h2 id="my-templates" className="font-display mb-2 text-2xl">
+        <h2 id="my-templates" className="font-display mb-2 scroll-mt-24 text-3xl">
           My templates
         </h2>
       )}
@@ -57,15 +57,21 @@ export function MyTemplates({
           Search by title
         </label>
         <div className="flex items-center gap-2">
-          <input
-            ref={searchInput}
-            id="owned-template-search"
-            type="search"
-            autoComplete="off"
-            className="field min-w-0 flex-1 [&::-webkit-search-cancel-button]:hidden"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
+          <div className="relative min-w-0 flex-1">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <input
+              ref={searchInput}
+              id="owned-template-search"
+              type="search"
+              autoComplete="off"
+              className="field w-full !pl-10 [&::-webkit-search-cancel-button]:hidden"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
           {search && (
             <button
               type="button"
@@ -82,7 +88,11 @@ export function MyTemplates({
       </div>
       <p
         role="status"
-        className={files.length ? "sr-only" : "rounded-2xl border bg-card p-5 text-sm text-muted-foreground"}
+        className={
+          files.length
+            ? "mb-3 font-mono text-xs text-muted-foreground"
+            : "rounded-md border border-border bg-card p-5 text-sm text-muted-foreground"
+        }
       >
         {!editions.size
           ? "Your workspace has no premium templates available to download."
@@ -91,28 +101,21 @@ export function MyTemplates({
             : `${formatCount(files.length)} ${files.length === 1 ? "edition" : "editions"} available to download.`}
       </p>
       {files.length > 0 && (
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="grid gap-3 md:grid-cols-2">
           {files.map((file) => (
             <li
               key={file.edition}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4"
+              className="flex min-w-0 flex-col justify-between rounded-md border border-border bg-card"
             >
-              <div>
-                <h3 className="min-w-0 break-words font-semibold">{file.title}</h3>
+              <div className="p-4 sm:p-5">
+                <h3 className="font-display break-words text-2xl leading-tight">{file.title}</h3>
                 {(file.downloadVersion ?? file.carried?.version) && (
-                  <p className="text-sm text-muted-foreground">
+                  <p className="mt-1.5 font-mono text-xs text-muted-foreground">
                     Edition {file.downloadVersion ?? file.carried?.version}
                   </p>
                 )}
               </div>
-              <div className="flex flex-wrap gap-2">
-                {file.guidedStart && (
-                  <StartTemplateDocument
-                    templateId={file.guidedStart.templateId}
-                    title={file.title}
-                    ownedEdition={file.guidedStart.edition}
-                  />
-                )}
+              <div className="flex flex-wrap items-start gap-2 border-t border-border p-4">
                 <a
                   href={basePath + file.downloadPath}
                   aria-label={`Download ${file.pdfDownloadPath ? "Word template" : "original template"} for ${file.title}`}
@@ -129,6 +132,13 @@ export function MyTemplates({
                   >
                     <Download className="h-4 w-4" aria-hidden /> Download PDF
                   </a>
+                )}
+                {file.guidedStart && (
+                  <StartTemplateDocument
+                    templateId={file.guidedStart.templateId}
+                    title={file.title}
+                    ownedEdition={file.guidedStart.edition}
+                  />
                 )}
               </div>
             </li>

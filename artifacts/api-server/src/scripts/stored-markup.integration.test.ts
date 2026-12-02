@@ -236,7 +236,12 @@ test(
             .locator("li", { hasText: supportCase.reference })
             .getByRole("button", { name: "View conversation" })
             .click();
-          await page.getByText("staff", { exact: false }).first().waitFor();
+          await page
+            .getByRole("region", { name: "Case conversation", exact: true })
+            .getByRole("listitem")
+            .filter({ hasText: "Valo staff" })
+            .first()
+            .waitFor();
         }),
       );
       await t.test("the staff's support case shows the customer's markup as text", () =>

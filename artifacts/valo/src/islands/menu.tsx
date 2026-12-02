@@ -15,11 +15,18 @@ export function HeaderWithMenu({ row, menu }: { row: ReactNode; menu: ReactNode 
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const path = usePathname();
-  useEffect(() => setOpen(false), [path]);
+  const previousPath = useRef(path);
+  useEffect(() => {
+    // The first tap may arrive while the server-rendered header is mounting.
+    if (path !== previousPath.current) {
+      previousPath.current = path;
+      setOpen(false);
+    }
+  }, [path]);
   return (
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape from any control in the header closes the menu, and so does focus moving on from the header; the header takes no focus
     <header
-      className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-md"
+      className="masthead"
       onKeyDown={(e) => {
         if (e.key === "Escape" && open) {
           setOpen(false);

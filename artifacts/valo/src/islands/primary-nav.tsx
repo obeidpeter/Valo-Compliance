@@ -3,7 +3,6 @@
 import { usePathname } from "next/navigation";
 import { NAV, inSection } from "@/components/site-chrome";
 import { PublicLink } from "@/components/public-link";
-import { cn } from "@/lib/utils";
 
 /** The header's links, with the section the page belongs to marked as the current one. */
 export function PrimaryNav() {
@@ -15,10 +14,7 @@ export function PrimaryNav() {
           key={n.id}
           href={n.href}
           current={inSection(n, path)}
-          className={cn(
-            "rounded-full px-3 py-1.5 text-sm transition-colors hover:bg-secondary",
-            inSection(n, path) ? "bg-secondary font-medium text-foreground" : "text-muted-foreground",
-          )}
+          className="masthead-link"
           data-testid={"link-nav-" + n.id}
         >
           {n.label}

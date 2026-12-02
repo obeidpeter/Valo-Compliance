@@ -56,7 +56,7 @@ export function AssessmentResultView({
   return (
     <div className="grid min-w-0 gap-6" data-testid="assessment-result">
       <div
-        className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground"
+        className="flex flex-wrap gap-x-5 gap-y-2 border-y border-border py-3 font-mono text-xs text-muted-foreground"
         data-testid="result-basis"
       >
         <span>Rules as at {formatDay(result.asOfDate)}</span>
@@ -101,7 +101,7 @@ export function AssessmentResultView({
       ) : (
         groups.map((g) => (
           <section key={g.label} aria-label={g.label}>
-            <div className="mb-3 flex items-center gap-3">
+            <div className="mb-3 flex items-center gap-3 border-b border-border pb-3">
               <span className={cn("pill", RESULT_TONES[g.label] ?? "pill-ink")}>
                 <span className="dot" />
                 {g.label}
@@ -220,11 +220,14 @@ function Item({
         ? ["State", state].filter(Boolean).join(": ")
         : ["Local government", [lga, state].filter(Boolean).join(", ")].filter(Boolean).join(": ");
   return (
-    <li className="surface overflow-hidden" data-testid={"card-item-" + item.ruleId}>
+    <li
+      className="overflow-hidden rounded-md border border-border bg-card"
+      data-testid={"card-item-" + item.ruleId}
+    >
       <div className="p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="font-medium leading-snug">{item.title}</h3>
+            <h3 className="font-display text-xl leading-snug sm:text-2xl">{item.title}</h3>
             <p className="mt-1 text-xs text-muted-foreground">
               {place} · Rule {item.ruleId}, version {item.ruleVersion}
             </p>

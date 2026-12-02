@@ -150,7 +150,7 @@ export function Library({
 
       <form
         onSubmit={submit}
-        className="surface grid gap-3 p-3 sm:grid-cols-[1fr_auto_auto] sm:items-center"
+        className="surface grid gap-3 p-4 sm:grid-cols-[1fr_auto_auto] sm:items-center"
         role="search"
       >
         <label className="relative">
@@ -370,9 +370,9 @@ export function Library({
               {formatCount(d.total)} result{d.total === 1 ? "" : "s"}
               {d.total > pageSize && `, page ${formatCount(d.page)}`}
             </p>
-            <ul className="grid gap-3">
+            <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {d.items.map((it) => (
-                <li key={it.id} className="surface" data-testid={"card-item-" + it.id}>
+                <li key={it.id} className="surface edition-card" data-testid={"card-item-" + it.id}>
                   <Link
                     href={
                       it.href ??
@@ -383,12 +383,15 @@ export function Library({
                     data-testid={"link-item-" + it.slug}
                   >
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="pill pill-forest">{typeName(it.type, it.category)}</span>
+                      <span className="eyebrow">{typeName(it.type, it.category)}</span>
                       {industryLabel(it.industry, industryNames) && (
                         <span className="pill pill-ink">{industryLabel(it.industry, industryNames)}</span>
                       )}
                       {it.access && (
-                        <span className="pill pill-ink" data-testid="card-access">
+                        <span
+                          className={it.access === "premium" ? "pill pill-ochre" : "pill pill-forest"}
+                          data-testid="card-access"
+                        >
                           {it.access === "premium" ? "Premium" : "Free"}
                           {it.type === "template" &&
                             it.access === "premium" &&
@@ -398,8 +401,8 @@ export function Library({
                       )}
                     </div>
                     {/* An industry page is listed under the industry's name, which is in lower case. */}
-                    <p className="font-display mt-3 text-xl">{industryName(it.title)}</p>
-                    <p className="mt-1 text-sm text-muted-foreground">{it.summary}</p>
+                    <p className="font-display mt-4 text-[1.65rem] leading-tight">{industryName(it.title)}</p>
+                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{it.summary}</p>
                   </Link>
                   {it.type === "template" && it.access === "premium" && (
                     <PremiumTemplateCardAction

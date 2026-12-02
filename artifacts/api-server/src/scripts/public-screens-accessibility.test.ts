@@ -158,6 +158,61 @@ function checking(rules: unknown = rulesInUse) {
 /** Chooses an answer as a visitor does, by its label: the radio button itself is not drawn. */
 const choose = (page: Page, id: string) => page.getByTestId(id).locator("xpath=..").click();
 
+test("each fictional checker example opens in review, takes edited answers through the public preview and allows retry", async () => {
+  for (const [id, state, form] of [
+    ["lagos-food", "Lagos", "limited_company"],
+    ["fct-software", "FCT", "limited_company"],
+    ["kano-retail", "Kano", "sole_proprietor"],
+  ] as const) {
+    const { sent, respond } = checking();
+    let failed = false;
+    const { page, unknown, errors, close } = await app.phone(
+      `/checker?example=${id}`,
+      async (route, method, path, query) => {
+        if (!failed && method === "POST" && path === "/checker/preview") {
+          failed = true;
+          return route.fulfill({
+            status: 503,
+            contentType: "application/json",
+            body: '{"error":"Try again"}',
+          });
+        }
+        return respond(route, method, path, query);
+      },
+    );
+    try {
+      await page.getByTestId("list-review").waitFor();
+      await expect(page.getByTestId("list-review")).toContainText(state);
+      assert.equal(sent.length, 0, "opening a sample does not submit it");
+      await page.getByTestId("button-run").click();
+      await expect(page.getByTestId("status-preview-error")).toBeVisible();
+      await page.getByRole("button", { name: "Change State or FCT" }).click();
+      await expect(page.getByTestId("select-state")).toHaveValue(state);
+      await page.getByTestId("select-state").selectOption("Oyo");
+      await page.getByTestId("button-back").click();
+      await page.getByTestId("button-next").click();
+      await expect(page.getByTestId("select-state")).toHaveValue("Oyo");
+      await page.getByTestId("button-step-5").click();
+      await page.getByTestId("button-run").click();
+      await expect(page.getByRole("heading", { name: "Example results" })).toBeVisible();
+      assert.equal(sent.length, 1);
+      assert.equal(sent[0]!.facts.state, "Oyo");
+      assert.equal(sent[0]!.facts.legalForm, form);
+      await expect(page.getByTestId("button-save-assessment")).toHaveCount(0);
+      await expect(page.getByTestId("link-signin-keep-answers")).toHaveCount(0);
+      await page.getByRole("link", { name: "Check my own business" }).click();
+      await expect(page.getByTestId("button-step-0")).toHaveAttribute("aria-current", "step");
+      await expect(page.getByTestId(`radio-legalForm-${form}`)).not.toBeChecked();
+      await page.goBack();
+      await expect(page.getByTestId("list-review")).toContainText(state);
+      await expect(page.getByTestId("assessment-result")).toHaveCount(0);
+      assert.deepEqual([...unknown, ...errors], []);
+    } finally {
+      await close();
+    }
+  }
+});
+
 test("a visitor can keep an unfinished check before sign-in, or stay on it when tab storage is unavailable", async () => {
   for (const blocked of [false, true]) {
     const { page, close } = await app.phone("/checker", checking().respond);

@@ -6,12 +6,25 @@ export const WORDMARK_LINK_CLASS = "group inline-flex items-center gap-2.5";
 export function WordmarkMark({ compact = false }: { compact?: boolean }) {
   return (
     <>
-      <span className="grid h-9 w-9 place-items-center rounded-[10px] bg-primary text-primary-foreground transition-transform group-hover:-rotate-3">
-        <svg viewBox="0 0 48 48" className="h-6 w-6" aria-hidden="true">
-          <path d="M13 14h6l5 15 5-15h6l-8.5 21h-5z" fill="currentColor" />
+      <span className="grid h-9 w-9 place-items-center rounded-[7px] bg-primary text-primary-foreground">
+        <svg viewBox="0 0 48 48" className="h-8 w-8" aria-hidden="true">
+          <path
+            d="M9 10 24 35 39 10"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+          />
+          <circle cx="39" cy="10" r="3.1" fill="#d7a54b" />
+          <path d="M9 40h30" stroke="#d7a54b" strokeWidth="1.7" />
         </svg>
       </span>
-      {!compact && <span className="font-display text-[1.45rem] leading-none">Valo</span>}
+      <span className={compact ? "sr-only" : "font-display text-[1.8rem] lowercase leading-none"}>
+        Valo
+        <span aria-hidden="true" className="text-[hsl(var(--ochre))]">
+          .
+        </span>
+      </span>
     </>
   );
 }

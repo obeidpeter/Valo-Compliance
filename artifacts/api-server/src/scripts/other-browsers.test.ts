@@ -199,6 +199,11 @@ for (const { engine, name } of ENGINES) {
     try {
       await ready(page);
       await page.getByTestId("link-hero-documents").tap();
+      await expect(page).toHaveURL(web.origin + "/library?type=template");
+      await expect(page).toHaveTitle("Document templates — Valo");
+      await page.goBack();
+      await ready(page);
+      await page.getByTestId("link-hero-create").tap();
       await expect(page).toHaveURL(web.origin + "/sign-up?start=document");
       await expect(page).toHaveTitle("Create account — Valo");
       await page.goBack();

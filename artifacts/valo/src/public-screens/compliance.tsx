@@ -61,21 +61,21 @@ export function Compliance({ initial }: { initial?: CataloguePage | undefined })
         published today, and the authorities you can check with directly.
       </PageHeader>
 
-      <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
+      <div className="grid items-start gap-8 lg:grid-cols-[1.35fr_1fr] lg:gap-12">
         <section>
           {guidance.isLoading ? (
             <Skel className="h-56" />
           ) : guidance.isError ? (
             <ErrorState error={guidance.error} onRetry={() => guidance.refetch()} />
           ) : guidance.data && guidance.data.items.length > 0 ? (
-            <ul className="grid gap-3">
+            <ul className="directory-grid">
               {guidance.data.items.map((g) => (
                 <li key={g.id}>
                   <Link
                     href={"/resources/" + encodeURIComponent(g.slug)}
-                    className="surface block p-5 hover:bg-secondary/60"
+                    className="block bg-card p-5 transition-colors hover:bg-secondary"
                   >
-                    <p className="font-display text-xl">{g.title}</p>
+                    <p className="font-display text-2xl">{g.title}</p>
                     <p className="mt-1 text-sm text-muted-foreground">{g.summary}</p>
                   </Link>
                 </li>

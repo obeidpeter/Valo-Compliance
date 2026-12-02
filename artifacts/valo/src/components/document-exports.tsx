@@ -10,6 +10,7 @@ import { FILE_FORMAT_NAMES } from "@/lib/file-formats";
 import { formatDateTime, formatFileSize } from "@/lib/format";
 import { canUseWebShare, shareExportFile } from "@/lib/share-file";
 import { ErrorState } from "./states";
+import { cn } from "@/lib/utils";
 
 /** Where a file has got to, in the customer's words. */
 const STATUS_WORDS = {
@@ -154,11 +155,10 @@ export function DocumentExports({
   return (
     <section
       id="private-exports"
-      className="surface p-5"
+      className="scroll-mt-24 rounded-md border border-border bg-card p-5"
       aria-labelledby="export-heading"
       data-testid="private-exports"
     >
-      <p className="eyebrow mb-2">Download</p>
       <h2 id="export-heading" className="font-display text-2xl">
         Download this document
       </h2>
@@ -170,7 +170,7 @@ export function DocumentExports({
       </p>
       <div
         role="group"
-        className="mt-4 grid gap-2 rounded-xl border border-border bg-sidebar/40 p-3 text-xs"
+        className="mt-4 grid gap-2 rounded-md border border-border bg-secondary/50 p-3 text-xs"
         aria-label="Download readiness"
         data-testid="export-readiness"
       >
@@ -345,9 +345,21 @@ export function DocumentExports({
         {jobs.data?.map((job) => (
           <li key={job.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
             <div className="min-w-0">
-              <p className="text-sm font-medium">
-                {job.finished ? "Finished" : "Draft"} {FILE_FORMAT_NAMES[job.format]} · version {job.revision}{" "}
-                · {job.errorCode === "EXPORT_EXPIRED" ? "expired" : STATUS_WORDS[job.status]}
+              <p className="text-sm leading-loose font-medium">
+                {job.finished ? "Finished" : "Draft"} {FILE_FORMAT_NAMES[job.format]} · version {job.revision}
+                {" · "}
+                <span
+                  className={cn(
+                    "pill",
+                    job.downloadUrl ? "pill-forest" : job.status === "failed" ? "pill-ochre" : "pill-ink",
+                  )}
+                >
+                  {job.errorCode === "EXPORT_EXPIRED"
+                    ? "expired"
+                    : job.status === "ready" && !job.downloadUrl
+                      ? "download unavailable"
+                      : STATUS_WORDS[job.status]}
+                </span>
               </p>
               {(job.size !== null || job.attempts > 1) && (
                 <p className="text-xs text-muted-foreground">

@@ -112,6 +112,15 @@ test("until the launch every page stays out of search engines, and the pages ask
   assert.match(renderToStaticMarkup(<Help />), /Should I enter real business information\?/);
   assert.match(renderToStaticMarkup(<About />), /Still being built/);
   assert.match(renderToStaticMarkup(<Privacy />), /Use made-up details only/);
+  const { Home } = await import("../public-screens/home");
+  const home = renderToStaticMarkup(
+    <Home
+      templates={undefined}
+      livePayments={false}
+      sections={{ industries: null, checker: null, featured: null, topics: null, pricing: null }}
+    />,
+  );
+  assert.match(home, /Use made-up business details on this preview/);
 });
 
 test("the paths the middleware does not see stay out of search engines, and the pages' header is the middleware's", () => {
