@@ -304,7 +304,9 @@ function RequirementsCheck({ example }: { example: CheckerExample | undefined })
           return;
         }
       }
-      document.getElementById("checker-step")?.focus();
+      const panel = document.getElementById("checker-step");
+      panel?.focus({ preventScroll: true });
+      panel?.scrollIntoView({ block: "start" });
     });
   }
 
@@ -360,12 +362,11 @@ function RequirementsCheck({ example }: { example: CheckerExample | undefined })
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-5 py-10 sm:py-14 lg:px-8">
+    <div className="mx-auto max-w-6xl px-5 py-5 sm:py-10 lg:py-14 lg:px-8">
       {/* Inside the workspace this is a page of its Requirements section; elsewhere it shows nothing. */}
       <WorkspaceNav />
-      <header className="reveal border-b border-border pb-8">
-        <p className="eyebrow">Requirements</p>
-        <h1 className="font-display mt-3 text-4xl leading-[1.08] sm:text-5xl">
+      <header className="reveal border-b border-border pb-4 sm:pb-6">
+        <h1 className="font-display text-3xl leading-[1.08] sm:text-5xl">
           {example ? example.title : "Check your requirements"}
         </h1>
         {example ? (
@@ -381,16 +382,11 @@ function RequirementsCheck({ example }: { example: CheckerExample | undefined })
             </Link>
           </div>
         ) : (
-          <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">
-            Answer a few questions about your business to see which requirements may apply, and why.
-            {!isSignedIn && " Start without an account. Sign in later if you want to save your result."}
+          <p className="mt-2 max-w-2xl leading-relaxed text-muted-foreground">
+            See which requirements may apply to your business and why.
+            {!isSignedIn && " You can start without an account."}
           </p>
         )}
-        <p className="mt-3 max-w-3xl leading-relaxed text-muted-foreground">
-          If you are not sure of an answer, choose "I do not know". To leave a question for later, choose
-          "Skip for now". Neither is taken to mean "No". Results come only from published rules that have been
-          checked against an official source.
-        </p>
       </header>
       {loadedPreviousCheck && (
         <Notice className="mt-6" tone="forest" title="Loaded from your earlier saved check">
@@ -456,60 +452,33 @@ function RequirementsCheck({ example }: { example: CheckerExample | undefined })
           </Notice>
         </div>
       )}
-      <div className="mt-8">
-        <div className="flex flex-wrap items-center gap-2">
-          {isSignedIn &&
-            (ws.isLoading ? (
-              <span className="pill pill-ink">
-                <Loader2 className="h-3 w-3 animate-spin" />
-                Loading your business profile
-              </span>
-            ) : profile ? (
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm !h-auto !whitespace-normal py-2 text-left"
-                onClick={() => (own ? setAsking("fill-in") : fillIn())}
-                data-testid="button-prefill"
-              >
-                <UserRound className="h-4 w-4 shrink-0" />
-                {filledIn ? "Fill in again from my business profile" : "Fill in from my business profile"}
-              </button>
-            ) : (
-              <Link
-                href="/workspace/profile"
-                className="btn btn-ghost btn-sm !h-auto !whitespace-normal py-2 text-left"
-              >
-                Add a business profile to fill these in for you
-              </Link>
-            ))}
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => (mine ? setAsking("start-over") : reset())}
-            disabled={untouched}
-            data-testid="button-reset"
-          >
-            <RotateCcw className="h-4 w-4" />
-            {example ? "Restore example answers" : "Start over"}
-          </button>
-        </div>
-        {!isSignedIn && !example && (
+      {isSignedIn && (ws.isLoading || profile) && (
+        <div className="mt-4">
+          {ws.isLoading ? (
+            <span className="pill pill-ink">
+              <Loader2 className="h-3 w-3 animate-spin" />
+              Loading your business profile
+            </span>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm !h-auto !whitespace-normal py-2 text-left"
+              onClick={() => (own ? setAsking("fill-in") : fillIn())}
+              data-testid="button-prefill"
+            >
+              <UserRound className="h-4 w-4 shrink-0" />
+              {filledIn ? "Fill in again from my business profile" : "Fill in from my business profile"}
+            </button>
+          )}
           <p
-            className="mt-3 flex items-start gap-2 text-sm text-muted-foreground"
-            data-testid="text-anonymous"
+            role="status"
+            className="text-sm text-muted-foreground [&:not(:empty)]:mt-3"
+            data-testid="status-filled-in"
           >
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-            If you choose to sign in and keep your answers, this tab holds them for up to 30 minutes.
+            {filledIn && !own ? "Filled in from your business profile." : ""}
           </p>
-        )}
-        <p
-          role="status"
-          className="text-sm text-muted-foreground [&:not(:empty)]:mt-3"
-          data-testid="status-filled-in"
-        >
-          {filledIn && !own ? "Filled in from your business profile." : ""}
-        </p>
-      </div>
+        </div>
+      )}
 
       <ConfirmDialog
         open={asking === "start-over"}
@@ -546,144 +515,109 @@ function RequirementsCheck({ example }: { example: CheckerExample | undefined })
         </p>
       </ConfirmDialog>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[14rem_1fr]">
-        <ol className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:flex lg:flex-col" aria-label="Steps">
-          {STEPS.map((s, i) => {
-            const done = progress.stepsDone[i] ?? false;
-            return (
-              <li key={s}>
-                <button
-                  type="button"
-                  onClick={() => go(i)}
-                  aria-current={i === step ? "step" : undefined}
-                  className={cn(
-                    "relative flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm transition-colors lg:gap-3 lg:px-3",
-                    i === step
-                      ? "bg-accent font-medium text-accent-foreground"
-                      : "text-muted-foreground hover:bg-secondary",
-                  )}
-                  data-testid={"button-step-" + i}
-                >
-                  <span
-                    className={cn(
-                      "grid h-6 w-6 shrink-0 place-items-center rounded-full border font-mono text-[0.7rem]",
-                      done ? "border-primary bg-primary text-primary-foreground" : "border-border",
-                    )}
-                  >
-                    {done ? <Check className="h-3 w-3" /> : i + 1}
-                  </span>
-                  {s}
-                  {done && <span className="sr-only"> (answered)</span>}
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-
-        <div className="min-w-0">
-          <section
-            id="checker-step"
-            tabIndex={-1}
-            className="surface p-5 outline-none sm:p-8"
-            aria-label={STEPS[step]}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="eyebrow">
-                Step {step + 1} of {STEPS.length}
-              </p>
-              <span className="text-xs text-muted-foreground" data-testid="status-checker-progress">
-                {progress.answered} of {progress.asked} questions answered
-              </span>
-            </div>
-            <h2 className="font-display mt-2 text-2xl sm:text-3xl">{STEPS[step]}</h2>
-            <div className="mt-6 grid gap-8">
-              {step === 0 && (
-                <p className="rounded-xl border border-border bg-sidebar/50 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-                  <strong className="font-medium text-foreground">Quick guide to answer choices:</strong>{" "}
-                  &ldquo;I do not know&rdquo; tells Valo which extra facts a rule needs; &ldquo;Skip for
-                  now&rdquo; leaves a question open for later; &ldquo;Not applicable&rdquo; skips follow-up
-                  questions that do not fit your business.
+      <div className="mt-4 grid items-start gap-5 sm:mt-6 lg:grid-cols-[14rem_1fr] lg:gap-8">
+        <section
+          id="checker-step"
+          tabIndex={-1}
+          className="surface min-w-0 scroll-mt-20 p-4 outline-none sm:p-8 lg:col-start-2 lg:row-start-1"
+          aria-label={STEPS[step]}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="eyebrow">
+              Step {step + 1} of {STEPS.length}
+            </p>
+            <a
+              href="#checker-steps"
+              className="rounded-sm px-1 py-2 text-sm font-medium text-primary underline underline-offset-4 lg:hidden"
+            >
+              All steps
+            </a>
+          </div>
+          <h2 className="font-display mt-2 text-2xl sm:text-3xl">{STEPS[step]}</h2>
+          <p className="mt-1 text-sm text-muted-foreground" data-testid="status-checker-progress">
+            {progress.answered} of {progress.asked} questions answered
+          </p>
+          <div className="mt-4 grid gap-6 sm:mt-6 sm:gap-8">
+            <StepQuestions questions={CHECKER_QUESTIONNAIRE[step]?.questions ?? []} context={questions} />
+            {step === 0 && !isSignedIn && !inUse.has("businessName") && (
+              <p className="hint">We never ask for your business name here.</p>
+            )}
+            {RULE_FAMILIES.filter((family) => RULE_STEPS[family] === step && inUse.has(family)).map(
+              (family) =>
+                families.has(family) ? (
+                  <RuleQuestions
+                    key={family}
+                    family={family}
+                    titles={inUse.get(family) ?? []}
+                    facts={facts}
+                    sent={final}
+                    onChange={setFacts}
+                    onGoTo={goToQuestion}
+                  />
+                ) : example ? null : (
+                  <NameQuestionsNeedSignIn
+                    key={family}
+                    titles={inUse.get(family) ?? []}
+                    onKeep={stashForAuth}
+                  />
+                ),
+            )}
+            {rulesInUse.isError && RULE_STEP_NUMBERS.has(step) && (
+              <Notice title="Some questions could not be loaded">
+                Some requirements ask questions of their own, and they could not be loaded just now. You can
+                still check your requirements: those requirements will say what more they need. Reload the
+                page to try again.
+              </Notice>
+            )}
+            {step === REVIEW && (
+              <>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  You can change any answer, or leave it as it is. Where an answer is missing, your results
+                  say what more is needed. Results come from published rules checked against official sources.
                 </p>
-              )}
-              <StepQuestions questions={CHECKER_QUESTIONNAIRE[step]?.questions ?? []} context={questions} />
-              {step === 0 && !isSignedIn && !inUse.has("businessName") && (
-                <p className="hint">We never ask for your business name here.</p>
-              )}
-              {RULE_FAMILIES.filter((family) => RULE_STEPS[family] === step && inUse.has(family)).map(
-                (family) =>
-                  families.has(family) ? (
-                    <RuleQuestions
-                      key={family}
-                      family={family}
-                      titles={inUse.get(family) ?? []}
-                      facts={facts}
-                      sent={final}
-                      onChange={setFacts}
-                      onGoTo={goToQuestion}
-                    />
-                  ) : example ? null : (
-                    <NameQuestionsNeedSignIn
-                      key={family}
-                      titles={inUse.get(family) ?? []}
-                      onKeep={stashForAuth}
-                    />
-                  ),
-              )}
-              {rulesInUse.isError && RULE_STEP_NUMBERS.has(step) && (
-                <Notice title="Some questions could not be loaded">
-                  Some requirements ask questions of their own, and they could not be loaded just now. You can
-                  still check your requirements: those requirements will say what more they need. Reload the
-                  page to try again.
-                </Notice>
-              )}
-              {step === REVIEW && (
-                <>
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    You can change any answer, or leave it as it is. Where an answer is missing, your results
-                    say what more is needed.
-                  </p>
-                  <Review sent={final} asked={askedNow} onEdit={go} />
-                </>
-              )}
-            </div>
+                <Review sent={final} asked={askedNow} onEdit={go} />
+              </>
+            )}
+          </div>
 
-            <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => go(step - 1)}
+              disabled={step === 0}
+              data-testid="button-back"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back
+            </button>
+            {step < REVIEW ? (
               <button
                 type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => go(step - 1)}
-                disabled={step === 0}
-                data-testid="button-back"
+                className="btn btn-primary"
+                onClick={() => go(step + 1)}
+                disabled={step === TURNOVER && !!amountError}
+                data-testid="button-next"
               >
-                <ArrowLeft className="h-4 w-4" />
-                Back
+                Continue
+                <ArrowRight className="h-4 w-4" />
               </button>
-              {step < REVIEW ? (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => go(step + 1)}
-                  disabled={step === TURNOVER && !!amountError}
-                  data-testid="button-next"
-                >
-                  Continue
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={run}
-                  disabled={preview.isPending || !!amountError}
-                  data-testid="button-run"
-                >
-                  {preview.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {result ? "Check again" : example ? "Check example requirements" : "Check my requirements"}
-                </button>
-              )}
-            </div>
-          </section>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={run}
+                disabled={preview.isPending || !!amountError}
+                data-testid="button-run"
+              >
+                {preview.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                {result ? "Check again" : example ? "Check example requirements" : "Check my requirements"}
+              </button>
+            )}
+          </div>
+        </section>
 
+        <div className="min-w-0 empty:hidden lg:col-start-2 lg:row-start-2">
           {err && (
             <p
               role="alert"
@@ -797,6 +731,74 @@ function RequirementsCheck({ example }: { example: CheckerExample | undefined })
                 </Notice>
               )}
             </section>
+          )}
+        </div>
+        <div
+          id="checker-steps"
+          tabIndex={-1}
+          className="min-w-0 scroll-mt-20 lg:col-start-1 lg:row-start-1 lg:row-span-2"
+        >
+          <h2 className="mb-2 font-semibold lg:sr-only">All steps</h2>
+          <ol className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:flex lg:flex-col" aria-label="Steps">
+            {STEPS.map((s, i) => {
+              const done = progress.stepsDone[i] ?? false;
+              return (
+                <li key={s}>
+                  <button
+                    type="button"
+                    onClick={() => go(i)}
+                    aria-current={i === step ? "step" : undefined}
+                    className={cn(
+                      "relative flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm transition-colors lg:gap-3 lg:px-3",
+                      i === step
+                        ? "bg-accent font-medium text-accent-foreground"
+                        : "text-muted-foreground hover:bg-secondary",
+                    )}
+                    data-testid={"button-step-" + i}
+                  >
+                    <span
+                      className={cn(
+                        "grid h-6 w-6 shrink-0 place-items-center rounded-full border font-mono text-[0.7rem]",
+                        done ? "border-primary bg-primary text-primary-foreground" : "border-border",
+                      )}
+                    >
+                      {done ? <Check className="h-3 w-3" /> : i + 1}
+                    </span>
+                    {s}
+                    {done && <span className="sr-only"> (answered)</span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+            {isSignedIn && !ws.isLoading && !profile && (
+              <Link
+                href="/workspace/profile"
+                className="btn btn-ghost btn-sm !h-auto !whitespace-normal py-2 text-left"
+              >
+                Add a business profile to fill these in for you
+              </Link>
+            )}
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => (mine ? setAsking("start-over") : reset())}
+              disabled={untouched}
+              data-testid="button-reset"
+            >
+              <RotateCcw className="h-4 w-4" />
+              {example ? "Restore example answers" : "Start over"}
+            </button>
+          </div>
+          {!isSignedIn && !example && (
+            <p
+              className="mt-3 flex items-start gap-2 text-sm text-muted-foreground"
+              data-testid="text-anonymous"
+            >
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+              If you choose to sign in and keep your answers, this tab holds them for up to 30 minutes.
+            </p>
           )}
         </div>
       </div>

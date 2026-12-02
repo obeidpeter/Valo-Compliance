@@ -413,6 +413,32 @@ test("on a phone, each server-rendered page hydrates without a mismatch, fits 36
   assert.deepEqual(problems, []);
 });
 
+test("the phone home shortcuts appear after the introductory actions and stay available on other pages", async () => {
+  const { page, close } = await web.phone("/");
+  try {
+    await ready(page);
+    const dock = page.getByTestId("mobile-dock");
+    await expect(dock).toBeHidden();
+    await expect(dock).toHaveAttribute("inert", "");
+    await page.evaluate(
+      "window.scrollTo({ top: document.getElementById('home-introduction').getBoundingClientRect().bottom + window.scrollY + 100, behavior: 'instant' })",
+    );
+    await expect(dock).toBeVisible();
+    await expect(dock).not.toHaveAttribute("inert", "");
+    await expect(dock.getByRole("link", { name: "Check requirements" })).toHaveAttribute("href", "/checker");
+    await page.evaluate("window.scrollTo({ top: 0, behavior: 'instant' })");
+    await expect(dock).toBeHidden();
+    await page.getByTestId("link-hero-documents").click();
+    await expect(page).toHaveURL(/\/library\?type=template$/);
+    await expect(dock).toBeVisible();
+    await page.goBack();
+    await page.evaluate("window.scrollTo({ top: 0, behavior: 'instant' })");
+    await expect(dock).toBeHidden();
+  } finally {
+    await close();
+  }
+});
+
 test("a server-rendered page's opened menu fits a short screen and a phone on its side: every control in it comes to rest on screen and clear of the bottom bar", async () => {
   const problems: string[] = [];
   // Every server-rendered page has the same header, so two stand for them: the home page and a page
@@ -674,7 +700,14 @@ test("library cards show approved naira prices and free access before and after 
   const signIn = "/sign-in?start=download-" + free!.id + "-" + free!.slug;
   catalogueItems = [
     { ...free!, access: "free", freeDownloadPath: "/api/workspace/templates/" + free!.id + "/files/docx" },
-    { ...priced!, access: "premium", amountKobo: 400000, priceId, premiumDownloadPath: purchaserFile },
+    {
+      ...priced!,
+      title: "Employment agreement for a full-time employee",
+      access: "premium",
+      amountKobo: 400000,
+      priceId,
+      premiumDownloadPath: purchaserFile,
+    },
     { ...unpriced!, access: "premium" },
   ];
   try {
@@ -691,8 +724,36 @@ test("library cards show approved naira prices and free access before and after 
     try {
       await ready(page);
       await expect(page.locator('li[data-testid^="card-item-"] a a')).toHaveCount(0);
+      await page.setViewportSize({ width: 390, height: 844 });
+      const filters = page.getByRole("button", { name: "Filters", exact: true });
+      await expect(filters).toHaveAttribute("aria-expanded", "false");
+      await expect(page.getByTestId("select-access")).toBeHidden();
+      await expect(page.getByTestId("text-result-count")).toHaveText("3 results");
+      await filters.click();
+      await expect(filters).toHaveAttribute("aria-expanded", "true");
       await page.getByTestId("select-access").selectOption("premium");
       await expect(page.getByTestId("card-access")).toHaveText(["Premium · ₦4,000.00", "Premium"]);
+      await filters.click();
+      await expect(page.getByTestId("select-access")).toBeHidden();
+      await page.evaluate("window.scrollTo(0, 0)");
+      const paidCard = page.getByTestId("link-item-" + priced!.slug);
+      const titleBox = await paidCard
+        .getByText("Employment agreement for a full-time employee")
+        .boundingBox();
+      const priceBox = await paidCard.getByTestId("card-access").boundingBox();
+      const dock = await page.getByTestId("mobile-dock").boundingBox();
+      assert.ok(
+        titleBox &&
+          priceBox &&
+          dock &&
+          titleBox.y + titleBox.height <= dock.y &&
+          priceBox.y + priceBox.height <= dock.y,
+        "the first paid template's title and price fit above the phone dock before scrolling",
+      );
+      await expect(
+        page.getByTestId("list-active-filters").getByRole("button", { name: /Premium templates/ }),
+      ).toBeVisible();
+      await filters.click();
       await expect(page.getByTestId("card-licence")).toHaveAttribute("href", licence);
       await expect(page.getByTestId("card-checkout")).toHaveCount(0);
       await expect(page.getByTestId("card-download")).toHaveCount(0);
@@ -700,6 +761,15 @@ test("library cards show approved naira prices and free access before and after 
       await expect(page.getByTestId("card-access")).toHaveText(["Free"]);
       await expect(page.getByTestId("card-download")).toHaveAttribute("href", signIn);
       await expect(page.getByTestId("card-checkout")).toHaveCount(0);
+      await filters.click();
+      await page
+        .getByTestId("list-active-filters")
+        .getByRole("button", { name: /Access: Free/ })
+        .click();
+      await expect(page.getByTestId("card-access")).toHaveCount(3);
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await expect(filters).toBeHidden();
+      await expect(page.getByTestId("select-access")).toBeVisible();
     } finally {
       await close();
     }
@@ -737,6 +807,7 @@ test("the library's filters, sort and page live in its address: the server rende
     const { page, unknown, errors, close } = await web.phone("/library");
     try {
       await ready(page);
+      await page.getByRole("button", { name: "Filters", exact: true }).click();
       await page.getByTestId("select-category").selectOption("Finance and operations");
       await page.getByTestId("select-access").selectOption("free");
       await page.getByTestId("select-industry").selectOption(industry.slug);
@@ -1366,10 +1437,39 @@ test("all industry pages put the introduction and walkthrough before templates a
         ),
         ind.slug,
       );
+      for (const id of ["ind-guidance", "ind-templates", "ind-rules"]) {
+        const jump = html.indexOf(`href="#${id}"`);
+        assert.ok(jump >= 0 && jump < headings[0]!, `${ind.slug} links to ${id} before the introduction`);
+      }
       assert.ok(html.includes(`/resources/${ind.slug}-industry_pack?fromIndustry=${ind.slug}`), ind.slug);
     }
   } finally {
     industryGuides = null;
+  }
+});
+
+test("industry section links take a phone visitor to the named heading, including the empty guidance section", async () => {
+  const { page, close } = await web.phone("/industries/" + industries.at(-1)!.slug);
+  try {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const nav = page.getByRole("navigation", { name: "On this industry page" });
+    for (const [label, heading] of [
+      ["Practical guides", "Practical guides for this industry"],
+      ["Templates", "Templates"],
+      ["Regulatory guidance", "Regulatory guidance"],
+    ] as const) {
+      const link = nav.getByRole("link", { name: label, exact: true });
+      await link.press("Enter");
+      const target = page.getByRole("heading", { name: heading, exact: true });
+      await expect(target).toBeFocused();
+      await expect(target).toBeInViewport();
+      const box = await target.boundingBox();
+      const masthead = await page.locator("header.masthead").boundingBox();
+      assert.ok(box && masthead && box.y >= masthead.y + masthead.height, `${label} clears the header`);
+    }
+    await expect(page.getByText("No regulatory guide is filed specifically", { exact: false })).toBeVisible();
+  } finally {
+    await close();
   }
 });
 

@@ -55,7 +55,7 @@ function Hero() {
       }
       aria-labelledby="home-title"
     >
-      <div className="min-w-0">
+      <div id="home-introduction" className="min-w-0">
         <p className="eyebrow">For Nigerian small businesses</p>
         <h1
           id="home-title"
