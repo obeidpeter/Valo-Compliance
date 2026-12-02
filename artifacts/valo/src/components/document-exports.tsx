@@ -6,6 +6,7 @@ import {
   useRetryDocumentExport,
 } from "@workspace/api-client-react";
 import { describeError } from "@/lib/api";
+import { backgroundJobsPaused } from "@/lib/env";
 import { FILE_FORMAT_NAMES } from "@/lib/file-formats";
 import { formatDateTime, formatFileSize } from "@/lib/format";
 import { canUseWebShare, shareExportFile } from "@/lib/share-file";
@@ -114,6 +115,7 @@ export function DocumentExports({
   onJumpToMissing?: () => void;
 }) {
   const checkbox = useId();
+  const paused = backgroundJobsPaused();
   const [acknowledged, setAcknowledged] = useState(false);
   const [canShare, setCanShare] = useState(false);
   const [sharingId, setSharingId] = useState<string | null>(null);
@@ -124,7 +126,7 @@ export function DocumentExports({
   const jobs = useListDocumentExports(documentId, {
     query: {
       refetchInterval: (query) =>
-        query.state.data?.some((job) => ["queued", "running", "retrying"].includes(job.status))
+        !paused && query.state.data?.some((job) => ["queued", "running", "retrying"].includes(job.status))
           ? 2000
           : false,
       refetchOnWindowFocus: true,
@@ -152,16 +154,25 @@ export function DocumentExports({
     }
   }
 
-  return (
-    <section
-      id="private-exports"
-      className="scroll-mt-24 rounded-md border border-border bg-card p-5"
-      aria-labelledby="export-heading"
-      data-testid="private-exports"
+  const printPreview = onPrintPreview && (
+    <button
+      type="button"
+      className="btn btn-ghost btn-sm"
+      onClick={onPrintPreview}
+      data-testid="button-print-preview"
     >
-      <h2 id="export-heading" className="font-display text-2xl">
-        Download this document
-      </h2>
+      <Printer className="h-4 w-4" aria-hidden="true" /> Print preview
+    </button>
+  );
+  const preparation = paused ? (
+    <div className="mt-3 grid justify-items-start gap-3">
+      <p className="text-sm text-muted-foreground">
+        Making new Word and PDF files is paused. You can still download files that are ready below.
+      </p>
+      {printPreview}
+    </div>
+  ) : (
+    <>
       <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
         A Word file and a PDF are made from the same saved version. A finished file is made once nothing is
         missing from the details Valo checks; a draft copy says on every page that it is a draft. The file is
@@ -315,17 +326,21 @@ export function DocumentExports({
             }}
           />
         ))}
-        {onPrintPreview && (
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={onPrintPreview}
-            data-testid="button-print-preview"
-          >
-            <Printer className="h-4 w-4" aria-hidden="true" /> Print preview
-          </button>
-        )}
+        {printPreview}
       </div>
+    </>
+  );
+  return (
+    <section
+      id="private-exports"
+      className="scroll-mt-24 rounded-md border border-border bg-card p-5"
+      aria-labelledby="export-heading"
+      data-testid="private-exports"
+    >
+      <h2 id="export-heading" className="font-display text-2xl">
+        {paused ? "Document files" : "Download this document"}
+      </h2>
+      {preparation}
       {jobs.isLoading && (
         <p className="mt-4 text-sm" role="status">
           Loading your files…
@@ -354,11 +369,13 @@ export function DocumentExports({
                     job.downloadUrl ? "pill-forest" : job.status === "failed" ? "pill-ochre" : "pill-ink",
                   )}
                 >
-                  {job.errorCode === "EXPORT_EXPIRED"
-                    ? "expired"
-                    : job.status === "ready" && !job.downloadUrl
-                      ? "download unavailable"
-                      : STATUS_WORDS[job.status]}
+                  {paused && ["queued", "running", "retrying"].includes(job.status)
+                    ? "preparation paused"
+                    : job.errorCode === "EXPORT_EXPIRED"
+                      ? "expired"
+                      : job.status === "ready" && !job.downloadUrl
+                        ? "download unavailable"
+                        : STATUS_WORDS[job.status]}
                 </span>
               </p>
               {(job.size !== null || job.attempts > 1) && (
@@ -378,8 +395,10 @@ export function DocumentExports({
               )}
               {job.errorCode && (
                 <p className="mt-1 break-words text-sm text-destructive">
-                  {FAILURES[job.errorCode] ??
-                    `The file could not be made. If you write to us about it, quote ${job.errorCode}.`}{" "}
+                  {paused
+                    ? "This file is unavailable. New file preparation is paused."
+                    : (FAILURES[job.errorCode] ??
+                      `The file could not be made. If you write to us about it, quote ${job.errorCode}.`)}{" "}
                   Your saved document has not been changed.
                 </p>
               )}
@@ -410,7 +429,7 @@ export function DocumentExports({
                 )}
               </div>
             )}
-            {job.status === "failed" && (
+            {!paused && job.status === "failed" && (
               <button
                 className="btn btn-ghost btn-sm"
                 disabled={retry.isPending}

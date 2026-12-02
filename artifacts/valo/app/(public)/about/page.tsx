@@ -2,12 +2,15 @@ import { ArrowRight } from "lucide-react";
 import { PageHeader } from "@/components/page-parts";
 import { PublicLink } from "@/components/public-link";
 import { launchedSite } from "@/lib/launch";
+import { backgroundJobsPaused } from "@/lib/env";
 import { fixedPageMetadata } from "@/server/page-metadata";
 
 const WORKS = [
   [
     "Your documents",
-    "Make invoices, quotations, receipts and payment reminders in a private editor that keeps every earlier version. Download your own documents as PDF or Word files.",
+    backgroundJobsPaused()
+      ? "Make invoices, quotations, receipts and payment reminders in a private editor. Save versions and print your document preview."
+      : "Make invoices, quotations, receipts and payment reminders in a private editor that keeps every earlier version. Download your own documents as PDF or Word files.",
   ],
   [
     "Requirements check",
@@ -15,7 +18,9 @@ const WORKS = [
   ],
   [
     "Tasks and reminders",
-    "Turn a result into a task of your own, with a date you confirm. You can save how you want to be reminded; the reminders screen says whether a reminder can be sent yet.",
+    backgroundJobsPaused()
+      ? "Turn a result into a task, confirm a due date and download alerts for your calendar."
+      : "Turn a result into a task of your own, with a date you confirm. You can save how you want to be reminded; the reminders screen says whether a reminder can be sent yet.",
   ],
   [
     "Drafting assistant",

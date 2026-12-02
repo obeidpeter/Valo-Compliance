@@ -28,6 +28,28 @@ const refused = () =>
     }),
   });
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+test("the domain probe verifies the worker pause advertised by Autoscale", async () => {
+  const env = {
+    VALO_WORKER_TOPOLOGY: "replit-autoscale-web",
+    VALO_TRUSTED_ORIGIN: "https://valo.example.invalid",
+  };
+  const body = { status: "ok", mode: "production-rehearsal", customerTrafficEnabled: false };
+  const paused = standIn(
+    () => new Response(JSON.stringify(body), { headers: { "X-Valo-Worker": "paused" } }),
+  );
+  assert.equal((await checkDomain(env, "production", paused.fetcher)).passed, true);
+  assert.equal((await checkDomain(env, "production", standIn(() => json(body)).fetcher)).passed, false);
+  assert.equal(
+    (
+      await checkDomain(
+        { ...env, VALO_WORKER_TOPOLOGY: "replit-reserved-vm-same-app" },
+        "production",
+        paused.fetcher,
+      )
+    ).passed,
+    false,
+  );
+});
 const publishableKey = (mode: "test" | "live", host: string) =>
   `pk_${mode}_${Buffer.from(`${host}$`).toString("base64")}`;
 /** Every request is a GET without a credential or a cookie that follows no redirect, within the limit. */

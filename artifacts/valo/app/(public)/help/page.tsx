@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/page-parts";
 import { PublicLink } from "@/components/public-link";
 import { HelpFilter } from "@/islands/help-filter";
 import { launchedSite } from "@/lib/launch";
+import { backgroundJobsPaused } from "@/lib/env";
 import { fixedPageMetadata } from "@/server/page-metadata";
 
 /** A link inside an answer. */
@@ -41,9 +42,12 @@ const GROUPS: { title: string; questions: [question: string, answer: ReactNode][
       [
         "Can I download my document as a PDF or Word file?",
         <>
-          Open the saved draft in <To href="/workspace/documents">My documents</To>, then choose an available
-          format. Check the export status before downloading. For a blank starting file, open{" "}
-          <To href="/library?type=template">Templates</To> and check the edition’s available formats.
+          Open the saved draft in <To href="/workspace/documents">My documents</To>.{" "}
+          {backgroundJobsPaused()
+            ? "Making new PDF and Word files is paused. Use Print preview or download a file that is already ready."
+            : "Choose an available format and check the export status before downloading."}{" "}
+          For a blank starting file, open <To href="/library?type=template">Templates</To> and check the
+          edition’s available formats.
         </>,
       ],
       [
@@ -84,7 +88,9 @@ const GROUPS: { title: string; questions: [question: string, answer: ReactNode][
       ["What time zone are dates and times in?", "Lagos time, wherever you are."],
       [
         "Will Valo remind me about a due date?",
-        "Only if you turn reminders on, and only for a task with a due date you have confirmed. Valo does not send reminder emails to customers yet. You can save your choices now, and the Reminders page shows what has happened to each reminder.",
+        backgroundJobsPaused()
+          ? "Email reminders are paused. Open Reminders in your workspace to download calendar alerts for confirmed due dates."
+          : "Only if you turn reminders on, and only for a task with a due date you have confirmed. Valo does not send reminder emails to customers yet. You can save your choices now, and the Reminders page shows what has happened to each reminder.",
       ],
     ],
   },
@@ -101,7 +107,9 @@ const GROUPS: { title: string; questions: [question: string, answer: ReactNode][
       ],
       [
         "How do I get a copy of my data, or ask for it to be corrected or deleted?",
-        'Sign in and choose "Privacy and data". It is in the account menu at the top of the page, and in the menu on a phone. There you can download a copy of your workspace data and save a correction or deletion request for staff.',
+        backgroundJobsPaused()
+          ? 'Sign in and choose "Privacy and data" in the account menu. Download an existing ready file before it expires, or select "Full data request" to ask staff for a copy. You can also ask staff to correct or delete your data.'
+          : 'Sign in and choose "Privacy and data". It is in the account menu at the top of the page, and in the menu on a phone. There you can download a copy of your workspace data and save a correction or deletion request for staff.',
       ],
       ...(launchedSite() ? [] : [REAL_DETAILS]),
     ],

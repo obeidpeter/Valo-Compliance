@@ -9,6 +9,16 @@ import {
 } from "./host-compatibility";
 import { REPLIT_CHROMIUM } from "../../platform/chromium";
 
+test("the one-machine Autoscale deployment budgets the API and operator with zero worker connections", () => {
+  const paused = { VALO_WORKER_TOPOLOGY: "replit-autoscale-web", VALO_WORKER_REPLICAS: "0" };
+  assert.deepEqual(connectionBudget(paused), { api: 26, worker: 0, workers: 0, operator: 5, total: 31 });
+  for (const count of ["1", undefined]) {
+    assert.throws(() => connectionBudget({ ...paused, VALO_WORKER_REPLICAS: count }), {
+      code: "INVALID_WORKER_REPLICAS",
+    });
+  }
+});
+
 test("the connections a deployment may open are each pool at its maximum, in the API and each worker, with the operator's margin", () => {
   // The defaults: 10 and 10, the drafting and review logins' 2 each and the erasure's lock 2; the worker
   // has the queue's 3 too; the operator's commands, the migration's 1, the publisher's 2 and a backup's 2.

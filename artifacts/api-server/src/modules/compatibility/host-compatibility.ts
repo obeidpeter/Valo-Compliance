@@ -9,6 +9,7 @@ import {
 import { closeRenderer, renderDocument } from "../../lib/valo-render";
 import { chromiumLaunchPath, REPLIT_CHROMIUM } from "../../platform/chromium";
 import { codeOf } from "./error-code";
+import { workerPaused } from "../../platform/worker-topology";
 
 /**
  * OPS-007's checks of a host (docs/architecture/host-compatibility.md), each answered with numbers,
@@ -75,7 +76,7 @@ export const OPERATOR_CONNECTIONS = 1 + PUBLISHER_POOL_MAX + 2;
 /**
  * The connections the serving processes may hold at once, each pool at its maximum: the application's
  * and the customer requests' pools, the drafting and review logins' and the erasure's lock, in the API
- * (one process in the reviewed topology) and in each worker replica, which has the queue's own pool too,
+ * (one machine maximum on Autoscale) and in each worker replica, which has the queue's own pool too,
  * with the margin for the operator's commands.
  */
 export function connectionBudget(env: Environment) {
@@ -85,9 +86,10 @@ export function connectionBudget(env: Environment) {
     2 * SERVICE_LOGIN_POOL_MAX +
     ERASURE_LOCK_POOL_MAX;
   const replicas = env.VALO_WORKER_REPLICAS ?? "1";
-  if (!/^[1-9][0-9]?$/.test(replicas)) throw Object.assign(Error(), { code: "INVALID_WORKER_REPLICAS" });
+  const valid = workerPaused(env) ? replicas === "0" : /^[1-9][0-9]?$/.test(replicas);
+  if (!valid) throw Object.assign(Error(), { code: "INVALID_WORKER_REPLICAS" });
   const workers = Number(replicas);
-  const worker = pools + QUEUE_POOL_MAX;
+  const worker = workers ? pools + QUEUE_POOL_MAX : 0;
   return {
     api: pools,
     worker,

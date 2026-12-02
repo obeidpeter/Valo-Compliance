@@ -26,6 +26,7 @@ import {
 import { reminderEmailConfiguration, automaticReminderDeliveryReady } from "./valo-reminder-resend";
 import { singleRow } from "../../platform/rows";
 import { recordConsentChange } from "../../lib/consent-changes";
+import { workerPaused } from "../../platform/worker-topology";
 
 const emailBlocker =
   "Development email needs an approved sender and an owner-controlled test recipient. Preferences are saved; inbox delivery has not been verified.";
@@ -145,6 +146,7 @@ async function scheduleTask(
   task: typeof valoTasks.$inferSelect,
   context?: ScheduleContext,
 ) {
+  if (workerPaused()) return;
   const prefs =
     context?.prefs !== undefined
       ? context.prefs
@@ -404,11 +406,13 @@ export async function getReminderPreferences(actor: WorkspaceActor) {
       revision: row?.revision ?? 0,
       timezone: "Africa/Lagos",
       deliveryAvailable: automaticReminderDeliveryReady(),
-      deliveryBlocker: automaticReminderDeliveryReady()
-        ? "Development test delivery only. Provider acceptance is not inbox delivery."
-        : reminderEmailConfiguration()
-          ? "Automatic reminder dispatch is paused. Preferences are saved; inbox delivery is unverified."
-          : emailBlocker,
+      deliveryBlocker: workerPaused()
+        ? "Automatic reminders are paused on this site."
+        : automaticReminderDeliveryReady()
+          ? "Development test delivery only. Provider acceptance is not inbox delivery."
+          : reminderEmailConfiguration()
+            ? "Automatic reminder dispatch is paused. Preferences are saved; inbox delivery is unverified."
+            : emailBlocker,
     });
   });
 }
@@ -417,6 +421,8 @@ export async function saveReminderPreferences(actor: WorkspaceActor, raw: unknow
     .refine((i) => !i.enabled || i.offsets.length > 0, "Choose a reminder timing when reminders are enabled")
     .refine((i) => new Set(i.offsets).size === i.offsets.length, "Reminder offsets must be distinct")
     .parse(raw);
+  if (input.enabled && workerPaused())
+    throw new ValoProblem(503, "Automatic reminders are paused. You can still keep track of tasks here.");
   await workspaceTransaction(actor, async (tx) => {
     const [old] = await tx
       .select()

@@ -13,6 +13,7 @@ import { deployedPreflight, productionPreflight } from "./valo-production-readin
 import { privateStorageScope, privateObjectName } from "./valo-storage-scope";
 import { parseSiteOrigin } from "./site-origin";
 import { environment, setting } from "./settings";
+import { workerPaused } from "./worker-topology";
 
 type Environment = Record<string, string | undefined>;
 type Query = (sql: string) => Promise<{ rows: Record<string, unknown>[] }>;
@@ -49,9 +50,10 @@ export function rehearsalConfiguration(
     !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(
       env.VALO_PRODUCTION_DATABASE_ID ?? "",
     ) ||
-    env.VALO_EXTERNAL_MONITORING !== "healthchecks" ||
-    !env.VALO_WORKER_MONITOR_URL ||
-    !env.VALO_OPERATIONS_MONITOR_URL ||
+    (!workerPaused(env) &&
+      (env.VALO_EXTERNAL_MONITORING !== "healthchecks" ||
+        !env.VALO_WORKER_MONITOR_URL ||
+        !env.VALO_OPERATIONS_MONITOR_URL)) ||
     // Without trusted proxy ranges every anonymous client behind the ingress shares one quota.
     !env.VALO_TRUSTED_PROXY_CIDRS?.trim()
   )

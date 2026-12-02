@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { Download, Share2 } from "lucide-react";
 import { useListWorkspaceExports, getListWorkspaceExportsQueryKey } from "@workspace/api-client-react";
 import { FILE_FORMAT_NAMES } from "@/lib/file-formats";
+import { backgroundJobsPaused } from "@/lib/env";
 import { formatDateTime } from "@/lib/format";
 import { canUseWebShare, shareExportFile } from "@/lib/share-file";
 import { ErrorState, Skel } from "./states";
@@ -90,7 +91,9 @@ export function LibraryExports() {
         </ul>
       ) : (
         <p className="text-sm text-muted-foreground">
-          No files yet. Open a document to make a Word file or a PDF from it.
+          {backgroundJobsPaused()
+            ? "No files yet. You can open a saved document to print its preview."
+            : "No files yet. Open a document to make a Word file or a PDF from it."}
         </p>
       )}
     </section>

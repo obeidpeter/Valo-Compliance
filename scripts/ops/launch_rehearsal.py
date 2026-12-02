@@ -1,5 +1,5 @@
-"""Reserved VM entry point. Configuration must be supplied through deployment secrets.
-No database creation/migration, provider provisioning or activation by defaults.
+"""Start the pinned production host. Autoscale runs only the web app, API and ingress.
+Database creation, migrations and launch approval belong to the separate operator commands.
 """
 import json
 import os
@@ -10,20 +10,20 @@ import tempfile
 import threading
 from recovery_archive import require
 from runtime_host import run
-from release_manifest import verify
 
 
-def launch(replit=False):
+def launch(replit_target=None):
     os.umask(0o077)
     root = Path(__file__).resolve().parents[2]
     env = dict(os.environ)
     require(env.get('NODE_ENV') == 'production' and env.get('VALO_RUNTIME_ACTIVATION') == 'private-rehearsal-v1', 'EXPLICIT_REHEARSAL_REQUIRED')
-    if replit:
+    if replit_target is not None:
         from replit_source import verify_source
-        from replit_release import serving_environment
+        from replit_release import release_target, serving_environment
         verify_source(root, env.get('VALO_RELEASE_SHA', ''), env.get('VALO_RELEASE_SOURCE_SHA256', ''))
-        env = serving_environment(env)
-    verify(root, env.get('VALO_RELEASE_SHA', ''))
+        require(release_target(root) == replit_target, 'REPLIT_RELEASE_PROFILE_MISMATCH')
+        env = serving_environment(env, autoscale=replit_target == 'autoscale')
+    # runtime_configuration verifies the compiled manifest once before any process starts.
     # Deployment starts without workspace recovery files or a dependency on Git metadata.
     require(not (root / 'generated-artifacts').exists(), 'CLEAN_PRODUCTION_APP_REQUIRED')
     state = Path(tempfile.gettempdir()) / 'valo-production-runtime'
@@ -38,13 +38,15 @@ def launch(replit=False):
     stopped = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stopped.set())
     signal.signal(signal.SIGINT, lambda *_: stopped.set())
-    run(config, env, stopped, replit=replit)
+    run(config, env, stopped, replit=replit_target is not None)
 
 
 if __name__ == '__main__':
     try:
-        require(sys.argv[1:] in ([], ['--replit']), 'REHEARSAL_COMMAND_INVALID')
-        launch(replit=sys.argv[1:] == ['--replit'])
+        targets = {(): None, ('--replit',): 'vm', ('--replit-autoscale',): 'autoscale'}
+        args = tuple(sys.argv[1:])
+        require(args in targets, 'REHEARSAL_COMMAND_INVALID')
+        launch(targets[args])
     except Exception as error:
         from replit_release import failure_code
         print('PRODUCTION_REHEARSAL_START_FAILED ' + failure_code(error), file=sys.stderr)

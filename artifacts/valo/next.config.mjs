@@ -17,6 +17,7 @@ const nextConfig = {
     NEXT_PUBLIC_BASE_PATH: (process.env.BASE_PATH || "/").replace(/\/$/, ""),
     // The profile this build is for, which its banner names (docs/architecture/launch-profiles.md).
     NEXT_PUBLIC_VALO_ENVIRONMENT: process.env.VALO_ENVIRONMENT || "",
+    NEXT_PUBLIC_VALO_WORKER_PAUSED: String(process.env.VALO_WORKER_TOPOLOGY === "replit-autoscale-web"),
   },
   transpilePackages: ["@workspace/api-client-react", "@workspace/api-zod"],
   async headers() {

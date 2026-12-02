@@ -1,8 +1,10 @@
 import { fileURLToPath } from "node:url";
+import { assertWorkerMayStart } from "../platform/worker-topology";
 import { initializeApplicationRuntime } from "../platform/valo-runtime-activation";
 import { launchBuiltWorker, superviseWorker } from "../lib/valo-worker-supervisor";
 import { ExternalMonitor, externalMonitorConfiguration } from "../platform/valo-external-monitor";
 
+assertWorkerMayStart();
 await initializeApplicationRuntime();
 const monitoring = new ExternalMonitor(externalMonitorConfiguration(), (event) =>
   console.log(JSON.stringify(event)),

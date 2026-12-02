@@ -3,7 +3,14 @@ import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Router } from "wouter";
-import { getListWorkspaceExportsQueryKey, type LibraryExport } from "@workspace/api-client-react";
+import {
+  getListDocumentExportsQueryKey,
+  getListWorkspaceExportsQueryKey,
+  type ExportJob,
+  type LibraryExport,
+} from "@workspace/api-client-react";
+import { DocumentExports } from "./document-exports";
+import { WorkspaceExportJobs } from "./workspace-export-jobs";
 import { LibraryExports } from "./library-exports";
 
 // DOC-005: "successful exports appear in the business library and remain linked to the template
@@ -84,6 +91,71 @@ test("an empty business library says no export is ready yet", () => {
   const html = render([]);
   assert.ok(html.includes("No files yet."), html);
   assert.ok(!html.includes("Made from template"), html);
+});
+
+test("a paused web release keeps ready downloads and printing available without offering new background exports or retries", () => {
+  const previous = process.env.NEXT_PUBLIC_VALO_WORKER_PAUSED;
+  try {
+    const client = new QueryClient();
+    const ready: ExportJob = {
+      id: fromTemplate.id,
+      documentId: fromTemplate.documentId,
+      revisionId: fromTemplate.revisionId,
+      revision: fromTemplate.revision,
+      format: "pdf",
+      renderVersion: "test",
+      sourceHash: "test",
+      finished: false,
+      status: "ready",
+      attempts: 1,
+      errorCode: null,
+      checksum: "test",
+      size: 20,
+      downloadUrl: fromTemplate.downloadUrl,
+      expiresAt: null,
+      createdAt: fromTemplate.readyAt,
+      updatedAt: fromTemplate.readyAt,
+    };
+    client.setQueryData(getListDocumentExportsQueryKey(ready.documentId), [
+      ready,
+      { ...ready, id: "failed", status: "failed", errorCode: "EXPORT_EXPIRED", downloadUrl: null },
+      { ...ready, id: "waiting", status: "queued", downloadUrl: null },
+    ]);
+    const draw = () =>
+      renderToStaticMarkup(
+        <QueryClientProvider client={client}>
+          <DocumentExports
+            documentId={ready.documentId}
+            revisionId={ready.revisionId}
+            revisionNumber={ready.revision}
+            disabled={false}
+            finishedFile="complete"
+            onPrintPreview={() => {}}
+          />
+          <WorkspaceExportJobs />
+        </QueryClientProvider>,
+      );
+    process.env.NEXT_PUBLIC_VALO_WORKER_PAUSED = "true";
+    const paused = draw();
+    assert.match(paused, /Making new Word and PDF files is paused/);
+    assert.match(paused, /preparation paused/);
+    assert.match(paused, /button-print-preview/);
+    assert.ok(paused.includes(`href="${ready.downloadUrl}"`));
+    assert.doesNotMatch(
+      paused,
+      /button-(?:draft|finished)-(?:docx|pdf)|Make it again|button-request-workspace-export/,
+    );
+    assert.match(paused, /Preparing new workspace exports is paused/);
+    process.env.NEXT_PUBLIC_VALO_WORKER_PAUSED = "false";
+    const running = draw();
+    assert.match(running, /button-draft-docx/);
+    assert.match(running, /button-finished-pdf/);
+    assert.match(running, /Make it again/);
+    assert.match(running, /button-request-workspace-export/);
+  } finally {
+    if (previous === undefined) delete process.env.NEXT_PUBLIC_VALO_WORKER_PAUSED;
+    else process.env.NEXT_PUBLIC_VALO_WORKER_PAUSED = previous;
+  }
 });
 
 test("a file made from Valo's own questions, or from a released template's form, names where it came from", () => {

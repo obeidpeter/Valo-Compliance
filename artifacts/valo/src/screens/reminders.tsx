@@ -23,6 +23,7 @@ import { buildTasksIcs, downloadIcsFile } from "@/lib/calendar-export";
 import { formatDateTime } from "@/lib/format";
 import { live } from "@/lib/checker";
 import { deliveryWords } from "@/lib/delivery-words";
+import { backgroundJobsPaused } from "@/lib/env";
 import { reminderLabel, reminderMeaning, reminderNeedsHelp, triedTimes } from "@/lib/reminder-words";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
 import { cn } from "@/lib/utils";
@@ -40,6 +41,7 @@ const TONE: Record<ReminderRecordStatus, string> = {
 };
 
 export default function RemindersPage() {
+  const paused = backgroundJobsPaused();
   const currentAccount = useAccountEpoch();
   const qc = useQueryClient();
   const prefs = useGetReminderPreferences({
@@ -99,6 +101,7 @@ export default function RemindersPage() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
+    if (paused && enabled) return;
     setErr(null);
     setSavedNote(false);
     if (enabled && offsets.length < 1) {
@@ -165,8 +168,9 @@ export default function RemindersPage() {
         <h1 className="font-display mt-2 text-4xl">Reminders</h1>
       </div>
       <p className="mt-3 max-w-2xl text-muted-foreground">
-        Reminders are off unless you turn them on. They apply only to tasks with a due date you have
-        confirmed.
+        {paused
+          ? "You can download calendar alerts for tasks with a confirmed due date."
+          : "Reminders are off unless you turn them on. They apply only to tasks with a due date you have confirmed."}
       </p>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_1.15fr]">
@@ -184,24 +188,30 @@ export default function RemindersPage() {
               <div
                 className={cn(
                   "rounded-xl border p-4 text-sm",
-                  p.deliveryAvailable
+                  !paused && p.deliveryAvailable
                     ? "border-[hsl(var(--forest-border))] bg-accent"
                     : "border-[hsl(var(--ochre-border))] bg-[hsl(var(--ochre-soft))]",
                 )}
                 data-testid="status-delivery"
               >
                 <p className="flex items-center gap-2 font-medium">
-                  {p.deliveryAvailable ? (
+                  {!paused && p.deliveryAvailable ? (
                     <BellRing className="h-4 w-4" aria-hidden="true" />
                   ) : (
                     <BellOff className="h-4 w-4" aria-hidden="true" />
                   )}
-                  {p.deliveryAvailable ? "Test emails only" : "Reminder emails are not being sent yet"}
+                  {paused
+                    ? "Email reminders are paused"
+                    : p.deliveryAvailable
+                      ? "Test emails only"
+                      : "Reminder emails are not being sent yet"}
                 </p>
                 <p className="mt-1 text-foreground/80">
-                  {p.deliveryAvailable
-                    ? "Test reminders go only to the workspace owner's verified email address."
-                    : "You can save your choices now. Nothing is sent, and each reminder stays on hold, until sending is switched on."}
+                  {paused
+                    ? "New email reminders are unavailable. If you previously enabled them, you can switch them off below."
+                    : p.deliveryAvailable
+                      ? "Test reminders go only to the workspace owner's verified email address."
+                      : "You can save your choices now. Nothing is sent, and each reminder stays on hold, until sending is switched on."}
                 </p>
               </div>
               {(tasks.data ?? []).some((t) => t.dueDate && t.state !== "completed_by_user") && (
@@ -227,7 +237,9 @@ export default function RemindersPage() {
                 <span>
                   <span className="block font-medium">Send email reminders before a task is due</span>
                   <span className="text-sm text-muted-foreground">
-                    Off unless you turn it on. You can turn it off at any time.
+                    {paused
+                      ? "Your saved preference."
+                      : "Off unless you turn it on. You can turn it off at any time."}
                   </span>
                 </span>
                 <span className="relative inline-flex">
@@ -237,6 +249,7 @@ export default function RemindersPage() {
                     role="switch"
                     className="peer sr-only"
                     checked={enabled}
+                    disabled={paused && !savedSnapshot?.enabled}
                     onChange={(e) => {
                       setEnabled(e.target.checked);
                       setSavedNote(false);
@@ -248,7 +261,7 @@ export default function RemindersPage() {
                 </span>
               </label>
 
-              <fieldset disabled={!enabled} className="disabled:opacity-50">
+              <fieldset disabled={paused || !enabled} className="disabled:opacity-50">
                 <legend className="label">How long before the due date (choose up to 4)</legend>
                 <div className="flex flex-wrap gap-2">
                   {OFFSETS.map((o) => {
@@ -278,7 +291,7 @@ export default function RemindersPage() {
                     );
                   })}
                 </div>
-                <p className="hint">Each reminder is planned for 09:00, Lagos time.</p>
+                {!paused && <p className="hint">Each reminder is planned for 09:00, Lagos time.</p>}
               </fieldset>
 
               {conflict && (
@@ -314,7 +327,7 @@ export default function RemindersPage() {
               <button
                 type="submit"
                 className="btn btn-primary w-fit"
-                disabled={save.isPending || conflict}
+                disabled={save.isPending || conflict || (paused && (enabled || !dirty))}
                 data-testid="button-save-prefs"
               >
                 {save.isPending && <Loader2 className="h-4 w-4 animate-spin" />}Save preferences
@@ -348,7 +361,9 @@ export default function RemindersPage() {
                 </Link>
               }
             >
-              A reminder appears here once reminders are on and a task has a due date you have confirmed.
+              {paused
+                ? "You can still track due dates in your task list."
+                : "A reminder appears here once reminders are on and a task has a due date you have confirmed."}
             </EmptyState>
           ) : (
             <ul className="surface divide-y divide-border overflow-hidden" data-testid="list-reminders">
@@ -396,7 +411,7 @@ export default function RemindersPage() {
                         {triedTimes(r.attempts)} Last tried {formatDateTime(r.lastAttemptAt)}.
                       </p>
                     )}
-                    {r.nextAttemptAt && (
+                    {!paused && r.nextAttemptAt && (
                       <p className="mt-1 text-xs text-muted-foreground">
                         {r.reason === "EMAIL_DISPATCH_IN_PROGRESS"
                           ? "If this try is cut short, Valo tries again after "

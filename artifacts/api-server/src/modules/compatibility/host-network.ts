@@ -5,6 +5,7 @@ import { parseSiteOrigin } from "../../platform/site-origin";
 import { CLERK_BACKEND_API, CLERK_FAPI } from "../../platform/signin-hosts";
 import { externalMonitorConfiguration } from "../../platform/valo-external-monitor";
 import { signinInstance } from "../../platform/valo-runtime-activation";
+import { workerPaused } from "../../platform/worker-topology";
 import { codeOf } from "./error-code";
 import type { CheckResult } from "./host-compatibility";
 
@@ -20,7 +21,8 @@ type Environment = Record<string, string | undefined>;
 export const NETWORK_TIMEOUT_MS = 10_000;
 /** The most of a body a check reads: the health answer is a few dozen bytes. */
 const BODY_LIMIT = 1024;
-type Answer = { status: number; milliseconds: number; body: string | null } | { error: string };
+type Answer =
+  { status: number; milliseconds: number; body: string | null; paused: boolean } | { error: string };
 
 /** The body's text, or null when it is longer than BODY_LIMIT, which no health answer is. */
 async function capped(response: Response): Promise<string | null> {
@@ -54,7 +56,12 @@ async function ask(fetcher: Fetch, url: string, read = false): Promise<Answer> {
     let body: string | null = null;
     if (read) body = await capped(response);
     else await response.body?.cancel();
-    return { status: response.status, milliseconds: Math.round(performance.now() - started), body };
+    return {
+      status: response.status,
+      milliseconds: Math.round(performance.now() - started),
+      body,
+      paused: response.headers.get("X-Valo-Worker") === "paused",
+    };
   } catch (error) {
     return { error: codeOf(error) };
   }
@@ -92,7 +99,8 @@ export async function checkDomain(
   if ("error" in answer) return { check: "domain", passed: false, detail: { host, error: answer.error } };
   const expected =
     profile === "production" && approval !== null ? HEALTH_ANSWERS.staging : HEALTH_ANSWERS[profile];
-  const health = answer.body !== null && sameJson(answer.body, expected);
+  const health =
+    answer.body !== null && sameJson(answer.body, expected) && answer.paused === workerPaused(env);
   return {
     check: "domain",
     passed: answer.status === 200 && health,

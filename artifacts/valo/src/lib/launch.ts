@@ -18,7 +18,9 @@ export function launchedSite(
   build: SiteBuild = THIS_BUILD,
   approval: LaunchApproval | null = LAUNCH_APPROVAL,
 ): boolean {
-  return approval !== null && build.nodeEnv === "production" && !build.profile;
+  return (
+    approval !== null && build.nodeEnv === "production" && (!build.profile || build.profile === "production")
+  );
 }
 
 /** The site's own description, which says it is not launched until it is. */

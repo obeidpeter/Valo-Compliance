@@ -7,7 +7,8 @@ import sys
 if __name__ == '__main__':
     try:
         expected = int(sys.argv[1])
-        if sys.platform != 'linux' or expected <= 1 or len(sys.argv) < 3: raise ValueError()
+        # The host supervisor can be PID 1 in an isolated deployment container.
+        if sys.platform != 'linux' or expected < 1 or len(sys.argv) < 3: raise ValueError()
         libc = ctypes.CDLL(None, use_errno=True)
         if libc.prctl(1, signal.SIGTERM, 0, 0, 0) != 0: raise OSError()
         # Closes the race where the parent dies before PR_SET_PDEATHSIG is installed.

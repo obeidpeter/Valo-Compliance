@@ -2,6 +2,7 @@ import type { RequestHandler } from "express";
 import { LAUNCH_APPROVAL, type LaunchApproval } from "@workspace/valo-core/launch-approval";
 import { launchedProduction } from "./profile-capabilities";
 import { environment, setting } from "./settings";
+import { workerPaused } from "./worker-topology";
 
 /**
  * The production gate, which the app puts before auth, webhooks and request bodies: a production build is
@@ -14,6 +15,8 @@ export function productionGate(approval: LaunchApproval | null = LAUNCH_APPROVAL
   return (req, res, next) => {
     if (setting("NODE_ENV") !== "production" || setting("VALO_ENVIRONMENT") === "staging") return next();
     res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
+    if (req.method === "GET" && req.path === "/api/healthz" && workerPaused())
+      res.setHeader("X-Valo-Worker", "paused");
     if (launchedProduction(environment(), approval)) return next();
     res.setHeader("Cache-Control", "no-store");
     if (req.method === "GET" && req.path === "/api/healthz")

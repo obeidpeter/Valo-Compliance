@@ -1,4 +1,5 @@
 import { environment } from "../../platform/settings";
+import { workerPaused } from "../../platform/worker-topology";
 
 /**
  * The messages' fixed rules (docs/architecture/messages.md, part 1): each kind and its class, and how often a
@@ -25,7 +26,7 @@ export type MessageKind = keyof typeof MESSAGE_KINDS;
  * It is read again before each email is sent, so an email not yet sent when it is switched off never is.
  */
 export function accessRepliesAllowed(env: Record<string, string | undefined> = environment()) {
-  return env.VALO_ACCESS_REPLIES === "allowed";
+  return env.VALO_ACCESS_REPLIES === "allowed" && !workerPaused(env);
 }
 
 /** How many times a message is offered to a sender before it fails. The table holds it to this. */
