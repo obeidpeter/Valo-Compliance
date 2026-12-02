@@ -2,7 +2,7 @@
  * Applies the release's own migrations to the database an operator names, or checks them
  * (docs/architecture/packaging.md, slice 3):
  *
- *   VALO_MIGRATION_DATABASE_URL=<connection> node dist/database-migrate.mjs [--check]
+ *   VALO_MIGRATION_DATABASE_URL=<connection> node dist/database-migrate.mjs [--check | --preflight-empty]
  *
  * The migrations are the ones this release carries, `lib/db/drizzle` beside it, each applied in a
  * transaction of its own with its ledger row, under lock and statement timeouts. It refuses a database
@@ -15,28 +15,40 @@
  * and the command says which failed, how many the ledger holds and the database's own error. The
  * connection is never printed.
  */
-import { MigrationFailed, releaseMigrationsFolder, runMigrations } from "../platform/database-migrations";
+import {
+  MigrationFailed,
+  preflightEmptyDatabase,
+  releaseMigrationsFolder,
+  runMigrations,
+} from "../platform/database-migrations";
 import { setting } from "../platform/settings";
 
 const args = process.argv.slice(2);
 const url = setting("VALO_MIGRATION_DATABASE_URL");
 try {
-  if (args.some((arg) => arg !== "--check")) throw new Error("Usage: database-migrate [--check]");
+  if (args.length > 1 || args.some((arg) => arg !== "--check" && arg !== "--preflight-empty"))
+    throw new Error("Usage: database-migrate [--check | --preflight-empty]");
   if (!url)
     throw new Error(
       "VALO_MIGRATION_DATABASE_URL must be set to the database to migrate; the API's own connection is never used.",
     );
-  const check = args.includes("--check");
-  const outcome = await runMigrations({ url, folder: releaseMigrationsFolder(import.meta.dirname), check });
-  const migrations = !outcome.ok
-    ? "refused"
-    : outcome.pending.length > 0
-      ? "pending"
-      : outcome.migrated.length > 0
-        ? "migrated"
-        : "up to date";
-  process.stdout.write(`${JSON.stringify({ migrations, ...outcome })}\n`);
-  process.exitCode = !outcome.ok ? 1 : outcome.pending.length > 0 ? 3 : 0;
+  if (args.includes("--preflight-empty")) {
+    const result = await preflightEmptyDatabase(url);
+    process.stdout.write(`${JSON.stringify({ preflight: "empty database", ...result })}\n`);
+    process.exitCode = result.ok ? 0 : 1;
+  } else {
+    const check = args.includes("--check");
+    const outcome = await runMigrations({ url, folder: releaseMigrationsFolder(import.meta.dirname), check });
+    const migrations = !outcome.ok
+      ? "refused"
+      : outcome.pending.length > 0
+        ? "pending"
+        : outcome.migrated.length > 0
+          ? "migrated"
+          : "up to date";
+    process.stdout.write(`${JSON.stringify({ migrations, ...outcome })}\n`);
+    process.exitCode = !outcome.ok ? 1 : outcome.pending.length > 0 ? 3 : 0;
+  }
 } catch (error) {
   // The database's own error, which Drizzle wraps, says which statement of a migration failed. Any other
   // database error is named by its code alone, since a connection's errors name parts of it.

@@ -2,8 +2,8 @@
 
 Production verifies the built release and database-bound private rehearsal gate
 before spawning services, and staging the built release and its own gate. Customer
-traffic stays closed: the web app listens on this host's loopback address only, and
-nothing here opens a public port.
+traffic stays closed until the recorded launch approval. Only a prepared Replit
+deployment starts an ingress, which reads the same gate as the API.
 """
 from collections import deque
 import json
@@ -130,7 +130,7 @@ def runtime_commands(root, env):
             'api': ['node', str(dist / 'index.mjs')], 'worker': ['node', str(dist / 'export-supervisor.mjs')]}
 
 
-def production_gate(config, env):
+def production_gate(config, env, read_launch=False):
     """A deployed mode's own activation, which checks its configuration and binds its database, before any
     process starts. Development has none."""
     if config['mode'] not in GATES: return
@@ -140,6 +140,12 @@ def production_gate(config, env):
     result = subprocess.run(['node', str(gate), option], cwd=config['sourceRoot'], env=env, capture_output=True, timeout=30)
     # Do not use --configuration-only, set NODE_ENV=development or invent an override.
     require(result.returncode == 0, refusal)
+    if read_launch:
+        require(config['mode'] == 'production', refusal)
+        report = json.loads(result.stdout.splitlines()[-1])
+        require(report.get('runtimeReady') is True and type(report.get('launchReady')) is bool and
+                report.get('customerTrafficEnabled') is report['launchReady'], refusal)
+        return report['customerTrafficEnabled']
 
 
 def group_alive(pid):
@@ -155,12 +161,12 @@ def process_identity(pid):
     except FileNotFoundError: return None
 
 
-def recover_previous(state, grace=STOP_GRACE_SECONDS):
+def recover_previous(state, grace=STOP_GRACE_SECONDS, maximum_services=len(SERVICES)):
     journal = state / 'runtime-children.json'
     if not journal.exists(): return
     private_regular(journal)
     records = json.loads(journal.read_text())
-    require(isinstance(records, list) and len(records) <= len(SERVICES), 'HOST_PROCESS_JOURNAL_INVALID')
+    require(isinstance(records, list) and len(records) <= maximum_services, 'HOST_PROCESS_JOURNAL_INVALID')
     for record in records:
         require(set(record) == {'pid', 'startTicks', 'uid', 'group'} and type(record['pid']) is int and
                 record['pid'] > 1 and record['group'] == record['pid'] and record['uid'] == os.getuid(), 'HOST_PROCESS_JOURNAL_INVALID')
@@ -246,7 +252,7 @@ def supervise(commands, cwd, env, state, stopped, grace=STOP_GRACE_SECONDS, rest
     require(clean, 'HOST_SHUTDOWN_UNCONFIRMED')
 
 
-def run(path, env, stopped):
+def run(path, env, stopped, replit=False):
     import fcntl
     os.umask(0o077)
     config = runtime_configuration(path, env)
@@ -262,10 +268,22 @@ def run(path, env, stopped):
         environments = {'web': web_environment(env), 'api': process_environment(env, 'api'),
                         'worker': process_environment(env, 'worker')}
         commands = runtime_commands(root, env)
-        production_gate(config, child_env)
-        recover_previous(state)
+        graces = STOP_GRACES
+        if replit:
+            from replit_release import HOST_ENV, ingress_configuration, ingress_command, select
+            launched = production_gate(config, child_env, read_launch=True)
+            ingress = ingress_configuration(env, launched)
+            commands['api'].append('--loopback')
+            # Only the ingress is on the API socket. It reduces the provider-verified chain to one address.
+            environments['api']['VALO_TRUSTED_PROXY_CIDRS'] = '127.0.0.1/32'
+            environments['ingress'] = select(env, HOST_ENV)
+            commands = {'ingress': ingress_command(state, env, ingress), **commands}
+            graces = {'ingress': WEB_STOP_GRACE_SECONDS, **STOP_GRACES}
+        else:
+            production_gate(config, child_env)
+        recover_previous(state, maximum_services=len(commands))
         supervise(commands, root / 'artifacts/api-server', child_env, state, stopped, environments=environments,
-                  graces=STOP_GRACES)
+                  graces=graces)
 
 
 if __name__ == '__main__':

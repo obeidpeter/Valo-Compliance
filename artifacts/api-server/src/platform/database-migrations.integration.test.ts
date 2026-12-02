@@ -1,6 +1,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir, userInfo } from "node:os";
@@ -31,6 +32,14 @@ const ROLE_FREE = 7; // The first seven migrations create no role; the eighth do
 let directory = "",
   port = 0,
   started = false;
+// Keep the cluster and CLI isolated from application/database settings. Windows needs its
+// OS paths to launch PostgreSQL processes and load authentication libraries.
+const systemEnv = {
+  PATH: process.env.PATH,
+  ...(process.platform === "win32"
+    ? { SystemRoot: process.env.SystemRoot, ComSpec: process.env.ComSpec, TEMP: tmpdir(), TMP: tmpdir() }
+    : {}),
+};
 
 async function freePort() {
   const server = createServer().listen(0, "127.0.0.1");
@@ -49,9 +58,29 @@ before(async () => {
   assert.notEqual(userInfo().uid, 0, "PostgreSQL's own tools refuse to run as root");
   directory = mkdtempSync(join(tmpdir(), "valo-database-migrate-"));
   port = await freePort();
-  const tools = { cwd: directory, env: { PATH: process.env.PATH } };
-  await run("initdb", ["-D", join(directory, "data"), "-U", "synthetic_owner", "--auth=trust"], tools);
+  const tools = { cwd: directory, env: systemEnv };
   await run(
+    "initdb",
+    [
+      "-D",
+      join(directory, "data"),
+      "-U",
+      "synthetic_owner",
+      "--auth-local=trust",
+      "--auth-host=trust",
+      "--no-locale",
+      "--encoding=UTF8",
+    ],
+    tools,
+  );
+  const auth = join(directory, "data", "pg_hba.conf");
+  writeFileSync(
+    auth,
+    "host all valo_service_login,valo_workspace_login 127.0.0.1/32 scram-sha-256\n" +
+      readFileSync(auth, "utf8"),
+  );
+  // A Windows server can inherit pg_ctl's pipes after pg_ctl exits. Do not pipe its stdio.
+  execFileSync(
     "pg_ctl",
     [
       "-D",
@@ -59,11 +88,11 @@ before(async () => {
       "-l",
       join(directory, "postgres.log"),
       "-o",
-      `-h 127.0.0.1 -p ${port} -k ${directory}`,
+      `-h 127.0.0.1 -p ${port}${process.platform === "win32" ? "" : ` -k "${directory}"`}`,
       "-w",
       "start",
     ],
-    tools,
+    { ...tools, stdio: "ignore", windowsHide: true },
   );
   started = true;
 });
@@ -71,12 +100,13 @@ before(async () => {
 after(async () => {
   if (started)
     await run("pg_ctl", ["-D", join(directory, "data"), "-m", "fast", "-w", "stop"], {
-      env: { PATH: process.env.PATH },
+      env: systemEnv,
     });
   if (directory) rmSync(directory, { recursive: true, force: true });
 });
 
-const urlOf = (database: string) => `postgresql://synthetic_owner@127.0.0.1:${port}/${database}`;
+const urlOf = (database: string, username = "synthetic_owner") =>
+  `postgresql://${username}@127.0.0.1:${port}/${database}`;
 
 async function query<T extends pg.QueryResultRow>(url: string, sql: string) {
   const client = new pg.Client({ connectionString: url });
@@ -103,7 +133,7 @@ async function command(url: string | undefined, args: string[] = [], extra: Reco
       ["--import", "tsx", "src/scripts/database-migrate.ts", ...args],
       {
         cwd: resolve(import.meta.dirname, "../.."),
-        env: { PATH: process.env.PATH, ...extra, ...(url ? { VALO_MIGRATION_DATABASE_URL: url } : {}) },
+        env: { ...systemEnv, ...extra, ...(url ? { VALO_MIGRATION_DATABASE_URL: url } : {}) },
         timeout: 240_000,
       },
     );
@@ -144,8 +174,28 @@ const hasLedgerSchema = async (url: string) =>
 test(
   "the release's migration command brings an empty database to every migration of the release, and finds nothing pending after",
   { timeout: 600_000 },
-  async () => {
-    const url = await database("synthetic_full");
+  async (t) => {
+    // A managed PostgreSQL provider gives the migration operator a database and CREATEROLE,
+    // but not superuser. Exercise that owner for every release migration.
+    await query(urlOf("postgres"), "CREATE ROLE synthetic_migrator LOGIN CREATEROLE");
+    await query(urlOf("postgres"), "CREATE DATABASE synthetic_full OWNER synthetic_migrator");
+    const url = urlOf("synthetic_full", "synthetic_migrator");
+    const preflight = await command(url, ["--preflight-empty"]);
+    assert.equal(preflight.code, 0, preflight.stderr);
+    assert.deepEqual(JSON.parse(preflight.stdout), {
+      preflight: "empty database",
+      ok: true,
+      gaps: [],
+      existingRoles: [],
+    });
+    await query(urlOf("postgres"), "CREATE ROLE synthetic_no_createrole LOGIN");
+    await query(urlOf("postgres"), "CREATE DATABASE synthetic_no_createrole OWNER synthetic_no_createrole");
+    const incapable = await command(urlOf("synthetic_no_createrole", "synthetic_no_createrole"), [
+      "--preflight-empty",
+    ]);
+    assert.equal(incapable.code, 1);
+    assert.deepEqual(JSON.parse(incapable.stdout).gaps, ["CREATEROLE_REQUIRED"]);
+    assert.equal(await hasLedgerSchema(urlOf("synthetic_no_createrole")), false);
     // Without its own connection it refuses, and never falls back to the API's.
     const unset = await command(undefined, [], { DATABASE_URL: url });
     assert.equal(unset.code, 1);
@@ -177,6 +227,37 @@ test(
       "select to_regclass('public.valo_drafting_attempts') is not null as present",
     );
     assert.equal(latest!.present, true);
+    const [catalog] = await query(
+      url,
+      `SELECT
+      EXISTS (SELECT FROM pg_class WHERE oid='public.valo_ai_drafts'::regclass AND relrowsecurity) AS rls,
+      EXISTS (SELECT FROM pg_policies WHERE schemaname='public' AND tablename='valo_ai_drafts'
+        AND policyname='valo_service' AND 'valo_service' = ANY(roles)) AS policy,
+      EXISTS (SELECT FROM pg_trigger WHERE tgrelid='public.valo_content_versions'::regclass
+        AND tgname='valo_version_publisher_login' AND tgenabled='O' AND NOT tgisinternal) AS trigger,
+      to_regprocedure('public.valo_scope_workspace()') IS NOT NULL AS function`,
+    );
+    assert.deepEqual(catalog, { rls: true, policy: true, trigger: true, function: true });
+    const [counts] = await query(
+      url,
+      `SELECT (SELECT count(*) FROM pg_tables WHERE schemaname='public') AS tables,
+      (SELECT count(*) FROM pg_policies WHERE schemaname='public') AS policies,
+      (SELECT count(*) FROM pg_proc WHERE pronamespace='public'::regnamespace) AS functions,
+      (SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
+         WHERE c.relnamespace='public'::regnamespace AND NOT t.tgisinternal) AS triggers`,
+    );
+    t.diagnostic(
+      `Applied ${shipped.length} migrations as a non-superuser owner. Public objects: ${JSON.stringify(counts)}`,
+    );
+    const usedTarget = await command(url, ["--preflight-empty"]);
+    assert.equal(usedTarget.code, 1);
+    assert.deepEqual(JSON.parse(usedTarget.stdout).gaps, [
+      "EMPTY_DATABASE_REQUIRED",
+      "RELEASE_ROLES_ALREADY_EXIST",
+    ]);
+    const secondDatabase = await command(urlOf("synthetic_no_createrole"), ["--preflight-empty"]);
+    assert.deepEqual(JSON.parse(secondDatabase.stdout).gaps, ["RELEASE_ROLES_ALREADY_EXIST"]);
+    assert.equal(JSON.parse(secondDatabase.stdout).existingRoles.length, 10);
     assert.ok(!`${applied.stdout}${applied.stderr}`.includes(String(port)));
 
     for (const args of [[], ["--check"]]) {
@@ -196,13 +277,46 @@ test(
     // The database the test above brought to every migration: the roles belong to the whole cluster, so
     // only that database has them all.
     const url = urlOf("synthetic_full");
-    const check = await run(process.execPath, ["lib/db/scripts/service-login.mjs", "--check"], {
+    const options = {
       cwd: resolve(import.meta.dirname, "../../../.."),
-      env: { PATH: process.env.PATH, DATABASE_URL: url },
-    });
+      env: { ...systemEnv, DATABASE_URL: urlOf("synthetic_full", "synthetic_migrator") },
+    };
+    const checkService = () =>
+      run(process.execPath, ["lib/db/scripts/service-login.mjs", "--check"], options);
+    const checkWorkspace = () =>
+      run(process.execPath, ["lib/db/scripts/workspace-row-security.mjs"], options);
+    const check = await checkService();
     assert.equal(check.stdout.trim(), "no gaps");
-    await query(url, "ALTER ROLE valo_service_login LOGIN");
-    await query(url, "CREATE ROLE synthetic_owner_member LOGIN IN ROLE synthetic_owner");
+    assert.equal((await checkWorkspace()).stdout.trim(), "no gaps");
+    await query(url, "CREATE ROLE synthetic_other_admin NOLOGIN CREATEROLE");
+    await query(url, "GRANT valo_service TO synthetic_other_admin WITH ADMIN TRUE, INHERIT FALSE, SET FALSE");
+    await assert.rejects(checkService(), { stderr: /synthetic_other_admin is a member of valo_service/ });
+    await query(url, "REVOKE valo_service FROM synthetic_other_admin");
+    await query(
+      url,
+      "GRANT valo_workspace_scope TO synthetic_other_admin WITH ADMIN TRUE, INHERIT FALSE, SET FALSE",
+    );
+    await assert.rejects(checkWorkspace(), {
+      stderr: /synthetic_other_admin is a member of valo_workspace_scope/,
+    });
+    await query(url, "REVOKE valo_workspace_scope FROM synthetic_other_admin");
+    assert.equal((await checkWorkspace()).stdout.trim(), "no gaps");
+    await query(url, "GRANT valo_service TO synthetic_migrator WITH ADMIN TRUE, INHERIT FALSE, SET TRUE");
+    await assert.rejects(checkService(), { stderr: /synthetic_migrator is a member of valo_service/ });
+    await query(url, "GRANT valo_service TO synthetic_migrator WITH ADMIN TRUE, INHERIT FALSE, SET FALSE");
+    assert.equal((await checkService()).stdout.trim(), "no gaps");
+    const servicePassword = randomBytes(32).toString("hex"),
+      workspacePassword = randomBytes(32).toString("hex");
+    await run(process.execPath, ["lib/db/scripts/service-login.mjs"], {
+      ...options,
+      env: { ...options.env, VALO_SERVICE_LOGIN_PASSWORD: servicePassword },
+    });
+    await run(process.execPath, ["lib/db/scripts/workspace-login.mjs"], {
+      ...options,
+      env: { ...options.env, VALO_WORKSPACE_LOGIN_PASSWORD: workspacePassword },
+    });
+    assert.equal((await checkService()).stdout.trim(), "no gaps");
+    await query(url, "CREATE ROLE synthetic_owner_member LOGIN IN ROLE synthetic_migrator");
     // A login that belongs to the owner of one table, and one that may create objects in public: neither
     // owns the schema or administers the database, so only those conditions refuse them.
     await query(url, "CREATE ROLE synthetic_table_owner NOLOGIN");
@@ -217,20 +331,38 @@ test(
     const as = (login: string) => {
       const other = new URL(url);
       other.username = login;
+      if (login === "valo_service_login") other.password = servicePassword;
+      if (login === "valo_workspace_login") other.password = workspacePassword;
       return other.toString();
     };
+    const workspace = new pg.Client({ connectionString: as("valo_workspace_login") });
+    await workspace.connect();
+    try {
+      await workspace.query("BEGIN");
+      await workspace.query("SET LOCAL ROLE valo_workspace_scope");
+      const { rows } = await workspace.query(
+        "SELECT current_user AS scope, public.valo_scope_workspace() AS workspace",
+      );
+      assert.deepEqual(rows, [{ scope: "valo_workspace_scope", workspace: null }]);
+      await assert.rejects(workspace.query("SET LOCAL ROLE valo_service"), { code: "42501" });
+      await workspace.query("ROLLBACK");
+    } finally {
+      await workspace.end();
+    }
     const profiles = [
       [{ NODE_ENV: "production", VALO_ENVIRONMENT: "staging" }, "STAGING_DATABASE_LOGIN_OWNS_SCHEMA"],
       [{ NODE_ENV: "production" }, "PRODUCTION_DATABASE_LOGIN_OWNS_SCHEMA"],
     ] as const;
     for (const [login, owns] of [
       [url, true],
+      [as("synthetic_migrator"), true],
       [as("synthetic_owner_member"), true],
       [as("synthetic_table_member"), true],
       [as("synthetic_creator"), true],
       [as("synthetic_role_maker"), true],
       [as("synthetic_row_bypasser"), true],
       [as("valo_service_login"), false],
+      [as("valo_workspace_login"), false],
     ] as const) {
       const client = new pg.Client({ connectionString: login });
       await client.connect();
