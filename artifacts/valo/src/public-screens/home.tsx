@@ -5,6 +5,7 @@ import { SampleDocumentPreview } from "@/islands/sample-document-preview";
 import { basePath } from "@/lib/env";
 import { formatCount, formatDay, formatNaira } from "@/lib/format";
 import { landingTasks } from "@/lib/landing-tasks";
+import { launchedSite } from "@/lib/launch";
 import { publicSampleInvoiceData } from "@/lib/sample-documents";
 import { ANY_DOCUMENT, signUpFor } from "@/lib/start";
 import type { HomeSections } from "./home-sections";
@@ -373,7 +374,9 @@ function Questions({ livePayments }: { livePayments: boolean | null }) {
     [
       "Who can see my documents?",
       <>
-        Your saved documents and revisions are private to your workspace. Our{" "}
+        Your saved documents and revisions are private to your workspace.{" "}
+        {!launchedSite() && "Use made-up business details on this preview. "}
+        Our{" "}
         <Link href="/privacy" className={INLINE}>
           privacy notice
         </Link>{" "}
