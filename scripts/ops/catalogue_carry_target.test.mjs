@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { execute } from "./catalogue_carry_target.mjs";
+import { execute, verifiedDatabaseUrl } from "./catalogue_carry_target.mjs";
 
 const instance = "67df17bf-96b1-447b-b716-b9074d01bf64";
 const fingerprint = "1".repeat(64);
@@ -21,22 +21,31 @@ function testDb({
   login = "valo_publisher_login",
   marker = "production-rehearsal",
   publicAccess = false,
+  ownsDatabase = false,
   result = receipt,
 } = {}) {
   const commands = [];
   return {
     commands,
+    connectionParameters: { host: "catalogue.example", ssl: { rejectUnauthorized: true } },
+    connection: {
+      stream: {
+        encrypted: true,
+        authorized: true,
+        getPeerCertificate: () => ({ subjectaltname: "DNS:catalogue.example" }),
+      },
+    },
     query(statement) {
       commands.push(statement);
-      if (statement.includes("pg_stat_ssl"))
+      if (statement.includes("nonowning_database"))
         return {
           rows: [
             {
               login,
               actor: login,
-              tls: true,
               primary: true,
               restricted: true,
+              nonowning_database: !ownsDatabase,
               nonowning_schema: true,
               nonowning_tables: true,
             },
@@ -74,6 +83,37 @@ test("preflight only reads the bound unlaunched target", async () => {
     db.commands.some((sql) => sql.includes("valo_import_catalogue_release")),
     false,
   );
+});
+
+test("the client requires verified TLS and a certificate for its configured host even behind a proxy", async () => {
+  assert.equal(
+    new URL(verifiedDatabaseUrl("postgresql://login@catalogue.example/db?sslmode=require")).searchParams.get(
+      "sslmode",
+    ),
+    "verify-full",
+  );
+  for (const ssl of ["sslmode=disable", "sslmode=no-verify", "ssl=false", "host=another.example"])
+    assert.throws(() => verifiedDatabaseUrl("postgresql://login@catalogue.example/db?" + ssl));
+  for (const socket of [
+    { encrypted: false },
+    { authorized: false },
+    { authorizationError: "UNVERIFIED" },
+    { getPeerCertificate: () => ({ subjectaltname: "DNS:another.example" }) },
+  ]) {
+    const db = testDb();
+    Object.assign(db.connection.stream, socket);
+    await assert.rejects(execute(db, "import", instance, fingerprint, proof));
+    assert.deepEqual(db.commands, []);
+  }
+});
+
+test("a database-owning publisher is refused even when pg_database_owner owns the public schema", async () => {
+  const db = testDb({ ownsDatabase: true });
+  await assert.rejects(
+    execute(db, "import", instance, fingerprint, proof),
+    /PRODUCTION_PUBLISHER_CONNECTION/,
+  );
+  assert.equal(db.commands.at(-1), "rollback");
 });
 
 test("refuses a different database, an owning login, or public access before invoking the publisher", async () => {

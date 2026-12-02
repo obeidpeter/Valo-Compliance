@@ -1,5 +1,6 @@
 /** Called by catalogue_carry.py. The SQL publisher owns the guarded import and idempotence. */
 import { createRequire } from "node:module";
+import { checkServerIdentity } from "node:tls";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 
@@ -22,26 +23,67 @@ function requireCheck(check, message) {
   if (!check) throw new Error(message);
 }
 
+/** TLS can terminate at Replit's PostgreSQL proxy. Verify the socket the client actually uses. */
+export function verifiedDatabaseUrl(value) {
+  const url = new URL(value);
+  requireCheck(
+    ["postgres:", "postgresql:"].includes(url.protocol) &&
+      url.hostname &&
+      (!url.searchParams.has("host") || url.searchParams.get("host") === url.hostname) &&
+      !["disable", "no-verify"].includes(url.searchParams.get("sslmode")) &&
+      !["0", "false", "no-verify"].includes(url.searchParams.get("ssl")) &&
+      process.env.NODE_TLS_REJECT_UNAUTHORIZED !== "0",
+    "VERIFIED_DATABASE_TLS_REQUIRED",
+  );
+  // This is also verified before any SQL. pg accepts Replit's usual 'require' DSN, but this
+  // operator always requires a trusted certificate for the server named in its connection.
+  url.searchParams.set("sslmode", "verify-full");
+  return url.toString();
+}
+
+export function assertVerifiedTransport(db) {
+  const parameters = db.connectionParameters;
+  const socket = db.connection?.stream;
+  requireCheck(
+    parameters?.ssl &&
+      parameters.ssl.rejectUnauthorized !== false &&
+      typeof parameters.host === "string" &&
+      parameters.host &&
+      socket?.encrypted === true &&
+      socket.authorized === true &&
+      !socket.authorizationError &&
+      typeof socket.getPeerCertificate === "function",
+    "VERIFIED_DATABASE_TLS_REQUIRED",
+  );
+  const peer = socket.getPeerCertificate();
+  requireCheck(
+    peer && Object.keys(peer).length && !checkServerIdentity(parameters.host, peer),
+    "DATABASE_CERTIFICATE_HOSTNAME_MISMATCH",
+  );
+}
+
 export async function inspectTarget(db, instance, storageHash, binding = publisher) {
+  assertVerifiedTransport(db);
   requireCheck(uuid.test(instance) && hash.test(storageHash), "PRODUCTION_TARGET_PIN");
   const { rows: roles } = await db.query(`
     select session_user as login, current_user as actor, not pg_is_in_recovery() as primary,
-      coalesce((select ssl from pg_stat_ssl where pid=pg_backend_pid()),false) as tls,
       not (r.rolsuper or r.rolbypassrls or r.rolcreaterole or r.rolcreatedb or r.rolreplication) as restricted,
+      not pg_has_role(session_user,d.datdba,'MEMBER') as nonowning_database,
       not exists(select from pg_namespace n where n.nspname='public'
-        and pg_has_role(session_user,n.nspowner,'MEMBER')) as nonowning_schema,
+        and pg_has_role(session_user,case when n.nspowner='pg_database_owner'::regrole then d.datdba else n.nspowner end,'MEMBER')) as nonowning_schema,
       not exists(select from pg_class c join pg_namespace n on n.oid=c.relnamespace
-        where n.nspname='public' and c.relkind in ('r','p') and pg_has_role(session_user,c.relowner,'MEMBER'))
+        where n.nspname='public' and c.relkind in ('r','p') and pg_has_role(session_user,
+          case when c.relowner='pg_database_owner'::regrole then d.datdba else c.relowner end,'MEMBER'))
         as nonowning_tables
-    from pg_roles r where r.rolname=session_user`);
+    from pg_roles r cross join pg_database d where r.rolname=session_user and d.datname=current_database()`);
   const role = roles[0];
   requireCheck(
     roles.length === 1 &&
       role.login === binding.login &&
       role.actor === binding.login &&
-      role.tls &&
       role.primary &&
       role.restricted &&
+      role.nonowning_database &&
       role.nonowning_schema &&
       role.nonowning_tables,
     "PRODUCTION_PUBLISHER_CONNECTION",
@@ -77,6 +119,7 @@ export async function inspectTarget(db, instance, storageHash, binding = publish
 }
 
 export async function execute(db, action, instance, storageHash, payload) {
+  assertVerifiedTransport(db);
   const staging = ["stage-reviewed", "rehearse-reviewed"].includes(action);
   requireCheck(staging || ["target-preflight", "dry-run", "import"].includes(action), "ACTION");
   await db.query(
@@ -162,7 +205,7 @@ async function main() {
   const require = createRequire(new URL("../../lib/db/package.json", import.meta.url));
   const { Client } = require("pg");
   const db = new Client({
-    connectionString: url,
+    connectionString: verifiedDatabaseUrl(url),
     application_name: "valo_prelaunch_catalogue_carry",
     connectionTimeoutMillis: 15_000,
   });

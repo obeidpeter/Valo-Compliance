@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
-import { execute } from "./catalogue_carry_target.mjs";
+import { assertVerifiedTransport, execute, verifiedDatabaseUrl } from "./catalogue_carry_target.mjs";
 
 const roles = ["valo_drafter_login", "valo_publisher_login"];
 const hex64 = /^[a-f0-9]{64}$/;
@@ -66,17 +66,18 @@ export async function inWindow(owner, name, journal, verifier, action) {
 }
 
 async function pinOwner(owner, instance, storage, payload) {
+  assertVerifiedTransport(owner);
   const { rows } = await owner.query(`select environment,instance_id,storage_fingerprint,
-      coalesce((select ssl from pg_stat_ssl where pid=pg_backend_pid()),false) as tls,
       not pg_is_in_recovery() as primary,
-      pg_has_role(session_user,(select nspowner from pg_namespace where nspname='public'),'MEMBER') as schema_owner
-    from public.valo_runtime_identity where singleton`);
+      pg_has_role(session_user,case when n.nspowner='pg_database_owner'::regrole then d.datdba else n.nspowner end,'MEMBER')
+        and has_schema_privilege(session_user,n.oid,'CREATE') and has_schema_privilege(session_user,n.oid,'USAGE') as schema_owner
+    from public.valo_runtime_identity cross join pg_database d cross join pg_namespace n
+    where singleton and d.datname=current_database() and n.nspname='public'`);
   check(
     rows.length === 1 &&
       rows[0].environment === "production-rehearsal" &&
       rows[0].instance_id === instance &&
       rows[0].storage_fingerprint === storage &&
-      rows[0].tls &&
       rows[0].primary &&
       rows[0].schema_owner,
     "IMPORT_OWNER_TARGET_OR_TLS_MISMATCH",
@@ -126,8 +127,9 @@ async function main() {
     ["import-window", "cleanup-window"].includes(action) && uuid.test(instance) && hex64.test(storage),
     "INVALID_WINDOW_ACTION_OR_TARGET",
   );
-  const connectionString = process.env.VALO_CATALOGUE_OPERATOR_DATABASE_URL;
-  check(connectionString, "DEDICATED_OPERATOR_URL_REQUIRED");
+  const configuredUrl = process.env.VALO_CATALOGUE_OPERATOR_DATABASE_URL;
+  check(configuredUrl, "DEDICATED_OPERATOR_URL_REQUIRED");
+  const connectionString = verifiedDatabaseUrl(configuredUrl);
   const { Client } = createRequire(new URL("../../lib/db/package.json", import.meta.url))("pg");
   const { scramVerifier } = await import("../../lib/db/scripts/workspace-login.mjs");
   const owner = new Client({
@@ -157,6 +159,7 @@ async function main() {
   }
   await owner.connect();
   try {
+    assertVerifiedTransport(owner);
     await owner.query("set statement_timeout='30s'");
     await pinOwner(owner, instance, storage, payload);
     const active = await journal.pending();
