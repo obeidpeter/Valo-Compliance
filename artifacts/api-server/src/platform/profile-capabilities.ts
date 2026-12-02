@@ -4,6 +4,7 @@ import {
   type LivePaymentsApproval,
 } from "@workspace/valo-core/live-payments-approval";
 import { environment } from "./settings";
+import { workerPaused } from "./worker-topology";
 import { assertDevelopmentRuntime, runtimeProfile, type RuntimeProfile } from "./valo-development-runtime";
 
 /**
@@ -82,7 +83,7 @@ export function livePayments(
   approval: LaunchApproval | null = LAUNCH_APPROVAL,
   payments: LivePaymentsApproval | null = LIVE_PAYMENTS_APPROVAL,
 ): boolean {
-  return payments !== null && launchedProduction(env, approval);
+  return !workerPaused(env) && payments !== null && launchedProduction(env, approval);
 }
 
 /** Whether this process is production after the owner has approved the launch. Only a test passes an approval;
@@ -118,6 +119,7 @@ export function allows(
   }
   if ((PROFILE_CAPABILITIES[capability] as readonly RuntimeProfile[]).includes(profile)) return true;
   if (profile !== "production" || approval === null) return false;
+  if (workerPaused(env) && (capability === "payments" || capability === "operational-jobs")) return false;
   return (
     (LAUNCH_CAPABILITIES as readonly Capability[]).includes(capability) ||
     (payments !== null && (LIVE_PAYMENTS_CAPABILITIES as readonly Capability[]).includes(capability))

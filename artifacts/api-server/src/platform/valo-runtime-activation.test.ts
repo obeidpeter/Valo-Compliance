@@ -12,6 +12,8 @@ import {
   assertApplicationRuntime,
 } from "./valo-runtime-activation";
 import { privateStorageScope } from "./valo-storage-scope";
+import { assertWorkerMayStart } from "./worker-topology";
+import { workspaceActorFromRecord } from "./workspace-context";
 import { LAUNCH_APPROVAL } from "@workspace/valo-core/launch-approval";
 import { LIVE_PAYMENTS_APPROVAL } from "@workspace/valo-core/live-payments-approval";
 import {
@@ -46,6 +48,61 @@ const env = {
   VALO_SANDBOX_REFUNDS_ENABLED: "false",
   VALO_SANDBOX_DISPUTES_ENABLED: "false",
 };
+test("Autoscale requires zero workers, no supervisor heartbeat settings and the same production identity", () => {
+  const paused = {
+    ...env,
+    VALO_WORKER_TOPOLOGY: "replit-autoscale-web",
+    VALO_WORKER_REPLICAS: "0",
+    VALO_WORKER_HEALTH_PORT: undefined,
+    VALO_EXTERNAL_MONITORING: undefined,
+    VALO_WORKER_MONITOR_URL: undefined,
+    VALO_OPERATIONS_MONITOR_URL: undefined,
+  };
+  assert.deepEqual(rehearsalConfiguration(paused), rehearsalConfiguration(env));
+  for (const changes of [
+    { VALO_WORKER_REPLICAS: "1" },
+    { VALO_WORKER_HEALTH_PORT: "8082" },
+    { VALO_EXTERNAL_MONITORING: "healthchecks" },
+    { VALO_WORKER_MONITOR_URL: env.VALO_WORKER_MONITOR_URL },
+    { VALO_OPERATIONS_MONITOR_URL: env.VALO_OPERATIONS_MONITOR_URL },
+    { VALO_TRUSTED_PROXY_CIDRS: undefined },
+    { VALO_PRODUCTION_DATABASE_ID: undefined },
+    { VALO_LIVE_PAYMENTS: "approved-live-payments" },
+  ])
+    assert.throws(() => rehearsalConfiguration({ ...paused, ...changes }));
+});
+
+test("a paused worker refuses export writes and reminder opt-in before any database or queue call", async () => {
+  const previous = { topology: process.env.VALO_WORKER_TOPOLOGY, database: process.env.DATABASE_URL };
+  process.env.VALO_WORKER_TOPOLOGY = "replit-autoscale-web";
+  process.env.DATABASE_URL ??= "postgresql://synthetic@127.0.0.1:1/never_connected";
+  try {
+    const { requestExport, retryExport } = await import("../modules/exports/valo-exports");
+    const { createWorkspaceExport, retryWorkspaceExport } =
+      await import("../modules/privacy/valo-workspace-export-jobs");
+    const { saveReminderPreferences } = await import("../modules/tasks/valo-tasks");
+    const { accessRepliesAllowed } = await import("../modules/messages/message-policy");
+    const actor = workspaceActorFromRecord({ workspaceId: "synthetic", identityId: "synthetic" });
+    for (const operation of [
+      () => requestExport(actor, "synthetic", "synthetic", {}),
+      () => retryExport(actor, "synthetic"),
+      () => createWorkspaceExport(actor, "synthetic"),
+      () => retryWorkspaceExport(actor, "synthetic", 0),
+      () => saveReminderPreferences(actor, { enabled: true, offsets: [1], expectedRevision: 0 }),
+    ])
+      await assert.rejects(operation(), { status: 503 });
+    assert.equal(
+      accessRepliesAllowed({ VALO_ACCESS_REPLIES: "allowed", VALO_WORKER_TOPOLOGY: "replit-autoscale-web" }),
+      false,
+    );
+    assert.throws(assertWorkerMayStart, /AUTOSCALE_WORKER_PAUSED/);
+  } finally {
+    if (previous.topology === undefined) delete process.env.VALO_WORKER_TOPOLOGY;
+    else process.env.VALO_WORKER_TOPOLOGY = previous.topology;
+    if (previous.database === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = previous.database;
+  }
+});
 test("production activation cannot be granted by configuration inspection or a development copy", async () => {
   const config = rehearsalConfiguration(env);
   const marker = {

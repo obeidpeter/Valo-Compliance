@@ -161,6 +161,14 @@ test("only production is launched, and only with the owner's approval", () => {
   }
 });
 
+test("Autoscale cannot take live payments or schedule jobs after launch while its worker is paused", () => {
+  const paused = { NODE_ENV: "production", VALO_WORKER_TOPOLOGY: "replit-autoscale-web" };
+  assert.equal(allows("customer-features", paused, approval, paymentsApproval), true);
+  assert.equal(allows("payments", paused, approval, paymentsApproval), false);
+  assert.equal(allows("operational-jobs", paused, approval, paymentsApproval), false);
+  assert.equal(livePayments(paused, approval, paymentsApproval), false);
+});
+
 test("the capabilities and the launch read the approval in the code unless a test passes one", () => {
   for (const env of settings) {
     assert.equal(launchedProduction(env), launchedProduction(env, LAUNCH_APPROVAL), JSON.stringify(env));

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from recovery_archive import ArchiveError
-from replit_source import prepare, verify_source, RECEIPT, PROFILE
+from replit_source import prepare, verify_source, RECEIPT, PROFILE, PROFILES, sha256
 
 
 class ReplitExportTest(unittest.TestCase):
@@ -58,6 +58,33 @@ class ReplitExportTest(unittest.TestCase):
         path.write_text(json.dumps(data))
         with self.assertRaisesRegex(ArchiveError, 'DIGEST_MISMATCH'):
             self.check()
+
+    def test_autoscale_uses_its_reviewed_profile_and_its_own_pin(self):
+        autoscale = self.repo / PROFILES['autoscale']
+        autoscale.write_text('autoscale profile')
+        self.git('add', PROFILES['autoscale'])
+        self.git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c',
+                 'commit.gpgsign=false', 'commit', '--quiet', '-m', 'autoscale profile')
+        sha = self.git('rev-parse', 'HEAD').strip()
+        web = self.repo.parent / 'web'
+        vm = self.repo.parent / 'vm'
+        web_pin = prepare(self.repo, sha, web, 'autoscale')['VALO_RELEASE_SOURCE_SHA256']
+        vm_pin = prepare(self.repo, sha, vm)['VALO_RELEASE_SOURCE_SHA256']
+        self.assertNotEqual(web_pin, vm_pin)
+        self.assertEqual((web / '.replit').read_text(), 'autoscale profile')
+        self.assertEqual(verify_source(web, sha, web_pin), 6)
+        with self.assertRaisesRegex(ArchiveError, 'DIGEST_MISMATCH'):
+            verify_source(web, sha, vm_pin)
+        receipt = web / RECEIPT
+        data = json.loads(receipt.read_bytes())
+        data.pop('profile')
+        receipt.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ArchiveError, 'PROFILE_REQUIRED'):
+            verify_source(web, sha, sha256(receipt.read_bytes()))
+
+    def test_autoscale_requires_a_profile_in_the_selected_commit(self):
+        with self.assertRaisesRegex(ArchiveError, 'PROFILE_REQUIRED'):
+            prepare(self.repo, self.sha, self.repo.parent / 'web', 'autoscale')
 
     def test_detects_changed_missing_and_extra_files(self):
         path = self.export / 'scripts/ops/main.py'

@@ -385,11 +385,12 @@ export const SETTINGS = {
   },
   VALO_WORKER_TOPOLOGY: {
     group: "Worker and monitoring",
-    description: "Must be `replit-reserved-vm-same-app` for the production rehearsal.",
+    description:
+      "Use `replit-reserved-vm-same-app` with a supervised worker, or `replit-autoscale-web` for a production web host with its worker paused.",
   },
   VALO_WORKER_REPLICAS: {
     group: "Worker and monitoring",
-    description: "Number of worker processes (the rehearsal requires 1).",
+    description: "Number of worker processes: 1 on the Reserved VM, 0 on Autoscale.",
   },
   VALO_EXPORT_CONCURRENCY: {
     group: "Worker and monitoring",

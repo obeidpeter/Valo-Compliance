@@ -1,4 +1,4 @@
-"""Outer web app, API and worker process supervision for one POSIX host.
+"""Outer web app and API process supervision for one POSIX host, with an optional worker.
 
 Production verifies the built release and database-bound private rehearsal gate
 before spawning services, and staging the built release and its own gate. Customer
@@ -17,6 +17,7 @@ import threading
 import time
 
 from recovery_archive import require, private_regular
+from replit_release import AUTOSCALE_TOPOLOGY
 
 STOP_GRACE_SECONDS = 90
 # The web app renders pages and holds no work of its own, so it gets less time to finish what it is
@@ -97,7 +98,7 @@ def process_environment(env, name=None):
 # The web app's own configuration: what its server reads, and nothing else. It opens no database, signs
 # no session and calls no provider, so no connection string, key or password reaches it.
 WEB_ENVIRONMENT = ('PATH', 'HOME', 'LANG', 'LC_ALL', 'TZ', 'NODE_ENV', 'BASE_PATH', 'VALO_TRUSTED_ORIGIN',
-                   'CLERK_PUBLISHABLE_KEY', 'CLERK_PROXY_URL')
+                   'VALO_WORKER_TOPOLOGY', 'CLERK_PUBLISHABLE_KEY', 'CLERK_PROXY_URL')
 
 
 def service_port(env, name):
@@ -119,15 +120,20 @@ def runtime_commands(root, env):
     """Each process's command, in SERVICES' order, from the built release under `root`: the web app's
     compiled build, and the API's and the worker supervisor's bundles. A missing or linked file refuses."""
     dist, web = root / 'artifacts/api-server/dist', root / 'artifacts/valo'
-    for name in ('index.mjs', 'export-supervisor.mjs', 'export-worker.mjs'):
+    autoscale = env.get('VALO_WORKER_TOPOLOGY') == AUTOSCALE_TOPOLOGY
+    bundles = ('index.mjs',) if autoscale else ('index.mjs', 'export-supervisor.mjs', 'export-worker.mjs')
+    for name in bundles:
         require((dist / name).is_file() and not (dist / name).is_symlink(), 'BUILT_RUNTIME_REQUIRED')
     build = web / '.next/BUILD_ID'
     require(build.is_file() and not build.is_symlink() and (web / '.next').resolve() == web / '.next', 'BUILT_WEB_REQUIRED')
     next_bin = web / 'node_modules/next/dist/bin/next'
     require(next_bin.is_file(), 'BUILT_WEB_REQUIRED')
     port = str(service_port(env, 'VALO_WEB_PORT'))
-    return {'web': ['node', str(next_bin), 'start', str(web), '--hostname', '127.0.0.1', '--port', port],
-            'api': ['node', str(dist / 'index.mjs')], 'worker': ['node', str(dist / 'export-supervisor.mjs')]}
+    commands = {'web': ['node', str(next_bin), 'start', str(web), '--hostname', '127.0.0.1', '--port', port],
+                'api': ['node', str(dist / 'index.mjs')]}
+    if not autoscale:
+        commands['worker'] = ['node', str(dist / 'export-supervisor.mjs')]
+    return commands
 
 
 def production_gate(config, env, read_launch=False):
@@ -256,6 +262,9 @@ def run(path, env, stopped, replit=False):
     import fcntl
     os.umask(0o077)
     config = runtime_configuration(path, env)
+    if env.get('VALO_WORKER_TOPOLOGY') == AUTOSCALE_TOPOLOGY:
+        require(replit and config['mode'] == 'production' and env.get('VALO_WORKER_REPLICAS') == '0',
+                'AUTOSCALE_PAUSED_WORKER_CONFIGURATION_REQUIRED')
     child_env = process_environment(env)
     state = Path(config['stateDirectory'])
     lock_path = state / 'runtime-host.lock'
@@ -265,9 +274,9 @@ def run(path, env, stopped, replit=False):
         except BlockingIOError: raise RuntimeError('RUNTIME_HOST_ALREADY_RUNNING') from None
         root = Path(config['sourceRoot'])
         # The ports and the build are checked before the release gate runs, and nothing starts without them.
-        environments = {'web': web_environment(env), 'api': process_environment(env, 'api'),
-                        'worker': process_environment(env, 'worker')}
         commands = runtime_commands(root, env)
+        environments = {name: web_environment(env) if name == 'web' else process_environment(env, name)
+                        for name in commands}
         graces = STOP_GRACES
         if replit:
             from replit_release import HOST_ENV, ingress_configuration, ingress_command, select
@@ -281,7 +290,9 @@ def run(path, env, stopped, replit=False):
             graces = {'ingress': WEB_STOP_GRACE_SECONDS, **STOP_GRACES}
         else:
             production_gate(config, child_env)
-        recover_previous(state, maximum_services=len(commands))
+        # A reused Replit host may still have the Reserved VM journal (ingress, web, API and worker)
+        # when its next release selects paused Autoscale. The recorded process identities still govern cleanup.
+        recover_previous(state, maximum_services=len(SERVICES) + int(replit))
         supervise(commands, root / 'artifacts/api-server', child_env, state, stopped, environments=environments,
                   graces=graces)
 

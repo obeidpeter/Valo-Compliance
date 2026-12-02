@@ -246,15 +246,17 @@ jobs:
         run: |
           pnpm --filter @workspace/api-server run build
           pnpm --filter @workspace/api-server test:valo-deployment-artifacts
-      - name: Build the Git-free Replit release with no database credentials
+      - name: Build both Git-free Replit releases with no database credentials
         run: |
-          release="$RUNNER_TEMP/valo-replit-release"
           export VALO_RELEASE_SHA="$(git rev-parse HEAD)"
-          python3 scripts/ops/replit_source.py prepare "$PWD" "$VALO_RELEASE_SHA" "$release" > "$RUNNER_TEMP/valo-source-pins.json"
-          export VALO_RELEASE_SOURCE_SHA256="$(jq -er .VALO_RELEASE_SOURCE_SHA256 "$RUNNER_TEMP/valo-source-pins.json")"
-          cd "$release"
-          python3 scripts/ops/replit_release.py build
-          python3 scripts/ops/replit_source.py check "$release" "$VALO_RELEASE_SHA" "$VALO_RELEASE_SOURCE_SHA256"
+          for profile in reserved-vm autoscale; do
+            release="$RUNNER_TEMP/valo-replit-$profile"
+            pins="$RUNNER_TEMP/valo-source-$profile.json"
+            python3 scripts/ops/replit_source.py prepare --profile "$profile" "$PWD" "$VALO_RELEASE_SHA" "$release" > "$pins"
+            export VALO_RELEASE_SOURCE_SHA256="$(jq -er .VALO_RELEASE_SOURCE_SHA256 "$pins")"
+            (cd "$release" && python3 scripts/ops/replit_release.py build)
+            python3 scripts/ops/replit_source.py check "$release" "$VALO_RELEASE_SHA" "$VALO_RELEASE_SOURCE_SHA256"
+          done
       - name: Install local-only recovery tools
         run: |
           sudo apt-get -o Acquire::Retries=3 update -qq
@@ -271,7 +273,7 @@ jobs:
       - name: Reject stale recovery controls, unsafe archives and false backup success
         run: |
           node --test scripts/ops/recovery_contract.test.mjs scripts/ops/export_retention_contract.test.mjs scripts/ops/previous_release.test.mjs
-          VALO_REQUIRE_REAL_RESTIC=1 VALO_REQUIRE_REPLIT_INGRESS=1 python3 -m unittest discover -s scripts/ops -p 'test_*.py'
+          VALO_REQUIRE_REAL_RESTIC=1 VALO_REQUIRE_REPLIT_INGRESS=1 python3 -m unittest discover -v -s scripts/ops -p 'test_*.py'
           systemd-analyze verify scripts/ops/systemd/*.service scripts/ops/systemd/*.timer
       - name: Restore old export deadlines with authenticated current controls
         run: python3 scripts/ops/retention_recovery_drill.py

@@ -6,13 +6,15 @@ Replit reported that build `475d4e47` of `53b1b1e8` stopped before its applicati
 
 ## 1. Select the release and the host
 
-Record the approved full Git commit, intended Replit project, public hostname, database, region, access setting and operator. Valo's current self-supervised topology needs one always-on Reserved VM. In Publishing, record the current compute quote, billing period, database and private storage allowances and any charge for private access. The owner approves the host and its cost before provisioning. An earlier VM proposal is insufficient to establish today's cost. [Hosting decision](../architecture/decisions/0005-hosting-without-spend.md) · [Replit machine configuration](https://docs.replit.com/features/publishing/machine-configuration)
+Record the approved full Git commit, intended Replit project, public hostname, database, region, access setting and operator. Choose Autoscale to serve the website and API with the background worker paused, or Reserved VM to run the worker continuously. In Publishing, check the account's compute, transfer, database and storage allowances. For a release conditional on zero extra charges, require evidence that the account can enforce that condition for this project throughout its deployment. A remaining credit balance, a cost estimate and an alert each leave room for overages. [Hosting decision](../architecture/decisions/0005-hosting-without-spend.md) · [Replit publishing costs](https://docs.replit.com/billing/deployment-pricing) · [Replit spending controls](https://docs.replit.com/billing/managing-spend)
 
 From the trusted checkout prepare the approved commit in a **new directory**. Supply absolute paths and substitute the full 40-character commit for `$release_sha`. Record the resulting `VALO_RELEASE_SHA` and `VALO_RELEASE_SOURCE_SHA256` outside the upload and configure the same values for build and run.
 
 ```sh
 python3 scripts/ops/replit_source.py prepare "$checkout" "$release_sha" "$new_output"
 ```
+
+For Autoscale, add `--profile autoscale` after `prepare`. The command writes the chosen profile as the root `.replit`. The source receipt covers this file, and the website build records whether the worker is paused. Use the two pins from this export when changing deployment type. Replit can remove deployment secrets on a type change, so confirm the new Publishing settings before building.
 
 The prepared directory supplies the release `.replit` and tracked release inputs. Import those files into the approved clean project. Remixing the original can bring its development data along. The original preview workspace holds development overrides, private operational material and separate secrets. Preserve that workspace and its paused worker. Confirm the approved source-only project can use restricted connections to the existing production database and the intended domain. Transferring an existing hostname may require action in the original project's Publishing settings.
 
@@ -85,6 +87,16 @@ Prove that all three connections reach the same running database, including thro
 4. If the project cannot pair the intended databases and produce an empty comparison, obtain Replit's supported project configuration, or obtain owner approval to use an independently managed PostgreSQL service and a release project without managed database synchronization. Confirm the selected host still supports Valo's roles, scripts and recovery before using that route. A new provider, workspace, public address or data transfer requires its own decision.
 
 ## 5. Configure and test the private rehearsal
+
+### Autoscale with the worker paused
+
+In the source-only project open **Tools → Publishing → Advanced settings** and select **Autoscale**. Use **one maximum machine** for the single-instance connection budget. Use the build command from the table below and set the run command to `python3 scripts/ops/launch_rehearsal.py --replit-autoscale`. Local port 3000 is the only external listener. The deployment starts the API, website and Caddy ingress. It never starts a worker, schedules jobs or applies migrations.
+
+The launcher supplies `VALO_WORKER_TOPOLOGY=replit-autoscale-web` and `VALO_WORKER_REPLICAS=0`. Omit the worker health port and supervisor monitoring settings. Use the same restricted database logins, production storage, public and private sign-in settings, origin, proxy ranges and production identity checks as the rest of this runbook. The deployed API's health endpoint is the uptime probe. The private rehearsal keeps customer traffic closed until the recorded public launch approval and corresponding database identity pass verification.
+
+Test visitors browsing the published catalogue, authenticated customers retrieving existing files and the editor's print preview. With the worker paused, confirm that attempting a new background export does not create an export or a queued job. Before choosing Public and pressing Publish, verify the account billing condition and the public launch checks in section 6.
+
+### Reserved VM with an active worker
 
 Use the prepared `.replit` in the clean workspace. Set Publishing to a Reserved VM **web server** with the approved access setting. Check the quoted access and cost in this account. Use the release build and run commands below. Each operates on the prepared source in the project root.
 

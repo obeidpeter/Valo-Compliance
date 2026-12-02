@@ -7,11 +7,13 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from urllib.parse import parse_qsl, unquote, urlsplit
 
 from recovery_archive import ArchiveError, require
 
 INGRESS_PORT, API_PORT, WEB_PORT, WORKER_HEALTH_PORT = 3000, 8080, 20147, 8082
+AUTOSCALE_TOPOLOGY = 'replit-autoscale-web'
 HOST_ENV = ('PATH', 'HOME', 'LANG', 'LC_ALL', 'TZ', 'TMPDIR', 'SSL_CERT_FILE', 'NIX_SSL_CERT_FILE')
 PUBLIC_BUILD_ENV = (*HOST_ENV, 'COREPACK_HOME', 'PNPM_HOME', 'CLERK_PUBLISHABLE_KEY', 'CLERK_PROXY_URL',
                     'VALO_TRUSTED_ORIGIN')
@@ -55,6 +57,13 @@ def failure_code(error):
     return 'RELEASE_CONFIGURATION_OR_RUNTIME_INVALID'
 
 
+def release_target(root):
+    with (root / '.replit').open('rb') as config:
+        target = tomllib.load(config).get('deployment', {}).get('deploymentTarget')
+    require(target in ('vm', 'autoscale'), 'REPLIT_RELEASE_PROFILE_REQUIRED')
+    return target
+
+
 def build(root, env):
     from replit_source import verify_source
     from release_manifest import record_verified_build
@@ -62,6 +71,9 @@ def build(root, env):
     verify_source(root, sha, digest)
     public = {**select(env, PUBLIC_BUILD_ENV), 'NODE_ENV': 'production', 'VALO_ENVIRONMENT': 'production',
               'BASE_PATH': '/', 'CI': 'true', 'NEXT_TELEMETRY_DISABLED': '1', 'COREPACK_ENABLE_DOWNLOAD_PROMPT': '0'}
+    # Next embeds the paused-worker UI at build time. Only the verified export selects it.
+    if release_target(root) == 'autoscale':
+        public['VALO_WORKER_TOPOLOGY'] = AUTOSCALE_TOPOLOGY
     # Corepack selects the repository's exact packageManager version, independent of a workspace installation.
     pnpm = ['corepack', 'pnpm']
     steps = [('FROZEN_INSTALL', ['install', '--frozen-lockfile', '--prod=false']),
@@ -86,7 +98,7 @@ def restricted_dsn(value, login):
     return value
 
 
-def serving_environment(env):
+def serving_environment(env, autoscale=False):
     require(env.get('NODE_ENV') == 'production' and env.get('VALO_ENVIRONMENT') == 'production' and
             any(value for key, value in env.items() if key == 'REPLIT_DEPLOYMENT' or key.startswith('REPLIT_DEPLOYMENT_')),
             'REPLIT_PRODUCTION_DEPLOYMENT_REQUIRED')
@@ -94,15 +106,23 @@ def serving_environment(env):
     scoped['REPLIT_DEPLOYMENT'] = '1'
     # Replit's DATABASE_URL and PostgreSQL owner aliases are never copied into this environment.
     scoped['DATABASE_URL'] = restricted_dsn(env.get('VALO_SERVICE_DATABASE_URL'), 'valo_service_login')
-    for name, login in (('VALO_CUSTOMER_DATABASE_URL', 'valo_workspace_login'),
-                        ('VALO_DRAFTER_DATABASE_URL', 'valo_drafter_login')):
-        if env.get(name):
-            scoped[name] = restricted_dsn(env[name], login)
+    if env.get('VALO_CUSTOMER_DATABASE_URL') or autoscale:
+        scoped['VALO_CUSTOMER_DATABASE_URL'] = restricted_dsn(env.get('VALO_CUSTOMER_DATABASE_URL'), 'valo_workspace_login')
+    scoped.update(BASE_PATH='/', PORT=str(API_PORT), VALO_WEB_PORT=str(WEB_PORT), VALO_FRONTEND_PORT=str(WEB_PORT))
+    if autoscale:
+        require(env.get('VALO_WORKER_TOPOLOGY', AUTOSCALE_TOPOLOGY) == AUTOSCALE_TOPOLOGY and
+                env.get('VALO_WORKER_REPLICAS', '0') == '0' and
+                not any(env.get(name) for name in ('VALO_WORKER_HEALTH_PORT', 'VALO_EXTERNAL_MONITORING',
+                                                    'VALO_WORKER_MONITOR_URL', 'VALO_OPERATIONS_MONITOR_URL')),
+                'AUTOSCALE_PAUSED_WORKER_CONFIGURATION_REQUIRED')
+        scoped.update(VALO_WORKER_TOPOLOGY=AUTOSCALE_TOPOLOGY, VALO_WORKER_REPLICAS='0')
+        return scoped
+    require(env.get('VALO_WORKER_TOPOLOGY') != AUTOSCALE_TOPOLOGY, 'REPLIT_RELEASE_PROFILE_MISMATCH')
+    if env.get('VALO_DRAFTER_DATABASE_URL'):
+        scoped['VALO_DRAFTER_DATABASE_URL'] = restricted_dsn(env['VALO_DRAFTER_DATABASE_URL'], 'valo_drafter_login')
     chromium = shutil.which('chromium', path=env.get('PATH', ''))
     require(chromium, 'REPLIT_CHROMIUM_REQUIRED')
-    return {**scoped, 'CHROMIUM_EXECUTABLE_PATH': chromium, 'BASE_PATH': '/', 'PORT': str(API_PORT),
-            'VALO_WEB_PORT': str(WEB_PORT), 'VALO_FRONTEND_PORT': str(WEB_PORT),
-            'VALO_WORKER_HEALTH_PORT': str(WORKER_HEALTH_PORT)}
+    return {**scoped, 'CHROMIUM_EXECUTABLE_PATH': chromium, 'VALO_WORKER_HEALTH_PORT': str(WORKER_HEALTH_PORT)}
 
 
 def ingress_configuration(env, launched):
@@ -126,6 +146,10 @@ def ingress_configuration(env, launched):
                                          'set': {'Host': [origin.hostname], 'X-Forwarded-Host': [origin.hostname],
                                                  'X-Forwarded-Proto': ['https'],
                                                  'X-Forwarded-For': ['{http.vars.client_ip}']}}}}
+        if env.get('VALO_WORKER_TOPOLOGY') == AUTOSCALE_TOPOLOGY:
+            # A cold instance starts the upstreams alongside the ingress. Briefly retry dialing them.
+            proxy['load_balancing'] = {'try_duration': '4s', 'try_interval': '100ms',
+                                       'retry_match': [{'method': ['GET', 'HEAD']}]}
         return {**({'match': [{'path': paths}]} if paths else {}), 'handle': [proxy], 'terminal': True}
 
     # During rehearsal even a request for a static Next asset goes through the API's existing launch gate.

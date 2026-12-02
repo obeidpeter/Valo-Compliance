@@ -18,11 +18,12 @@ import {
 import { runtimeProfile } from "../platform/valo-development-runtime";
 import { rehearsalConfiguration, stagingConfiguration } from "../platform/valo-runtime-activation";
 import { environment, setting } from "../platform/settings";
+import { workerPaused } from "../platform/worker-topology";
 
 const args = process.argv.slice(2);
 const chosen =
   args.length === 0
-    ? [...COMPATIBILITY_CHECKS]
+    ? COMPATIBILITY_CHECKS.filter((name) => name !== "browser" || !workerPaused())
     : args.length === 2 && args[0] === "--only"
       ? args[1]!.split(",")
       : undefined;

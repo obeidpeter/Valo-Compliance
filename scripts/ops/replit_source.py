@@ -1,4 +1,4 @@
-"""Export one reviewed commit for a private Replit release app and verify it without Git."""
+"""Export a reviewed commit with the selected Replit deployment profile and verify it without Git."""
 import argparse
 import hashlib
 import json
@@ -15,6 +15,7 @@ from recovery_archive import ArchiveError, require
 
 RECEIPT = '.valo-release-source.json'
 PROFILE = 'deploy/replit/reserved-vm.toml'
+PROFILES = {'reserved-vm': PROFILE, 'autoscale': 'deploy/replit/autoscale.toml'}
 SOURCE_DIRS = {'artifacts', 'lib', 'scripts', 'docs', 'deploy'}
 ROOT_FILES = {'.gitignore', '.node-version', '.npmrc', '.replitignore', 'package.json',
               'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'tsconfig.json', 'tsconfig.base.json'}
@@ -49,7 +50,10 @@ def verify_source(root, sha, trusted_receipt_digest):
     data = json.loads(raw)
     require(data['version'] == 1 and data['releaseSha'] == sha, 'SOURCE_COMMIT_MISMATCH')
     expected = data['files']
-    require('.replit' in expected and expected['.replit'] == expected.get(PROFILE), 'REPLIT_RELEASE_PROFILE_REQUIRED')
+    # Receipts written before Autoscale always used the Reserved VM profile.
+    profile = PROFILES.get(data.get('profile', 'reserved-vm'))
+    require(profile is not None and '.replit' in expected and expected['.replit'] == expected.get(profile),
+            'REPLIT_RELEASE_PROFILE_REQUIRED')
     dependency_dirs = {(PurePosixPath(p).parent / 'node_modules').as_posix() for p in expected
                        if PurePosixPath(p).name == 'package.json'}
     skipped = BUILD_DIRS | dependency_dirs | {'.git', '.local', '.cache'}
@@ -73,7 +77,8 @@ def verify_source(root, sha, trusted_receipt_digest):
     return len(seen)
 
 
-def prepare(repo, sha, destination):
+def prepare(repo, sha, destination, profile='reserved-vm'):
+    require(profile in PROFILES, 'UNKNOWN_REPLIT_DEPLOYMENT_PROFILE')
     require(re.fullmatch('[0-9a-f]{40}', sha or ''), 'FULL_COMMIT_REQUIRED')
     repo, destination = Path(repo).resolve(), Path(destination).absolute()
     require(not destination.exists() and not destination.is_symlink(), 'NEW_OUTPUT_DIRECTORY_REQUIRED')
@@ -97,7 +102,7 @@ def prepare(repo, sha, destination):
                         continue
                     require(member.isfile() and name not in hashes, 'UNSUPPORTED_ARCHIVE_ENTRY')
                     body = tree.extractfile(member).read()
-                    paths = [name, '.replit'] if name == PROFILE else [name]
+                    paths = [name, '.replit'] if name == PROFILES[profile] else [name]
                     for rel in paths:
                         target = root / rel
                         target.parent.mkdir(parents=True, exist_ok=True)
@@ -105,8 +110,10 @@ def prepare(repo, sha, destination):
                         if member.mode & 0o111:
                             target.chmod(0o755)
                         hashes[rel] = sha256(body)
-        raw = (json.dumps({'version': 1, 'releaseSha': sha, 'files': hashes}, sort_keys=True,
-                          separators=(',', ':')) + '\n').encode()
+        receipt = {'version': 1, 'releaseSha': sha, 'files': hashes}
+        if profile != 'reserved-vm':
+            receipt['profile'] = profile
+        raw = (json.dumps(receipt, sort_keys=True, separators=(',', ':')) + '\n').encode()
         (root / RECEIPT).write_bytes(raw)
         pin = sha256(raw)
         count = verify_source(root, sha, pin)
@@ -119,6 +126,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
     export = commands.add_parser('prepare')
+    export.add_argument('--profile', choices=PROFILES, default='reserved-vm')
     for name in ('repo', 'sha', 'destination'):
         export.add_argument(name)
     check = commands.add_parser('check')
@@ -127,7 +135,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     try:
         if args.command == 'prepare':
-            result = prepare(args.repo, args.sha, args.destination)
+            result = prepare(args.repo, args.sha, args.destination, args.profile)
         else:
             result = {'filesVerified': verify_source(args.root, args.sha, args.receipt_sha256)}
         print(json.dumps(result))

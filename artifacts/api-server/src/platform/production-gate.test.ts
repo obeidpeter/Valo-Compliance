@@ -10,7 +10,12 @@ type Reply = { status: number; headers: IncomingHttpHeaders; body: unknown };
 
 /** An approval as the owner's would read, for the tests of what the launch opens; the code's own is null. */
 const approval = { approvedOn: "2026-11-29", checklistSha256: "0".repeat(64) };
-const PROFILE_SETTINGS = ["NODE_ENV", "VALO_ENVIRONMENT", "REPLIT_DEPLOYMENT"] as const;
+const PROFILE_SETTINGS = [
+  "NODE_ENV",
+  "VALO_ENVIRONMENT",
+  "REPLIT_DEPLOYMENT",
+  "VALO_WORKER_TOPOLOGY",
+] as const;
 const REQUESTS = [
   ["GET", "/api/healthz"],
   ["GET", "/api/valo/catalogue"],
@@ -76,6 +81,16 @@ const served = (replies: Reply[]) =>
     return reply.body;
   });
 const NOINDEX = "noindex, nofollow, noarchive";
+
+test("Autoscale health reports the paused worker for both approved and rehearsal web requests", async () => {
+  const env = { NODE_ENV: "production", VALO_WORKER_TOPOLOGY: "replit-autoscale-web" };
+  for (const decision of [null, approval]) {
+    const [health, ...rest] = await through(productionGate(decision), env);
+    assert.equal(health!.status, 200);
+    assert.equal(health!.headers["x-valo-worker"], "paused");
+    for (const reply of rest) assert.equal(reply.status, decision ? 200 : 503);
+  }
+});
 
 test("a production build serves only its health check until the owner's approval of the launch is in the code", async () => {
   for (const env of [

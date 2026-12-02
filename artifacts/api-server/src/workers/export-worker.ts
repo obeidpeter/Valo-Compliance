@@ -58,9 +58,11 @@ import { environment, setting } from "../platform/settings";
 import { logConnectionFailures } from "../platform/database-failures";
 import { requestLimits } from "../lib/valo-quota-policy";
 import { allows } from "../platform/profile-capabilities";
+import { assertWorkerMayStart } from "../platform/worker-topology";
 
 // The worker's alerts read each request limit's setting: a value outside its bounds stops it here, before it
 // works (SEC-005).
+assertWorkerMayStart();
 requestLimits();
 // The messages job's sender, from VALO_MESSAGE_SENDER: one for the worker's life, so its retries reach the
 // same sender. A value it cannot use stops the worker here, before it works.

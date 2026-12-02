@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { ArrowRight, ChevronDown, FileText, Link2, Scale, Search } from "lucide-react";
 import { PublicLink as Link } from "@/components/public-link";
 import { SampleDocumentPreview } from "@/islands/sample-document-preview";
-import { basePath } from "@/lib/env";
+import { backgroundJobsPaused, basePath } from "@/lib/env";
 import { formatCount, formatDay, formatNaira } from "@/lib/format";
 import { landingTasks } from "@/lib/landing-tasks";
 import { launchedSite } from "@/lib/launch";
@@ -306,7 +306,9 @@ const STEPS = [
   ],
   [
     "Prepare your paperwork",
-    "Sign in for a private draft. Download an available template in its listed format, or request a Word or PDF export for a document you created.",
+    backgroundJobsPaused()
+      ? "Sign in to save and print a private draft. Download an available template in its listed format."
+      : "Sign in for a private draft. Download an available template in its listed format, or request a Word or PDF export for a document you created.",
   ],
   [
     "Save and track your next steps",

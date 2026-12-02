@@ -23,6 +23,7 @@ import { CreateDocumentExportBody, CreateDocumentExportResponse } from "@workspa
 import { sha256 } from "@workspace/valo-core";
 import { authorizeWorkspaceWrite, type WorkspaceActor } from "../workspaces";
 import { ValoProblem } from "../../platform/valo-problem";
+import { workerPaused, assertExportWorkerAvailable } from "../../platform/worker-topology";
 import { RENDER_VERSION, renderDocument, exportMime } from "../../lib/valo-render";
 import { assertWordFileOpens } from "../../lib/word-file-check";
 import { readPrivateFile, writePrivateFile, deletePrivateFile } from "../../platform/valo-private-storage";
@@ -112,6 +113,7 @@ export async function getExport(
   if (!row) throw new ValoProblem(404, "This file was not found.");
   if (
     allowRecovery &&
+    !workerPaused() &&
     ["queued", "running", "retrying"].includes(row.job.status) &&
     Date.now() - row.job.updatedAt.getTime() > EXPORT_LEASE_MS
   ) {
@@ -141,7 +143,7 @@ export async function listExports(
     .where(and(eq(valoExportJobs.documentId, documentId), eq(valoExportJobs.workspaceId, actor.workspaceId)))
     .orderBy(desc(valoExportJobs.createdAt))
     .limit(200);
-  if (allowRecovery) {
+  if (allowRecovery && !workerPaused()) {
     let recovered = 0;
     for (const { job } of rows)
       if (
@@ -299,6 +301,7 @@ export async function listWorkspaceExports(actor: WorkspaceActor) {
     });
 }
 export async function requestExport(actor: WorkspaceActor, documentId: string, key: string, raw: unknown) {
+  assertExportWorkerAvailable();
   developmentExportsOnly();
   const input = CreateDocumentExportBody.strict().parse(raw);
   // A marked draft is made of any saved version once the customer says they want one; otherwise the
@@ -402,6 +405,7 @@ export async function requestExport(actor: WorkspaceActor, documentId: string, k
   return publicJob(row.job, row.asset);
 }
 export async function retryExport(actor: WorkspaceActor, id: string) {
+  assertExportWorkerAvailable();
   await getExport(actor, id);
   await recoverAbandonedExports(id);
   await db.transaction(async (tx) => {

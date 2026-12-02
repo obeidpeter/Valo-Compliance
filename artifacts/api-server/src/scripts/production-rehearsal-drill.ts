@@ -299,6 +299,39 @@ try {
   await stop(api);
   await stop(worker);
   report.cleanDrain = true;
+  report.phase = "autoscale-web-runtime";
+  const web = {
+    ...service,
+    VALO_WORKER_TOPOLOGY: "replit-autoscale-web",
+    VALO_WORKER_REPLICAS: "0",
+    VALO_WORKER_HEALTH_PORT: undefined,
+    VALO_EXTERNAL_MONITORING: undefined,
+    VALO_WORKER_MONITOR_URL: undefined,
+    VALO_OPERATIONS_MONITOR_URL: undefined,
+  };
+  const queued = async () => (await c.query("SELECT count(*) AS jobs FROM valo_jobs.job")).rows[0].jobs;
+  const jobsBefore = await queued();
+  api = await child("index", web);
+  await ready(8095, "/api/healthz", api);
+  const health = await fetch("http://127.0.0.1:8095/api/healthz");
+  assert.equal(health.status, 200);
+  assert.equal(health.headers.get("X-Valo-Worker"), "paused");
+  assert.deepEqual(await health.json(), {
+    status: "ok",
+    mode: "production-rehearsal",
+    customerTrafficEnabled: false,
+  });
+  for (const [method, path] of [
+    ["GET", "/"],
+    ["POST", "/api/v1/documents/synthetic/exports"],
+  ] as const) {
+    const blocked = await fetch("http://127.0.0.1:8095" + path, { method });
+    assert.equal(blocked.status, 503);
+    assert.equal(((await blocked.json()) as { code: string }).code, "PRODUCTION_REHEARSAL_ONLY");
+  }
+  assert.equal(await queued(), jobsBefore);
+  report.autoscale = { health: 200, worker: "paused", customerTraffic: 503, queueUnchanged: true };
+  await stop(api);
   report.passed = true;
 } catch (error) {
   const candidate = (error as { code?: string }).code ?? (error instanceof Error ? error.message : "");

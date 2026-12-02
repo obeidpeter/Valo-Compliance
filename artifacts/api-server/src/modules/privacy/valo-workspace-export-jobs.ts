@@ -13,6 +13,7 @@ import {
 } from "@workspace/db";
 import { authorizeWorkspaceRead, authorizeWorkspaceWrite, type WorkspaceActor } from "../workspaces";
 import { ValoProblem } from "../../platform/valo-problem";
+import { assertExportWorkerAvailable } from "../../platform/worker-topology";
 import { workspaceDataExport } from "./valo-customer-access";
 import {
   workspaceExportStorage,
@@ -95,6 +96,7 @@ export async function getWorkspaceExport(actor: WorkspaceActor, id: string) {
   return db.transaction(async (tx) => view(await owned(tx, actor, id)));
 }
 export async function createWorkspaceExport(actor: WorkspaceActor, requestKey: string) {
+  assertExportWorkerAvailable();
   assertApplicationRuntime();
   return db.transaction(async (tx) => {
     await tx.execute(
@@ -189,6 +191,7 @@ export async function cancelWorkspaceExport(actor: WorkspaceActor, id: string, e
   });
 }
 export async function retryWorkspaceExport(actor: WorkspaceActor, id: string, expectedVersion: number) {
+  assertExportWorkerAvailable();
   assertApplicationRuntime();
   return db.transaction(async (tx) => {
     await tx.execute(

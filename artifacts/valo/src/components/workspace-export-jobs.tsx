@@ -13,6 +13,7 @@ import {
   type WorkspaceExportJob,
 } from "../lib/workspace-export-jobs";
 import { formatCount, formatDateTime, formatFileSize } from "@/lib/format";
+import { backgroundJobsPaused } from "@/lib/env";
 
 const LABELS: Record<WorkspaceExportJob["status"], string> = {
   queued: "Queued",
@@ -24,6 +25,7 @@ const LABELS: Record<WorkspaceExportJob["status"], string> = {
 };
 
 export function WorkspaceExportJobs({ pollMs = 2000 }: { pollMs?: number }) {
+  const paused = backgroundJobsPaused();
   const [jobs, setJobs] = useState<WorkspaceExportJob[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -98,7 +100,7 @@ export function WorkspaceExportJobs({ pollMs = 2000 }: { pollMs?: number }) {
     .map((job) => job.id)
     .join(",");
   useEffect(() => {
-    if (!activeIds || accessDenied) return;
+    if (paused || !activeIds || accessDenied) return;
     const poll = async () => {
       const request = controller.current;
       if (!request || polling.current) return;
@@ -127,7 +129,7 @@ export function WorkspaceExportJobs({ pollMs = 2000 }: { pollMs?: number }) {
     // poll handles its own failures, so the interval ignores its promise.
     const timer = setInterval(() => void poll(), pollMs);
     return () => clearInterval(timer);
-  }, [activeIds, accessDenied, pollMs, report]);
+  }, [activeIds, accessDenied, pollMs, report, paused]);
   useEffect(() => {
     if (!jobs.some((job) => !["cancelled", "expired"].includes(job.status))) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -193,35 +195,37 @@ export function WorkspaceExportJobs({ pollMs = 2000 }: { pollMs?: number }) {
   return (
     <div className="mt-5 grid min-w-0 gap-4" data-testid="workspace-export-jobs">
       <p className="text-sm text-muted-foreground">
-        Prepare a private JSON snapshot, then return here to download it. Preparation continues when you leave
-        or reload. Prepared files are available until the displayed expiry, 24 hours after the original
-        request; this is a product availability limit, not a legal retention period.
+        {paused
+          ? "Preparing new workspace exports is paused. You can download ready files until their displayed expiry or use the privacy request form on this page."
+          : "Prepare a private JSON snapshot, then return here to download it. Preparation continues when you leave or reload. Prepared files are available until the displayed expiry, 24 hours after the original request; this is a product availability limit, not a legal retention period."}
       </p>
       <div className="flex flex-wrap gap-3">
-        <button
-          type="button"
-          className="btn btn-primary"
-          data-testid="button-request-workspace-export"
-          disabled={
-            !loaded ||
-            loading ||
-            !!busy ||
-            accessDenied ||
-            (jobs.some(
-              (job) =>
-                !expiredWorkspaceExport(job, now) &&
-                ["queued", "preparing", "interrupted"].includes(job.status),
-            ) &&
-              !uncertainCreate)
-          }
-          onClick={() => void mutate("create")}
-        >
-          {busy === "create"
-            ? "Requesting export…"
-            : uncertainCreate
-              ? "Retry export request"
-              : "Prepare workspace export"}
-        </button>
+        {!paused && (
+          <button
+            type="button"
+            className="btn btn-primary"
+            data-testid="button-request-workspace-export"
+            disabled={
+              !loaded ||
+              loading ||
+              !!busy ||
+              accessDenied ||
+              (jobs.some(
+                (job) =>
+                  !expiredWorkspaceExport(job, now) &&
+                  ["queued", "preparing", "interrupted"].includes(job.status),
+              ) &&
+                !uncertainCreate)
+            }
+            onClick={() => void mutate("create")}
+          >
+            {busy === "create"
+              ? "Requesting export…"
+              : uncertainCreate
+                ? "Retry export request"
+                : "Prepare workspace export"}
+          </button>
+        )}
         <button
           type="button"
           className="btn btn-ghost"
@@ -270,7 +274,11 @@ export function WorkspaceExportJobs({ pollMs = 2000 }: { pollMs?: number }) {
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <h3 className="font-medium" data-testid={`export-status-${job.id}`}>
-                  {expired ? "Expired" : LABELS[job.status]}
+                  {expired
+                    ? "Expired"
+                    : paused && activeWorkspaceExport(job)
+                      ? "Preparation paused"
+                      : LABELS[job.status]}
                 </h3>
                 <span className="text-xs text-muted-foreground">
                   Requested {formatDateTime(job.createdAt)}
@@ -286,14 +294,17 @@ export function WorkspaceExportJobs({ pollMs = 2000 }: { pollMs?: number }) {
               {job.status === "interrupted" && (
                 <p className="mt-2 text-sm">
                   Preparation could not finish.{" "}
-                  {job.retryAvailable
-                    ? "You can request another preparation attempt."
-                    : "Retry is unavailable; request a new export or contact support with this reference."}
+                  {paused
+                    ? "Retries are paused."
+                    : job.retryAvailable
+                      ? "You can request another preparation attempt."
+                      : "Retry is unavailable; request a new export or contact support with this reference."}
                 </p>
               )}
               {expired && (
                 <p className="mt-2 text-sm">
-                  This prepared file is no longer available. Request a new export for current data.
+                  This prepared file is no longer available.
+                  {!paused && " Request a new export for current data."}
                 </p>
               )}
               {job.status === "ready" && !expired && job.expiresAt && (
@@ -325,7 +336,7 @@ export function WorkspaceExportJobs({ pollMs = 2000 }: { pollMs?: number }) {
                         : "Cancel export"}
                   </button>
                 )}
-                {job.retryAvailable && !activeWorkspaceExport(job) && !file && (
+                {!paused && job.retryAvailable && !activeWorkspaceExport(job) && !file && (
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
