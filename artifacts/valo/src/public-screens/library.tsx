@@ -260,15 +260,6 @@ export function Library({
             </select>
           </label>
         </div>
-        {coverage.isError && (
-          <div className="mt-3">
-            <ErrorState
-              error={coverage.error}
-              title="Industry filters unavailable"
-              onRetry={() => coverage.refetch()}
-            />
-          </div>
-        )}
         <div
           className="mt-4 flex flex-wrap items-center gap-2"
           role="group"
@@ -294,6 +285,15 @@ export function Library({
         </div>
       </div>
 
+      {coverage.isError && (
+        <div className="mt-3">
+          <ErrorState
+            error={coverage.error}
+            title="Industry filters unavailable"
+            onRetry={() => coverage.refetch()}
+          />
+        </div>
+      )}
       {unknownIndustry && coverage.data && (
         <p className="mt-3 text-sm text-muted-foreground">
           This address asks for an industry that is no longer on the list. Choose a listed industry or clear
