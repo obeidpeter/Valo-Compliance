@@ -701,9 +701,11 @@ jobs:
     name: Public pages on an emulated phone (NFR-002 lab check)
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
-    # The same Playwright download as the foundation job, and Playwright's Firefox and WebKit besides;
-    # a run with Chromium alone has taken 13 minutes.
-    timeout-minutes: 30
+    # The same Playwright download as the foundation job, and Playwright's Firefox and WebKit besides.
+    # The job takes 22 to 28 minutes when the three browsers download in about a minute. A run whose
+    # downloads took 13 minutes was cancelled at 30, in a step that passes. 45 covers both together
+    # and still stops a hang.
+    timeout-minutes: 45
     env:
       # How each test ends, for the requirement evidence register (decision 0010).
       VALO_TEST_RESULTS_DIR: ${{ github.workspace }}/generated-artifacts/test-results/web-performance
