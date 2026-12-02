@@ -85,6 +85,87 @@ export function shippedMigrations(folder: string): ShippedMigration[] {
   return releaseMigrations(folder).map(({ tag, when, hash }) => ({ tag, when, hash }));
 }
 
+// PostgreSQL roles belong to the cluster, including those in the release that begin with NOLOGIN.
+// An empty database in the development cluster is not an independent production target.
+const RELEASE_ROLES = [
+  "valo_content_drafter_dev",
+  "valo_content_publisher_dev",
+  "valo_content_reviewer_dev",
+  "valo_drafter_login",
+  "valo_publisher_login",
+  "valo_reviewer_login",
+  "valo_workspace_scope",
+  "valo_workspace_login",
+  "valo_service",
+  "valo_service_login",
+];
+
+/** Read-only first-publish check, before the operator runs any schema or role changes. */
+export async function preflightEmptyDatabase(url: string) {
+  const client = new pg.Client({
+    connectionString: url,
+    application_name: "valo-empty-preflight",
+    connectionTimeoutMillis: 10_000,
+    statement_timeout: 10_000,
+  });
+  await client.connect();
+  try {
+    const {
+      rows: [target],
+    } = await client.query<{
+      version: number;
+      owner: boolean;
+      writable: boolean;
+      schemaOwner: boolean;
+      roleCreation: boolean;
+      publicCreate: boolean;
+      selfGrant: boolean;
+      sharedCreate: boolean;
+      empty: boolean;
+      roles: string[];
+    }>(
+      `SELECT current_setting('server_version_num')::int AS version,
+        (r.rolsuper OR r.oid = d.datdba) AND current_user = session_user AS owner,
+        NOT pg_is_in_recovery() AND NOT current_setting('transaction_read_only')::boolean AS writable,
+        r.rolsuper OR n.nspowner = r.oid OR
+          (pg_get_userbyid(n.nspowner) = 'pg_database_owner' AND d.datdba = r.oid) AS "schemaOwner",
+        r.rolsuper OR r.rolcreaterole AS "roleCreation",
+        has_schema_privilege(r.oid, n.oid, 'CREATE') AS "publicCreate",
+        NOT r.rolsuper AND coalesce(current_setting('createrole_self_grant', true), '') <> '' AS "selfGrant",
+        EXISTS (SELECT FROM aclexplode(coalesce(n.nspacl, acldefault('n', n.nspowner))) a
+                WHERE a.grantee = 0 AND a.privilege_type = 'CREATE')
+          OR EXISTS (SELECT FROM aclexplode(coalesce(d.datacl, acldefault('d', d.datdba))) a
+                     WHERE a.grantee = 0 AND a.privilege_type = 'CREATE') AS "sharedCreate",
+        to_regnamespace('drizzle') IS NULL AND to_regnamespace('pgboss') IS NULL
+          AND NOT EXISTS (SELECT FROM pg_catalog.pg_tables WHERE schemaname NOT IN ('pg_catalog','information_schema'))
+          AND NOT EXISTS (SELECT FROM pg_class WHERE relnamespace = n.oid)
+          AND NOT EXISTS (SELECT FROM pg_proc WHERE pronamespace = n.oid)
+          AND NOT EXISTS (SELECT FROM pg_type WHERE typnamespace = n.oid) AS empty,
+        ARRAY(SELECT rolname::text FROM pg_roles WHERE rolname = ANY($1) ORDER BY rolname) AS roles
+      FROM pg_roles r CROSS JOIN pg_database d CROSS JOIN pg_namespace n
+      WHERE r.rolname = current_user AND d.datname = current_database() AND n.nspname = 'public'`,
+      [RELEASE_ROLES],
+    );
+    const gaps: string[] = [];
+    if (!target) gaps.push("PUBLIC_SCHEMA_MISSING");
+    else {
+      if (target.version < 160000) gaps.push("POSTGRESQL_16_REQUIRED");
+      if (!target.owner) gaps.push("DATABASE_OWNER_REQUIRED");
+      if (!target.writable) gaps.push("WRITABLE_DATABASE_REQUIRED");
+      if (!target.schemaOwner) gaps.push("PUBLIC_SCHEMA_OWNER_REQUIRED");
+      if (!target.roleCreation) gaps.push("CREATEROLE_REQUIRED");
+      if (!target.publicCreate) gaps.push("PUBLIC_SCHEMA_CREATE_REQUIRED");
+      if (target.selfGrant) gaps.push("CREATEROLE_SELF_GRANT_MUST_BE_EMPTY");
+      if (target.sharedCreate) gaps.push("PUBLIC_MAY_CREATE_OBJECTS");
+      if (!target.empty) gaps.push("EMPTY_DATABASE_REQUIRED");
+      if (target.roles.length) gaps.push("RELEASE_ROLES_ALREADY_EXIST");
+    }
+    return { ok: !gaps.length, gaps, existingRoles: target?.roles ?? [] };
+  } finally {
+    await client.end();
+  }
+}
+
 /** What a migration would do to a database, from the release's migrations, the database's ledger (null
  * when it has none) and how many tables it holds outside PostgreSQL's own schemas and the ledger's. */
 export function planMigrations(

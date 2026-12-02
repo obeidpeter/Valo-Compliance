@@ -246,15 +246,32 @@ jobs:
         run: |
           pnpm --filter @workspace/api-server run build
           pnpm --filter @workspace/api-server test:valo-deployment-artifacts
+      - name: Build the Git-free Replit release with no database credentials
+        run: |
+          release="$RUNNER_TEMP/valo-replit-release"
+          export VALO_RELEASE_SHA="$(git rev-parse HEAD)"
+          python3 scripts/ops/replit_source.py prepare "$PWD" "$VALO_RELEASE_SHA" "$release" > "$RUNNER_TEMP/valo-source-pins.json"
+          export VALO_RELEASE_SOURCE_SHA256="$(jq -er .VALO_RELEASE_SOURCE_SHA256 "$RUNNER_TEMP/valo-source-pins.json")"
+          cd "$release"
+          python3 scripts/ops/replit_release.py build
+          python3 scripts/ops/replit_source.py check "$release" "$VALO_RELEASE_SHA" "$VALO_RELEASE_SOURCE_SHA256"
       - name: Install local-only recovery tools
         run: |
           sudo apt-get -o Acquire::Retries=3 update -qq
           sudo apt-get -o Acquire::Retries=3 install -y postgresql-16 restic
           echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
+      - name: Install the release channel's Caddy for the single-port smoke test
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --output caddy.tar.gz https://github.com/caddyserver/caddy/releases/download/v2.10.0/caddy_2.10.0_linux_amd64.tar.gz
+          echo "626682d623ca04356ab3c9a93a82386cfde6d8243b11f2d0eea9e97ba630c7ada62373401e96b72c6690c98ae8dd004d61fafe477f5249690d5cb251ebbfd2d9  caddy.tar.gz" | sha512sum --check
+          mkdir -p valo-ingress
+          tar -xzf caddy.tar.gz -C valo-ingress caddy
+          echo "$RUNNER_TEMP/valo-ingress" >> "$GITHUB_PATH"
       - name: Reject stale recovery controls, unsafe archives and false backup success
         run: |
           node --test scripts/ops/recovery_contract.test.mjs scripts/ops/export_retention_contract.test.mjs scripts/ops/previous_release.test.mjs
-          VALO_REQUIRE_REAL_RESTIC=1 python3 -m unittest discover -s scripts/ops -p 'test_*.py'
+          VALO_REQUIRE_REAL_RESTIC=1 VALO_REQUIRE_REPLIT_INGRESS=1 python3 -m unittest discover -s scripts/ops -p 'test_*.py'
           systemd-analyze verify scripts/ops/systemd/*.service scripts/ops/systemd/*.timer
       - name: Restore old export deadlines with authenticated current controls
         run: python3 scripts/ops/retention_recovery_drill.py

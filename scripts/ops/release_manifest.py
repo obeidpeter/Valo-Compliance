@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 from recovery_archive import require
 
 
@@ -73,6 +74,25 @@ def verify(root, sha):
             re.fullmatch(r'[a-f0-9]{40}', sha) and data['releaseSha'] == sha and data['files'] == files(root), 'RELEASE_MANIFEST_MISMATCH')
 
 
+def record_verified_build(root, sha):
+    """Record outputs after the caller has verified the reviewed source checkout or export."""
+    root = Path(root).resolve()
+    require(re.fullmatch(r'[a-f0-9]{40}', sha or ''), 'RELEASE_SHA_REQUIRED')
+    require(not (root / 'generated-artifacts').exists(), 'CLEAN_PRODUCTION_APP_REQUIRED')
+    target = root / 'artifacts/api-server/dist/release.json'
+    require(not target.is_symlink(), 'RELEASE_FILE_INVALID')
+    data = {'version': 1, 'releaseSha': sha, 'files': files(root)}
+    with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=target.parent, delete=False) as tmp:
+        tmp_path = Path(tmp.name)
+        json.dump(data, tmp, sort_keys=True)
+    try:
+        tmp_path.replace(target)
+        verify(root, sha)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+    return len(data['files'])
+
+
 if __name__ == '__main__':
     try:
         require(len(sys.argv) == 2, 'RELEASE_ROOT_REQUIRED')
@@ -83,12 +103,7 @@ if __name__ == '__main__':
         result = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=root, capture_output=True, timeout=10)
         sha = result.stdout.decode().strip()
         require(result.returncode == 0 and re.fullmatch(r'[a-f0-9]{40}', sha), 'RELEASE_SHA_REQUIRED')
-        # These contain recovery dumps/keys on the development host. Never publish that workspace.
-        require(not (root / 'generated-artifacts').exists(), 'CLEAN_PRODUCTION_APP_REQUIRED')
-        data = {'version': 1, 'releaseSha': sha, 'files': files(root)}
-        (root / 'artifacts/api-server/dist/release.json').write_text(json.dumps(data, sort_keys=True))
-        verify(root, sha)
-        print(json.dumps({'releaseSha': sha, 'filesPinned': len(data['files'])}))
+        print(json.dumps({'releaseSha': sha, 'filesPinned': record_verified_build(root, sha)}))
     except Exception:
         print('RELEASE_MANIFEST_FAILED', file=sys.stderr)
         sys.exit(1)

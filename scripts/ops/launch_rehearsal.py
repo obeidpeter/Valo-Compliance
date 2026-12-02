@@ -13,11 +13,16 @@ from runtime_host import run
 from release_manifest import verify
 
 
-def launch():
+def launch(replit=False):
     os.umask(0o077)
     root = Path(__file__).resolve().parents[2]
     env = dict(os.environ)
     require(env.get('NODE_ENV') == 'production' and env.get('VALO_RUNTIME_ACTIVATION') == 'private-rehearsal-v1', 'EXPLICIT_REHEARSAL_REQUIRED')
+    if replit:
+        from replit_source import verify_source
+        from replit_release import serving_environment
+        verify_source(root, env.get('VALO_RELEASE_SHA', ''), env.get('VALO_RELEASE_SOURCE_SHA256', ''))
+        env = serving_environment(env)
     verify(root, env.get('VALO_RELEASE_SHA', ''))
     # Deployment starts without workspace recovery files or a dependency on Git metadata.
     require(not (root / 'generated-artifacts').exists(), 'CLEAN_PRODUCTION_APP_REQUIRED')
@@ -33,11 +38,14 @@ def launch():
     stopped = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stopped.set())
     signal.signal(signal.SIGINT, lambda *_: stopped.set())
-    run(config, env, stopped)
+    run(config, env, stopped, replit=replit)
 
 
 if __name__ == '__main__':
-    try: launch()
-    except Exception:
-        print('PRODUCTION_REHEARSAL_START_FAILED', file=sys.stderr)
+    try:
+        require(sys.argv[1:] in ([], ['--replit']), 'REHEARSAL_COMMAND_INVALID')
+        launch(replit=sys.argv[1:] == ['--replit'])
+    except Exception as error:
+        from replit_release import failure_code
+        print('PRODUCTION_REHEARSAL_START_FAILED ' + failure_code(error), file=sys.stderr)
         sys.exit(1)

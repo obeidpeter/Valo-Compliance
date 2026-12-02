@@ -1,7 +1,8 @@
 # Release, rollback, environments and alerts
 
-Status: procedure only. No staging or production environment exists, and
-nothing here authorises a deployment. Merging into `main`, deploying, opening
+Status: procedure only. Replit reported an empty production database after
+failed publish `475d4e47`. Verify the selected target before any migration.
+Merging into `main`, deploying, opening
 traffic and paying for hosting each need the owner approvals in `AGENTS.md`
 section 1 (see decision 0005). The production preflight still reports
 `launchReady: false` and lists `RETENTION_POLICY_AND_RELEASE_APPROVAL` among its
@@ -9,6 +10,7 @@ required evidence.
 
 This page ties together procedures that already exist elsewhere:
 
+- For a Replit deployment, start with [Publishing Valo on Replit](replit-publishing.md). It covers the clean release, database alignment, restricted deployment secrets and the difference between rehearsal and public launch.
 - `docs/valo/phase1-migration-plan.md`: applying migrations one file at a time.
 - `docs/valo/phase2-production-activation.md`: the private rehearsal and Reserved VM setup.
 - `docs/valo/phase2-infrastructure-setup.md`: external monitors and the off-host archive.
@@ -125,9 +127,10 @@ migration is changed, never the register.
    same with `--check`, which must find nothing pending (`docs/architecture/packaging.md`).
    The Replit development database is migrated by hand instead
    (`docs/valo/phase1-migration-plan.md`); the command refuses it.
-3. Start the worker supervisor and the API from the same SHA, with the service login's connection
-   string as their `DATABASE_URL` (`lib/db/scripts/service-login.mjs`), never the migration's: staging
-   and production refuse to start on a login that owns or can change the schema.
+3. Start the worker supervisor and the API from the same SHA using the service login
+   (`lib/db/scripts/service-login.mjs`). The Replit release takes this connection from
+   `VALO_SERVICE_DATABASE_URL` and passes it to the processes as `DATABASE_URL`.
+   Staging and production refuse a login that owns or can change the schema.
 4. Check: `GET /api/healthz`, `pnpm --filter @workspace/api-server valo:production-preflight`,
    worker readiness, and the external worker and operations checks.
 5. Watch the alerts below until both external checks have reported success at

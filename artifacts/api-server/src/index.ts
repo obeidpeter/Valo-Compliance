@@ -24,7 +24,8 @@ requestLimits();
 // A database connection that fails while idle is logged, and the API carries on.
 logConnectionFailures(logger);
 await initializeApplicationRuntime();
-const server = app.listen(port, (err) => {
+const listener = { port, host: process.argv.includes("--loopback") ? "127.0.0.1" : undefined };
+const server = app.listen(listener, (err) => {
   if (err) {
     logger.error({ err }, "Error listening on port");
     process.exit(1);
