@@ -352,7 +352,7 @@ function Questions({ livePayments }: { livePayments: boolean | null }) {
       </>,
     ],
     [
-      "Are Valo templates official government forms?",
+      "Which form should I use when filing with a government agency?",
       "Valo templates help you prepare your own business documents. Use the form or portal specified by the authority when you file.",
     ],
     [
