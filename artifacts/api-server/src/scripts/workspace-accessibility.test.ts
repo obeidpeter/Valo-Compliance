@@ -1373,6 +1373,21 @@ const phone = (path: string, api: Api = answer) => app.phone(path, api);
 /** The same on a desktop-sized page. */
 const desktop = (path: string, api: Api = answer) => app.desktop(path, api);
 
+test("the workspace home link has one accessible brand name and a visible, loaded logo on a phone", async () => {
+  const { page, close } = await phone("/workspace");
+  try {
+    await ready(page);
+    const home = page.locator("header").getByRole("link", { name: /^valo$/i });
+    await expect(home).toBeVisible();
+    await expect(home).toHaveAttribute("href", "/workspace");
+    const mark = home.locator("img");
+    await expect(mark).toBeVisible();
+    await mark.evaluate((image) => (image as { decode(): Promise<void> }).decode());
+  } finally {
+    await close();
+  }
+});
+
 test("the document editor distinguishes waiting, failed and unavailable files from a downloadable version", async () => {
   const path = `/v1/documents/${DOCUMENT}/exports`;
   const readyFile = api.ListDocumentExportsResponse.parse(answers[`GET ${path}`])[0]!;
