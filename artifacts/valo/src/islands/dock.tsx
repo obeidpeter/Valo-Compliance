@@ -36,10 +36,13 @@ export function MobileDock() {
       window.removeEventListener("scroll", update);
     };
   }, [home]);
+  // The phone menu measures the dock before keyboard focus scrolls the introduction away.
+  // Keeping its rectangle reserves space for the shortcuts as they appear.
+  const concealed = home && !pastIntroduction;
   return (
     <div
-      hidden={home && !pastIntroduction}
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-3 pb-[calc(env(safe-area-inset-bottom)+0.6rem)] pt-2.5 backdrop-blur lg:hidden"
+      inert={concealed}
+      className={`fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-3 pb-[calc(env(safe-area-inset-bottom)+0.6rem)] pt-2.5 backdrop-blur lg:hidden${concealed ? " invisible" : ""}`}
       data-testid="mobile-dock"
       {...BOTTOM_BAR}
     >

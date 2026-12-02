@@ -419,10 +419,12 @@ test("the phone home shortcuts appear after the introductory actions and stay av
     await ready(page);
     const dock = page.getByTestId("mobile-dock");
     await expect(dock).toBeHidden();
+    await expect(dock).toHaveAttribute("inert", "");
     await page.evaluate(
       "window.scrollTo({ top: document.getElementById('home-introduction').getBoundingClientRect().bottom + window.scrollY + 100, behavior: 'instant' })",
     );
     await expect(dock).toBeVisible();
+    await expect(dock).not.toHaveAttribute("inert", "");
     await expect(dock.getByRole("link", { name: "Check requirements" })).toHaveAttribute("href", "/checker");
     await page.evaluate("window.scrollTo({ top: 0, behavior: 'instant' })");
     await expect(dock).toBeHidden();
