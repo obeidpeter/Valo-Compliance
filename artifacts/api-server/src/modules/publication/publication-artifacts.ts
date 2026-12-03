@@ -5,25 +5,14 @@ import { Client } from "@replit/object-storage";
 import { sha256 } from "@workspace/valo-core";
 import { environment } from "../../platform/settings";
 import { allows } from "../../platform/profile-capabilities";
-import { runtimeProfile } from "../../platform/valo-development-runtime";
-import { privateStorageScope } from "../../platform/valo-storage-scope";
-export type ArtifactRef = { id: string; hash: string; extension: "json" | "pdf" | "docx" };
-function checkRef(ref: ArtifactRef) {
-  if (
-    !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(ref.id) ||
-    !/^[a-f0-9]{64}$/.test(ref.hash) ||
-    !["json", "pdf", "docx"].includes(ref.extension)
-  )
-    throw Error("INVALID_PUBLICATION_ASSET");
-}
-export function publicationArtifactLocation(ref: ArtifactRef, env = environment()) {
-  checkRef(ref);
-  const profile = runtimeProfile(env);
-  const { bucket, prefix } = privateStorageScope(profile, env);
-  // Existing development editions use UUID filenames. A promoted copy is addressed by its signed bytes.
-  const stem = profile === "development" ? ref.id : `${ref.id}-${ref.hash}`;
-  return { bucket, name: `${prefix}/valo/publication/${profile}/${stem}.${ref.extension}` };
-}
+import {
+  checkPublicationRef,
+  downloadPublicationArtifact,
+  publicationArtifactLocation,
+  type ArtifactRef,
+} from "../../platform/publication-storage";
+
+export { publicationArtifactLocation, type ArtifactRef };
 
 /**
  * Release files are written once under a new name and never changed, and every read checks a file's
@@ -70,7 +59,7 @@ export async function getPublicationArtifact(ref: ArtifactRef, now = Date.now())
   const env = environment();
   const directory = env.VALO_PREVIEW_PUBLICATION_DIRECTORY;
   if (directory && allows("development-tooling", env)) {
-    checkRef(ref);
+    checkPublicationRef(ref);
     const path = join(directory, `${ref.id}-${ref.hash}.${ref.extension}`);
     if (
       !isAbsolute(directory) ||
@@ -87,8 +76,7 @@ export async function getPublicationArtifact(ref: ArtifactRef, now = Date.now())
   const held = recent.get(key);
   if (held && now - held.at < RECENT_ARTIFACT_MS && sha256(held.bytes) === ref.hash)
     return Buffer.from(held.bytes);
-  const read = await new Client({ bucketId: bucket }).downloadAsBytes(name);
-  if (!read.ok || sha256(read.value[0]) !== ref.hash) throw Error("PUBLICATION_ASSET_HASH_MISMATCH");
-  remember(key, Buffer.from(read.value[0]), now);
-  return read.value[0];
+  const bytes = await downloadPublicationArtifact(new Client({ bucketId: bucket }), name, ref.hash);
+  remember(key, Buffer.from(bytes), now);
+  return bytes;
 }

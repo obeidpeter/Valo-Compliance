@@ -2,10 +2,10 @@ import { readFile, stat } from "node:fs/promises";
 import { Client } from "@replit/object-storage";
 import { sha256 } from "@workspace/valo-core";
 import {
-  getPublicationArtifact,
+  downloadPublicationArtifact,
   publicationArtifactLocation,
   type ArtifactRef,
-} from "../modules/publication/publication-artifacts";
+} from "../platform/publication-storage";
 import { privateStorageScope } from "../platform/valo-storage-scope";
 
 type Asset = ArtifactRef & { bytesBase64: string };
@@ -63,8 +63,8 @@ async function main() {
       if (!exists.value && !(await client.uploadFromBytes(name, bytes, { compress: false })).ok)
         throw Error("CATALOGUE_ARTIFACT_WRITE");
     }
-    // Use the customer catalogue's actual reader. Each process starts with an empty cache.
-    if (!(await getPublicationArtifact(ref)).equals(bytes)) throw Error("CATALOGUE_ARTIFACT_READBACK");
+    if (!(await downloadPublicationArtifact(client, name, ref.hash)).equals(bytes))
+      throw Error("CATALOGUE_ARTIFACT_READBACK");
   }
   console.log(
     JSON.stringify({
