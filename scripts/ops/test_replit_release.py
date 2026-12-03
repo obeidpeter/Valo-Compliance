@@ -16,6 +16,7 @@ import unittest
 from unittest.mock import patch
 
 import replit_release as release
+import replit_preview as preview
 import runtime_host as host
 
 
@@ -30,6 +31,29 @@ ENV = {'NODE_ENV': 'production', 'VALO_ENVIRONMENT': 'production', 'REPLIT_DEPLO
 
 
 class ReleaseTest(unittest.TestCase):
+    def test_preview_uses_only_its_private_socket_and_never_deployment_credentials(self):
+        from urllib.parse import parse_qs, urlsplit
+        env = {**ENV, 'REPLIT_DEV_DOMAIN': 'fixture-01.test.replit.dev',
+               'DATABASE_URL': 'production-owner', 'CLERK_SECRET_KEY': 'sk_test_fixture',
+               'CLERK_PUBLISHABLE_KEY': 'pk_test_fixture'}
+        with self.assertRaisesRegex(Exception, 'REFUSES_DEPLOYMENT'):
+            preview.preview_environments(env, Path('/private/socket'), 'session')
+        del env['REPLIT_DEPLOYMENT']
+        with self.assertRaisesRegex(Exception, 'WORKSPACE_PROFILE'):
+            preview.preview_environments(env, Path('/private/socket'), 'session')
+        del env['VALO_ENVIRONMENT']
+        base, api, web = preview.preview_environments(env, Path('/private/socket'), 'session')
+        for name, role in [('DATABASE_URL', 'valo_service_login'), ('VALO_CUSTOMER_DATABASE_URL', 'valo_workspace_login')]:
+            url = urlsplit(api[name])
+            self.assertEqual((url.username, url.path, parse_qs(url.query)['host']), (role, '/valo_preview', ['/private/socket']))
+        self.assertEqual(base['VALO_WORKER_REPLICAS'], '0')
+        self.assertEqual(web['VALO_API_INTERNAL_ORIGIN'], 'http://127.0.0.1:8080')
+        for name in ('DATABASE_URL', 'CLERK_SECRET_KEY', 'VALO_MIGRATION_DATABASE_URL'):
+            self.assertNotIn(name, web)
+        self.assertNotIn('VALO_MIGRATION_DATABASE_URL', api)
+        with self.assertRaisesRegex(Exception, 'TEST_SIGNIN'):
+            preview.preview_environments({**env, 'CLERK_SECRET_KEY': 'sk_live_fixture'}, Path('/private/socket'), 'session')
+
     def test_autoscale_scopes_runtime_and_refuses_a_worker_configuration(self):
         with patch.object(release.shutil, 'which', side_effect=AssertionError('Autoscale requested a worker binary')):
             serving = release.serving_environment(ENV, autoscale=True)

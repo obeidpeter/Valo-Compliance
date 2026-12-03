@@ -92,6 +92,16 @@ test("Autoscale health reports the paused worker for both approved and rehearsal
   }
 });
 
+test("workspace preview health reports that its worker is paused", async () => {
+  const [health, ...rest] = await through(productionGate(), {
+    NODE_ENV: "development",
+    VALO_ENVIRONMENT: "development",
+    VALO_WORKER_TOPOLOGY: "replit-autoscale-web",
+  });
+  assert.equal(health!.headers["x-valo-worker"], "paused");
+  assert.ok(rest.every((reply) => reply.status === 200));
+});
+
 test("a production build serves only its health check until the owner's approval of the launch is in the code", async () => {
   for (const env of [
     { NODE_ENV: "production" },

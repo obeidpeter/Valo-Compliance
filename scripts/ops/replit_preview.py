@@ -1,0 +1,110 @@
+"""Serve the compiled customer website in its Replit workspace with an isolated preview catalogue."""
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import subprocess
+import sys
+import threading
+from urllib.parse import urlencode
+
+from recovery_archive import require, private_regular
+from release_manifest import verify
+from replit_release import (API_PORT, AUTOSCALE_TOPOLOGY, HOST_ENV, WEB_PORT, failure_code,
+                            ingress_command, ingress_configuration, release_target, select)
+from replit_source import verify_source
+from runtime_host import recover_previous, runtime_commands, supervise, web_environment, WEB_STOP_GRACE_SECONDS
+
+
+def workspace_origin(env):
+    require(not any(v for k, v in env.items() if k == 'REPLIT_DEPLOYMENT' or k.startswith('REPLIT_DEPLOYMENT_')),
+            'PREVIEW_REFUSES_DEPLOYMENT')
+    require(env.get('VALO_ENVIRONMENT', '') in ('', 'development') and not env.get('VALO_RUNTIME_ACTIVATION'),
+            'PREVIEW_REQUIRES_WORKSPACE_PROFILE')
+    domain = env.get('REPLIT_DEV_DOMAIN', '')
+    require(re.fullmatch(r'[a-z0-9-]+(?:\.[a-z0-9-]+)*\.replit\.dev', domain), 'REPLIT_WORKSPACE_PREVIEW_REQUIRED')
+    return 'https://' + domain
+
+
+def preview_environments(env, socket, session_secret):
+    origin = workspace_origin(env)
+    base = {**select(env, HOST_ENV), 'VALO_TRUSTED_ORIGIN': origin, 'VALO_TRUSTED_PROXY_CIDRS': '127.0.0.1/32',
+            'VALO_WORKER_TOPOLOGY': AUTOSCALE_TOPOLOGY, 'VALO_WORKER_REPLICAS': '0', 'BASE_PATH': '/',
+            'VALO_WEB_PORT': str(WEB_PORT), 'PORT': str(API_PORT)}
+    public_key = env.get('CLERK_PUBLISHABLE_KEY', '')
+    private_key = env.get('CLERK_SECRET_KEY', '')
+    require((not public_key or public_key.startswith('pk_test_')) and
+            (not private_key or private_key.startswith('sk_test_')), 'PREVIEW_REQUIRES_TEST_SIGNIN')
+    if public_key:
+        base['CLERK_PUBLISHABLE_KEY'] = public_key
+    if env.get('CLERK_PROXY_URL'):
+        require(env['CLERK_PROXY_URL'] in ('/api/__clerk', origin + '/api/__clerk'), 'PREVIEW_SIGNIN_PROXY_MISMATCH')
+        base['CLERK_PROXY_URL'] = env['CLERK_PROXY_URL']
+    def connection(role):
+        return 'postgresql://' + role + '@localhost/valo_preview?' + urlencode({'host': socket.as_posix(), 'port': '5432'})
+    api = {**base, 'NODE_ENV': 'development', 'VALO_ENVIRONMENT': 'development', 'SESSION_SECRET': session_secret,
+           'DATABASE_URL': connection('valo_service_login'), 'VALO_CUSTOMER_DATABASE_URL': connection('valo_workspace_login'),
+           'VALO_CUSTOMER_AI_ENABLED': 'false', 'VALO_SANDBOX_CHECKOUT_ENABLED': 'false',
+           'VALO_SANDBOX_REFUNDS_ENABLED': 'false', 'VALO_SANDBOX_DISPUTES_ENABLED': 'false',
+           'VALO_EMAIL_OUTBOX_ENABLED': 'false'}
+    if private_key:
+        api['CLERK_SECRET_KEY'] = private_key
+    web = {**web_environment(base), 'NODE_ENV': 'production', 'VALO_DEVELOPMENT_SITE': 'compiled'}
+    return base, api, web
+
+
+def run_preview(root, env):
+    import fcntl
+    workspace_origin(env)
+    require(release_target(root) == 'autoscale', 'PREVIEW_REQUIRES_AUTOSCALE_SOURCE')
+    state = Path.home() / '.local/state/valo-customer-preview'
+    require(state.is_dir() and state.resolve() == state and state.stat().st_uid == os.getuid() and
+            not state.stat().st_mode & 0o077, 'PRIVATE_PREVIEW_PREPARATION_REQUIRED')
+    pin_path = state / 'release.json'
+    private_regular(pin_path)
+    pins = json.loads(pin_path.read_bytes())
+    verify_source(root, pins['releaseSha'], pins['sourceSha256'])
+    verify(root, pins['releaseSha'])
+    socket, data = state / 'socket', state / 'pgdata'
+    require(all(p.is_dir() and p.resolve() == p and p.stat().st_uid == os.getuid() and
+                not p.stat().st_mode & 0o077 for p in (socket, data)), 'PRIVATE_PREVIEW_DATABASE_REQUIRED')
+    core = select(env, HOST_ENV)
+    secret_path = state / 'session-secret'
+    private_regular(secret_path)
+    secret = secret_path.read_text().strip()
+    require(len(secret) >= 32, 'PREVIEW_SESSION_SECRET_REQUIRED')
+    base, api, web = preview_environments(env, socket, secret)
+    api['VALO_PREVIEW_PUBLICATION_DIRECTORY'] = str(state / 'publication')
+    with (state / 'run.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        status = subprocess.run(['pg_ctl', '-D', str(data), 'status'], env=core, stdout=subprocess.DEVNULL)
+        if status.returncode == 3:
+            subprocess.run(['pg_ctl', '-D', str(data), '-l', str(state / 'postgres.log'), '-w', 'start'], env=core, check=True)
+        else:
+            require(status.returncode == 0, 'PREVIEW_DATABASE_STATUS_FAILED')
+        ident = subprocess.run(['psql', '-XAtq', '-v', 'ON_ERROR_STOP=1', '-h', str(socket), '-p', '5432',
+                                '-U', 'valo_service_login', '-d', 'valo_preview', '-c',
+                                'SELECT environment,instance_id, current_setting(\'listen_addresses\') FROM public.valo_runtime_identity WHERE singleton'],
+                               env=core, capture_output=True, text=True, check=True, timeout=8)
+        require(ident.stdout.strip() == 'development|' + pins['databaseId'] + '|', 'PREVIEW_DATABASE_IDENTITY_MISMATCH')
+        commands = runtime_commands(root, base)
+        commands['api'].append('--loopback')
+        commands = {'ingress': ingress_command(state, base, ingress_configuration(base, True)), **commands}
+        recover_previous(state, maximum_services=len(commands))
+        stopped = threading.Event()
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            signal.signal(sig, lambda *_: stopped.set())
+        print('Valo workspace preview is starting. The background worker is paused.', flush=True)
+        supervise(commands, root / 'artifacts/api-server', core, state, stopped,
+                  environments={'ingress': core, 'web': web, 'api': api},
+                  graces={'ingress': WEB_STOP_GRACE_SECONDS, 'web': WEB_STOP_GRACE_SECONDS})
+
+
+if __name__ == '__main__':
+    try:
+        os.umask(0o077)
+        run_preview(Path(__file__).resolve().parents[2], os.environ)
+    except Exception as error:
+        print('REPLIT_PREVIEW_FAILED ' + failure_code(error), file=sys.stderr)
+        sys.exit(1)

@@ -99,6 +99,20 @@ class ReplitExportTest(unittest.TestCase):
         with self.assertRaisesRegex(ArchiveError, 'UNEXPECTED_SOURCE_FILE'):
             self.check()
 
+    def test_provider_storage_is_a_pinned_part_of_the_project_profile(self):
+        bucket = 'replit-objstore-00000000-0000-4000-8000-000000000001'
+        target = self.repo.parent / 'storage'
+        pin = prepare(self.repo, self.sha, target, bucket=bucket)['VALO_RELEASE_SOURCE_SHA256']
+        configuration = target / '.replit'
+        self.assertIn(f'defaultBucketID = "{bucket}"', configuration.read_text())
+        self.assertNotEqual(pin, self.pin)
+        verify_source(target, self.sha, pin)
+        configuration.write_bytes(configuration.read_bytes().replace(b'000001', b'000002'))
+        with self.assertRaisesRegex(ArchiveError, 'SOURCE_FILE_CHANGED'):
+            verify_source(target, self.sha, pin)
+        with self.assertRaisesRegex(ArchiveError, 'BUCKET_ID_INVALID'):
+            prepare(self.repo, self.sha, self.repo.parent / 'invalid', bucket='bad\n[deployment]')
+
     def test_build_outputs_allowed_only_in_known_directories(self):
         for directory in ('artifacts/valo/.next', 'artifacts/api-server/dist', 'node_modules',
                           'artifacts/valo/node_modules', 'scripts/ops/__pycache__'):

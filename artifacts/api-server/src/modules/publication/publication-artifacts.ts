@@ -1,17 +1,23 @@
 import { randomUUID } from "node:crypto";
+import { readFile, realpath, stat } from "node:fs/promises";
+import { isAbsolute, join } from "node:path";
 import { Client } from "@replit/object-storage";
 import { sha256 } from "@workspace/valo-core";
 import { environment } from "../../platform/settings";
+import { allows } from "../../platform/profile-capabilities";
 import { runtimeProfile } from "../../platform/valo-development-runtime";
 import { privateStorageScope } from "../../platform/valo-storage-scope";
 export type ArtifactRef = { id: string; hash: string; extension: "json" | "pdf" | "docx" };
-export function publicationArtifactLocation(ref: ArtifactRef, env = environment()) {
+function checkRef(ref: ArtifactRef) {
   if (
     !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(ref.id) ||
     !/^[a-f0-9]{64}$/.test(ref.hash) ||
     !["json", "pdf", "docx"].includes(ref.extension)
   )
     throw Error("INVALID_PUBLICATION_ASSET");
+}
+export function publicationArtifactLocation(ref: ArtifactRef, env = environment()) {
+  checkRef(ref);
   const profile = runtimeProfile(env);
   const { bucket, prefix } = privateStorageScope(profile, env);
   // Existing development editions use UUID filenames. A promoted copy is addressed by its signed bytes.
@@ -61,6 +67,17 @@ export async function putPublicationArtifact(
   return ref;
 }
 export async function getPublicationArtifact(ref: ArtifactRef, now = Date.now()) {
+  const env = environment();
+  const directory = env.VALO_PREVIEW_PUBLICATION_DIRECTORY;
+  if (directory && allows("development-tooling", env)) {
+    checkRef(ref);
+    const path = join(directory, `${ref.id}-${ref.hash}.${ref.extension}`);
+    if (!isAbsolute(directory) || (await realpath(path)) !== path || (await stat(path)).size > 2 * 1024 * 1024)
+      throw Error("INVALID_PREVIEW_PUBLICATION_ASSET");
+    const bytes = await readFile(path);
+    if (sha256(bytes) !== ref.hash) throw Error("PUBLICATION_ASSET_HASH_MISMATCH");
+    return bytes;
+  }
   const { bucket, name } = publicationArtifactLocation(ref);
   const key = `${bucket}/${name}:${ref.hash}`;
   const held = recent.get(key);
