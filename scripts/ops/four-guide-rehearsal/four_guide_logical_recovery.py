@@ -9,6 +9,7 @@ import secrets
 import shutil
 import socket
 import stat
+import subprocess
 import tempfile
 
 ARCHIVE = "production-before-141.dump"
@@ -215,6 +216,64 @@ def role_commands(roles, user, version):
     return (";\n".join(cmds)+";\n").encode()
 
 
+# Only fixed diagnostic labels and predefined managed/Valo identifiers may leave this process.
+SAFE_OBJECTS=frozenset(("neon","neon_superuser","neondb_owner","neon_read_only","replit","replit_database_owner",
+    "pg_database_owner","pg_stat_statements","pg_stat_statements_info","pgcrypto","uuid-ossp","vector","postgis",
+    "btree_gin","btree_gist","pg_trgm","pg_buffercache","pg_prewarm","pg_partman","pg_cron","pgaudit",
+    "pgsodium","plpgsql","timescaledb","hypopg","pglogical","wal2json","neon_utils","neon_auth","neon_identity",
+    "pg_catalog","public","drizzle","valo_catalogue_promotion","valo_jobs","valo_service","valo_publisher",
+    "valo_drafter","valo_drafter_login","valo_publisher_login","valo_workspace_login","valo_workspace","valo_prices",
+    "valo_orders","valo_manual_library","valo_runtime_identity","transaction_timeout","idle_session_timeout",
+    "statement_timeout","transaction_timeout","restrict_nonsystem_relation_kind","transaction_deferrable"))
+RESTORE_ERRORS=(
+    ("MISSING_EXTENSION",r'extension "([^"]+)" is not available'),
+    ("LIBRARY_MISSING",r'could not access file "(?:\$libdir/)?([^"]+)"'),
+    ("EXTENSION_PRELOAD",r'(?:library|extension) "([^"]+)" must be loaded'),
+    ("UNSUPPORTED_SETTING",r'unrecognized configuration parameter "([^"]+)"'),
+    ("MISSING_ROLE",r'role "([^"]+)" does not exist'),
+    ("MISSING_SCHEMA",r'schema "([^"]+)" does not exist'),
+    ("MISSING_RELATION",r'relation "([^"]+)" does not exist'),
+    ("MISSING_EXTENSION_DEPENDENCY",r'(?:required extension|extension) "([^"]+)" (?:is not installed|does not exist)'),
+    ("MISSING_TYPE",r'type "([^"]+)" does not exist'),
+    ("MISSING_COLLATION",r'collation "([^"]+)"'),
+    ("OWNERSHIP",r'must be (?:a member of|able to SET ROLE|owner of)'),
+    ("PERMISSION_DENIED",r'permission denied'),
+    ("DUPLICATE_OBJECT",r'already exists'),
+    ("FUNCTION_REFERENCE",r'function .+ does not exist'),
+    ("DEPENDENCY",r'cannot drop .+ because other objects depend on it'),
+    ("CONSTRAINT_VIOLATION",r'(?:violates .+ constraint|constraint .+ is violated|duplicate key value)'),
+    ("BAD_COPY",r'(?:invalid input syntax|invalid byte sequence|extra data after last expected column)'),
+    ("UNSUPPORTED_ARCHIVE",r'unsupported version .* in file header'),
+    ("ARCHIVE_READ",r'could not (?:read|open) input file|unexpected end of file'),
+    ("RESTORE_CONNECTION",r'connection to server .* failed|server closed the connection unexpectedly'),
+    ("CLUSTER_COMPATIBILITY",r'not supported|unrecognized node type|unrecognized parameter'),
+)
+
+
+def restore_failure(stderr):
+    # Read only the first database/tool error line; skip all SQL, COPY, context, DETAIL and HINT lines.
+    lines=stderr.decode("utf-8","replace").splitlines()
+    line=next((x[:2048] for x in lines if x.startswith("pg_restore: error:") or x.startswith("ERROR:")),"")
+    for label,pattern in RESTORE_ERRORS:
+        match=re.search(pattern,line,re.IGNORECASE)
+        if match:
+            obj=match.group(1).lower() if match.lastindex else ""
+            suffix="_"+re.sub("[^A-Z0-9_]","_",obj.upper()) if obj in SAFE_OBJECTS else ""
+            return "RECOVERY_PG_RESTORE_"+label+suffix
+    return "RECOVERY_PG_RESTORE_UNCLASSIFIED"
+
+
+def restore_archive(tool,archive,pg,root):
+    try:
+        res=subprocess.run([tool,"--no-password","--exit-on-error","--single-transaction",
+             "--dbname=valo_recovered",str(archive)],cwd=root,env=pg,stdin=subprocess.DEVNULL,
+             stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=420,check=False)
+    except (OSError,subprocess.TimeoutExpired):
+        raise RecoveryError("RECOVERY_PG_RESTORE_EXECUTION_FAILED") from None
+    if res.returncode:
+        raise RecoveryError(restore_failure(res.stderr))
+
+
 def local_restore(base,root,env,tools,archive,roles,expected_instance,storage):
     # This process environment never receives the production PGHOST, PGPASSWORD, URI, or Replit tokens.
     allow=("PATH","Path","HOME","LANG","LC_ALL","TZ","TMPDIR","TMP","TEMP","SystemRoot","SYSTEMROOT",
@@ -247,18 +306,26 @@ def local_restore(base,root,env,tools,archive,roles,expected_instance,storage):
         def psql(sql,connection,tag):
             return base.invoke(tag,[tools["psql"],"-XwqAt","-v","ON_ERROR_STOP=1","-f","-"],
                                connection,root,sql,timeout=120)
+        def control(args,tag):
+            # Daemons may retain inherited anonymous pipes after pg_ctl exits on Windows.
+            # The server writes only to its private log file. No target credentials enter this environment.
+            try:
+                rc=subprocess.run([tools["pg_ctl"],"-D",str(data),*args],cwd=root,env=host,
+                    stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                    timeout=95,check=False).returncode
+            except (OSError,subprocess.TimeoutExpired):
+                raise RecoveryError(tag+"_EXECUTION_FAILED") from None
+            need(rc==0,tag+"_FAILED")
         base.invoke("RECOVERY_INITDB",[tools["initdb"],*init],host,root)
         started=False
         try:
             # Logging to the private file prevents inherited pipes from holding pg_ctl open.
-            base.invoke("RECOVERY_START",[tools["pg_ctl"],"-D",str(data),"-l",str(log),"-o",listener+" -p "+str(port),
-                        "-w","start"],host,root)
+            control(["-l",str(log),"-o",listener+" -p "+str(port),"-w","start"],"RECOVERY_START")
             started=True
             version=int(psql(b"show server_version_num;\n",pg,"RESTORE_VERSION").strip())
             psql(role_commands(roles,user,version),pg,"RESTORE_ROLE_RECIPE")
             pg["PGDATABASE"]="valo_recovered"
-            base.invoke("RECOVERY_PG_RESTORE",[tools["pg_restore"],"--no-password","--exit-on-error",
-                        "--single-transaction","--dbname=valo_recovered",str(archive)],pg,root,timeout=420)
+            restore_archive(tools["pg_restore"],archive,pg,root)
             def restored_query(sql):
                 return json.loads(psql(("BEGIN READ ONLY;\nSET LOCAL search_path=public;\n"+sql+";\nROLLBACK;\n").encode(),
                                      pg,"DISPOSABLE_DATABASE_READBACK"))
@@ -270,7 +337,7 @@ def local_restore(base,root,env,tools,archive,roles,expected_instance,storage):
             return result
         finally:
             if started or (data/"postmaster.pid").exists():
-                base.invoke("RECOVERY_STOP",[tools["pg_ctl"],"-D",str(data),"-m","fast","-w","stop"],host,root)
+                control(["-m","fast","-w","stop"],"RECOVERY_STOP")
 
 
 def snapshot_and_verify(base,root,env,db,out,release_sha,expected_instance,storage,primary_hash):
