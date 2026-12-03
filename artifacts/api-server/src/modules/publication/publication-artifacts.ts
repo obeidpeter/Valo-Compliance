@@ -1,18 +1,18 @@
 import { randomUUID } from "node:crypto";
+import { readFile, realpath, stat } from "node:fs/promises";
+import { isAbsolute, join } from "node:path";
 import { Client } from "@replit/object-storage";
 import { sha256 } from "@workspace/valo-core";
-import { setting } from "../../platform/settings";
-export type ArtifactRef = { id: string; hash: string; extension: "json" | "pdf" | "docx" };
-function location(ref: Pick<ArtifactRef, "id" | "extension">) {
-  if (!/^[a-f0-9-]{36}$/.test(ref.id) || !["json", "pdf", "docx"].includes(ref.extension))
-    throw Error("INVALID_PUBLICATION_ASSET");
-  const [bucket, ...parts] = (setting("PRIVATE_OBJECT_DIR") ?? "").replace(/^\/+|\/+$/g, "").split("/");
-  if (!bucket || !parts.length) throw Error("PRIVATE_STORAGE_NOT_CONFIGURED");
-  return {
-    client: new Client({ bucketId: bucket }),
-    name: `${parts.join("/")}/valo/publication/development/${ref.id}.${ref.extension}`,
-  };
-}
+import { environment } from "../../platform/settings";
+import { allows } from "../../platform/profile-capabilities";
+import {
+  checkPublicationRef,
+  downloadPublicationArtifact,
+  publicationArtifactLocation,
+  type ArtifactRef,
+} from "../../platform/publication-storage";
+
+export { publicationArtifactLocation, type ArtifactRef };
 
 /**
  * Release files are written once under a new name and never changed, and every read checks a file's
@@ -46,7 +46,8 @@ export async function putPublicationArtifact(
 ): Promise<ArtifactRef> {
   if (bytes.length > 2 * 1024 * 1024) throw Error("PUBLICATION_ASSET_TOO_LARGE");
   const ref = { id: randomUUID(), hash: sha256(bytes), extension };
-  const { client, name } = location(ref);
+  const { bucket, name } = publicationArtifactLocation(ref);
+  const client = new Client({ bucketId: bucket });
   const exists = await client.exists(name);
   if (!exists.ok || exists.value) throw Error("PUBLICATION_ASSET_KEY_UNAVAILABLE");
   if (!(await client.uploadFromBytes(name, bytes, { compress: false })).ok)
@@ -55,13 +56,27 @@ export async function putPublicationArtifact(
   return ref;
 }
 export async function getPublicationArtifact(ref: ArtifactRef, now = Date.now()) {
-  const { client, name } = location(ref);
-  const key = `${name}:${ref.hash}`;
+  const env = environment();
+  const directory = env.VALO_PREVIEW_PUBLICATION_DIRECTORY;
+  if (directory && allows("development-tooling", env)) {
+    checkPublicationRef(ref);
+    const path = join(directory, `${ref.id}-${ref.hash}.${ref.extension}`);
+    if (
+      !isAbsolute(directory) ||
+      (await realpath(path)) !== path ||
+      (await stat(path)).size > 2 * 1024 * 1024
+    )
+      throw Error("INVALID_PREVIEW_PUBLICATION_ASSET");
+    const bytes = await readFile(path);
+    if (sha256(bytes) !== ref.hash) throw Error("PUBLICATION_ASSET_HASH_MISMATCH");
+    return bytes;
+  }
+  const { bucket, name } = publicationArtifactLocation(ref);
+  const key = `${bucket}/${name}:${ref.hash}`;
   const held = recent.get(key);
   if (held && now - held.at < RECENT_ARTIFACT_MS && sha256(held.bytes) === ref.hash)
     return Buffer.from(held.bytes);
-  const read = await client.downloadAsBytes(name);
-  if (!read.ok || sha256(read.value[0]) !== ref.hash) throw Error("PUBLICATION_ASSET_HASH_MISMATCH");
-  remember(key, Buffer.from(read.value[0]), now);
-  return read.value[0];
+  const bytes = await downloadPublicationArtifact(new Client({ bucketId: bucket }), name, ref.hash);
+  remember(key, Buffer.from(bytes), now);
+  return bytes;
 }

@@ -273,6 +273,7 @@ jobs:
       - name: Reject stale recovery controls, unsafe archives and false backup success
         run: |
           node --test scripts/ops/recovery_contract.test.mjs scripts/ops/export_retention_contract.test.mjs scripts/ops/previous_release.test.mjs
+          node --test scripts/ops/catalogue_carry_target.test.mjs scripts/ops/catalogue_carry_window.test.mjs
           VALO_REQUIRE_REAL_RESTIC=1 VALO_REQUIRE_REPLIT_INGRESS=1 python3 -m unittest discover -v -s scripts/ops -p 'test_*.py'
           systemd-analyze verify scripts/ops/systemd/*.service scripts/ops/systemd/*.timer
       - name: Restore old export deadlines with authenticated current controls

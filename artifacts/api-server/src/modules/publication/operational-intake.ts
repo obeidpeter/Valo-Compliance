@@ -105,14 +105,25 @@ export async function readTemplateIntake(id: string, version = 1) {
     publicationStatus: "unpublished_candidate",
   };
 }
-export async function readGuidanceIntake(id: string, version = 1) {
+export async function readGuidanceIntake(
+  id: string,
+  version = 1,
+  workflow: "reviewed" | "manual" = "reviewed",
+) {
   if (!/^GUD-(0[1-9]|[12]\d|30)$/.test(id) || !Number.isSafeInteger(version) || version < 1)
     throw Error("R1_GUIDANCE_ID_NOT_SUPPORTED");
+  const revised = workflow === "manual" && ["GUD-01", "GUD-03", "GUD-05", "GUD-08"].includes(id);
   const root = publicationWorkspaceRoot(),
-    path = "docs/content-candidates/r1-content-intake-manifest.json";
+    path = revised
+      ? "docs/content-candidates/manual-registration-tax-december.json"
+      : "docs/content-candidates/r1-content-intake-manifest.json";
   const note = await readFile(resolve(root, path), "utf8"),
     manifest = JSON.parse(note);
-  const row = manifest.guidance.find((r: { id: string }) => r.id === id);
+  const entry = manifest.guidance.find((r: { id: string }) => r.id === id);
+  const row =
+    revised && entry
+      ? { ...entry, sourcePath: manifest.sourcePath, sourceSHA256: manifest.sourceSHA256 }
+      : entry;
   if (!row || !/^docs\/content-candidates\/[a-z0-9-]+\.md$/.test(row.sourcePath))
     throw Error("GUIDANCE_SOURCE_NOT_ALLOWLISTED");
   const source = await readFile(resolve(root, row.sourcePath), "utf8");
@@ -127,6 +138,7 @@ export async function readGuidanceIntake(id: string, version = 1) {
     .trim();
   if (body.length < 100 || /EDP-\d|publicationStatus|aiReviewedAt|sourceSHA256/.test(body))
     throw Error("GUIDANCE_INTERNAL_METADATA_IN_BODY");
+  if (revised && sha256(body) !== row.bodySHA256) throw Error("GUIDANCE_BODY_HASH_MISMATCH");
   const original: OriginalSection = {
     id,
     title: row.title,
@@ -147,7 +159,9 @@ export async function readGuidanceIntake(id: string, version = 1) {
       noteHash: sha256(note),
       templateId: id,
       version,
-      authoringRoute: "Original supplied ChatGPT guidance; source and independent review still required",
+      authoringRoute: revised
+        ? "Source-checked manual guidance revision prepared by Codex; owner sign-off is recorded separately"
+        : "Original supplied ChatGPT guidance; source and independent review still required",
       transformation:
         "Exact customer-body boundary extraction; editorial claim maps and internal status excluded; links written out as words and address",
     },

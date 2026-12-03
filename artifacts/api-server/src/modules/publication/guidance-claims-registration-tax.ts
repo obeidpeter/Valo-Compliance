@@ -1123,3 +1123,263 @@ export const registrationTaxClaimMaps: readonly GuideClaimMap[] = [
     ],
   },
 ];
+
+/** New editions for the owner's manual route. Reviewed candidates keep their original claim maps. */
+export const manualRegistrationTaxClaimMaps: readonly GuideClaimMap[] = [
+  {
+    id: "GUD-01",
+    risk: "governance",
+    sentences: [
+      s(
+        "Section 814 of the Companies and Allied Matters Act sets a naming test for people, firms and corporations trading under a business name with a place of business in Nigeria.",
+        s814.whoRegisters,
+      ),
+      practice("Start with the name on your signs, invoices and contracts."),
+      s(
+        "For an individual, registration is required if the trading name goes beyond the person’s true surname and any true forenames or their initials, subject to the exceptions below.",
+        s814.individual,
+      ),
+      s(
+        "For a firm made up of individuals, compare the trading name with all partners’ true surnames and any of their true forenames or initials.",
+        s814.firm,
+      ),
+      practice(
+        "If a company is a partner, ask CAC how the naming test applies to that partnership before relying on a surname comparison.",
+      ),
+      s(
+        "A company using a trading name different from its own corporate name also falls within the test.",
+        s814.company,
+      ),
+      s(
+        "The Act’s naming definitions include a patronymic as a surname and a recognised abbreviation of a forename as an initial.",
+        q(
+          "CAMA-868-forename",
+          "“surname” includes a",
+          "patronymic",
+          "heading: “surname” includes a patronymic",
+        ),
+        q(
+          "CAMA-868-initials",
+          "“initials” includes any recognised",
+          "abbreviation of a forename",
+          "heading: “initials” includes any recognised abbreviation of a forename",
+        ),
+      ),
+      s(
+        "Words that solely indicate succession to the former owner do not by themselves require registration.",
+        q(
+          "CAMA-814",
+          "(a) the addition merely indicates",
+          "itself render registration necessary",
+          "section 814(2)(a), printed page A405",
+        ),
+      ),
+      s(
+        "Where individual partners share a surname, adding an “s” to it does not by itself require registration.",
+        q(
+          "CAMA-814",
+          "(b) two or more individual partners",
+          "necessary",
+          "section 814(2)(b), printed page A406",
+        ),
+      ),
+      s(
+        "Registration under this section is unnecessary when a court-appointed receiver or manager carries on the business.",
+        s814.receiver,
+      ),
+      s(
+        "If the name needs registration, the CAC business-name page (https://www.cac.gov.ng/services/business-name) directs you to check name availability, complete the online form, upload the relevant documents and pay the filing fee.",
+        q(
+          "CAC-BN-PROCESS",
+          "Check for availability of the Business Name",
+          "Pay filing fee",
+          "heading: Registration steps for Business Names",
+        ),
+      ),
+      limit(
+        "This naming check does not approve a proposed name or decide your other registration obligations.",
+      ),
+    ],
+  },
+  {
+    id: "GUD-03",
+    risk: "governance",
+    sentences: [
+      s(
+        "When CAC registers a business name, it issues a certificate to the individual, firm or corporation that registered it.",
+        s817.issued,
+      ),
+      s(
+        "Section 817 of the Companies and Allied Matters Act requires you to display the certificate where it can clearly be seen and keep it on display at the principal place of business.",
+        s817.displayed,
+      ),
+      s(
+        "If you operate from more than one place, display the original at your principal premises and a copy of the certificate certified by the Registrar at each other place.",
+        s817.otherPlaces,
+      ),
+      s(
+        "After a registered change, the Registrar may amend the existing certificate or issue a new one.",
+        s817.changed,
+      ),
+      s(
+        "If a new certificate is issued, the display requirement applies to that certificate.",
+        q(
+          "CAMA-817",
+          "(a) where a fresh certificate has been issued under subsection (2)",
+          "shall apply to such fresh certificate",
+          "section 817(3), printed page A408",
+        ),
+      ),
+      s(
+        "If the original is lost, destroyed or cannot be read, you may display a copy certified by the Registrar in its place.",
+        q(
+          "CAMA-817",
+          "(b) where any certificate has been lost or destroyed or rendered illegible",
+          "place of the original.",
+          "section 817(3), printed page A408",
+        ),
+      ),
+      s(
+        "The CAC business-name page (https://www.cac.gov.ng/services/business-name) lists an electronic registration certificate and a separate certified extract of the registration details.",
+        q(
+          "CAC-BN-PROCESS",
+          "Now registration is end-to-end",
+          "Certified Extract of registration information",
+          "heading: electronic Certificate of Registration and Certified Extract of registration information",
+        ),
+      ),
+      practice(
+        "If you have the electronic certificate and the extract, ask CAC how to obtain a Registrar-certified copy of the certificate for each additional location.",
+      ),
+      practice(
+        "Use a list of your premises to check what each site displays and which copies need replacing.",
+      ),
+    ],
+  },
+  {
+    id: "GUD-05",
+    risk: "governance",
+    ownNumbers: [
+      { text: "2 December 2026", why: "The date the portal notice was checked, not a statutory deadline." },
+    ],
+    sentences: [
+      s(
+        "Under section 822 of the Companies and Allied Matters Act, the operator of a registered business name must file an annual return with CAC.",
+        s822.duty,
+      ),
+      s(
+        "File by 30 June each year, starting after the calendar year in which the business name was registered.",
+        s822.date,
+        q(
+          "CAMA-822",
+          "except the calendar year in which the business name is registered",
+          "except the calendar year in which the business name is registered",
+          "section 822(1), printed page A411",
+        ),
+      ),
+      s(
+        "The return gives the operator’s particulars and describes the business activity.",
+        q(
+          "CAMA-822",
+          "showing the particulars",
+          "the nature of the business carried on.",
+          "section 822(1), printed page A411",
+        ),
+      ),
+      s(
+        "Attach a financial statement for the previous January to December.",
+        q(
+          "CAMA-822",
+          "(2) The returns shall be accompanied by the financial statement",
+          "January 1 to December 31.",
+          "section 822(2), printed page A411",
+        ),
+      ),
+      s(
+        "Both documents must be signed by the individual proprietor or, for a firm made up entirely of individuals, by the individual partners.",
+        s822.signed,
+      ),
+      s(
+        "For a corporation or a partner that is a corporation, a director and the secretary sign for that corporation.",
+        s822.signed,
+      ),
+      s(
+        "On 2 December 2026, the CAC portal (https://icrp.cac.gov.ng/) displayed a notice saying that annual-return filing was available for business names registered before July 2025 while the system was being upgraded.",
+        q(
+          "CAC-PORTAL-NOTICE",
+          "Filing of annual returns is now available",
+          "will be introduced soon.",
+          "heading: Annual Returns for Business Names",
+        ),
+      ),
+      practice(
+        "If the portal does not accept your filing, including for a registration in July or later, ask CAC which submission route to use.",
+      ),
+      reading(
+        "The deadline comes from the Act, so a portal notice about availability does not itself extend it.",
+        s822.date,
+      ),
+      limit("This guide covers the registered business-name return only."),
+    ],
+  },
+  {
+    id: "GUD-08",
+    risk: "tax",
+    sentences: [
+      s(
+        "Section 4 of the Nigeria Tax Administration Act requires a taxable person to register with the relevant tax authority and obtain a Tax ID.",
+        taxId.register,
+      ),
+      s(
+        "Section 7 prevents someone who already has a valid Tax ID from applying for or being issued another.",
+        taxId.onlyOne,
+      ),
+      s(
+        "Anyone who discovers that a taxable person has more than one Tax ID must promptly notify the relevant tax authority so it can unify the records.",
+        q(
+          "NTAA-7",
+          "(6) A person who discovers that a taxable person has multiple Tax IDs,",
+          "for unification.",
+          "section 7(6), printed page A267",
+        ),
+      ),
+      s(
+        "A Tax ID belongs to the taxpayer it was issued to and cannot be transferred to or used by someone else.",
+        taxId.notTransferable,
+      ),
+      s(
+        "The Joint Revenue Board’s Tax ID retrieval guide (https://taxid.jrb.gov.ng/how-it-works) explains how to confirm an existing tax identity.",
+        q(
+          "TAXID-HOW-IT-WORKS",
+          "Tax ID retrieval is therefore not a registration exercise",
+          "an existing national tax identity",
+          "heading: How Tax ID Retrieval Works",
+        ),
+      ),
+      s(
+        "Individuals start with their National Identification Number and businesses use their CAC registration number, then supply the additional details the portal requests.",
+        q(
+          "TAXID-HOW-IT-WORKS",
+          "Individuals provide their National Identification Number (NIN)",
+          "to complete the retrieval process.",
+          "heading: How Tax ID Retrieval Works",
+        ),
+      ),
+      practice(
+        "Enter those details on the official service and compare the identity it displays with your own records.",
+      ),
+      practice(
+        "If the portal reports a mismatch or an inactive record, ask the relevant tax authority to help correct it before you use the number.",
+        q(
+          "TAXID-HOW-IT-WORKS",
+          "If any inconsistencies are detected",
+          "through the appropriate tax authority.",
+          "heading: How Tax ID Retrieval Works",
+        ),
+      ),
+      limit(
+        "This guide covers retrieving and correcting a domestic Tax ID without deciding the amount of tax due or your filing status.",
+      ),
+    ],
+  },
+];

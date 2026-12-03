@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { assertDevelopmentRuntime } from "./valo-development-runtime";
+import { assertDevelopmentRuntime, runtimeProfile } from "./valo-development-runtime";
 import { environment as processEnvironment } from "./settings";
 
 type Environment = Record<string, string | undefined>;
@@ -62,6 +62,10 @@ export function privateStorageScope(
     .update(JSON.stringify([environment, selected.bucket, selected.prefix]))
     .digest("hex");
   return Object.freeze({ environment, ...selected, fingerprint });
+}
+/** The physical root for this environment. Callers check permission for their operation separately. */
+export function configuredPrivateStorageScope(env: Environment = processEnvironment()) {
+  return privateStorageScope(runtimeProfile(env), env);
 }
 export function privateObjectName(scope: StorageScope, key: string) {
   if (

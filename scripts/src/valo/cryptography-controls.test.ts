@@ -230,8 +230,17 @@ test("no product code disables TLS certificate verification (SEC-002)", () => {
   ];
   for (const rel of files) {
     const content = readFileSync(join(repositoryRoot, rel), "utf8");
+    // The catalogue operator stops before connecting if certificate verification has been disabled.
+    // Only that exact throwing statement is safe. Every other use of the setting is still reported.
+    const checked =
+      rel.replaceAll("\\", "/") === "scripts/ops/catalogue_carry_target.mjs"
+        ? content.replace(
+            /^\s*if \(env\.NODE_TLS_REJECT_UNAUTHORIZED === "0"\) throw new Error\("VERIFIED_DATABASE_TLS_REQUIRED"\);\s*$/m,
+            "",
+          )
+        : content;
     for (const [label, pattern] of patterns) {
-      if (pattern.test(content)) violations.push(`${rel}: ${label}`);
+      if (pattern.test(checked)) violations.push(`${rel}: ${label}`);
     }
   }
   assert.deepEqual(violations, []);

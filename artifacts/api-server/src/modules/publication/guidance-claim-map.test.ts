@@ -22,6 +22,7 @@ import {
 import { guideBodyBlocks, guideOwnBlocks, guideSourceLines } from "./guidance-document";
 import { retainedGuidePassages, type GuidePassage } from "./guidance-passages";
 import { guidanceOfficialHosts } from "./guidance-policy";
+import { manualRegistrationTaxClaimMaps } from "./guidance-claims-registration-tax";
 import { readGuidanceIntake } from "./operational-intake";
 
 const passages = retainedGuidePassages();
@@ -30,6 +31,35 @@ const map = (id: string) => guideClaimMaps.find((m) => m.id === id)!;
 // These tests build guides from the passages kept in the repository. The guides whose texts are
 // not kept there have tests of their own (guidance-claims-privacy.test.ts).
 const repositoryMaps = guideClaimMaps.filter((m) => repositoryBuiltGuideIds.includes(m.id));
+test("the four manual revisions fit their own claim maps and retain the historical reviewed edition", async () => {
+  assert.deepEqual(
+    manualRegistrationTaxClaimMaps.map((entry) => entry.id),
+    ["GUD-01", "GUD-03", "GUD-05", "GUD-08"],
+  );
+  for (const revision of manualRegistrationTaxClaimMaps) {
+    const original = await readGuidanceIntake(revision.id);
+    const current = await readGuidanceIntake(revision.id, 1, "manual");
+    assert.equal(current.section.title, original.section.title);
+    assert.notEqual(current.section.body, original.section.body);
+    assert.equal(sha256(current.section.body), current.catalogue.bodySHA256);
+    const built = buildGuideClaims(revision, current.section.body, passages);
+    assert.equal(built.scope.sentences, revision.sentences.length);
+    assert.throws(() => buildGuideClaims(revision, original.section.body, passages), /GUIDE_CLAIM_MAP_/);
+    const candidate = await buildGuideCandidate(
+      revision.id,
+      1,
+      passages,
+      new Date("2026-12-02"),
+      undefined,
+      "manual",
+    );
+    assert.equal(candidate.original, current.section.body);
+    assert.equal(candidate.claimScope.mapDigest, built.scope.mapDigest);
+    assert.equal(candidate.candidate.assumptions.length, 1);
+    assert.match(candidate.candidate.assumptions[0]!, /^Applies when: \S/);
+  }
+});
+
 /** A guide's map with one sentence changed. */
 const changed = (id: string, index: number, change: (s: GuideSentence) => GuideSentence): GuideClaimMap => ({
   ...map(id),

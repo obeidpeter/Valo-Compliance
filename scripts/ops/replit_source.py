@@ -39,6 +39,14 @@ def included(name):
               '__pycache__', 'dist', '.env'} or p.startswith('.env.') for p in parts)
 
 
+def project_profile(profile_bytes, bucket):
+    if bucket is None:
+        return profile_bytes
+    require(re.fullmatch(r'replit-objstore-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', bucket),
+            'REPLIT_STORAGE_BUCKET_ID_INVALID')
+    return profile_bytes.rstrip(b'\n') + f'\n\n[objectStorage]\ndefaultBucketID = "{bucket}"\n'.encode()
+
+
 def verify_source(root, sha, trusted_receipt_digest):
     root = Path(root).resolve()
     receipt = root / RECEIPT
@@ -52,7 +60,13 @@ def verify_source(root, sha, trusted_receipt_digest):
     expected = data['files']
     # Receipts written before Autoscale always used the Reserved VM profile.
     profile = PROFILES.get(data.get('profile', 'reserved-vm'))
-    require(profile is not None and '.replit' in expected and expected['.replit'] == expected.get(profile),
+    require(profile is not None and profile in expected and '.replit' in expected,
+            'REPLIT_RELEASE_PROFILE_REQUIRED')
+    profile_path = root / profile
+    require(profile_path.is_file() and not profile_path.is_symlink(), 'REPLIT_RELEASE_PROFILE_REQUIRED')
+    base_config = profile_path.read_bytes()
+    require(sha256(base_config) == expected[profile] and
+            sha256(project_profile(base_config, data.get('defaultBucketID'))) == expected['.replit'],
             'REPLIT_RELEASE_PROFILE_REQUIRED')
     dependency_dirs = {(PurePosixPath(p).parent / 'node_modules').as_posix() for p in expected
                        if PurePosixPath(p).name == 'package.json'}
@@ -77,7 +91,7 @@ def verify_source(root, sha, trusted_receipt_digest):
     return len(seen)
 
 
-def prepare(repo, sha, destination, profile='reserved-vm'):
+def prepare(repo, sha, destination, profile='reserved-vm', bucket=None):
     require(profile in PROFILES, 'UNKNOWN_REPLIT_DEPLOYMENT_PROFILE')
     require(re.fullmatch('[0-9a-f]{40}', sha or ''), 'FULL_COMMIT_REQUIRED')
     repo, destination = Path(repo).resolve(), Path(destination).absolute()
@@ -106,13 +120,16 @@ def prepare(repo, sha, destination, profile='reserved-vm'):
                     for rel in paths:
                         target = root / rel
                         target.parent.mkdir(parents=True, exist_ok=True)
-                        target.write_bytes(body)
+                        output = project_profile(body, bucket) if rel == '.replit' else body
+                        target.write_bytes(output)
                         if member.mode & 0o111:
                             target.chmod(0o755)
-                        hashes[rel] = sha256(body)
+                        hashes[rel] = sha256(output)
         receipt = {'version': 1, 'releaseSha': sha, 'files': hashes}
         if profile != 'reserved-vm':
             receipt['profile'] = profile
+        if bucket is not None:
+            receipt['defaultBucketID'] = bucket
         raw = (json.dumps(receipt, sort_keys=True, separators=(',', ':')) + '\n').encode()
         (root / RECEIPT).write_bytes(raw)
         pin = sha256(raw)
@@ -127,6 +144,7 @@ if __name__ == '__main__':
     commands = parser.add_subparsers(dest='command', required=True)
     export = commands.add_parser('prepare')
     export.add_argument('--profile', choices=PROFILES, default='reserved-vm')
+    export.add_argument('--default-bucket', help='Pin the existing Replit App Storage bucket in the release configuration')
     for name in ('repo', 'sha', 'destination'):
         export.add_argument(name)
     check = commands.add_parser('check')
@@ -135,7 +153,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     try:
         if args.command == 'prepare':
-            result = prepare(args.repo, args.sha, args.destination, args.profile)
+            result = prepare(args.repo, args.sha, args.destination, args.profile, args.default_bucket)
         else:
             result = {'filesVerified': verify_source(args.root, args.sha, args.receipt_sha256)}
         print(json.dumps(result))

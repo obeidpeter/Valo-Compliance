@@ -16,6 +16,7 @@ import unittest
 from unittest.mock import patch
 
 import replit_release as release
+import replit_preview as preview
 import runtime_host as host
 
 
@@ -30,6 +31,31 @@ ENV = {'NODE_ENV': 'production', 'VALO_ENVIRONMENT': 'production', 'REPLIT_DEPLO
 
 
 class ReleaseTest(unittest.TestCase):
+    def test_preview_uses_only_its_private_socket_and_never_deployment_credentials(self):
+        from urllib.parse import parse_qs, urlsplit
+        env = {**ENV, 'REPLIT_DEV_DOMAIN': 'fixture-01.test.replit.dev',
+               'DATABASE_URL': 'production-owner', 'CLERK_SECRET_KEY': 'sk_test_fixture',
+               'CLERK_PUBLISHABLE_KEY': 'pk_test_fixture', 'CLERK_PROXY_URL': 'https://future.replit.app/api/__clerk'}
+        with self.assertRaisesRegex(Exception, 'REFUSES_DEPLOYMENT'):
+            preview.preview_environments(env, Path('/private/socket'), 'session')
+        del env['REPLIT_DEPLOYMENT']
+        with self.assertRaisesRegex(Exception, 'WORKSPACE_PROFILE'):
+            preview.preview_environments(env, Path('/private/socket'), 'session')
+        del env['VALO_ENVIRONMENT']
+        base, api, web = preview.preview_environments(env, Path('/private/socket'), 'session')
+        for name, role in [('DATABASE_URL', 'valo_service_login'), ('VALO_CUSTOMER_DATABASE_URL', 'valo_workspace_login')]:
+            url = urlsplit(api[name])
+            self.assertEqual((url.username, url.path, parse_qs(url.query)['host']), (role, '/valo_preview', ['/private/socket']))
+        self.assertEqual(base['VALO_WORKER_REPLICAS'], '0')
+        self.assertEqual(web['VALO_API_INTERNAL_ORIGIN'], 'http://127.0.0.1:8080')
+        for service in (base, web, api):
+            self.assertNotIn('CLERK_PROXY_URL', service)
+        for name in ('DATABASE_URL', 'CLERK_SECRET_KEY', 'VALO_MIGRATION_DATABASE_URL'):
+            self.assertNotIn(name, web)
+        self.assertNotIn('VALO_MIGRATION_DATABASE_URL', api)
+        with self.assertRaisesRegex(Exception, 'TEST_SIGNIN'):
+            preview.preview_environments({**env, 'CLERK_SECRET_KEY': 'sk_live_fixture'}, Path('/private/socket'), 'session')
+
     def test_autoscale_scopes_runtime_and_refuses_a_worker_configuration(self):
         with patch.object(release.shutil, 'which', side_effect=AssertionError('Autoscale requested a worker binary')):
             serving = release.serving_environment(ENV, autoscale=True)
@@ -50,6 +76,12 @@ class ReleaseTest(unittest.TestCase):
                 release.serving_environment({**ENV, 'VALO_WORKER_TOPOLOGY': release.AUTOSCALE_TOPOLOGY})
 
     def test_autoscale_schedules_only_web_and_api_behind_the_ingress(self):
+        profile = Path(release.__file__).resolve().parents[2] / 'deploy/replit/autoscale.toml'
+        config = tomllib.loads(profile.read_text())
+        workflow, = config['workflows']['workflow']
+        self.assertEqual(workflow['name'], config['workflows']['runButton'])
+        self.assertEqual(workflow['tasks'], [{'task': 'shell.exec', 'args': ' '.join(config['run'])}])
+        self.assertEqual(config['deployment']['run'], ['python3', 'scripts/ops/launch_rehearsal.py', '--replit-autoscale'])
         env = release.serving_environment(ENV, autoscale=True)
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
@@ -101,12 +133,15 @@ class ReleaseTest(unittest.TestCase):
              patch.object(release.subprocess, 'run', side_effect=lambda *args, **kwargs: (
                  order.append('command'), subprocess.CompletedProcess(args, 0))[1]) as run, \
              patch('release_manifest.record_verified_build', side_effect=lambda *args: order.append('manifest')):
-            release.build(root, {**ENV, 'VALO_WORKER_TOPOLOGY': release.AUTOSCALE_TOPOLOGY})
+            release.build(root, {**ENV, 'VALO_WORKER_TOPOLOGY': release.AUTOSCALE_TOPOLOGY,
+                                 'CLERK_PUBLISHABLE_KEY': 'pk_test_fixture',
+                                 'CLERK_PROXY_URL': 'https://future.replit.app/api/__clerk'})
             self.assertEqual(order, ['pins', 'command', 'command', 'command', 'pins', 'manifest'])
             self.assertEqual(len({str(args) for args in check.call_args_list}), 1)
             for call in run.call_args_list:
                 self.assertNotIn('DATABASE_URL', call.kwargs['env'])
                 self.assertNotIn('VALO_SERVICE_DATABASE_URL', call.kwargs['env'])
+                self.assertNotIn('CLERK_PROXY_URL', call.kwargs['env'])
                 self.assertNotIn('VALO_WORKER_TOPOLOGY', call.kwargs['env'])
             self.assertIn('--frozen-lockfile', run.call_args_list[0].args[0])
             run.reset_mock()

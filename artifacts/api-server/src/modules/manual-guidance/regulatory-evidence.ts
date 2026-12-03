@@ -60,7 +60,7 @@ export const manualGuidanceIds = Array.from(
 
 export async function registeredManualGuidance(title: string, body: string) {
   for (const id of manualGuidanceIds) {
-    const { section } = await readGuidanceIntake(id);
+    const { section } = await readGuidanceIntake(id, 1, "manual");
     if (section.title === title && section.body === body) return id;
   }
   return undefined;
@@ -69,7 +69,7 @@ const neededLeads = (id: string) =>
   mappedGuideIds.includes(id)
     ? [
         ...new Set(
-          guidePassageIds(id)
+          guidePassageIds(id, "manual")
             .map((p) => passageLead(p))
             .map((lead) => (id === "GUD-08" && lead === "NRS-TAXID-HOW" ? "JRB-TAXID-HOW" : lead))
             .filter((v): v is string => Boolean(v)),
@@ -108,7 +108,7 @@ export async function checkManualRegulatorySources(ids: readonly string[]) {
   const results = [];
   const { db, valoManualRegulatoryChecks } = await import("@workspace/db");
   for (const id of idsToCheck) {
-    const { section } = await readGuidanceIntake(id);
+    const { section } = await readGuidanceIntake(id, 1, "manual");
     const holds: string[] = neededLeads(id)
       .filter((lead) => failed.has(lead))
       .map((lead) => `The official source ${lead} could not be read.`);

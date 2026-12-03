@@ -13,10 +13,10 @@ import { workerPaused } from "./worker-topology";
  */
 export function productionGate(approval: LaunchApproval | null = LAUNCH_APPROVAL): RequestHandler {
   return (req, res, next) => {
-    if (setting("NODE_ENV") !== "production" || setting("VALO_ENVIRONMENT") === "staging") return next();
-    res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
     if (req.method === "GET" && req.path === "/api/healthz" && workerPaused())
       res.setHeader("X-Valo-Worker", "paused");
+    if (setting("NODE_ENV") !== "production" || setting("VALO_ENVIRONMENT") === "staging") return next();
+    res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
     if (launchedProduction(environment(), approval)) return next();
     res.setHeader("Cache-Control", "no-store");
     if (req.method === "GET" && req.path === "/api/healthz")

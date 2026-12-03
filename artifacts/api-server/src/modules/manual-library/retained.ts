@@ -199,7 +199,7 @@ export async function retainedDrafts(): Promise<RetainedDraft[]> {
   }
   for (let i = 1; i <= 30; i++) {
     const id = `GUD-${String(i).padStart(2, "0")}`;
-    const { section, provenance } = await readGuidanceIntake(id);
+    const { section, provenance } = await readGuidanceIntake(id, 1, "manual");
     drafts.push({
       retainedId: id,
       kind: "regulatory_article",

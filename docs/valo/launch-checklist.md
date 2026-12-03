@@ -10,7 +10,7 @@ prints it; a test refuses any other hash, so a change to this file needs the own
 - Every page and API route that staging serves, past the health check: the public pages, sign-in, the workspace,
   its documents, files and exports, tasks and reminders as the app shows them, support requests, the requirements
   check and privacy requests, each as its own capability allows.
-- The operational jobs whose own needs production meets.
+- Autoscale serves the website and API with zero workers. Existing downloads and browser print remain available. New background exports and worker-driven jobs wait for a separately approved worker.
 - Search engines' indexing of the pages the web server renders.
 - The site without its development notices: the banner, the metadata's "In development; not launched." and the
   home page's request for made-up details.
@@ -22,20 +22,18 @@ prints it; a test refuses any other hash, so a change to this file needs the own
   ([live payments checklist](live-payments-checklist.md)), and test payments never run in production.
 - Emails: no message is sent until the owner approves an email provider.
 - Customer AI: no request reaches a model until the owner approves a budget.
-- Content tools in production: until the owner decides how content reaches production, production publishes
-  nothing and shows an empty catalogue.
+- Content tools in production: staff publishing and source editing stay closed on the serving application. Its catalogue uses the owner's approved editorial import and four signed regulatory revisions. Each request checks the release, source and access rules for the edition it displays.
 
 ## What the owner confirms first
 
-1. Content: the decision on how content reaches production is made and built, and production's catalogue has been
-   read.
+1. Content: verify the 82 articles and 40 template editions against the approved catalogue. Check the 12 free downloads, the 28 priced editions and their licences, and signed-out and unentitled file access. Record any edition currently held by its source policy.
 2. The privacy notice: its legal read is done, with page timing's sentence if page timing is to be turned on.
 3. The host: the compatibility probe passes on production's host (KI-002).
 4. Recovery: a backup of production's database and private files restores in the drill, on production's own
    storage.
-5. Monitoring: the external checks run, and an alert reaches a person.
+5. Monitoring: the external website check runs and an alert reaches a person. Verify the health response reports the worker as paused and that zero worker processes or schedules are active on Autoscale.
 6. The release: its commit and manifest, its migrations applied with the release's own command, and the launch
    command (`production-bootstrap --launch-production`, with `VALO_PRODUCTION_LAUNCH=approved-production-launch`)
-   run once with the API and the worker stopped, on the rehearsal's database emptied of its fixtures or on a new
-   one.
+   run once with the API and the worker stopped, on the identified production rehearsal database. Its approved
+   catalogue stays in place. Verify that the workspace, order, privacy case and privacy tombstone tables are empty.
 7. The known issues (`docs/valo/known-issues.json`) that launch with it are accepted.
