@@ -24,15 +24,15 @@ function requireCheck(check, message) {
 }
 
 /** TLS can terminate at Replit's PostgreSQL proxy. Verify the socket the client actually uses. */
-export function verifiedDatabaseUrl(value) {
+export function verifiedDatabaseUrl(value, env = process.env) {
+  if (env.NODE_TLS_REJECT_UNAUTHORIZED === "0") throw new Error("VERIFIED_DATABASE_TLS_REQUIRED");
   const url = new URL(value);
   requireCheck(
     ["postgres:", "postgresql:"].includes(url.protocol) &&
       url.hostname &&
       (!url.searchParams.has("host") || url.searchParams.get("host") === url.hostname) &&
       !["disable", "no-verify"].includes(url.searchParams.get("sslmode")) &&
-      !["0", "false", "no-verify"].includes(url.searchParams.get("ssl")) &&
-      process.env.NODE_TLS_REJECT_UNAUTHORIZED !== "0",
+      !["0", "false", "no-verify"].includes(url.searchParams.get("ssl")),
     "VERIFIED_DATABASE_TLS_REQUIRED",
   );
   // This is also verified before any SQL. pg accepts Replit's usual 'require' DSN, but this

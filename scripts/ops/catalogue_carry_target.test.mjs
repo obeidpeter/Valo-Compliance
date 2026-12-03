@@ -86,6 +86,11 @@ test("preflight only reads the bound unlaunched target", async () => {
 });
 
 test("the client requires verified TLS and a certificate for its configured host even behind a proxy", async () => {
+  assert.throws(
+    () =>
+      verifiedDatabaseUrl("postgresql://login@catalogue.example/db", { NODE_TLS_REJECT_UNAUTHORIZED: "0" }),
+    /VERIFIED_DATABASE_TLS_REQUIRED/,
+  );
   assert.equal(
     new URL(verifiedDatabaseUrl("postgresql://login@catalogue.example/db?sslmode=require")).searchParams.get(
       "sslmode",
