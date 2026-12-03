@@ -4,7 +4,7 @@ import { open, realpath, stat } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { setting } from "./settings";
 import { privateObjectName } from "./valo-storage-scope";
-import { previewWorker } from "./worker-topology";
+import { previewWorker } from "./profile-capabilities";
 
 export function previewExportDirectory() {
   if (!previewWorker()) return null;

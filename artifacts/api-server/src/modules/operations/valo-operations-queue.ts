@@ -1,8 +1,7 @@
 import type { PgBoss } from "pg-boss";
 import { z } from "zod";
-import { allows, type Capability } from "../../platform/profile-capabilities";
+import { allows, previewWorker, type Capability } from "../../platform/profile-capabilities";
 import { environment } from "../../platform/settings";
-import { previewWorker } from "../../platform/worker-topology";
 
 /**
  * The background tasks the worker runs once a minute, where its profile has the operational jobs

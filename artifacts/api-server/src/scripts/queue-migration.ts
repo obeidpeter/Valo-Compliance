@@ -1,11 +1,12 @@
 import { getConstructionPlans } from "pg-boss";
 import { readFile, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { pool } from "@workspace/db";
 import { exportQueue, EXPORT_QUEUE } from "../modules/exports";
 import { WORKSPACE_EXPORT_QUEUE } from "../modules/privacy";
 import { installOperationsQueue } from "../modules/operations";
 import { assertDevelopmentRuntime } from "../platform/valo-development-runtime";
-import { previewWorker } from "../platform/worker-topology";
+import { previewWorker } from "../platform/profile-capabilities";
 import { installRuntimeQueues } from "../lib/valo-production-bootstrap";
 import { scheduledDomains, writeOperationsQueue } from "../modules/operations";
 import { homedir } from "node:os";
@@ -30,7 +31,13 @@ try {
       [...dsn.searchParams.keys()].sort().join(",") !== "host,port"
     )
       throw Error("PRIVATE_PREVIEW_SOCKET_REQUIRED");
-    const pins = JSON.parse(await readFile(join(state, "release.json"), "utf8")) as { databaseId?: string };
+    const persistent = new URL(
+      "../../../../.local/valo-private-preview/runtime/release.json",
+      import.meta.url,
+    );
+    const pins = JSON.parse(
+      await readFile(existsSync(persistent) ? persistent : join(state, "release.json"), "utf8"),
+    ) as { databaseId?: string };
     const client = await pool.connect();
     try {
       await client.query("BEGIN");

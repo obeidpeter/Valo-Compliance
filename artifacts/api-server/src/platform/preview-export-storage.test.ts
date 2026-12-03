@@ -4,7 +4,7 @@ import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { previewWorker } from "./worker-topology";
+import { previewWorker } from "./profile-capabilities";
 import { previewExportDirectory, previewExportPath, openPreviewExport } from "./preview-export-storage";
 
 test("workspace storage belongs only to a non-deployed development worker", () => {

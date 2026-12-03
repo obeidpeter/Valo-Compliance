@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import secrets
 import signal
 import subprocess
 import sys
@@ -30,7 +31,7 @@ def workspace_origin(env):
     return 'https://' + domain
 
 
-def preview_environments(env, socket, session_secret, *, worker=False):
+def preview_environments(env, socket, session_secret, *, worker=False, storage_root=None):
     origin = workspace_origin(env)
     base = {**select(env, HOST_ENV), 'VALO_TRUSTED_ORIGIN': origin, 'VALO_TRUSTED_PROXY_CIDRS': '127.0.0.1/32',
             'VALO_WORKER_TOPOLOGY': AUTOSCALE_TOPOLOGY, 'VALO_WORKER_REPLICAS': '0', 'BASE_PATH': '/',
@@ -53,7 +54,7 @@ def preview_environments(env, socket, session_secret, *, worker=False):
            'VALO_SANDBOX_REFUNDS_ENABLED': 'false', 'VALO_SANDBOX_DISPUTES_ENABLED': 'false',
            'VALO_EMAIL_OUTBOX_ENABLED': 'false'}
     if worker:
-        api['VALO_PREVIEW_EXPORT_DIRECTORY'] = str(socket.parent / 'exports')
+        api['VALO_PREVIEW_EXPORT_DIRECTORY'] = str((storage_root or socket.parent) / 'exports')
     if private_key:
         api['CLERK_SECRET_KEY'] = private_key
     web = {**web_environment(base), 'NODE_ENV': 'production', 'VALO_DEVELOPMENT_SITE': 'compiled'}
@@ -84,7 +85,9 @@ def run_preview(root, env):
     import fcntl
     workspace_origin(env)
     require(release_target(root) == 'autoscale', 'PREVIEW_REQUIRES_AUTOSCALE_SOURCE')
-    state = Path.home() / '.local/state/valo-customer-preview'
+    host_state = Path.home() / '.local/state/valo-customer-preview'
+    persistent = root / '.local/valo-private-preview/runtime'
+    state = persistent if persistent.exists() else host_state
     require(state.is_dir() and state.resolve() == state and state.stat().st_uid == os.getuid() and
             not state.stat().st_mode & 0o077, 'PRIVATE_PREVIEW_PREPARATION_REQUIRED')
     pin_path = state / 'release.json'
@@ -92,16 +95,27 @@ def run_preview(root, env):
     pins = json.loads(pin_path.read_bytes())
     verify_source(root, pins['releaseSha'], pins['sourceSha256'])
     verify(root, pins['releaseSha'])
-    socket, data = state / 'socket', state / 'pgdata'
+    if state == persistent:
+        host_state.mkdir(mode=0o700, parents=True, exist_ok=True)
+        require(host_state.resolve() == host_state and host_state.stat().st_uid == os.getuid() and
+                not host_state.stat().st_mode & 0o077, 'PRIVATE_PREVIEW_PREPARATION_REQUIRED')
+        (host_state / 'socket').mkdir(mode=0o700, exist_ok=True)
+    socket, data = host_state / 'socket', state / 'pgdata'
     require(all(p.is_dir() and p.resolve() == p and p.stat().st_uid == os.getuid() and
                 not p.stat().st_mode & 0o077 for p in (socket, data)), 'PRIVATE_PREVIEW_DATABASE_REQUIRED')
     core = select(env, HOST_ENV)
-    secret_path = state / 'session-secret'
+    secret_path = host_state / 'session-secret'
+    if state == persistent and not secret_path.exists():
+        try:
+            with secret_path.open('x') as output:
+                output.write(secrets.token_urlsafe(48))
+        except FileExistsError:
+            pass  # A concurrent starter created the same host-local secret.
     private_regular(secret_path)
     secret = secret_path.read_text().strip()
     require(len(secret) >= 32, 'PREVIEW_SESSION_SECRET_REQUIRED')
     worker = compiled_worker_enabled(root)
-    base, api, web = preview_environments(env, socket, secret, worker=worker)
+    base, api, web = preview_environments(env, socket, secret, worker=worker, storage_root=state)
     api['VALO_PREVIEW_PUBLICATION_DIRECTORY'] = str(state / 'publication')
     environments = {'ingress': core, 'web': web, 'api': api}
     if worker:
@@ -110,7 +124,7 @@ def run_preview(root, env):
         require(exports.is_dir() and exports.resolve() == exports and exports.stat().st_uid == os.getuid()
                 and not exports.stat().st_mode & 0o077, 'PRIVATE_PREVIEW_EXPORT_DIRECTORY_REQUIRED')
         environments['worker'] = worker_environment(api)
-    with (state / 'run.lock').open('a') as lock:
+    with (host_state / 'run.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         status = subprocess.run(['pg_ctl', '-D', str(data), 'status'], env=core, stdout=subprocess.DEVNULL)
         if status.returncode == 3:
@@ -124,14 +138,14 @@ def run_preview(root, env):
         require(ident.stdout.strip() == 'development|' + pins['databaseId'] + '|', 'PREVIEW_DATABASE_IDENTITY_MISMATCH')
         commands = runtime_commands(root, base)
         commands['api'].append('--loopback')
-        commands = {'ingress': ingress_command(state, base, ingress_configuration(base, True)), **commands}
-        recover_previous(state, maximum_services=4)
+        commands = {'ingress': ingress_command(host_state, base, ingress_configuration(base, True)), **commands}
+        recover_previous(host_state, maximum_services=4)
         stopped = threading.Event()
         for sig in (signal.SIGTERM, signal.SIGINT):
             signal.signal(sig, lambda *_: stopped.set())
         print('Valo workspace preview is starting. ' +
               ('Starting the supervised export worker.' if worker else 'The background worker is paused.'), flush=True)
-        supervise(commands, root / 'artifacts/api-server', core, state, stopped,
+        supervise(commands, root / 'artifacts/api-server', core, host_state, stopped,
                   environments=environments,
                   graces={'ingress': WEB_STOP_GRACE_SECONDS, 'web': WEB_STOP_GRACE_SECONDS})
 
