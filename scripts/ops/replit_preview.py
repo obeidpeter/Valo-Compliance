@@ -67,7 +67,7 @@ def worker_environment(api):
     keys = (*HOST_ENV, 'NODE_ENV', 'VALO_ENVIRONMENT', 'DATABASE_URL', 'VALO_CUSTOMER_DATABASE_URL',
             'VALO_WORKER_TOPOLOGY', 'VALO_WORKER_REPLICAS', 'VALO_PREVIEW_EXPORT_DIRECTORY',
             'VALO_CUSTOMER_AI_ENABLED', 'VALO_SANDBOX_CHECKOUT_ENABLED', 'VALO_SANDBOX_REFUNDS_ENABLED',
-            'VALO_SANDBOX_DISPUTES_ENABLED', 'VALO_EMAIL_OUTBOX_ENABLED')
+            'VALO_SANDBOX_DISPUTES_ENABLED', 'VALO_EMAIL_OUTBOX_ENABLED', 'VALO_PRIVACY_KEYRING')
     return {**select(api, keys), 'VALO_EXPORT_CONCURRENCY': '1', 'CHROMIUM_EXECUTABLE_PATH': chromium,
             'VALO_WORKER_HEALTH_PORT': str(WORKER_HEALTH_PORT)}
 
@@ -119,6 +119,10 @@ def run_preview(root, env):
     api['VALO_PREVIEW_PUBLICATION_DIRECTORY'] = str(state / 'publication')
     environments = {'ingress': core, 'web': web, 'api': api}
     if worker:
+        keyring = state / 'privacy-keyring'
+        private_regular(keyring)
+        api['VALO_PRIVACY_KEYRING'] = keyring.read_text().strip()
+        require(bool(api['VALO_PRIVACY_KEYRING']), 'PREVIEW_PRIVACY_KEYRING_REQUIRED')
         exports = state / 'exports'
         exports.mkdir(mode=0o700, exist_ok=True)
         require(exports.is_dir() and exports.resolve() == exports and exports.stat().st_uid == os.getuid()

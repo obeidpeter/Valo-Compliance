@@ -54,12 +54,14 @@ class ReleaseTest(unittest.TestCase):
             self.assertNotIn(name, web)
         self.assertNotIn('VALO_MIGRATION_DATABASE_URL', api)
         active, working_api, _ = preview.preview_environments(env, Path('/private/socket'), 'session', worker=True)
+        working_api['VALO_PRIVACY_KEYRING'] = 'isolated-test-ring'
         with patch.object(preview.shutil, 'which', return_value='/fixture/chromium'):
             worker = preview.worker_environment(working_api)
         self.assertEqual(active['VALO_WORKER_REPLICAS'], '1')
         self.assertEqual(worker['VALO_WORKER_TOPOLOGY'], preview.PREVIEW_WORKER)
         self.assertEqual(worker['VALO_PREVIEW_EXPORT_DIRECTORY'], str(Path('/private/exports')))
         self.assertEqual(worker['DATABASE_URL'], api['DATABASE_URL'])
+        self.assertEqual(worker['VALO_PRIVACY_KEYRING'], 'isolated-test-ring')
         self.assertFalse(set(worker) & {'SESSION_SECRET','CLERK_SECRET_KEY','VALO_MIGRATION_DATABASE_URL',
                                         'PAYSTACK_SECRET_KEY','VALO_WORKER_MONITOR_URL'})
         with self.assertRaisesRegex(Exception, 'TEST_SIGNIN'):
