@@ -72,7 +72,11 @@ export async function getPublicationArtifact(ref: ArtifactRef, now = Date.now())
   if (directory && allows("development-tooling", env)) {
     checkRef(ref);
     const path = join(directory, `${ref.id}-${ref.hash}.${ref.extension}`);
-    if (!isAbsolute(directory) || (await realpath(path)) !== path || (await stat(path)).size > 2 * 1024 * 1024)
+    if (
+      !isAbsolute(directory) ||
+      (await realpath(path)) !== path ||
+      (await stat(path)).size > 2 * 1024 * 1024
+    )
       throw Error("INVALID_PREVIEW_PUBLICATION_ASSET");
     const bytes = await readFile(path);
     if (sha256(bytes) !== ref.hash) throw Error("PUBLICATION_ASSET_HASH_MISMATCH");

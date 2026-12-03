@@ -476,7 +476,8 @@ export const SETTINGS = {
   },
   VALO_PREVIEW_PUBLICATION_DIRECTORY: {
     group: "Editorial",
-    description: "Private directory of digest-checked publication evidence for the isolated Replit workspace preview.",
+    description:
+      "Private directory of digest-checked publication evidence for the isolated Replit workspace preview.",
   },
   VALO_MANUAL_OFFICIAL_CAPTURE_DIR: {
     group: "Editorial",

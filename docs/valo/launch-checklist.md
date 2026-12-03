@@ -22,7 +22,7 @@ prints it; a test refuses any other hash, so a change to this file needs the own
   ([live payments checklist](live-payments-checklist.md)), and test payments never run in production.
 - Emails: no message is sent until the owner approves an email provider.
 - Customer AI: no request reaches a model until the owner approves a budget.
-- Staff publishing stays closed on the serving application. Its catalogue uses the owner's approved editorial import and four signed regulatory revisions. Each request checks the release, source and access rules for the edition it displays.
+- Content tools in production: staff publishing and source editing stay closed on the serving application. Its catalogue uses the owner's approved editorial import and four signed regulatory revisions. Each request checks the release, source and access rules for the edition it displays.
 
 ## What the owner confirms first
 
