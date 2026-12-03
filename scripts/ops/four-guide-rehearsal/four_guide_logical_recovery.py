@@ -97,6 +97,153 @@ def tools_for(base,root,env,server_version):
     return min(choices,key=lambda entry:entry[0])[1]
 
 
+# PostgreSQL permits provider reloptions on attributes. Retain the original option map and raw archive.
+# Stock PostgreSQL cannot recognise Neon pg_attver. Compare all portable attributes on both clusters.
+OPTIONS = "provider-column-options.json"
+OPTION_QUERY = """select coalesce(jsonb_agg(jsonb_build_array(n.nspname,c.relname,a.attname,o)
+ order by n.nspname collate "C",c.relname collate "C",a.attname collate "C",o collate "C"),'[]')
+ from pg_attribute a join pg_class c on c.oid=a.attrelid join pg_namespace n on n.oid=c.relnamespace
+ cross join lateral unnest(a.attoptions) o where a.attnum>0 and not a.attisdropped
+ and split_part(o,'=',1)='pg_attver' and n.nspname in """+SCHEMAS
+IDENTIFIER=r'(?:[A-Za-z_][A-Za-z0-9_$]*|"(?:[^"]|"")+")'
+ATTR_SET=re.compile(r'^(ALTER\s+TABLE\s+(?:ONLY\s+)?('+IDENTIFIER+r')\.('+IDENTIFIER+
+     r')\s+ALTER\s+COLUMN\s+('+IDENTIFIER+r')\s+SET\s*\()(.+)(\)\s*;)$',re.IGNORECASE|re.DOTALL)
+DOLLAR=re.compile(r'\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$')
+
+
+def identifier(token):
+    return token[1:-1].replace('""','"') if token.startswith('"') else token.lower()
+
+
+def quoted_end(text,i,char,escape=False):
+    j=i+1
+    while j<len(text):
+        if escape and text[j]=="\\":
+            j+=2
+            continue
+        if text[j]==char:
+            if j+1<len(text) and text[j+1]==char:
+                j+=2
+                continue
+            return j+1
+        j+=1
+    raise RecoveryError("INVALID_SCHEMA_QUOTING")
+
+
+def sql_statements(text):
+    """Yield only real statement spans. Comments, COPY-free pre-data and quoted bodies retain original bytes."""
+    pos=0
+    start=None
+    while pos<len(text):
+        ch=text[pos]
+        if ch.isspace():
+            pos+=1
+            continue
+        if text.startswith("--",pos) or (ch=="\\" and start is None):
+            j=text.find("\n",pos)
+            pos=len(text) if j<0 else j+1
+            continue
+        if text.startswith("/*",pos):
+            depth=1
+            pos+=2
+            while depth:
+                opening=text.find("/*",pos)
+                closing=text.find("*/",pos)
+                need(closing>=0,"INVALID_SCHEMA_BLOCK_COMMENT")
+                if 0<=opening<closing:
+                    depth+=1;pos=opening+2
+                else:
+                    depth-=1;pos=closing+2
+            continue
+        if start is None:
+            start=pos
+        if ch in ("'",'"'):
+            escape=ch=="'" and pos and text[pos-1] in "Ee" and (pos==1 or not (text[pos-2].isalnum() or text[pos-2]=="_"))
+            pos=quoted_end(text,pos,ch,escape)
+            continue
+        if ch=="$":
+            tag=DOLLAR.match(text,pos)
+            if tag:
+                j=text.find(tag[0],tag.end())
+                need(j>=0,"UNTERMINATED_SCHEMA_FUNCTION")
+                pos=j+len(tag[0])
+                continue
+        if ch==";":
+            yield start,pos+1
+            start=None
+        pos+=1
+
+
+def split_options(value):
+    """Split comma-delimited stored options without breaking a quoted option value."""
+    start=pos=0
+    parts=[]
+    while pos<len(value):
+        ch=value[pos]
+        if ch in ("'",'"'):
+            pos=quoted_end(value,pos,ch)
+        elif ch==",":
+            parts.append(value[start:pos]);pos+=1;start=pos
+        else:
+            pos+=1
+    parts.append(value[start:])
+    return parts
+
+
+def adapt_schema(text,options):
+    expected={}
+    for row in options:
+        need(len(row)==4 and isinstance(row[3],str) and row[3].startswith("pg_attver="),"INVALID_PROVIDER_OPTION_MAP")
+        key=tuple(row[:3])
+        val=row[3].split("=",1)[1]
+        need(key not in expected and re.fullmatch(r'[0-9]{1,64}',val),"AMBIGUOUS_PROVIDER_OPTION_MAP")
+        expected[key]=val
+    seen=set()
+    changes=[]
+    for start,end in sql_statements(text):
+        statement=text[start:end]
+        match=ATTR_SET.fullmatch(statement)
+        if not match:
+            continue
+        key=tuple(identifier(v) for v in match.group(2,3,4))
+        parts=split_options(match[5])
+        retained=[]
+        for part in parts:
+            opt=re.fullmatch(r'\s*('+IDENTIFIER+r')\s*=\s*(.+?)\s*',part,re.DOTALL)
+            if opt is None or identifier(opt[1])!="pg_attver":
+                retained.append(part)
+                continue
+            value=opt[2]
+            if len(value)>=2 and value[0]==value[-1]=="'":
+                value=value[1:-1].replace("''","'")
+            need(key in expected and key not in seen and value==expected[key],"PROVIDER_COLUMN_OPTION_BINDING_MISMATCH")
+            seen.add(key)
+        if len(retained)!=len(parts):
+            changes.append((start,end,match[1]+",".join(retained)+match[6] if retained else ""))
+    need(seen==expected.keys(),"PROVIDER_COLUMN_OPTION_COVERAGE_MISMATCH")
+    chunks=[]
+    tail=0
+    for a,b,replacement in changes:
+        chunks.extend((text[tail:a],replacement));tail=b
+    chunks.append(text[tail:])
+    return "".join(chunks),len(seen)
+
+
+def restore_provider_predata(base,root,temp,tools,archive,pg,options):
+    # Export schema alone. No COPY records, files or purchase data pass through the SQL transformer.
+    original=temp/"pre-data.original.sql"
+    effective=temp/"pre-data.stock.sql"
+    write_private(original,b"")
+    base.invoke("RECOVERY_PRE_DATA_ARCHIVE",[tools["pg_restore"],"--section=pre-data","--file="+str(original),
+                str(archive)],pg,root,timeout=180)
+    schema=original.read_bytes().decode("utf-8")
+    approved,count=adapt_schema(schema,options)
+    need(count==len(options),"PRE_DATA_OPTION_COUNT")
+    write_private(effective,approved.encode("utf-8"))
+    base.invoke("RECOVERY_PRE_DATA_RESTORE",[tools["psql"],"-Xwq","--single-transaction","-v","ON_ERROR_STOP=1",
+                "-f",str(effective)],pg,root,timeout=300)
+
+
 ROLE_QUERY = """select jsonb_build_object(
  'owner',(select pg_get_userbyid(datdba) from pg_database where datname=current_database()),
  'roles',(select coalesce(jsonb_agg(jsonb_build_array(rolname,rolinherit) order by rolname collate "C"),'[]')
@@ -138,7 +285,9 @@ DEFINITIONS = {
        array(select a::text from unnest(coalesce(n.nspacl,acldefault('n',n.nspowner))) a
        order by a::text collate "C") from pg_namespace n where true""",
  "columns":"""select n.nspname,c.relname,a.attnum,a.attname,format_type(a.atttypid,a.atttypmod),a.attnotnull,
-       a.attidentity,a.attgenerated,pg_get_expr(d.adbin,d.adrelid)
+       a.attidentity,a.attgenerated,pg_get_expr(d.adbin,d.adrelid),
+       array(select o from unnest(a.attoptions) o where split_part(o,'=',1)<>'pg_attver' order by o collate "C"),
+       array(select acl::text from unnest(a.attacl) acl order by acl::text collate "C")
        from pg_attribute a join pg_class c on c.oid=a.attrelid join pg_namespace n on n.oid=c.relnamespace
        left join pg_attrdef d on d.adrelid=c.oid and d.adnum=a.attnum
        where a.attnum>0 and not a.attisdropped and c.relkind in ('r','p','v','m','f')""",
@@ -335,7 +484,7 @@ def backend_code(log):
         return ""
     with log.open("rb") as source:
         source.seek(max(0,log.stat().st_size-256*1024))
-        tail=source.read().decode("utf-8","replace")
+        tail=source.read().decode("utf-8","replace").replace("\r\n","\n")
     start=list(re.finditer(r'(?m)^\d{4}-\d\d-\d\d [^\n]*?\[(\d+)\]\s+ERROR:\s+([0-9A-Z]{5}):',tail))
     if not start:
         return ""
@@ -347,9 +496,10 @@ def backend_code(log):
     return code
 
 
-def restore_archive(tool,archive,pg,root,log):
+def restore_archive(tool,archive,pg,root,log,remaining=False):
     try:
-        res=subprocess.run([tool,"--verbose","--no-password","--exit-on-error","--single-transaction",
+        sections=["--section=data","--section=post-data"] if remaining else []
+        res=subprocess.run([tool,*sections,"--verbose","--no-password","--exit-on-error","--single-transaction",
              "--dbname=valo_recovered",str(archive)],cwd=root,env=pg,stdin=subprocess.DEVNULL,
              stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=420,check=False)
     except (OSError,subprocess.TimeoutExpired):
@@ -362,7 +512,7 @@ def restore_archive(tool,archive,pg,root,log):
         raise RecoveryError(restore_failure(res.stderr,safe_names)+backend_code(log))
 
 
-def local_restore(base,root,env,tools,archive,roles,expected_instance,storage):
+def local_restore(base,root,env,tools,archive,roles,expected_instance,storage,options=None):
     # This process environment never receives the production PGHOST, PGPASSWORD, URI, or Replit tokens.
     allow=("PATH","Path","HOME","LANG","LC_ALL","TZ","TMPDIR","TMP","TEMP","SystemRoot","SYSTEMROOT",
            "WINDIR","COMSPEC","PATHEXT","USERPROFILE","LD_LIBRARY_PATH","LOCALE_ARCHIVE")
@@ -414,11 +564,14 @@ def local_restore(base,root,env,tools,archive,roles,expected_instance,storage):
             version=int(psql(b"show server_version_num;\n",pg,"RESTORE_VERSION").strip())
             psql(role_commands(roles,user,version),pg,"RESTORE_ROLE_RECIPE")
             pg["PGDATABASE"]="valo_recovered"
-            restore_archive(tools["pg_restore"],archive,pg,root,log)
+            if options:
+                restore_provider_predata(base,root,tmp,tools,archive,pg,options)
+            restore_archive(tools["pg_restore"],archive,pg,root,log,remaining=bool(options))
             def restored_query(sql):
                 return json.loads(psql(("BEGIN READ ONLY;\nSET LOCAL search_path=public;\n"+sql+";\nROLLBACK;\n").encode(),
                                      pg,"DISPOSABLE_DATABASE_READBACK"))
             result=state(restored_query,expected_instance,storage)
+            need(restored_query(OPTION_QUERY)==[],"STOCK_RESTORE_HAS_PROVIDER_ONLY_OPTIONS")
             local_roles=restored_query(ROLE_QUERY)
             # Restored provider and application roles cannot authenticate on the disposable instance.
             need(local_roles["owner"]==roles["owner"] and local_roles["membership"]==roles["membership"]
@@ -440,12 +593,14 @@ def snapshot_and_verify(base,root,env,db,out,release_sha,expected_instance,stora
     point=utc_now().isoformat()
     source_state=state(query,expected_instance,storage)
     roles=query(ROLE_QUERY)
+    options=query(OPTION_QUERY)
     with tempfile.TemporaryDirectory(dir=out.parent,prefix=".preparing-") as intermediate:
         staging=Path(intermediate)/"recovery"
         staging.mkdir(mode=0o700)
         archive=staging/ARCHIVE
         write_private(archive,b"")
         write_private(staging/ROLES,canonical(roles))
+        write_private(staging/OPTIONS,canonical(options))
         base.invoke("PRODUCTION_READ_ONLY_DUMP",[tools["pg_dump"],"--no-password","--format=custom",
             "--file="+str(archive),"--lock-wait-timeout=10s"],{**env,**owner_db,
             "PGGSSENCMODE":"disable","PGSSLMINPROTOCOLVERSION":"TLSv1.2",
@@ -453,28 +608,30 @@ def snapshot_and_verify(base,root,env,db,out,release_sha,expected_instance,stora
         need(archive.stat().st_size>5,"EMPTY_PRODUCTION_ARCHIVE")
         with archive.open("rb") as handle:
             need(handle.read(5)==b"PGDMP","INVALID_CUSTOM_ARCHIVE")
-        restored=local_restore(base,root,env,tools,archive,roles,expected_instance,storage)
+        restored=local_restore(base,root,env,tools,archive,roles,expected_instance,storage,options)
         same_state(source_state,restored,"RESTORED_STATE_DIFFERS")
         same_state(source_state,state(query,expected_instance,storage),"PRIMARY_CHANGED_DURING_BACKUP")
         need(roles==query(ROLE_QUERY),"PRIMARY_ROLE_RECIPE_CHANGED_DURING_BACKUP")
+        need(options==query(OPTION_QUERY),"PRIMARY_PROVIDER_COLUMN_OPTIONS_CHANGED")
         rec={"format":FORMAT,"restoreExecuted":True,"productionInstance":expected_instance,"storage":storage,
              "primaryHostSha256":primary_hash,"releaseSha":release_sha,"restorePointUtc":point,"verifiedAtUtc":utc_now().isoformat(),
              "archiveSha256":file_hash(archive),"archiveBytes":archive.stat().st_size,"rolesSha256":file_hash(staging/ROLES),
-             "state":source_state}
+             "state":source_state,"providerOptionCount":len(options),"providerOptionsSha256":file_hash(staging/OPTIONS)}
         write_private(staging/RECEIPT,canonical(rec))
-        for file in (archive,staging/ROLES,staging/RECEIPT):
+        for file in (archive,staging/ROLES,staging/OPTIONS,staging/RECEIPT):
             private(file)
         staging.rename(out)
     return {"receiptSha256":file_hash(out/RECEIPT),"archiveSha256":rec["archiveSha256"],"archiveBytes":rec["archiveBytes"],
             "restorePointUtc":point,"verifiedAtUtc":rec["verifiedAtUtc"],"tableCount":source_state["tableCount"],
             "tableDataSha256":source_state["tableDataSha256"],"schemaSha256":source_state["schemaSha256"],
-            "state":source_state["shape"],"receiptPath":str(out/RECEIPT)}
+            "state":source_state["shape"],"receiptPath":str(out/RECEIPT),
+            "providerOptionCount":len(options),"providerOptionsSha256":rec["providerOptionsSha256"]}
 
 
 def receipt_files(path,pin,release_sha,instance,storage,primary_hash):
     need(path.name==RECEIPT and path.absolute()==path.resolve(),"EXACT_RECOVERY_RECEIPT_PATH_REQUIRED")
     private(path.parent,True)
-    for file in (path,path.parent/ARCHIVE,path.parent/ROLES):
+    for file in (path,path.parent/ARCHIVE,path.parent/ROLES,path.parent/OPTIONS):
         private(file)
     need(path.stat().st_size<=16384 and file_hash(path)==pin,"RECOVERY_RECEIPT_PIN")
     rec=json.loads(path.read_bytes())
@@ -489,6 +646,9 @@ def receipt_files(path,pin,release_sha,instance,storage,primary_hash):
     roles_path=path.parent/ROLES
     need(rec["archiveBytes"]==archive.stat().st_size and file_hash(archive)==rec["archiveSha256"]
          and roles_path.stat().st_size<1024*1024 and file_hash(roles_path)==rec["rolesSha256"],"RECOVERY_ARCHIVE_OR_ROLES_CHANGED")
+    option_path=path.parent/OPTIONS
+    need(option_path.stat().st_size<1024*1024 and file_hash(option_path)==rec["providerOptionsSha256"]
+         and len(json.loads(option_path.read_bytes()))==rec["providerOptionCount"],"RECOVERY_PROVIDER_OPTIONS_CHANGED")
     return rec,json.loads(roles_path.read_bytes()),archive
 
 
@@ -497,10 +657,13 @@ def verify_for_migration(base,root,env,db,receipt_path,receipt_pin,release_sha,i
     need(db.get("PGSSLMODE")=="verify-full" and digest(db["PGHOST"].encode())==primary_hash,"PINNED_BACKUP_PRIMARY_REQUIRED")
     query=lambda sql:base.pg_json("set local search_path=public;\n"+sql,env,{**db,"PGTZ":"UTC","PGCLIENTENCODING":"UTF8"},root)
     major=int(query("select to_json(current_setting('server_version_num')::integer)"))
-    restored=local_restore(base,root,env,tools_for(base,root,env,major),archive,roles,instance,storage)
+    options=json.loads((receipt_path.parent/OPTIONS).read_bytes())
+    need(options==query(OPTION_QUERY),"PRIMARY_PROVIDER_COLUMN_OPTIONS_CHANGED")
+    restored=local_restore(base,root,env,tools_for(base,root,env,major),archive,roles,instance,storage,options)
     same_state(rec["state"],restored,"ARCHIVE_CHANGED_SINCE_BACKUP")
     same_state(restored,state(query,instance,storage),"PRIMARY_CHANGED_SINCE_BACKUP")
     need(roles==query(ROLE_QUERY),"PRIMARY_ROLE_RECIPE_CHANGED_SINCE_BACKUP")
+    need(options==query(OPTION_QUERY),"PRIMARY_PROVIDER_COLUMN_OPTIONS_CHANGED")
     # Again enforce freshness and archive pin after replay, independently from the earlier backup receipt.
     receipt_files(receipt_path,receipt_pin,release_sha,instance,storage,primary_hash)
     return rec["restorePointUtc"]
