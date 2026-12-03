@@ -73,7 +73,9 @@ def write_private(path,data):
         os.fsync(handle.fileno())
 
 
-def tools_for(base,root,env,server_major):
+def tools_for(base,root,env,server_version):
+    server_major=server_version//10000
+    server_minor=server_version%10000
     names=("psql","pg_dump","pg_restore","pg_ctl","initdb")
     search=env.get("PATH",env.get("Path",os.defpath))
     primary=shutil.which("pg_dump",path=search)
@@ -86,10 +88,10 @@ def tools_for(base,root,env,server_major):
         if not all(binaries.values()):
             continue
         version=base.invoke("RECOVERY_TOOLS_VERSION",[binaries["pg_dump"],"--version"],env,root)
-        major=re.search(rb"PostgreSQL\) (\d+)",version)
+        major=re.search(rb"PostgreSQL\) (\d+)\.(\d+)",version)
         if major and int(major[1])>=server_major:
-            choices.append((int(major[1]),binaries))
-            if int(major[1])==server_major:
+            choices.append(((int(major[1]),abs(int(major[2])-server_minor),-int(major[2])),binaries))
+            if int(major[1])==server_major and int(major[2])==server_minor:
                 break
     need(choices,"COMPATIBLE_LOCAL_POSTGRES_TOOLCHAIN_REQUIRED")
     return min(choices,key=lambda entry:entry[0])[1]
@@ -127,11 +129,14 @@ SHAPE = """select jsonb_build_object(
 # Definitions and explicit privileges are authoritative. Use names instead of cluster-specific OIDs.
 DEFINITIONS = {
  "relations":"""select n.nspname,c.relname,c.relkind,c.relrowsecurity,c.relforcerowsecurity,
-       pg_get_userbyid(c.relowner),array(select a::text from unnest(c.relacl) a order by a::text collate "C")
+       pg_get_userbyid(c.relowner),array(select a::text from unnest(coalesce(c.relacl,
+       acldefault(case when c.relkind='S' then 's'::"char" else 'r'::"char" end,c.relowner))) a
+       order by a::text collate "C")
        from pg_class c join pg_namespace n on n.oid=c.relnamespace
        where c.relkind in ('r','p','S','v','m','f')""",
  "schemas":"""select n.nspname,pg_get_userbyid(n.nspowner),
-       array(select a::text from unnest(n.nspacl) a order by a::text collate "C") from pg_namespace n where true""",
+       array(select a::text from unnest(coalesce(n.nspacl,acldefault('n',n.nspowner))) a
+       order by a::text collate "C") from pg_namespace n where true""",
  "columns":"""select n.nspname,c.relname,a.attnum,a.attname,format_type(a.atttypid,a.atttypmod),a.attnotnull,
        a.attidentity,a.attgenerated,pg_get_expr(d.adbin,d.adrelid)
        from pg_attribute a join pg_class c on c.oid=a.attrelid join pg_namespace n on n.oid=c.relnamespace
@@ -142,12 +147,12 @@ DEFINITIONS = {
        pg_get_expr(p.polqual,c.oid),pg_get_expr(p.polwithcheck,c.oid)
        from pg_policy p join pg_class c on c.oid=p.polrelid join pg_namespace n on n.oid=c.relnamespace where true""",
  "functions":"""select n.nspname,p.proname,pg_get_userbyid(p.proowner),pg_get_functiondef(p.oid),
-       array(select a::text from unnest(p.proacl) a order by a::text collate "C")
+       array(select a::text from unnest(coalesce(p.proacl,acldefault('f',p.proowner))) a order by a::text collate "C")
        from pg_proc p join pg_namespace n on n.oid=p.pronamespace where p.prokind in ('f','p','w')""",
  "triggers":"""select n.nspname,c.relname,t.tgname,t.tgenabled,pg_get_triggerdef(t.oid)
        from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace
        where not t.tgisinternal""",
- "constraints":"""select n.nspname,c.relname,k.conname,k.contype,pg_get_constraintdef(k.oid)
+ "constraints":"""select n.nspname,c.relname,k.conname,k.contype,pg_get_constraintdef(k.oid,true)
        from pg_constraint k join pg_namespace n on n.oid=k.connamespace left join pg_class c on c.oid=k.conrelid
        where true""",
  "indexes":"""select n.nspname,c.relname,pg_get_indexdef(i.indexrelid) from pg_index i join pg_class c
@@ -224,7 +229,12 @@ SAFE_OBJECTS=frozenset(("neon","neon_superuser","neondb_owner","neon_read_only",
     "pg_catalog","public","drizzle","valo_catalogue_promotion","valo_jobs","valo_service","valo_publisher",
     "valo_drafter","valo_drafter_login","valo_publisher_login","valo_workspace_login","valo_workspace","valo_prices",
     "valo_orders","valo_manual_library","valo_runtime_identity","transaction_timeout","idle_session_timeout",
-    "statement_timeout","transaction_timeout","restrict_nonsystem_relation_kind","transaction_deferrable"))
+    "statement_timeout","transaction_timeout","restrict_nonsystem_relation_kind","transaction_deferrable",
+    "lz4","pglz","zstd","heap","icu","libc","builtin","fillfactor","autovacuum_enabled","toast_tuple_target",
+    "log_autovacuum_min_duration","autovacuum_vacuum_insert_scale_factor","autovacuum_vacuum_insert_threshold",
+    "autovacuum_vacuum_cost_limit","autovacuum_vacuum_scale_factor","autovacuum_analyze_scale_factor",
+    "deduplicate_items","user_catalog_table","vacuum_index_cleanup","vacuum_truncate",
+    "toast.autovacuum_enabled","toast.autovacuum_vacuum_scale_factor"))
 RESTORE_ERRORS=(
     ("MISSING_EXTENSION",r'extension "([^"]+)" is not available'),
     ("LIBRARY_MISSING",r'could not access file "(?:\$libdir/)?([^"]+)"'),
@@ -250,6 +260,18 @@ RESTORE_ERRORS=(
     ("UNSUPPORTED_ARCHIVE",r'unsupported version .* in file header'),
     ("ARCHIVE_READ",r'could not (?:read|open) input file|unexpected end of file'),
     ("RESTORE_CONNECTION",r'connection to server .* failed|server closed the connection unexpectedly'),
+    ("COMPRESSION_METHOD",r'compression method ["\x27]?([a-z0-9_]+)'),
+    ("LZ4_SUPPORT",r'\blz4\b'),
+    ("ICU_SUPPORT",r'\bICU\b'),
+    ("ENCODING_SUPPORT",r'(?:encoding|Unicode|UTF-?8)'),
+    ("TABLE_ACCESS_METHOD",r'access method "?([a-z_][a-z0-9_]*)"?'),
+    ("RELATION_PARAMETER",r'unrecognized parameter "([^"]+)"'),
+    ("TABLESPACE",r'tablespace "([^"]+)"'),
+    ("SUBQUERY_CHECK",r'(?:subquery|subselect)'),
+    ("SET_RETURNING",r'set-returning'),
+    ("GENERATED_COLUMN",r'generated column'),
+    ("REGULAR_EXPRESSION",r'regular expression'),
+    ("EXPRESSION_NODE",r'unrecognized node type'),
     ("CLUSTER_COMPATIBILITY",r'not supported|unrecognized node type|unrecognized parameter'),
 )
 
@@ -257,6 +279,15 @@ RESTORE_ERRORS=(
 TOC_TYPES=("DEFAULT ACL","FK CONSTRAINT","TABLE ATTACH","INDEX ATTACH","TABLE DATA","SEQUENCE SET","SEQUENCE OWNED BY",
            "CONSTRAINT","FUNCTION","TABLE","TRIGGER","POLICY","ROW SECURITY","SCHEMA","EXTENSION","TYPE","ACL",
            "VIEW","INDEX","COMMENT","COLLATION","RULE","EVENT TRIGGER","SEQUENCE")
+ERROR_KEYWORDS=frozenset(("xml","xpath","xmltable","unicode","escape","sequence","surrogate","normalization",
+    "json","jsonb","jsonpath","subscript","array","regular","expression","regex","flag","pattern","locale",
+    "collation","collations","nondeterministic","deterministic","icu","libc","encoding","conversion","utf8",
+    "compression","lz4","pglz","compiled","build","postgresql","server","version","storage","parameter","access",
+    "method","table","temporary","tablespace","relation","constraint","check","function","operator","type",
+    "cast","boolean","bit","index","option","options","generated","identity","column","domain","heap","partition",
+    "nested","invalid","node","syntax","feature","not","supported","unrecognized","cannot","enable","disabled",
+    "incremental","binary","condition","with","without","compiled","literal","byte","not-null","unsupported",
+    "lookahead","lookbehind","quantifier","unbounded","sql","xmlversion","document","content","constant"))
 
 
 def restore_failure(stderr,safe_names=SAFE_OBJECTS):
@@ -279,11 +310,44 @@ def restore_failure(stderr,safe_names=SAFE_OBJECTS):
         if match:
             obj=match.group(1).lower() if match.lastindex else ""
             suffix="_"+re.sub("[^A-Z0-9_]","_",obj.upper()) if obj in safe_names else ""
+            if label=="CLUSTER_COMPATIBILITY":
+                tokens=set(re.findall(r'[a-zA-Z][a-zA-Z0-9_-]*',line.lower().split("error:")[-1]))
+                suffix+="_WORDS_"+"_".join(sorted(tokens & ERROR_KEYWORDS)).upper()
             return "RECOVERY_PG_RESTORE_"+label+suffix+location
-    return "RECOVERY_PG_RESTORE_UNCLASSIFIED"+location
+    tokens=set(re.findall(r'[a-zA-Z][a-zA-Z0-9_-]*',line.lower().split("error:")[-1]))
+    return "RECOVERY_PG_RESTORE_UNCLASSIFIED"+location+"_WORDS_"+"_".join(sorted(tokens & ERROR_KEYWORDS)).upper()
 
 
-def restore_archive(tool,archive,pg,root):
+BACKEND_MODULES=frozenset(("tablecmds","indexcmds","typecmds","trigger","aclchk","acl","reloptions","heap",
+    "pg_constraint","pg_type","pg_collation","nodeFuncs","ruleutils","parse_expr","parse_utilcmd","parse_clause",
+    "parse_coerce","parse_func","parse_collate","parse_oper","parse_relation","gram","scan","varlena","regproc",
+    "regc_locale","regcomp","jsonpath","jsonfuncs","jsonpath_exec","toast_compression","toast_internals",
+    "genfile","mbutils","wchar","pg_locale","guc","guc_funcs","namespace","catalog","utility","postgres",
+    "functioncmds","dependency","reindex","tableam","pl_exec","clause","lsyscache","lsn","arrayfuncs",
+    "execExpr","like_match","regexp","scanner","pg_aggregate","pg_proc","relation","pg_depend","geqo_eval",
+    "numeric","format_type","formatting","backend_progress","readfuncs","outfuncs","dbcommands","initdb"))
+
+
+def backend_code(log):
+    # Source-file LOCATIONS are emitted by this disposable PostgreSQL server with log_error_verbosity=verbose.
+    # Never return its SQL, detail, hint, object, data, or raw log text.
+    if not log.is_file():
+        return ""
+    with log.open("rb") as source:
+        source.seek(max(0,log.stat().st_size-256*1024))
+        tail=source.read().decode("utf-8","replace")
+    start=list(re.finditer(r'(?m)^\d{4}-\d\d-\d\d [^\n]*?\[(\d+)\]\s+ERROR:\s+([0-9A-Z]{5}):',tail))
+    if not start:
+        return ""
+    last=start[-1]
+    code="_SQLSTATE_"+last.group(2)
+    loc=re.search(r'(?m)^\d{4}-\d\d-\d\d [^\n]*?\['+last.group(1)+r'\]\s+LOCATION:\s+[a-zA-Z0-9_]+, ([a-zA-Z0-9_]+)\.c:(\d{1,6})$',tail[last.end():])
+    if loc and loc.group(1) in BACKEND_MODULES:
+        code+="_"+loc.group(1).upper()+"_"+loc.group(2)
+    return code
+
+
+def restore_archive(tool,archive,pg,root,log):
     try:
         res=subprocess.run([tool,"--verbose","--no-password","--exit-on-error","--single-transaction",
              "--dbname=valo_recovered",str(archive)],cwd=root,env=pg,stdin=subprocess.DEVNULL,
@@ -295,7 +359,7 @@ def restore_archive(tool,archive,pg,root):
         for migration in (root/"lib/db/drizzle").glob("*.sql"):
             # Only identifiers from the pinned release's public schema definitions are eligible for logging.
             safe_names.update(re.findall(r'\bvalo_[a-z0-9_]{1,60}\b', migration.read_text(encoding="utf-8")))
-        raise RecoveryError(restore_failure(res.stderr,safe_names))
+        raise RecoveryError(restore_failure(res.stderr,safe_names)+backend_code(log))
 
 
 def local_restore(base,root,env,tools,archive,roles,expected_instance,storage):
@@ -344,12 +408,13 @@ def local_restore(base,root,env,tools,archive,roles,expected_instance,storage):
         started=False
         try:
             # Logging to the private file prevents inherited pipes from holding pg_ctl open.
-            control(["-l",str(log),"-o",listener+" -p "+str(port),"-w","start"],"RECOVERY_START")
+            control(["-l",str(log),"-o",listener+" -p "+str(port)+" -c log_error_verbosity=verbose","-w","start"],
+                    "RECOVERY_START")
             started=True
             version=int(psql(b"show server_version_num;\n",pg,"RESTORE_VERSION").strip())
             psql(role_commands(roles,user,version),pg,"RESTORE_ROLE_RECIPE")
             pg["PGDATABASE"]="valo_recovered"
-            restore_archive(tools["pg_restore"],archive,pg,root)
+            restore_archive(tools["pg_restore"],archive,pg,root,log)
             def restored_query(sql):
                 return json.loads(psql(("BEGIN READ ONLY;\nSET LOCAL search_path=public;\n"+sql+";\nROLLBACK;\n").encode(),
                                      pg,"DISPOSABLE_DATABASE_READBACK"))
@@ -370,7 +435,7 @@ def snapshot_and_verify(base,root,env,db,out,release_sha,expected_instance,stora
     need(db.get("PGSSLMODE")=="verify-full" and digest(db["PGHOST"].encode())==primary_hash,"PINNED_BACKUP_PRIMARY_REQUIRED")
     owner_db={**db,"PGTZ":"UTC","PGCLIENTENCODING":"UTF8"}
     query=lambda sql:base.pg_json("set local search_path=public;\n"+sql,env,owner_db,root)
-    major=int(query("select to_json(current_setting('server_version_num')::integer/10000)"))
+    major=int(query("select to_json(current_setting('server_version_num')::integer)"))
     tools=tools_for(base,root,env,major)
     point=utc_now().isoformat()
     source_state=state(query,expected_instance,storage)
@@ -431,7 +496,7 @@ def verify_for_migration(base,root,env,db,receipt_path,receipt_pin,release_sha,i
     rec,roles,archive=receipt_files(receipt_path,receipt_pin,release_sha,instance,storage,primary_hash)
     need(db.get("PGSSLMODE")=="verify-full" and digest(db["PGHOST"].encode())==primary_hash,"PINNED_BACKUP_PRIMARY_REQUIRED")
     query=lambda sql:base.pg_json("set local search_path=public;\n"+sql,env,{**db,"PGTZ":"UTC","PGCLIENTENCODING":"UTF8"},root)
-    major=int(query("select to_json(current_setting('server_version_num')::integer/10000)"))
+    major=int(query("select to_json(current_setting('server_version_num')::integer)"))
     restored=local_restore(base,root,env,tools_for(base,root,env,major),archive,roles,instance,storage)
     same_state(rec["state"],restored,"ARCHIVE_CHANGED_SINCE_BACKUP")
     same_state(restored,state(query,instance,storage),"PRIMARY_CHANGED_SINCE_BACKUP")
