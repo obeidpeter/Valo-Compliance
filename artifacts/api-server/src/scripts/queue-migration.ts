@@ -5,11 +5,63 @@ import { exportQueue, EXPORT_QUEUE } from "../modules/exports";
 import { WORKSPACE_EXPORT_QUEUE } from "../modules/privacy";
 import { installOperationsQueue } from "../modules/operations";
 import { assertDevelopmentRuntime } from "../platform/valo-development-runtime";
+import { previewWorker } from "../platform/worker-topology";
+import { installRuntimeQueues } from "../lib/valo-production-bootstrap";
+import { scheduledDomains, writeOperationsQueue } from "../modules/operations";
+import { homedir } from "node:os";
+import { join } from "node:path";
 const sqlPath = new URL("../../../../lib/db/drizzle/pg-boss-development.sql", import.meta.url);
 try {
   if (process.argv[2] === "generate") {
     await writeFile(sqlPath, getConstructionPlans("valo_jobs"));
     console.log("Generated pinned pg-boss development construction SQL; review before applying.");
+  } else if (process.argv[2] === "apply-workspace-preview") {
+    assertDevelopmentRuntime();
+    if (!previewWorker()) throw Error("PRIVATE_PREVIEW_REQUIRED");
+    const state = join(homedir(), ".local/state/valo-customer-preview");
+    const dsn = new URL(process.env.DATABASE_URL || "");
+    if (
+      dsn.hostname !== "localhost" ||
+      dsn.pathname !== "/valo_preview" ||
+      dsn.searchParams.get("host") !== join(state, "socket") ||
+      dsn.searchParams.get("port") !== "5432" ||
+      dsn.password ||
+      dsn.port ||
+      [...dsn.searchParams.keys()].sort().join(",") !== "host,port"
+    )
+      throw Error("PRIVATE_PREVIEW_SOCKET_REQUIRED");
+    const pins = JSON.parse(await readFile(join(state, "release.json"), "utf8")) as { databaseId?: string };
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const { rows } = await client.query(
+        "SELECT instance_id, environment, current_database() AS name, current_setting('listen_addresses') AS listener FROM valo_runtime_identity WHERE singleton FOR UPDATE",
+      );
+      if (
+        !pins.databaseId ||
+        rows.length !== 1 ||
+        rows[0].instance_id !== pins.databaseId ||
+        rows[0].environment !== "development" ||
+        rows[0].name !== "valo_preview" ||
+        rows[0].listener !== ""
+      )
+        throw Error("PRIVATE_PREVIEW_DATABASE_REQUIRED");
+      const existing = await client.query("SELECT to_regnamespace('valo_jobs') AS installed");
+      if (!existing.rows[0].installed) {
+        await installRuntimeQueues(
+          (sql, values) => client.query(sql, values),
+          await readFile(sqlPath, "utf8"),
+          (query) => writeOperationsQueue(query, scheduledDomains()),
+        );
+      }
+      await client.query("COMMIT");
+      console.log("Private preview queues prepared.");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
   } else {
     assertDevelopmentRuntime();
     if (

@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -11,10 +12,12 @@ from urllib.parse import urlencode
 
 from recovery_archive import require, private_regular
 from release_manifest import verify
-from replit_release import (API_PORT, AUTOSCALE_TOPOLOGY, HOST_ENV, WEB_PORT, failure_code,
+from replit_release import (API_PORT, AUTOSCALE_TOPOLOGY, HOST_ENV, WEB_PORT, WORKER_HEALTH_PORT, build, failure_code,
                             ingress_command, ingress_configuration, release_target, select)
 from replit_source import verify_source
 from runtime_host import recover_previous, runtime_commands, supervise, web_environment, WEB_STOP_GRACE_SECONDS
+
+PREVIEW_WORKER = 'replit-workspace-preview'
 
 
 def workspace_origin(env):
@@ -27,11 +30,13 @@ def workspace_origin(env):
     return 'https://' + domain
 
 
-def preview_environments(env, socket, session_secret):
+def preview_environments(env, socket, session_secret, *, worker=False):
     origin = workspace_origin(env)
     base = {**select(env, HOST_ENV), 'VALO_TRUSTED_ORIGIN': origin, 'VALO_TRUSTED_PROXY_CIDRS': '127.0.0.1/32',
             'VALO_WORKER_TOPOLOGY': AUTOSCALE_TOPOLOGY, 'VALO_WORKER_REPLICAS': '0', 'BASE_PATH': '/',
             'VALO_WEB_PORT': str(WEB_PORT), 'PORT': str(API_PORT)}
+    if worker:
+        base.update(VALO_WORKER_TOPOLOGY=PREVIEW_WORKER, VALO_WORKER_REPLICAS='1')
     public_key = env.get('CLERK_PUBLISHABLE_KEY', '')
     private_key = env.get('CLERK_SECRET_KEY', '')
     require((not public_key or public_key.startswith('pk_test_')) and
@@ -47,10 +52,32 @@ def preview_environments(env, socket, session_secret):
            'VALO_CUSTOMER_AI_ENABLED': 'false', 'VALO_SANDBOX_CHECKOUT_ENABLED': 'false',
            'VALO_SANDBOX_REFUNDS_ENABLED': 'false', 'VALO_SANDBOX_DISPUTES_ENABLED': 'false',
            'VALO_EMAIL_OUTBOX_ENABLED': 'false'}
+    if worker:
+        api['VALO_PREVIEW_EXPORT_DIRECTORY'] = str(socket.parent / 'exports')
     if private_key:
         api['CLERK_SECRET_KEY'] = private_key
     web = {**web_environment(base), 'NODE_ENV': 'production', 'VALO_DEVELOPMENT_SITE': 'compiled'}
     return base, api, web
+
+
+def worker_environment(api):
+    chromium = shutil.which('chromium', path=api.get('PATH', ''))
+    require(chromium, 'REPLIT_CHROMIUM_REQUIRED')
+    keys = (*HOST_ENV, 'NODE_ENV', 'VALO_ENVIRONMENT', 'DATABASE_URL', 'VALO_CUSTOMER_DATABASE_URL',
+            'VALO_WORKER_TOPOLOGY', 'VALO_WORKER_REPLICAS', 'VALO_PREVIEW_EXPORT_DIRECTORY',
+            'VALO_CUSTOMER_AI_ENABLED', 'VALO_SANDBOX_CHECKOUT_ENABLED', 'VALO_SANDBOX_REFUNDS_ENABLED',
+            'VALO_SANDBOX_DISPUTES_ENABLED', 'VALO_EMAIL_OUTBOX_ENABLED')
+    return {**select(api, keys), 'VALO_EXPORT_CONCURRENCY': '1', 'CHROMIUM_EXECUTABLE_PATH': chromium,
+            'VALO_WORKER_HEALTH_PORT': str(WORKER_HEALTH_PORT)}
+
+
+def compiled_worker_enabled(root):
+    config = json.loads((root / 'artifacts/valo/.next/required-server-files.json').read_bytes())['config']['env']
+    paused = config.get('NEXT_PUBLIC_VALO_WORKER_PAUSED')
+    require(paused in ('true', 'false'), 'PREVIEW_WORKER_BUILD_CONFIGURATION_REQUIRED')
+    if paused == 'false':
+        require(config.get('NEXT_PUBLIC_VALO_ENVIRONMENT') == 'development', 'PRIVATE_PREVIEW_WORKER_BUILD_REQUIRED')
+    return paused == 'false'
 
 
 def run_preview(root, env):
@@ -73,8 +100,16 @@ def run_preview(root, env):
     private_regular(secret_path)
     secret = secret_path.read_text().strip()
     require(len(secret) >= 32, 'PREVIEW_SESSION_SECRET_REQUIRED')
-    base, api, web = preview_environments(env, socket, secret)
+    worker = compiled_worker_enabled(root)
+    base, api, web = preview_environments(env, socket, secret, worker=worker)
     api['VALO_PREVIEW_PUBLICATION_DIRECTORY'] = str(state / 'publication')
+    environments = {'ingress': core, 'web': web, 'api': api}
+    if worker:
+        exports = state / 'exports'
+        exports.mkdir(mode=0o700, exist_ok=True)
+        require(exports.is_dir() and exports.resolve() == exports and exports.stat().st_uid == os.getuid()
+                and not exports.stat().st_mode & 0o077, 'PRIVATE_PREVIEW_EXPORT_DIRECTORY_REQUIRED')
+        environments['worker'] = worker_environment(api)
     with (state / 'run.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         status = subprocess.run(['pg_ctl', '-D', str(data), 'status'], env=core, stdout=subprocess.DEVNULL)
@@ -90,20 +125,26 @@ def run_preview(root, env):
         commands = runtime_commands(root, base)
         commands['api'].append('--loopback')
         commands = {'ingress': ingress_command(state, base, ingress_configuration(base, True)), **commands}
-        recover_previous(state, maximum_services=len(commands))
+        recover_previous(state, maximum_services=4)
         stopped = threading.Event()
         for sig in (signal.SIGTERM, signal.SIGINT):
             signal.signal(sig, lambda *_: stopped.set())
-        print('Valo workspace preview is starting. The background worker is paused.', flush=True)
+        print('Valo workspace preview is starting. ' +
+              ('Starting the supervised export worker.' if worker else 'The background worker is paused.'), flush=True)
         supervise(commands, root / 'artifacts/api-server', core, state, stopped,
-                  environments={'ingress': core, 'web': web, 'api': api},
+                  environments=environments,
                   graces={'ingress': WEB_STOP_GRACE_SECONDS, 'web': WEB_STOP_GRACE_SECONDS})
 
 
 if __name__ == '__main__':
     try:
         os.umask(0o077)
-        run_preview(Path(__file__).resolve().parents[2], os.environ)
+        root = Path(__file__).resolve().parents[2]
+        if sys.argv[1:] == ['build-with-worker']:
+            build(root, os.environ, workspace_worker=True)
+        else:
+            require(not sys.argv[1:], 'UNKNOWN_PREVIEW_COMMAND')
+            run_preview(root, os.environ)
     except Exception as error:
         print('REPLIT_PREVIEW_FAILED ' + failure_code(error), file=sys.stderr)
         sys.exit(1)

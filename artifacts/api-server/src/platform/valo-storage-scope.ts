@@ -67,7 +67,7 @@ export function privateStorageScope(
 export function configuredPrivateStorageScope(env: Environment = processEnvironment()) {
   return privateStorageScope(runtimeProfile(env), env);
 }
-export function privateObjectName(scope: StorageScope, key: string) {
+export function privateObjectName(scope: Pick<StorageScope, "environment" | "prefix">, key: string) {
   if (
     key.trim() !== key ||
     !new RegExp(`^valo/${scope.environment}/${uuid}/${uuid}\\.(docx|pdf|json)$`).test(key)

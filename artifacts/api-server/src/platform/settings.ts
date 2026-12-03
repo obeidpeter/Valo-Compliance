@@ -386,7 +386,11 @@ export const SETTINGS = {
   VALO_WORKER_TOPOLOGY: {
     group: "Worker and monitoring",
     description:
-      "Use `replit-reserved-vm-same-app` with a supervised worker, or `replit-autoscale-web` for a production web host with its worker paused.",
+      "`replit-workspace-preview` runs one supervised worker in the isolated workspace. Deployed hosts use `replit-reserved-vm-same-app` with a worker or `replit-autoscale-web` with the worker paused.",
+  },
+  VALO_PREVIEW_EXPORT_DIRECTORY: {
+    group: "Files and exports",
+    description: "Private local files for the isolated workspace preview worker and its API.",
   },
   VALO_WORKER_REPLICAS: {
     group: "Worker and monitoring",

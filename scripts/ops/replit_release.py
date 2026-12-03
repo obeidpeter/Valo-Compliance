@@ -64,18 +64,25 @@ def release_target(root):
     return target
 
 
-def build(root, env):
+def build(root, env, *, workspace_worker=False):
     from replit_source import verify_source
     from release_manifest import record_verified_build
     sha, digest = env.get('VALO_RELEASE_SHA', ''), env.get('VALO_RELEASE_SOURCE_SHA256', '')
     verify_source(root, sha, digest)
     public = {**select(env, PUBLIC_BUILD_ENV), 'NODE_ENV': 'production', 'VALO_ENVIRONMENT': 'production',
               'BASE_PATH': '/', 'CI': 'true', 'NEXT_TELEMETRY_DISABLED': '1', 'COREPACK_ENABLE_DOWNLOAD_PROMPT': '0'}
+    if workspace_worker:
+        from replit_preview import workspace_origin, PREVIEW_WORKER
+        workspace_origin(env)
+        require(release_target(root) == 'autoscale', 'PREVIEW_REQUIRES_AUTOSCALE_SOURCE')
+        require(not env.get('CLERK_PUBLISHABLE_KEY') or env['CLERK_PUBLISHABLE_KEY'].startswith('pk_test_'),
+                'PREVIEW_REQUIRES_TEST_SIGNIN')
+        public.update(VALO_WORKER_TOPOLOGY=PREVIEW_WORKER, VALO_ENVIRONMENT='development')
     if public.get('CLERK_PUBLISHABLE_KEY', '').startswith('pk_test_'):
         # Next embeds these settings in the browser bundle. A test instance connects to its own frontend API.
         public.pop('CLERK_PROXY_URL', None)
     # Next embeds the paused-worker UI at build time. Only the verified export selects it.
-    if release_target(root) == 'autoscale':
+    if not workspace_worker and release_target(root) == 'autoscale':
         public['VALO_WORKER_TOPOLOGY'] = AUTOSCALE_TOPOLOGY
     # Corepack selects the repository's exact packageManager version, independent of a workspace installation.
     pnpm = ['corepack', 'pnpm']

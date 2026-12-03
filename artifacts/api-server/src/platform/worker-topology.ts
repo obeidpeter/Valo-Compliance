@@ -1,5 +1,10 @@
 import { environment } from "./settings";
 import { ValoProblem } from "./valo-problem";
+import { isDevelopmentRuntime } from "./valo-development-runtime";
+
+export function previewWorker(env: Record<string, string | undefined> = environment()) {
+  return env.VALO_WORKER_TOPOLOGY === "replit-workspace-preview" && isDevelopmentRuntime(env);
+}
 
 /** Autoscale serves web requests without a queue consumer. */
 export function workerPaused(env: Record<string, string | undefined> = environment()) {

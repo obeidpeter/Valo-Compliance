@@ -61,6 +61,15 @@ export async function prepareEmptyQueue(
     throw Error("EMPTY_DATABASE_REQUIRED");
   const existing = await query("SELECT to_regnamespace('valo_jobs') AS installed");
   if (existing.rows[0]?.installed) return; // Existing schemas are checked by preflight, never repaired.
+  await installRuntimeQueues(query, construction, installOperations);
+}
+
+/** Called by an operator in the transaction that verified the database and locked its identity. */
+export async function installRuntimeQueues(
+  query: Query,
+  construction: string,
+  installOperations?: OperationsInstall,
+) {
   const sql = construction.replaceAll("\r\n", "\n");
   if (
     createHash("sha256").update(sql).digest("hex") !==

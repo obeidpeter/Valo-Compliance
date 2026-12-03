@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { Transform, type Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { privateWorkspaceObject, deletePrivateFile } from "../../platform/valo-private-storage";
+import { openPreviewExport, previewExportPath } from "../../platform/preview-export-storage";
 import { abortable } from "../../lib/valo-abort";
 export const WORKSPACE_EXPORT_MAX_BYTES = 128 * 1024 * 1024;
 export const WORKSPACE_EXPORT_ATTEMPT_MS = 5 * 60_000;
@@ -21,6 +22,14 @@ export const workspaceExportStorage = {
   async put(key: string, path: string, signal: AbortSignal) {
     signal.throwIfAborted();
     await workspaceFileDigest(path, signal);
+    const local = await previewExportPath(key);
+    if (local) {
+      if (!key.endsWith(".json")) throw Error("WORKSPACE_JSON_REQUIRED");
+      await pipeline(createReadStream(path), createWriteStream(local, { flags: "wx", mode: 0o600 }), {
+        signal,
+      });
+      return;
+    }
     const { client, name } = privateWorkspaceObject(key),
       exists = await abortable(signal, () => client.exists(name));
     if (!exists.ok || exists.value) throw Error("FRESH_PRIVATE_OBJECT_REQUIRED");
@@ -36,6 +45,19 @@ export const workspaceExportStorage = {
   },
   async get(key: string, path: string, signal: AbortSignal) {
     signal.throwIfAborted();
+    const local = await previewExportPath(key);
+    if (local) {
+      if (!key.endsWith(".json")) throw Error("WORKSPACE_JSON_REQUIRED");
+      const file = await openPreviewExport(local, WORKSPACE_EXPORT_MAX_BYTES);
+      try {
+        await pipeline(file.createReadStream(), createWriteStream(path, { flags: "wx", mode: 0o600 }), {
+          signal,
+        });
+      } finally {
+        await file.close();
+      }
+      return;
+    }
     const { client, name } = privateWorkspaceObject(key);
     let bytes = 0,
       upstream: Readable | undefined;
