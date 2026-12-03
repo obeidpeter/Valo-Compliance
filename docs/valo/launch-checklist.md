@@ -34,6 +34,6 @@ prints it; a test refuses any other hash, so a change to this file needs the own
 5. Monitoring: the external website check runs and an alert reaches a person. Verify the health response reports the worker as paused and that zero worker processes or schedules are active on Autoscale.
 6. The release: its commit and manifest, its migrations applied with the release's own command, and the launch
    command (`production-bootstrap --launch-production`, with `VALO_PRODUCTION_LAUNCH=approved-production-launch`)
-   run once with the API and the worker stopped, on the rehearsal's database emptied of its fixtures or on a new
-   one.
+   run once with the API and the worker stopped, on the identified production rehearsal database. Its approved
+   catalogue stays in place. Verify that the workspace, order, privacy case and privacy tombstone tables are empty.
 7. The known issues (`docs/valo/known-issues.json`) that launch with it are accepted.

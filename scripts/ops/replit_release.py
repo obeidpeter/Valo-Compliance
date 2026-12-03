@@ -71,6 +71,9 @@ def build(root, env):
     verify_source(root, sha, digest)
     public = {**select(env, PUBLIC_BUILD_ENV), 'NODE_ENV': 'production', 'VALO_ENVIRONMENT': 'production',
               'BASE_PATH': '/', 'CI': 'true', 'NEXT_TELEMETRY_DISABLED': '1', 'COREPACK_ENABLE_DOWNLOAD_PROMPT': '0'}
+    if public.get('CLERK_PUBLISHABLE_KEY', '').startswith('pk_test_'):
+        # Next embeds these settings in the browser bundle. A test instance connects to its own frontend API.
+        public.pop('CLERK_PROXY_URL', None)
     # Next embeds the paused-worker UI at build time. Only the verified export selects it.
     if release_target(root) == 'autoscale':
         public['VALO_WORKER_TOPOLOGY'] = AUTOSCALE_TOPOLOGY

@@ -1,6 +1,20 @@
 modules = ["nodejs-24", "python-base-3.13"]
 run = ["python3", "scripts/ops/replit_preview.py"]
 
+[workflows]
+runButton = "Preview Valo"
+
+[[workflows.workflow]]
+name = "Preview Valo"
+mode = "sequential"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 scripts/ops/replit_preview.py"
+
+[workflows.workflow.metadata]
+outputType = "webview"
+
 [deployment]
 deploymentTarget = "autoscale"
 build = ["python3", "scripts/ops/replit_release.py", "build"]

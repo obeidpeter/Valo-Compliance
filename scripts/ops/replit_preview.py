@@ -38,9 +38,8 @@ def preview_environments(env, socket, session_secret):
             (not private_key or private_key.startswith('sk_test_')), 'PREVIEW_REQUIRES_TEST_SIGNIN')
     if public_key:
         base['CLERK_PUBLISHABLE_KEY'] = public_key
-    if env.get('CLERK_PROXY_URL'):
-        require(env['CLERK_PROXY_URL'] in ('/api/__clerk', origin + '/api/__clerk'), 'PREVIEW_SIGNIN_PROXY_MISMATCH')
-        base['CLERK_PROXY_URL'] = env['CLERK_PROXY_URL']
+    # Replit also supplies the future published hostname here. Development Clerk uses
+    # the frontend API named by its test key. The release site's proxy belongs to a live key.
     def connection(role):
         return 'postgresql://' + role + '@localhost/valo_preview?' + urlencode({'host': socket.as_posix(), 'port': '5432'})
     api = {**base, 'NODE_ENV': 'development', 'VALO_ENVIRONMENT': 'development', 'SESSION_SECRET': session_secret,
