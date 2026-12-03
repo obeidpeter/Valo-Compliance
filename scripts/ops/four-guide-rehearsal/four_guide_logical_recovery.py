@@ -236,7 +236,11 @@ RESTORE_ERRORS=(
     ("MISSING_EXTENSION_DEPENDENCY",r'(?:required extension|extension) "([^"]+)" (?:is not installed|does not exist)'),
     ("MISSING_TYPE",r'type "([^"]+)" does not exist'),
     ("MISSING_COLLATION",r'collation "([^"]+)"'),
-    ("OWNERSHIP",r'must be (?:a member of|able to SET ROLE|owner of)'),
+    ("ROLE_MEMBERSHIP",r'must be (?:a member of|able to SET ROLE) "?([a-z_][a-z_0-9-]*)"?'),
+    ("ROLE_ADMIN",r'(?:must have admin option|permission denied to grant role|permission denied to revoke role) "?([a-z_][a-z_0-9-]*)"?'),
+    ("OWNERSHIP",r'must be owner of'),
+    ("GRANT_OPTION",r'(?:grant options? (?:cannot|must|for)|grant option for privilege|dependent privileges exist)'),
+    ("GRANT_PRIVILEGES",r'(?:no privileges (?:were|could be) (?:granted|revoked)|cannot set (?:granted by|grantor))'),
     ("PERMISSION_DENIED",r'permission denied'),
     ("DUPLICATE_OBJECT",r'already exists'),
     ("FUNCTION_REFERENCE",r'function .+ does not exist'),
@@ -250,28 +254,48 @@ RESTORE_ERRORS=(
 )
 
 
-def restore_failure(stderr):
+TOC_TYPES=("DEFAULT ACL","FK CONSTRAINT","TABLE ATTACH","INDEX ATTACH","TABLE DATA","SEQUENCE SET","SEQUENCE OWNED BY",
+           "CONSTRAINT","FUNCTION","TABLE","TRIGGER","POLICY","ROW SECURITY","SCHEMA","EXTENSION","TYPE","ACL",
+           "VIEW","INDEX","COMMENT","COLLATION","RULE","EVENT TRIGGER","SEQUENCE")
+
+
+def restore_failure(stderr,safe_names=SAFE_OBJECTS):
     # Read only the first database/tool error line; skip all SQL, COPY, context, DETAIL and HINT lines.
     lines=stderr.decode("utf-8","replace").splitlines()
     line=next((x[:2048] for x in lines if x.startswith("pg_restore: error:") or x.startswith("ERROR:")),"")
+    context=next((x[:512] for x in reversed(lines) if x.startswith("pg_restore: from TOC entry ")),"")
+    toc=re.search(r'from TOC entry (\d{1,8}); \d{1,12} \d{1,12} (.+)',context)
+    location=""
+    if toc:
+        entry=toc.group(2)
+        category=next((k for k in TOC_TYPES if entry.startswith(k+" ")),"OTHER")
+        tokens=re.findall(r'[A-Za-z_][a-zA-Z_0-9-]*',entry[len(category):])
+        objects=[re.sub("[^A-Z0-9_]","_",t.upper()) for t in tokens if t.lower() in safe_names][:3]
+        location="_TOC_"+toc.group(1)+"_"+category.replace(" ","_")
+        if objects:
+            location+="_"+"_".join(objects)
     for label,pattern in RESTORE_ERRORS:
         match=re.search(pattern,line,re.IGNORECASE)
         if match:
             obj=match.group(1).lower() if match.lastindex else ""
-            suffix="_"+re.sub("[^A-Z0-9_]","_",obj.upper()) if obj in SAFE_OBJECTS else ""
-            return "RECOVERY_PG_RESTORE_"+label+suffix
-    return "RECOVERY_PG_RESTORE_UNCLASSIFIED"
+            suffix="_"+re.sub("[^A-Z0-9_]","_",obj.upper()) if obj in safe_names else ""
+            return "RECOVERY_PG_RESTORE_"+label+suffix+location
+    return "RECOVERY_PG_RESTORE_UNCLASSIFIED"+location
 
 
 def restore_archive(tool,archive,pg,root):
     try:
-        res=subprocess.run([tool,"--no-password","--exit-on-error","--single-transaction",
+        res=subprocess.run([tool,"--verbose","--no-password","--exit-on-error","--single-transaction",
              "--dbname=valo_recovered",str(archive)],cwd=root,env=pg,stdin=subprocess.DEVNULL,
              stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=420,check=False)
     except (OSError,subprocess.TimeoutExpired):
         raise RecoveryError("RECOVERY_PG_RESTORE_EXECUTION_FAILED") from None
     if res.returncode:
-        raise RecoveryError(restore_failure(res.stderr))
+        safe_names=set(SAFE_OBJECTS)
+        for migration in (root/"lib/db/drizzle").glob("*.sql"):
+            # Only identifiers from the pinned release's public schema definitions are eligible for logging.
+            safe_names.update(re.findall(r'\bvalo_[a-z0-9_]{1,60}\b', migration.read_text(encoding="utf-8")))
+        raise RecoveryError(restore_failure(res.stderr,safe_names))
 
 
 def local_restore(base,root,env,tools,archive,roles,expected_instance,storage):
