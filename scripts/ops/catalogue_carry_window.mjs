@@ -15,7 +15,7 @@ function check(value, reason) {
   if (!value) throw new Error(reason);
 }
 
-export function useNeonPassword(connectionString, requested) {
+export function requiresNeonPassword(connectionString, requested) {
   if (requested === undefined) return false;
   const host = new URL(connectionString).hostname;
   check(
@@ -24,6 +24,9 @@ export function useNeonPassword(connectionString, requested) {
   );
   return true;
 }
+
+// Existing release operators import this name when checking the pinned database.
+export { requiresNeonPassword as useNeonPassword };
 
 // node-postgres selects PLUS when enabled and the server offers it. For a connection that
 // explicitly requires binding, verify the selected mechanism before issuing any SQL.
@@ -203,7 +206,10 @@ async function main() {
   const configuredUrl = process.env.VALO_CATALOGUE_OPERATOR_DATABASE_URL;
   check(configuredUrl, "DEDICATED_OPERATOR_URL_REQUIRED");
   const connectionString = verifiedDatabaseUrl(configuredUrl);
-  const neonPassword = useNeonPassword(connectionString, process.env.VALO_CATALOGUE_NEON_NATIVE_PASSWORD);
+  const neonPassword = requiresNeonPassword(
+    connectionString,
+    process.env.VALO_CATALOGUE_NEON_NATIVE_PASSWORD,
+  );
   const { Client } = createRequire(new URL("../../lib/db/package.json", import.meta.url))("pg");
   const { scramVerifier } = await import("../../lib/db/scripts/workspace-login.mjs");
   const dir = join(homedir(), ".local", "state", "valo-catalogue-import");

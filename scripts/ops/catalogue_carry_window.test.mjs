@@ -6,7 +6,7 @@ import {
   connectWindowClient,
   inWindow,
   prepareNeonPassword,
-  useNeonPassword,
+  requiresNeonPassword,
 } from "./catalogue_carry_window.mjs";
 
 function harness(enabled = false, sessions = 0) {
@@ -105,8 +105,9 @@ test("an unrecognized expiry leaves a changed role intact and emits a recovery e
 test("native role secrets are opt-in only on the exact private provider hostname", () => {
   for (const host of ["localhost", "unrelated.neon.tech", "ep-invented.eu-central-1.aws.neon.tech"]) {
     const url = "postgresql://" + host + "/test";
-    assert.equal(useNeonPassword(url, undefined), false);
-    for (const value of ["0", "yes", "1"]) assert.throws(() => useNeonPassword(url, value), /PINNED_PRIMARY/);
+    assert.equal(requiresNeonPassword(url, undefined), false);
+    for (const value of ["0", "yes", "1"])
+      assert.throws(() => requiresNeonPassword(url, value), /PINNED_PRIMARY/);
   }
 });
 
@@ -116,11 +117,11 @@ test("a server-generated native password never appears in client statements, bin
     const query = h.owner.query.bind(h.owner);
     const secret = "vA7_" + "f".repeat(64);
     const bound = [];
-    h.owner.query = async (statement, values = []) => {
-      bound.push(...values);
-      const result = await query(statement, values);
+    h.owner.query = async (statement, ...parameters) => {
+      bound.push(...parameters.flat());
+      const result = await query(statement, ...parameters);
       if (statement.startsWith("select pg_temp.valo_open_catalogue_login(")) {
-        assert.deepEqual(values, ["valo_drafter_login", "2030-01-02T00:10:00.000Z"]);
+        assert.deepEqual(parameters, [["valo_drafter_login", "2030-01-02T00:10:00.000Z"]]);
         return { rows: [{ credential: secret }] };
       }
       return result;
