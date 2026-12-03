@@ -2,8 +2,9 @@
 
 All actions require the independently verified Autoscale source and compiled-manifest pins.
 seal reads the signed development rows and writes a new private manifest and package files.
-preflight inspects the production primary. migrate requires independently observed Replit PITR
-evidence. release compares every pinned package to its native development rows again, opens one
+preflight inspects the production primary. backup makes a private custom-format dump and restores
+it into a disposable local cluster. migrate requires either independently observed Replit PITR
+evidence or a fresh private archive that passes a second restore. release compares every pinned package to its native development rows again, opens one
 brief publisher window, commits atomically and reconnects for readback. cleanup recovers only
 this operator's recorded publisher window.
 """
@@ -24,6 +25,7 @@ INSTANCE = "20d0a67e-52a6-4fc3-9ed4-51bfa4de12f2"
 STORAGE = "1221eef06fa53042ae043e60ad7f087f66df31d7dc2acbfa6561f29839f26191"
 PRIMARY = "5508e29f15aaa7d243cb81defc49552d5d2440d88d36d564ad3679a5163cf827"
 BASE_SHA = "240dde1d88052638af7699aa66a3e850b67ec5d9fb426825f56eb061c68bbf3f"
+RECOVERY_HELPER_SHA = "3f6086743bea44c6cc4025b0b9f9aa08408448a48d34eb727d7a8b2b49fd0fac"
 TAG = "20261202222000_regulatory_refresh"
 ORIGINAL_TAG = "20261202204000_catalogue_promotion"
 SOURCE_SQL = "scripts/ops/regulatory_refresh_source.sql"
@@ -75,6 +77,25 @@ def trusted_base(path):
     require((module.INSTANCE,module.STORAGE,module.PROVIDER_PRIMARY_HOST_SHA256)==(INSTANCE,STORAGE,PRIMARY),
             "UNEXPECTED_PREVIOUS_OPERATOR")
     return module
+
+
+def recovery_helper():
+    path=Path(__file__).resolve().parent/"four_guide_logical_recovery.py"
+    filebytes(path,65536,RECOVERY_HELPER_SHA)
+    spec=importlib.util.spec_from_file_location("verified_private_recovery",path)
+    module=importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def private_recovery_dir(helper,path,create_parent=False):
+    parent=Path.home()/".local/state/valo-regulatory-recovery"
+    require(path and path.absolute()==path.resolve() and parent.absolute()==parent.resolve()
+            and path.parent==parent and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}",path.name),
+            "RECOVERY_MUST_STAY_IN_PRIVATE_HOST_DIRECTORY")
+    if create_parent:
+        parent.mkdir(parents=True,exist_ok=True,mode=0o700)
+    helper.private(parent,True)
 
 
 def validate_package(key, raw, now, fresh=True):
@@ -351,7 +372,7 @@ def window(base,root,env,dsn,mode,texts=None):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action",choices=["seal","preflight","migrate","release","readback","cleanup"])
+    parser.add_argument("action",choices=["seal","preflight","backup","migrate","release","readback","cleanup"])
     parser.add_argument("--root",type=Path,required=True)
     parser.add_argument("--base-operator",type=Path,required=True)
     parser.add_argument("--release-sha",required=True)
@@ -363,13 +384,16 @@ def main():
     parser.add_argument("--batch-sha256")
     parser.add_argument("--recovery-receipt",type=Path)
     parser.add_argument("--recovery-sha256")
+    parser.add_argument("--backup-dir",type=Path,help="New directory below ~/.local/state/valo-regulatory-recovery")
     args=parser.parse_args()
     require(args.guides is None or (args.action=="seal" and len(set(args.guides))==len(args.guides)),
             "GUIDE_SELECTION_IS_ONLY_FOR_SEALING")
+    require((args.action=="backup")==bool(args.backup_dir),"BACKUP_DIRECTORY_REQUIRED_ONLY_FOR_BACKUP")
     args.guides=args.guides or list(GUIDES)
     require(os.environ.get("REPL_ID")==PROJECT and not any(k.startswith("REPLIT_DEPLOYMENT") and v
             for k,v in os.environ.items()),"ORIGINAL_PRIVATE_WORKSPACE_REQUIRED")
     base=trusted_base(args.base_operator)
+    helper=recovery_helper()
     try:
         root,files=base.validate_release(args)
         journal=json.loads(filebytes(root/"lib/db/drizzle/meta/_journal.json",1048576))["entries"]
@@ -386,16 +410,33 @@ def main():
         if args.action in ("release","readback"):
             require(args.batch_sha256 and HEX.fullmatch(args.batch_sha256),"INDEPENDENT_BATCH_PIN_REQUIRED")
             texts=load_batch(base,root,env,args,fresh=args.action=="release")
+        logical_recovery=False
         if args.action=="migrate":
             require(args.recovery_receipt and args.recovery_sha256 and HEX.fullmatch(args.recovery_sha256),
                     "VERIFIED_REPLIT_RESTORE_POINT_REQUIRED")
-            point=check_recovery(args.recovery_receipt,args.recovery_sha256,datetime.now(timezone.utc))
+            receipt=json.loads(filebytes(args.recovery_receipt,16384,args.recovery_sha256))
+            logical_recovery=receipt.get("format")==helper.FORMAT
+            if logical_recovery:
+                private_recovery_dir(helper,args.recovery_receipt.parent)
+                verified,_,_=helper.receipt_files(args.recovery_receipt,args.recovery_sha256,args.release_sha,
+                                                 INSTANCE,STORAGE,PRIMARY)
+                point=verified["restorePointUtc"]
+            else:
+                point=check_recovery(args.recovery_receipt,args.recovery_sha256,datetime.now(timezone.utc))
         dsn,db=base.owner_connection(PRIMARY)
         db["PGTZ"]="UTC"
         count,price_digest=target_state(base,root,env,db,cleanup=args.action=="cleanup")
         mig_env={**env,"VALO_MIGRATION_DATABASE_URL":dsn}
         applied=migration_count(base,root,mig_env)
         require(applied==141 or count==120,"UNEXPECTED_PREMIGRATION_CATALOGUE")
+        if args.action=="backup":
+            require(applied==140,"EXACT_PREMIGRATION_STATE_REQUIRED")
+            private_recovery_dir(helper,args.backup_dir,create_parent=True)
+            proof=helper.snapshot_and_verify(base,root,env,db,args.backup_dir,args.release_sha,INSTANCE,STORAGE,PRIMARY)
+            require(target_state(base,root,env,db)==(count,price_digest),"BACKUP_POSTFLIGHT")
+            base.workers()
+            base.announce("fresh-private-backup-restored-and-compared",**proof)
+            return
         if args.action=="preflight":
             base.announce("verified-original-production-primary",sourceFiles=files,releaseSha=args.release_sha,
                           applied=applied,pending=[TAG] if applied==140 else [],manualRows=count,reviewedRows=2,
@@ -403,8 +444,12 @@ def main():
             return
         if args.action=="migrate":
             if applied==140:
-                # Recheck the independently observed PITR evidence immediately before the mutation.
-                check_recovery(args.recovery_receipt,args.recovery_sha256,datetime.now(timezone.utc))
+                if logical_recovery:
+                    point=helper.verify_for_migration(base,root,env,db,args.recovery_receipt,args.recovery_sha256,
+                                                      args.release_sha,INSTANCE,STORAGE,PRIMARY)
+                else:
+                    point=check_recovery(args.recovery_receipt,args.recovery_sha256,datetime.now(timezone.utc))
+                base.workers()
                 r=base.obj("MIGRATION_141",["node","artifacts/api-server/dist/database-migrate.mjs"],mig_env,root)
                 require(r.get("ok") and r.get("migrated")==[TAG],"MIGRATION_RECEIPT")
             require(migration_count(base,root,mig_env)==141 and target_state(base,root,env,db)==(count,price_digest),
@@ -428,6 +473,8 @@ def main():
             base.announce("publisher-closed",statuses=r["results"])
         require(readback(base,root,env,db,texts)==price_digest,"PRICE_BOOK_CHANGED")
     except base.Refused as e:
+        raise Stop(str(e)) from None
+    except helper.RecoveryError as e:
         raise Stop(str(e)) from None
 
 

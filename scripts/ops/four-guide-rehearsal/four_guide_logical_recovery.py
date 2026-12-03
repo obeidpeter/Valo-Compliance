@@ -1,0 +1,350 @@
+"""Private, verified logical recovery for the four-guide update. Source operations are read-only."""
+from datetime import datetime, timedelta, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import socket
+import stat
+import tempfile
+
+ARCHIVE = "production-before-141.dump"
+ROLES = "restore-roles.json"
+RECEIPT = "recovery.json"
+FORMAT = "valo-verified-private-logical-recovery-v1"
+SCHEMAS = "('public','drizzle','valo_jobs','valo_catalogue_promotion')"
+GUIDES = ["GUD-01","GUD-03","GUD-05","GUD-08"]
+
+
+class RecoveryError(Exception):
+    pass
+
+
+def need(value, reason):
+    if not value:
+        raise RecoveryError(reason)
+
+
+def canonical(value):
+    return (json.dumps(value, sort_keys=True, separators=(",",":"), ensure_ascii=True)+"\n").encode()
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def file_hash(path):
+    sha = hashlib.sha256()
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(1024*1024), b""):
+            sha.update(chunk)
+    return sha.hexdigest()
+
+
+def ident(value):
+    need(isinstance(value,str) and value and "\x00" not in value, "INVALID_SQL_IDENTIFIER")
+    return '"' + value.replace('"','""') + '"'
+
+
+def literal(value):
+    return "'" + value.replace("'","''") + "'"
+
+
+def utc_now():
+    return datetime.now(timezone.utc)
+
+
+def private(path, directory=False):
+    st=path.lstat()
+    need(path.resolve()==path.absolute() and (stat.S_ISDIR(st.st_mode) if directory else stat.S_ISREG(st.st_mode)),
+         "PRIVATE_RECOVERY_PATH_REQUIRED")
+    if os.name=="posix":
+        need(st.st_uid==os.getuid() and (st.st_mode & 0o077)==0, "PRIVATE_RECOVERY_OWNER_OR_MODE")
+
+
+def write_private(path,data):
+    with os.fdopen(os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),"wb") as handle:
+        handle.write(data)
+        handle.flush()
+        os.fsync(handle.fileno())
+
+
+def tools_for(base,root,env,server_major):
+    names=("psql","pg_dump","pg_restore","pg_ctl","initdb")
+    search=env.get("PATH",env.get("Path",os.defpath))
+    primary=shutil.which("pg_dump",path=search)
+    dirs=[Path(primary).parent] if primary else []
+    if os.name=="posix" and Path("/nix/store").is_dir():
+        dirs.extend(path for path in sorted(Path("/nix/store").glob("*-postgresql-*/bin")) if path not in dirs)
+    choices=[]
+    for directory in dirs:
+        binaries={name:shutil.which(name,path=str(directory)) for name in names}
+        if not all(binaries.values()):
+            continue
+        version=base.invoke("RECOVERY_TOOLS_VERSION",[binaries["pg_dump"],"--version"],env,root)
+        major=re.search(rb"PostgreSQL\) (\d+)",version)
+        if major and int(major[1])>=server_major:
+            choices.append((int(major[1]),binaries))
+            if int(major[1])==server_major:
+                break
+    need(choices,"COMPATIBLE_LOCAL_POSTGRES_TOOLCHAIN_REQUIRED")
+    return min(choices,key=lambda entry:entry[0])[1]
+
+
+ROLE_QUERY = """select jsonb_build_object(
+ 'owner',(select pg_get_userbyid(datdba) from pg_database where datname=current_database()),
+ 'roles',(select coalesce(jsonb_agg(jsonb_build_array(rolname,rolinherit) order by rolname collate "C"),'[]')
+            from pg_roles where left(rolname,3)<>'pg_'),
+ 'membership',(select coalesce(jsonb_agg(jsonb_build_array(grp.rolname,member.rolname,m.admin_option,
+     coalesce((to_jsonb(m)->>'inherit_option')::boolean,member.rolinherit),
+     coalesce((to_jsonb(m)->>'set_option')::boolean,true))
+     order by grp.rolname collate "C",member.rolname collate "C"),'[]')
+     from pg_auth_members m join pg_roles grp on grp.oid=m.roleid join pg_roles member on member.oid=m.member
+     where left(grp.rolname,5)='valo_' and left(member.rolname,5)='valo_'))"""
+
+SHAPE = """select jsonb_build_object(
+ 'environment',i.environment,'instance',i.instance_id,'storage',i.storage_fingerprint,
+ 'migrations',(select count(*) from drizzle.__drizzle_migrations),
+ 'manual',(select count(*) from public.valo_manual_library),
+ 'publishedManual',(select count(*) from public.valo_manual_library where state='published'),
+ 'freeTemplates',(select count(*) from public.valo_manual_library where state='published' and kind='template'),
+ 'premiumTemplates',(select count(*) from public.valo_manual_library where state='published' and kind='premium_template'),
+ 'reviewed',(select count(*) from public.valo_content_versions where status='published'),
+ 'heldIds',(select jsonb_agg(source_signed_check->>'candidate_id' order by source_signed_check->>'candidate_id')
+            from valo_catalogue_promotion.editions where destination_state='draft'),
+ 'originals',(select count(*) from valo_catalogue_promotion.editions e join public.valo_manual_library m on m.id=e.id
+     where e.canonical_row_sha256=valo_catalogue_promotion.sha((to_jsonb(m)-'file_bytes')::text)
+       and (e.file_sha256 is null or e.file_sha256=encode(sha256(m.file_bytes),'hex'))),
+ 'prices',(select count(*) from public.valo_prices),
+ 'orders',(select count(*) from public.valo_orders),'entitlements',(select count(*) from public.valo_entitlements),
+ 'workspaces',(select count(*) from public.valo_workspaces),'jobs',(select count(*) from valo_jobs.job),
+ 'schedules',(select count(*) from valo_jobs.schedule)) from public.valo_runtime_identity i where singleton"""
+
+# Definitions and explicit privileges are authoritative. Use names instead of cluster-specific OIDs.
+DEFINITIONS = {
+ "relations":"""select n.nspname,c.relname,c.relkind,c.relrowsecurity,c.relforcerowsecurity,
+       pg_get_userbyid(c.relowner),array(select a::text from unnest(c.relacl) a order by a::text collate "C")
+       from pg_class c join pg_namespace n on n.oid=c.relnamespace
+       where c.relkind in ('r','p','S','v','m','f')""",
+ "schemas":"""select n.nspname,pg_get_userbyid(n.nspowner),
+       array(select a::text from unnest(n.nspacl) a order by a::text collate "C") from pg_namespace n where true""",
+ "columns":"""select n.nspname,c.relname,a.attnum,a.attname,format_type(a.atttypid,a.atttypmod),a.attnotnull,
+       a.attidentity,a.attgenerated,pg_get_expr(d.adbin,d.adrelid)
+       from pg_attribute a join pg_class c on c.oid=a.attrelid join pg_namespace n on n.oid=c.relnamespace
+       left join pg_attrdef d on d.adrelid=c.oid and d.adnum=a.attnum
+       where a.attnum>0 and not a.attisdropped and c.relkind in ('r','p','v','m','f')""",
+ "policies":"""select n.nspname,c.relname,p.polname,p.polcmd,p.polpermissive,
+       array(select case when r=0 then 'public' else pg_get_userbyid(r)::text end from unnest(p.polroles) r order by 1),
+       pg_get_expr(p.polqual,c.oid),pg_get_expr(p.polwithcheck,c.oid)
+       from pg_policy p join pg_class c on c.oid=p.polrelid join pg_namespace n on n.oid=c.relnamespace where true""",
+ "functions":"""select n.nspname,p.proname,pg_get_userbyid(p.proowner),pg_get_functiondef(p.oid),
+       array(select a::text from unnest(p.proacl) a order by a::text collate "C")
+       from pg_proc p join pg_namespace n on n.oid=p.pronamespace where p.prokind in ('f','p','w')""",
+ "triggers":"""select n.nspname,c.relname,t.tgname,t.tgenabled,pg_get_triggerdef(t.oid)
+       from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace
+       where not t.tgisinternal""",
+ "constraints":"""select n.nspname,c.relname,k.conname,k.contype,pg_get_constraintdef(k.oid)
+       from pg_constraint k join pg_namespace n on n.oid=k.connamespace left join pg_class c on c.oid=k.conrelid
+       where true""",
+ "indexes":"""select n.nspname,c.relname,pg_get_indexdef(i.indexrelid) from pg_index i join pg_class c
+       on c.oid=i.indrelid join pg_namespace n on n.oid=c.relnamespace where true""",
+}
+
+
+def state(query, expected_instance, storage):
+    shape=query(SHAPE)
+    need(shape=={"environment":"production-rehearsal","instance":expected_instance,"storage":storage,
+                 "migrations":140,"manual":120,"publishedManual":116,"reviewed":2,"heldIds":GUIDES,"originals":120,
+                 "freeTemplates":12,"premiumTemplates":28,"prices":28,"orders":0,"entitlements":0,"workspaces":0,
+                 "jobs":0,"schedules":0},
+         "RECOVERY_PREMIGRATION_CONTENT_MISMATCH")
+    tables=query(f"""select jsonb_agg(jsonb_build_array(n.nspname,c.relname)
+        order by n.nspname collate "C",c.relname collate "C") from pg_class c join pg_namespace n
+        on n.oid=c.relnamespace where c.relkind in ('r','p') and n.nspname in {SCHEMAS}""")
+    rows=[]
+    # Send one digest per table. File contents and private catalogue records stay in PostgreSQL.
+    for start in range(0,len(tables),16):
+        queries=[]
+        for schema,name in tables[start:start+16]:
+            table=ident(schema)+"."+ident(name)
+            queries.append("select "+literal(schema+"."+name)+" as name,count(*) as count,"
+               "encode(sha256(convert_to(coalesce(string_agg(pin,'' order by pin collate \"C\"),''),'UTF8')),'hex') as sha "
+               "from (select encode(sha256(convert_to(to_jsonb(r)::text,'UTF8')),'hex') as pin from only "+table+" r) t")
+        rows+=query("select jsonb_agg(to_jsonb(x) order by name collate \"C\") from ("+" union all ".join(queries)+") x")
+    definitions={}
+    for key,sql in DEFINITIONS.items():
+        # row_to_json preserves duplicate unnamed column labels and column order in the composite.
+        digest_sql="""select json_build_array(count(*),encode(sha256(convert_to(coalesce(string_agg(
+          value,'' order by value collate "C"),''),'UTF8')),'hex')) from (select
+          encode(sha256(convert_to(row_to_json(x)::text,'UTF8')),'hex') as value from ("""
+        definitions[key]=query(digest_sql+sql+" and n.nspname in "+SCHEMAS+") x) z")
+    seqs=query(f"""select coalesce(jsonb_agg(jsonb_build_array(schemaname,sequencename,last_value)
+        order by schemaname collate "C",sequencename collate "C"),'[]') from pg_sequences where schemaname in {SCHEMAS}""")
+    return {"shape":shape,"tableCount":len(rows),"tableDataSha256":digest(canonical(rows)),
+            "sequenceStateSha256":digest(canonical(seqs)),"schema":definitions,"schemaSha256":digest(canonical(definitions))}
+
+
+def same_state(a,b,label):
+    keys=sorted(key for key in a.keys()|b.keys() if a.get(key)!=b.get(key))
+    if "schema" in keys:
+        keys.extend(sorted(key for key in a["schema"].keys()|b["schema"].keys()
+                           if a["schema"].get(key)!=b["schema"].get(key)))
+    need(not keys,label+"_"+("_".join(keys)).upper())
+
+
+def role_commands(roles, user, version):
+    owner=roles["owner"]
+    known={name for name,_ in roles["roles"]}
+    need(owner in known and user not in known,"DISPOSABLE_ROLE_COLLISION")
+    cmds=[]
+    for name,inherit in roles["roles"]:
+        cmds.append("CREATE ROLE "+ident(name)+" NOLOGIN "+("INHERIT" if inherit else "NOINHERIT"))
+    pairs=set()
+    for group,member,admin,inherit,can_set in roles["membership"]:
+        need(group in known and member in known and (group,member) not in pairs,"AMBIGUOUS_ROLE_MEMBERSHIP")
+        pairs.add((group,member))
+        prefix="GRANT "+ident(group)+" TO "+ident(member)
+        cmds.append(prefix+(" WITH ADMIN OPTION" if admin else ""))
+        if version>=160000:
+            cmds.append(prefix+" WITH INHERIT "+("TRUE" if inherit else "FALSE"))
+            cmds.append(prefix+" WITH SET "+("TRUE" if can_set else "FALSE"))
+    cmds.append('CREATE DATABASE valo_recovered OWNER '+ident(owner)+' TEMPLATE template0')
+    return (";\n".join(cmds)+";\n").encode()
+
+
+def local_restore(base,root,env,tools,archive,roles,expected_instance,storage):
+    # This process environment never receives the production PGHOST, PGPASSWORD, URI, or Replit tokens.
+    allow=("PATH","Path","HOME","LANG","LC_ALL","TZ","TMPDIR","TMP","TEMP","SystemRoot","SYSTEMROOT",
+           "WINDIR","COMSPEC","PATHEXT","USERPROFILE","LD_LIBRARY_PATH","LOCALE_ARCHIVE")
+    host={k:v for k,v in env.items() if k in allow}
+    host.update({"LC_ALL":"C","LANG":"C","PGCLIENTENCODING":"UTF8","PGTZ":"UTC"})
+    with tempfile.TemporaryDirectory(prefix="valo-r-") as folder:
+        tmp=Path(folder).resolve()
+        data=tmp/"data"
+        log=tmp/"postgres.log"
+        user="restore_operator_"+secrets.token_hex(8)
+        init=["--no-sync","--locale=C","--encoding=UTF8","-D",str(data),"-U",user]
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1",0))
+            port=probe.getsockname()[1]
+        db={"PGPORT":str(port),"PGUSER":user,"PGDATABASE":"postgres","PGSSLMODE":"disable","PGCONNECT_TIMEOUT":"8"}
+        if os.name=="nt":
+            passwd=secrets.token_urlsafe(48)
+            write_private(tmp/"pw",passwd.encode()+b"\n")
+            init+=["--auth=scram-sha-256","--pwfile="+str(tmp/"pw")]
+            db.update({"PGHOST":"127.0.0.1","PGPASSWORD":passwd})
+            listener="-h 127.0.0.1"
+        else:
+            need(os.getuid()!=0,"DISPOSABLE_POSTGRES_REQUIRES_UNPRIVILEGED_USER")
+            init+=["--auth-local=trust","--auth-host=reject"]
+            db["PGHOST"]=str(tmp)
+            need(len(str(tmp).encode())<88 and "'" not in str(tmp),"PRIVATE_LOCAL_SOCKET_PATH_REQUIRED")
+            listener="-c listen_addresses='' -k '"+str(tmp)+"'"
+        pg={**host,**db}
+        def psql(sql,connection,tag):
+            return base.invoke(tag,[tools["psql"],"-XwqAt","-v","ON_ERROR_STOP=1","-f","-"],
+                               connection,root,sql,timeout=120)
+        base.invoke("RECOVERY_INITDB",[tools["initdb"],*init],host,root)
+        started=False
+        try:
+            # Logging to the private file prevents inherited pipes from holding pg_ctl open.
+            base.invoke("RECOVERY_START",[tools["pg_ctl"],"-D",str(data),"-l",str(log),"-o",listener+" -p "+str(port),
+                        "-w","start"],host,root)
+            started=True
+            version=int(psql(b"show server_version_num;\n",pg,"RESTORE_VERSION").strip())
+            psql(role_commands(roles,user,version),pg,"RESTORE_ROLE_RECIPE")
+            pg["PGDATABASE"]="valo_recovered"
+            base.invoke("RECOVERY_PG_RESTORE",[tools["pg_restore"],"--no-password","--exit-on-error",
+                        "--single-transaction","--dbname=valo_recovered",str(archive)],pg,root,timeout=420)
+            def restored_query(sql):
+                return json.loads(psql(("BEGIN READ ONLY;\nSET LOCAL search_path=public;\n"+sql+";\nROLLBACK;\n").encode(),
+                                     pg,"DISPOSABLE_DATABASE_READBACK"))
+            result=state(restored_query,expected_instance,storage)
+            local_roles=restored_query(ROLE_QUERY)
+            # Restored provider and application roles cannot authenticate on the disposable instance.
+            need(local_roles["owner"]==roles["owner"] and local_roles["membership"]==roles["membership"]
+                 and [r for r in local_roles["roles"] if r[0]!=user]==roles["roles"],"RECREATED_ROLE_RECIPE_MISMATCH")
+            return result
+        finally:
+            if started or (data/"postmaster.pid").exists():
+                base.invoke("RECOVERY_STOP",[tools["pg_ctl"],"-D",str(data),"-m","fast","-w","stop"],host,root)
+
+
+def snapshot_and_verify(base,root,env,db,out,release_sha,expected_instance,storage,primary_hash):
+    """Create an immutable private directory only after comparison against a separate restored cluster."""
+    need(out.absolute()==out.resolve() and not out.exists() and out.parent.is_dir(),"FRESH_PRIVATE_DESTINATION_REQUIRED")
+    need(db.get("PGSSLMODE")=="verify-full" and digest(db["PGHOST"].encode())==primary_hash,"PINNED_BACKUP_PRIMARY_REQUIRED")
+    owner_db={**db,"PGTZ":"UTC","PGCLIENTENCODING":"UTF8"}
+    query=lambda sql:base.pg_json("set local search_path=public;\n"+sql,env,owner_db,root)
+    major=int(query("select to_json(current_setting('server_version_num')::integer/10000)"))
+    tools=tools_for(base,root,env,major)
+    point=utc_now().isoformat()
+    source_state=state(query,expected_instance,storage)
+    roles=query(ROLE_QUERY)
+    with tempfile.TemporaryDirectory(dir=out.parent,prefix=".preparing-") as intermediate:
+        staging=Path(intermediate)/"recovery"
+        staging.mkdir(mode=0o700)
+        archive=staging/ARCHIVE
+        write_private(archive,b"")
+        write_private(staging/ROLES,canonical(roles))
+        base.invoke("PRODUCTION_READ_ONLY_DUMP",[tools["pg_dump"],"--no-password","--format=custom",
+            "--file="+str(archive),"--lock-wait-timeout=10s"],{**env,**owner_db,
+            "PGGSSENCMODE":"disable","PGSSLMINPROTOCOLVERSION":"TLSv1.2",
+            "PGOPTIONS":"-c default_transaction_read_only=on -c timezone=UTC"},root,timeout=420)
+        need(archive.stat().st_size>5,"EMPTY_PRODUCTION_ARCHIVE")
+        with archive.open("rb") as handle:
+            need(handle.read(5)==b"PGDMP","INVALID_CUSTOM_ARCHIVE")
+        restored=local_restore(base,root,env,tools,archive,roles,expected_instance,storage)
+        same_state(source_state,restored,"RESTORED_STATE_DIFFERS")
+        same_state(source_state,state(query,expected_instance,storage),"PRIMARY_CHANGED_DURING_BACKUP")
+        need(roles==query(ROLE_QUERY),"PRIMARY_ROLE_RECIPE_CHANGED_DURING_BACKUP")
+        rec={"format":FORMAT,"restoreExecuted":True,"productionInstance":expected_instance,"storage":storage,
+             "primaryHostSha256":primary_hash,"releaseSha":release_sha,"restorePointUtc":point,"verifiedAtUtc":utc_now().isoformat(),
+             "archiveSha256":file_hash(archive),"archiveBytes":archive.stat().st_size,"rolesSha256":file_hash(staging/ROLES),
+             "state":source_state}
+        write_private(staging/RECEIPT,canonical(rec))
+        for file in (archive,staging/ROLES,staging/RECEIPT):
+            private(file)
+        staging.rename(out)
+    return {"receiptSha256":file_hash(out/RECEIPT),"archiveSha256":rec["archiveSha256"],"archiveBytes":rec["archiveBytes"],
+            "restorePointUtc":point,"verifiedAtUtc":rec["verifiedAtUtc"],"tableCount":source_state["tableCount"],
+            "tableDataSha256":source_state["tableDataSha256"],"schemaSha256":source_state["schemaSha256"],
+            "state":source_state["shape"],"receiptPath":str(out/RECEIPT)}
+
+
+def receipt_files(path,pin,release_sha,instance,storage,primary_hash):
+    need(path.name==RECEIPT and path.absolute()==path.resolve(),"EXACT_RECOVERY_RECEIPT_PATH_REQUIRED")
+    private(path.parent,True)
+    for file in (path,path.parent/ARCHIVE,path.parent/ROLES):
+        private(file)
+    need(path.stat().st_size<=16384 and file_hash(path)==pin,"RECOVERY_RECEIPT_PIN")
+    rec=json.loads(path.read_bytes())
+    need(rec["format"]==FORMAT and rec["restoreExecuted"] is True and rec["productionInstance"]==instance
+         and rec["storage"]==storage and rec["primaryHostSha256"]==primary_hash and rec["releaseSha"]==release_sha,
+         "LOGICAL_RECOVERY_BINDING")
+    start=datetime.fromisoformat(rec["restorePointUtc"])
+    verified=datetime.fromisoformat(rec["verifiedAtUtc"])
+    now=utc_now()
+    need(start.tzinfo and verified.tzinfo and now-timedelta(days=1)<start<=verified<=now,"FRESH_LOGICAL_RECOVERY_REQUIRED")
+    archive=path.parent/ARCHIVE
+    roles_path=path.parent/ROLES
+    need(rec["archiveBytes"]==archive.stat().st_size and file_hash(archive)==rec["archiveSha256"]
+         and roles_path.stat().st_size<1024*1024 and file_hash(roles_path)==rec["rolesSha256"],"RECOVERY_ARCHIVE_OR_ROLES_CHANGED")
+    return rec,json.loads(roles_path.read_bytes()),archive
+
+
+def verify_for_migration(base,root,env,db,receipt_path,receipt_pin,release_sha,instance,storage,primary_hash):
+    rec,roles,archive=receipt_files(receipt_path,receipt_pin,release_sha,instance,storage,primary_hash)
+    need(db.get("PGSSLMODE")=="verify-full" and digest(db["PGHOST"].encode())==primary_hash,"PINNED_BACKUP_PRIMARY_REQUIRED")
+    query=lambda sql:base.pg_json("set local search_path=public;\n"+sql,env,{**db,"PGTZ":"UTC","PGCLIENTENCODING":"UTF8"},root)
+    major=int(query("select to_json(current_setting('server_version_num')::integer/10000)"))
+    restored=local_restore(base,root,env,tools_for(base,root,env,major),archive,roles,instance,storage)
+    same_state(rec["state"],restored,"ARCHIVE_CHANGED_SINCE_BACKUP")
+    same_state(restored,state(query,instance,storage),"PRIMARY_CHANGED_SINCE_BACKUP")
+    need(roles==query(ROLE_QUERY),"PRIMARY_ROLE_RECIPE_CHANGED_SINCE_BACKUP")
+    # Again enforce freshness and archive pin after replay, independently from the earlier backup receipt.
+    receipt_files(receipt_path,receipt_pin,release_sha,instance,storage,primary_hash)
+    return rec["restorePointUtc"]
