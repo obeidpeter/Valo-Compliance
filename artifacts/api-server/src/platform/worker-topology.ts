@@ -14,6 +14,15 @@ export function assertExportWorkerAvailable() {
     );
 }
 
+/** Word files render inline without Chromium; PDF files require the supervised background worker. */
+export function assertDocumentExportFormatAvailable(format: string | undefined) {
+  if (workerPaused() && format !== "docx")
+    throw new ValoProblem(
+      503,
+      "Making new PDF files is paused while the background worker is off. Make a Word file instead, or use Print preview.",
+    );
+}
+
 export function assertWorkerMayStart() {
   if (workerPaused()) throw Error("AUTOSCALE_WORKER_PAUSED");
 }

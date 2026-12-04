@@ -38,6 +38,15 @@ export function currentWorkspaceScope(): string | undefined {
   return scope.getStore();
 }
 
+/**
+ * Leaves the caller's workspace scope while `run` executes so the export service login can claim
+ * the job, record object-storage ownership and re-enter `runInWorkspaceScope` for its own read
+ * of the saved version. Only `modules/exports/valo-exports.ts` may call this.
+ */
+export function exitWorkspaceScopeForServiceWork<T>(run: () => T): T {
+  return scope.exit(run);
+}
+
 /** Set on the error when customer requests cannot enter a workspace scope. */
 export const WORKSPACE_SCOPE_UNAVAILABLE_CODE = "DB_WORKSPACE_SCOPE_UNAVAILABLE";
 

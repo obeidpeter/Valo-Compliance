@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, gt, isNull, ne, or, desc, sql } from "drizzle-orm";
 import {
   db,
+  exitWorkspaceScopeForServiceWork,
   runInWorkspaceScope,
   valoMemberships,
   valoContentVersions,
@@ -23,7 +24,7 @@ import { CreateDocumentExportBody, CreateDocumentExportResponse } from "@workspa
 import { sha256 } from "@workspace/valo-core";
 import { authorizeWorkspaceWrite, type WorkspaceActor } from "../workspaces";
 import { ValoProblem } from "../../platform/valo-problem";
-import { workerPaused, assertExportWorkerAvailable } from "../../platform/worker-topology";
+import { workerPaused, assertDocumentExportFormatAvailable } from "../../platform/worker-topology";
 import { RENDER_VERSION, renderDocument, exportMime } from "../../lib/valo-render";
 import { assertWordFileOpens } from "../../lib/word-file-check";
 import { readPrivateFile, writePrivateFile, deletePrivateFile } from "../../platform/valo-private-storage";
@@ -301,7 +302,9 @@ export async function listWorkspaceExports(actor: WorkspaceActor) {
     });
 }
 export async function requestExport(actor: WorkspaceActor, documentId: string, key: string, raw: unknown) {
-  assertExportWorkerAvailable();
+  assertDocumentExportFormatAvailable(
+    typeof raw === "object" && raw !== null ? (raw as { format?: string }).format : undefined,
+  );
   developmentExportsOnly();
   const input = CreateDocumentExportBody.strict().parse(raw);
   // A marked draft is made of any saved version once the customer says they want one; otherwise the
@@ -317,7 +320,7 @@ export async function requestExport(actor: WorkspaceActor, documentId: string, k
       ...(finished ? { finished } : {}),
     }),
   );
-  const id = await db.transaction(async (tx) => {
+  const target = await db.transaction(async (tx) => {
     await assertExportActor(actor, tx);
     const [revision] = await tx
       .select()
@@ -399,16 +402,30 @@ export async function requestExport(actor: WorkspaceActor, documentId: string, k
         entityId: existing.id,
         revision: revision.revision,
       });
-    return existing.id;
+    return {
+      id: existing.id,
+      queueId: existing.queueId,
+      status: existing.status,
+      format: existing.format,
+    };
   });
-  const row = await getExport(actor, id);
+  if (workerPaused() && target.format === "docx" && target.status === "queued") {
+    try {
+      await exitWorkspaceScopeForServiceWork(() =>
+        executeExport(target.id, actor.workspaceId, target.queueId),
+      );
+    } catch {
+      // executeExport already recorded the terminal failure code on valo_export_jobs; surface it cleanly below.
+    }
+  }
+  const row = await getExport(actor, target.id);
   return publicJob(row.job, row.asset);
 }
 export async function retryExport(actor: WorkspaceActor, id: string) {
-  assertExportWorkerAvailable();
-  await getExport(actor, id);
-  await recoverAbandonedExports(id);
-  await db.transaction(async (tx) => {
+  const initial = await getExport(actor, id);
+  assertDocumentExportFormatAvailable(initial.job.format);
+  if (!workerPaused()) await recoverAbandonedExports(id);
+  const nextQueueId = await db.transaction(async (tx) => {
     await assertExportActor(actor, tx);
     const cleanup = await privateCleanupAuthority(tx, actor.workspaceId);
     const [job] = await tx
@@ -417,6 +434,7 @@ export async function retryExport(actor: WorkspaceActor, id: string) {
       .where(and(eq(valoExportJobs.id, id), eq(valoExportJobs.workspaceId, actor.workspaceId)))
       .for("update");
     if (!job) throw new ValoProblem(404, "This file was not found.");
+    assertDocumentExportFormatAvailable(job.format);
     await authorizeWorkspaceWrite(tx, actor);
     const [asset] = await tx.select().from(valoFileAssets).where(eq(valoFileAssets.jobId, id)).for("update");
     const regenerate = job.errorCode === EXPORT_EXPIRED || (job.status === "ready" && exportIsExpired(asset));
@@ -428,12 +446,13 @@ export async function retryExport(actor: WorkspaceActor, id: string) {
           : "This file cannot be made again while a privacy request is being reviewed. Your saved document is safe.",
       );
     if (job.status === "ready" && asset && exportIsExpired(asset)) await retireExpiredExport(tx, job, asset);
-    if (job.status !== "failed" && !regenerate) return;
+    if (job.status !== "failed" && !regenerate) return null;
     if (!regenerate && job.retryCycles >= 3)
       throw new ValoProblem(
         409,
         "This file has been tried again three times and still failed, so it will not be tried again. Your saved document is safe. Report a problem if you still need the file.",
       );
+    const queueId = randomUUID();
     await tx
       .update(valoExportJobs)
       .set({
@@ -441,7 +460,7 @@ export async function retryExport(actor: WorkspaceActor, id: string) {
         attempts: 0,
         leaseRecoveries: 0,
         retryCycles: regenerate ? 0 : job.retryCycles + 1,
-        queueId: randomUUID(),
+        queueId,
         errorCode: null,
         updatedAt: new Date(),
       })
@@ -454,7 +473,15 @@ export async function retryExport(actor: WorkspaceActor, id: string) {
       entityId: id,
       revision: job.revision,
     });
+    return job.format === "docx" ? queueId : null;
   });
+  if (workerPaused() && nextQueueId) {
+    try {
+      await exitWorkspaceScopeForServiceWork(() => executeExport(id, actor.workspaceId, nextQueueId));
+    } catch {
+      // executeExport already recorded the terminal failure code on valo_export_jobs; surface it cleanly below.
+    }
+  }
   const row = await getExport(actor, id);
   return publicJob(row.job, row.asset);
 }
@@ -756,15 +783,17 @@ export async function executeExport(
           ? message
           : "RENDER_OR_STORAGE_UNAVAILABLE";
     await db.transaction(async (tx) => {
+      const retryable =
+        !workerPaused() &&
+        job.attempts < 3 &&
+        safe !== "DOCUMENT_INCOMPLETE" &&
+        safe !== "WORD_FILE_CHECK_FAILED";
       const changed = await tx
         .update(valoExportJobs)
         // An incomplete version stays incomplete, and a Word file that fails the check would be made
-        // the same way again: each fails at once.
+        // the same way again: each fails at once, as does an inline run while the worker is paused.
         .set({
-          status:
-            job.attempts < 3 && safe !== "DOCUMENT_INCOMPLETE" && safe !== "WORD_FILE_CHECK_FAILED"
-              ? "retrying"
-              : "failed",
+          status: retryable ? "retrying" : "failed",
           errorCode: safe,
           updatedAt: new Date(),
         })
@@ -782,7 +811,7 @@ export async function executeExport(
           id: randomUUID(),
           workspaceId,
           actorId: "service:export-worker",
-          action: job.attempts < 3 ? "export.retrying" : "export.failed",
+          action: retryable ? "export.retrying" : "export.failed",
           entityId: id,
           revision: job.revision,
         });

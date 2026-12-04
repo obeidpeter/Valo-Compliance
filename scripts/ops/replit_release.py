@@ -69,7 +69,10 @@ def build(root, env, *, workspace_worker=False):
     from release_manifest import record_verified_build
     sha, digest = env.get('VALO_RELEASE_SHA', ''), env.get('VALO_RELEASE_SOURCE_SHA256', '')
     verify_source(root, sha, digest)
-    public = {**select(env, PUBLIC_BUILD_ENV), 'NODE_ENV': 'production', 'VALO_ENVIRONMENT': 'production',
+    mode = env.get('VALO_ENVIRONMENT') or 'production'
+    if not workspace_worker:
+        require(mode in ('production', 'staging'), 'REPLIT_PRODUCTION_DEPLOYMENT_REQUIRED')
+    public = {**select(env, PUBLIC_BUILD_ENV), 'NODE_ENV': 'production', 'VALO_ENVIRONMENT': mode,
               'BASE_PATH': '/', 'CI': 'true', 'NEXT_TELEMETRY_DISABLED': '1', 'COREPACK_ENABLE_DOWNLOAD_PROMPT': '0'}
     if workspace_worker:
         from replit_preview import workspace_origin, PREVIEW_WORKER
@@ -109,7 +112,7 @@ def restricted_dsn(value, login):
 
 
 def serving_environment(env, autoscale=False):
-    require(env.get('NODE_ENV') == 'production' and env.get('VALO_ENVIRONMENT') == 'production' and
+    require(env.get('NODE_ENV') == 'production' and env.get('VALO_ENVIRONMENT') in ('production', 'staging') and
             any(value for key, value in env.items() if key == 'REPLIT_DEPLOYMENT' or key.startswith('REPLIT_DEPLOYMENT_')),
             'REPLIT_PRODUCTION_DEPLOYMENT_REQUIRED')
     scoped = select(env, (*RUNTIME_ENV, *('VALO_LIMIT_' + limit for limit in LIMITS)))

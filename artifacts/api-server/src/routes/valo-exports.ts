@@ -22,13 +22,18 @@ import {
 import { consumeQuota, quotaSubjectHash } from "../lib/valo-quota";
 import { safeAttachmentDisposition } from "../lib/safe-attachment";
 import { setting } from "../platform/settings";
-import { assertExportWorkerAvailable } from "../platform/worker-topology";
+import { assertDocumentExportFormatAvailable } from "../platform/worker-topology";
 const router = Router();
 const paths = ["/v1/documents/:id/exports", "/v1/exports", "/v1/exports/:id/retry", "/v1/exports/:id/file"];
 router.use(paths, sameOriginMutation, verifiedWorkspace);
 router.use(paths, async (req, res, next) => {
   if (req.method === "POST") {
-    assertExportWorkerAvailable();
+    if (req.path.endsWith("/exports"))
+      assertDocumentExportFormatAvailable(
+        typeof req.body === "object" && req.body !== null
+          ? (req.body as { format?: string }).format
+          : undefined,
+      );
     const quota = await consumeQuota(
       "export-create",
       quotaSubjectHash(setting("SESSION_SECRET"), "user", res.locals.valoActor.identityId),

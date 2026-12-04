@@ -17,11 +17,13 @@ import { createDocument, saveDocument, startFormDocument } from "../documents";
 import { resolveWorkspace } from "../workspaces";
 import {
   requestExport,
+  retryExport,
   getExport,
   executeExport,
   downloadExport,
   listWorkspaceExports,
 } from "./valo-exports";
+import { assertWordFileOpens } from "../../lib/word-file-check";
 import { financeHeldFixture } from "../commerce/valo-finance-test-fixture";
 import { syntheticDocument } from "../../lib/valo-test-fixtures";
 import { createReleasedTemplateDraft } from "../catalogue";
@@ -253,6 +255,50 @@ test(
           .update(valoManualLibrary)
           .set({ state: "withdrawn", closedBy: editor, closedAt: new Date() })
           .where(eq(valoManualLibrary.id, formEdition));
+      }
+
+      // On Replit Autoscale (paused background worker), Word files render inline inside a customer-scoped
+      // request while PDF requests and PDF retries are refused with 503.
+      const previousTopology = process.env.VALO_WORKER_TOPOLOGY;
+      process.env.VALO_WORKER_TOPOLOGY = "replit-autoscale-web";
+      try {
+        await assert.rejects(
+          inScope(() =>
+            requestExport(owner, blank.id, randomUUID(), {
+              revisionId: blank.revisionId,
+              format: "pdf",
+              acknowledgeDraft: true,
+            }),
+          ),
+          { status: 503 },
+        );
+        await assert.rejects(
+          inScope(() => retryExport(owner, plain)),
+          { status: 503 },
+        );
+        const inlineDocx = await inScope(() =>
+          requestExport(owner, blank.id, randomUUID(), {
+            revisionId: blank.revisionId,
+            format: "docx",
+            acknowledgeDraft: true,
+          }),
+        );
+        assert.equal(inlineDocx.status, "ready");
+        assert.equal(inlineDocx.downloadUrl, `/api/v1/exports/${inlineDocx.id}/file`);
+        const downloaded = await inScope(() => downloadExport(owner, inlineDocx.id));
+        assertWordFileOpens(downloaded.bytes);
+        await db
+          .update(valoFileAssets)
+          .set({ retentionAt: new Date(Date.now() - 1000) })
+          .where(
+            and(eq(valoFileAssets.jobId, inlineDocx.id), eq(valoFileAssets.workspaceId, owner.workspaceId)),
+          );
+        const regenerated = await inScope(() => retryExport(owner, inlineDocx.id));
+        assert.equal(regenerated.status, "ready");
+        assert.equal(regenerated.downloadUrl, `/api/v1/exports/${inlineDocx.id}/file`);
+      } finally {
+        if (previousTopology === undefined) delete process.env.VALO_WORKER_TOPOLOGY;
+        else process.env.VALO_WORKER_TOPOLOGY = previousTopology;
       }
     } finally {
       await pool.end();

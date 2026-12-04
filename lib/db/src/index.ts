@@ -198,6 +198,7 @@ export { schema };
 export {
   runInWorkspaceScope,
   currentWorkspaceScope,
+  exitWorkspaceScopeForServiceWork,
   WORKSPACE_LOGIN_ROLE,
   WORKSPACE_SCOPE_ROLE,
   WORKSPACE_SCOPE_UNAVAILABLE_CODE,

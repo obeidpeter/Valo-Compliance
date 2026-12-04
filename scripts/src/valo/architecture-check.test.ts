@@ -56,6 +56,7 @@ import {
   webFormattingReport,
   webFormattingViolations,
   WORKSPACE_SCOPE_ENTRIES,
+  WORKSPACE_SCOPE_SERVICE_EXIT_ENTRY,
   workspaceActorReport,
   workspaceActorViolations,
 } from "./architecture-check";
@@ -149,6 +150,13 @@ test("only the reviewed entries may enter a workspace scope", () => {
   assert.equal(workspaceActorViolations("artifacts/api-server/src/routes/valo.ts", scoped).length, 1);
   for (const entry of WORKSPACE_SCOPE_ENTRIES)
     assert.equal(workspaceActorViolations(entry, scoped).length, 0);
+  const serviceExit = "exitWorkspaceScopeForServiceWork(() => executeExport(id, workspaceId, queueId));";
+  assert.equal(
+    workspaceActorViolations("artifacts/api-server/src/modules/tasks/valo-tasks.ts", serviceExit).length,
+    1,
+  );
+  assert.equal(workspaceActorViolations("artifacts/api-server/src/routes/valo.ts", serviceExit).length, 1);
+  assert.equal(workspaceActorViolations(WORKSPACE_SCOPE_SERVICE_EXIT_ENTRY, serviceExit).length, 0);
 });
 
 test("only the publisher names the publisher's database connection", () => {
