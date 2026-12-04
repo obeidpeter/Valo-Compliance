@@ -1,6 +1,8 @@
 import { useEffect, useId, useState } from "react";
 import { Check, Circle, Download, Printer, RotateCcw, Share2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
+  getListWorkspaceExportsQueryKey,
   useListDocumentExports,
   useCreateDocumentExport,
   useRetryDocumentExport,
@@ -115,7 +117,9 @@ export function DocumentExports({
   onJumpToMissing?: () => void;
 }) {
   const checkbox = useId();
+  const queryClient = useQueryClient();
   const paused = backgroundJobsPaused();
+  const formats = paused ? (["docx"] as const) : (["docx", "pdf"] as const);
   const [acknowledged, setAcknowledged] = useState(false);
   const [canShare, setCanShare] = useState(false);
   const [sharingId, setSharingId] = useState<string | null>(null);
@@ -132,10 +136,14 @@ export function DocumentExports({
       refetchOnWindowFocus: true,
     },
   });
+  const refreshExports = () => {
+    void jobs.refetch();
+    void queryClient.invalidateQueries({ queryKey: getListWorkspaceExportsQueryKey() });
+  };
   const retry = useRetryDocumentExport({
     mutation: {
       onSuccess: () => {
-        void jobs.refetch();
+        refreshExports();
       },
     },
   });
@@ -164,20 +172,15 @@ export function DocumentExports({
       <Printer className="h-4 w-4" aria-hidden="true" /> Print preview
     </button>
   );
-  const preparation = paused ? (
-    <div className="mt-3 grid justify-items-start gap-3">
-      <p className="text-sm text-muted-foreground">
-        Making new Word and PDF files is paused. You can still download files that are ready below.
-      </p>
-      {printPreview}
-    </div>
-  ) : (
+  const preparation = (
     <>
       <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-        A Word file and a PDF are made from the same saved version. A finished file is made once nothing is
-        missing from the details Valo checks; a draft copy says on every page that it is a draft. The file is
-        your own document. It is not a Valo template, proof of payment or a government tax invoice, and no
-        professional has reviewed it.
+        {paused
+          ? "Make a Word file from your saved version below, or use Print preview to save a PDF. Making new PDF files in the background is paused. "
+          : "A Word file and a PDF are made from the same saved version. "}
+        A finished file is made once nothing is missing from the details Valo checks; a draft copy says on
+        every page that it is a draft. The file is your own document. It is not a Valo template, proof of
+        payment or a government tax invoice, and no professional has reviewed it.
       </p>
       <div
         role="group"
@@ -237,7 +240,7 @@ export function DocumentExports({
               as a finished file, without the draft notice. Read the whole document before you use it.
             </p>
             <div className="flex flex-wrap gap-3">
-              {(["docx", "pdf"] as const).map((format) => (
+              {formats.map((format) => (
                 <ExportButton
                   key={`${revisionId}-finished-${format}`}
                   documentId={documentId}
@@ -245,9 +248,7 @@ export function DocumentExports({
                   format={format}
                   finished
                   disabled={disabled}
-                  onCreated={() => {
-                    void jobs.refetch();
-                  }}
+                  onCreated={refreshExports}
                 />
               ))}
             </div>
@@ -314,16 +315,14 @@ export function DocumentExports({
       )}
       <p className="mb-3 text-sm">Saved version {revisionNumber}</p>
       <div className="flex flex-wrap gap-3">
-        {(["docx", "pdf"] as const).map((format) => (
+        {formats.map((format) => (
           <ExportButton
             key={`${revisionId}-${format}`}
             documentId={documentId}
             revisionId={revisionId}
             format={format}
             disabled={disabled || !acknowledged}
-            onCreated={() => {
-              void jobs.refetch();
-            }}
+            onCreated={refreshExports}
           />
         ))}
         {printPreview}
@@ -395,8 +394,8 @@ export function DocumentExports({
               )}
               {job.errorCode && (
                 <p className="mt-1 break-words text-sm text-destructive">
-                  {paused
-                    ? "This file is unavailable. New file preparation is paused."
+                  {paused && job.format !== "docx"
+                    ? "This PDF file is unavailable while background PDF preparation is paused."
                     : (FAILURES[job.errorCode] ??
                       `The file could not be made. If you write to us about it, quote ${job.errorCode}.`)}{" "}
                   Your saved document has not been changed.
@@ -429,7 +428,7 @@ export function DocumentExports({
                 )}
               </div>
             )}
-            {!paused && job.status === "failed" && (
+            {(!paused || job.format === "docx") && job.status === "failed" && (
               <button
                 className="btn btn-ghost btn-sm"
                 disabled={retry.isPending}

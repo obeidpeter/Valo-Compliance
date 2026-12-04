@@ -4,6 +4,38 @@ The recommended path is a **clean, private release project using the existing pr
 
 Replit reported that build `475d4e47` of `53b1b1e8` stopped before its application build when a policy referenced the missing `valo_service` role. The provider reported rolling the copy back to an empty production database. Confirm the existing target in the database-owning project before making changes.
 
+## Quickstart: $0-extra-cost live preview on Replit Autoscale (`VALO_ENVIRONMENT=staging`)
+
+To publish a live, password-free or test-authenticated preview on `https://<your-app>.replit.app` at **$0 extra cost** (using Replit Autoscale scale-to-zero + a free external Neon PostgreSQL 16 database or clean Replit Postgres + your existing Replit App Storage bucket) without modifying `LAUNCH_APPROVAL` or merging into `main`:
+
+1. **Provision an empty PostgreSQL 16 database** (for example a free [Neon](https://neon.tech) project, copying its **Direct** connection string, not `-pooler`) and note your Replit App Storage bucket ID (`replit-objstore-...` from `.replit`, if attached) and intended `https://<your-app>.replit.app` URL.
+2. **Run the turnkey operator setup script** from a clean checkout of `feature/valo-p0-foundation` (keeping credentials in environment variables, never on the command line):
+
+```sh
+export VALO_MIGRATION_DATABASE_URL="postgresql://..."
+# Optional Clerk test-mode keys for @example.com / .test sign-in on staging:
+# export CLERK_PUBLISHABLE_KEY="pk_test_..."
+# export CLERK_SECRET_KEY="sk_test_..."
+
+python3 scripts/ops/replit_publish_setup.py \
+  --profile staging \
+  --trusted-origin "https://<your-app>.replit.app" \
+  --default-bucket "replit-objstore-<your-bucket-uuid>" \
+  --bundle-dir "/tmp/valo-autoscale-bundle" \
+  --secrets-out "$HOME/.local/state/valo-replit/deployment-secrets.env"
+```
+
+The script automatically:
+- Exports the verified Autoscale release bundle (`.replit` + `.valo-release-source.json`) into `--bundle-dir`.
+- Hardens default `PUBLIC` `CREATE` privileges if needed on a fresh empty database, runs `database-migrate.mjs --preflight-empty`, applies all release SQL migrations, and verifies `--check`.
+- Generates distinct random SCRAM-SHA-256 passwords for `valo_service_login` and `valo_workspace_login`, verifies row-level security and advisory-lock target equivalence, bootstraps the database as `staging`, and runs `production-preflight.mjs --activate-staging` as `valo_service_login`.
+- Writes the exact Replit Deployment Secrets to `--secrets-out` (`0600`) without printing any secret to the terminal.
+
+3. **Upload and publish on Replit Autoscale:**
+   - Sync `/tmp/valo-autoscale-bundle` into a clean Replit project (leaving Replit's built-in development database unused so Replit's Publish pane proposes zero database copy/diff).
+   - In **Tools → Publishing → Autoscale**, set **Max machines = `1`**, Build command `python3 scripts/ops/replit_release.py build`, Run command `python3 scripts/ops/launch_rehearsal.py --replit-autoscale`, and paste the key-value pairs from `$HOME/.local/state/valo-replit/deployment-secrets.env` into **Deployment Secrets**.
+   - Click **Publish**. Replit's `GET /` probe receives HTTP `200` from the Next.js web app (`X-Robots-Tag: noindex, nofollow, noarchive`), `/api/healthz` returns HTTP `200` with `X-Valo-Worker: paused`, custom edited documents render and download inline as **Word (`.docx`)** files (with **Print preview** available for saving PDFs), and Autoscale scales to zero when idle.
+
 ## 1. Select the release and the host
 
 Record the approved full Git commit, intended Replit project, public hostname, database, region, access setting and operator. Choose Autoscale to serve the website and API with the background worker paused, or Reserved VM to run the worker continuously. In Publishing, check the account's compute, transfer, database and storage allowances. For a release conditional on zero extra charges, require evidence that the account can enforce that condition for this project throughout its deployment. A remaining credit balance, a cost estimate and an alert each leave room for overages. [Hosting decision](../architecture/decisions/0005-hosting-without-spend.md) · [Replit publishing costs](https://docs.replit.com/billing/deployment-pricing) · [Replit spending controls](https://docs.replit.com/billing/managing-spend)
@@ -102,7 +134,7 @@ In the source-only project open **Tools → Publishing → Advanced settings** a
 
 The launcher supplies `VALO_WORKER_TOPOLOGY=replit-autoscale-web` and `VALO_WORKER_REPLICAS=0`. Omit the worker health port and supervisor monitoring settings. Use the same restricted database logins, production storage, public and private sign-in settings, origin, proxy ranges and production identity checks as the rest of this runbook. The deployed API's health endpoint is the uptime probe. The private rehearsal keeps customer traffic closed until the recorded public launch approval and corresponding database identity pass verification.
 
-Test visitors browsing the published catalogue, authenticated customers retrieving existing files and the editor's print preview. With the worker paused, confirm that attempting a new background export does not create an export or a queued job. Before choosing Public and pressing Publish, verify the account billing condition and the public launch checks in section 6.
+Test visitors browsing the published catalogue, authenticated customers creating a draft and downloading an inline Word (`.docx`) file or retrieving existing files, and the editor's print preview. With the worker paused, confirm that attempting a new background PDF or workspace archive export returns 503 without creating a queued worker job. Before choosing Public and pressing Publish, verify the account billing condition and the public launch checks in section 6.
 
 ### Reserved VM with an active worker
 

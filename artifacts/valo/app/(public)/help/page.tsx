@@ -44,7 +44,7 @@ const GROUPS: { title: string; questions: [question: string, answer: ReactNode][
         <>
           Open the saved draft in <To href="/workspace/documents">My documents</To>.{" "}
           {backgroundJobsPaused()
-            ? "Making new PDF and Word files is paused. Use Print preview or download a file that is already ready."
+            ? "Make a Word file, use Print preview to save a PDF, or download a file that is already ready."
             : "Choose an available format and check the export status before downloading."}{" "}
           For a blank starting file, open <To href="/library?type=template">Templates</To> and check the
           edition’s available formats.

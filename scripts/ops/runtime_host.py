@@ -97,8 +97,8 @@ def process_environment(env, name=None):
 
 # The web app's own configuration: what its server reads, and nothing else. It opens no database, signs
 # no session and calls no provider, so no connection string, key or password reaches it.
-WEB_ENVIRONMENT = ('PATH', 'HOME', 'LANG', 'LC_ALL', 'TZ', 'NODE_ENV', 'BASE_PATH', 'VALO_TRUSTED_ORIGIN',
-                   'VALO_WORKER_TOPOLOGY', 'CLERK_PUBLISHABLE_KEY', 'CLERK_PROXY_URL')
+WEB_ENVIRONMENT = ('PATH', 'HOME', 'LANG', 'LC_ALL', 'TZ', 'NODE_ENV', 'BASE_PATH', 'VALO_ENVIRONMENT',
+                   'VALO_TRUSTED_ORIGIN', 'VALO_WORKER_TOPOLOGY', 'CLERK_PUBLISHABLE_KEY', 'CLERK_PROXY_URL')
 
 
 def service_port(env, name):
@@ -147,8 +147,12 @@ def production_gate(config, env, read_launch=False):
     # Do not use --configuration-only, set NODE_ENV=development or invent an override.
     require(result.returncode == 0, refusal)
     if read_launch:
-        require(config['mode'] == 'production', refusal)
         report = json.loads(result.stdout.splitlines()[-1])
+        if config['mode'] == 'staging':
+            require(report.get('profile') == 'staging' and report.get('runtimeReady') is True and
+                    report.get('launchReady') is False, refusal)
+            return True
+        require(config['mode'] == 'production', refusal)
         require(report.get('runtimeReady') is True and type(report.get('launchReady')) is bool and
                 report.get('customerTrafficEnabled') is report['launchReady'], refusal)
         return report['customerTrafficEnabled']
@@ -263,7 +267,7 @@ def run(path, env, stopped, replit=False):
     os.umask(0o077)
     config = runtime_configuration(path, env)
     if env.get('VALO_WORKER_TOPOLOGY') == AUTOSCALE_TOPOLOGY:
-        require(replit and config['mode'] == 'production' and env.get('VALO_WORKER_REPLICAS') == '0',
+        require(replit and config['mode'] in ('production', 'staging') and env.get('VALO_WORKER_REPLICAS') == '0',
                 'AUTOSCALE_PAUSED_WORKER_CONFIGURATION_REQUIRED')
     child_env = process_environment(env)
     state = Path(config['stateDirectory'])

@@ -21,7 +21,7 @@ export function deployedPreflight(
   } catch (e) {
     failures.push((e as { code?: string }).code ?? "PRIVATE_STORAGE_CONFIGURATION_INVALID");
   }
-  const paused = profile === "production" && workerPaused(env);
+  const paused = workerPaused(env);
   if (paused) {
     check(env.VALO_WORKER_REPLICAS === "0", "AUTOSCALE_ZERO_WORKERS_REQUIRED");
     check(!env.VALO_WORKER_HEALTH_PORT, "AUTOSCALE_WORKER_PORT_FORBIDDEN");

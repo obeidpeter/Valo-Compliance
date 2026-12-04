@@ -200,6 +200,9 @@ export const WORKSPACE_SCOPE_ENTRIES = [
   "artifacts/api-server/src/modules/privacy/valo-workspace-export-jobs.ts",
 ];
 
+/** The only file that may leave an active customer workspace scope to run inline export service work. */
+export const WORKSPACE_SCOPE_SERVICE_EXIT_ENTRY = "artifacts/api-server/src/modules/exports/valo-exports.ts";
+
 /**
  * workspace-actor: a workspace named by the browser must never become the workspace a
  * request acts in (see platform/workspace-context.ts). HTTP code may not create an
@@ -227,6 +230,8 @@ export function workspaceActorViolations(path: string, text: string): string[] {
         report(node, "only resolveWorkspace may issue an actor from a membership");
       if (node.text === "runInWorkspaceScope" && !WORKSPACE_SCOPE_ENTRIES.includes(path))
         report(node, "only the reviewed entries in WORKSPACE_SCOPE_ENTRIES may enter a workspace scope");
+      if (node.text === "exitWorkspaceScopeForServiceWork" && path !== WORKSPACE_SCOPE_SERVICE_EXIT_ENTRY)
+        report(node, "only modules/exports/valo-exports.ts may leave a workspace scope for service work");
     }
     if (
       http &&

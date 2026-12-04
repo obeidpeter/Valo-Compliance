@@ -9,7 +9,7 @@ const WORKS = [
   [
     "Your documents",
     backgroundJobsPaused()
-      ? "Make invoices, quotations, receipts and payment reminders in a private editor. Save versions and print your document preview."
+      ? "Make invoices, quotations, receipts and payment reminders in a private editor that keeps every earlier version. Download your own documents as Word files or print your document preview."
       : "Make invoices, quotations, receipts and payment reminders in a private editor that keeps every earlier version. Download your own documents as PDF or Word files.",
   ],
   [

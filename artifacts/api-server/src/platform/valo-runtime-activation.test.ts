@@ -12,7 +12,7 @@ import {
   assertApplicationRuntime,
 } from "./valo-runtime-activation";
 import { privateStorageScope } from "./valo-storage-scope";
-import { assertWorkerMayStart } from "./worker-topology";
+import { assertDocumentExportFormatAvailable, assertWorkerMayStart } from "./worker-topology";
 import { workspaceActorFromRecord } from "./workspace-context";
 import { LAUNCH_APPROVAL } from "@workspace/valo-core/launch-approval";
 import { LIVE_PAYMENTS_APPROVAL } from "@workspace/valo-core/live-payments-approval";
@@ -59,6 +59,25 @@ test("Autoscale requires zero workers, no supervisor heartbeat settings and the 
     VALO_OPERATIONS_MONITOR_URL: undefined,
   };
   assert.deepEqual(rehearsalConfiguration(paused), rehearsalConfiguration(env));
+  const pausedStaging = {
+    ...staging,
+    VALO_WORKER_TOPOLOGY: "replit-autoscale-web",
+    VALO_WORKER_REPLICAS: "0",
+    VALO_WORKER_HEALTH_PORT: undefined,
+    VALO_EXTERNAL_MONITORING: undefined,
+    VALO_WORKER_MONITOR_URL: undefined,
+    VALO_OPERATIONS_MONITOR_URL: undefined,
+  };
+  assert.deepEqual(stagingConfiguration(pausedStaging), stagingConfiguration(staging));
+  for (const changes of [
+    { VALO_WORKER_REPLICAS: "1" },
+    { VALO_WORKER_HEALTH_PORT: "8082" },
+    { VALO_EXTERNAL_MONITORING: "healthchecks" },
+    { VALO_WORKER_MONITOR_URL: staging.VALO_WORKER_MONITOR_URL },
+    { VALO_OPERATIONS_MONITOR_URL: staging.VALO_OPERATIONS_MONITOR_URL },
+    { VALO_RUNTIME_ACTIVATION: "private-rehearsal-v1" },
+  ])
+    assert.throws(() => stagingConfiguration({ ...pausedStaging, ...changes }));
   for (const changes of [
     { VALO_WORKER_REPLICAS: "1" },
     { VALO_WORKER_HEALTH_PORT: "8082" },
@@ -72,20 +91,23 @@ test("Autoscale requires zero workers, no supervisor heartbeat settings and the 
     assert.throws(() => rehearsalConfiguration({ ...paused, ...changes }));
 });
 
-test("a paused worker refuses export writes and reminder opt-in before any database or queue call", async () => {
+test("a paused worker allows inline Word format checks while refusing PDF, workspace exports and reminder opt-in before any database or queue call", async () => {
   const previous = { topology: process.env.VALO_WORKER_TOPOLOGY, database: process.env.DATABASE_URL };
   process.env.VALO_WORKER_TOPOLOGY = "replit-autoscale-web";
   process.env.DATABASE_URL ??= "postgresql://synthetic@127.0.0.1:1/never_connected";
   try {
-    const { requestExport, retryExport } = await import("../modules/exports/valo-exports");
+    const { requestExport } = await import("../modules/exports/valo-exports");
     const { createWorkspaceExport, retryWorkspaceExport } =
       await import("../modules/privacy/valo-workspace-export-jobs");
     const { saveReminderPreferences } = await import("../modules/tasks/valo-tasks");
     const { accessRepliesAllowed } = await import("../modules/messages/message-policy");
     const actor = workspaceActorFromRecord({ workspaceId: "synthetic", identityId: "synthetic" });
+    assert.doesNotThrow(() => assertDocumentExportFormatAvailable("docx"));
+    assert.throws(() => assertDocumentExportFormatAvailable("pdf"), { status: 503 });
+    assert.throws(() => assertDocumentExportFormatAvailable(undefined), { status: 503 });
     for (const operation of [
       () => requestExport(actor, "synthetic", "synthetic", {}),
-      () => retryExport(actor, "synthetic"),
+      () => requestExport(actor, "synthetic", "synthetic", { format: "pdf" }),
       () => createWorkspaceExport(actor, "synthetic"),
       () => retryWorkspaceExport(actor, "synthetic", 0),
       () => saveReminderPreferences(actor, { enabled: true, offsets: [1], expectedRevision: 0 }),

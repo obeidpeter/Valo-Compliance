@@ -97,9 +97,10 @@ export function stagingConfiguration(env: Environment) {
     !/^[1-9][0-9]{0,4}$/.test(env.PORT ?? "") ||
     Number(env.PORT) > 65535 ||
     !uuid4.test(env.VALO_STAGING_DATABASE_ID ?? "") ||
-    env.VALO_EXTERNAL_MONITORING !== "healthchecks" ||
-    !env.VALO_WORKER_MONITOR_URL ||
-    !env.VALO_OPERATIONS_MONITOR_URL ||
+    (!workerPaused(env) &&
+      (env.VALO_EXTERNAL_MONITORING !== "healthchecks" ||
+        !env.VALO_WORKER_MONITOR_URL ||
+        !env.VALO_OPERATIONS_MONITOR_URL)) ||
     !env.VALO_TRUSTED_PROXY_CIDRS?.trim()
   )
     fail("STAGING_CONFIGURATION_REQUIRED");

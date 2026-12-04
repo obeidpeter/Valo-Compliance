@@ -159,6 +159,12 @@ class ReleaseTest(unittest.TestCase):
             profile.write_text('[deployment]\ndeploymentTarget = "autoscale"\n')
             release.build(root, {**ENV, 'VALO_WORKER_TOPOLOGY': 'replit-reserved-vm-same-app'})
             self.assertEqual(run.call_args.kwargs['env']['VALO_WORKER_TOPOLOGY'], release.AUTOSCALE_TOPOLOGY)
+            self.assertEqual(run.call_args.kwargs['env']['VALO_ENVIRONMENT'], 'production')
+            release.build(root, {**ENV, 'VALO_ENVIRONMENT': 'staging'})
+            self.assertEqual(run.call_args.kwargs['env']['VALO_ENVIRONMENT'], 'staging')
+            self.assertEqual(run.call_args.kwargs['env']['VALO_WORKER_TOPOLOGY'], release.AUTOSCALE_TOPOLOGY)
+            with self.assertRaisesRegex(Exception, 'REPLIT_PRODUCTION_DEPLOYMENT_REQUIRED'):
+                release.build(root, {**ENV, 'VALO_ENVIRONMENT': 'development'})
             with self.assertRaisesRegex(Exception, 'REFUSES_DEPLOYMENT'):
                 release.build(root, ENV, workspace_worker=True)
             release.build(root, {'REPLIT_DEV_DOMAIN': 'fixture.test.replit.dev'}, workspace_worker=True)
@@ -187,6 +193,21 @@ class ReleaseTest(unittest.TestCase):
                         else:
                             with self.assertRaisesRegex(Exception, 'PRODUCTION_ACTIVATION_NOT_APPROVED'):
                                 host.production_gate(config, {}, read_launch=True)
+            staging_config = {'mode': 'staging', 'sourceRoot': str(root)}
+            staging_ok = subprocess.CompletedProcess(
+                [], 0, stdout=b'{}\n' + json.dumps({'profile': 'staging', 'runtimeReady': True, 'launchReady': False}).encode())
+            with patch.object(host.subprocess, 'run', return_value=staging_ok):
+                self.assertIs(host.production_gate(staging_config, {}, read_launch=True), True)
+            for bad in ({'profile': 'staging', 'runtimeReady': True, 'launchReady': True},
+                        {'profile': 'production', 'runtimeReady': True, 'launchReady': False},
+                        {'profile': 'staging', 'runtimeReady': False, 'launchReady': False}):
+                bad_result = subprocess.CompletedProcess([], 0, stdout=b'{}\n' + json.dumps(bad).encode())
+                with patch.object(host.subprocess, 'run', return_value=bad_result):
+                    with self.assertRaisesRegex(Exception, 'STAGING_ACTIVATION_REFUSED'):
+                        host.production_gate(staging_config, {}, read_launch=True)
+            staging_serving = release.serving_environment({**ENV, 'VALO_ENVIRONMENT': 'staging'}, autoscale=True)
+            self.assertEqual(staging_serving['VALO_ENVIRONMENT'], 'staging')
+            self.assertEqual(host.web_environment(staging_serving)['VALO_ENVIRONMENT'], 'staging')
 
     def test_gateway_rejects_ambiguous_configuration(self):
         for ranges in ('', '0.0.0.0/0', '10.0.0.1/banana', '::/0'):

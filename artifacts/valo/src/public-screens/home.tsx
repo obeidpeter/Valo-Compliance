@@ -307,7 +307,7 @@ const STEPS = [
   [
     "Prepare your paperwork",
     backgroundJobsPaused()
-      ? "Sign in to save and print a private draft. Download an available template in its listed format."
+      ? "Sign in for a private draft. Download an available template in its listed format, make a Word file for a document you created, or print its preview."
       : "Sign in for a private draft. Download an available template in its listed format, or request a Word or PDF export for a document you created.",
   ],
   [
