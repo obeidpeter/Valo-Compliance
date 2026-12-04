@@ -53,6 +53,17 @@ class ReleaseTest(unittest.TestCase):
         for name in ('DATABASE_URL', 'CLERK_SECRET_KEY', 'VALO_MIGRATION_DATABASE_URL'):
             self.assertNotIn(name, web)
         self.assertNotIn('VALO_MIGRATION_DATABASE_URL', api)
+        active, working_api, _ = preview.preview_environments(env, Path('/private/socket'), 'session', worker=True)
+        working_api['VALO_PRIVACY_KEYRING'] = 'isolated-test-ring'
+        with patch.object(preview.shutil, 'which', return_value='/fixture/chromium'):
+            worker = preview.worker_environment(working_api)
+        self.assertEqual(active['VALO_WORKER_REPLICAS'], '1')
+        self.assertEqual(worker['VALO_WORKER_TOPOLOGY'], preview.PREVIEW_WORKER)
+        self.assertEqual(worker['VALO_PREVIEW_EXPORT_DIRECTORY'], str(Path('/private/exports')))
+        self.assertEqual(worker['DATABASE_URL'], api['DATABASE_URL'])
+        self.assertEqual(worker['VALO_PRIVACY_KEYRING'], 'isolated-test-ring')
+        self.assertFalse(set(worker) & {'SESSION_SECRET','CLERK_SECRET_KEY','VALO_MIGRATION_DATABASE_URL',
+                                        'PAYSTACK_SECRET_KEY','VALO_WORKER_MONITOR_URL'})
         with self.assertRaisesRegex(Exception, 'TEST_SIGNIN'):
             preview.preview_environments({**env, 'CLERK_SECRET_KEY': 'sk_live_fixture'}, Path('/private/socket'), 'session')
 
@@ -148,6 +159,11 @@ class ReleaseTest(unittest.TestCase):
             profile.write_text('[deployment]\ndeploymentTarget = "autoscale"\n')
             release.build(root, {**ENV, 'VALO_WORKER_TOPOLOGY': 'replit-reserved-vm-same-app'})
             self.assertEqual(run.call_args.kwargs['env']['VALO_WORKER_TOPOLOGY'], release.AUTOSCALE_TOPOLOGY)
+            with self.assertRaisesRegex(Exception, 'REFUSES_DEPLOYMENT'):
+                release.build(root, ENV, workspace_worker=True)
+            release.build(root, {'REPLIT_DEV_DOMAIN': 'fixture.test.replit.dev'}, workspace_worker=True)
+            self.assertEqual(run.call_args.kwargs['env']['VALO_WORKER_TOPOLOGY'], preview.PREVIEW_WORKER)
+            self.assertEqual(run.call_args.kwargs['env']['VALO_ENVIRONMENT'], 'development')
             run.side_effect = None
             run.return_value = subprocess.CompletedProcess([], 1)
             with self.assertRaisesRegex(Exception, 'FROZEN_INSTALL_EXIT_1'):

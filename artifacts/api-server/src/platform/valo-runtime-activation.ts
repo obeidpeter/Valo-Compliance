@@ -381,6 +381,6 @@ export function runtimePrivateScope() {
 }
 export function assertRuntimeObjectScope(workspaceId: string, key: string) {
   const environment = runtimeEnvironment();
-  privateObjectName({ environment, bucket: "scope-check", prefix: "private", fingerprint: "" }, key);
+  privateObjectName({ environment, prefix: "private" }, key);
   if (key.split("/")[2] !== workspaceId) fail("PRIVATE_OBJECT_WORKSPACE_MISMATCH");
 }

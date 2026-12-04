@@ -100,6 +100,10 @@ test("the reviewed setup installs one stately queue and an every-minute schedule
 
 test("each profile schedules the tasks it has the capabilities for: development all eleven, staging the eight that are not content tools, production none", () => {
   assert.deepEqual(scheduledDomains({ NODE_ENV: "development" }), OPERATIONAL_DOMAINS);
+  assert.deepEqual(
+    scheduledDomains({ NODE_ENV: "development", VALO_WORKER_TOPOLOGY: "replit-workspace-preview" }),
+    ["reminders", "historyIntegrity", "messages"],
+  );
   assert.deepEqual(scheduledDomains(staging), [
     "reminders",
     "paymentEvents",

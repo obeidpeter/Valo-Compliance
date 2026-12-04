@@ -6,7 +6,11 @@ import { workerReadiness, type WorkerHeartbeat } from "../../platform/valo-worke
 import { quotaLimit, type QuotaBucket } from "../../lib/valo-quota-policy";
 import { PRIVACY_REQUEST_AIM_DAYS } from "../../lib/valo-privacy-state";
 import { COMMERCIAL_SETTINGS } from "../commercial-settings";
-export const operationsDirectory = resolve("generated-artifacts/valo-operations");
+import { previewExportDirectory } from "../../platform/preview-export-storage";
+const previewDirectory = previewExportDirectory();
+export const operationsDirectory = previewDirectory
+  ? join(previewDirectory, "operations")
+  : resolve("generated-artifacts/valo-operations");
 /**
  * How long an enquiry may wait on Valo, with nobody there touching it, before its alert
  * (docs/architecture/messages.md, part 6). It is Valo's own aim and a proposal for the owner: no reply

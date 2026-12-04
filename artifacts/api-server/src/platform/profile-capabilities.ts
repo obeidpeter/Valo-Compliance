@@ -7,6 +7,10 @@ import { environment } from "./settings";
 import { workerPaused } from "./worker-topology";
 import { assertDevelopmentRuntime, runtimeProfile, type RuntimeProfile } from "./valo-development-runtime";
 
+export function previewWorker(env: Record<string, string | undefined> = environment()) {
+  return env.VALO_WORKER_TOPOLOGY === "replit-workspace-preview" && allows("development-tooling", env);
+}
+
 /**
  * What each profile may do (docs/architecture/launch-profiles.md, "What each guard becomes"). A product
  * guard in the API asks for one of these, never for development itself (repository rule

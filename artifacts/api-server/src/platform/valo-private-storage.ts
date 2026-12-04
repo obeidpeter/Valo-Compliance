@@ -4,6 +4,8 @@ import { Client } from "@replit/object-storage";
 import { privateStorageScope, privateObjectName, type StorageScope } from "./valo-storage-scope";
 import { environment } from "./settings";
 import { anonymousObjectStatus } from "./anonymous-object";
+import { open, rm } from "node:fs/promises";
+import { openPreviewExport, previewExportPath } from "./preview-export-storage";
 export const fileChecksum = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 function object(key: string, scope = runtimePrivateScope()) {
   const name = privateObjectName(scope, key);
@@ -53,10 +55,37 @@ export function productionPrivateStorage(env: Record<string, string | undefined>
     remove: (key: string) => remove(scope, key),
   });
 }
-export const writePrivateFile = (key: string, bytes: Buffer, onUploading?: () => Promise<void>) =>
-  write(runtimePrivateScope(), key, bytes, onUploading);
-export const readPrivateFile = (key: string, checksum: string) => read(runtimePrivateScope(), key, checksum);
-export const deletePrivateFile = (key: string) => remove(runtimePrivateScope(), key);
+export async function writePrivateFile(key: string, bytes: Buffer, onUploading?: () => Promise<void>) {
+  const path = await previewExportPath(key);
+  if (!path) return write(runtimePrivateScope(), key, bytes, onUploading);
+  const file = await open(path, "wx", 0o600);
+  try {
+    await onUploading?.();
+    await file.writeFile(bytes);
+  } finally {
+    await file.close();
+  }
+  const checksum = fileChecksum(bytes);
+  const stored = await readPrivateFile(key, checksum);
+  return { checksum, size: stored.length };
+}
+export async function readPrivateFile(key: string, checksum: string) {
+  const path = await previewExportPath(key);
+  if (!path) return read(runtimePrivateScope(), key, checksum);
+  const file = await openPreviewExport(path, 10 * 1024 * 1024);
+  try {
+    const bytes = await file.readFile();
+    if (fileChecksum(bytes) !== checksum) throw Error("PRIVATE_FILE_CHECKSUM_MISMATCH");
+    return bytes;
+  } finally {
+    await file.close();
+  }
+}
+export async function deletePrivateFile(key: string) {
+  const path = await previewExportPath(key);
+  if (path) await rm(path, { force: true });
+  else await remove(runtimePrivateScope(), key);
+}
 /** Compatibility probe only: never returns the bucket/object locator. */
 export async function anonymousPrivateFileStatus(key: string) {
   const { bucket, name } = object(key);

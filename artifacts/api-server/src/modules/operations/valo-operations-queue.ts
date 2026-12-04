@@ -1,6 +1,6 @@
 import type { PgBoss } from "pg-boss";
 import { z } from "zod";
-import { allows, type Capability } from "../../platform/profile-capabilities";
+import { allows, previewWorker, type Capability } from "../../platform/profile-capabilities";
 import { environment } from "../../platform/settings";
 
 /**
@@ -61,7 +61,8 @@ export function scheduledDomains(
   if (!allowed("operational-jobs", env)) return [];
   return OPERATIONAL_DOMAINS.filter((domain) => {
     const needs: Capability | null = OPERATIONAL_DOMAIN_NEEDS[domain];
-    return needs === null || allowed(needs, env);
+    // The private release preview has a frozen catalogue and no connected payment providers.
+    return needs === null || (!previewWorker(env) && allowed(needs, env));
   });
 }
 /**
