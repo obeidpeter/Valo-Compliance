@@ -1,0 +1,39 @@
+Prepared with Valo from the details the business entered. Not proof of payment, a government tax invoice, an official approval or legal advice.
+
+Receipt
+Valo · Saved version 7
+
+Notes: Draft made from the answers the business entered. It does not claim a professional review, a verified payment or a signature.
+
+Issuing business legal name
+Synthetic issuing business legal name
+
+Issuing business contact/address
+Synthetic issuing business contact/address
+
+Payer's name
+Synthetic payer's name
+
+Document reference
+Synthetic document reference
+
+Issue date
+25 Nov 2026
+
+Actual payment date
+18 Nov 2026
+
+Amount actually acknowledged
+₦1,500.00
+
+Recorded payment method
+Cash
+
+Actual payment reference or a clear cash-event description
+Synthetic actual payment reference or a clear cash-event description
+
+What the payment was for and any known allocation
+Synthetic what the payment was for and any known allocation
+
+I am recording a supplied payment acknowledgement, not independent payment verification
+Confirmed by the user; not independently verified

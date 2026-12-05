@@ -1,0 +1,44 @@
+INCOMPLETE DRAFT — details as the business entered them. Not proof of payment, a government tax invoice, an official approval or legal advice.
+
+Payment reminder letter
+Valo · Saved version 7
+
+Notes: Draft made from the answers the business entered. It does not claim a professional review, a verified payment or a signature.
+
+Issuing business contact/address
+Synthetic issuing business contact/address
+
+Customer legal name
+Synthetic customer legal name
+
+Document reference
+Synthetic document reference
+
+Issue date
+9 Dec 2026
+
+Original invoice date
+18 Nov 2026
+
+Confirmed invoice due date
+25 Nov 2026
+
+Date these payment records were checked
+2 Dec 2026
+
+Original supplied goods/work and invoice reference
+Synthetic original supplied goods/work and invoice reference
+
+Original invoiced amount
+₦1,500.00
+
+Are all allocated payments established?
+Confirmed none recorded
+
+Actual reply contact/channel
+Synthetic actual reply contact/channel
+
+Description | Amount
+Original invoice amount recorded | ₦1,500.00
+Total payments recorded (not verified) | ₦0.00
+Amount recorded due | ₦1,500.00

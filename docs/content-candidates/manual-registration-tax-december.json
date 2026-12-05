@@ -1,0 +1,28 @@
+{
+  "preparedOn": "2026-12-02",
+  "kind": "manual_regulatory_intake_not_owner_signoff",
+  "sourcePath": "docs/content-candidates/manual-registration-tax-december.md",
+  "sourceSHA256": "024292d894b2463fd5b5bb107d2657f1d9eb6100445f599f938e4d0d56820ca7",
+  "guidance": [
+    {
+      "id": "GUD-01",
+      "title": "Check the name you trade under",
+      "bodySHA256": "73fe0fe8068009658ddf57e7fd7e8d78fdf8dfac3795c64a5b3fb25af6095b4f"
+    },
+    {
+      "id": "GUD-03",
+      "title": "Keep the business-name certificate available at your premises",
+      "bodySHA256": "bd885c172d55809a72a47732d7d5df604d4e3d5b1b41a3671acddc41ab8147d5"
+    },
+    {
+      "id": "GUD-05",
+      "title": "Prepare the annual return for a registered business name",
+      "bodySHA256": "b38f837202be8f13bb174f1cf4c379d7cca1c6f0ecd6ed138a4eb20bdbac7bcb"
+    },
+    {
+      "id": "GUD-08",
+      "title": "Retrieve the correct Tax ID before creating another record",
+      "bodySHA256": "39efe90ca2cf89a11d726d0bfaa6605d54c44c3d1c04baa5a0615026da105415"
+    }
+  ]
+}
