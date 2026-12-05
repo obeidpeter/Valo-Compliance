@@ -25,6 +25,7 @@ import {
   type WorkspaceSection,
 } from "@/components/workspace-sections";
 import { basePath } from "@/lib/env";
+import { clearBrowserSessionData } from "@/lib/session-clear";
 import { isServerPage } from "@/lib/server-pages";
 import { cn } from "@/lib/utils";
 import { ANY_DOCUMENT, signUpFor } from "@/lib/start";
@@ -140,18 +141,23 @@ export function SiteShell({ children }: { children: ReactNode }) {
     setConfirmSignOut(false);
     window.scrollTo(0, 0);
   }, [location]);
+  function completeSignOut() {
+    void clearBrowserSessionData().finally(() => {
+      void signOut({ redirectUrl: basePath || "/" });
+    });
+  }
   function requestSignOut() {
     if (hasUnsavedChanges()) {
       setOpen(false);
       setConfirmSignOut(true);
       return;
     }
-    void signOut({ redirectUrl: basePath || "/" });
+    completeSignOut();
   }
   function confirmDiscardAndSignOut() {
     setConfirmSignOut(false);
     allowUnsavedExit();
-    void signOut({ redirectUrl: basePath || "/" });
+    completeSignOut();
   }
   // Inside the workspace the header lists the workspace's sections in place of the site's pages.
   const workspace = inWorkspace(location),

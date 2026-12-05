@@ -10,7 +10,7 @@ prints it; a test refuses any other hash, so a change to this file needs the own
 - Every page and API route that staging serves, past the health check: the public pages, sign-in, the workspace,
   its documents, files and exports, tasks and reminders as the app shows them, support requests, the requirements
   check and privacy requests, each as its own capability allows.
-- Autoscale serves the website and API with zero workers. Existing downloads and browser print remain available. New background exports and worker-driven jobs wait for a separately approved worker.
+- Autoscale serves the website and API with zero workers. Inline Word (`.docx`) document exports, existing ready downloads and browser print remain available. Background PDF exports, workspace archive exports and worker-driven jobs wait for a separately approved worker.
 - Search engines' indexing of the pages the web server renders.
 - The site without its development notices: the banner, the metadata's "In development; not launched." and the
   home page's request for made-up details.

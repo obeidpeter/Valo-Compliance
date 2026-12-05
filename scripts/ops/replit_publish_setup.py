@@ -125,6 +125,8 @@ def deployment_secrets_manifest(*, profile, release_sha, release_source_sha256, 
     if profile == 'staging':
         manifest['VALO_STAGING_DATABASE_ID'] = database_id
         manifest['VALO_STAGING_PRIVATE_OBJECT_DIR'] = target_object_dir
+        has_pub, has_sec = bool(env.get('CLERK_PUBLISHABLE_KEY')), bool(env.get('CLERK_SECRET_KEY'))
+        require(has_pub == has_sec, 'CLERK_KEY_PAIR_REQUIRED')
         for key, prefix in (('CLERK_PUBLISHABLE_KEY', 'pk_test_'), ('CLERK_SECRET_KEY', 'sk_test_'),
                             ('PAYSTACK_SECRET_KEY', 'sk_test_')):
             if env.get(key):
@@ -134,6 +136,8 @@ def deployment_secrets_manifest(*, profile, release_sha, release_source_sha256, 
         manifest['VALO_RUNTIME_ACTIVATION'] = 'private-rehearsal-v1'
         manifest['VALO_PRODUCTION_DATABASE_ID'] = database_id
         manifest['VALO_PRODUCTION_PRIVATE_OBJECT_DIR'] = target_object_dir
+        has_pub, has_sec = bool(env.get('CLERK_PUBLISHABLE_KEY')), bool(env.get('CLERK_SECRET_KEY'))
+        require(has_pub == has_sec, 'CLERK_KEY_PAIR_REQUIRED')
         for key in ('CLERK_PUBLISHABLE_KEY', 'CLERK_SECRET_KEY', 'CLERK_PROXY_URL', 'PAYSTACK_SECRET_KEY'):
             if env.get(key):
                 manifest[key] = env[key]
@@ -365,6 +369,9 @@ def run_setup(args, env):
     secrets_path = write_private_secrets_file(
         args.secrets_out, manifest, repo, args.bundle_dir, overwrite=args.overwrite_secrets
     )
+    warnings = []
+    if not manifest.get('CLERK_PUBLISHABLE_KEY'):
+        warnings.append('CLERK_KEYS_OMITTED_WORKSPACE_SIGNIN_REQUIRES_CLERK_KEYS_AT_BUILD_AND_RUN')
     return {
         'profile': args.profile,
         'deploymentTarget': 'autoscale',
@@ -375,6 +382,7 @@ def run_setup(args, env):
         'bundleDir': str(Path(args.bundle_dir).absolute()),
         'secretsFile': str(secrets_path),
         'preflightPassed': True,
+        'warnings': warnings,
     }
 
 

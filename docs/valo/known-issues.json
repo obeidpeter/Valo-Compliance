@@ -28,7 +28,7 @@
     },
     {
       "id": "KI-006",
-      "summary": "Document exports run in development only, pending production storage, worker, recovery and privacy approval.",
+      "summary": "Background PDF and whole-workspace exports require a supervised worker (replit-reserved-vm-same-app); on Replit Autoscale (replit-autoscale-web), Word (.docx) document exports run inline while background PDF and workspace archive exports remain paused, and production customer traffic stays closed pending launch approval (KI-001).",
       "requirements": []
     },
     {

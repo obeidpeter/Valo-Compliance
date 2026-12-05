@@ -1,7 +1,16 @@
-import { Router } from "express";
+import { Router, type Request, type Response } from "express";
 import { reverificationError } from "@clerk/shared/authorization-errors";
 import { VerifySessionMfaResponse } from "@workspace/api-zod";
 import { verifiedStaffSession } from "../lib/valo-managed-session";
+
+/** ASVS 14.3.1: instruct the browser to drop cached responses and client storage when a session ends. */
+export function clearSessionDataHandler(_req: Request, res: Response): void {
+  res.set({
+    "Cache-Control": "private, no-store, max-age=0",
+    "Clear-Site-Data": '"cache", "storage"',
+  });
+  res.status(204).end();
+}
 
 /** A read-only provider check. It grants no application role and returns no
  * identity, token or session identifier. Reverification retries only this read. */

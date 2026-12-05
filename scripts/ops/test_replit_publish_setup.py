@@ -72,7 +72,22 @@ class ReplitPublishSetupTest(unittest.TestCase):
                 development_object_dir='/synthetic-bucket/development',
                 target_object_dir='/synthetic-bucket/staging',
                 session_secret=session,
-                env={'CLERK_SECRET_KEY': 'sk_live_forbidden'},
+                env={'CLERK_PUBLISHABLE_KEY': 'pk_test_fixture', 'CLERK_SECRET_KEY': 'sk_live_forbidden'},
+            )
+        with self.assertRaisesRegex(ArchiveError, 'CLERK_KEY_PAIR_REQUIRED'):
+            setup.deployment_secrets_manifest(
+                profile='staging',
+                release_sha='a' * 40,
+                release_source_sha256='b' * 64,
+                database_id='33333333-3333-4333-8333-333333333333',
+                trusted_origin='https://valo-preview.replit.app',
+                trusted_proxy_cidrs=setup.DEFAULT_REPLIT_PROXY_CIDRS,
+                service_dsn=service,
+                customer_dsn=customer,
+                development_object_dir='/synthetic-bucket/development',
+                target_object_dir='/synthetic-bucket/staging',
+                session_secret=session,
+                env={'CLERK_PUBLISHABLE_KEY': 'pk_test_fixture'},
             )
 
     def test_private_secrets_file_refuses_repo_and_bundle_paths_and_sets_owner_only_mode(self):

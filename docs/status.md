@@ -30,7 +30,7 @@ No recorded evidence at all: none.
 
 ## Tests cited as evidence
 
-`docs/registers/ci-evidence.json` holds 1161 citations of 864 tests for 127 requirements (decision 0010).
+`docs/registers/ci-evidence.json` holds 1164 citations of 866 tests for 127 requirements (decision 0010).
 A CI job fails when a test cited for it does not pass, and each run's `readiness-report` artifact lists every citation's result.
 A citation is partial evidence: it never accepts a requirement.
 
@@ -129,7 +129,7 @@ A citation is partial evidence: it never accepts a requirement.
 | PRO-001 | 3 | foundation |
 | PRO-002 | 7 | foundation, postgres, web-performance |
 | PRO-003 | 9 | foundation, postgres, web-performance |
-| PRV-001 | 15 | foundation, postgres, web-performance |
+| PRV-001 | 16 | foundation, postgres, web-performance |
 | PRV-002 | 3 | foundation |
 | PRV-003 | 18 | foundation, postgres, web-performance |
 | RUL-001 | 28 | foundation, web-performance |
@@ -142,12 +142,12 @@ A citation is partial evidence: it never accepts a requirement.
 | RUL-008 | 19 | foundation, postgres, web-performance |
 | RUL-009 | 4 | foundation, postgres |
 | SEC-001 | 11 | foundation, postgres |
-| SEC-002 | 16 | foundation, postgres |
+| SEC-002 | 17 | foundation, postgres |
 | SEC-003 | 21 | foundation, postgres, web-performance |
 | SEC-004 | 7 | foundation |
 | SEC-005 | 20 | foundation, postgres |
 | SEC-006 | 12 | foundation, postgres |
-| SEC-007 | 12 | foundation |
+| SEC-007 | 13 | foundation |
 | SEC-008 | 12 | foundation, postgres |
 | SRV-001 | 1 | foundation |
 | SRV-002 | 19 | foundation, postgres, web-performance |
