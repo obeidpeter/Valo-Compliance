@@ -27,6 +27,8 @@ const nextConfig = {
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "same-origin" },
+          // Browsers ignore HSTS on plain HTTP, so static files carry it everywhere HTTPS is served.
+          { key: "Strict-Transport-Security", value: "max-age=31536000" },
         ],
       },
       // The middleware keeps every page out of search engines until the owner's approval of the launch is in

@@ -3,7 +3,10 @@ import test from "node:test";
 import express, { type Request } from "express";
 import { createCheckAuthorization } from "@clerk/shared/authorization";
 import { makeVerifiedStaffSession, hasRecentBothFactors } from "./valo-managed-session";
-import { createSessionVerificationRouter } from "../routes/valo-session-verification";
+import {
+  clearSessionDataHandler,
+  createSessionVerificationRouter,
+} from "../routes/valo-session-verification";
 import { ValoProblem } from "../platform/valo-problem";
 import { admitsIdentity } from "../platform/synthetic-identities";
 
@@ -171,4 +174,20 @@ test("in staging a member of staff signs in only with a test account", async () 
   // Outside staging the same account signs in, as before.
   state.env = {};
   assert.equal((await authenticate({} as Request)).identityId, "user_controlled");
+});
+
+test("session clear handler sends Clear-Site-Data and private no-store headers", async () => {
+  const app = express();
+  app.post("/session/clear", clearSessionDataHandler);
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((r) => server.once("listening", r));
+  const url = "http://127.0.0.1:" + (server.address() as { port: number }).port + "/session/clear";
+  try {
+    const response = await fetch(url, { method: "POST" });
+    assert.equal(response.status, 204);
+    assert.equal(response.headers.get("clear-site-data"), '"cache", "storage"');
+    assert.equal(response.headers.get("cache-control"), "private, no-store, max-age=0");
+  } finally {
+    await new Promise<void>((r) => server.close(() => r()));
+  }
 });

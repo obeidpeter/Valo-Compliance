@@ -905,18 +905,23 @@
       "bears_on": [
         "SEC-002"
       ],
-      "control": "The API's answers and the web app's pages ask browsers to use HTTPS for a year (HSTS). The API's answers are tested.",
+      "control": "The API's answers and the web app's pages and static files ask browsers to use HTTPS for a year (HSTS), verified across the API and Next.js static header configuration.",
       "code": [
         "artifacts/api-server/src/platform/security-headers.ts#securityHeaders",
-        "artifacts/valo/middleware.ts"
+        "artifacts/valo/middleware.ts",
+        "artifacts/valo/next.config.mjs"
       ],
       "tests": [
         {
           "file": "artifacts/api-server/src/routes/valo-reflection.integration.test.ts",
           "test": "hostile text sent to every operation in the contract comes back only inside JSON with the security headers, fails no route, and stays text in the database and its searches"
+        },
+        {
+          "file": "artifacts/valo/src/lib/content-security-policy.test.ts",
+          "test": "Next.js static file headers include HSTS, nosniff and same-origin referrer policy"
         }
       ],
-      "gap": "The web server's static files carry no HSTS, and no policy covers subdomains, which Level 2 asks for; both wait on the production domain."
+      "gap": "No policy covers subdomains (includeSubDomains), which Level 2 asks for; that waits on the production domain."
     },
     {
       "id": "v5.0.0-3.4.2",
@@ -3236,21 +3241,26 @@
     {
       "id": "v5.0.0-13.4.5",
       "level": 2,
-      "status": "partly met",
+      "status": "met",
       "bears_on": [
         "SEC-007"
       ],
-      "control": "The API serves no copy of its contract, and outside development it answers only its health check.",
+      "control": "The API serves no copy of its contract or debug tooling, returns 404 for /api/development/* outside development, and in unlaunched production answers only /api/healthz; CI inventories and verifies the mounted routes.",
       "code": [
+        "artifacts/api-server/src/app.ts",
+        "artifacts/api-server/src/platform/production-gate.ts",
         "artifacts/api-server/src/platform/valo-development-runtime.ts"
       ],
       "tests": [
         {
           "file": "artifacts/api-server/src/platform/valo-development-runtime.test.ts",
           "test": "explicit development only; empty markers are absent, every nonempty marker rejects"
+        },
+        {
+          "file": "artifacts/api-server/src/platform/production-routes.test.ts",
+          "test": "production route inventory excludes contract files and development tooling, gates unlaunched routes, and sends Clear-Site-Data on session end"
         }
-      ],
-      "gap": "No test lists what production serves."
+      ]
     },
     {
       "id": "v5.0.0-14.1.1",
@@ -3396,15 +3406,24 @@
     {
       "id": "v5.0.0-14.3.1",
       "level": 1,
-      "status": "partly met",
+      "status": "met",
       "bears_on": [
         "PRV-001"
       ],
-      "control": "When a session ends or another account signs in, the page drops what it held: the checker's hand-off and the screens of the account before.",
+      "control": "When a session ends or another account signs in, the page drops what it held (checker hand-off, sessionStorage and previous account screens) and calls POST /api/session/clear, which returns Clear-Site-Data: \"cache\", \"storage\".",
       "code": [
-        "artifacts/valo/src/components/account-state-boundary.tsx"
+        "artifacts/valo/src/components/account-state-boundary.tsx",
+        "artifacts/valo/src/lib/session-clear.ts#clearBrowserSessionData",
+        "artifacts/valo/src/components/site-shell.tsx",
+        "artifacts/valo/src/islands/identity-bridge.tsx",
+        "artifacts/api-server/src/routes/valo-session-verification.ts#clearSessionDataHandler"
       ],
-      "gap": "No Clear-Site-Data header is sent when a session ends.",
+      "tests": [
+        {
+          "file": "artifacts/api-server/src/platform/production-routes.test.ts",
+          "test": "production route inventory excludes contract files and development tooling, gates unlaunched routes, and sends Clear-Site-Data on session end"
+        }
+      ],
       "checks": [
         {
           "job": "foundation",
@@ -3444,10 +3463,11 @@
       "bears_on": [
         "PRV-001"
       ],
-      "control": "CI restricts browser storage in the web app to three reviewed non-secret modules: theme preference, hidden document IDs and, only while a visitor signs up from the checker, tab-scoped sessionStorage answers for up to 30 minutes, cleared on sign-out.",
+      "control": "CI restricts browser storage in the web app to four reviewed non-secret modules: theme preference, hidden document IDs, temporary tab-scoped checker hand-off (up to 30 minutes), and the write-free sign-out clear helper.",
       "code": [
         "artifacts/valo/src/lib/checker-handoff.ts",
         "artifacts/valo/src/lib/document-list-helpers.ts",
+        "artifacts/valo/src/lib/session-clear.ts#clearBrowserSessionData",
         "artifacts/valo/src/components/account-state-boundary.tsx"
       ],
       "tests": [

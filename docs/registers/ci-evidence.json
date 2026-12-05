@@ -8127,6 +8127,27 @@
       "file": "artifacts/api-server/src/modules/privacy/processing-inventory.test.ts",
       "test": "every external host allowed by the web app's content security policy is named in the processor review (PRV-002)",
       "proves": "Every external HTTPS host permitted by the production web Content-Security-Policy (including Clerk image, bot-protection and telemetry hosts and Cloudflare challenge host) is documented in docs/valo/processor-review.md (ASVS v5.0.0-13.1.1, 14.2.3)."
+    },
+    {
+      "requirement": "SEC-002",
+      "job": "foundation",
+      "file": "artifacts/valo/src/lib/content-security-policy.test.ts",
+      "test": "Next.js static file headers include HSTS, nosniff and same-origin referrer policy",
+      "proves": "The Next.js global /:path* header configuration sends Strict-Transport-Security: max-age=31536000 alongside X-Content-Type-Options: nosniff and Referrer-Policy: same-origin on pages and static assets (ASVS v5.0.0-3.4.1)."
+    },
+    {
+      "requirement": "SEC-007",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/production-routes.test.ts",
+      "test": "production route inventory excludes contract files and development tooling, gates unlaunched routes, and sends Clear-Site-Data on session end",
+      "proves": "The API route inventory mounts no OpenAPI/Swagger/GraphQL/debug/metrics endpoints, returns 404 for /api/development/* outside development, and refuses every unlaunched production path except /api/healthz (ASVS v5.0.0-13.4.5)."
+    },
+    {
+      "requirement": "PRV-001",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/platform/production-routes.test.ts",
+      "test": "production route inventory excludes contract files and development tooling, gates unlaunched routes, and sends Clear-Site-Data on session end",
+      "proves": "POST /api/session/clear enforces same-origin protection and responds with Clear-Site-Data: \"cache\", \"storage\" and Cache-Control: private, no-store, max-age=0 when a browser session ends (ASVS v5.0.0-14.3.1)."
     }
   ]
 }

@@ -94,3 +94,16 @@ test("the compiled development site may be shown in the workspace preview, and k
       ["'none'"],
     );
 });
+
+test("Next.js static file headers include HSTS, nosniff and same-origin referrer policy", async () => {
+  const { default: nextConfig } = await import("../../next.config.mjs");
+  const rules = await nextConfig.headers();
+  const globalRule = rules.find((rule: { source: string }) => rule.source === "/:path*");
+  assert.ok(globalRule, "expected global /:path* header rule in next.config.mjs");
+  const headerMap = new Map(
+    globalRule.headers.map((entry: { key: string; value: string }) => [entry.key, entry.value]),
+  );
+  assert.equal(headerMap.get("X-Content-Type-Options"), "nosniff");
+  assert.equal(headerMap.get("Referrer-Policy"), "same-origin");
+  assert.equal(headerMap.get("Strict-Transport-Security"), "max-age=31536000");
+});

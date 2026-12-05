@@ -192,12 +192,25 @@ Slice 6 closed the remaining code- and documentation-fixable ASVS gaps:
   [security-controls-reference.md](../valo/security-controls-reference.md) covering cross-field rules,
   entry-point authentication strength and field-level authorization (2.1.2, 6.1.3, 6.3.4, 8.1.2).
 
+Slice 7 closed three more code-verifiable ASVS gaps:
+- **Static-file HSTS** (`artifacts/valo/next.config.mjs` and `content-security-policy.test.ts`): sends
+  `Strict-Transport-Security: max-age=31536000` on the global `/:path*` header rule covering static files
+  as well as pages, leaving only `includeSubDomains` pending the production domain (3.4.1).
+- **Production route inventory** (`artifacts/api-server/src/platform/production-routes.test.ts`):
+  inventories mounted routes to confirm no OpenAPI/Swagger/GraphQL/debug/metrics endpoints exist, proves
+  `/api/development/*` returns `404` outside development, and verifies unlaunched production answers only
+  `/api/healthz` (13.4.5).
+- **Session-end browser data clearing** (`POST /api/session/clear` in `valo-session-verification.ts` +
+  `valo.ts`, called by `clearBrowserSessionData` in `session-clear.ts` before `signOut` in `SiteShell` and
+  `IdentityBridge`): clears `sessionStorage` and emits `Clear-Site-Data: "cache", "storage"` behind
+  same-origin CSRF protection (14.3.1).
+
 ## What the map finds
 
 | Status | Requirements |
 | --- | --- |
-| met | 103 |
-| partly met | 22 |
+| met | 105 |
+| partly met | 20 |
 | untested | 0 |
 | not met | 1 |
 | not applicable | 63 |
@@ -218,7 +231,7 @@ Slice 6 closed the remaining code- and documentation-fixable ASVS gaps:
   a network allowlist and the database's transport.
 
 What is left falls to the plan's later rows and to the launch:
-- **Small hardening** (Phase 7): HSTS on static files and subdomains once the domain is known; and
+- **Small hardening** (Phase 7): HSTS `includeSubDomains` once the production domain is known; and
   a time frame for routine updates outside advisories, which is the owner's.
 - **Alerts that reach a person** (Phase 7): logs to a system of their own, which waits for the owner.
   Each request's log line now names its route (16.2.1), refused input is counted as a security event

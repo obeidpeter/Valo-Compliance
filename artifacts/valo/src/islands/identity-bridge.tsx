@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { ClerkProvider, useAuth, useClerk, useUser } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { basePath } from "@/lib/env";
+import { clearBrowserSessionData } from "@/lib/session-clear";
 import { publishIdentity } from "./identity-store";
 
 /** Tells the page's islands who the identity provider says the visitor is. */
@@ -27,7 +28,10 @@ function Publish() {
       sessionId: auth.sessionId,
       email,
       initials: (signedIn.firstName?.[0] ?? email[0] ?? "V").toUpperCase(),
-      signOut: () => clerk.signOut({ redirectUrl: basePath || "/" }),
+      signOut: async () => {
+        await clearBrowserSessionData();
+        return clerk.signOut({ redirectUrl: basePath || "/" });
+      },
     });
   }, [auth.isLoaded, auth.userId, auth.sessionId, user.isLoaded, user.user, clerk]);
   return null;

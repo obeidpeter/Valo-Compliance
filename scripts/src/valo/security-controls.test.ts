@@ -153,6 +153,7 @@ test("browser storage in the web app is limited to the reviewed non-secret keys 
     "artifacts/valo/src/lib/theme.ts",
     "artifacts/valo/src/lib/document-list-helpers.ts",
     "artifacts/valo/src/lib/checker-handoff.ts",
+    "artifacts/valo/src/lib/session-clear.ts",
   ]);
   const files = walkSourceFiles("artifacts/valo/src", false);
   const found: string[] = [];
@@ -164,7 +165,12 @@ test("browser storage in the web app is limited to the reviewed non-secret keys 
   assert.deepEqual(
     found.sort(compare),
     [...allowedStorageFiles].sort(compare),
-    "only the three reviewed modules may access browser storage",
+    "only the four reviewed modules may access browser storage",
+  );
+  const sessionClear = readFileSync(join(repositoryRoot, "artifacts/valo/src/lib/session-clear.ts"), "utf8");
+  assert.ok(
+    sessionClear.includes("sessionStorage.clear()") && !/\bsetItem\b/.test(sessionClear),
+    "session-clear.ts may only clear browser storage and never write keys",
   );
   const boundary = readFileSync(
     join(repositoryRoot, "artifacts/valo/src/components/account-state-boundary.tsx"),

@@ -90,7 +90,7 @@ import { allows } from "../platform/profile-capabilities";
 import { supportCustomerRouter, supportOperationsRouter } from "./valo-support-lifecycle";
 
 import { customerPaymentConcernsRouter, financePaymentConcernsRouter } from "./valo-payment-concerns";
-import { createSessionVerificationRouter } from "./valo-session-verification";
+import { clearSessionDataHandler, createSessionVerificationRouter } from "./valo-session-verification";
 import { makeStaffGate } from "../middlewares/valo-staff-gate";
 import { createManualLibraryRouter, premiumManualTemplateRouter } from "./valo-manual-library";
 import { sourceControlsRouter, correctionNoticesRouter } from "./valo-source-controls";
@@ -103,6 +103,7 @@ import { unsubscribeRouter } from "./valo-unsubscribe";
 import { pageTimingRouter } from "./valo-page-timing";
 const router = Router();
 router.use(createSessionVerificationRouter());
+router.post("/session/clear", sameOriginMutation, clearSessionDataHandler);
 router.use(publicAccessRouter);
 router.use(unsubscribeRouter);
 router.use(pageTimingRouter);
