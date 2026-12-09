@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import type { CataloguePage, PublicCoverage, ReleasedResource } from "@workspace/api-client-react";
 import {
   GetPublicCoverageResponse,
@@ -29,6 +30,7 @@ export default async function IndustryPage({ params }: Params) {
     ),
   ]);
   const origin = metadataOrigin();
+  const nonce = (await headers()).get("x-valo-nonce") ?? undefined;
   const industry = coverage.ok ? coverage.data.industries.find((item) => item.slug === slug) : undefined;
   return (
     <>
@@ -39,6 +41,7 @@ export default async function IndustryPage({ params }: Params) {
             { name: "Industries", path: "/industries" },
             { name: industryName(industry.title) },
           ])}
+          {...(nonce ? { nonce } : {})}
         />
       )}
       <IndustryDetail

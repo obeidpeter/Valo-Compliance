@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { PageHeader } from "@/components/page-parts";
 import { PublicLink } from "@/components/public-link";
-import { extractNodeText, faqStructuredData, StructuredData } from "@/components/structured-data";
 import { HelpFilter } from "@/islands/help-filter";
 import { launchedSite } from "@/lib/launch";
 import { backgroundJobsPaused } from "@/lib/env";
@@ -170,15 +169,8 @@ const NUMBERED = GROUPS.map((group, index) => ({
 }));
 
 export default function Help() {
-  const faqEntries = GROUPS.flatMap((group) =>
-    group.questions.map(([question, answer]) => ({
-      question,
-      answer: extractNodeText(answer),
-    })),
-  );
   return (
     <div className="mx-auto max-w-4xl px-5 py-14 lg:px-8">
-      <StructuredData data={faqStructuredData(faqEntries)} />
       <PageHeader eyebrow="Help" title="Questions and answers">
         Choose the task you need help with. Cannot sign in?{" "}
         <PublicLink href="/account-access" className="text-primary underline underline-offset-4">

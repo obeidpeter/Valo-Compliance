@@ -196,7 +196,16 @@ export function Library({
         className="btn btn-secondary mt-3 sm:hidden"
       >
         <SlidersHorizontal aria-hidden="true" className="size-4" />
-        Filters{activeFilterCount > 0 ? ` (${formatCount(activeFilterCount)})` : ""}
+        Filters
+        {activeFilterCount > 0 && (
+          <span
+            aria-hidden="true"
+            className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary/15 px-1.5 font-mono text-xs text-primary"
+            data-testid="badge-active-filter-count"
+          >
+            {formatCount(activeFilterCount)}
+          </span>
+        )}
         <ChevronDown aria-hidden="true" className={filtersOpen ? "size-4 rotate-180" : "size-4"} />
       </button>
       <div id="library-filters" className={filtersOpen ? "block" : "hidden sm:block"}>

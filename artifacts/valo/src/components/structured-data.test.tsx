@@ -24,12 +24,17 @@ test("safeJsonLd escapes script-breaking characters while staying valid JSON", (
   });
 });
 
-test("StructuredData renders an inline application/ld+json script block with parseable JSON", () => {
+test("StructuredData renders an inline application/ld+json script block with optional CSP nonce", () => {
   const html = renderToStaticMarkup(
-    <StructuredData data={websiteStructuredData("https://synthetic-valo.example")} />,
+    <StructuredData
+      data={websiteStructuredData("https://synthetic-valo.example")}
+      nonce="synthetic-nonce-123"
+    />,
   );
-  const match = /^<script type="application\/ld\+json">([\s\S]+)<\/script>$/.exec(html);
-  assert.ok(match, "expected a single JSON-LD script tag");
+  const match = /^<script type="application\/ld\+json" nonce="synthetic-nonce-123">([\s\S]+)<\/script>$/.exec(
+    html,
+  );
+  assert.ok(match, "expected a single JSON-LD script tag carrying the CSP nonce");
   const parsed = JSON.parse(match[1]!);
   assert.equal(parsed["@context"], "https://schema.org");
   assert.equal(parsed["@graph"].length, 2);

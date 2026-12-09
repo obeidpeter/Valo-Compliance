@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import type { BuildStatus, ReleasedTemplate } from "@workspace/api-client-react";
 import { GetBuildStatusResponse, GetReleasedTemplateResponse } from "@workspace/api-zod";
 import { breadcrumbStructuredData, StructuredData } from "@/components/structured-data";
@@ -20,6 +21,7 @@ export default async function TemplatePage({ params }: Params) {
     readForPage<BuildStatus>("/public/status", GetBuildStatusResponse),
   ]);
   const origin = metadataOrigin();
+  const nonce = (await headers()).get("x-valo-nonce") ?? undefined;
   return (
     <>
       {origin && read.ok && (
@@ -29,6 +31,7 @@ export default async function TemplatePage({ params }: Params) {
             { name: "Templates", path: "/library" },
             { name: read.data.title },
           ])}
+          {...(nonce ? { nonce } : {})}
         />
       )}
       <TemplateDetail

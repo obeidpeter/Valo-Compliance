@@ -7,7 +7,19 @@ let keeper: MutationObserver | undefined;
 
 function showHeldTitle() {
   const title = held.at(-1);
-  if (title !== undefined && document.title !== title) document.title = title;
+  if (title === undefined) return;
+  // Next.js streaming metadata can render <title> inside a hidden node in document.body before
+  // hoisting it. Keeping a <title> inside document.head ensures document.title stays ahead in tree
+  // order and stays governed by the head observer even if body metadata hydrates later.
+  const headTitle = document.head.querySelector("title");
+  if (!headTitle) {
+    const el = document.createElement("title");
+    el.textContent = title;
+    document.head.prepend(el);
+    return;
+  }
+  if (headTitle.textContent !== title) headTitle.textContent = title;
+  if (document.title !== title) document.title = title;
 }
 
 /**

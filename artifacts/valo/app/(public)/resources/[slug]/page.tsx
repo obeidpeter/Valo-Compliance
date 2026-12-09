@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import type { CataloguePage, ReleasedResource } from "@workspace/api-client-react";
 import { GetReleasedResourceResponse, ListPublicCatalogueResponse } from "@workspace/api-zod";
 import { KIND_LABEL } from "@/lib/resource-kind";
@@ -30,6 +31,7 @@ export default async function ResourcePage({ params }: Params) {
       : undefined,
   ]);
   const origin = metadataOrigin();
+  const nonce = (await headers()).get("x-valo-nonce") ?? undefined;
   const path = `/resources/${encodeURIComponent(slug)}`;
   return (
     <>
@@ -44,6 +46,7 @@ export default async function ResourcePage({ params }: Params) {
               dateModified: read.data.reviewedAt,
               section: KIND_LABEL[read.data.kind] ?? read.data.kind,
             })}
+            {...(nonce ? { nonce } : {})}
           />
           <StructuredData
             data={breadcrumbStructuredData(origin, [
@@ -51,6 +54,7 @@ export default async function ResourcePage({ params }: Params) {
               { name: "Guides", path: "/resources" },
               { name: read.data.title },
             ])}
+            {...(nonce ? { nonce } : {})}
           />
         </>
       )}

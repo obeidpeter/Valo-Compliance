@@ -13,10 +13,21 @@ export function safeJsonLd(data: StructuredDataNode): string {
     .replaceAll("\u2029", "\\u2029");
 }
 
-/** Renders a schema.org JSON-LD script block cleanly in React 19 without dangerouslySetInnerHTML. */
-export function StructuredData({ data }: { data: StructuredDataNode | null | undefined }) {
+/** Renders a schema.org JSON-LD script block cleanly in React 19 without dangerouslySetInnerHTML,
+ * carrying the per-response CSP nonce so strict script-nonce and hostile-markup checks pass. */
+export function StructuredData({
+  data,
+  nonce,
+}: {
+  data: StructuredDataNode | null | undefined;
+  nonce?: string;
+}) {
   if (!data) return null;
-  return <script type="application/ld+json">{safeJsonLd(data)}</script>;
+  return (
+    <script type="application/ld+json" {...(nonce ? { nonce } : {})}>
+      {safeJsonLd(data)}
+    </script>
+  );
 }
 
 /** Flattens visible ReactNode content (strings, numbers, nested links/elements) into clean plain text

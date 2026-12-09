@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import type {
   BuildStatus,
   CataloguePage,
@@ -94,9 +95,10 @@ export default async function HomePage() {
   ]);
   const industries = new Map(coverage.ok ? coverage.data.industries.map((i) => [i.slug, i.title]) : []);
   const origin = metadataOrigin();
+  const nonce = (await headers()).get("x-valo-nonce") ?? undefined;
   return (
     <>
-      {origin && <StructuredData data={websiteStructuredData(origin)} />}
+      {origin && <StructuredData data={websiteStructuredData(origin)} {...(nonce ? { nonce } : {})} />}
       <SignedInRedirect />
       <Home
         templates={status.ok ? status.data.publishedTemplates : undefined}
