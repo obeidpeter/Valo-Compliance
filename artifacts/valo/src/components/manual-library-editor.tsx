@@ -1282,7 +1282,7 @@ export function ManualLibraryEditor({ onDirtyChange }: { onDirtyChange: (dirty: 
         }}
       >
         <h3 id={leaveHeadingId} className="font-display text-2xl">
-          Leave unsaved library edits?
+          Leave unsaved draft edits?
         </h3>
         <p className="mt-3 text-sm">
           Your edits to this draft have not been saved yet. Stay to save them, or discard them before leaving.
