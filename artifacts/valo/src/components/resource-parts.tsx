@@ -1,16 +1,11 @@
 import { SiteLinkTo as Link } from "./site-link";
 import { Fragment } from "react";
-import type { ReleasedResource, ReleasedResourceKind } from "@workspace/api-client-react";
+import type { ReleasedResource } from "@workspace/api-client-react";
 import { formatDay } from "@/lib/format";
+import { KIND_LABEL } from "@/lib/resource-kind";
 import { safeExternalHref } from "@/lib/safe-href";
 
-export const KIND_LABEL: Record<ReleasedResourceKind, string> = {
-  guidance: "Regulatory guidance",
-  guide: "Practical guide",
-  industry_introduction: "Industry introduction",
-  industry_pack: "Industry walkthrough",
-  location_pack: "Location pack",
-};
+export { KIND_LABEL };
 
 export const liveContent = { refetchInterval: 60000, refetchOnWindowFocus: true } as const;
 
@@ -38,7 +33,7 @@ export function estimateReadingMinutes(text: string): number {
 /** Extracts deterministic section jump links for a guide whose paragraphs match configured sections. */
 export function plainTextHeadings(
   text: string,
-  sections?: readonly (readonly [string, string])[] | undefined,
+  sections?: readonly (readonly [string, string])[],
 ): { id: string; label: string }[] {
   if (!sections?.length) return [];
   const paras = text

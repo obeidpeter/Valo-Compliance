@@ -41,9 +41,9 @@ test("extractNodeText flattens nested elements and builders produce valid schema
   const text = extractNodeText(
     <>
       Open{" "}
-      <a href="/checker">
+      <strong>
         <span>Check requirements</span>
-      </a>{" "}
+      </strong>{" "}
       for free.
     </>,
   );

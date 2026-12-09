@@ -1,6 +1,6 @@
 import type { CataloguePage, ReleasedResource } from "@workspace/api-client-react";
 import { GetReleasedResourceResponse, ListPublicCatalogueResponse } from "@workspace/api-zod";
-import { KIND_LABEL } from "@/components/resource-parts";
+import { KIND_LABEL } from "@/lib/resource-kind";
 import {
   articleStructuredData,
   breadcrumbStructuredData,
