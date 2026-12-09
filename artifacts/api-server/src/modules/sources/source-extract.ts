@@ -56,16 +56,19 @@ export async function extractSource(bytes: Buffer, mime: string, maximumBytes = 
       ...chromiumLaunchPath(),
       headless: true,
       timeout: 15000,
-      args: ["--no-sandbox", "--disable-dev-shm-usage"],
+      args: ["--disable-dev-shm-usage"],
     });
     const timer = setTimeout(() => {
-      void browser.close();
+      void browser.close().catch(() => {
+        // Expected when the browser already exited before the extraction timeout fired.
+      });
     }, 15000);
     try {
       const context = await browser.newContext({ javaScriptEnabled: false, serviceWorkers: "block" });
       await context.route("**/*", (route) => route.abort());
       const page = await context.newPage();
-      await page.setContent(bytes.toString("utf8"), { waitUntil: "domcontentloaded", timeout: 10000 });
+      const isolatedHtml = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'">${bytes.toString("utf8")}`;
+      await page.setContent(isolatedHtml, { waitUntil: "domcontentloaded", timeout: 10000 });
       title = (await page.title()).slice(0, 500) || null;
       await page
         .locator("script,style,template")

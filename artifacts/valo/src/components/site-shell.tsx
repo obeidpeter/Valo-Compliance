@@ -342,7 +342,7 @@ function WorkspaceQuickFinder() {
         id: "task-" + t.id,
         label: t.title,
         description: t.dueDate ? `Open task · Due ${t.dueDate}` : "Open task",
-        href: "/workspace/tasks",
+        href: `/workspace/tasks?q=${encodeURIComponent(t.title)}`,
         group: "Your tasks",
         keywords: `${t.title} ${t.notes} task`,
       }));

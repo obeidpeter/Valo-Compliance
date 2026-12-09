@@ -22,7 +22,7 @@ import { activeTemplatePrices, isFreeBaselineTemplate, liveOperationalVersions }
 import { authorizeWorkspaceRead, authorizeWorkspaceWrite, type WorkspaceActor } from "../workspaces";
 import { commercialSettingChoice } from "../commercial-settings";
 import { ValoProblem } from "../../platform/valo-problem";
-import { consumeQuota, quotaLimit, quotaSubjectHash } from "../../lib/valo-quota";
+import { consumeQuotas, quotaLimit, quotaSubjectHash } from "../../lib/valo-quota";
 import {
   assertOrderMatch,
   paymentEventFinding,
@@ -72,19 +72,30 @@ async function limit(tx: Tx, actor: WorkspaceActor) {
   // SEC-005: ten a minute and an account limit of a hundred a day, each in a counter of its own. One
   // counter for both would carry the day's count, which the alerts read against the minute's
   // ceiling, and in each day's first minute both windows would share one row.
-  for (const [bucket, window] of [
-    ["checkout-create", "minute"],
-    ["checkout-create-day", "day"],
-  ] as const) {
-    const q = await consumeQuota(bucket, hash, quotaLimit(bucket), window, tx);
-    if (!q.allowed)
-      throw new ValoProblem(
-        429,
-        `Purchase request limit reached. Retry in ${q.retryAfter} seconds; saved orders are unchanged.`,
-        undefined,
-        q.retryAfter,
-      );
-  }
+  const { decision: q } = await consumeQuotas(
+    [
+      {
+        bucket: "checkout-create",
+        subjectHash: hash,
+        limit: quotaLimit("checkout-create"),
+        window: "minute",
+      },
+      {
+        bucket: "checkout-create-day",
+        subjectHash: hash,
+        limit: quotaLimit("checkout-create-day"),
+        window: "day",
+      },
+    ],
+    tx,
+  );
+  if (!q.allowed)
+    throw new ValoProblem(
+      429,
+      `Purchase request limit reached. Retry in ${q.retryAfter} seconds; saved orders are unchanged.`,
+      undefined,
+      q.retryAfter,
+    );
 }
 function display(
   order: typeof valoOrders.$inferSelect,
@@ -570,7 +581,7 @@ async function priceOrder(
           workspaceId: actor.workspaceId,
           requestedBy: actor.identityId,
           requestKey: input.requestKey,
-          reference: `valo-test-${id}`,
+          reference: `${paymentsMode() === "live" ? "valo" : "valo-test"}-${id}`,
           ...priceOrderTerms(price),
           // The database refuses any rule but the one in effect, which this transaction holds.
           carriesToLaterEditions: carries,
@@ -666,7 +677,7 @@ async function createBundleOrder(
           workspaceId: actor.workspaceId,
           requestedBy: actor.identityId,
           requestKey: input.requestKey,
-          reference: `valo-test-${id}`,
+          reference: `${paymentsMode() === "live" ? "valo" : "valo-test"}-${id}`,
           ...bundleOrderTerms(version, templates),
           // The database refuses any rule but the one in effect, which this transaction holds.
           carriesToLaterEditions: carries,

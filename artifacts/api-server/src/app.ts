@@ -47,9 +47,9 @@ app.use(productionGate());
 // Each of the API's own requests is counted for the alerts on failures and time (NFR-003); production,
 // which answers only the health check until the launch, counts nothing until then.
 app.use(requestCounting());
-app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 // Before every route, so each refusal is counted for the security alerts (SEC-008).
 app.use(securitySignals());
+app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 app.use(paystackWebhookRouter);
 app.use(emailWebhookRouter);
 // A mail service's one-click unsubscribe request (RFC 8058), which is no browser's and no member's either.

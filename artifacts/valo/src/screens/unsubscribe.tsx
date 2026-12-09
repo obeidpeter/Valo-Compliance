@@ -1,7 +1,12 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useSearch } from "wouter";
 import { CheckCircle2, Loader2 } from "lucide-react";
-import { useUnsubscribe } from "@workspace/api-client-react";
+import {
+  getGetReminderPreferencesQueryKey,
+  getListRemindersQueryKey,
+  useUnsubscribe,
+} from "@workspace/api-client-react";
 import { PageHeader } from "@/components/states";
 import { describeError } from "@/lib/describe-error";
 import { useDocumentTitle } from "@/lib/document-title";
@@ -15,6 +20,7 @@ export default function Unsubscribe() {
   useDocumentTitle("Stop reminder emails — Valo");
   // Read once: the link's token is the page's whole input, and it is sent nowhere until the button is pressed.
   const [token] = useState(new URLSearchParams(useSearch()).get("t") ?? "");
+  const qc = useQueryClient();
   const mutation = useUnsubscribe();
   const inValo = (
     <>
@@ -73,7 +79,17 @@ export default function Unsubscribe() {
               type="button"
               className="btn btn-primary"
               disabled={mutation.isPending}
-              onClick={() => mutation.mutate({ data: { token } })}
+              onClick={() =>
+                mutation.mutate(
+                  { data: { token } },
+                  {
+                    onSuccess: () => {
+                      void qc.invalidateQueries({ queryKey: getGetReminderPreferencesQueryKey() });
+                      void qc.invalidateQueries({ queryKey: getListRemindersQueryKey() });
+                    },
+                  },
+                )
+              }
               data-testid="button-unsubscribe"
             >
               {mutation.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} Stop reminder

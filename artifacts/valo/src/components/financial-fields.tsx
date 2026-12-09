@@ -153,13 +153,13 @@ function parse(
   for (const key of ["deliveryKobo", "discountPercent", "taxPercent", "taxBaseKobo", "disputedKobo"] as const)
     delete preserved[key];
   const extras: Partial<FinancialInput> = {};
-  for (const [key, value] of [
-    ["deliveryKobo", t.delivery],
-    ["taxBaseKobo", t.taxBase],
-    ["disputedKobo", t.disputed],
+  for (const [key, fieldKey, value] of [
+    ["deliveryKobo", "delivery", t.delivery],
+    ["taxBaseKobo", "taxBase", t.taxBase],
+    ["disputedKobo", "disputed", t.disputed],
   ] as const) {
     if (value.trim()) {
-      const v = chk(key, value);
+      const v = chk(fieldKey, value);
       if (v !== null) extras[key] = v;
     }
   }

@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  getListManualLibraryQueryKey,
+  getListOwnerGuidanceQueryKey,
+  getListOwnerPricesQueryKey,
   getListRetainedDraftsQueryKey,
   loadRetainedDrafts,
   useListRetainedDrafts,
@@ -79,7 +82,6 @@ export function RetainedDrafts() {
         setMessage(`Filed ${formatCount(filed)} so far…`);
         if (result.remaining === 0 || result.loaded.length === 0) break;
       }
-      await client.invalidateQueries({ queryKey: ["listManualLibrary"] });
       setMessage(
         load === "form_text"
           ? `Filed the form text of ${formatCount(filed)} ${filed === 1 ? "template" : "templates"} as a new draft version. Each is private until it is published.`
@@ -93,6 +95,11 @@ export function RetainedDrafts() {
       setError(describeError(e).message);
       if (filed) setMessage(`Filed ${formatCount(filed)} before the error.`);
     } finally {
+      if (filed > 0) {
+        await client.invalidateQueries({ queryKey: getListManualLibraryQueryKey() });
+        void client.invalidateQueries({ queryKey: getListOwnerGuidanceQueryKey() });
+        void client.invalidateQueries({ queryKey: getListOwnerPricesQueryKey() });
+      }
       setBusy(false);
     }
   }

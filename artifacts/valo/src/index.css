@@ -102,7 +102,7 @@
   --accent-foreground: 155 42% 18%;
   --destructive: 6 58% 40%;
   --destructive-foreground: 40 33% 97%;
-  --input: 36 16% 80%;
+  --input: 36 12% 52%;
   --ring: 155 42% 30%;
   --chart-1: 155 42% 24%;
   --chart-2: 38 52% 50%;
@@ -174,9 +174,9 @@
   --muted-foreground: 36 10% 66%;
   --accent: 155 25% 18%;
   --accent-foreground: 40 25% 92%;
-  --destructive: 6 60% 55%;
+  --destructive: 6 74% 66%;
   --destructive-foreground: 30 8% 10%;
-  --input: 30 6% 30%;
+  --input: 30 7% 44%;
   --ring: 152 38% 52%;
   --chart-1: 152 38% 52%;
   --chart-2: 38 52% 60%;

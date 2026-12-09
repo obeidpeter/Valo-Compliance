@@ -1,8 +1,7 @@
-import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { digest, sha256, type PublicationBundle } from "@workspace/valo-core";
 import { GUIDE_SHARED_WORDS_LIMIT } from "./guidance-copying";
-import { publicationWorkspaceRoot } from "./operational-policy";
+import { publicationWorkspaceRoot, readCachedPolicyFile } from "./operational-policy";
 import { operationalRestrictionsSchema } from "./operational-restrictions";
 import { guidanceOfficialHosts } from "../../platform/guidance-hosts";
 
@@ -70,7 +69,8 @@ export async function guidancePolicy(
   options: { approvedHash?: string | null; read?: (path: string) => Promise<string> } = {},
 ) {
   const read =
-    options.read ?? ((path: string) => readFile(resolve(publicationWorkspaceRoot(), path), "utf8"));
+    options.read ??
+    ((path: string) => readCachedPolicyFile(resolve(publicationWorkspaceRoot(), path)).then((f) => f.text));
   const approvedHash =
     options.approvedHash === undefined ? guidancePolicyApprovedHash() : options.approvedHash;
   const text = await read(GUIDANCE_POLICY_PATH),

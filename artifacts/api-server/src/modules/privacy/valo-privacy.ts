@@ -28,7 +28,7 @@ import {
 import { quotaSubjectHash } from "../../lib/valo-quota";
 import { ValoProblem } from "../../platform/valo-problem";
 import { privacyKey, privacySigner } from "../../lib/valo-privacy-keys";
-import { assertCapability } from "../../platform/profile-capabilities";
+import { allows, assertCapability } from "../../platform/profile-capabilities";
 import { removedPrivateText, verifiedPrivacyRedaction } from "./valo-privacy-redactions";
 import { workspaceUnderHold } from "./valo-workspace-hold";
 import {
@@ -565,10 +565,15 @@ export function availablePrivacyActions(row: PrivacyRow, identityId: string) {
     if (row.kind === "correction") actions.push("record_correction");
     try {
       assertCapability("privacy");
-      if (row.kind === "deletion" && /^(synthetic-|privacy-fixture-)/.test(row.requesterIdentityId))
+      if (
+        row.kind === "deletion" &&
+        (allows("development-tooling")
+          ? /^(synthetic-|privacy-fixture-)/.test(row.requesterIdentityId)
+          : row.requesterIdentityId.trim().length > 0)
+      )
         actions.push("start_erasure");
     } catch {
-      /* Development erasure is not an available production operation. */
+      /* Erasure is not enabled in this runtime profile. */
     }
   }
   finishing();

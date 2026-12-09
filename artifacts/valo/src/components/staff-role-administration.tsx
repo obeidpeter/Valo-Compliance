@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { keepPreviousData } from "@tanstack/react-query";
+import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import {
+  getGetAuditHistoryQueryKey,
+  getGetStaffRoleAdministrationQueryKey,
   useGetStaffRoleAdministration,
   verifyStaffRoleTarget,
   changeStaffRole,
@@ -9,25 +11,30 @@ import {
 } from "@workspace/api-client-react";
 import { describeError } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
+import { supportCaseKeys } from "@/lib/support-case-api";
 const roles = ["content", "support", "finance", "system", "privacy", "reviewer"] as const;
 export function StaffRoleAdministration() {
+  const qc = useQueryClient();
   const [identityId, setIdentityId] = useState(""),
     [debouncedIdentityId, setDebouncedIdentityId] = useState(""),
     [role, setRole] = useState<StaffRoleAssignment["role"]>("support");
+  const trimmedId = identityId.trim();
   useEffect(() => {
-    if (!identityId) {
+    if (!trimmedId) {
       setDebouncedIdentityId("");
       return;
     }
-    const timer = setTimeout(() => setDebouncedIdentityId(identityId), 300);
+    const timer = setTimeout(() => setDebouncedIdentityId(trimmedId), 300);
     return () => clearTimeout(timer);
-  }, [identityId]);
+  }, [trimmedId]);
   const params = /^user_[A-Za-z0-9_-]+$/.test(debouncedIdentityId)
     ? { identityId: debouncedIdentityId }
     : undefined;
   const q = useGetStaffRoleAdministration(params, {
     query: { retry: false, refetchInterval: 15000, placeholderData: keepPreviousData },
   });
+  const lookupPending =
+    /^user_[A-Za-z0-9_-]+$/.test(trimmedId) && (debouncedIdentityId !== trimmedId || q.isPlaceholderData);
   const [action, setAction] = useState<"grant" | "revoke">("grant"),
     [mode, setMode] = useState<"permanent" | "break_glass">("break_glass");
   const [minutes, setMinutes] = useState("15"),
@@ -40,10 +47,10 @@ export function StaffRoleAdministration() {
     [notice, setNotice] = useState("");
   const [pending, setPending] = useState<StaffRoleChangeInput | null>(null),
     sending = useRef(false);
-  const existing = q.data?.assignments.find((r) => r.identityId === identityId && r.role === role);
+  const existing = q.data?.assignments.find((r) => r.identityId === trimmedId && r.role === role);
   const expectedVersion = existing?.version ?? 0;
   const instructions = {
-    identityId,
+    identityId: trimmedId,
     role,
     action,
     expectedVersion,
@@ -67,7 +74,7 @@ export function StaffRoleAdministration() {
     setError("");
     setVerified(null);
     try {
-      setVerified(await verifyStaffRoleTarget({ identityId }));
+      setVerified(await verifyStaffRoleTarget({ identityId: trimmedId }));
     } catch (e) {
       setError(describeError(e).message);
     } finally {
@@ -75,7 +82,7 @@ export function StaffRoleAdministration() {
     }
   }
   async function submit() {
-    if (sending.current || (!pending && !confirmed)) return;
+    if (sending.current || (!pending && (!confirmed || lookupPending))) return;
     sending.current = true;
     setBusy(true);
     setError("");
@@ -92,6 +99,9 @@ export function StaffRoleAdministration() {
       setVerified(null);
       setNotice(`Role change saved: ${receipt.action} ${receipt.role}. Audit reference ${receipt.id}.`);
       await q.refetch();
+      void qc.invalidateQueries({ queryKey: getGetStaffRoleAdministrationQueryKey() });
+      void qc.invalidateQueries({ queryKey: supportCaseKeys.assignees });
+      void qc.invalidateQueries({ queryKey: getGetAuditHistoryQueryKey() });
     } catch (e) {
       const detail = describeError(e);
       setError(
@@ -108,7 +118,7 @@ export function StaffRoleAdministration() {
     }
   }
   if (q.isLoading && !q.data) return <p role="status">Loading staff permissions…</p>;
-  if (q.isError)
+  if (q.isError && !q.data)
     return (
       <section className="mt-6 rounded-xl border p-4">
         <h2 className="font-semibold">Staff permission administration</h2>
@@ -126,6 +136,11 @@ export function StaffRoleAdministration() {
       <h2 id="staff-role-heading" className="font-display text-2xl">
         Staff permission administration
       </h2>
+      {q.isError && (
+        <p role="alert" className="rounded-lg border p-3 text-sm text-destructive">
+          Could not refresh staff permissions: {describeError(q.error).message}
+        </p>
+      )}
       <p className="text-sm">{q.data.notice}</p>
       <p className="text-sm">
         Only a permanent system administrator with recent MFA can change these assignments. You cannot grant
@@ -232,12 +247,12 @@ export function StaffRoleAdministration() {
                 <button
                   type="button"
                   className="btn btn-secondary"
-                  disabled={!/^user_[A-Za-z0-9_-]+$/.test(identityId)}
+                  disabled={!/^user_[A-Za-z0-9_-]+$/.test(trimmedId)}
                   onClick={() => void verify()}
                 >
                   Verify selected identity
                 </button>
-                {verified?.identityId === identityId && (
+                {verified?.identityId === trimmedId && (
                   <p className="my-2 break-all text-sm" role="status">
                     Verified target: {verified.label} · {verified.identityId}. The server checks this account
                     again before saving.
@@ -248,9 +263,11 @@ export function StaffRoleAdministration() {
           )}
           <p className="sm:col-span-2 text-sm">
             Current assignment:{" "}
-            {existing
-              ? `${effective(existing) ? "active" : "inactive or expired"}, ${existing.grantMode.replaceAll("_", " ")}, revision ${existing.version}${existing.expiresAt ? `, expires ${formatDateTime(existing.expiresAt)}` : ""}`
-              : "No saved assignment for this identity and permission."}
+            {lookupPending
+              ? "Checking saved assignment for this identity…"
+              : existing
+                ? `${effective(existing) ? "active" : "inactive or expired"}, ${existing.grantMode.replaceAll("_", " ")}, revision ${existing.version}${existing.expiresAt ? `, expires ${formatDateTime(existing.expiresAt)}` : ""}`
+                : "No saved assignment for this identity and permission."}
           </p>
           <label className="sm:col-span-2 text-sm">
             Reason for the change
@@ -279,9 +296,10 @@ export function StaffRoleAdministration() {
             disabled={
               busy ||
               (!pending &&
-                (!confirmed ||
+                (lookupPending ||
+                  !confirmed ||
                   reason.trim().length < 20 ||
-                  (action === "grant" && verified?.identityId !== identityId) ||
+                  (action === "grant" && verified?.identityId !== trimmedId) ||
                   (action === "revoke" && !existing?.active)))
             }
           >

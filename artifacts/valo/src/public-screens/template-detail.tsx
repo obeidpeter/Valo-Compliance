@@ -7,6 +7,7 @@ import {
   useCreateTemplateDraft,
   downloadReleasedTemplate,
   downloadManualTemplate,
+  type BuildStatus,
   type ReleasedTemplate,
 } from "@workspace/api-client-react";
 import { PublicLink as Link } from "@/components/public-link";
@@ -178,7 +179,7 @@ export function CustomerActions({ t, canUse }: { t: ReleasedTemplate; canUse: bo
             {create.isPending ? "Making your copy…" : "Make my own copy"}
           </button>
           {createErr && (
-            <p role="alert" className="text-sm text-red-800" data-testid="text-draft-error">
+            <p role="alert" className="text-sm text-destructive" data-testid="text-draft-error">
               {createErr.kind === "notFound"
                 ? "This template was withdrawn before your copy was made. Nothing was saved."
                 : createErr.message}
@@ -210,7 +211,7 @@ export function CustomerActions({ t, canUse }: { t: ReleasedTemplate; canUse: bo
         </div>
       )}
       {dlError && (
-        <p role="alert" className="text-sm text-red-800" data-testid="text-download-error">
+        <p role="alert" className="text-sm text-destructive" data-testid="text-download-error">
           {dlError}
         </p>
       )}
@@ -227,9 +228,11 @@ export function CustomerActions({ t, canUse }: { t: ReleasedTemplate; canUse: bo
 export function TemplateDetail({
   slug,
   initial,
+  initialStatus,
 }: {
   slug: string;
   initial?: ReleasedTemplate | "missing" | undefined;
+  initialStatus?: BuildStatus | undefined;
 }) {
   const q = useGetReleasedTemplate(slug, {
     query: {
@@ -244,7 +247,7 @@ export function TemplateDetail({
   const identity = useIdentity();
   const signedIn = identity.status === "signed-in";
   // A reviewed edition can omit its access label after its sale offer closes.
-  const owned = useOwnedTemplateEditions(identity, !!t && t.access !== "free");
+  const owned = useOwnedTemplateEditions(identity, !!t && t.access !== "free", initialStatus);
   const ownsEdition = !!t && owned.editions.has(t.id);
 
   return (

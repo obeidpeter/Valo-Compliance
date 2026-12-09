@@ -27,6 +27,7 @@ import {
   getCompareAssessmentsQueryKey,
   getListTasksQueryKey,
   getListTasksPageQueryKey,
+  getListRemindersQueryKey,
   type AssessmentItem,
   type SavedAssessment,
 } from "@workspace/api-client-react";
@@ -684,6 +685,10 @@ function TaskFromItem({
 }) {
   const qc = useQueryClient();
   const { toast } = useToast();
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    panelRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+  }, []);
   const [draft, setDraft] = useState<TaskDraft>(() => ({
     ...emptyDraft(item.title.slice(0, 200)),
     notes: item.nextStep.slice(0, 6000),
@@ -705,6 +710,7 @@ function TaskFromItem({
         onSuccess: () => {
           void qc.invalidateQueries({ queryKey: getListTasksQueryKey() });
           void qc.invalidateQueries({ queryKey: getListTasksPageQueryKey() });
+          void qc.invalidateQueries({ queryKey: getListRemindersQueryKey() });
           toast({ title: "Task added", description: "Find it under Tasks." });
           onDone();
         },
@@ -712,7 +718,11 @@ function TaskFromItem({
     );
   }
   return (
-    <div className="surface mt-4 border-primary/40 p-5 sm:p-6" data-testid="panel-task-from-item">
+    <div
+      ref={panelRef}
+      className="surface mt-4 border-primary/40 p-5 sm:p-6"
+      data-testid="panel-task-from-item"
+    >
       <p className="eyebrow">New task from this item</p>
       <p className="mt-1 text-sm text-muted-foreground">
         Linked to rule <span className="font-mono">{item.ruleId}</span>. Marking it done later records your
@@ -777,6 +787,7 @@ function BatchTasksPanel({
     setError("");
     setProgress({ done: 0, total: targets.length });
     let created = 0;
+    const succeededRuleIds = new Set<string>();
     const failedByIndex = new Map<number, string>();
     let nextIndex = 0;
     const workers = Math.min(3, targets.length);
@@ -797,6 +808,7 @@ function BatchTasksPanel({
               },
             });
             created++;
+            succeededRuleIds.add(item.ruleId);
           } catch {
             // Record each failed item so already-created tasks remain intact and the user sees what failed.
             failedByIndex.set(index, item.title);
@@ -805,10 +817,14 @@ function BatchTasksPanel({
         }
       }),
     );
+    if (succeededRuleIds.size > 0) {
+      setSelected((prev) => prev.filter((id) => !succeededRuleIds.has(id)));
+    }
     const failedTitles = [...failedByIndex.entries()].sort((a, b) => a[0] - b[0]).map(([, title]) => title);
     await Promise.all([
       qc.invalidateQueries({ queryKey: getListTasksQueryKey() }),
       qc.invalidateQueries({ queryKey: getListTasksPageQueryKey() }),
+      qc.invalidateQueries({ queryKey: getListRemindersQueryKey() }),
     ]);
     setSaving(false);
     if (failedTitles.length > 0) {

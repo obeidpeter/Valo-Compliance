@@ -91,7 +91,7 @@ export async function getPublicationArtifact(ref: ArtifactRef, now = Date.now())
   if (!pending) {
     pending = downloadPublicationArtifact(clientForBucket(bucket), name, ref.hash)
       .then((downloaded) => {
-        remember(key, Buffer.from(downloaded), Date.now());
+        remember(key, Buffer.from(downloaded), now);
         return downloaded;
       })
       .finally(() => {

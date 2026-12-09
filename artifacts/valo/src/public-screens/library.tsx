@@ -7,6 +7,7 @@ import {
   useListPublicCatalogue,
   getListPublicCatalogueQueryKey,
   useGetPublicCoverage,
+  type BuildStatus,
   type CataloguePage,
   type PublicCoverage,
 } from "@workspace/api-client-react";
@@ -43,10 +44,12 @@ export function Library({
   initialSearch,
   initialCatalogue,
   initialCoverage,
+  initialStatus,
 }: {
   initialSearch: string;
   initialCatalogue?: CataloguePage | undefined;
   initialCoverage?: PublicCoverage | undefined;
+  initialStatus?: BuildStatus | undefined;
 }) {
   const search = useSearchParams()?.toString() ?? initialSearch;
   const setLocation = (href: string) => window.history.pushState(null, "", href);
@@ -109,6 +112,7 @@ export function Library({
   const owned = useOwnedTemplateEditions(
     identity,
     !!cat.data?.items.some((item) => item.type === "template" && item.access === "premium"),
+    initialStatus,
   );
   const unknownIndustry = !!industry && !coverage.data?.industries.some((i) => i.slug === industry);
   const industryNames = new Map((coverage.data?.industries ?? []).map((i) => [i.slug, i.title] as const));

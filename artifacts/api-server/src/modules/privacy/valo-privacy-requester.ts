@@ -1,5 +1,5 @@
 import { and, desc, eq } from "drizzle-orm";
-import { db, valoPrivacyCases } from "@workspace/db";
+import { db, runInWorkspaceScope, valoPrivacyCases } from "@workspace/db";
 import {
   checkPrivacyAudit,
   privacyCaseRecord,
@@ -35,11 +35,14 @@ export async function requesterPrivacyList(identityId: string) {
 }
 export async function requesterPrivacyDetail(identityId: string, id: string) {
   const actor = await requesterCaseActor(identityId, id);
-  return db.transaction(async (tx) => {
-    const { row, events } = await readVerifiedPrivacyCase(tx, id, actor, { forUpdate: false });
-    return privacyDetail(tx, row, events);
-  });
+  return runInWorkspaceScope(actor.workspaceId, () =>
+    db.transaction(async (tx) => {
+      const { row, events } = await readVerifiedPrivacyCase(tx, id, actor, { forUpdate: false });
+      return privacyDetail(tx, row, events);
+    }),
+  );
 }
 export async function requesterPrivacyReply(identityId: string, id: string, raw: unknown) {
-  return respondPrivacyCase(await requesterCaseActor(identityId, id), id, raw);
+  const actor = await requesterCaseActor(identityId, id);
+  return runInWorkspaceScope(actor.workspaceId, () => respondPrivacyCase(actor, id, raw));
 }

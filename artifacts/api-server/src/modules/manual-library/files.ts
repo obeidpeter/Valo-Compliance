@@ -3,7 +3,8 @@ import { mkdtemp, writeFile, unlink, rmdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
+import { Unzip, UnzipInflate, UnzipPassThrough, zipSync, strFromU8, strToU8 } from "fflate";
+import { parseXml } from "../../lib/word-file-check";
 import { ValoProblem } from "../../platform/valo-problem";
 
 export const fileLimit = 2 * 1024 * 1024;
@@ -45,46 +46,125 @@ export function wordFromText(title: string, body: string): EditorialFile {
   );
   return { format: "docx", bytes: Buffer.from(zip) };
 }
+const DANGEROUS_WORD_FIELD = /\b(?:DDEAUTO|DDE|INCLUDETEXT|INCLUDEPICTURE|IMPORT|AUTOTEXT)\b/i;
+
+function hasUnsafeExternalRelationship(relsXml: string): boolean {
+  const root = parseXml(relsXml);
+  if (typeof root === "string") return true;
+  const stack = [root];
+  while (stack.length) {
+    const node = stack.pop()!;
+    const localName = node.name.includes(":") ? node.name.slice(node.name.indexOf(":") + 1) : node.name;
+    if (localName === "Relationship") {
+      const targetMode = (node.attributes.get("TargetMode") ?? "").trim().toLowerCase();
+      if (targetMode === "external") {
+        const type = (node.attributes.get("Type") ?? "").trim();
+        const target = (node.attributes.get("Target") ?? "").trim();
+        const isHyperlink = type.endsWith("/hyperlink");
+        const safeTarget = /^https:\/\/[^\s]+$/i.test(target) || /^mailto:[^\s]+$/i.test(target);
+        if (!isHyperlink || !safeTarget) return true;
+      }
+    }
+    for (const child of node.children) stack.push(child);
+  }
+  return false;
+}
+
+function hasDangerousWordMarkup(xml: string): boolean {
+  if (/macroEnabled|<!DOCTYPE|<!ENTITY|<[A-Za-z0-9_.-]*:?attachedTemplate\b/i.test(xml)) return true;
+  for (const match of xml.matchAll(/<w:instrText(?:\s[^>]*)?>([\s\S]*?)<\/w:instrText>/gi)) {
+    if (DANGEROUS_WORD_FIELD.test(readEntities(match[1] ?? ""))) return true;
+  }
+  for (const match of xml.matchAll(/<w:fldSimple\b[^>]*\bw:instr\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
+    if (DANGEROUS_WORD_FIELD.test(readEntities(match[1] ?? match[2] ?? ""))) return true;
+  }
+  return false;
+}
+
 function wordText(bytes: Buffer): string {
-  let expanded = 0;
+  const MAX_EXPANDED_BYTES = 12 * 1024 * 1024;
+  let declaredExpanded = 0;
+  let actualExpanded = 0;
   const names = new Set<string>();
+  const entries = new Map<string, Uint8Array>();
+  let streamError: unknown;
   try {
-    const entries = unzipSync(bytes, {
-      filter(entry) {
-        expanded += entry.originalSize;
-        if (
-          expanded > 12 * 1024 * 1024 ||
-          names.size >= 300 ||
-          names.has(entry.name) ||
-          entry.name.split("/").includes("..") ||
-          entry.name.includes("\\") ||
-          entry.name.startsWith("/") ||
-          /vbaProject|activeX\/|embeddings\/|\.(exe|js|vbs|bin)$/i.test(entry.name)
-        )
-          throw invalid("Upload a standard Word document without macros or embedded programs.");
-        names.add(entry.name);
-        return (
-          entry.name === "word/document.xml" ||
-          entry.name === "[Content_Types].xml" ||
-          entry.name.endsWith(".rels")
-        );
-      },
+    const unzip = new Unzip((file) => {
+      if (streamError) return;
+      const lower = file.name.toLowerCase();
+      declaredExpanded += file.originalSize ?? 0;
+      if (
+        declaredExpanded > MAX_EXPANDED_BYTES ||
+        names.size >= 300 ||
+        names.has(file.name) ||
+        file.name.split("/").includes("..") ||
+        file.name.includes("\\") ||
+        file.name.startsWith("/") ||
+        /vbaProject|activeX\/|embeddings\/|\.(exe|js|vbs|bin)$/i.test(file.name)
+      ) {
+        streamError = invalid("Upload a standard Word document without macros or embedded programs.");
+        return;
+      }
+      names.add(file.name);
+      const shouldInspect = lower.endsWith(".xml") || lower.endsWith(".rels");
+      if (!shouldInspect) return;
+      const chunks: Uint8Array[] = [];
+      let fileBytes = 0;
+      file.ondata = (err, data, final) => {
+        if (streamError) return;
+        if (err) {
+          streamError = err;
+          return;
+        }
+        if (data.length) {
+          fileBytes += data.length;
+          actualExpanded += data.length;
+          if (actualExpanded > MAX_EXPANDED_BYTES) {
+            streamError = invalid("Upload a standard Word document without macros or embedded programs.");
+            return;
+          }
+          chunks.push(data);
+        }
+        if (final) {
+          if (typeof file.originalSize === "number" && fileBytes !== file.originalSize) {
+            streamError = invalid("Upload a standard Word document without macros or embedded programs.");
+            return;
+          }
+          const combined = new Uint8Array(fileBytes);
+          let offset = 0;
+          for (const chunk of chunks) {
+            combined.set(chunk, offset);
+            offset += chunk.length;
+          }
+          entries.set(file.name, combined);
+        }
+      };
+      file.start();
     });
-    const xml = strFromU8(entries["word/document.xml"] ?? new Uint8Array());
-    const types = strFromU8(entries["[Content_Types].xml"] ?? new Uint8Array());
-    if (
-      !/<w:document\b/.test(xml) ||
-      !/wordprocessingml\.document\.main\+xml/.test(types) ||
-      /macroEnabled|<!DOCTYPE|<!ENTITY/i.test(xml + types) ||
-      Object.entries(entries).some(
-        ([key, value]) =>
-          key.endsWith(".rels") &&
-          /<Relationship\b[^>]*TargetMode\s*=\s*["']External["'][^>]*>/gi.test(
-            strFromU8(value).replace(/<Relationship\b(?=[^>]*Type=["'][^"']*\/hyperlink["'])[^>]*>/gi, ""),
-          ),
-      )
-    )
+    unzip.register(UnzipPassThrough);
+    unzip.register(UnzipInflate);
+    unzip.push(bytes, true);
+    if (streamError) throw streamError;
+    if (names.size === 0)
+      throw invalid("Valo could not read this Word document. Upload a .docx file or paste its text.");
+    const xml = strFromU8(entries.get("word/document.xml") ?? new Uint8Array());
+    const types = strFromU8(entries.get("[Content_Types].xml") ?? new Uint8Array());
+    if (!/<w:document\b/.test(xml) || !/wordprocessingml\.document\.main\+xml/.test(types)) {
       throw invalid("Upload a self-contained .docx document.");
+    }
+    for (const [key, value] of entries) {
+      const lower = key.toLowerCase();
+      const text = strFromU8(value);
+      if (lower.endsWith(".rels")) {
+        if (/<!DOCTYPE|<!ENTITY/i.test(text) || hasUnsafeExternalRelationship(text)) {
+          throw invalid("Upload a self-contained .docx document.");
+        }
+      } else if (lower.endsWith(".xml")) {
+        if (hasDangerousWordMarkup(text)) {
+          throw invalid("Upload a self-contained .docx document.");
+        }
+      }
+    }
     return Array.from(xml.matchAll(/<w:p(?:\s[^>]*)?>([\s\S]*?)<\/w:p>/g), (paragraph) =>
       Array.from(
         paragraph[1]!.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:(?:tab|br)\b[^>]*\/>/g),
@@ -98,6 +178,8 @@ function wordText(bytes: Buffer): string {
 }
 async function pdfText(bytes: Buffer): Promise<string> {
   if (!bytes.subarray(0, 5).equals(Buffer.from("%PDF-"))) throw invalid("Upload a valid PDF document.");
+  if (/\/(?:Launch|GoToR|SubmitForm|XFA)\b/.test(bytes.toString("latin1")))
+    throw invalid("Upload a PDF with up to 100 pages, without encryption, scripts or embedded files.");
   const directory = await mkdtemp(join(tmpdir(), "valo-manual-pdf-"));
   const file = join(directory, "upload.pdf");
   try {

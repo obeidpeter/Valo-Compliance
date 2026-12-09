@@ -69,23 +69,34 @@ async function dispatcher() {
   if (composed) return composed;
   const checks = workBindings;
   if (!checks) throw new InferenceHeld("INFERENCE_WORK_BINDINGS_UNAVAILABLE");
-  runtime ??= (async () => {
-    const [{ pool }, { InferenceBudgetStore }, { FiniteInferenceDispatcher }, { createManagedSDKTransport }] =
-      await Promise.all([
+  if (!runtime) {
+    const loading = (async () => {
+      const [
+        { pool },
+        { InferenceBudgetStore },
+        { FiniteInferenceDispatcher },
+        { createManagedSDKTransport },
+      ] = await Promise.all([
         import("@workspace/db"),
         import("./inference-budget-store"),
         import("./inference-batch-dispatch"),
         import("./managed-sdk-transport"),
       ]);
-    return new FiniteInferenceDispatcher(
-      new InferenceBudgetStore(pool, "public", "additional-new"),
-      createManagedSDKTransport(async () => {
-        const { openai } = await import("@workspace/integrations-openai-ai-server");
-        return openai as unknown as ManagedSDKClient;
-      }),
-      checks,
-    );
-  })();
+      return new FiniteInferenceDispatcher(
+        new InferenceBudgetStore(pool, "public", "additional-new"),
+        createManagedSDKTransport(async () => {
+          const { openai } = await import("@workspace/integrations-openai-ai-server");
+          return openai as unknown as ManagedSDKClient;
+        }),
+        checks,
+      );
+    })();
+    runtime = loading;
+    void loading.catch(() => {
+      // Clear a rejected runtime load so a transient init error does not wedge the process.
+      if (runtime === loading) runtime = undefined;
+    });
+  }
   return runtime;
 }
 export async function withApprovedInferenceWork<T>(batchId: string, key: string, fn: () => Promise<T>) {

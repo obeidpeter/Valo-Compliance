@@ -19,6 +19,7 @@ import { recommendTemplates } from "./valo-catalogue";
 import { manualCatalogue } from "./manual-presentation";
 import { liveLibraryTemplates } from "../manual-library";
 import { developmentPublicationOnly } from "../publication";
+import { assertCapability } from "../../platform/profile-capabilities";
 import { singleRow } from "../../platform/rows";
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 async function owner(tx: Tx, actor: WorkspaceActor, lock = true) {
@@ -141,7 +142,7 @@ async function keepSavedTemplate(
 }
 export async function saveTemplate(actor: WorkspaceActor, releaseId: string) {
   const { db } = await import("@workspace/db");
-  developmentPublicationOnly();
+  assertCapability("customer-features");
   // A staff-library template is saved by its release, under its address name.
   const library = await db.transaction(async (tx) => {
     const row = (await liveLibraryTemplates(tx)).find((entry) => entry.id === releaseId);
@@ -150,6 +151,7 @@ export async function saveTemplate(actor: WorkspaceActor, releaseId: string) {
     return true;
   });
   if (library) return savedTemplateList(actor);
+  developmentPublicationOnly();
   const release = await checkReleaseEvidence(releaseId);
   await db.transaction(async (tx) => {
     const row = await lockedLiveVersion(tx, release);

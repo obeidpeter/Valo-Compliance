@@ -48,12 +48,15 @@ export function IdentityBridge({ nonce }: { nonce?: string | undefined }) {
     process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
   );
   const proxyUrl = process.env.NEXT_PUBLIC_CLERK_PROXY_URL;
+  useEffect(() => {
+    if (!publishableKey) publishIdentity({ status: "signed-out" });
+  }, [publishableKey]);
   if (!publishableKey) return null;
   return (
     <ClerkProvider
       {...(nonce !== undefined ? { nonce } : {})}
       publishableKey={publishableKey}
-      {...(proxyUrl !== undefined ? { proxyUrl } : {})}
+      {...(proxyUrl ? { proxyUrl } : {})}
       signInUrl={`${basePath}/sign-in`}
       signUpUrl={`${basePath}/sign-up`}
     >

@@ -281,6 +281,12 @@ def run(path, env, stopped, replit=False):
         commands = runtime_commands(root, env)
         environments = {name: web_environment(env) if name == 'web' else process_environment(env, name)
                         for name in commands}
+        if config['mode'] in GATES:
+            # Keep worker heartbeat and alert files in the private state directory, outside the verified release tree.
+            operations_dir = str(state / 'operations')
+            for name in ('api', 'worker'):
+                if name in environments:
+                    environments[name]['VALO_OPERATIONS_DIR'] = operations_dir
         graces = STOP_GRACES
         if replit:
             from replit_release import HOST_ENV, ingress_configuration, ingress_command, select

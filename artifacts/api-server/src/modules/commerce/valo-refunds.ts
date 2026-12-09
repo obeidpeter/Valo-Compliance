@@ -16,7 +16,7 @@ import {
 import { RequestCommerceRefundBody, DecideFinanceRefundBody } from "@workspace/api-zod";
 import { authorizeWorkspaceWrite, type WorkspaceActor } from "../workspaces";
 import { ValoProblem } from "../../platform/valo-problem";
-import { consumeQuota, quotaLimit, quotaSubjectHash } from "../../lib/valo-quota";
+import { consumeQuotas, quotaLimit, quotaSubjectHash } from "../../lib/valo-quota";
 import {
   refundProvider,
   assertRefundMatch,
@@ -188,19 +188,30 @@ export async function requestOrderRefund(actor: WorkspaceActor, id: string, raw:
           : "Accept the test refund policy to ask for this refund. Nothing was changed.",
       );
     const subject = quotaSubjectHash(setting("SESSION_SECRET"), "user", actor.identityId);
-    for (const [bucket, window] of [
-      ["refund-create", "minute"],
-      ["refund-create-day", "day"],
-    ] as const) {
-      const q = await consumeQuota(bucket, subject, quotaLimit(bucket), window, tx);
-      if (!q.allowed)
-        throw new ValoProblem(
-          429,
-          "Refund request limit reached; saved requests and drafts are unchanged.",
-          undefined,
-          q.retryAfter,
-        );
-    }
+    const { decision: q } = await consumeQuotas(
+      [
+        {
+          bucket: "refund-create",
+          subjectHash: subject,
+          limit: quotaLimit("refund-create"),
+          window: "minute",
+        },
+        {
+          bucket: "refund-create-day",
+          subjectHash: subject,
+          limit: quotaLimit("refund-create-day"),
+          window: "day",
+        },
+      ],
+      tx,
+    );
+    if (!q.allowed)
+      throw new ValoProblem(
+        429,
+        "Refund request limit reached; saved requests and drafts are unchanged.",
+        undefined,
+        q.retryAfter,
+      );
     if (order.status !== "verified_success" || !order.providerTransactionId)
       throw new ValoProblem(409, "A verified successful purchase is required.");
     if (await openDispute(tx, id))

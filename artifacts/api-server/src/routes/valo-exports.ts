@@ -28,7 +28,7 @@ const paths = ["/v1/documents/:id/exports", "/v1/exports", "/v1/exports/:id/retr
 router.use(paths, sameOriginMutation, verifiedWorkspace);
 router.use(paths, async (req, res, next) => {
   if (req.method === "POST") {
-    if (req.path.endsWith("/exports"))
+    if (req.baseUrl.endsWith("/exports") || req.path.endsWith("/exports"))
       assertDocumentExportFormatAvailable(
         typeof req.body === "object" && req.body !== null
           ? (req.body as { format?: string }).format

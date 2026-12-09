@@ -92,8 +92,12 @@ if (!clerkPubKey) {
   else if (path === "/workspace/tasks") void import("@/screens/tasks");
   else if (path === "/workspace/reminders") void import("@/screens/reminders");
   else if (path === "/workspace/messages") void import("@/screens/messages");
-  else if (path.startsWith("/workspace/ai-drafts")) void import("@/screens/ai-drafts");
-  else if (path === "/checker") void import("@/screens/checker");
+  else if (path === "/workspace/ai" || path.startsWith("/workspace/ai/")) {
+    void import("@/screens/ai-drafts");
+    if (path.startsWith("/workspace/ai/")) void import("@/screens/ai-draft-preview");
+  } else if (path === "/checker" || path === "/workspace/checker") void import("@/screens/checker");
+  else if (path === "/staff/privacy") void import("@/screens/privacy-operations");
+  else if (path === "/staff/acceptance") void import("@/screens/acceptance-review");
   else if (path === "/staff") void import("@/screens/staff");
 })();
 
@@ -110,44 +114,43 @@ const clerkAppearance = {
     logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
   },
   variables: {
-    colorPrimary: "hsl(155 42% 21%)",
-    colorForeground: "hsl(30 8% 14%)",
-    colorMutedForeground: "hsl(30 6% 38%)",
-    colorDanger: "hsl(6 58% 40%)",
-    colorBackground: "hsl(40 40% 99%)",
-    colorInput: "hsl(40 40% 99%)",
-    colorInputForeground: "hsl(30 8% 14%)",
-    colorNeutral: "hsl(30 8% 14%)",
+    colorPrimary: "hsl(var(--primary))",
+    colorForeground: "hsl(var(--foreground))",
+    colorMutedForeground: "hsl(var(--muted-foreground))",
+    colorDanger: "hsl(var(--destructive))",
+    colorBackground: "hsl(var(--card))",
+    colorInput: "hsl(var(--card))",
+    colorInputForeground: "hsl(var(--foreground))",
+    colorNeutral: "hsl(var(--foreground))",
     fontFamily: "'Instrument Sans', ui-sans-serif, system-ui, sans-serif",
     borderRadius: "0.75rem",
   },
   elements: {
     rootBox: "w-full flex justify-center",
     cardBox:
-      "bg-[hsl(40_40%_99%)] rounded-2xl max-w-full border border-[hsl(36_18%_86%)] shadow-[0_28px_60px_-28px_hsl(30_10%_20%/0.25)]",
+      "bg-card rounded-2xl max-w-full border border-border shadow-[0_28px_60px_-28px_hsl(30_10%_20%/0.25)]",
     card: "!shadow-none !border-0 !bg-transparent !rounded-none",
     footer: "!shadow-none !border-0 !bg-transparent !rounded-none",
-    headerTitle: "text-[hsl(30_8%_14%)] font-['Newsreader'] text-2xl font-medium",
-    headerSubtitle: "text-[hsl(30_6%_38%)]",
-    socialButtonsBlockButtonText: "text-[hsl(30_8%_14%)] font-medium",
-    formFieldLabel: "text-[hsl(30_8%_14%)] font-medium",
-    footerActionLink: "text-[hsl(155_42%_21%)] font-semibold",
-    footerActionText: "text-[hsl(30_6%_38%)]",
-    dividerText: "text-[hsl(30_6%_38%)]",
-    identityPreviewEditButton: "text-[hsl(155_42%_21%)]",
-    formFieldSuccessText: "text-[hsl(155_42%_21%)]",
-    alertText: "text-[hsl(30_8%_14%)]",
+    headerTitle: "text-foreground font-['Newsreader'] text-2xl font-medium",
+    headerSubtitle: "text-muted-foreground",
+    socialButtonsBlockButtonText: "text-foreground font-medium",
+    formFieldLabel: "text-foreground font-medium",
+    footerActionLink: "text-primary font-semibold",
+    footerActionText: "text-muted-foreground",
+    dividerText: "text-muted-foreground",
+    identityPreviewEditButton: "text-primary",
+    formFieldSuccessText: "text-primary",
+    alertText: "text-foreground",
     logoBox: "h-12 justify-center",
     logoImage: "h-12 w-12",
-    socialButtonsBlockButton: "border border-[hsl(36_16%_80%)] bg-[hsl(40_40%_99%)] rounded-xl",
+    socialButtonsBlockButton: "border border-input bg-card rounded-xl",
     formButtonPrimary:
-      "bg-[hsl(155_42%_21%)] text-[hsl(40_33%_97%)] rounded-full min-h-11 normal-case text-sm font-medium",
-    formFieldInput:
-      "border border-[hsl(36_16%_80%)] bg-[hsl(40_40%_99%)] text-[hsl(30_8%_14%)] rounded-xl min-h-11",
-    footerAction: "bg-[hsl(40_28%_95%)] py-4 justify-center",
-    dividerLine: "bg-[hsl(36_18%_86%)]",
-    alert: "border border-[hsl(38_50%_80%)] bg-[hsl(40_60%_93%)] rounded-xl",
-    otpCodeFieldInput: "border border-[hsl(36_16%_80%)] text-[hsl(30_8%_14%)]",
+      "bg-primary text-primary-foreground rounded-full min-h-11 normal-case text-sm font-medium",
+    formFieldInput: "border border-input bg-card text-foreground rounded-xl min-h-11",
+    footerAction: "bg-secondary py-4 justify-center",
+    dividerLine: "bg-border",
+    alert: "border border-border bg-secondary rounded-xl",
+    otpCodeFieldInput: "border border-input text-foreground",
     formFieldRow: "gap-2",
     main: "gap-5",
   },
@@ -161,19 +164,19 @@ function AuthFrame({ children, side }: { children: ReactNode; side: "in" | "up" 
           <Wordmark />
         </div>
         <div className="max-w-md">
-          <p className="eyebrow !text-primary-foreground/60">
+          <p className="eyebrow !text-primary-foreground/85">
             {side === "in" ? "Welcome back" : "A private workspace"}
           </p>
           <p className="font-display mt-4 text-4xl leading-tight">
             Your drafts stay yours. The rules stay sourced.
           </p>
-          <p className="mt-5 text-primary-foreground/75 leading-relaxed">
+          <p className="mt-5 text-primary-foreground/90 leading-relaxed">
             Signing in, confirming your email address and recovering your account are handled by our sign-in
             provider. Valo never sees your password.
           </p>
         </div>
         {launchedSite() ? null : (
-          <p className="text-xs text-primary-foreground/60">Development build. Use made-up details only.</p>
+          <p className="text-xs text-primary-foreground/85">Development build. Use made-up details only.</p>
         )}
         <div
           aria-hidden
@@ -311,7 +314,16 @@ function ClerkAccountState({ children }: { children: ReactNode }) {
 
 /** Holds a screen's place while its chunk loads: a full screen tall, so nothing below it moves. */
 function ScreenLoading() {
-  return <div className="min-h-screen" aria-busy="true" aria-label="Loading" />;
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading"
+      className="flex min-h-screen items-start justify-center pt-20 text-sm text-muted-foreground"
+    >
+      Loading…
+    </div>
+  );
 }
 
 function Shell({ children }: { children: ReactNode }) {
@@ -356,7 +368,7 @@ function ShellRoutes() {
         <Route path="/workspace/assessments/:id">
           {(p) => (
             <RequireAuth title="Saved result">
-              <AssessmentDetail id={p.id} />
+              <AssessmentDetail key={p.id} id={p.id} />
             </RequireAuth>
           )}
         </Route>
@@ -370,7 +382,7 @@ function ShellRoutes() {
         <Route path="/workspace/ai/:id">
           {(p) => (
             <RequireAuth title="Draft preview">
-              <AIDraftPreview id={p.id} />
+              <AIDraftPreview key={p.id} id={p.id} />
             </RequireAuth>
           )}
         </Route>
@@ -490,7 +502,7 @@ function ShellRoutes() {
         <Route path="/workspace/documents/:id">
           {(p) => (
             <RequireAuth title="Document editor">
-              <DocumentEditor id={p.id} />
+              <DocumentEditor key={p.id} id={p.id} />
             </RequireAuth>
           )}
         </Route>
@@ -507,7 +519,7 @@ function ClerkProviderWithRoutes({ nonce }: { nonce?: string | undefined }) {
     <ClerkProvider
       {...(nonce !== undefined ? { nonce } : {})}
       publishableKey={clerkPubKey}
-      {...(clerkProxyUrl !== undefined ? { proxyUrl: clerkProxyUrl } : {})}
+      {...(clerkProxyUrl ? { proxyUrl: clerkProxyUrl } : {})}
       appearance={clerkAppearance}
       signInUrl={`${basePath}/sign-in`}
       signUpUrl={`${basePath}/sign-up`}

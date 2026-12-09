@@ -118,21 +118,20 @@ export function AIDraftCompose() {
 
   const emptyFinJson = useMemo(() => JSON.stringify(emptyFinancial(task)), [task]);
   const hasUnsavedWork =
-    !leavingRef.current &&
-    (create.isPending ||
-      manual.isPending ||
-      fields.issuerName !== prefilledIssuer ||
-      Boolean(
-        fields.recipientName.trim() ||
-        fields.documentNumber.trim() ||
-        fields.issueDate ||
-        fields.dueDate ||
-        draftingInstruction.trim() ||
-        lines.some((line) => line.text.trim()),
-      ) ||
-      !fin ||
-      JSON.stringify(fin) !== emptyFinJson);
-  const navigation = useUnsavedNavigation(() => hasUnsavedWork);
+    create.isPending ||
+    manual.isPending ||
+    fields.issuerName !== prefilledIssuer ||
+    Boolean(
+      fields.recipientName.trim() ||
+      fields.documentNumber.trim() ||
+      fields.issueDate ||
+      fields.dueDate ||
+      draftingInstruction.trim() ||
+      lines.some((line) => line.text.trim()),
+    ) ||
+    !fin ||
+    JSON.stringify(fin) !== emptyFinJson;
+  const navigation = useUnsavedNavigation(() => !leavingRef.current && hasUnsavedWork);
 
   function pickTask(t: CustomerAITask) {
     if (t === task) return;

@@ -18,7 +18,7 @@ export const PUBLIC_QUICK_ITEMS: readonly QuickFinderItem[] = [
     description: "Answer plain questions to see which sourced Nigerian rules may apply.",
     href: "/checker",
     group: "Actions",
-    keywords: "requirements cac firs tin vat ndpa lagos tax regulatory",
+    keywords: "requirements cac firs nrs tin tax id vat ndpa lagos tax regulatory",
   },
   {
     id: "pub-documents",
@@ -100,7 +100,7 @@ export const WORKSPACE_QUICK_ITEMS: readonly QuickFinderItem[] = [
     description: "Run a new requirements check or pre-fill from your business profile.",
     href: "/workspace/checker",
     group: "Actions",
-    keywords: "requirements cac firs vat tax ndpa check",
+    keywords: "requirements cac firs nrs tin tax id vat tax ndpa check",
   },
   {
     id: "ws-ai",

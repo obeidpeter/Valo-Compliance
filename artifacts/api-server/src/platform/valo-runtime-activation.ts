@@ -128,6 +128,7 @@ export function stagingConfiguration(env: Environment) {
     "VALO_SANDBOX_DISPUTES_ENABLED",
   ]) {
     if (env[name] !== "true" && env[name] !== "false") fail("STAGING_SANDBOX_SWITCH_REQUIRED");
+    if (env[name] === "true" && workerPaused(env)) fail("AUTOSCALE_SANDBOX_PAYMENTS_FORBIDDEN");
     if (env[name] === "true" && !env.PAYSTACK_SECRET_KEY) fail("STAGING_TEST_KEY_REQUIRED");
   }
   if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) fail("STAGING_SIGNING_KEY_REQUIRED");

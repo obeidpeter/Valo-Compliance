@@ -237,7 +237,9 @@ async function renderPdf(html: string, notice: string) {
   let context: BrowserContext | undefined;
   // A hung render closes only its own context; the shared browser keeps serving others.
   const timeout = setTimeout(() => {
-    void context?.close();
+    void context?.close().catch(() => {
+      // Expected if the browser already closed or disconnected before the render timeout fired.
+    });
   }, RENDER_TIMEOUT_MS);
   try {
     const browser = await sharedBrowser();
@@ -249,7 +251,7 @@ async function renderPdf(html: string, notice: string) {
       format: "A4",
       printBackground: true,
       displayHeaderFooter: true,
-      headerTemplate: `<div style="font-size:7px;width:100%;text-align:center">${notice}</div>`,
+      headerTemplate: `<div style="font-size:7px;width:100%;text-align:center">${escapeHtml(notice)}</div>`,
       footerTemplate:
         '<div style="font-size:8px;width:100%;text-align:center">Valo · <span class="pageNumber"></span> / <span class="totalPages"></span></div>',
       margin: { top: "25mm", bottom: "20mm", left: "18mm", right: "18mm" },

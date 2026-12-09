@@ -213,7 +213,9 @@ export function WorkspaceExportJobs({ pollMs = 2000 }: { pollMs?: number }) {
               (jobs.some(
                 (job) =>
                   !expiredWorkspaceExport(job, now) &&
-                  ["queued", "preparing", "interrupted"].includes(job.status),
+                  (job.status === "queued" ||
+                    job.status === "preparing" ||
+                    (job.status === "interrupted" && job.retryAvailable)),
               ) &&
                 !uncertainCreate)
             }

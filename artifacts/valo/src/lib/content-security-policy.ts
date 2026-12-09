@@ -19,10 +19,14 @@ const NONCE_PLACEHOLDER = "__VALO_CSP_NONCE__";
 let cachedProcessEnvKey = "";
 let cachedProcessEnvParts: readonly [string, string] | undefined;
 
-function buildPolicyTemplate(nonceToken: string, env: Environment): string {
-  const deployed = Object.keys(env).some(
+function isDeployedEnvironment(env: Environment): boolean {
+  return Object.keys(env).some(
     (k) => (k === "REPLIT_DEPLOYMENT" || k.startsWith("REPLIT_DEPLOYMENT_")) && Boolean(env[k]?.length),
   );
+}
+
+function buildPolicyTemplate(nonceToken: string, env: Environment): string {
+  const deployed = isDeployedEnvironment(env);
   // The development server's own tooling: it evaluates code and reloads the page over a socket.
   const development = env.NODE_ENV === "development" && !deployed;
   // The development site, whether the development server or the compiled build the workspace serves
@@ -81,8 +85,7 @@ export function contentSecurityPolicy(nonce: string, env: Environment = process.
       env.VALO_DEVELOPMENT_SITE ?? "",
       env.VITE_CLERK_PUBLISHABLE_KEY ?? "",
       env.CLERK_PUBLISHABLE_KEY ?? "",
-      env.REPLIT_DEPLOYMENT ?? "",
-      env.REPLIT_DEPLOYMENT_ID ?? "",
+      isDeployedEnvironment(env) ? "1" : "0",
     ].join("\u0000");
     if (!cachedProcessEnvParts || cachedProcessEnvKey !== key) {
       const [prefix = "", suffix = ""] = buildPolicyTemplate(NONCE_PLACEHOLDER, env).split(NONCE_PLACEHOLDER);

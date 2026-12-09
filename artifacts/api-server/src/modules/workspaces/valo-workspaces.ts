@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, lte, sql, inArray } from "drizzle-orm";
 import type { db } from "@workspace/db";
 import { profileAnswersToCheckAgain, sha256, type ProfileCheckAnswer } from "@workspace/valo-core";
@@ -135,9 +135,9 @@ export async function resolveWorkspace(identityId: string): Promise<WorkspaceAct
   const { privacyKeys, privacyKeyFingerprint } = await import("../../lib/valo-privacy-keys");
   const { quotaSubjectHash } = await import("../../lib/valo-quota");
   const ring = privacyKeys();
-  const candidateIdentityTags = Object.entries(ring.keys).map(
-    ([version, secret]) => `${version}:${quotaSubjectHash(secret, "user", identityId)}`,
-  );
+  const keyEntries = Object.entries(ring.keys);
+  const candidateVersions = keyEntries.map(([version]) => version);
+  const candidateHashes = keyEntries.map(([, secret]) => quotaSubjectHash(secret, "user", identityId));
   // 1-RTT read-only fast path for existing workspaces when all tombstone key versions are already
   // bound and verified; falls back to the provisioning/binding transaction whenever a key version is
   // unbound/mismatched or the identity has no membership yet.
@@ -170,25 +170,37 @@ export async function resolveWorkspace(identityId: string): Promise<WorkspaceAct
         SELECT 1 FROM member m
         JOIN valo_privacy_tombstones wt ON wt.workspace_id = m.workspace_id
       ) AS workspace_erased,
-      EXISTS (
-        SELECT 1 FROM valo_privacy_tombstones it
-        WHERE it.identity_hash IS NOT NULL
-          AND (it.key_version || ':' || it.identity_hash) = ANY(ARRAY[${
-            candidateIdentityTags.length
-              ? sql.join(
-                  candidateIdentityTags.map((t) => sql`${t}`),
-                  sql`, `,
-                )
-              : sql`''`
-          }]::text[])
-      ) AS identity_erased
+      ${
+        candidateHashes.length
+          ? sql`EXISTS (
+        SELECT 1
+        FROM unnest(
+          ARRAY[${sql.join(
+            candidateVersions.map((v) => sql`${v}`),
+            sql`, `,
+          )}]::text[],
+          ARRAY[${sql.join(
+            candidateHashes.map((h) => sql`${h}`),
+            sql`, `,
+          )}]::text[]
+        ) AS candidate(key_version, identity_hash)
+        JOIN valo_privacy_tombstones it
+          ON it.identity_hash = candidate.identity_hash
+         AND it.key_version = candidate.key_version
+      )`
+          : sql`false`
+      } AS identity_erased
   `);
   const row = fast.rows[0];
   const allVersionsVerified =
     row !== undefined &&
     row.versions.every(({ v, fp }) => {
       const secret = ring.keys[v];
-      return Boolean(secret && fp && fp === privacyKeyFingerprint(secret));
+      if (!secret || !fp) return false;
+      const expected = privacyKeyFingerprint(secret);
+      const a = Buffer.from(fp, "utf8");
+      const b = Buffer.from(expected, "utf8");
+      return a.length === b.length && timingSafeEqual(a, b);
     });
   if (row && allVersionsVerified && row.workspace_id) {
     if (row.identity_erased)

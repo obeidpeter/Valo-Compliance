@@ -7,10 +7,14 @@ import { quotaLimit, type QuotaBucket } from "../../lib/valo-quota-policy";
 import { PRIVACY_REQUEST_AIM_DAYS } from "../../lib/valo-privacy-state";
 import { COMMERCIAL_SETTINGS } from "../commercial-settings";
 import { previewExportDirectory } from "../../platform/preview-export-storage";
+import { setting } from "../../platform/settings";
+const configuredDirectory = setting("VALO_OPERATIONS_DIR");
 const previewDirectory = previewExportDirectory();
-export const operationsDirectory = previewDirectory
-  ? join(previewDirectory, "operations")
-  : resolve("generated-artifacts/valo-operations");
+export const operationsDirectory = configuredDirectory
+  ? resolve(configuredDirectory)
+  : previewDirectory
+    ? join(previewDirectory, "operations")
+    : resolve("generated-artifacts/valo-operations");
 /**
  * How long an enquiry may wait on Valo, with nobody there touching it, before its alert
  * (docs/architecture/messages.md, part 6). It is Valo's own aim and a proposal for the owner: no reply

@@ -26,7 +26,7 @@ import {
   type WorkspaceActor,
 } from "../workspaces";
 import { referableLibraryEntries, referredLibraryEdition } from "../manual-library";
-import { consumeQuota, quotaLimit, quotaSubjectHash } from "../../lib/valo-quota";
+import { consumeQuota, consumeQuotas, quotaLimit, quotaSubjectHash } from "../../lib/valo-quota";
 import { setting } from "../../platform/settings";
 import {
   accessRepliesAllowed,
@@ -537,25 +537,35 @@ export async function actOnSupportCase(actor: SupportStaffActor, id: string, raw
     await currentSupportStaff(tx, actor, "support");
     if (await replay(tx, row, actor.identityId, input)) return detail(tx, row, true);
     // A member of staff's actions are counted apart from customers' support messages.
-    for (const [bucket, window] of [
-      ["staff-support-write", "minute"],
-      ["staff-support-write-day", "day"],
-    ] as const) {
-      const q = await consumeQuota(
-        bucket,
-        quotaSubjectHash(setting("SESSION_SECRET"), "user", `support-staff:${actor.identityId}`),
-        quotaLimit(bucket),
-        window,
-        tx,
+    const staffSubject = quotaSubjectHash(
+      setting("SESSION_SECRET"),
+      "user",
+      `support-staff:${actor.identityId}`,
+    );
+    const { decision: q } = await consumeQuotas(
+      [
+        {
+          bucket: "staff-support-write",
+          subjectHash: staffSubject,
+          limit: quotaLimit("staff-support-write"),
+          window: "minute",
+        },
+        {
+          bucket: "staff-support-write-day",
+          subjectHash: staffSubject,
+          limit: quotaLimit("staff-support-write-day"),
+          window: "day",
+        },
+      ],
+      tx,
+    );
+    if (!q.allowed)
+      throw new ValoProblem(
+        429,
+        "Support action rate limit reached; keep your draft and retry later.",
+        undefined,
+        q.retryAfter,
       );
-      if (!q.allowed)
-        throw new ValoProblem(
-          429,
-          "Support action rate limit reached; keep your draft and retry later.",
-          undefined,
-          q.retryAfter,
-        );
-    }
     await currentSupportStaff(tx, actor, "support");
     if (input.action === "reopen") {
       if (row.status !== "resolved") throw new ValoProblem(409, "Only resolved cases can be reopened.");

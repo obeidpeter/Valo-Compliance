@@ -1,5 +1,9 @@
 import { useId, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
+  getGetAuditHistoryQueryKey,
+  getGetFinanceRefundsQueryKey,
+  getGetStaffOperationsQueryKey,
   previewOwnerRefundPolicy,
   recordOwnerRefundPolicy,
   useListOwnerRefundPolicy,
@@ -31,6 +35,7 @@ export const refundPolicyWordsReady = (words: string) => {
  * anything is recorded, and records only those terms.
  */
 export function OwnerRefundPolicy() {
+  const qc = useQueryClient();
   const result = useListOwnerRefundPolicy({ query: { retry: false } });
   const id = useId();
   const [version, setVersion] = useState("");
@@ -81,6 +86,9 @@ export function OwnerRefundPolicy() {
       });
       setPreview(null);
       await result.refetch();
+      void qc.invalidateQueries({ queryKey: getGetFinanceRefundsQueryKey() });
+      void qc.invalidateQueries({ queryKey: getGetAuditHistoryQueryKey() });
+      void qc.invalidateQueries({ queryKey: getGetStaffOperationsQueryKey() });
       setNotice(
         `Version ${saved.version} recorded, from ${formatDateTime(saved.from)}.` +
           (saved.closed.length

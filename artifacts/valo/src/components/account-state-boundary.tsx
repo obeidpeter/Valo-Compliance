@@ -122,13 +122,19 @@ export function AccountStateBoundary({
   }, [identityKey, session]);
   const [suspended, setSuspended] = useState(false),
     [restoration, setRestoration] = useState(0);
+  const hiddenRef = useRef(false);
   useLayoutEffect(() => {
-    const hide = () => flushSync(() => setSuspended(true));
+    const hide = () => {
+      hiddenRef.current = true;
+      flushSync(() => setSuspended(true));
+    };
     const show = (event: PageTransitionEvent) => {
       if (event.persisted) {
         window.location.reload();
         return;
       }
+      if (!hiddenRef.current) return;
+      hiddenRef.current = false;
       flushSync(() => {
         setRestoration((n) => n + 1);
         setSuspended(false);

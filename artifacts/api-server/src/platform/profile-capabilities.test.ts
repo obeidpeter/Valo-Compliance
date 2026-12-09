@@ -167,6 +167,18 @@ test("Autoscale cannot take live payments or schedule jobs after launch while it
   assert.equal(allows("payments", paused, approval, paymentsApproval), false);
   assert.equal(allows("operational-jobs", paused, approval, paymentsApproval), false);
   assert.equal(livePayments(paused, approval, paymentsApproval), false);
+
+  const pausedStaging = {
+    NODE_ENV: "production",
+    VALO_ENVIRONMENT: "staging",
+    VALO_WORKER_TOPOLOGY: "replit-autoscale-web",
+  };
+  assert.equal(allows("customer-features", pausedStaging), true);
+  assert.equal(allows("request-counts", pausedStaging), true);
+  assert.equal(allows("message-stand-in", pausedStaging), true);
+  assert.equal(allows("test-payments", pausedStaging), false);
+  assert.equal(allows("payments", pausedStaging), false);
+  assert.equal(allows("operational-jobs", pausedStaging), false);
 });
 
 test("the capabilities and the launch read the approval in the code unless a test passes one", () => {

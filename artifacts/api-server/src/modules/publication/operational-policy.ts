@@ -9,7 +9,7 @@ let cachedRootCwd = "";
 let cachedWorkspaceRoot = "";
 const cachedPolicyFiles = new Map<string, { mtimeNs: bigint; size: bigint; text: string; hash: string }>();
 
-async function readCachedPolicyFile(fullPath: string): Promise<{ text: string; hash: string }> {
+export async function readCachedPolicyFile(fullPath: string): Promise<{ text: string; hash: string }> {
   const info = await stat(fullPath, { bigint: true });
   const hit = cachedPolicyFiles.get(fullPath);
   if (hit && hit.mtimeNs === info.mtimeNs && hit.size === info.size) {

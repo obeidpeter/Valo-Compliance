@@ -5,9 +5,9 @@ type Guard = {
   /** Whether this screen currently holds unsaved entries. */
   dirty: () => boolean;
   /** Whether the move would leave the screen with something unsaved on it. */
-  holds: () => boolean;
+  holds: (targetUrl?: string | URL | null) => boolean;
   /** Take the move back, and ask. */
-  hold: () => void;
+  hold: (operation?: () => void) => void;
   /** The move went through: this is where the screen now is. */
   moved: () => void;
   /** Mark this screen as explicitly permitted to leave (e.g. after confirming sign-out). */
@@ -15,6 +15,33 @@ type Guard = {
 };
 const guards = new Set<Guard>();
 let watching = false;
+let historyWrapped = false;
+let rawPushState: History["pushState"] | null = null;
+let rawReplaceState: History["replaceState"] | null = null;
+
+function ensureHistoryGuards() {
+  if (historyWrapped || typeof window === "undefined") return;
+  historyWrapped = true;
+  // oxlint-disable-next-line typescript/unbound-method -- invoked with history receiver
+  rawPushState = history.pushState;
+  // oxlint-disable-next-line typescript/unbound-method -- invoked with history receiver
+  rawReplaceState = history.replaceState;
+  const wrap = (original: History["pushState"]): History["pushState"] =>
+    function (data, unused, url) {
+      const blocking = [...guards].find((each) => each.holds(url));
+      if (blocking) {
+        blocking.hold(() => {
+          original.call(history, data, unused, url);
+          for (const each of guards) each.moved();
+        });
+        return;
+      }
+      original.call(history, data, unused, url);
+      for (const each of guards) each.moved();
+    };
+  history.pushState = wrap(rawPushState);
+  history.replaceState = wrap(rawReplaceState);
+}
 
 /** Register a lightweight dirty guard directly (used internally and in tests). */
 export function registerUnsavedGuard(guard: Guard): () => void {
@@ -65,10 +92,7 @@ export function useUnsavedNavigation(dirty: () => boolean) {
     bypass = useRef(false);
   const [blocked, setBlocked] = useState(false);
   useEffect(() => {
-    // oxlint-disable-next-line typescript/unbound-method -- called with history, and restored on cleanup
-    const originalPush = history.pushState,
-      // oxlint-disable-next-line typescript/unbound-method -- called with history, and restored on cleanup
-      originalReplace = history.replaceState;
+    ensureHistoryGuards();
     let current = location.href;
     const changesRoute = (url: string | URL | null | undefined) => {
       if (!url) return false;
@@ -80,22 +104,9 @@ export function useUnsavedNavigation(dirty: () => boolean) {
       pending.current = operation;
       setBlocked(true);
     };
-    const wrap = (original: History["pushState"]): History["pushState"] =>
-      function (data, unused, url) {
-        if (!bypass.current && changesRoute(url) && dirtyRef.current()) {
-          hold(() => {
-            original.call(history, data, unused, url);
-            current = location.href;
-          });
-          return;
-        }
-        original.call(history, data, unused, url);
-        current = location.href;
-      };
-    history.pushState = wrap(originalPush);
-    history.replaceState = wrap(originalReplace);
     const click = (event: MouseEvent) => {
       if (
+        bypass.current ||
         event.defaultPrevented ||
         event.button !== 0 ||
         event.ctrlKey ||
@@ -119,12 +130,16 @@ export function useUnsavedNavigation(dirty: () => boolean) {
     };
     const guard: Guard = {
       dirty: () => !bypass.current && dirtyRef.current(),
-      holds: () => !bypass.current && changesRoute(location.href) && dirtyRef.current(),
-      hold: () => {
+      holds: (targetUrl = location.href) => !bypass.current && changesRoute(targetUrl) && dirtyRef.current(),
+      hold: (operation) => {
+        if (operation) {
+          hold(operation);
+          return;
+        }
         // The browser has already moved. Put this screen's address back, and go to the other one
         // only if the customer chooses to leave.
         const destination = location.href;
-        originalPush.call(history, null, "", current);
+        (rawPushState ?? history.pushState).call(history, null, "", current);
         hold(() => location.assign(destination));
       },
       moved: () => {
@@ -144,8 +159,6 @@ export function useUnsavedNavigation(dirty: () => boolean) {
     guards.add(guard);
     window.addEventListener("beforeunload", unload);
     return () => {
-      history.pushState = originalPush;
-      history.replaceState = originalReplace;
       document.removeEventListener("click", click, true);
       guards.delete(guard);
       window.removeEventListener("beforeunload", unload);
@@ -160,9 +173,12 @@ export function useUnsavedNavigation(dirty: () => boolean) {
     proceed: () => {
       const operation = pending.current;
       pending.current = null;
-      bypass.current = true;
+      allowUnsavedExit();
       setBlocked(false);
       operation?.();
+      queueMicrotask(() => {
+        bypass.current = false;
+      });
     },
   };
 }

@@ -67,18 +67,16 @@ export function AIDraftPreview({ id }: { id: string }) {
   }, [p, initFor]);
 
   const initialContentJson = useMemo(() => (p ? JSON.stringify(p.content) : ""), [p]);
-  const hasUnsavedEdits =
-    !leavingRef.current &&
-    Boolean(
-      p &&
-      p.status !== "running" &&
-      p.status !== "unsupported" &&
-      !p.acceptedDocumentId &&
-      (accept.isPending ||
-        (initFor === p.previewHash &&
-          (title !== p.title || (content !== null && JSON.stringify(content) !== initialContentJson)))),
-    );
-  const navigation = useUnsavedNavigation(() => hasUnsavedEdits);
+  const hasUnsavedEdits = Boolean(
+    p &&
+    p.status !== "running" &&
+    p.status !== "unsupported" &&
+    !p.acceptedDocumentId &&
+    (accept.isPending ||
+      (initFor === p.previewHash &&
+        (title !== p.title || (content !== null && JSON.stringify(content) !== initialContentJson)))),
+  );
+  const navigation = useUnsavedNavigation(() => !leavingRef.current && hasUnsavedEdits);
 
   const narrative = useMemo(
     () => content?.blocks.filter((b) => !FINANCIAL_BLOCK_IDS.includes(b.id)) ?? [],
