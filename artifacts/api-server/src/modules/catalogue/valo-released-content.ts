@@ -32,7 +32,7 @@ import {
   type CatalogueQuery,
   type ReleasedLibraryItem,
 } from "./valo-catalogue";
-import { lockSourceState, sourceTargetAllowed } from "../sources";
+import * as sourcesModule from "../sources";
 import { freeLibraryEdition, isManualTemplate, releasedManualEntries } from "../manual-library";
 import { libraryCopy } from "./library-copy";
 import { isReplaced, latestReleased, releasedStates, REPLACED_VERSION } from "./replaced-versions";
@@ -44,6 +44,36 @@ import {
   offerForReleasedEdition,
 } from "./template-prices";
 import { allows } from "../../platform/profile-capabilities";
+const { lockSourceState, sourceTargetAllowed } = sourcesModule;
+
+async function allowedContentSourceIds(
+  tx: Parameters<typeof sourceTargetAllowed>[0],
+  items: ReadonlyArray<{ id: string; raw: unknown }>,
+): Promise<Set<string>> {
+  if (typeof sourcesModule.sourceTargetsAllowed === "function") {
+    return sourcesModule.sourceTargetsAllowed(tx, "content", items);
+  }
+  const matched = await Promise.all(
+    items.map(async (item) =>
+      (await sourceTargetAllowed(tx, "content", item.id, item.raw)) ? item.id : null,
+    ),
+  );
+  return new Set(matched.filter((id): id is string => id !== null));
+}
+
+const parsedBundles = new WeakMap<
+  typeof valoContentVersions.$inferSelect,
+  ReturnType<typeof publicationSchema.parse>
+>();
+function parsedBundleOf(row: typeof valoContentVersions.$inferSelect) {
+  let cached = parsedBundles.get(row);
+  if (!cached) {
+    cached = publicationSchema.parse(row.bundle);
+    parsedBundles.set(row, cached);
+  }
+  return cached;
+}
+
 function parseVisibleBundle(
   row: typeof valoContentVersions.$inferSelect,
   policyHash: string,
@@ -58,6 +88,7 @@ function parseVisibleBundle(
     evaluatePublication(parsed.data, now).decision !== "eligible"
   )
     return null;
+  parsedBundles.set(row, parsed.data);
   return parsed.data;
 }
 export function releaseVisible(
@@ -109,14 +140,20 @@ export async function liveReleasedVersions() {
   const needsGuidancePolicy = visible.some(
     ({ bundle }) => bundle.candidate.contentClass === "sourced_guidance",
   );
-  const currentGuidance = needsGuidancePolicy ? (await guidancePolicy()).policy : undefined;
   const needsTemplateLawPolicy = visible.some(
     ({ bundle }) => releasePolicyKind(bundle.candidate) === "template_law",
   );
-  const currentTemplateLaw = needsTemplateLawPolicy ? (await templateLawPolicy()).policy : undefined;
+  const [currentGuidance, currentTemplateLaw, allowedSources] = await Promise.all([
+    needsGuidancePolicy ? guidancePolicy().then((res) => res.policy) : Promise.resolve(undefined),
+    needsTemplateLawPolicy ? templateLawPolicy().then((res) => res.policy) : Promise.resolve(undefined),
+    allowedContentSourceIds(
+      db,
+      visible.map(({ row: r }) => ({ id: r.content.id, raw: r.content.bundle })),
+    ),
+  ]);
   const checked = await Promise.all(
     visible.map(async ({ row: r, bundle }) => {
-      if (!(await sourceTargetAllowed(db, "content", r.content.id, r.content.bundle))) return null;
+      if (!allowedSources.has(r.content.id)) return null;
       const candidate = bundle.candidate;
       if (candidate.evidenceMode === "original_operational") {
         const policy =
@@ -160,11 +197,11 @@ export async function liveReleasedVersions() {
 }
 export async function liveOperationalVersions() {
   return (await liveReleasedVersions()).filter(
-    (r) => publicationSchema.parse(r.bundle).candidate.contentClass === "general_template",
+    (r) => parsedBundleOf(r).candidate.contentClass === "general_template",
   );
 }
 export function projectReleasedResource(row: typeof valoContentVersions.$inferSelect) {
-  const b = publicationSchema.parse(row.bundle),
+  const b = parsedBundleOf(row),
     c = b.candidate;
   if (c.contentClass === "general_template") throw new Error("Not a released resource class");
   // A guide prepared through the publisher carries its document; the page shows the guide's own
@@ -199,7 +236,7 @@ export async function releasedResources() {
   const [existing, manual] = await Promise.all([liveReleasedVersions(), releasedManualEntries()]);
   return [
     ...existing
-      .filter((r) => publicationSchema.parse(r.bundle).candidate.contentClass !== "general_template")
+      .filter((r) => parsedBundleOf(r).candidate.contentClass !== "general_template")
       .map(projectReleasedResource),
     ...manual.filter((row) => !isManualTemplate(row.kind)).map((row) => manualResource(row, manual)),
   ];
@@ -213,7 +250,7 @@ export async function releasedResource(slug: string) {
     return manualResource(row, released);
   }
   const row = (await liveReleasedVersions()).find(
-    (r) => r.slug === slug && publicationSchema.parse(r.bundle).candidate.contentClass !== "general_template",
+    (r) => r.slug === slug && parsedBundleOf(r).candidate.contentClass !== "general_template",
   );
   return row ? projectReleasedResource(row) : null;
 }
@@ -234,7 +271,7 @@ export async function liveCoverage() {
   ]);
   return coveragePlan([
     ...existing.map((row) => {
-      const c = publicationSchema.parse(row.bundle).candidate;
+      const c = parsedBundleOf(row).candidate;
       return {
         id: row.templateId,
         kind: c.contentClass === "general_template" ? "template" : (c.coverage?.kind ?? "guidance"),
@@ -256,7 +293,7 @@ export function projectReleasedCatalogue(
   rows: (typeof valoContentVersions.$inferSelect)[],
 ): ReleasedLibraryItem[] {
   return rows.map((r) => {
-    const c = publicationSchema.parse(r.bundle).candidate;
+    const c = parsedBundleOf(r).candidate;
     if (c.contentClass !== "general_template") {
       const resource = projectReleasedResource(r);
       return {
@@ -280,7 +317,7 @@ export function projectReleasedCatalogue(
         href: "/resources/" + encodeURIComponent(r.slug),
       };
     }
-    const document = documentInput.parse(JSON.parse(publicationSchema.parse(r.bundle).candidate.body));
+    const document = documentInput.parse(JSON.parse(c.body));
     const free = isFreeBaselineTemplate(r.templateId);
     const file = "/api/workspace/templates/" + r.id + "/files/docx";
     return {
@@ -301,9 +338,11 @@ export function projectReleasedCatalogue(
     };
   });
 }
+let cachedDirectoryItems: readonly ReleasedLibraryItem[] | undefined;
 /** These are existing public enquiry/directory pages, not publications, providers
  * or regulatory evidence. They contain no source documents or private records. */
 export function directorySearchItems(): ReleasedLibraryItem[] {
+  if (cachedDirectoryItems) return [...cachedDirectoryItems];
   const services: [slug: string, title: string][] = [
     ["registration", "Business registration"],
     ["tax", "Tax"],
@@ -313,12 +352,12 @@ export function directorySearchItems(): ReleasedLibraryItem[] {
     ["privacy", "Data protection and privacy"],
     ["sector_approval", "Sector approvals and permits"],
   ];
-  return [
+  cachedDirectoryItems = [
     ...services.map(([slug, title]) => ({
       id: "service:" + slug,
       slug,
       title,
-      type: "service",
+      type: "service" as const,
       industry: "All industries",
       category: "Service enquiries",
       summary:
@@ -329,7 +368,7 @@ export function directorySearchItems(): ReleasedLibraryItem[] {
       id: "industry:" + i.slug,
       slug: i.slug,
       title: i.title,
-      type: "industry",
+      type: "industry" as const,
       industry: i.slug,
       category: "Industry directory",
       summary:
@@ -337,6 +376,7 @@ export function directorySearchItems(): ReleasedLibraryItem[] {
       href: "/industries/" + encodeURIComponent(i.slug),
     })),
   ];
+  return [...cachedDirectoryItems];
 }
 export async function releasedCatalogue(query: CatalogueQuery = {}) {
   const [all, manual] = await Promise.all([
@@ -380,7 +420,7 @@ export async function releasedTemplate(slug: string) {
       404,
       "This template is not available. It may have been withdrawn, or it may not be published yet.",
     );
-  const bundle = publicationSchema.parse(row.bundle),
+  const bundle = parsedBundleOf(row),
     document = documentInput.parse(JSON.parse(bundle.candidate.body));
   const free = isFreeBaselineTemplate(row.templateId);
   const offer = free ? undefined : await offerForReleasedEdition(row.id);

@@ -38,9 +38,27 @@ import { z } from "zod";
 import { authorizeWorkspaceRead, authorizeWorkspaceWrite, type WorkspaceActor } from "../workspaces";
 import { ValoProblem } from "../../platform/valo-problem";
 
-import { lockSourceState, sourceTargetAllowed } from "../sources";
+import * as sourcesModule from "../sources";
 import { guidancePolicy } from "../publication";
 import { singleRow } from "../../platform/rows";
+const { lockSourceState } = sourcesModule;
+
+async function allowedRuleSourceIds(
+  tx: WorkspaceTx | typeof db,
+  items: ReadonlyArray<{ id: string; raw: unknown }>,
+  now: Date,
+): Promise<Set<string>> {
+  if (typeof sourcesModule.sourceTargetsAllowed === "function") {
+    return sourcesModule.sourceTargetsAllowed(tx, "rule", items, now);
+  }
+  const matched = await Promise.all(
+    items.map(async (item) =>
+      (await sourcesModule.sourceTargetAllowed(tx, "rule", item.id, item.raw, now)) ? item.id : null,
+    ),
+  );
+  return new Set(matched.filter((id): id is string => id !== null));
+}
+
 export type WorkspaceTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 /** Read-only workspace transaction: verifies current membership and tombstone status without
  * acquiring an exclusive workspace row lock. Set `lockSources: true` when reading live rules. */
@@ -129,12 +147,11 @@ function parseEligibleRuleRelease(
   now: Date,
   guidance?: CurrentGuidance,
 ): z.infer<typeof ruleSchema> | null {
-  const owner = ruleSchema.safeParse(row.rule);
-  if (owner.success && owner.data.provenance === "owner_signoff")
-    return row.status === "published" ? parseOwnerSignedRule(row, owner.data, now, guidance) : null;
-  const rule = ruleSchema.safeParse(row.rule),
-    bundle = publicationSchema.safeParse(row.publicationBundle);
-  if (!rule.success || !bundle.success || row.status !== "published") return null;
+  const rule = ruleSchema.safeParse(row.rule);
+  if (!rule.success || row.status !== "published") return null;
+  if (rule.data.provenance === "owner_signoff") return parseOwnerSignedRule(row, rule.data, now, guidance);
+  const bundle = publicationSchema.safeParse(row.publicationBundle);
+  if (!bundle.success) return null;
   const r = rule.data,
     b = bundle.data,
     { manifestHash: _, ...reviewedRule } = r;
@@ -187,12 +204,26 @@ export async function releasedRegistry(tx: WorkspaceTx | typeof db, now: Date) {
     states: unknown[] = [];
   let excluded = 0;
   // The policy file is read only when an owner-signed rule is stored.
-  const ownerSigned = rows.some((row) => ruleSchema.safeParse(row.rule).data?.provenance === "owner_signoff");
+  const ownerSigned = rows.some(
+    (row) =>
+      typeof row.rule === "object" &&
+      row.rule !== null &&
+      (row.rule as { provenance?: unknown }).provenance === "owner_signoff",
+  );
   const guidance = ownerSigned ? await currentRuleGuidance() : undefined;
-  for (const row of rows) {
-    const parsed = parseEligibleRuleRelease(row, now, guidance);
-    let eligible = parsed !== null;
-    if (eligible) eligible = await sourceTargetAllowed(tx, "rule", row.id, row.publicationBundle, now);
+  const parsedRows = rows.map((row) => ({
+    row,
+    parsed: parseEligibleRuleRelease(row, now, guidance),
+  }));
+  const allowedSourceIds = await allowedRuleSourceIds(
+    tx,
+    parsedRows
+      .filter((entry) => entry.parsed !== null)
+      .map(({ row }) => ({ id: row.id, raw: row.publicationBundle })),
+    now,
+  );
+  for (const { row, parsed } of parsedRows) {
+    const eligible = parsed !== null && allowedSourceIds.has(row.id);
     if (eligible && parsed) {
       rules.push(parsed);
       trusted.add(parsed.manifestHash);

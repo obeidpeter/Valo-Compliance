@@ -20,6 +20,14 @@ const nextConfig = {
     NEXT_PUBLIC_VALO_WORKER_PAUSED: String(process.env.VALO_WORKER_TOPOLOGY === "replit-autoscale-web"),
   },
   transpilePackages: ["@workspace/api-client-react", "@workspace/api-zod"],
+  experimental: {
+    optimizePackageImports: [
+      "@workspace/api-client-react",
+      "@workspace/api-zod",
+      "@workspace/valo-core",
+      "lucide-react",
+    ],
+  },
   async headers() {
     return [
       {

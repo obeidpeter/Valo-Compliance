@@ -30,7 +30,7 @@ export default async function IndustryPage({ params }: Params) {
       slug={slug}
       initial={{
         coverage: coverage.ok ? coverage.data : undefined,
-        resources: resources.ok ? resources.data : undefined,
+        resources: resources.ok ? resources.data.filter((r) => r.industrySlugs.includes(slug)) : undefined,
         templates: templates.ok ? templates.data : undefined,
       }}
     />

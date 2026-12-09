@@ -52,8 +52,14 @@ export function developmentExportsOnly() {
   }
 }
 export async function assertExportActor(actor: WorkspaceActor, connection: typeof db | Tx = db) {
-  const [membership] = await connection
-    .select()
+  const [check] = await connection
+    .select({
+      id: valoMemberships.id,
+      erased: sql<boolean>`EXISTS (
+        SELECT 1 FROM ${valoPrivacyTombstones}
+        WHERE ${valoPrivacyTombstones.workspaceId} = ${actor.workspaceId}
+      )`,
+    })
     .from(valoMemberships)
     .where(
       and(
@@ -62,14 +68,10 @@ export async function assertExportActor(actor: WorkspaceActor, connection: typeo
         eq(valoMemberships.active, "yes"),
         eq(valoMemberships.role, "owner"),
       ),
-    );
-  if (!membership) throw new ValoProblem(404, "This file was not found, or it can no longer be downloaded.");
-  const [erased] = await connection
-    .select({ id: valoPrivacyTombstones.id })
-    .from(valoPrivacyTombstones)
-    .where(eq(valoPrivacyTombstones.workspaceId, actor.workspaceId))
+    )
     .limit(1);
-  if (erased) throw new ValoProblem(404, "This file was not found, or it can no longer be downloaded.");
+  if (!check || check.erased)
+    throw new ValoProblem(404, "This file was not found, or it can no longer be downloaded.");
 }
 function publicJob(
   job: typeof valoExportJobs.$inferSelect,
@@ -102,15 +104,18 @@ export async function getExport(
   allowRecovery = true,
 ): Promise<{ job: typeof valoExportJobs.$inferSelect; asset: typeof valoFileAssets.$inferSelect | null }> {
   developmentExportsOnly();
-  await assertExportActor(actor);
-  const [row] = await db
-    .select({ job: valoExportJobs, asset: valoFileAssets })
-    .from(valoExportJobs)
-    .leftJoin(
-      valoFileAssets,
-      and(eq(valoFileAssets.jobId, valoExportJobs.id), eq(valoFileAssets.workspaceId, actor.workspaceId)),
-    )
-    .where(and(eq(valoExportJobs.id, id), eq(valoExportJobs.workspaceId, actor.workspaceId)));
+  const row = await db.transaction(async (tx) => {
+    await assertExportActor(actor, tx);
+    const [found] = await tx
+      .select({ job: valoExportJobs, asset: valoFileAssets })
+      .from(valoExportJobs)
+      .leftJoin(
+        valoFileAssets,
+        and(eq(valoFileAssets.jobId, valoExportJobs.id), eq(valoFileAssets.workspaceId, actor.workspaceId)),
+      )
+      .where(and(eq(valoExportJobs.id, id), eq(valoExportJobs.workspaceId, actor.workspaceId)));
+    return found;
+  });
   if (!row) throw new ValoProblem(404, "This file was not found.");
   if (
     allowRecovery &&
@@ -128,22 +133,26 @@ export async function listExports(
   allowRecovery = true,
 ): Promise<ReturnType<typeof publicJob>[]> {
   developmentExportsOnly();
-  await assertExportActor(actor);
-  const [document] = await db
-    .select()
-    .from(valoDocuments)
-    .where(and(eq(valoDocuments.id, documentId), eq(valoDocuments.workspaceId, actor.workspaceId)));
-  if (!document) throw new ValoProblem(404, "This document was not found in your workspace.");
-  const rows = await db
-    .select({ job: valoExportJobs, asset: valoFileAssets })
-    .from(valoExportJobs)
-    .leftJoin(
-      valoFileAssets,
-      and(eq(valoFileAssets.jobId, valoExportJobs.id), eq(valoFileAssets.workspaceId, actor.workspaceId)),
-    )
-    .where(and(eq(valoExportJobs.documentId, documentId), eq(valoExportJobs.workspaceId, actor.workspaceId)))
-    .orderBy(desc(valoExportJobs.createdAt))
-    .limit(200);
+  const rows = await db.transaction(async (tx) => {
+    await assertExportActor(actor, tx);
+    const [document] = await tx
+      .select({ id: valoDocuments.id })
+      .from(valoDocuments)
+      .where(and(eq(valoDocuments.id, documentId), eq(valoDocuments.workspaceId, actor.workspaceId)));
+    if (!document) throw new ValoProblem(404, "This document was not found in your workspace.");
+    return tx
+      .select({ job: valoExportJobs, asset: valoFileAssets })
+      .from(valoExportJobs)
+      .leftJoin(
+        valoFileAssets,
+        and(eq(valoFileAssets.jobId, valoExportJobs.id), eq(valoFileAssets.workspaceId, actor.workspaceId)),
+      )
+      .where(
+        and(eq(valoExportJobs.documentId, documentId), eq(valoExportJobs.workspaceId, actor.workspaceId)),
+      )
+      .orderBy(desc(valoExportJobs.createdAt))
+      .limit(200);
+  });
   if (allowRecovery && !workerPaused()) {
     let recovered = 0;
     for (const { job } of rows)
@@ -160,8 +169,8 @@ export async function listExports(
  * customer request cannot read the editorial table, so this reads them through its owner's function
  * (docs/architecture/library-entries.md, slice 3). A withdrawn or replaced release is still named: the
  * copy stays its owner's. */
-async function libraryCopies() {
-  const { rows } = await db.execute<{
+async function libraryCopies(connection: typeof db | Tx = db) {
+  const { rows } = await connection.execute<{
     document: string;
     edition: string;
     slug: string;
@@ -186,10 +195,13 @@ type LibraryTemplate = {
 /** The staff-library release each of the workspace's documents was copied from or started from, by
  * document, read through the owner's function as the copies are. A form document (forms v2) answers
  * its release's form, and keeps that edition whatever happens to it since. */
-async function documentEditions() {
-  const { rows } = await db.execute<{ document: string; edition: string; title: string; version: number }>(
-    sql`select document, edition, title, version from public.valo_workspace_document_editions()`,
-  );
+async function documentEditions(connection: typeof db | Tx = db) {
+  const { rows } = await connection.execute<{
+    document: string;
+    edition: string;
+    title: string;
+    version: number;
+  }>(sql`select document, edition, title, version from public.valo_workspace_document_editions()`);
   return new Map(rows.map((row) => [row.document, row]));
 }
 /** The guided template whose questions a saved version was answered from: a released form's (forms v2)
@@ -214,52 +226,60 @@ function guidedTemplateOf(title: string, content: unknown) {
  * files that are ready and unexpired are listed, as only those can be downloaded. */
 export async function listWorkspaceExports(actor: WorkspaceActor) {
   developmentExportsOnly();
-  await assertExportActor(actor);
   const now = new Date();
-  const rows = await db
-    .select({
-      job: valoExportJobs,
-      asset: valoFileAssets,
-      title: valoDocumentRevisions.title,
-      content: valoDocumentRevisions.content,
-      templateVersionId: valoDocuments.templateVersionId,
-      formEdition: valoDocuments.formEdition,
-      templateId: valoContentVersions.templateId,
-      templateVersion: valoContentVersions.version,
-    })
-    .from(valoExportJobs)
-    .innerJoin(
-      valoFileAssets,
-      and(eq(valoFileAssets.jobId, valoExportJobs.id), eq(valoFileAssets.workspaceId, actor.workspaceId)),
-    )
-    .innerJoin(
-      valoDocuments,
-      and(eq(valoDocuments.id, valoExportJobs.documentId), eq(valoDocuments.workspaceId, actor.workspaceId)),
-    )
-    .innerJoin(
-      valoDocumentRevisions,
-      and(
-        eq(valoDocumentRevisions.id, valoExportJobs.revisionId),
-        eq(valoDocumentRevisions.workspaceId, actor.workspaceId),
-      ),
-    )
-    .leftJoin(valoContentVersions, eq(valoContentVersions.id, valoDocuments.templateVersionId))
-    .where(
-      and(
-        eq(valoExportJobs.workspaceId, actor.workspaceId),
-        eq(valoExportJobs.status, "ready"),
-        or(isNull(valoFileAssets.retentionAt), gt(valoFileAssets.retentionAt, now)),
-      ),
-    )
-    .orderBy(desc(valoFileAssets.createdAt))
-    .limit(50);
-  // A document copied from a staff-library template names the release it came from
-  // (docs/architecture/library-entries.md, slice 3), and so does one started from a released form.
-  const unreleased = rows.some((row) => !row.templateVersionId);
-  const copies: Awaited<ReturnType<typeof libraryCopies>> = unreleased ? await libraryCopies() : new Map();
-  const editions: Awaited<ReturnType<typeof documentEditions>> = rows.some((row) => row.formEdition)
-    ? await documentEditions()
-    : new Map();
+  const { rows, copies, editions } = await db.transaction(async (tx) => {
+    await assertExportActor(actor, tx);
+    const found = await tx
+      .select({
+        job: valoExportJobs,
+        asset: valoFileAssets,
+        title: valoDocumentRevisions.title,
+        content: valoDocumentRevisions.content,
+        templateVersionId: valoDocuments.templateVersionId,
+        formEdition: valoDocuments.formEdition,
+        templateId: valoContentVersions.templateId,
+        templateVersion: valoContentVersions.version,
+      })
+      .from(valoExportJobs)
+      .innerJoin(
+        valoFileAssets,
+        and(eq(valoFileAssets.jobId, valoExportJobs.id), eq(valoFileAssets.workspaceId, actor.workspaceId)),
+      )
+      .innerJoin(
+        valoDocuments,
+        and(
+          eq(valoDocuments.id, valoExportJobs.documentId),
+          eq(valoDocuments.workspaceId, actor.workspaceId),
+        ),
+      )
+      .innerJoin(
+        valoDocumentRevisions,
+        and(
+          eq(valoDocumentRevisions.id, valoExportJobs.revisionId),
+          eq(valoDocumentRevisions.workspaceId, actor.workspaceId),
+        ),
+      )
+      .leftJoin(valoContentVersions, eq(valoContentVersions.id, valoDocuments.templateVersionId))
+      .where(
+        and(
+          eq(valoExportJobs.workspaceId, actor.workspaceId),
+          eq(valoExportJobs.status, "ready"),
+          or(isNull(valoFileAssets.retentionAt), gt(valoFileAssets.retentionAt, now)),
+        ),
+      )
+      .orderBy(desc(valoFileAssets.createdAt))
+      .limit(50);
+    // A document copied from a staff-library template names the release it came from
+    // (docs/architecture/library-entries.md, slice 3), and so does one started from a released form.
+    const unreleased = found.some((row) => !row.templateVersionId);
+    const nextCopies: Awaited<ReturnType<typeof libraryCopies>> = unreleased
+      ? await libraryCopies(tx)
+      : new Map();
+    const nextEditions: Awaited<ReturnType<typeof documentEditions>> = found.some((row) => row.formEdition)
+      ? await documentEditions(tx)
+      : new Map();
+    return { rows: found, copies: nextCopies, editions: nextEditions };
+  });
   return rows
     .filter(({ asset }) => !exportIsExpired(asset, now.getTime()))
     .map(({ job, asset, title, content, templateVersionId, templateId, templateVersion, formEdition }) => {
@@ -269,7 +289,7 @@ export async function listWorkspaceExports(actor: WorkspaceActor) {
           : null;
       const copied = released ? null : copyTemplate(copies.get(job.documentId));
       const edition = formEdition ? editions.get(job.documentId) : undefined;
-      const guided = guidedTemplateOf(title, content);
+      const guided = released || copied ? null : guidedTemplateOf(title, content);
       const form =
         !released && !copied && edition
           ? {
@@ -495,8 +515,7 @@ export async function downloadExport(actor: WorkspaceActor, id: string) {
   const bytes = await readPrivateFile(asset.objectKey, asset.checksum);
   if (bytes.length !== asset.size || asset.mime !== exportMime[job.format])
     throw new Error("PRIVATE_FILE_BINDING_MISMATCH");
-  await assertExportActor(actor);
-  const current = await getExport(actor, id);
+  const current = await getExport(actor, id, false);
   if (current.job.status !== "ready" || current.asset?.id !== asset.id || exportIsExpired(current.asset))
     throw new ValoProblem(
       410,

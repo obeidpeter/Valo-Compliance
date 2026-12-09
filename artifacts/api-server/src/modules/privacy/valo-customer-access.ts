@@ -24,7 +24,7 @@ import {
   valoSupportMessages,
 } from "@workspace/db";
 import { RequestAccessSupportBody } from "@workspace/api-zod";
-import { consumeQuota, quotaLimit, quotaSubjectHash } from "../../lib/valo-quota";
+import { consumeQuotas, quotaLimit, quotaSubjectHash } from "../../lib/valo-quota";
 import { authorizeWorkspaceRead, type WorkspaceActor } from "../workspaces";
 import { ValoProblem } from "../../platform/valo-problem";
 import {
@@ -105,26 +105,27 @@ export async function saveAccessSupport(raw: unknown, remoteAddress: string) {
     }
     // Socket address only: hostile Forwarded/X-Forwarded-For cannot choose a quota identity.
     // One contact address, one network address and everyone together, each with ceilings of its own.
-    for (const [kind, value, minute, day] of [
-      ["user", `access-contact:${data.email}`, "public-support", "public-support-day"],
-      ["ip", `access-socket:${remoteAddress}`, "public-support-socket", "public-support-socket-day"],
-      ["user", "access-intake-global", "public-support-all", "public-support-all-day"],
-    ] as const) {
-      const hash = quotaSubjectHash(setting("SESSION_SECRET"), kind, value);
-      for (const [bucket, window] of [
-        [minute, "minute"],
-        [day, "day"],
-      ] as const) {
-        const q = await consumeQuota(bucket, hash, quotaLimit(bucket), window, tx);
-        if (!q.allowed)
-          throw new ValoProblem(
-            429,
-            `Please retry in ${q.retryAfter} seconds. No new request was saved.`,
-            undefined,
-            q.retryAfter,
-          );
-      }
-    }
+    const checks = (
+      [
+        ["user", `access-contact:${data.email}`, "public-support", "public-support-day"],
+        ["ip", `access-socket:${remoteAddress}`, "public-support-socket", "public-support-socket-day"],
+        ["user", "access-intake-global", "public-support-all", "public-support-all-day"],
+      ] as const
+    ).flatMap(([kind, value, minute, day]) => {
+      const subjectHash = quotaSubjectHash(setting("SESSION_SECRET"), kind, value);
+      return [
+        { bucket: minute, subjectHash, limit: quotaLimit(minute), window: "minute" as const },
+        { bucket: day, subjectHash, limit: quotaLimit(day), window: "day" as const },
+      ];
+    });
+    const { decision: q } = await consumeQuotas(checks, tx);
+    if (!q.allowed)
+      throw new ValoProblem(
+        429,
+        `Please retry in ${q.retryAfter} seconds. No new request was saved.`,
+        undefined,
+        q.retryAfter,
+      );
     const { openSupportCase } = await import("../support");
     await openSupportCase(tx, "access", id, null);
     return ack(id);
@@ -253,11 +254,14 @@ async function snapshotExport(
           const rows = await query(offset);
           signal?.throwIfAborted();
           let produced = 0;
-          for (const row of rows) {
+          for (let start = 0; start < rows.length; start += 25) {
             signal?.throwIfAborted();
-            await sink((first ? "" : ",") + JSON.stringify(row));
+            const batch = rows.slice(start, start + 25);
+            const serialized = batch.map((row) => JSON.stringify(row)).join(",");
+            await sink((first ? "" : ",") + serialized);
             first = false;
-            if (++produced % 25 === 0) await yieldPreparation(undefined, { signal });
+            produced += batch.length;
+            if (produced % 25 === 0) await yieldPreparation(undefined, { signal });
           }
           counts[name] = (counts[name] ?? 0) + rows.length;
           await abortable(signal, async () => {

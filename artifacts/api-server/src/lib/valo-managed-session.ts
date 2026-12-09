@@ -34,14 +34,29 @@ export function hasRecentBothFactors(ages: unknown): boolean {
   );
 }
 
+export type VerifiedStaffActor = {
+  identityId: string;
+  mfaEnrolled: boolean;
+  verifiedAt: number;
+  recentMfa: boolean;
+};
+
+const defaultManagedSessionDependencies: ManagedSessionDependencies = {
+  auth: getAuth,
+  session: (id) => clerkClient.sessions.getSession(id),
+  user: (id) => clerkClient.users.getUser(id),
+};
+
 export function makeVerifiedStaffSession(
-  deps: ManagedSessionDependencies = {
-    auth: getAuth,
-    session: (id) => clerkClient.sessions.getSession(id),
-    user: (id) => clerkClient.users.getUser(id),
-  },
+  deps: ManagedSessionDependencies = defaultManagedSessionDependencies,
 ) {
-  return async (req: Request) => {
+  const reuseGateVerification = deps === defaultManagedSessionDependencies;
+  return async (req: Request): Promise<VerifiedStaffActor> => {
+    if (reuseGateVerification) {
+      const fromGate = (req as { res?: { locals?: { verifiedStaff?: VerifiedStaffActor } } }).res?.locals
+        ?.verifiedStaff;
+      if (fromGate) return fromGate;
+    }
     const auth = deps.auth(req);
     if (!auth.userId || !auth.sessionId) throw new ValoProblem(401, "Sign in to a verified account.");
     const [session, user] = await Promise.all([deps.session(auth.sessionId), deps.user(auth.userId)]);

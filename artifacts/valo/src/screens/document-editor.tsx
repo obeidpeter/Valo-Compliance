@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -82,10 +82,10 @@ export default function DocumentEditor({ id }: { id: string }) {
   // Where the template edition this document was made from stands now (docs/architecture/editions.md).
   const editions = useDocumentEditions(!!id);
   const revs = useListDocumentRevisions(id, {
-    query: { enabled: !!id && doc.isSuccess, queryKey: getListDocumentRevisionsQueryKey(id) },
+    query: { enabled: !!id, queryKey: getListDocumentRevisionsQueryKey(id) },
   });
   const otherDocs = useListDocuments({
-    query: { enabled: !!id && doc.isSuccess, queryKey: getListDocumentsQueryKey() },
+    query: { enabled: !!id, queryKey: getListDocumentsQueryKey() },
   });
   // A form document (forms v2) fills the wording of the released edition it was started with,
   // which never changes, so it is read once.
@@ -112,6 +112,94 @@ export default function DocumentEditor({ id }: { id: string }) {
 
   const [title, setTitle] = useState("");
   const [content, setContent] = useState<CanonicalDocument | null>(null);
+  const deferredContent = useDeferredValue(content);
+  const reusableDocCandidates = useMemo(
+    () =>
+      (otherDocs.data ?? [])
+        .filter((candidate) => candidate.id !== id)
+        .map((candidate) => ({
+          doc: candidate,
+          issuer: extractReusableIssuerDetails(candidate),
+          customer: extractReusableCustomerDetails(candidate),
+        })),
+    [otherDocs.data, id],
+  );
+  const parsedGuidedState = useMemo(() => {
+    if (!content) return { guided: null as ReturnType<typeof guidedDataFromBlocks>, guidedError: "" };
+    try {
+      return { guided: guidedDataFromBlocks(content.blocks), guidedError: "" };
+    } catch {
+      return {
+        guided: null as ReturnType<typeof guidedDataFromBlocks>,
+        guidedError:
+          "This document's saved questions cannot be loaded safely. Restore an earlier version rather than removing its questions.",
+      };
+    }
+  }, [content]);
+  const activeFormAnswers = content?.formAnswers as GuidedDataV2 | undefined;
+  const activeFormSpec = activeFormAnswers
+    ? GUIDED_SPECS_V2[activeFormAnswers.templateId as GuidedTemplateId]
+    : undefined;
+  const memoizedFormView = useMemo(
+    () => (activeFormSpec ? formViewV2(activeFormSpec) : undefined),
+    [activeFormSpec],
+  );
+  const memoizedMissing = useMemo(
+    () => (content ? missingFieldItems(content, formText) : []),
+    [content, formText],
+  );
+  const memoizedFinishedFile = useMemo(
+    () => (content ? finishedFileState(content, formText) : "incomplete"),
+    [content, formText],
+  );
+  const activeAnswering: FormValue | null = activeFormAnswers
+    ? memoizedFormView && formText
+      ? activeFormAnswers
+      : null
+    : parsedGuidedState.guided;
+  const answeringTemplateKey = activeAnswering
+    ? `${activeAnswering.schemaVersion ?? 1}:${activeAnswering.templateId}`
+    : "";
+  // Applicable labels depend only on the active template's field schema, not on keystrokes inside values.
+  const activeAnsweringRef = useRef<FormValue | null>(null);
+  activeAnsweringRef.current = activeAnswering;
+  const memoizedReusableSources = useMemo(() => {
+    const sample = activeAnsweringRef.current;
+    if (!answeringTemplateKey || !sample) return [];
+    return reusableDocCandidates
+      .map(({ doc: candidate, issuer }) => ({
+        doc: candidate,
+        details: issuer,
+        applicable: applyIssuerDetailsToGuided(sample, issuer).appliedLabels,
+      }))
+      .filter((entry) => entry.applicable.length > 0);
+  }, [reusableDocCandidates, answeringTemplateKey]);
+  const memoizedReusableCustomers = useMemo(() => {
+    const sample = activeAnsweringRef.current;
+    if (!answeringTemplateKey || !sample) return [];
+    const seen = new Set<string>();
+    const out: {
+      key: string;
+      label: string;
+      details: ReturnType<typeof extractReusableCustomerDetails>;
+    }[] = [];
+    for (const { customer: details } of reusableDocCandidates) {
+      const applicable = applyCustomerDetailsToGuided(sample, details).appliedLabels;
+      const name = details.recipientName?.trim();
+      if (!applicable.length || !name) continue;
+      const key = `${name.toLowerCase()}|${(details.recipientAddress ?? "").trim().toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({
+        key,
+        label: details.recipientAddress
+          ? `${name} — ${details.recipientAddress.split("\n")[0]!.slice(0, 40)}`
+          : name,
+        details,
+      });
+    }
+    return out;
+  }, [reusableDocCandidates, answeringTemplateKey]);
   const [tab, setTab] = useState<"edit" | "preview">("edit");
   const [splitPreview, setSplitPreview] = useState(false);
   const [state, setState] = useState<SaveState>("idle");
@@ -534,7 +622,7 @@ export default function DocumentEditor({ id }: { id: string }) {
     );
   }
 
-  const missing = missingFieldItems(content, formText);
+  const missing = memoizedMissing;
   function focusEditorTarget(selector: string) {
     if (tab !== "edit") setTab("edit");
     requestAnimationFrame(() => {
@@ -560,22 +648,15 @@ export default function DocumentEditor({ id }: { id: string }) {
       run();
     }
   }
-  let guided: ReturnType<typeof guidedDataFromBlocks> = null;
-  let guidedError = "";
-  try {
-    guided = guidedDataFromBlocks(content.blocks);
-  } catch {
-    guidedError =
-      "This document's saved questions cannot be loaded safely. Restore an earlier version rather than removing its questions.";
-  }
+  const { guided, guidedError } = parsedGuidedState;
   const manualBlocks = content.blocks.filter(
     (b) => !b.id.startsWith(GUIDED_PREFIX) && !b.id.startsWith(GUIDED_V2_PREFIX),
   );
   // A form document's wording is its released template's, filled from its answers: the answers
   // change it, never the blocks themselves.
-  const formAnswers = content.formAnswers as GuidedDataV2 | undefined;
-  const formSpec = formAnswers ? GUIDED_SPECS_V2[formAnswers.templateId as GuidedTemplateId] : undefined;
-  const formView = formSpec ? formViewV2(formSpec) : undefined;
+  const formAnswers = activeFormAnswers;
+  const formSpec = activeFormSpec;
+  const formView = memoizedFormView;
   const fillForm = (next: GuidedDataV2) => {
     if (!formSpec || !formText) return;
     const { unfilled: _unfilled, ...made } = formDocumentContent(formSpec, formText, next, content);
@@ -609,46 +690,11 @@ export default function DocumentEditor({ id }: { id: string }) {
     if (data.schemaVersion === 2) fillForm(data as GuidedDataV2);
     else update({ title, content: compileGuidedContent(data as GuidedData, content) as CanonicalDocument });
   };
-  const reusableSources = answering
-    ? (otherDocs.data ?? [])
-        .filter((candidate) => candidate.id !== id)
-        .map((candidate) => {
-          const details = extractReusableIssuerDetails(candidate);
-          const applicable = applyIssuerDetailsToGuided(answering, details).appliedLabels;
-          return { doc: candidate, details, applicable };
-        })
-        .filter((entry) => entry.applicable.length > 0)
-    : [];
+  const reusableSources = memoizedReusableSources;
   const selectedSource =
     reusableSources.find((entry) => entry.doc.id === reuseDocId) ?? reusableSources[0] ?? null;
 
-  const reusableCustomers = (() => {
-    if (!answering) return [];
-    const seen = new Set<string>();
-    const out: {
-      key: string;
-      label: string;
-      details: ReturnType<typeof extractReusableCustomerDetails>;
-    }[] = [];
-    for (const candidate of otherDocs.data ?? []) {
-      if (candidate.id === id) continue;
-      const details = extractReusableCustomerDetails(candidate);
-      const applicable = applyCustomerDetailsToGuided(answering, details).appliedLabels;
-      const name = details.recipientName?.trim();
-      if (!applicable.length || !name) continue;
-      const key = `${name.toLowerCase()}|${(details.recipientAddress ?? "").trim().toLowerCase()}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push({
-        key,
-        label: details.recipientAddress
-          ? `${name} — ${details.recipientAddress.split("\n")[0]!.slice(0, 40)}`
-          : name,
-        details,
-      });
-    }
-    return out;
-  })();
+  const reusableCustomers = memoizedReusableCustomers;
   const selectedCustomer =
     reusableCustomers.find((entry) => entry.key === reuseCustomerKey) ?? reusableCustomers[0] ?? null;
 
@@ -1355,7 +1401,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                   <p className="eyebrow mb-3">Live preview</p>
                   <DocPreview
                     title={title || saved.title}
-                    content={content}
+                    content={deferredContent ?? content}
                     revision={baseRev.current}
                     formText={formText}
                   />
@@ -1431,7 +1477,7 @@ export default function DocumentEditor({ id }: { id: string }) {
             revisionNumber={doc.data.revision}
             disabled={finDirty || !["idle", "saved"].includes(state)}
             missingCount={missing.length}
-            finishedFile={finishedFileState(content, formText)}
+            finishedFile={memoizedFinishedFile}
             finDirty={finDirty}
             onSaveNow={() => saveEverything()}
             onApplyFinancial={applyFinancial}

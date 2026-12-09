@@ -12,7 +12,7 @@ export const KIND_LABEL: Record<ReleasedResourceKind, string> = {
   location_pack: "Location pack",
 };
 
-export const liveContent = { refetchInterval: 15000, refetchOnWindowFocus: true } as const;
+export const liveContent = { refetchInterval: 60000, refetchOnWindowFocus: true } as const;
 
 function referenceLinks(text: string, urls: readonly string[]) {
   return text.split(/(\[[^\]\n]+\]\(https:\/\/[^\s)]+\))/g).map((part, index) => {

@@ -31,6 +31,8 @@ async function buildAll() {
     },
     platform: "node",
     bundle: true,
+    splitting: true,
+    chunkNames: "chunk-[hash]",
     format: "esm",
     outdir: distDir,
     outExtension: { ".js": ".mjs" },

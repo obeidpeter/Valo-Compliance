@@ -55,12 +55,47 @@ function read(text: string) {
 }
 /** Everyday names for topics when a guide's published heading describes the work.
  * The topic is searchable alongside the original title and never overrides a filter. */
-const guideTopics: readonly (readonly [string, string])[] = [
-  ["transaction details", "customer receipts"],
-  ["collecting customer information", "customer privacy notices"],
-  ["organise business records", "document filing"],
-  ["customer data goes outside nigeria", "sharing personal information abroad"],
-];
+const guideTopics: readonly (readonly [readonly string[], string])[] = (
+  [
+    ["transaction details", "customer receipts"],
+    ["collecting customer information", "customer privacy notices"],
+    ["organise business records", "document filing"],
+    ["customer data goes outside nigeria", "sharing personal information abroad"],
+  ] as const
+).map(([heading, topic]) => [searchWords(heading), topic] as const);
+
+type TokenizedLibraryItem = {
+  title: ReturnType<typeof read>;
+  topics: ReturnType<typeof read>;
+  whole: ReturnType<typeof read>;
+};
+const tokenizedItems = new WeakMap<ReleasedLibraryItem, TokenizedLibraryItem>();
+function tokenizeItem(item: ReleasedLibraryItem): TokenizedLibraryItem {
+  let cached = tokenizedItems.get(item);
+  if (cached) return cached;
+  const title = read(item.title);
+  const topics = read(
+    item.type === "article" || item.type === "guidance"
+      ? guideTopics
+          .filter(([headingWords]) => runAt(title.words, headingWords) >= 0)
+          .map(([, topic]) => topic)
+          .join(" ")
+      : "",
+  );
+  const whole = read(
+    [
+      item.title,
+      ...topics.typed,
+      item.summary,
+      item.category ?? "",
+      item.industry === "All industries" ? "" : item.industry,
+      item.type,
+    ].join(" "),
+  );
+  cached = { title, topics, whole };
+  tokenizedItems.set(item, cached);
+  return cached;
+}
 /** Whether a text has a word that begins with this one, or with the word it comes from. */
 function begins(text: ReturnType<typeof read>, word: string) {
   const starts = [word, baseWord(word)].filter((start): start is string => start !== null);
@@ -97,25 +132,7 @@ export function searchScore(q: string) {
     needed = neededWords(wanted);
   const phrases = [said(all), said(all, false)];
   return (item: ReleasedLibraryItem) => {
-    const title = read(item.title),
-      topics = read(
-        item.type === "article" || item.type === "guidance"
-          ? guideTopics
-              .filter(([heading]) => runAt(title.words, searchWords(heading)) >= 0)
-              .map(([, topic]) => topic)
-              .join(" ")
-          : "",
-      ),
-      whole = read(
-        [
-          item.title,
-          ...topics.typed,
-          item.summary,
-          item.category ?? "",
-          item.industry === "All industries" ? "" : item.industry,
-          item.type,
-        ].join(" "),
-      );
+    const { title, topics, whole } = tokenizeItem(item);
     let score = 0,
       has = 0,
       lacks = 0,

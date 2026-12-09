@@ -39,7 +39,11 @@ export function Industries({ initial }: { initial: IndustryReads }) {
     query: { retry: false, staleTime: 60000, ...(initial.coverage ? { initialData: initial.coverage } : {}) },
   });
   const res = useListReleasedResources({
-    query: { queryKey: getListReleasedResourcesQueryKey(), ...liveContent, ...fromServer(initial.resources) },
+    query: {
+      queryKey: getListReleasedResourcesQueryKey(),
+      ...liveContent,
+      ...fromServer(initial.resources),
+    },
   });
   const counts = new Map<string, number>();
   (res.data ?? []).forEach((r) => r.industrySlugs.forEach((s) => counts.set(s, (counts.get(s) ?? 0) + 1)));
@@ -174,7 +178,11 @@ export function IndustryDetail({
     query: { retry: false, staleTime: 60000, ...(initial.coverage ? { initialData: initial.coverage } : {}) },
   });
   const res = useListReleasedResources({
-    query: { queryKey: getListReleasedResourcesQueryKey(), ...liveContent, ...fromServer(initial.resources) },
+    query: {
+      queryKey: [...getListReleasedResourcesQueryKey(), slug],
+      ...liveContent,
+      ...fromServer(initial.resources),
+    },
   });
   const params = industryTemplatesParams(slug);
   const tpl = useListPublicCatalogue(params, {

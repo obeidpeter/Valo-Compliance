@@ -66,20 +66,112 @@ export function editionStanding(recorded: RecordedEdition, latest: LatestEdition
 export async function listDocumentEditions(actor: WorkspaceActor) {
   const { db, valoContentVersions, valoDocuments } = await import("@workspace/db");
   const at = (value: Date | string | null) => (value === null ? null : new Date(value));
-  // The staff library's editions, read through its owner's function: a customer request cannot read
-  // the editorial table.
-  const { rows: library } = await db.execute<{
-    document: string;
-    title: string;
-    version: number;
-    latest_version: number;
-    latest_slug: string;
-    latest_state: string;
-    latest_published_at: Date | string | null;
-    latest_closed_at: Date | string | null;
-    // Absent until the edition notices migration is applied (docs/valo/migration-edition-notices.md).
-    latest_reason?: string | null;
-  }>(sql`select * from public.valo_workspace_document_editions()`);
+  const { library, reviewed, latestRows, titlesByVersionId } = await db.transaction(async (tx) => {
+    // The staff library's editions, read through its owner's function: a customer request cannot read
+    // the editorial table.
+    const { rows: libraryRows } = await tx.execute<{
+      document: string;
+      title: string;
+      version: number;
+      latest_version: number;
+      latest_slug: string;
+      latest_state: string;
+      latest_published_at: Date | string | null;
+      latest_closed_at: Date | string | null;
+      // Absent until the edition notices migration is applied (docs/valo/migration-edition-notices.md).
+      latest_reason?: string | null;
+    }>(sql`select * from public.valo_workspace_document_editions()`);
+    const reviewedRows = await tx
+      .select({
+        document: valoDocuments.id,
+        versionId: valoContentVersions.id,
+        templateId: valoContentVersions.templateId,
+        version: valoContentVersions.version,
+        status: valoContentVersions.status,
+      })
+      .from(valoDocuments)
+      .innerJoin(valoContentVersions, eq(valoContentVersions.id, valoDocuments.templateVersionId))
+      .where(
+        and(eq(valoDocuments.workspaceId, actor.workspaceId), isNotNull(valoDocuments.templateVersionId)),
+      );
+    if (!reviewedRows.length) {
+      return {
+        library: libraryRows,
+        reviewed: reviewedRows,
+        latestRows: [] as Array<{
+          templateId: string;
+          version: number;
+          status: string;
+          slug: string;
+          publishedAt: Date | null;
+        }>,
+        titlesByVersionId: new Map<string, string>(),
+      };
+    }
+    const foundLatest = await tx
+      .select({
+        templateId: valoContentVersions.templateId,
+        version: valoContentVersions.version,
+        status: valoContentVersions.status,
+        slug: valoContentVersions.slug,
+        publishedAt: valoContentVersions.publishedAt,
+      })
+      .from(valoContentVersions)
+      .where(
+        and(
+          inArray(valoContentVersions.templateId, [...new Set(reviewedRows.map((row) => row.templateId))]),
+          inArray(valoContentVersions.status, [...releasedStates]),
+        ),
+      );
+    const latestMap = latestReleased(foundLatest);
+    const affectedVersionIds = [
+      ...new Set(
+        reviewedRows
+          .filter((row) => {
+            const now = latestMap.get(row.templateId);
+            return Boolean(
+              editionStanding(
+                {
+                  version: row.version,
+                  withdrawn: row.status === "withdrawn",
+                  withdrawnAt: null,
+                  reason: null,
+                },
+                now
+                  ? {
+                      version: now.version,
+                      withdrawn: now.status === "withdrawn",
+                      releasedAt: now.publishedAt,
+                      withdrawnAt: null,
+                      reason: null,
+                      href: "/library/" + encodeURIComponent(now.slug),
+                    }
+                  : null,
+              ),
+            );
+          })
+          .map((row) => row.versionId),
+      ),
+    ];
+    const bundles = affectedVersionIds.length
+      ? await tx
+          .select({
+            id: valoContentVersions.id,
+            templateId: valoContentVersions.templateId,
+            bundle: valoContentVersions.bundle,
+          })
+          .from(valoContentVersions)
+          .where(inArray(valoContentVersions.id, affectedVersionIds))
+      : [];
+    return {
+      library: libraryRows,
+      reviewed: reviewedRows,
+      latestRows: foundLatest,
+      titlesByVersionId: new Map(
+        bundles.map((entry) => [entry.id, reviewedTitle(entry.bundle, entry.templateId)]),
+      ),
+    };
+  });
   const items = library.flatMap((row) => {
     const latestIsRecorded = row.latest_version === row.version;
     const standing = editionStanding(
@@ -108,35 +200,8 @@ export async function listDocumentEditions(actor: WorkspaceActor) {
   // released version, withdrawn or not: a version replaced by one since withdrawn reads withdrawn
   // (docs/architecture/reviewed-route.md, part 1). A reviewed version records no date of withdrawal,
   // and its reason is written for staff, not customers, so neither is shown.
-  const reviewed = await db
-    .select({
-      document: valoDocuments.id,
-      templateId: valoContentVersions.templateId,
-      version: valoContentVersions.version,
-      status: valoContentVersions.status,
-      bundle: valoContentVersions.bundle,
-    })
-    .from(valoDocuments)
-    .innerJoin(valoContentVersions, eq(valoContentVersions.id, valoDocuments.templateVersionId))
-    .where(and(eq(valoDocuments.workspaceId, actor.workspaceId), isNotNull(valoDocuments.templateVersionId)));
   if (reviewed.length) {
-    const latest = latestReleased(
-      await db
-        .select({
-          templateId: valoContentVersions.templateId,
-          version: valoContentVersions.version,
-          status: valoContentVersions.status,
-          slug: valoContentVersions.slug,
-          publishedAt: valoContentVersions.publishedAt,
-        })
-        .from(valoContentVersions)
-        .where(
-          and(
-            inArray(valoContentVersions.templateId, [...new Set(reviewed.map((row) => row.templateId))]),
-            inArray(valoContentVersions.status, [...releasedStates]),
-          ),
-        ),
-    );
+    const latest = latestReleased(latestRows);
     for (const row of reviewed) {
       const now = latest.get(row.templateId);
       const standing = editionStanding(
@@ -160,7 +225,7 @@ export async function listDocumentEditions(actor: WorkspaceActor) {
       if (standing)
         items.push({
           documentId: row.document,
-          title: reviewedTitle(row.bundle, row.templateId),
+          title: titlesByVersionId.get(row.versionId) ?? row.templateId,
           version: row.version,
           ...standing,
         });

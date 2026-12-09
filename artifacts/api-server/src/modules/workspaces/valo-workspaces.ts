@@ -4,7 +4,7 @@ import type { db } from "@workspace/db";
 import { profileAnswersToCheckAgain, sha256, type ProfileCheckAnswer } from "@workspace/valo-core";
 import { privacyNotice } from "@workspace/valo-core/privacy-notice";
 import { profileInput } from "../../lib/valo-validation";
-import { consumeQuota, quotaLimit, quotaSubjectHash } from "../../lib/valo-quota";
+import { consumeQuotas, quotaLimit, quotaSubjectHash } from "../../lib/valo-quota";
 import type { QuotaBucket } from "../../lib/valo-quota-policy";
 import { setting } from "../../platform/settings";
 import { ValoProblem } from "../../platform/valo-problem";
@@ -66,17 +66,22 @@ export async function limitWorkspaceWrite(
   operation: "profile" | "document" | "support",
 ) {
   const key = quotaSubjectHash(setting("SESSION_SECRET"), "user", actor.identityId);
-  for (const window of ["minute", "day"] as const) {
-    const bucket = `${operation}-write${window === "day" ? "-day" : ""}` as QuotaBucket;
-    const q = await consumeQuota(bucket, key, quotaLimit(bucket), window, tx);
-    if (!q.allowed)
-      throw new ValoProblem(
-        429,
-        `Too many changes in a short time. Try again in ${q.retryAfter} seconds. Your saved work is unchanged. Keep this page open so that you do not lose what you have typed.`,
-        undefined,
-        q.retryAfter,
-      );
-  }
+  const minuteBucket = `${operation}-write` as QuotaBucket;
+  const dayBucket = `${operation}-write-day` as QuotaBucket;
+  const { decision: q } = await consumeQuotas(
+    [
+      { bucket: minuteBucket, subjectHash: key, limit: quotaLimit(minuteBucket), window: "minute" },
+      { bucket: dayBucket, subjectHash: key, limit: quotaLimit(dayBucket), window: "day" },
+    ],
+    tx,
+  );
+  if (!q.allowed)
+    throw new ValoProblem(
+      429,
+      `Too many changes in a short time. Try again in ${q.retryAfter} seconds. Your saved work is unchanged. Keep this page open so that you do not lose what you have typed.`,
+      undefined,
+      q.retryAfter,
+    );
 }
 /** Appends to the workspace's audit trail, which profiles, documents and support tickets all write. */
 export async function recordWorkspaceEvent(
@@ -127,8 +132,74 @@ export async function assertAccountNotErasedOrSuspended(identityId: string): Pro
 /** Called only after identity verification; callers cannot choose a workspace. */
 export async function resolveWorkspace(identityId: string): Promise<WorkspaceActor> {
   const { db, valoMemberships, valoPrivacyTombstones, valoWorkspaces } = await import("@workspace/db");
+  const { privacyKeys, privacyKeyFingerprint } = await import("../../lib/valo-privacy-keys");
+  const { quotaSubjectHash } = await import("../../lib/valo-quota");
+  const ring = privacyKeys();
+  const candidateIdentityTags = Object.entries(ring.keys).map(
+    ([version, secret]) => `${version}:${quotaSubjectHash(secret, "user", identityId)}`,
+  );
+  // 1-RTT read-only fast path for existing workspaces when all tombstone key versions are already
+  // bound and verified; falls back to the provisioning/binding transaction whenever a key version is
+  // unbound/mismatched or the identity has no membership yet.
+  const fast = await db.execute<{
+    versions: Array<{ v: string; fp: string | null }>;
+    workspace_id: string | null;
+    active: string | null;
+    workspace_erased: boolean;
+    identity_erased: boolean;
+  }>(sql`
+    WITH tombstone_versions AS (
+      SELECT DISTINCT t.key_version, kv.fingerprint
+      FROM valo_privacy_tombstones t
+      LEFT JOIN valo_privacy_key_versions kv ON kv.id = t.key_version
+    ),
+    member AS (
+      SELECT workspace_id, active
+      FROM valo_memberships
+      WHERE identity_id = ${identityId}
+      LIMIT 1
+    )
+    SELECT
+      COALESCE(
+        (SELECT jsonb_agg(jsonb_build_object('v', key_version, 'fp', fingerprint)) FROM tombstone_versions),
+        '[]'::jsonb
+      ) AS versions,
+      (SELECT workspace_id FROM member) AS workspace_id,
+      (SELECT active FROM member) AS active,
+      EXISTS (
+        SELECT 1 FROM member m
+        JOIN valo_privacy_tombstones wt ON wt.workspace_id = m.workspace_id
+      ) AS workspace_erased,
+      EXISTS (
+        SELECT 1 FROM valo_privacy_tombstones it
+        WHERE it.identity_hash IS NOT NULL
+          AND (it.key_version || ':' || it.identity_hash) = ANY(ARRAY[${
+            candidateIdentityTags.length
+              ? sql.join(
+                  candidateIdentityTags.map((t) => sql`${t}`),
+                  sql`, `,
+                )
+              : sql`''`
+          }]::text[])
+      ) AS identity_erased
+  `);
+  const row = fast.rows[0];
+  const allVersionsVerified =
+    row !== undefined &&
+    row.versions.every(({ v, fp }) => {
+      const secret = ring.keys[v];
+      return Boolean(secret && fp && fp === privacyKeyFingerprint(secret));
+    });
+  if (row && allVersionsVerified && row.workspace_id) {
+    if (row.identity_erased)
+      throw new ValoProblem(403, "Identity deletion is recorded. Access cannot be recreated.");
+    if (row.workspace_erased)
+      throw new ValoProblem(403, "Workspace deletion is recorded. Access cannot be recreated.");
+    if (row.active !== "yes") throw new ValoProblem(403, "Your access to this workspace is suspended.");
+    return workspaceActorFromMembership({ workspaceId: row.workspace_id, identityId });
+  }
   return db.transaction(async (tx) => {
-    const hashes = await privacyIdentityHashes(tx, identityId);
+    const hashes = await privacyIdentityHashes(tx, identityId, ring);
     const [erasedIdentity] = hashes.length
       ? await tx
           .select({ id: valoPrivacyTombstones.id })
@@ -259,30 +330,36 @@ async function profileRecheck(
 }
 export async function getWorkspace(actor: WorkspaceActor) {
   const { db, valoDocuments, valoProfileVersions, valoWorkspaces } = await import("@workspace/db");
-  const [workspace] = await db.select().from(valoWorkspaces).where(eq(valoWorkspaces.id, actor.workspaceId));
-  if (!workspace) throw new ValoProblem(404, "Your workspace was not found.");
-  const [version] = await db
-    .select()
-    .from(valoProfileVersions)
-    .where(
-      and(
-        eq(valoProfileVersions.workspaceId, actor.workspaceId),
-        eq(valoProfileVersions.revision, workspace.profileRevision),
-      ),
-    );
-  const count = singleRow(
-    await db
-      .select({ total: sql<number>`count(*)::int` })
-      .from(valoDocuments)
-      .where(eq(valoDocuments.workspaceId, actor.workspaceId)),
-  );
-  return {
-    id: workspace.id,
-    profileRevision: workspace.profileRevision,
-    profile: version?.profile ?? null,
-    documentCount: count.total,
-    ...(await profileRecheck(db, actor, version)),
-  };
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({
+        id: valoWorkspaces.id,
+        profileRevision: valoWorkspaces.profileRevision,
+        profile: valoProfileVersions.profile,
+        documentCount: sql<number>`(
+          SELECT count(*)::int FROM ${valoDocuments}
+          WHERE ${valoDocuments.workspaceId} = ${actor.workspaceId}
+        )`,
+      })
+      .from(valoWorkspaces)
+      .leftJoin(
+        valoProfileVersions,
+        and(
+          eq(valoProfileVersions.workspaceId, valoWorkspaces.id),
+          eq(valoProfileVersions.revision, valoWorkspaces.profileRevision),
+        ),
+      )
+      .where(eq(valoWorkspaces.id, actor.workspaceId));
+    if (!row) throw new ValoProblem(404, "Your workspace was not found.");
+    const version = row.profile ? { profile: row.profile } : undefined;
+    return {
+      id: row.id,
+      profileRevision: row.profileRevision,
+      profile: row.profile ?? null,
+      documentCount: row.documentCount,
+      ...(await profileRecheck(tx, actor, version)),
+    };
+  });
 }
 export async function saveProfile(actor: WorkspaceActor, raw: unknown) {
   const { db, valoDocuments, valoProfileVersions, valoWorkspaces } = await import("@workspace/db");

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import {
   actOnManualLibrary,
   getManualLibraryRevision,
@@ -207,22 +208,33 @@ function EntryDetailsPreview({ revision }: { revision: ManualLibraryRevision }) 
 export function ManualLibraryEditor({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const [page, setPage] = useState(1);
   const [searchFilter, setSearchFilter] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [kindFilter, setKindFilter] = useState<"" | ManualLibraryDraft["kind"]>("");
   const [stateFilter, setStateFilter] = useState<"" | ManualLibraryEntryState>("");
   const [industryFilter, setIndustryFilter] = useState("");
   // Entries due for their review within 14 days, or overdue (docs/architecture/guidance-currency.md).
   const [reviewFilter, setReviewFilter] = useState(false);
+  useEffect(() => {
+    if (!searchFilter.trim()) {
+      setDebouncedSearch("");
+      return;
+    }
+    const timer = setTimeout(() => setDebouncedSearch(searchFilter.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchFilter]);
   const trimmedSearch = searchFilter.trim();
   const listParams: ListManualLibraryParams = {
     page,
-    ...(trimmedSearch ? { q: trimmedSearch } : {}),
+    ...(debouncedSearch ? { q: debouncedSearch } : {}),
     ...(kindFilter ? { kind: kindFilter } : {}),
     ...(stateFilter ? { state: stateFilter } : {}),
     ...(industryFilter ? { industry: industryFilter } : {}),
     ...(reviewFilter ? { review: "due" as const } : {}),
   };
   const hasFilters = Boolean(trimmedSearch || kindFilter || stateFilter || industryFilter || reviewFilter);
-  const list = useListManualLibrary(listParams, { query: { retry: false } });
+  const list = useListManualLibrary(listParams, {
+    query: { retry: false, placeholderData: keepPreviousData },
+  });
   const coverage = useGetPublicCoverage({ query: { retry: false, staleTime: 60000 } });
   const [form, setForm] = useState(emptyForm);
   const [snapshot, setSnapshot] = useState<ManualLibraryRevision | null>(null);

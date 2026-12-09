@@ -305,7 +305,11 @@ async function dispatch() {
     }
     // This durable table is the transactional outbox. Stable queue IDs make retries harmless.
     const pending = await db
-      .select()
+      .select({
+        id: valoExportJobs.id,
+        workspaceId: valoExportJobs.workspaceId,
+        queueId: valoExportJobs.queueId,
+      })
       .from(valoExportJobs)
       .where(eq(valoExportJobs.status, "queued"))
       .limit(25);

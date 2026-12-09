@@ -1,7 +1,7 @@
 "use client";
 
 import { FileText, LockKeyhole } from "lucide-react";
-import type { PublicItem } from "@workspace/api-client-react";
+import type { BuildStatus, PublicItem } from "@workspace/api-client-react";
 import { PublicLink as Link } from "@/components/public-link";
 import { PremiumTemplateCardAction } from "@/components/premium-template-card-action";
 import { useIdentity } from "@/islands/identity-store";
@@ -17,11 +17,18 @@ export type FeaturedTemplate = {
   industryLabel?: string | null | undefined;
 };
 
-export function FeaturedTemplateCards({ items }: { items: FeaturedTemplate[] }) {
+export function FeaturedTemplateCards({
+  items,
+  initialStatus,
+}: {
+  items: FeaturedTemplate[];
+  initialStatus?: BuildStatus | undefined;
+}) {
   const identity = useIdentity();
   const owned = useOwnedTemplateEditions(
     identity,
     items.some(({ item }) => item.access === "premium"),
+    initialStatus,
   );
   const checkout =
     owned.checking || owned.failed || identity.status === "unknown" ? "closed" : owned.checkout;

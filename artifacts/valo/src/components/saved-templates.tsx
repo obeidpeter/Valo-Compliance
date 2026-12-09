@@ -46,7 +46,7 @@ export function SaveTemplateButton({ releaseId, templateId }: { releaseId: strin
 
 export function SavedTemplates() {
   const cache = useQueryClient(),
-    list = useListSavedTemplates({ query: { refetchOnWindowFocus: true, refetchInterval: 15000 } });
+    list = useListSavedTemplates({ query: { refetchOnWindowFocus: true, refetchInterval: 60000 } });
   const remove = useUnsaveTemplate({
     mutation: { onSuccess: () => cache.invalidateQueries({ queryKey: getListSavedTemplatesQueryKey() }) },
   });

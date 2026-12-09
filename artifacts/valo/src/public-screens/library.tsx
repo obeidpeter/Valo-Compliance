@@ -98,7 +98,7 @@ export function Library({
     query: {
       enabled: true,
       queryKey: getListPublicCatalogueQueryKey(params),
-      refetchInterval: 15000,
+      refetchInterval: 60000,
       refetchOnWindowFocus: true,
       ...fromServer(serverResults),
     },

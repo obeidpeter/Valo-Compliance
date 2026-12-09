@@ -102,6 +102,7 @@ export default async function HomePage() {
           checker: <HomeChecker />,
           featured: (
             <HomeFeatured
+              status={status.ok ? status.data : undefined}
               items={featured.map((card) => ({
                 ...card,
                 industryLabel: industryLabel(card.item.industry, industries),

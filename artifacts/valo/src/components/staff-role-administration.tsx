@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import {
   useGetStaffRoleAdministration,
   verifyStaffRoleTarget,
@@ -11,9 +12,22 @@ import { formatDateTime } from "@/lib/format";
 const roles = ["content", "support", "finance", "system", "privacy", "reviewer"] as const;
 export function StaffRoleAdministration() {
   const [identityId, setIdentityId] = useState(""),
+    [debouncedIdentityId, setDebouncedIdentityId] = useState(""),
     [role, setRole] = useState<StaffRoleAssignment["role"]>("support");
-  const params = /^user_[A-Za-z0-9_-]+$/.test(identityId) ? { identityId } : undefined;
-  const q = useGetStaffRoleAdministration(params, { query: { retry: false, refetchInterval: 15000 } });
+  useEffect(() => {
+    if (!identityId) {
+      setDebouncedIdentityId("");
+      return;
+    }
+    const timer = setTimeout(() => setDebouncedIdentityId(identityId), 300);
+    return () => clearTimeout(timer);
+  }, [identityId]);
+  const params = /^user_[A-Za-z0-9_-]+$/.test(debouncedIdentityId)
+    ? { identityId: debouncedIdentityId }
+    : undefined;
+  const q = useGetStaffRoleAdministration(params, {
+    query: { retry: false, refetchInterval: 15000, placeholderData: keepPreviousData },
+  });
   const [action, setAction] = useState<"grant" | "revoke">("grant"),
     [mode, setMode] = useState<"permanent" | "break_glass">("break_glass");
   const [minutes, setMinutes] = useState("15"),
@@ -93,7 +107,7 @@ export function StaffRoleAdministration() {
       setBusy(false);
     }
   }
-  if (q.isLoading) return <p role="status">Loading staff permissions…</p>;
+  if (q.isLoading && !q.data) return <p role="status">Loading staff permissions…</p>;
   if (q.isError)
     return (
       <section className="mt-6 rounded-xl border p-4">

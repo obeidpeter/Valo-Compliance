@@ -97,19 +97,25 @@ export async function getDocument(actor: WorkspaceActor, id: string) {
 }
 export async function listRevisions(actor: WorkspaceActor, id: string) {
   const { db, valoDocumentRevisions, valoDocuments } = await import("@workspace/db");
-  const [document] = await db
-    .select()
-    .from(valoDocuments)
-    .where(and(eq(valoDocuments.id, id), eq(valoDocuments.workspaceId, actor.workspaceId)));
-  if (!document) throw new ValoProblem(404, "This document was not found in your workspace.");
-  const revisions = await db
-    .select()
-    .from(valoDocumentRevisions)
-    .where(
-      and(eq(valoDocumentRevisions.documentId, id), eq(valoDocumentRevisions.workspaceId, actor.workspaceId)),
-    )
-    .orderBy(desc(valoDocumentRevisions.revision))
-    .limit(100);
+  const { document, revisions } = await db.transaction(async (tx) => {
+    const [found] = await tx
+      .select()
+      .from(valoDocuments)
+      .where(and(eq(valoDocuments.id, id), eq(valoDocuments.workspaceId, actor.workspaceId)));
+    if (!found) throw new ValoProblem(404, "This document was not found in your workspace.");
+    const list = await tx
+      .select()
+      .from(valoDocumentRevisions)
+      .where(
+        and(
+          eq(valoDocumentRevisions.documentId, id),
+          eq(valoDocumentRevisions.workspaceId, actor.workspaceId),
+        ),
+      )
+      .orderBy(desc(valoDocumentRevisions.revision))
+      .limit(100);
+    return { document: found, revisions: list };
+  });
   return revisions.map((revision) => serialize(document, revision));
 }
 async function appendRevision(

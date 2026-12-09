@@ -84,6 +84,28 @@ export function DocumentList({
     if (searchable) setHiddenIds(readHiddenDocumentIds());
   }, [searchable]);
   const all = useMemo(() => docs.data ?? [], [docs.data]);
+  const docMetaById = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        miss: number;
+        kind: string;
+        subtitle: string | null;
+        canCopy: boolean;
+        conversions: ReturnType<typeof availableConversions>;
+      }
+    >();
+    for (const d of all) {
+      map.set(d.id, {
+        miss: missingFields(d.content).length,
+        kind: documentKindLabel(d),
+        subtitle: documentContextSubtitle(d),
+        canCopy: searchable && Boolean(anotherLike(d.content) ?? anotherFormLike(d.content)),
+        conversions: searchable ? availableConversions(d.content) : [],
+      });
+    }
+    return map;
+  }, [all, searchable]);
   const kindOptions = useMemo(() => (searchable ? documentKindOptions(all) : []), [all, searchable]);
   const hiddenCount = useMemo(
     () => (searchable ? all.filter((d) => hiddenIds.has(d.id)).length : 0),
@@ -279,12 +301,19 @@ export function DocumentList({
           {shown.length > 0 ? (
             <ul className="grid divide-y divide-border rounded-md border border-border bg-card">
               {shown.map((d) => {
-                const miss = missingFields(d.content).length;
-                const kind = documentKindLabel(d);
-                const subtitle = documentContextSubtitle(d);
+                const meta = docMetaById.get(d.id);
+                const miss = meta ? meta.miss : missingFields(d.content).length;
+                const kind = meta ? meta.kind : documentKindLabel(d);
+                const subtitle = meta ? meta.subtitle : documentContextSubtitle(d);
                 const readyExport = readyExportByDoc.get(d.id);
-                const canCopy = searchable && Boolean(anotherLike(d.content) ?? anotherFormLike(d.content));
-                const conversions = searchable ? availableConversions(d.content) : [];
+                const canCopy = meta
+                  ? meta.canCopy
+                  : searchable && Boolean(anotherLike(d.content) ?? anotherFormLike(d.content));
+                const conversions = meta
+                  ? meta.conversions
+                  : searchable
+                    ? availableConversions(d.content)
+                    : [];
                 const isHidden = hiddenIds.has(d.id);
                 return (
                   <li key={d.id} className="min-w-0 first:rounded-t-md last:rounded-b-md">

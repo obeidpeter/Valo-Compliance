@@ -285,6 +285,18 @@ export async function createTask(actor: WorkspaceActor, raw: unknown) {
     return taskDto(row);
   });
 }
+async function hasIneligibleSourceTasks(
+  tx: WorkspaceTx,
+  rows: (typeof valoTasks.$inferSelect)[],
+): Promise<boolean> {
+  const candidates = rows.filter((row) => row.ruleId && !row.needsReview);
+  if (candidates.length === 0) return false;
+  const registry = await releasedRegistry(tx, new Date());
+  return candidates.some(
+    (row) => !registry.rules.some((r) => r.id === row.ruleId && r.version === row.ruleVersion),
+  );
+}
+
 export async function listTasksPage(actor: WorkspaceActor, raw: unknown) {
   const query = z
     .object({
@@ -293,6 +305,53 @@ export async function listTasksPage(actor: WorkspaceActor, raw: unknown) {
     })
     .strict()
     .parse(raw);
+  const pageSize = 20;
+  const readResult = await workspaceReadTransaction(actor, async (tx) => {
+    const owned = and(eq(valoTasks.workspaceId, actor.workspaceId), isNull(valoTasks.deletedAt));
+    const counts = singleRow(
+      await tx
+        .select({
+          total: sql<number>`count(*)::int`,
+          openCount: sql<number>`count(*) filter (where ${valoTasks.state}<>'completed_by_user')::int`,
+        })
+        .from(valoTasks)
+        .where(owned),
+    );
+    const filteredTotal =
+      query.filter === "all"
+        ? counts.total
+        : query.filter === "open"
+          ? counts.openCount
+          : counts.total - counts.openCount;
+    const rows = await tx
+      .select()
+      .from(valoTasks)
+      .where(
+        and(
+          owned,
+          query.filter === "all"
+            ? undefined
+            : query.filter === "done"
+              ? eq(valoTasks.state, "completed_by_user")
+              : ne(valoTasks.state, "completed_by_user"),
+        ),
+      )
+      .orderBy(desc(valoTasks.updatedAt), desc(valoTasks.id))
+      .limit(pageSize)
+      .offset((query.page - 1) * pageSize);
+    if (await hasIneligibleSourceTasks(tx, rows)) return null;
+    const changes = await taskRuleChanges(tx, actor, rows);
+    return {
+      items: rows.map((row) => taskDto(row, changes.get(`${row.ruleId}@${row.ruleVersion}`))),
+      total: counts.total,
+      openCount: counts.openCount,
+      filteredTotal,
+      page: query.page,
+      pageSize,
+      hasNext: query.page * pageSize < filteredTotal,
+    };
+  });
+  if (readResult) return readResult;
   return workspaceTransaction(actor, async (tx) => {
     const owned = and(eq(valoTasks.workspaceId, actor.workspaceId), isNull(valoTasks.deletedAt));
     const counts = singleRow(
@@ -310,7 +369,6 @@ export async function listTasksPage(actor: WorkspaceActor, raw: unknown) {
         : query.filter === "open"
           ? counts.openCount
           : counts.total - counts.openCount;
-    const pageSize = 20;
     const rows = await tx
       .select()
       .from(valoTasks)
@@ -341,6 +399,18 @@ export async function listTasksPage(actor: WorkspaceActor, raw: unknown) {
   });
 }
 export async function listTasks(actor: WorkspaceActor) {
+  const readResult = await workspaceReadTransaction(actor, async (tx) => {
+    const rows = await tx
+      .select()
+      .from(valoTasks)
+      .where(and(eq(valoTasks.workspaceId, actor.workspaceId), isNull(valoTasks.deletedAt)))
+      .orderBy(desc(valoTasks.updatedAt))
+      .limit(200);
+    if (await hasIneligibleSourceTasks(tx, rows)) return null;
+    const changes = await taskRuleChanges(tx, actor, rows);
+    return rows.map((row) => taskDto(row, changes.get(`${row.ruleId}@${row.ruleVersion}`)));
+  });
+  if (readResult) return readResult;
   return workspaceTransaction(actor, async (tx) => {
     const rows = await tx
       .select()

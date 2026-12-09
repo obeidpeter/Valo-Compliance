@@ -8,12 +8,29 @@ import { db } from "@workspace/db";
  * migration that adds them (20261126174600), every change went to the digest's rows, and there is nothing
  * to fold.
  */
-export async function foldHistoryDigestChanges(database: Pick<typeof db, "execute"> = db) {
-  const present = await database.execute<{ present: boolean }>(
-    sql`SELECT to_regclass('public.valo_history_digest_changes') IS NOT NULL AS present`,
-  );
-  if (!present.rows[0]?.present) return 0;
-  const folded = await database.execute(sql`DELETE FROM valo_history_digest_changes`);
+let defaultTableConfirmed = false;
+
+export async function foldHistoryDigestChanges(
+  database: Pick<typeof db, "execute"> = db,
+  batchSize?: number,
+) {
+  if (database !== db || !defaultTableConfirmed) {
+    const present = await database.execute<{ present: boolean }>(
+      sql`SELECT to_regclass('public.valo_history_digest_changes') IS NOT NULL AS present`,
+    );
+    if (!present.rows[0]?.present) return 0;
+    if (database === db) defaultTableConfirmed = true;
+  }
+  const folded =
+    batchSize && batchSize > 0
+      ? await database.execute(sql`
+          DELETE FROM valo_history_digest_changes
+          WHERE ctid IN (
+            SELECT ctid FROM valo_history_digest_changes
+            LIMIT ${batchSize}
+            FOR UPDATE SKIP LOCKED
+          )`)
+      : await database.execute(sql`DELETE FROM valo_history_digest_changes`);
   return folded.rowCount ?? 0;
 }
 

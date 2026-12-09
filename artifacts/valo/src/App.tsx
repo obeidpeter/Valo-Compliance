@@ -6,7 +6,6 @@ import { AccountStateBoundary } from "@/components/account-state-boundary";
 import { Link, Redirect, Route, Switch, useLocation, Router as WouterRouter } from "wouter";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { Toaster } from "@/components/ui/toaster";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { SiteShell } from "@/components/site-shell";
 import { ServerPage } from "@/components/server-page";
 import { RequireAuth } from "@/components/require-auth";
@@ -31,7 +30,9 @@ keepFocusClearOfBars();
 const AccountAccess = lazy(() => import("@/screens/contact").then((m) => ({ default: m.AccountAccess })));
 const AccountPage = lazy(() => import("@/screens/account").then((m) => ({ default: m.AccountPage })));
 const PrivacyPage = lazy(() => import("@/screens/account").then((m) => ({ default: m.PrivacyPage })));
-const PurchasesPage = lazy(() => import("@/screens/account").then((m) => ({ default: m.PurchasesPage })));
+const PurchasesPage = lazy(() =>
+  import("@/screens/purchase-history").then((m) => ({ default: m.PurchaseHistoryPage })),
+);
 const StaffPage = lazy(() => import("@/screens/staff"));
 const PrivacyOperations = lazy(() => import("@/screens/privacy-operations"));
 const AcceptanceReview = lazy(() => import("@/screens/acceptance-review"));
@@ -75,6 +76,26 @@ function stripBase(path: string): string {
 if (!clerkPubKey) {
   throw new Error("Missing Clerk publishable key (VITE_CLERK_PUBLISHABLE_KEY / CLERK_PUBLISHABLE_KEY).");
 }
+
+// Overlap the active route's screen chunk download with Clerk's initial session handshake without
+// mounting protected components before RequireAuth / AccountStateBoundary confirms identity.
+(function preloadInitialRouteChunk() {
+  const path = stripBase(window.location.pathname);
+  if (path === "/workspace" || path === "/workspace/") void import("@/screens/workspace");
+  else if (path === "/workspace/documents") void import("@/screens/documents");
+  else if (path === "/workspace/documents/new") void import("@/screens/new-document");
+  else if (path.startsWith("/workspace/documents/")) void import("@/screens/document-editor");
+  else if (path === "/workspace/profile") void import("@/screens/profile");
+  else if (path === "/workspace/purchases") void import("@/screens/purchase-history");
+  else if (path === "/workspace/assessments" || path.startsWith("/workspace/assessments/"))
+    void import("@/screens/assessments");
+  else if (path === "/workspace/tasks") void import("@/screens/tasks");
+  else if (path === "/workspace/reminders") void import("@/screens/reminders");
+  else if (path === "/workspace/messages") void import("@/screens/messages");
+  else if (path.startsWith("/workspace/ai-drafts")) void import("@/screens/ai-drafts");
+  else if (path === "/checker") void import("@/screens/checker");
+  else if (path === "/staff") void import("@/screens/staff");
+})();
 
 /** The theme type @clerk/react accepts, which @clerk/themes' own type does not match exactly. */
 type ClerkTheme = NonNullable<NonNullable<ComponentProps<typeof ClerkProvider>["appearance"]>["theme"]>;
@@ -500,14 +521,12 @@ function ClerkProviderWithRoutes({ nonce }: { nonce?: string | undefined }) {
       routerReplace={(to) => setLocation(stripBase(to), { replace: true })}
     >
       <ClerkAccountState>
-        <TooltipProvider>
-          <Switch>
-            <Route path="/sign-in/*?" component={SignInPage} />
-            <Route path="/sign-up/*?" component={SignUpPage} />
-            <Route component={ShellRoutes} />
-          </Switch>
-          <Toaster />
-        </TooltipProvider>
+        <Switch>
+          <Route path="/sign-in/*?" component={SignInPage} />
+          <Route path="/sign-up/*?" component={SignUpPage} />
+          <Route component={ShellRoutes} />
+        </Switch>
+        <Toaster />
       </ClerkAccountState>
     </ClerkProvider>
   );

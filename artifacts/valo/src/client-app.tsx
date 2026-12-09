@@ -11,7 +11,12 @@ function LoadingApp() {
   );
 }
 
-// App reads window.location at module scope. Keep that module browser-only.
+// App reads window.location at module scope. Keep that module browser-only, and start
+// downloading its chunk immediately in the browser instead of waiting for hydration useEffect.
+if (typeof window !== "undefined") {
+  void import("./App");
+}
+
 const App = dynamic(() => import("./App"), {
   ssr: false,
   loading: LoadingApp,

@@ -139,12 +139,13 @@ class ValoPool extends pg.Pool {
     const client = await super.connect();
     try {
       const { rows } = await client.query<{ expires_at: Date }>(
-        `INSERT INTO valo_scope_keys(id,inner_pad,outer_pad,expires_at)
+        `WITH pruned AS (
+          DELETE FROM valo_scope_keys WHERE expires_at < now() - interval '1 day'
+        )
+        INSERT INTO valo_scope_keys(id,inner_pad,outer_pad,expires_at)
         VALUES($1,$2,$3,now() + interval '${SCOPE_KEY_VALIDITY}') RETURNING expires_at`,
         [key.id, pads.inner, pads.outer],
       );
-      // Keys of processes that stopped expire; remove them a day later.
-      await client.query("DELETE FROM valo_scope_keys WHERE expires_at < now() - interval '1 day'");
       return { ...key, expiresAt: new Date(rows[0]!.expires_at).getTime() };
     } finally {
       client.release();
@@ -159,6 +160,8 @@ export function createPool(options: pg.PoolConfig = {}, customerOptions: pg.Pool
   const shared: pg.PoolConfig = {
     options: "-c timezone=UTC",
     connectionTimeoutMillis: POOL_ACQUIRE_TIMEOUT_MS,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
     ...options,
   };
   return new ValoPool(
@@ -179,21 +182,30 @@ export function createPool(options: pg.PoolConfig = {}, customerOptions: pg.Pool
 
 export const pool = createPool();
 export const db = drizzle(pool, { schema });
+const loginDbs = new WeakMap<pg.Pool, ReturnType<typeof drizzle<typeof schema>>>();
+function drizzleFor(target: pg.Pool) {
+  let instance = loginDbs.get(target);
+  if (!instance) {
+    instance = drizzle(target, { schema });
+    loginDbs.set(target, instance);
+  }
+  return instance;
+}
 /**
  * The database as the publisher sees it: connections that logged in as the publisher login. Only
  * the release of a content version runs here; everything else uses `db`.
  */
-export const publisherDb = () => drizzle(publisherPool(), { schema });
+export const publisherDb = () => drizzleFor(publisherPool());
 /**
  * The database as drafting sees it: connections that logged in as the drafting login. Only adding a
  * content version or a prepared candidate runs here (docs/architecture/service-logins.md).
  */
-export const drafterDb = () => drizzle(drafterLogin.pool(), { schema });
+export const drafterDb = () => drizzleFor(drafterLogin.pool());
 /**
  * The database as review sees it: connections that logged in as the review login. Only recording an AI
  * review's attempt runs here (docs/architecture/service-logins.md).
  */
-export const reviewerDb = () => drizzle(reviewerLogin.pool(), { schema });
+export const reviewerDb = () => drizzleFor(reviewerLogin.pool());
 export { schema };
 export {
   runInWorkspaceScope,

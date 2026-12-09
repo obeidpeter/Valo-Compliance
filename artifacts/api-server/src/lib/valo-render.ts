@@ -28,6 +28,7 @@ import {
   type RenderMode,
 } from "@workspace/valo-core/printed-page";
 import { chromiumLaunchPath } from "../platform/chromium";
+import { allows } from "../platform/profile-capabilities";
 
 export {
   DRAFT_NOTICE,
@@ -98,10 +99,12 @@ const WHOLE_CELL_STYLE = ".whole{white-space:nowrap}";
 /** The styles a form's headings and header rows need, added only to a document that has them. */
 const FORM_LAYOUT_STYLE =
   "h2{font-size:14pt;margin:16pt 0 6pt}h3{font-size:12pt;margin:12pt 0 4pt}th{border:1px solid #aaa;padding:7pt;text-align:left;vertical-align:top;background:#f3f0e8}";
-export function controlledHtml(raw: unknown, revision: number, mode: RenderMode = "business_draft") {
-  const document = documentInput.parse(raw);
-  const { content } = document;
-  const { notice, title, savedLine, fields, blocks: printed } = printedPage(document, revision, mode);
+function buildControlledHtml(
+  content: ReturnType<typeof documentInput.parse>["content"],
+  page: ReturnType<typeof printedPage>,
+  mode: RenderMode,
+) {
+  const { notice, title, savedLine, fields, blocks: printed } = page;
   const e = escapeHtml;
   const font = content.formatting.font === "serif" ? "Georgia, serif" : "Arial, sans-serif";
   const colour = content.formatting.accent === "forest" ? "#214d3b" : "#292724";
@@ -115,6 +118,10 @@ export function controlledHtml(raw: unknown, revision: number, mode: RenderMode 
   ${fields.map(({ name, value }) => `<div class="field"><strong>${e(name)}:</strong> ${e(value)}</div>`).join("")}
   ${blocks}</body></html>`;
 }
+export function controlledHtml(raw: unknown, revision: number, mode: RenderMode = "business_draft") {
+  const document = documentInput.parse(raw);
+  return buildControlledHtml(document.content, printedPage(document, revision, mode), mode);
+}
 export async function renderDocument(
   raw: unknown,
   format: "docx" | "pdf",
@@ -123,7 +130,8 @@ export async function renderDocument(
 ): Promise<Buffer> {
   const document = documentInput.parse(raw);
   const { content } = document;
-  const { notice, title, savedLine, fields, blocks } = printedPage(document, revision, mode);
+  const page = printedPage(document, revision, mode);
+  const { notice, title, savedLine, fields, blocks } = page;
   if (format === "docx") {
     const children: (Paragraph | Table)[] = [
       new Paragraph({ text: notice }),
@@ -178,7 +186,7 @@ export async function renderDocument(
       }),
     );
   }
-  return renderPdf(raw, revision, mode, notice);
+  return renderPdf(buildControlledHtml(content, page, mode), notice);
 }
 /** The blocks as Word prints them: a heading in Word's own heading style, and a table's header row
  * marked to repeat at the top of each page. Two tables in a row are kept apart by an empty paragraph,
@@ -224,7 +232,7 @@ export function docxBlocks(blocks: readonly PrintedBlock[], mode: RenderMode = "
   }
   return children;
 }
-async function renderPdf(raw: unknown, revision: number, mode: RenderMode, notice: string) {
+async function renderPdf(html: string, notice: string) {
   await acquirePdfSlot();
   let context: BrowserContext | undefined;
   // A hung render closes only its own context; the shared browser keeps serving others.
@@ -236,7 +244,7 @@ async function renderPdf(raw: unknown, revision: number, mode: RenderMode, notic
     context = await browser.newContext({ javaScriptEnabled: false, serviceWorkers: "block" });
     await context.route("**/*", (route) => route.abort("blockedbyclient"));
     const page = await context.newPage();
-    await page.setContent(controlledHtml(raw, revision, mode), { waitUntil: "load", timeout: 15000 });
+    await page.setContent(html, { waitUntil: "load", timeout: 15000 });
     return await page.pdf({
       format: "A4",
       printBackground: true,
@@ -262,7 +270,6 @@ async function renderPdf(raw: unknown, revision: number, mode: RenderMode, notic
  */
 const MAX_PARALLEL_PDF = 5;
 const RENDER_TIMEOUT_MS = 45_000;
-const IDLE_CLOSE_MS = 1_000;
 let browserPromise: Promise<Browser> | undefined;
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 let renderingSlots = 0;
@@ -308,11 +315,14 @@ function releasePdfSlot(): void {
   const next = waitingForSlot.shift();
   if (next) return next();
   renderingSlots--;
-  if (renderingSlots === 0)
+  if (renderingSlots === 0) {
+    const idleCloseMs = allows("customer-features") && !allows("development-tooling") ? 30_000 : 1_000;
     idleTimer = setTimeout(() => {
       idleTimer = undefined;
       void closeRenderer();
-    }, IDLE_CLOSE_MS);
+    }, idleCloseMs);
+    idleTimer.unref();
+  }
 }
 
 /** Closes the shared browser, for worker shutdown and idle processes. */
