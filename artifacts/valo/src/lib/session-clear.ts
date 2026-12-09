@@ -16,6 +16,7 @@ export async function clearBrowserSessionData(): Promise<void> {
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: "{}",
+      signal: AbortSignal.timeout(4000),
     });
   } catch {
     // Best-effort browser cache clear; never prevent Clerk sign-out from completing.

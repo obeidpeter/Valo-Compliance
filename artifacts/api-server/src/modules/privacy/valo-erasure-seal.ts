@@ -13,20 +13,28 @@ function equalPrivacyMac(a: string, b: string) {
     timingSafeEqual(Buffer.from(a, "hex"), Buffer.from(b, "hex"))
   );
 }
+export type ErasureEnvironment = "development" | "production";
+export type ErasureScope =
+  | "development-application-content-erasure-v2"
+  | "development-application-content-erasure-v3"
+  | "production-application-content-erasure-v3";
 export type ErasureSeal = {
   version: 2;
   caseId: string;
   workspaceId: string;
   identityHash: string;
   identityKeyVersion: string;
-  scope: "development-application-content-erasure-v2" | "development-application-content-erasure-v3";
-  synthetic: true;
+  scope: ErasureScope;
+  synthetic: boolean;
   inventoryHash: string | null;
   inventoryCount: number;
   completedEventHash: string | null;
   keyVersion: string;
   mac: string;
 };
+export function erasureEnvironmentForScope(scope: ErasureScope): ErasureEnvironment {
+  return scope === "production-application-content-erasure-v3" ? "production" : "development";
+}
 export type ReplayState = {
   version: 1;
   cycleId: string;
@@ -39,6 +47,12 @@ export type ReplayState = {
 };
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const digest = /^[a-f0-9]{64}$/;
+const erasureObjectPattern: Record<ErasureEnvironment, RegExp> = {
+  development:
+    /^valo\/development\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.(docx|pdf|json)$/,
+  production:
+    /^valo\/production\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.(docx|pdf|json)$/,
+};
 function sealPayload(s: ErasureSeal) {
   return [
     s.version,
@@ -57,23 +71,22 @@ function sealPayload(s: ErasureSeal) {
 function replayPayload(s: ReplayState) {
   return [s.version, s.cycleId, s.mode, s.phase, s.cursor, s.sealHash, s.keyVersion];
 }
-export function assertErasureObjectScope(workspaceId: string, key: string) {
-  if (
-    !uuid.test(workspaceId) ||
-    !key.startsWith(`valo/development/${workspaceId}/`) ||
-    !/^valo\/development\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.(docx|pdf|json)$/.test(
-      key,
-    )
-  )
+export function assertErasureObjectScope(
+  workspaceId: string,
+  key: string,
+  environment: ErasureEnvironment = "development",
+) {
+  const prefix = `valo/${environment}/${workspaceId}/`;
+  if (!uuid.test(workspaceId) || !key.startsWith(prefix) || !erasureObjectPattern[environment].test(key))
     throw Error("ERASURE_OBJECT_SCOPE_INVALID");
 }
-export function inventoryHasher(workspaceId: string) {
+export function inventoryHasher(workspaceId: string, environment: ErasureEnvironment = "development") {
   const h = createHash("sha256").update("valo/privacy/inventory/v2\0" + workspaceId + "\0");
   let last = "",
     count = 0;
   return {
     add(key: string) {
-      assertErasureLocatorScope(workspaceId, key);
+      assertErasureLocatorScope(workspaceId, key, environment);
       if (key <= last) throw Error("ERASURE_INVENTORY_ORDER_INVALID");
       h.update(JSON.stringify(key) + "\n");
       last = key;
@@ -84,10 +97,14 @@ export function inventoryHasher(workspaceId: string) {
     },
   };
 }
-export function assertErasureLocatorScope(workspaceId: string, key: string) {
+export function assertErasureLocatorScope(
+  workspaceId: string,
+  key: string,
+  environment: ErasureEnvironment = "development",
+) {
   const prefix = `workspace-export-scratch/${workspaceId}/`;
   if (uuid.test(workspaceId) && key.startsWith(prefix) && uuid.test(key.slice(prefix.length))) return;
-  assertErasureObjectScope(workspaceId, key);
+  assertErasureObjectScope(workspaceId, key, environment);
 }
 export function signErasureSeal(
   input: Omit<ErasureSeal, "keyVersion" | "mac">,
@@ -113,10 +130,12 @@ export function verifyErasureSeal(
     s.workspaceId !== binding.workspaceId ||
     s.identityHash !== binding.identityHash ||
     s.identityKeyVersion !== binding.identityKeyVersion ||
-    !["development-application-content-erasure-v2", "development-application-content-erasure-v3"].includes(
-      s.scope,
-    ) ||
-    s.synthetic !== true ||
+    ![
+      "development-application-content-erasure-v2",
+      "development-application-content-erasure-v3",
+      "production-application-content-erasure-v3",
+    ].includes(s.scope) ||
+    s.synthetic !== (s.scope !== "production-application-content-erasure-v3") ||
     !Number.isSafeInteger(s.inventoryCount) ||
     s.inventoryCount < 0 ||
     (s.inventoryHash !== null && !digest.test(s.inventoryHash)) ||
@@ -188,9 +207,13 @@ export function verifyReplayState(
   )
     throw Error("ERASURE_REPLAY_STATE_INVALID");
   if (s.cursor) {
-    if (seal.scope === "development-application-content-erasure-v3")
-      assertErasureLocatorScope(seal.workspaceId, s.cursor);
-    else assertErasureObjectScope(seal.workspaceId, s.cursor);
+    const environment = erasureEnvironmentForScope(seal.scope);
+    if (
+      seal.scope === "development-application-content-erasure-v3" ||
+      seal.scope === "production-application-content-erasure-v3"
+    )
+      assertErasureLocatorScope(seal.workspaceId, s.cursor, environment);
+    else assertErasureObjectScope(seal.workspaceId, s.cursor, environment);
   }
   return s;
 }

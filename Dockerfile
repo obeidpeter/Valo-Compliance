@@ -42,7 +42,8 @@ LABEL org.opencontainers.image.revision="$VALO_RELEASE_SHA"
 ENV NODE_ENV=production \
     PORT=8080 \
     PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright \
-    CHROMIUM_EXECUTABLE_PATH=/usr/local/bin/valo-chromium
+    CHROMIUM_EXECUTABLE_PATH=/usr/local/bin/valo-chromium \
+    VALO_OPERATIONS_DIR=/var/lib/valo-operations
 WORKDIR /repo/artifacts/api-server
 COPY --from=api-build /repo/node_modules /repo/node_modules
 COPY --from=api-build /repo/artifacts/api-server/package.json ./
@@ -52,6 +53,7 @@ COPY --from=api-build /repo/artifacts/api-server/node_modules ./node_modules
 RUN node node_modules/playwright/cli.js install --with-deps chromium \
  && apt-get update && apt-get install -y --no-install-recommends poppler-utils \
  && ln -s "$(node -e "process.stdout.write(require('playwright').chromium.executablePath())")" "$CHROMIUM_EXECUTABLE_PATH" \
+ && mkdir -p /var/lib/valo-operations && chown node:node /var/lib/valo-operations \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=api-build /repo/artifacts/api-server/dist ./dist
 # The release's migrations, which dist/database-migrate.mjs applies and checks: the SQL and the journal,

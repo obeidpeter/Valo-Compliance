@@ -1,5 +1,5 @@
-import type { ReleasedTemplate } from "@workspace/api-client-react";
-import { GetReleasedTemplateResponse } from "@workspace/api-zod";
+import type { BuildStatus, ReleasedTemplate } from "@workspace/api-client-react";
+import { GetBuildStatusResponse, GetReleasedTemplateResponse } from "@workspace/api-zod";
 import { TemplateDetail } from "@/public-screens/template-detail";
 import { readForPage } from "@/server/page-api";
 import { detailPageMetadata } from "@/server/page-metadata";
@@ -13,14 +13,15 @@ export async function generateMetadata({ params }: Params) {
 
 export default async function TemplatePage({ params }: Params) {
   const { slug } = await params;
-  const read = await readForPage<ReleasedTemplate>(
-    `/public/templates/${segment(slug)}`,
-    GetReleasedTemplateResponse,
-  );
+  const [read, status] = await Promise.all([
+    readForPage<ReleasedTemplate>(`/public/templates/${segment(slug)}`, GetReleasedTemplateResponse),
+    readForPage<BuildStatus>("/public/status", GetBuildStatusResponse),
+  ]);
   return (
     <TemplateDetail
       slug={slug}
       initial={read.ok ? read.data : read.reason === "not-found" ? "missing" : undefined}
+      initialStatus={status.ok ? status.data : undefined}
     />
   );
 }

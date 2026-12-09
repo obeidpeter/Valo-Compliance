@@ -12,6 +12,7 @@ import { checkerQuestion, type AskedQuestion } from "@workspace/valo-core/checke
 import { displayFact, factLabel, isMarker } from "@/lib/checker";
 import { lagosToday } from "@/lib/format";
 import { savedResultHref } from "@/lib/recheck";
+import { allowUnsavedExit } from "@/lib/use-unsaved-navigation";
 import { factAtPath, isRichMarker, type RichCheckerFacts } from "@/lib/rich-checker";
 import { cn } from "@/lib/utils";
 
@@ -124,6 +125,8 @@ export function SavePanel({
       {
         onSuccess: (a) => {
           void qc.invalidateQueries({ queryKey: getListAssessmentsQueryKey() });
+          void qc.invalidateQueries({ queryKey: getGetWorkspaceQueryKey() });
+          allowUnsavedExit();
           setLocation(savedResultHref(a.id, follows));
         },
         onError: (er) => {

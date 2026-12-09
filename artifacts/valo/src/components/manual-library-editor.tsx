@@ -1,7 +1,15 @@
-import { useEffect, useState } from "react";
-import { keepPreviousData } from "@tanstack/react-query";
+import { useEffect, useId, useRef, useState } from "react";
+import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import {
   actOnManualLibrary,
+  getGetAuditHistoryQueryKey,
+  getGetStaffOperationsQueryKey,
+  getListManualLibraryQueryKey,
+  getListOwnerBundlesQueryKey,
+  getListOwnerGuidanceQueryKey,
+  getListOwnerPricesQueryKey,
+  getListRetainedDraftsQueryKey,
+  getListSourceReviewQueryKey,
   getManualLibraryRevision,
   recordManualLibraryReview,
   holdManualLibraryEntry,
@@ -16,6 +24,7 @@ import {
 } from "@workspace/api-client-react";
 import { libraryTemplateStatement } from "@workspace/valo-core/library-statement";
 import { describeError } from "@/lib/describe-error";
+import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
 import { industryName } from "@/lib/library-filters";
 import {
   dueFilterLabel,
@@ -206,6 +215,7 @@ function EntryDetailsPreview({ revision }: { revision: ManualLibraryRevision }) 
   );
 }
 export function ManualLibraryEditor({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
+  const qc = useQueryClient();
   const [page, setPage] = useState(1);
   const [searchFilter, setSearchFilter] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -258,6 +268,33 @@ export function ManualLibraryEditor({ onDirtyChange }: { onDirtyChange: (dirty: 
   // (docs/architecture/guidance-currency.md, slice 3).
   const [publishing, setPublishing] = useState(false);
   const [changeNote, setChangeNote] = useState("");
+  const nav = useUnsavedNavigation(() => dirty);
+  const leaveDialogRef = useRef<HTMLDialogElement>(null);
+  const leaveHeadingId = useId();
+  useEffect(() => {
+    const dialog = leaveDialogRef.current;
+    if (!dialog) return;
+    if (nav.blocked) {
+      if (!dialog.open) dialog.showModal();
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  }, [nav.blocked]);
+  useEffect(
+    () => () => {
+      onDirtyChange(false);
+    },
+    [onDirtyChange],
+  );
+  function invalidateRelatedCaches() {
+    void qc.invalidateQueries({ queryKey: getListRetainedDraftsQueryKey() });
+    void qc.invalidateQueries({ queryKey: getListSourceReviewQueryKey() });
+    void qc.invalidateQueries({ queryKey: getListOwnerGuidanceQueryKey() });
+    void qc.invalidateQueries({ queryKey: getListOwnerPricesQueryKey() });
+    void qc.invalidateQueries({ queryKey: getListOwnerBundlesQueryKey() });
+    void qc.invalidateQueries({ queryKey: getGetAuditHistoryQueryKey() });
+    void qc.invalidateQueries({ queryKey: getGetStaffOperationsQueryKey() });
+  }
   function mark(value: boolean) {
     setDirty(value);
     onDirtyChange(value);
@@ -353,7 +390,8 @@ export function ManualLibraryEditor({ onDirtyChange }: { onDirtyChange: (dirty: 
     });
     load(row);
     setPage(1);
-    await list.refetch();
+    await qc.invalidateQueries({ queryKey: getListManualLibraryQueryKey() });
+    invalidateRelatedCaches();
     setMessage("Draft saved. The preview below shows this version.");
   }
   async function act(action: "publish" | "withdraw") {
@@ -368,7 +406,8 @@ export function ManualLibraryEditor({ onDirtyChange }: { onDirtyChange: (dirty: 
       ...(action === "publish" && snapshot.previousRelease !== null ? { change: changeNote.trim() } : {}),
     });
     load(row);
-    await list.refetch();
+    await qc.invalidateQueries({ queryKey: getListManualLibraryQueryKey() });
+    invalidateRelatedCaches();
     setMessage(
       action === "publish"
         ? "Published. Readers can now open this version."
@@ -385,7 +424,8 @@ export function ManualLibraryEditor({ onDirtyChange }: { onDirtyChange: (dirty: 
       note: reviewNote.trim(),
     });
     setReviewing(false);
-    await list.refetch();
+    await qc.invalidateQueries({ queryKey: getListManualLibraryQueryKey() });
+    invalidateRelatedCaches();
     setMessage(reviewRecorded(next.due));
   }
   async function changeHold(action: "hold" | "lift") {
@@ -397,7 +437,8 @@ export function ManualLibraryEditor({ onDirtyChange }: { onDirtyChange: (dirty: 
       reason: holdReason.trim(),
     });
     load(row);
-    await list.refetch();
+    await qc.invalidateQueries({ queryKey: getListManualLibraryQueryKey() });
+    invalidateRelatedCaches();
     setMessage(action === "hold" ? heldMessage : liftedMessage);
   }
   async function previewFile() {
@@ -444,6 +485,7 @@ export function ManualLibraryEditor({ onDirtyChange }: { onDirtyChange: (dirty: 
                   setKindFilter("");
                   setStateFilter("");
                   setIndustryFilter("");
+                  setReviewFilter(false);
                   setPage(1);
                 }}
               >
@@ -905,7 +947,7 @@ export function ManualLibraryEditor({ onDirtyChange }: { onDirtyChange: (dirty: 
             </fieldset>
           </form>
           {error && (
-            <p className="mt-3 text-sm text-red-800" role="alert">
+            <p className="mt-3 text-sm text-destructive" role="alert">
               {error}
             </p>
           )}
@@ -1230,6 +1272,37 @@ export function ManualLibraryEditor({ onDirtyChange }: { onDirtyChange: (dirty: 
           )}
         </div>
       </div>
+      <dialog
+        ref={leaveDialogRef}
+        className="max-w-md rounded-2xl border border-border bg-background p-6 text-foreground shadow-xl backdrop:bg-black/40"
+        aria-labelledby={leaveHeadingId}
+        onCancel={(e) => {
+          e.preventDefault();
+          nav.stay();
+        }}
+      >
+        <h3 id={leaveHeadingId} className="font-display text-2xl">
+          Leave unsaved draft edits?
+        </h3>
+        <p className="mt-3 text-sm">
+          Your edits to this draft have not been saved yet. Stay to save them, or discard them before leaving.
+        </p>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <button type="button" className="btn btn-primary btn-sm" autoFocus onClick={nav.stay}>
+            Stay and review
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              mark(false);
+              nav.proceed();
+            }}
+          >
+            Discard edits and leave
+          </button>
+        </div>
+      </dialog>
     </section>
   );
 }

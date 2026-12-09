@@ -1,4 +1,3 @@
-import { Fragment } from "react";
 import { Link } from "wouter";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -21,30 +20,28 @@ export function Breadcrumbs({ items, className }: { items: readonly BreadcrumbIt
         {items.map((item, index) => {
           const isLast = index === items.length - 1;
           return (
-            <Fragment key={`${item.label}-${index}`}>
+            <li key={`${item.label}-${index}`} className="flex min-w-0 items-center gap-1.5">
               {index > 0 && <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />}
-              <li className="min-w-0">
-                {item.href && !isLast ? (
-                  <Link
-                    href={item.href}
-                    className="inline-flex items-center rounded-sm hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                    data-testid={item.testId}
-                  >
-                    {item.label}
-                  </Link>
-                ) : (
-                  <span
-                    className={cn(
-                      "block max-w-[18rem] truncate sm:max-w-md",
-                      isLast && "font-medium text-foreground",
-                    )}
-                    aria-current={isLast ? "page" : undefined}
-                  >
-                    {item.label}
-                  </span>
-                )}
-              </li>
-            </Fragment>
+              {item.href && !isLast ? (
+                <Link
+                  href={item.href}
+                  className="inline-flex items-center rounded-sm hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  data-testid={item.testId}
+                >
+                  {item.label}
+                </Link>
+              ) : (
+                <span
+                  className={cn(
+                    "block max-w-[18rem] truncate sm:max-w-md",
+                    isLast && "font-medium text-foreground",
+                  )}
+                  aria-current={isLast ? "page" : undefined}
+                >
+                  {item.label}
+                </span>
+              )}
+            </li>
           );
         })}
       </ol>

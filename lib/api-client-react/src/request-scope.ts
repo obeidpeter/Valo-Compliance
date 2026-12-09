@@ -21,15 +21,20 @@ export function captureRequestScope() {
 export function combineRequestSignals(...signals: (AbortSignal | null | undefined)[]) {
   const controller = new AbortController(),
     present = signals.filter((s): s is AbortSignal => !!s);
-  const abort = () => controller.abort();
+  const handlers = new Map<AbortSignal, () => void>();
   for (const signal of present) {
-    if (signal.aborted) abort();
-    else signal.addEventListener("abort", abort, { once: true });
+    if (signal.aborted) {
+      controller.abort(signal.reason);
+      break;
+    }
+    const onAbort = () => controller.abort(signal.reason);
+    handlers.set(signal, onAbort);
+    signal.addEventListener("abort", onAbort, { once: true });
   }
   return {
     signal: controller.signal,
     dispose: () => {
-      for (const signal of present) signal.removeEventListener("abort", abort);
+      for (const [signal, onAbort] of handlers) signal.removeEventListener("abort", onAbort);
     },
   };
 }

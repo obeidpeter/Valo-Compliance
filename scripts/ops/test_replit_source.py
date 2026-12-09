@@ -18,6 +18,8 @@ class ReplitExportTest(unittest.TestCase):
         for name, value in {PROFILE: 'production profile', '.replit': 'development profile',
                             'package.json': '{}', 'artifacts/valo/package.json': '{}',
                             'scripts/ops/main.py': 'reviewed code',
+                            'lib/db/drizzle/meta/_journal.json': '{}',
+                            'lib/db/drizzle/meta/0000_snapshot.json': '{"drizzleKitOnly":true}',
                             'artifacts/valo/.replit-artifact/artifact.toml': 'development workflow',
                             '.agents/notes.md': 'development notes'}.items():
             path = self.repo / name
@@ -41,13 +43,15 @@ class ReplitExportTest(unittest.TestCase):
     def test_exports_only_commit_and_activates_release_profile(self):
         self.assertEqual((self.export / '.replit').read_text(), 'production profile')
         self.assertEqual((self.export / 'scripts/ops/main.py').read_text(), 'reviewed code')
-        for name in ('.git', '.env', '.agents', 'artifacts/valo/.replit-artifact'):
+        for name in ('.git', '.env', '.agents', 'artifacts/valo/.replit-artifact',
+                     'lib/db/drizzle/meta/0000_snapshot.json'):
             self.assertFalse((self.export / name).exists())
+        self.assertTrue((self.export / 'lib/db/drizzle/meta/_journal.json').is_file())
         second = prepare(self.repo, self.sha, self.repo.parent / 'again')
         self.assertEqual(second['VALO_RELEASE_SOURCE_SHA256'], self.pin)
         with self.assertRaises(ArchiveError):
             prepare(self.repo, self.sha, self.export)
-        self.assertEqual(self.check(), 5)
+        self.assertEqual(self.check(), 6)
 
     def test_rejects_wrong_receipt_and_commit(self):
         with self.assertRaises(ArchiveError):
@@ -72,7 +76,7 @@ class ReplitExportTest(unittest.TestCase):
         vm_pin = prepare(self.repo, sha, vm)['VALO_RELEASE_SOURCE_SHA256']
         self.assertNotEqual(web_pin, vm_pin)
         self.assertEqual((web / '.replit').read_text(), 'autoscale profile')
-        self.assertEqual(verify_source(web, sha, web_pin), 6)
+        self.assertEqual(verify_source(web, sha, web_pin), 7)
         with self.assertRaisesRegex(ArchiveError, 'DIGEST_MISMATCH'):
             verify_source(web, sha, vm_pin)
         receipt = web / RECEIPT
@@ -119,7 +123,7 @@ class ReplitExportTest(unittest.TestCase):
             folder = self.export / directory
             folder.mkdir(parents=True)
             (folder / 'generated').write_text('output')
-        self.assertEqual(self.check(), 5)
+        self.assertEqual(self.check(), 6)
         bad = self.export / 'docs/node_modules'
         bad.mkdir(parents=True)
         (bad / 'unexpected').write_text('extra')

@@ -1,5 +1,14 @@
 import { useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
+  getGetAuditHistoryQueryKey,
+  getGetSourceControlsQueryKey,
+  getGetStaffOperationsQueryKey,
+  getListManualLibraryQueryKey,
+  getListOwnerGuidanceQueryKey,
+  getListOwnerRulesQueryKey,
+  getListSourceRegisterQueryKey,
+  getListSourceReviewQueryKey,
   useGetSourceControls,
   useActOnSourceControls,
   type SourceControlAction,
@@ -39,6 +48,7 @@ const SERVICE_STOPS = {
   messages: "Its pause stops sending messages. Each message waits until the pause is removed.",
 } as const;
 export function SourceSafetyControls({ area }: { area: "content" | "system" }) {
+  const qc = useQueryClient();
   const [page, setPage] = useState(1),
     [reason, setReason] = useState(""),
     [source, setSource] = useState(""),
@@ -68,8 +78,17 @@ export function SourceSafetyControls({ area }: { area: "content" | "system" }) {
       {
         onSuccess: () => {
           retry.current = null;
+          setReason("");
           setSaved("Action saved. Current readers and dispatch guards now use this safety state.");
           void q.refetch();
+          void qc.invalidateQueries({ queryKey: getGetSourceControlsQueryKey() });
+          void qc.invalidateQueries({ queryKey: getListSourceReviewQueryKey() });
+          void qc.invalidateQueries({ queryKey: getListManualLibraryQueryKey() });
+          void qc.invalidateQueries({ queryKey: getListOwnerGuidanceQueryKey() });
+          void qc.invalidateQueries({ queryKey: getListOwnerRulesQueryKey() });
+          void qc.invalidateQueries({ queryKey: getListSourceRegisterQueryKey() });
+          void qc.invalidateQueries({ queryKey: getGetAuditHistoryQueryKey() });
+          void qc.invalidateQueries({ queryKey: getGetStaffOperationsQueryKey() });
         },
       },
     );
@@ -83,12 +102,21 @@ export function SourceSafetyControls({ area }: { area: "content" | "system" }) {
       <h2 className="font-display text-2xl">
         {area === "content" ? "Source checks and version safety" : "Service safety pauses"}
       </h2>
-      {q.isLoading ? (
+      {q.isLoading && !q.data ? (
         <Skel className="mt-4 h-24" />
-      ) : q.isError ? (
+      ) : q.isError && !q.data ? (
         <ErrorState error={q.error} onRetry={() => q.refetch()} />
       ) : q.data ? (
         <>
+          {q.isError && (
+            <div className="mt-4">
+              <ErrorState
+                error={q.error}
+                onRetry={() => q.refetch()}
+                title="Safety controls refresh failed"
+              />
+            </div>
+          )}
           <p className="mt-3 text-sm text-muted-foreground">{q.data.notice}</p>
           <label className="mt-5 block text-sm font-medium" htmlFor={`safety-reason-${area}`}>
             Reason for this action (at least 20 characters)

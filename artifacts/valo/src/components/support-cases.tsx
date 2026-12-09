@@ -114,9 +114,15 @@ export function CustomerSupportCases() {
   const [messagesPage, setMessagesPage] = useState(1);
   const [body, setBody] = useState("");
   const [saved, setSaved] = useState(false);
+  const detailSectionRef = useRef<HTMLElement>(null);
   const attempt = useRef<ReturnType<typeof supportAttempt<Omit<SupportReplyInput, "idempotencyKey">>> | null>(
     null,
   );
+  useEffect(() => {
+    if (selected) {
+      detailSectionRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+    }
+  }, [selected]);
   const accountActive = useAccountEpoch();
   const client = useQueryClient();
   const list = useQuery({
@@ -272,6 +278,7 @@ export function CustomerSupportCases() {
       )}
       {!denied && selected && (
         <section
+          ref={detailSectionRef}
           className="surface mt-6 min-w-0 p-5 sm:p-7"
           aria-labelledby="customer-support-detail-heading"
         >

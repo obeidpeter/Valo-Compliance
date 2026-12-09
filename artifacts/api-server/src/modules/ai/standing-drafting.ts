@@ -66,13 +66,20 @@ let standingTransport: Promise<CompletionTransport> | undefined;
  * reservation, so a provider that cannot load spends none of the day's allowance.
  */
 function standingProvider() {
-  standingTransport ??= (async () => {
-    const [{ createManagedSDKTransport }, { openai }] = await Promise.all([
-      import("./managed-sdk-transport"),
-      import("@workspace/integrations-openai-ai-server"),
-    ]);
-    return createManagedSDKTransport(async () => openai as unknown as ManagedSDKClient);
-  })();
+  if (!standingTransport) {
+    const loading = (async () => {
+      const [{ createManagedSDKTransport }, { openai }] = await Promise.all([
+        import("./managed-sdk-transport"),
+        import("@workspace/integrations-openai-ai-server"),
+      ]);
+      return createManagedSDKTransport(async () => openai as unknown as ManagedSDKClient);
+    })();
+    standingTransport = loading;
+    void loading.catch(() => {
+      // Clear a rejected provider load so a transient init error does not wedge the process.
+      if (standingTransport === loading) standingTransport = undefined;
+    });
+  }
   return standingTransport;
 }
 /**

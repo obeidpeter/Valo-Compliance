@@ -70,6 +70,7 @@ export function QuickFinderDialog({
   const [activeIndex, setActiveIndex] = useState(0);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
   const items = useMemo(() => {
     const base =
@@ -110,6 +111,22 @@ export function QuickFinderDialog({
       window.removeEventListener(OPEN_EVENT, onOpenEvent);
     };
   }, []);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const onBackdropClick = (event: MouseEvent) => {
+      if (event.target === dialog) setOpen(false);
+    };
+    dialog.addEventListener("click", onBackdropClick);
+    return () => dialog.removeEventListener("click", onBackdropClick);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const activeEl = listRef.current?.querySelector<HTMLElement>('[aria-current="true"]');
+    activeEl?.scrollIntoView?.({ block: "nearest" });
+  }, [activeIndex, open]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -187,7 +204,7 @@ export function QuickFinderDialog({
             No destinations match &ldquo;{query.trim()}&rdquo;.
           </p>
         ) : (
-          <ul className="grid gap-1" aria-label="Quick jump results">
+          <ul ref={listRef} className="grid gap-1" aria-label="Quick jump results">
             {results.map((item, index) => {
               const active = index === activeIndex;
               return (

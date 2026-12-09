@@ -1,6 +1,11 @@
 import { useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   decideOwnerRule,
+  getGetAuditHistoryQueryKey,
+  getGetSourceControlsQueryKey,
+  getGetStaffOperationsQueryKey,
+  getListSourceRegisterQueryKey,
   useListOwnerRules,
   watchOwnerRuleSources,
   type OwnerRuleCheckId,
@@ -94,6 +99,7 @@ function checkEvidence(id: OwnerRuleCheckId, rule: OwnerRuleItem): ReactNode {
  * confirms each check, and signs the exact version shown; or withdraws a released version.
  */
 export function OwnerCheckerRules() {
+  const qc = useQueryClient();
   const result = useListOwnerRules({ query: { retry: false } });
   const [selected, setSelected] = useState("");
   const [checks, setChecks] = useState<OwnerRuleCheckId[]>([]);
@@ -126,6 +132,10 @@ export function OwnerCheckerRules() {
       setChangeReason("");
       setWithdrawReason("");
       await result.refetch();
+      void qc.invalidateQueries({ queryKey: getGetSourceControlsQueryKey() });
+      void qc.invalidateQueries({ queryKey: getListSourceRegisterQueryKey() });
+      void qc.invalidateQueries({ queryKey: getGetAuditHistoryQueryKey() });
+      void qc.invalidateQueries({ queryKey: getGetStaffOperationsQueryKey() });
       setNotice(done);
     } catch (e) {
       setError(describeError(e).message);

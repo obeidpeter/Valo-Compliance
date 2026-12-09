@@ -17,6 +17,7 @@ import { formatDateTime, formatNaira, formatPercent } from "@/lib/format";
 import { basePath } from "@/lib/env";
 import { messageLabel, messageMeaning } from "@/lib/message-words";
 import { orderStatusLabel } from "@/lib/order-status-words";
+import { safeExternalHref } from "@/lib/safe-href";
 
 /** The test refund policy's version, under which a test order's refund is asked for. */
 const TEST_REFUND_POLICY_VERSION = "test-refund-v1";
@@ -259,7 +260,11 @@ export function OrderCard({
             onClick={() =>
               void run(async () => {
                 const result = await startCommerceCheckout(order.id, {});
-                window.location.assign(result.url);
+                const safeUrl = safeExternalHref(result.url);
+                if (!safeUrl || new URL(safeUrl).hostname !== "checkout.paystack.com") {
+                  throw Error("The payment checkout link could not be verified. Refresh and try again.");
+                }
+                window.location.assign(safeUrl);
               })
             }
           >
@@ -362,7 +367,8 @@ export function OrderCard({
           onSubmit={(e) => {
             e.preventDefault();
             void run(async () => {
-              const match = /^(0|[1-9][0-9]{0,7})(?:\.([0-9]{1,2}))?$/.exec(amount);
+              const cleanedAmount = amount.trim().replaceAll(",", "");
+              const match = /^(0|[1-9][0-9]{0,7})(?:\.([0-9]{1,2}))?$/.exec(cleanedAmount);
               if (!match) throw Error("Enter a positive NGN amount with at most two decimal places.");
               const kobo = BigInt(match[1]!) * 100n + BigInt((match[2] ?? "").padEnd(2, "0"));
               if (kobo <= 0n || kobo > BigInt(order.refundableKobo))
@@ -381,7 +387,9 @@ export function OrderCard({
               } catch (e) {
                 // A request refused because the policy changed is answered by the version now in effect: the card
                 // reads it, and asks for it to be accepted before the next request.
-                await changed();
+                await changed().catch(() => {
+                  // Preserve the original refund error if refreshing order state also fails.
+                });
                 throw e;
               }
               setReason("");

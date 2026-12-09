@@ -1,6 +1,9 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   checkReviewedGuide,
+  getGetAuditHistoryQueryKey,
+  getListRetainedDraftsQueryKey,
   useListReviewedGuides,
   type ReviewedGuideClaimKind,
   type ReviewedGuideItem,
@@ -54,6 +57,7 @@ function lastCheckWords(item: ReviewedGuideItem) {
  * two reviews are admitted, and the guide released, only within a day of that check.
  */
 export function OwnerReviewedGuides() {
+  const qc = useQueryClient();
   const result = useListReviewedGuides({ query: { retry: false } });
   const [selected, setSelected] = useState("");
   const [confirmed, setConfirmed] = useState("");
@@ -78,13 +82,16 @@ export function OwnerReviewedGuides() {
   }
   const checkAgain = () =>
     act(async () => {
-      await result.refetch();
+      const refreshed = await result.refetch();
+      if (refreshed.isError) throw refreshed.error;
       return "Its sources are checked again against today's copies. Nothing was recorded.";
     });
   const record = (guide: ReviewedGuideItem) =>
     act(async () => {
       const saved = await checkReviewedGuide(guide.versionId, { confirmCandidateHash: guide.candidateHash });
       await result.refetch();
+      void qc.invalidateQueries({ queryKey: getListRetainedDraftsQueryKey() });
+      void qc.invalidateQueries({ queryKey: getGetAuditHistoryQueryKey() });
       return `Your check of ${guide.title} is recorded, ${formatDateTime(saved.checkedAt)}. Its reviews can be admitted, and the guide released, for one day from then.`;
     });
   const sourceTitle = (guide: ReviewedGuideItem, id: string) =>

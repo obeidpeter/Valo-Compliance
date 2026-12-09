@@ -33,7 +33,10 @@ def safe_name(name):
 
 
 def included(name):
-    parts = PurePosixPath(name).parts
+    path = PurePosixPath(name)
+    parts = path.parts
+    if path.parent.as_posix() == 'lib/db/drizzle/meta' and path.name.endswith('_snapshot.json'):
+        return False
     return (name in ROOT_FILES or parts[0] in SOURCE_DIRS) and not any(
         p in {'.replit-artifact', '.git', 'generated-artifacts', 'node_modules', '.next',
               '__pycache__', 'dist', '.env'} or p.startswith('.env.') for p in parts)

@@ -198,6 +198,7 @@ export const WORKSPACE_SCOPE_ENTRIES = [
   "artifacts/api-server/src/modules/messages/valo-message-dispatcher.ts",
   "artifacts/api-server/src/modules/messages/valo-email-events.ts",
   "artifacts/api-server/src/modules/privacy/valo-workspace-export-jobs.ts",
+  "artifacts/api-server/src/modules/privacy/valo-privacy-requester.ts",
 ];
 
 /** The only file that may leave an active customer workspace scope to run inline export service work. */

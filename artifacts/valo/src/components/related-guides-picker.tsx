@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   useListManualLibrary,
   type ManualLibraryDraft,
@@ -29,10 +29,20 @@ export function RelatedGuidesPicker({
   onChange: (next: string[]) => void;
 }) {
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [names, setNames] = useState<Record<string, Known>>(() =>
     Object.fromEntries(known.map(({ itemId, ...rest }) => [itemId, rest])),
   );
-  const q = query.trim();
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      setDebouncedQuery("");
+      return;
+    }
+    const timer = setTimeout(() => setDebouncedQuery(trimmed), 250);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const q = debouncedQuery;
   const search = useListManualLibrary(
     { page: 1, ...(q ? { q } : {}) },
     { query: { enabled: q.length >= 2, retry: false } },

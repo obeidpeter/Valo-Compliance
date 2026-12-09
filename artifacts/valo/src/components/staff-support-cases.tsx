@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { getGetAuditHistoryQueryKey, getGetStaffOperationsQueryKey } from "@workspace/api-client-react";
 import { useAccountEpoch } from "./account-state-boundary";
 import { ErrorState } from "./states";
 import { StaffSupportCaseDetail } from "./staff-support-case-detail";
@@ -81,6 +82,11 @@ export function StaffSupportCases({ onDirtyChange }: { onDirtyChange?: (dirty: b
       );
       void client.invalidateQueries({ queryKey: supportCaseKeys.list(true) });
       void client.invalidateQueries({ queryKey: ["support-case", "staff", result.case.id] });
+      void client.invalidateQueries({ queryKey: getGetStaffOperationsQueryKey() });
+      void client.invalidateQueries({ queryKey: getGetAuditHistoryQueryKey() });
+      if (submitted.input.action === "escalate_content") {
+        void client.invalidateQueries({ queryKey: supportCaseKeys.escalations });
+      }
     },
   });
   const uncertain = uncertainSupportResult(mutation.error);

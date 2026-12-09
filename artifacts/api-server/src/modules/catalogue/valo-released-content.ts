@@ -43,7 +43,7 @@ import {
   isFreeBaselineTemplate,
   offerForReleasedEdition,
 } from "./template-prices";
-import { allows } from "../../platform/profile-capabilities";
+import { allows, assertCapability } from "../../platform/profile-capabilities";
 const { lockSourceState, sourceTargetAllowed } = sourcesModule;
 
 async function allowedContentSourceIds(
@@ -586,7 +586,7 @@ export async function requirePurchaseForPricedMaster(
 }
 export async function createReleasedTemplateDraft(actor: WorkspaceActor, id: string) {
   const { db, valoDocuments } = await import("@workspace/db");
-  developmentPublicationOnly();
+  assertCapability("customer-features");
   // A free staff-library template is copied from its released text, and the document records the
   // release (docs/architecture/library-entries.md, slice 3). A premium one keeps its text in its file.
   const copied = await db.transaction(async (tx) => {
@@ -602,6 +602,7 @@ export async function createReleasedTemplateDraft(actor: WorkspaceActor, id: str
     return createDocumentInTransaction(tx, actor, copy, "manual", edition.edition);
   });
   if (copied) return getDocument(actor, copied);
+  developmentPublicationOnly();
   const release = await checkReleaseEvidence(id);
   const documentId = await db.transaction(async (tx) => {
     const row = await lockedLiveVersion(tx, release);

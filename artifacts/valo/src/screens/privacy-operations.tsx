@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import {
   useListStaffPrivacyCases,
@@ -10,11 +10,15 @@ import {
   type PrivacyStaffActionOutcome,
   type PrivacyStaffActionSystem,
 } from "@workspace/api-client-react";
-import { ErrorState } from "@/components/states";
+import { ErrorState, Skel } from "@/components/states";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
 import { formatDateTime, formatDay } from "@/lib/format";
 import { privacyStepStatusWords, privacyStepWords } from "@/lib/privacy-words";
 import { PrivacyHolds, emptyHoldDraft, holdDraftDirty, type HoldDraft } from "@/components/privacy-holds";
+
+const MfaVerification = lazy(() =>
+  import("@/components/mfa-verification").then((m) => ({ default: m.MfaVerification })),
+);
 const actions: { value: PrivacyStaffAction["action"]; label: string }[] = [
   { value: "claim", label: "Claim verified request" },
   { value: "request_information", label: "Request more information" },
@@ -51,10 +55,19 @@ export default function PrivacyOperations() {
   const nav = useUnsavedNavigation(() => dirty || holdDraftDirty(holdDraft)),
     dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (nav.blocked) dialog.current?.showModal();
-    else dialog.current?.close();
+    const el = dialog.current;
+    if (!el) return;
+    if (nav.blocked) {
+      if (!el.open) el.showModal();
+    } else if (el.open) {
+      el.close();
+    }
   }, [nav.blocked]);
   const q = useListStaffPrivacyCases({ page }, { query: { retry: false, refetchOnWindowFocus: !dirty } });
+  const qStatus = (q.error as { status?: number } | null)?.status;
+  const qErrData = (q.error as { data?: { error?: string; code?: string } } | null)?.data;
+  const qMfa =
+    qStatus === 403 && /mfa|factor|reverif/i.test(`${qErrData?.code ?? ""} ${qErrData?.error ?? ""}`);
   const inspected = useGetStaffPrivacyCase(selected?.id ?? "", {
     query: { enabled: !!selected, retry: false, refetchOnWindowFocus: !dirty },
   });
@@ -66,6 +79,9 @@ export default function PrivacyOperations() {
         : null;
   const offered = actions.filter((a) => inspection?.availableActions?.includes(a.value));
   const activeAction = offered.some((a) => a.value === action) ? action : offered[0]?.value;
+  useEffect(() => {
+    setAck(false);
+  }, [activeAction]);
   const mutation = useActOnStaffPrivacyCase({
     mutation: {
       onSuccess: async (result) => {
@@ -131,11 +147,23 @@ export default function PrivacyOperations() {
         </p>
       )}
       {q.isError && (
-        <div className="mt-6">
-          <ErrorState error={q.error} onRetry={() => q.refetch()} />
-          <Link href="/workspace/account" className="mt-3 inline-block text-sm underline">
-            Manage sign-in security
-          </Link>
+        <div className="mt-6 grid gap-3">
+          <ErrorState
+            error={q.error}
+            onRetry={() => q.refetch()}
+            {...(q.data ? { title: "Privacy queue refresh failed" } : {})}
+          />
+          {qMfa ? (
+            <div>
+              <Suspense fallback={<Skel className="h-10 w-40" />}>
+                <MfaVerification onVerified={() => void q.refetch()} />
+              </Suspense>
+            </div>
+          ) : (
+            <Link href="/workspace/account" className="inline-block text-sm underline">
+              Manage sign-in security
+            </Link>
+          )}
         </div>
       )}
       {q.data && (
@@ -264,7 +292,10 @@ export default function PrivacyOperations() {
             <select
               className="field"
               value={activeAction ?? ""}
-              onChange={(e) => setAction(e.target.value as PrivacyStaffAction["action"])}
+              onChange={(e) => {
+                setAction(e.target.value as PrivacyStaffAction["action"]);
+                setAck(false);
+              }}
               disabled={mutation.isPending || !offered.length || inspected.isError}
               data-testid="select-privacy-action"
             >

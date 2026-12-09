@@ -15,10 +15,26 @@ export function fixedPageMetadata(path: string): Metadata {
   const page = publicPages[path];
   if (!page) return { title: UNAVAILABLE_TITLE, robots: { index: false, follow: false } };
   const origin = metadataOrigin();
+  const title = pageTitle(page.title);
+  const url = origin ? origin + path : undefined;
   return {
-    title: pageTitle(page.title),
+    ...(origin ? { metadataBase: new URL(origin) } : {}),
+    title,
     description: page.description,
-    alternates: origin ? { canonical: origin + path } : undefined,
+    alternates: url ? { canonical: url } : undefined,
+    openGraph: {
+      title,
+      description: page.description,
+      type: "website",
+      siteName: "Valo",
+      locale: "en_NG",
+      ...(url ? { url } : {}),
+    },
+    twitter: {
+      card: "summary",
+      title,
+      description: page.description,
+    },
     robots: publicRobots(),
   };
 }
@@ -30,12 +46,28 @@ export async function detailPageMetadata(path: string): Promise<Metadata> {
   const detail = (await publicDiscovery()).find((item) => item.path === path);
   if (!detail) return { title: UNAVAILABLE_TITLE, robots: { index: false, follow: false } };
   const origin = metadataOrigin();
+  // An industry is listed under its name in lower case; its page, like its heading, starts it with
+  // a capital. Every other title already does.
+  const title = pageTitle(detail.title.charAt(0).toUpperCase() + detail.title.slice(1));
+  const url = origin ? origin + path : undefined;
   return {
-    // An industry is listed under its name in lower case; its page, like its heading, starts it with
-    // a capital. Every other title already does.
-    title: pageTitle(detail.title.charAt(0).toUpperCase() + detail.title.slice(1)),
+    ...(origin ? { metadataBase: new URL(origin) } : {}),
+    title,
     description: detail.description,
-    alternates: origin ? { canonical: origin + path } : undefined,
+    alternates: url ? { canonical: url } : undefined,
+    openGraph: {
+      title,
+      description: detail.description,
+      type: "article",
+      siteName: "Valo",
+      locale: "en_NG",
+      ...(url ? { url } : {}),
+    },
+    twitter: {
+      card: "summary",
+      title,
+      description: detail.description,
+    },
     robots: publicRobots(),
   };
 }

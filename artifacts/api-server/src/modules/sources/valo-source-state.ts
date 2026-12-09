@@ -72,7 +72,7 @@ export async function sourceTargetsAllowed(
               sql`, `,
             )}])`,
     );
-    for (const row of held.rows) heldIds.add(row.target_id);
+    for (const row of held.rows) heldIds.add(row.target_id.toLowerCase());
   } else {
     const candidateKeys = [...new Set(fresh.map((entry) => entry.bundle.candidate.id))];
     const candidateUuids = candidateKeys.filter((key) => UUID_PATTERN.test(key));
@@ -100,23 +100,25 @@ export async function sourceTargetsAllowed(
              )}]::text[])))`,
     );
     for (const entry of fresh) {
+      const entryIdLower = entry.id.toLowerCase();
       const candidateId = entry.bundle.candidate.id;
+      const candidateIdLower = candidateId.toLowerCase();
       const candidateVersion = entry.bundle.candidate.version;
       const impacted = held.rows.some(
         (row) =>
-          (row.target_kind === "rule" && row.target_id === entry.id) ||
+          (row.target_kind === "rule" && row.target_id?.toLowerCase() === entryIdLower) ||
           (row.target_kind === "content" &&
-            (row.target_id === candidateId ||
+            (row.target_id?.toLowerCase() === candidateIdLower ||
               (row.target_key === candidateId && row.target_version === candidateVersion))),
       );
-      if (impacted) heldIds.add(entry.id);
+      if (impacted) heldIds.add(entryIdLower);
     }
   }
 
   const allowed = new Set<string>();
   const needingBindings: Array<{ id: string; bundle: NonNullable<ReturnType<typeof releaseEvidence>> }> = [];
   for (const entry of fresh) {
-    if (heldIds.has(entry.id)) continue;
+    if (heldIds.has(entry.id.toLowerCase())) continue;
     if (!entry.bundle.sources.length) {
       if (entry.bundle.candidate.evidenceMode === "original_operational") allowed.add(entry.id);
       continue;
@@ -139,12 +141,13 @@ export async function sourceTargetsAllowed(
   );
   const byTarget = new Map<string, BindingWatchRow[]>();
   for (const row of result.rows) {
-    const group = byTarget.get(row.target_id);
+    const key = row.target_id.toLowerCase();
+    const group = byTarget.get(key);
     if (group) group.push(row);
-    else byTarget.set(row.target_id, [row]);
+    else byTarget.set(key, [row]);
   }
   for (const { id, bundle: b } of needingBindings) {
-    const rows = byTarget.get(id) ?? [];
+    const rows = byTarget.get(id.toLowerCase()) ?? [];
     if (rows.length !== b.sources.length) continue;
     const allFresh = b.sources.every((source) =>
       rows.some(

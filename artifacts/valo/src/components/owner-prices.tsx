@@ -1,5 +1,9 @@
 import { useId, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
+  getGetAuditHistoryQueryKey,
+  getGetStaffOperationsQueryKey,
+  getListOwnerBundlesQueryKey,
   previewOwnerPrice,
   recordOwnerPrice,
   useListOwnerPrices,
@@ -20,6 +24,7 @@ const field = "mt-1 block w-full rounded-lg border border-border bg-background p
  * the exact terms and their checksum before anything is recorded, and records only those terms.
  */
 export function OwnerPrices() {
+  const qc = useQueryClient();
   const result = useListOwnerPrices({ query: { retry: false } });
   const id = useId();
   const [edition, setEdition] = useState("");
@@ -79,6 +84,9 @@ export function OwnerPrices() {
       });
       setPreview(null);
       await result.refetch();
+      void qc.invalidateQueries({ queryKey: getListOwnerBundlesQueryKey() });
+      void qc.invalidateQueries({ queryKey: getGetAuditHistoryQueryKey() });
+      void qc.invalidateQueries({ queryKey: getGetStaffOperationsQueryKey() });
       setNotice(
         `Price recorded: ${formatNaira(saved.amountKobo)} for ${saved.title}, from ${formatDateTime(saved.from)}.` +
           (saved.closed.length ? " The template's earlier price closes then." : ""),

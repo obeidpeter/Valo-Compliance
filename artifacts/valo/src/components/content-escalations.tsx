@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  getGetAuditHistoryQueryKey,
+  getGetSourceControlsQueryKey,
+  getListManualLibraryQueryKey,
+  getListOwnerGuidanceQueryKey,
+  getListOwnerRulesQueryKey,
+} from "@workspace/api-client-react";
 import { useAccountEpoch } from "./account-state-boundary";
 import { ErrorState } from "./states";
 import { SupportDraftGuard } from "./support-cases";
@@ -81,6 +88,13 @@ export function ContentEscalations({ onDirtyChange }: { onDirtyChange?: (dirty: 
       void client.invalidateQueries({ queryKey: supportCaseKeys.escalations });
       void client.invalidateQueries({ queryKey: supportCaseKeys.list(true) });
       void client.invalidateQueries({ queryKey: ["support-case", "staff", result.escalation.caseId] });
+      void client.invalidateQueries({ queryKey: getGetAuditHistoryQueryKey() });
+      if (submitted.input.action === "hold_and_reassess") {
+        void client.invalidateQueries({ queryKey: getListManualLibraryQueryKey() });
+        void client.invalidateQueries({ queryKey: getGetSourceControlsQueryKey() });
+        void client.invalidateQueries({ queryKey: getListOwnerRulesQueryKey() });
+        void client.invalidateQueries({ queryKey: getListOwnerGuidanceQueryKey() });
+      }
     },
   });
   const current = list.data?.escalations.find((item) => item.id === selected?.id);

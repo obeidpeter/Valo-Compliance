@@ -7,6 +7,7 @@ import {
   GetStaffOperationsArea,
   type GetStaffOperationsArea as Area,
 } from "@workspace/api-client-react";
+import { ErrorBoundary, type ErrorFallbackProps } from "@/components/error-boundary";
 import { EmptyState, ErrorState, Skel } from "@/components/states";
 import { dirtyStaffPanels, formatStaffCell, formatStaffColumn } from "@/lib/staff-table";
 import type { ManualLibraryEditor as ManualLibraryEditorType } from "@/components/manual-library-editor";
@@ -80,6 +81,20 @@ const AREAS: { v: Area; l: string }[] = [
   { v: GetStaffOperationsArea.system, l: "System" },
 ];
 const HIDDEN = /^(body|message|scope|text|notes|content)$/i;
+
+function StaffPanelError({ resetError }: ErrorFallbackProps) {
+  return (
+    <div className="surface mt-6 p-5 text-sm" role="alert">
+      <p className="font-medium text-foreground">This staff panel could not be displayed.</p>
+      <p className="mt-1 text-muted-foreground">
+        Try loading the panel again, or switch staff areas and come back.
+      </p>
+      <button type="button" className="btn btn-ghost btn-sm mt-3" onClick={resetError}>
+        Try again
+      </button>
+    </div>
+  );
+}
 
 export default function StaffPage() {
   const [area, setArea] = useState<Area>("content");
@@ -229,52 +244,56 @@ export default function StaffPage() {
             >
               {q.data.notice}
             </p>
-            <Suspense fallback={<Skel className="mt-6 h-48" />}>
-              {area === "finance" && <FinanceRefunds />}
-              {area === "system" && <OperationalAlerts />}
-              {area === "system" && <StaffRoleAdministration />}
-              {area === "system" && <AuditHistory />}
-              {area === "content" && <RetainedDrafts />}
-              {area === "content" && <ManualLibraryEditor onDirtyChange={setManualDirty} />}
-              {(area === "content" || area === "system") && <SourceSafetyControls key={area} area={area} />}
-              {area === "content" && <ReviewQueue mode="content" />}
-              {area === "content" && <SourceRegister />}
-              {area === "system" && <OwnerRegulatoryGuidance />}
-              {area === "system" && <OwnerCheckerRules />}
-              {area === "system" && <OwnerReviewedGuides />}
-              {area === "system" && <OwnerPrices />}
-              {area === "system" && <OwnerBundles />}
-              {area === "system" && <OwnerSettings />}
-              {area === "system" && <OwnerRefundPolicy />}
-              {area === "system" && <ReviewQueue mode="owner" />}
-              {area === "content" && <ContentEscalations onDirtyChange={setContentDirty} />}
-              {area === "content" && (
-                <details className="mt-6">
-                  <summary className="cursor-pointer">Previously prepared review candidates</summary>
-                  <PreparedCandidates candidates={q.data.preparedCandidates ?? []} />
-                </details>
-              )}
-              {area === "support" && (
-                <>
-                  <StaffSupportCases onDirtyChange={setSupportDirty} />
-                  <details className="mt-8 border-t border-border pt-5">
-                    <summary className="cursor-pointer text-sm font-medium">Original saved requests</summary>
-                    {records.length ? (
-                      <SupportRecords records={records} />
-                    ) : (
-                      <p className="mt-4 text-sm text-muted-foreground">
-                        No original request records in this area.
-                      </p>
-                    )}
+            <ErrorBoundary FallbackComponent={StaffPanelError} resetKey={area}>
+              <Suspense fallback={<Skel className="mt-6 h-48" />}>
+                {area === "finance" && <FinanceRefunds />}
+                {area === "system" && <OperationalAlerts />}
+                {area === "system" && <StaffRoleAdministration />}
+                {area === "system" && <AuditHistory />}
+                {area === "content" && <RetainedDrafts />}
+                {area === "content" && <ManualLibraryEditor onDirtyChange={setManualDirty} />}
+                {(area === "content" || area === "system") && <SourceSafetyControls key={area} area={area} />}
+                {area === "content" && <ReviewQueue mode="content" />}
+                {area === "content" && <SourceRegister />}
+                {area === "system" && <OwnerRegulatoryGuidance />}
+                {area === "system" && <OwnerCheckerRules />}
+                {area === "system" && <OwnerReviewedGuides />}
+                {area === "system" && <OwnerPrices />}
+                {area === "system" && <OwnerBundles />}
+                {area === "system" && <OwnerSettings />}
+                {area === "system" && <OwnerRefundPolicy />}
+                {area === "system" && <ReviewQueue mode="owner" />}
+                {area === "content" && <ContentEscalations onDirtyChange={setContentDirty} />}
+                {area === "content" && (
+                  <details className="mt-6">
+                    <summary className="cursor-pointer">Previously prepared review candidates</summary>
+                    <PreparedCandidates candidates={q.data.preparedCandidates ?? []} />
                   </details>
-                </>
-              )}
-            </Suspense>
+                )}
+                {area === "support" && (
+                  <>
+                    <StaffSupportCases onDirtyChange={setSupportDirty} />
+                    <details className="mt-8 border-t border-border pt-5">
+                      <summary className="cursor-pointer text-sm font-medium">
+                        Original saved requests
+                      </summary>
+                      {records.length ? (
+                        <SupportRecords records={records} />
+                      ) : (
+                        <p className="mt-4 text-sm text-muted-foreground">
+                          No original request records in this area.
+                        </p>
+                      )}
+                    </details>
+                  </>
+                )}
+              </Suspense>
+            </ErrorBoundary>
             {area === "support" ? null : records.length === 0 ? (
               <p className="mt-6 text-sm text-muted-foreground">No records in this area.</p>
             ) : (
               <div className="mt-6 grid gap-3">
-                {records.length > 3 && (
+                {(records.length > 3 || tableFilter.trim().length > 0) && (
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="relative min-w-0 flex-1 sm:max-w-sm">
                       <Search
@@ -322,7 +341,7 @@ export default function StaffPage() {
                     </thead>
                     <tbody className="divide-y divide-border bg-card">
                       {filteredRecords.map((r, i) => (
-                        <tr key={i}>
+                        <tr key={String(r.id ?? r.reference ?? i)}>
                           {cols.map((c) => {
                             const formatted = formatStaffCell(r[c]);
                             return (

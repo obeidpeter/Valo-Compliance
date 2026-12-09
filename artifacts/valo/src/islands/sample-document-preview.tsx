@@ -2,8 +2,23 @@
 
 import { lazy, Suspense, useState } from "react";
 import { Eye } from "lucide-react";
+import { ErrorBoundary, type ErrorFallbackProps } from "@/components/error-boundary";
 
 const SampleDocumentPreviewPanel = lazy(() => import("./sample-document-preview-panel"));
+
+function SamplePreviewError({ resetError }: ErrorFallbackProps) {
+  return (
+    <div className="surface mt-4 p-5 text-sm" role="alert">
+      <p className="font-medium text-foreground">The sample documents could not load right now.</p>
+      <p className="mt-1 text-muted-foreground">
+        Check your connection or try loading the sample preview again.
+      </p>
+      <button type="button" className="btn btn-ghost btn-sm mt-3" onClick={resetError}>
+        Try again
+      </button>
+    </div>
+  );
+}
 
 /**
  * Interactive public sample document viewer so visitors can inspect real finished output (rendered
@@ -27,15 +42,17 @@ export function SampleDocumentPreview() {
       </button>
 
       {open && (
-        <Suspense
-          fallback={
-            <div className="surface mt-4 p-5 text-sm text-muted-foreground" role="status">
-              Loading sample documents…
-            </div>
-          }
-        >
-          <SampleDocumentPreviewPanel />
-        </Suspense>
+        <ErrorBoundary FallbackComponent={SamplePreviewError} resetKey={open ? "open" : "closed"}>
+          <Suspense
+            fallback={
+              <div className="surface mt-4 p-5 text-sm text-muted-foreground" role="status">
+                Loading sample documents…
+              </div>
+            }
+          >
+            <SampleDocumentPreviewPanel />
+          </Suspense>
+        </ErrorBoundary>
       )}
     </div>
   );

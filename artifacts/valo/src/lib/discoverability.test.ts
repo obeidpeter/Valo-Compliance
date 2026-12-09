@@ -96,9 +96,23 @@ test("public pages get a title, description and canonical URL; private or unknow
   await withDiscovery(async () => {
     const page = (...slug: string[]) => generateMetadata({ params: Promise.resolve({ slug }) });
     assert.deepEqual(await page("library"), {
+      metadataBase: new URL(origin),
       title: "Documents and guidance — Valo",
       description: publicPages["/library"]!.description,
       alternates: { canonical: `${origin}/library` },
+      openGraph: {
+        title: "Documents and guidance — Valo",
+        description: publicPages["/library"]!.description,
+        type: "website",
+        siteName: "Valo",
+        locale: "en_NG",
+        url: `${origin}/library`,
+      },
+      twitter: {
+        card: "summary",
+        title: "Documents and guidance — Valo",
+        description: publicPages["/library"]!.description,
+      },
       robots: { index: false, follow: false },
     });
     // Support and account access help are public pages too, so each is titled for what it is.
@@ -107,9 +121,23 @@ test("public pages get a title, description and canonical URL; private or unknow
     // A released item's page is its own server-rendered route, titled as the API's discovery lists it.
     const template = (slug: string) => templateMetadata({ params: Promise.resolve({ slug }) });
     assert.deepEqual(await template("synthetic-invoice"), {
+      metadataBase: new URL(origin),
       title: "Synthetic invoice — Valo",
       description: "A released synthetic template.",
       alternates: { canonical: `${origin}/library/synthetic-invoice` },
+      openGraph: {
+        title: "Synthetic invoice — Valo",
+        description: "A released synthetic template.",
+        type: "article",
+        siteName: "Valo",
+        locale: "en_NG",
+        url: `${origin}/library/synthetic-invoice`,
+      },
+      twitter: {
+        card: "summary",
+        title: "Synthetic invoice — Valo",
+        description: "A released synthetic template.",
+      },
       robots: { index: false, follow: false },
     });
     assert.deepEqual(await template("not-released"), {

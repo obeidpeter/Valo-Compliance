@@ -108,4 +108,57 @@ test("exact erasure inventory and recovery signing", async (t) => {
     const valid = signReplayState({ ...state, phase: 3, cursor: second }, oldSigner);
     assert.equal(verifyReplayState(valid, seal, 12, oldKey).phase, 3);
   });
+  await t.test(
+    "production erasure seals bind non-synthetic production object scope and reject development keys",
+    () => {
+      const prodKey = `valo/production/${workspaceId}/66666666-6666-4666-8666-666666666666.pdf`;
+      const h = inventoryHasher(workspaceId, "production");
+      assert.throws(() => h.add(first), /SCOPE_INVALID/);
+      h.add(prodKey);
+      const exact = h.finish();
+      const binding = {
+        caseId,
+        workspaceId,
+        identityHash: "d".repeat(64),
+        identityKeyVersion: nextSigner.version,
+      };
+      const prodSeal = signErasureSeal(
+        {
+          version: 2,
+          ...binding,
+          scope: "production-application-content-erasure-v3",
+          synthetic: false,
+          inventoryHash: exact.hash,
+          inventoryCount: exact.count,
+          completedEventHash: "e".repeat(64),
+        },
+        nextSigner,
+      );
+      assert.deepEqual(verifyErasureSeal(prodSeal, binding, newKey), prodSeal);
+      assert.throws(
+        () => verifyErasureSeal({ ...prodSeal, synthetic: true }, binding, newKey),
+        /SEAL_INVALID/,
+      );
+      const replay = startReplay(prodSeal, "application", nextSigner);
+      assert.equal(
+        verifyReplayState(
+          signReplayState({ ...replay, phase: 0, cursor: prodKey }, nextSigner),
+          prodSeal,
+          12,
+          newKey,
+        ).phase,
+        0,
+      );
+      assert.throws(
+        () =>
+          verifyReplayState(
+            signReplayState({ ...replay, phase: 0, cursor: first }, nextSigner),
+            prodSeal,
+            12,
+            newKey,
+          ),
+        /SCOPE_INVALID/,
+      );
+    },
+  );
 });

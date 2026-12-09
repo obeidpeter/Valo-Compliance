@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ComponentType } from "react";
+import { publishIdentity } from "./identity-store";
 
 type Bridge = ComponentType<{ nonce?: string | undefined }>;
 
@@ -20,6 +21,7 @@ export function IdentityLoader({ nonce }: { nonce?: string | undefined }) {
         },
         (error: unknown) => {
           // Offline, or the chunk is gone after a release: the page stays signed out, as rendered.
+          if (!cancelled) publishIdentity({ status: "signed-out" });
           console.warn("Valo could not load the sign-in state", error);
         },
       );

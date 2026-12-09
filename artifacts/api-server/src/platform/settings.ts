@@ -392,6 +392,11 @@ export const SETTINGS = {
     group: "Files and exports",
     description: "Private local files for the isolated workspace preview worker and its API.",
   },
+  VALO_OPERATIONS_DIR: {
+    group: "Worker and monitoring",
+    description:
+      "Writable private directory outside the verified source tree for worker heartbeats and alert state files.",
+  },
   VALO_WORKER_REPLICAS: {
     group: "Worker and monitoring",
     description: "Number of worker processes: 1 on the Reserved VM, 0 on Autoscale.",

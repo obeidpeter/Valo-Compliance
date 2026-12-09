@@ -17,7 +17,7 @@ import {
   valoExportObjects,
 } from "@workspace/db";
 import { ActOnStaffPrivacyCaseBody } from "@workspace/api-zod";
-import { assertCapability } from "../../platform/profile-capabilities";
+import { allows, assertCapability } from "../../platform/profile-capabilities";
 import { deletePrivateFile } from "../../platform/valo-private-storage";
 import { privacyKey, privacySigner } from "../../lib/valo-privacy-keys";
 import { quotaSubjectHash } from "../../lib/valo-quota";
@@ -31,6 +31,9 @@ import {
   signReplayState,
   verifyReplayState,
   assertErasureLocatorScope,
+  erasureEnvironmentForScope,
+  type ErasureEnvironment,
+  type ErasureScope,
   type ErasureSeal,
   type ReplayState,
 } from "./valo-erasure-seal";
@@ -94,10 +97,20 @@ const laterPhases = [
 const phases = [...legacyPhases, ...copyPhases, ...laterPhases] as const;
 /** How many application phases a current erasure, or its replay, runs one at a time. */
 export const applicationErasurePhaseCount = phases.length;
-const phasesFor = (seal: ErasureSeal) =>
-  seal.scope === "development-application-content-erasure-v3" ? phases : legacyPhases;
+const isV3Scope = (value: ErasureScope) =>
+  value === "development-application-content-erasure-v3" ||
+  value === "production-application-content-erasure-v3";
+const phasesFor = (seal: ErasureSeal) => (isV3Scope(seal.scope) ? phases : legacyPhases);
 const removedMessage = "[Private content removed by verified workspace erasure]";
-const scope = "development-application-content-erasure-v3";
+function currentErasureScope(): ErasureScope {
+  return allows("development-tooling")
+    ? "development-application-content-erasure-v3"
+    : "production-application-content-erasure-v3";
+}
+function erasureIdentityEligible(identityId: string): boolean {
+  if (allows("development-tooling")) return /^(synthetic-|privacy-fixture-)/.test(identityId);
+  return allows("privacy") && identityId.trim().length > 0;
+}
 type Input = ReturnType<typeof ActOnStaffPrivacyCaseBody.parse>;
 type DeleteObject = (key: string) => Promise<void>;
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -167,8 +180,8 @@ async function readTombstone(tx: Tx, caseId: string) {
 }
 /** Full exact inventory verification uses bounded memory. It precedes object
  * dispatch, and the DB trigger forbids key insert/update/delete after sealing. */
-async function inventory(tx: Tx, t: Tombstone) {
-  const h = inventoryHasher(t.workspaceId);
+async function inventory(tx: Tx, t: Tombstone, environment: ErasureEnvironment = "development") {
+  const h = inventoryHasher(t.workspaceId, environment);
   let cursor: string | null = null;
   for (;;) {
     const page: { rows: { workspace_id: string; object_key: string }[] } =
@@ -186,7 +199,7 @@ async function inventory(tx: Tx, t: Tombstone) {
 }
 async function verifyInventory(tx: Tx, t: Tombstone, seal: ErasureSeal) {
   if (!seal.inventoryHash) throw new ValoProblem(409, "The exact erasure inventory has not been sealed.");
-  const actual = await inventory(tx, t);
+  const actual = await inventory(tx, t, erasureEnvironmentForScope(seal.scope));
   assertSealedInventory(seal, actual);
 }
 const replayInventory = new ErasureInventoryAttestations();
@@ -359,8 +372,13 @@ async function eraseSection(
   return tx.execute(sql`DELETE FROM ${table} WHERE ctid IN
     (SELECT ctid FROM ${table} WHERE workspace_id=${workspaceId}::uuid LIMIT 100)`);
 }
-async function removeLocator(workspaceId: string, key: string, remove: DeleteObject) {
-  assertErasureLocatorScope(workspaceId, key);
+async function removeLocator(
+  workspaceId: string,
+  key: string,
+  remove: DeleteObject,
+  environment: ErasureEnvironment = "development",
+) {
+  assertErasureLocatorScope(workspaceId, key, environment);
   const prefix = `workspace-export-scratch/${workspaceId}/`;
   if (key.startsWith(prefix))
     await rm(workspaceExportScratch(key.slice(prefix.length)), { recursive: true, force: true });
@@ -401,7 +419,7 @@ async function processErasure(actor: PrivacyStaffActor, id: string, input: Input
       .from(valoWorkspaces)
       .where(eq(valoWorkspaces.id, row.workspaceId))
       .for("update");
-    if (!w || !/^(synthetic-|privacy-fixture-)/.test(w.ownerIdentityId))
+    if (!w || !erasureIdentityEligible(w.ownerIdentityId))
       throw new ValoProblem(
         409,
         "Only explicitly synthetic development workspaces are eligible. Production/provider deletion is not enabled.",
@@ -416,7 +434,9 @@ async function processErasure(actor: PrivacyStaffActor, id: string, input: Input
         throw new ValoProblem(409, "Begin the acknowledged erasure first.");
       const signer = await privacySigner(tx),
         identityKeyVersion = signer.version,
-        identityHash = quotaSubjectHash(signer.key, "user", w.ownerIdentityId);
+        identityHash = quotaSubjectHash(signer.key, "user", w.ownerIdentityId),
+        activeScope = currentErasureScope(),
+        synthetic = activeScope !== "production-application-content-erasure-v3";
       const erasureSeal = signErasureSeal(
         {
           version: 2,
@@ -424,8 +444,8 @@ async function processErasure(actor: PrivacyStaffActor, id: string, input: Input
           workspaceId: row.workspaceId,
           identityHash,
           identityKeyVersion,
-          scope,
-          synthetic: true,
+          scope: activeScope,
+          synthetic,
           inventoryHash: null,
           inventoryCount: 0,
           completedEventHash: null,
@@ -438,7 +458,7 @@ async function processErasure(actor: PrivacyStaffActor, id: string, input: Input
         caseId: id,
         identityHash,
         keyVersion: identityKeyVersion,
-        phase: scope,
+        phase: activeScope,
         erasureSeal,
       });
       await tx
@@ -495,22 +515,28 @@ async function processErasure(actor: PrivacyStaffActor, id: string, input: Input
         object_key: string;
       }>(sql`SELECT object_key FROM valo_privacy_erasure_objects
         WHERE case_id=${id}::uuid AND status<>'deleted' ORDER BY object_key COLLATE "C" LIMIT 10`);
-      return { expected: erasureSealHash(seal), pending };
+      return {
+        expected: erasureSealHash(seal),
+        environment: erasureEnvironmentForScope(seal.scope),
+        pending,
+      };
     });
     for (const object of pending.rows) {
       // Recheck before EACH call, outside the previous object's network wait.
-      await db.transaction(async (tx) => {
+      const environment = await db.transaction(async (tx) => {
         await requirePrivacyStaff(tx, actor);
         assertProcessing(await readPrivacyCase(tx, id), actor, start.version);
         await assertWorkspaceNotHeld(tx, start.workspaceId);
         const { seal } = await readTombstone(tx, id);
         await privacySigner(tx);
         if (erasureSealHash(seal) !== expected) throw Error("ERASURE_SEAL_CHANGED");
-        assertErasureLocatorScope(start.workspaceId, object.object_key);
+        const env = erasureEnvironmentForScope(seal.scope);
+        assertErasureLocatorScope(start.workspaceId, object.object_key, env);
+        return env;
       });
       let deleted = false;
       try {
-        await removeLocator(start.workspaceId, object.object_key, remove);
+        await removeLocator(start.workspaceId, object.object_key, remove, environment);
         deleted = true;
       } catch {
         /* Keep an actual retryable failure. */
@@ -528,7 +554,7 @@ async function processErasure(actor: PrivacyStaffActor, id: string, input: Input
     let next = start.phase,
       detail = "Private-object deletion remains pending; failed keys are retryable.";
     if (start.phase === "quarantined") {
-      if (journal.seal.scope === scope) await fencePrivateCopies(tx, row.workspaceId);
+      if (isV3Scope(journal.seal.scope)) await fencePrivateCopies(tx, row.workspaceId);
       await retireWorkspaceExports(tx, row.workspaceId);
       await tx
         .update(valoExportJobs)
@@ -546,11 +572,11 @@ async function processErasure(actor: PrivacyStaffActor, id: string, input: Input
         UNION SELECT workspace_id,${row.id}::uuid,object_key FROM valo_file_assets WHERE workspace_id=${row.workspaceId}::uuid
         UNION SELECT workspace_id,${row.id}::uuid,object_key FROM valo_workspace_export_attempts WHERE workspace_id=${row.workspaceId}::uuid
         ON CONFLICT DO NOTHING`);
-      if (journal.seal.scope === scope)
+      if (isV3Scope(journal.seal.scope))
         await tx.execute(sql`INSERT INTO valo_privacy_erasure_objects(workspace_id,case_id,object_key)
         SELECT workspace_id,${row.id}::uuid,'workspace-export-scratch/'||workspace_id||'/'||id
         FROM valo_workspace_export_attempts WHERE workspace_id=${row.workspaceId}::uuid ON CONFLICT DO NOTHING`);
-      const exact = await inventory(tx, journal.t);
+      const exact = await inventory(tx, journal.t, erasureEnvironmentForScope(journal.seal.scope));
       await tx
         .update(valoPrivacyTombstones)
         .set({
@@ -643,7 +669,7 @@ async function replayReady(tx: Tx, caseId: string, verifyObjects: false | "cache
     !["partially_fulfilled", "fulfilled"].includes(row.status) ||
     !seal.completedEventHash ||
     !seal.inventoryHash ||
-    !/^(synthetic-|privacy-fixture-)/.test(row.requesterIdentityId) ||
+    !erasureIdentityEligible(row.requesterIdentityId) ||
     quotaSubjectHash(await privacyKey(tx, seal.identityKeyVersion), "user", row.requesterIdentityId) !==
       seal.identityHash
   )
@@ -722,15 +748,17 @@ async function replay(caseId: string, mode: ReplayState["mode"], remove: DeleteO
     // These exact keys were captured under the same tombstone lock as the
     // authenticated inventory; no later untrusted candidate query is allowed.
     for (const object of candidates) {
-      await db.transaction(async (tx) => {
+      const environment = await db.transaction(async (tx) => {
         const now = await replayReady(tx, caseId, "cached");
         await assertWorkspaceNotHeld(tx, t.workspaceId);
         if (erasureSealHash(now.seal) !== state.sealHash) throw Error("ERASURE_SEAL_CHANGED");
-        assertErasureLocatorScope(t.workspaceId, object.object_key);
+        const env = erasureEnvironmentForScope(now.seal.scope);
+        assertErasureLocatorScope(t.workspaceId, object.object_key, env);
+        return env;
       });
       let ok = false;
       try {
-        await removeLocator(t.workspaceId, object.object_key, remove);
+        await removeLocator(t.workspaceId, object.object_key, remove, environment);
         ok = true;
         deleted++;
       } catch {

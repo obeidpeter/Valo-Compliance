@@ -56,7 +56,12 @@ export function privateStorageScope(
   }
   const development = root(env.PRIVATE_OBJECT_DIR);
   const selected = environment === "development" ? development : root(env.VALO_PRODUCTION_PRIVATE_OBJECT_DIR);
-  if (environment === "production" && overlaps(development, selected))
+  if (
+    environment === "production" &&
+    (overlaps(development, selected) ||
+      (env.VALO_STAGING_PRIVATE_OBJECT_DIR !== undefined &&
+        overlaps(root(env.VALO_STAGING_PRIVATE_OBJECT_DIR), selected)))
+  )
     fail("PRIVATE_STORAGE_ENVIRONMENTS_OVERLAP");
   const fingerprint = createHash("sha256")
     .update(JSON.stringify([environment, selected.bucket, selected.prefix]))

@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { useCreateSupportTicket, TicketInputCategory, type TicketReceipt } from "@workspace/api-client-react";
 import { describeError } from "@/lib/describe-error";
 import { enquiryProblems, needsSharingConsent } from "@/lib/enquiry";
+import { supportCaseKeys } from "@/lib/support-case-api";
 import { CATEGORY_LABELS } from "@/lib/ticket-categories";
 import { SiteLinkTo as Link } from "./site-link";
 
@@ -41,6 +43,7 @@ export function TicketFormInner({
   intro?: string | undefined;
   email: string;
 }) {
+  const qc = useQueryClient();
   const mutation = useCreateSupportTicket();
   const [category, setCategory] = useState<TicketInputCategory>(defaultCategory);
   const [scope, setScope] = useState("");
@@ -62,7 +65,12 @@ export function TicketFormInner({
     if (scopeErr || emailErr || consentErr) return;
     mutation.mutate(
       { data: { category, scope: scope.trim(), contactEmail: email.trim(), sharingConsent: consent } },
-      { onSuccess: (r) => setReceipt(r) },
+      {
+        onSuccess: (r) => {
+          setReceipt(r);
+          void qc.invalidateQueries({ queryKey: supportCaseKeys.list(false) });
+        },
+      },
     );
   }
 

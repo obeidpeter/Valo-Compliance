@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Check, Circle, Download, Printer, RotateCcw, Share2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -136,6 +136,17 @@ export function DocumentExports({
       refetchOnWindowFocus: true,
     },
   });
+  const readyExportKey = (jobs.data ?? [])
+    .filter((job) => job.status === "ready")
+    .map((job) => job.id)
+    .join(",");
+  const prevReadyExportKey = useRef(readyExportKey);
+  useEffect(() => {
+    if (readyExportKey && readyExportKey !== prevReadyExportKey.current) {
+      void queryClient.invalidateQueries({ queryKey: getListWorkspaceExportsQueryKey() });
+    }
+    prevReadyExportKey.current = readyExportKey;
+  }, [queryClient, readyExportKey]);
   const refreshExports = () => {
     void jobs.refetch();
     void queryClient.invalidateQueries({ queryKey: getListWorkspaceExportsQueryKey() });
@@ -151,14 +162,19 @@ export function DocumentExports({
   async function shareJob(job: { id: string; format: "docx" | "pdf"; downloadUrl: string }) {
     setSharingId(job.id);
     setShareNote("");
-    const outcome = await shareExportFile({
-      title: documentTitle,
-      format: job.format,
-      downloadUrl: job.downloadUrl,
-    });
-    setSharingId(null);
-    if (outcome === "error") {
+    try {
+      const outcome = await shareExportFile({
+        title: documentTitle,
+        format: job.format,
+        downloadUrl: job.downloadUrl,
+      });
+      if (outcome === "error") {
+        setShareNote("Could not open share options on this device. Use Download instead.");
+      }
+    } catch {
       setShareNote("Could not open share options on this device. Use Download instead.");
+    } finally {
+      setSharingId(null);
     }
   }
 

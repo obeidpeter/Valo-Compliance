@@ -164,6 +164,10 @@ function toast({ ...props }: Toast) {
 }
 
 export function resetAccountToasts() {
+  for (const timeout of toastTimeouts.values()) {
+    clearTimeout(timeout);
+  }
+  toastTimeouts.clear();
   dispatch({ type: "REMOVE_TOAST" });
 }
 function useToast() {
@@ -172,13 +176,14 @@ function useToast() {
 
   React.useEffect(() => {
     listeners.push(setState);
+    setState(memoryState);
     return () => {
       const index = listeners.indexOf(setState);
       if (index > -1) {
         listeners.splice(index, 1);
       }
     };
-  }, [state]);
+  }, []);
 
   return {
     ...state,

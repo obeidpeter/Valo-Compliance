@@ -133,9 +133,27 @@ export function clerkProxy(options: {
       return;
     }
 
+    const MAX_CHUNKED_RESPONSE_BYTES = 4 * 1024 * 1024;
     const chunks: Buffer[] = [];
-    proxyRes.on("data", (chunk: Buffer) => chunks.push(chunk));
+    let bufferedBytes = 0;
+    let overflowed = false;
+    proxyRes.on("data", (chunk: Buffer) => {
+      if (overflowed) return;
+      bufferedBytes += chunk.length;
+      if (bufferedBytes > MAX_CHUNKED_RESPONSE_BYTES) {
+        overflowed = true;
+        chunks.length = 0;
+        proxyRes.destroy();
+        if (!res.headersSent) {
+          res.writeHead(502, { "content-length": "0" });
+        }
+        res.end();
+        return;
+      }
+      chunks.push(chunk);
+    });
     proxyRes.on("end", () => {
+      if (overflowed || res.writableEnded) return;
       const body = Buffer.concat(chunks);
       headers["content-length"] = String(body.length);
       res.writeHead(status, headers);

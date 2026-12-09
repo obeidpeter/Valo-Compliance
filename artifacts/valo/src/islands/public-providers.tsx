@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PublicLink } from "@/components/public-link";
 import type { SiteLink } from "@/components/site-chrome";
 import { SiteLinkContext } from "@/components/site-link";
+import { keepFocusClearOfBars } from "@/lib/focus-clear";
 
 /**
  * What the islands of a server-rendered page share: one query client for the reads they make from the
@@ -12,6 +13,9 @@ import { SiteLinkContext } from "@/components/site-link";
  * shared components they render.
  */
 export function PublicProviders({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    keepFocusClearOfBars();
+  }, []);
   const [client] = useState(
     () =>
       new QueryClient({

@@ -65,7 +65,7 @@ export function StartTemplateDocument({
         </p>
       )}
       {error && (
-        <p role="alert" className="text-sm text-red-800" data-testid="text-start-error">
+        <p role="alert" className="text-sm text-destructive" data-testid="text-start-error">
           {describeError(error).message}
         </p>
       )}

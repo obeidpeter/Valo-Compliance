@@ -283,6 +283,10 @@ export default function DocumentEditor({ id }: { id: string }) {
     }
     if (!snap.title.trim()) {
       setState("blocked");
+      if (leaveAfterSave.current) {
+        leaveAfterSave.current = false;
+        setLeaveError("Add a document title before saving and leaving.");
+      }
       return;
     }
     inFlight.current = true;
@@ -318,14 +322,21 @@ export default function DocumentEditor({ id }: { id: string }) {
         },
         onError: (e) => {
           inFlight.current = false;
+          const wasLeaving = leaveAfterSave.current;
           leaveAfterSave.current = false;
           const de = describeError(e);
           if (de.kind === "conflict") {
             setConflictRev(de.currentRevision ?? null);
             setState("conflict");
+            if (wasLeaving) {
+              setLeaveError(
+                "This document was changed somewhere else. Choose which version to keep before you leave.",
+              );
+            }
           } else {
             setErrMsg(de.message);
             setState("error");
+            if (wasLeaving) setLeaveError(de.message);
           }
         },
       },
@@ -504,7 +515,7 @@ export default function DocumentEditor({ id }: { id: string }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      if ((e.metaKey || e.ctrlKey) && e.key === "s") {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
         if (!questionOpen.current) manualSave.current();
       }

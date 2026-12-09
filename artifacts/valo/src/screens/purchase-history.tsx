@@ -7,6 +7,8 @@ import {
   getGetCustomerPurchasesQueryKey,
   useListWorkspaceMessages,
   getListWorkspaceMessagesQueryKey,
+  getListOwnedTemplateEditionsQueryKey,
+  getListFormTemplatesQueryKey,
   createCommerceOrder,
 } from "@workspace/api-client-react";
 import { DisputeFormsBoundary } from "@/components/dispute-workflows";
@@ -80,7 +82,13 @@ function PurchaseHistoryContent() {
   const products = offers.filter((p) => (directCheckout ? p.id === offerId : !downloads.has(p.id)));
   const selectedDownload = offerId ? downloads.get(offerId) : undefined;
   const checkoutOpen = q.data?.checkoutAvailable ?? q.data?.livePaymentsEnabled ?? false;
-  const refresh = () => qc.invalidateQueries({ queryKey: getGetCustomerPurchasesQueryKey() });
+  const refresh = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: getGetCustomerPurchasesQueryKey() }),
+      qc.invalidateQueries({ queryKey: getListWorkspaceMessagesQueryKey() }),
+      qc.invalidateQueries({ queryKey: getListOwnedTemplateEditionsQueryKey() }),
+      qc.invalidateQueries({ queryKey: getListFormTemplatesQueryKey() }),
+    ]);
   /** Saves a test order once for these terms: a retry reuses its request key, so it never makes a second. */
   async function saveOrder(
     keyId: string,

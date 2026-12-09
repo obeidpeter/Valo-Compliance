@@ -3,6 +3,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   addSourceRegisterEntry,
   fileSourceRegister,
+  getGetAuditHistoryQueryKey,
+  getGetSourceControlsQueryKey,
+  getListOwnerGuidanceQueryKey,
+  getListOwnerRulesQueryKey,
+  getListReviewedGuidesQueryKey,
   getListSourceRegisterQueryKey,
   reviseSourceRegisterEntry,
   useListSourceRegister,
@@ -33,6 +38,14 @@ import {
   watchNowLabel,
 } from "@/lib/source-register";
 import { ErrorState } from "./states";
+
+function invalidateSourceDependents(client: ReturnType<typeof useQueryClient>) {
+  void client.invalidateQueries({ queryKey: getGetSourceControlsQueryKey() });
+  void client.invalidateQueries({ queryKey: getListOwnerRulesQueryKey() });
+  void client.invalidateQueries({ queryKey: getListOwnerGuidanceQueryKey() });
+  void client.invalidateQueries({ queryKey: getListReviewedGuidesQueryKey() });
+  void client.invalidateQueries({ queryKey: getGetAuditHistoryQueryKey() });
+}
 
 const inputStyle = "mt-1 block w-full rounded-lg border border-border bg-background p-2 text-base";
 
@@ -204,6 +217,7 @@ function EntryForm({
         reason: reason.trim(),
       });
       client.setQueryData(getListSourceRegisterQueryKey(), register);
+      invalidateSourceDependents(client);
       setReason("");
       onSaved(`Saved version ${entry.version + 1} of ${entry.title}.`);
     } catch (e) {
@@ -305,6 +319,7 @@ function AddSourceForm({
         watch,
       });
       client.setQueryData(getListSourceRegisterQueryKey(), next);
+      invalidateSourceDependents(client);
       const added = next.entries.find((entry) => !before.has(entry.sourceId));
       onAdded(added ? addedMessage(added.title, added.sourceId) : "Added the source to the register.");
     } catch (e) {
@@ -392,6 +407,7 @@ export function SourceRegister() {
     setError("");
     try {
       client.setQueryData(getListSourceRegisterQueryKey(), await fileSourceRegister());
+      invalidateSourceDependents(client);
       setMessage("Filed the sources kept in the repository. Complete what each entry does not say yet.");
     } catch (e) {
       setError(describeError(e).message);

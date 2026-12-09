@@ -119,7 +119,7 @@ export async function getExport(
   if (!row) throw new ValoProblem(404, "This file was not found.");
   if (
     allowRecovery &&
-    !workerPaused() &&
+    (!workerPaused() || row.job.format === "docx") &&
     ["queued", "running", "retrying"].includes(row.job.status) &&
     Date.now() - row.job.updatedAt.getTime() > EXPORT_LEASE_MS
   ) {
@@ -153,10 +153,11 @@ export async function listExports(
       .orderBy(desc(valoExportJobs.createdAt))
       .limit(200);
   });
-  if (allowRecovery && !workerPaused()) {
+  if (allowRecovery) {
     let recovered = 0;
     for (const { job } of rows)
       if (
+        (!workerPaused() || job.format === "docx") &&
         ["queued", "running", "retrying"].includes(job.status) &&
         Date.now() - job.updatedAt.getTime() > EXPORT_LEASE_MS
       )
@@ -427,15 +428,27 @@ export async function requestExport(actor: WorkspaceActor, documentId: string, k
       queueId: existing.queueId,
       status: existing.status,
       format: existing.format,
+      updatedAt: existing.updatedAt,
     };
   });
-  if (workerPaused() && target.format === "docx" && target.status === "queued") {
-    try {
-      await exitWorkspaceScopeForServiceWork(() =>
-        executeExport(target.id, actor.workspaceId, target.queueId),
-      );
-    } catch {
-      // executeExport already recorded the terminal failure code on valo_export_jobs; surface it cleanly below.
+  if (workerPaused() && target.format === "docx") {
+    let runQueueId: string | null = target.status === "queued" ? target.queueId : null;
+    if (
+      !runQueueId &&
+      ["running", "retrying"].includes(target.status) &&
+      Date.now() - target.updatedAt.getTime() > EXPORT_LEASE_MS
+    ) {
+      if (await recoverAbandonedExports(target.id)) {
+        const refreshed = await getExport(actor, target.id, false);
+        if (refreshed.job.status === "queued") runQueueId = refreshed.job.queueId;
+      }
+    }
+    if (runQueueId) {
+      try {
+        await exitWorkspaceScopeForServiceWork(() => executeExport(target.id, actor.workspaceId, runQueueId));
+      } catch {
+        // executeExport already recorded the terminal failure code on valo_export_jobs; surface it cleanly below.
+      }
     }
   }
   const row = await getExport(actor, target.id);
@@ -444,7 +457,7 @@ export async function requestExport(actor: WorkspaceActor, documentId: string, k
 export async function retryExport(actor: WorkspaceActor, id: string) {
   const initial = await getExport(actor, id);
   assertDocumentExportFormatAvailable(initial.job.format);
-  if (!workerPaused()) await recoverAbandonedExports(id);
+  if (!workerPaused() || initial.job.format === "docx") await recoverAbandonedExports(id);
   const nextQueueId = await db.transaction(async (tx) => {
     await assertExportActor(actor, tx);
     const cleanup = await privateCleanupAuthority(tx, actor.workspaceId);
@@ -466,7 +479,9 @@ export async function retryExport(actor: WorkspaceActor, id: string) {
           : "This file cannot be made again while a privacy request is being reviewed. Your saved document is safe.",
       );
     if (job.status === "ready" && asset && exportIsExpired(asset)) await retireExpiredExport(tx, job, asset);
-    if (job.status !== "failed" && !regenerate) return null;
+    const recoverInlineDocx = workerPaused() && job.format === "docx" && job.status === "queued";
+    if (job.status !== "failed" && !regenerate && !recoverInlineDocx) return null;
+    if (recoverInlineDocx) return job.queueId;
     if (!regenerate && job.retryCycles >= 3)
       throw new ValoProblem(
         409,

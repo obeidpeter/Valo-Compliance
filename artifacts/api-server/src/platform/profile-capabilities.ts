@@ -121,9 +121,13 @@ export function allows(
     // Settings that name no profile (RUNTIME_PROFILE_INVALID) are refused every capability.
     return false;
   }
+  if (
+    workerPaused(env) &&
+    (capability === "payments" || capability === "test-payments" || capability === "operational-jobs")
+  )
+    return false;
   if ((PROFILE_CAPABILITIES[capability] as readonly RuntimeProfile[]).includes(profile)) return true;
   if (profile !== "production" || approval === null) return false;
-  if (workerPaused(env) && (capability === "payments" || capability === "operational-jobs")) return false;
   return (
     (LAUNCH_CAPABILITIES as readonly Capability[]).includes(capability) ||
     (payments !== null && (LIVE_PAYMENTS_CAPABILITIES as readonly Capability[]).includes(capability))
