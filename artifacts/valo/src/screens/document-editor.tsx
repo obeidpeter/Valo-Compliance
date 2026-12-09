@@ -5,12 +5,14 @@ import {
   Check,
   Columns2,
   Copy,
+  CopyPlus,
   Download,
   List,
   Pilcrow,
   Printer,
   Redo2,
   Save,
+  Share2,
   Table2,
   Undo2,
 } from "lucide-react";
@@ -32,12 +34,14 @@ import {
 import { ErrorState, Notice, Skel } from "@/components/states";
 import { FIELD_LABELS, describeError, finishedFileState, missingFieldItems, newBlockId } from "@/lib/api";
 import { suggestedDocumentTitle } from "@/lib/document-list-helpers";
+import { anotherFormLike, anotherLike } from "@/lib/document-copy";
 import {
   applyCustomerDetailsToGuided,
   applyIssuerDetailsToGuided,
   extractReusableCustomerDetails,
   extractReusableIssuerDetails,
   formatDocumentPlainText,
+  formatDocumentShareSummary,
 } from "@/lib/guided-prefill";
 import { cn } from "@/lib/utils";
 import { Breadcrumbs } from "@/components/breadcrumbs";
@@ -219,6 +223,7 @@ export default function DocumentEditor({ id }: { id: string }) {
   const [reuseCustomerKey, setReuseCustomerKey] = useState("");
   const [reuseNotice, setReuseNotice] = useState("");
   const [copiedPreview, setCopiedPreview] = useState(false);
+  const [copiedSummary, setCopiedSummary] = useState(false);
   const [asking, setAsking] = useState<Asking | null>(null);
   const online = useOnlineStatus();
   const wasOffline = useRef(false);
@@ -1004,6 +1009,42 @@ export default function DocumentEditor({ id }: { id: string }) {
                     <Printer className="h-4 w-4" aria-hidden="true" /> Print
                   </button>
                 </>
+              )}
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={async () => {
+                  const summary = formatDocumentShareSummary(
+                    title || saved.title,
+                    content,
+                    baseRev.current,
+                    formText,
+                  );
+                  try {
+                    await navigator.clipboard.writeText(summary);
+                    setCopiedSummary(true);
+                    setTimeout(() => setCopiedSummary(false), 2500);
+                  } catch {
+                    // Clipboard access may be blocked in restricted contexts.
+                  }
+                }}
+                data-testid="button-copy-summary"
+              >
+                {copiedSummary ? (
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Share2 className="h-4 w-4" aria-hidden="true" />
+                )}
+                {copiedSummary ? "Copied summary" : "Copy summary"}
+              </button>
+              {Boolean(anotherLike(saved.content) || anotherFormLike(saved.content)) && (
+                <a
+                  href="#make-another-card"
+                  className="btn btn-ghost btn-sm"
+                  data-testid="button-toolbar-make-another"
+                >
+                  <CopyPlus className="h-4 w-4" aria-hidden="true" /> Make another
+                </a>
               )}
               <a href="#private-exports" className="btn btn-ghost btn-sm" data-testid="button-export">
                 <Download className="h-4 w-4" aria-hidden="true" /> Download

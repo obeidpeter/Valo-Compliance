@@ -95,6 +95,12 @@ test("the sitemap lists the public pages and released items only, never accounts
 test("public pages get a title, description and canonical URL; private or unknown pages get neither", async () => {
   await withDiscovery(async () => {
     const page = (...slug: string[]) => generateMetadata({ params: Promise.resolve({ slug }) });
+    const ogImage = {
+      url: `${origin}/og-image.png`,
+      width: 1200,
+      height: 630,
+      alt: "Valo — Business documents and source-backed guidance for Nigerian small businesses",
+    };
     assert.deepEqual(await page("library"), {
       metadataBase: new URL(origin),
       title: "Documents and guidance — Valo",
@@ -107,11 +113,13 @@ test("public pages get a title, description and canonical URL; private or unknow
         siteName: "Valo",
         locale: "en_NG",
         url: `${origin}/library`,
+        images: [ogImage],
       },
       twitter: {
-        card: "summary",
+        card: "summary_large_image",
         title: "Documents and guidance — Valo",
         description: publicPages["/library"]!.description,
+        images: [`${origin}/og-image.png`],
       },
       robots: { index: false, follow: false },
     });
@@ -132,11 +140,13 @@ test("public pages get a title, description and canonical URL; private or unknow
         siteName: "Valo",
         locale: "en_NG",
         url: `${origin}/library/synthetic-invoice`,
+        images: [ogImage],
       },
       twitter: {
-        card: "summary",
+        card: "summary_large_image",
         title: "Synthetic invoice — Valo",
         description: "A released synthetic template.",
+        images: [`${origin}/og-image.png`],
       },
       robots: { index: false, follow: false },
     });

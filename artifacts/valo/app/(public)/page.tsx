@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import type {
   BuildStatus,
   CataloguePage,
@@ -12,8 +13,10 @@ import {
 } from "@workspace/api-zod";
 import { SignedInRedirect } from "@/islands/signed-in-redirect";
 import type { FeaturedTemplate } from "@/islands/home-featured-templates";
+import { StructuredData, websiteStructuredData } from "@/components/structured-data";
 import { catalogueQuery } from "@/lib/catalogue-requests";
 import { industryLabel } from "@/lib/library-filters";
+import { metadataOrigin } from "@/lib/public-metadata";
 import { Home } from "@/public-screens/home";
 import {
   HomeChecker,
@@ -91,11 +94,15 @@ export default async function HomePage() {
     featuredTemplates(),
   ]);
   const industries = new Map(coverage.ok ? coverage.data.industries.map((i) => [i.slug, i.title]) : []);
+  const origin = metadataOrigin();
+  const nonce = (await headers()).get("x-valo-nonce") ?? undefined;
   return (
     <>
+      {origin && <StructuredData data={websiteStructuredData(origin)} {...(nonce ? { nonce } : {})} />}
       <SignedInRedirect />
       <Home
         templates={status.ok ? status.data.publishedTemplates : undefined}
+        industriesCount={coverage.ok ? coverage.data.industries.length : undefined}
         livePayments={status.ok ? status.data.livePaymentsEnabled : null}
         sections={{
           industries: <HomeIndustries coverage={coverage.ok ? coverage.data : undefined} />,

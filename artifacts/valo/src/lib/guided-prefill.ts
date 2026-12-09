@@ -6,6 +6,7 @@ import { emptyGuidedData, guidedDataFromBlocks, guidedFieldIssue } from "@worksp
 import type { FormText } from "@workspace/valo-core/form-text";
 import { printedPage, printedPageText } from "@workspace/valo-core/printed-page";
 import { finishedFileState } from "./api";
+import { formatCount, formatDay } from "./format";
 import type { FormValue } from "./form-view";
 
 /** The questions of a document's form, of either version: a v2 form asks v1's questions, by reference. */
@@ -198,4 +199,53 @@ export function formatDocumentPlainText(
   return printedPageText(
     printedPage({ title, content }, revision, finished ? "business_finished" : "business_draft"),
   );
+}
+
+/**
+ * Concise plain-text summary for quick pasting into WhatsApp or email: title, status, key parties
+ * and dates, computed financial totals when present, and a short non-advisory note.
+ */
+export function formatDocumentShareSummary(
+  title: string,
+  content: CanonicalDocument,
+  revision: number,
+  formText?: FormText | null,
+): string {
+  const finished = finishedFileState(content, formText) === "complete";
+  const heading = title.trim() || "Untitled document";
+  const lines: string[] = [`${heading} (${finished ? "Completed draft" : "Draft"}, version ${revision})`];
+
+  const { issuerName, recipientName, documentNumber, issueDate, dueDate, notes } = content.fields;
+  if (issuerName.trim()) lines.push(`From: ${issuerName.trim()}`);
+  if (recipientName.trim()) lines.push(`To: ${recipientName.trim()}`);
+  if (documentNumber.trim()) lines.push(`Reference: ${documentNumber.trim()}`);
+  if (issueDate.trim()) lines.push(`Date: ${formatDay(issueDate.trim())}`);
+  if (dueDate.trim()) lines.push(`Due date: ${formatDay(dueDate.trim())}`);
+
+  const itemsBlock = content.blocks.find((b) => b.id === "financial-items-v1" && b.type === "table");
+  const itemCount = itemsBlock ? Math.max(0, itemsBlock.rows.length - 1) : 0;
+  if (itemCount > 0) {
+    lines.push(`Items: ${formatCount(itemCount)}`);
+  }
+
+  const summaryBlock = content.blocks.find((b) => b.id === "financial-summary-v1" && b.type === "table");
+  if (summaryBlock && summaryBlock.rows.length > 1) {
+    const dataRows = summaryBlock.rows.slice(1).filter((row) => row.length >= 2 && row[0] && row[1]);
+    const keyRows =
+      dataRows.length <= 4
+        ? dataRows
+        : dataRows.filter(([label]) =>
+            /^(subtotal|draft total|amount recorded due|recorded balance)/i.test(label!.trim()),
+          );
+    for (const [label, value] of keyRows.length ? keyRows : dataRows.slice(-2)) {
+      lines.push(`${label!.trim()}: ${value!.trim()}`);
+    }
+  } else if (notes.trim()) {
+    const compact = notes.trim().replace(/\s+/g, " ");
+    lines.push(`Notes: ${compact.length > 180 ? `${compact.slice(0, 177).trimEnd()}…` : compact}`);
+  }
+
+  lines.push("");
+  lines.push("Prepared in Valo. Your own draft — not legal, tax or accounting advice.");
+  return lines.join("\n");
 }

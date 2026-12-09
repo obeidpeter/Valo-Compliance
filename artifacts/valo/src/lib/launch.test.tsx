@@ -146,7 +146,17 @@ test("the paths the middleware does not see stay out of search engines, and the 
       .flatMap((rule) => rule.headers)
       .filter((header) => header.key === "X-Robots-Tag")
       .map((header) => header.value);
-  for (const source of ["/api/:path*", "/_next/:path*", "/favicon.svg", "/logo.svg"])
+  for (const source of [
+    "/api/:path*",
+    "/_next/:path*",
+    "/favicon.svg",
+    "/logo.svg",
+    "/og-image.png",
+    "/apple-touch-icon.png",
+    "/icon-192.png",
+    "/icon-512.png",
+    "/manifest.webmanifest",
+  ])
     assert.deepEqual(robots(source), [NOINDEX], source);
   assert.deepEqual(robots("/:path*"), []);
   // The root layout describes the site as this build is.

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, BookOpen, ExternalLink, FileX, Search, X } from "lucide-react";
+import { ArrowRight, BookOpen, Clock, ExternalLink, FileX, Printer, Scale, Search, X } from "lucide-react";
 import {
   useListReleasedResources,
   useGetReleasedResource,
@@ -11,8 +11,10 @@ import {
   useListPublicCatalogue,
   getListPublicCatalogueQueryKey,
   type ReleasedResource,
+  type ReleasedResourceKind,
   type CataloguePage,
 } from "@workspace/api-client-react";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { GuidanceTabs } from "@/components/guidance-tabs";
 import { PublicLink as Link } from "@/components/public-link";
 import { EmptyState, ErrorState, Notice, PageHeader, Skel } from "@/components/states";
@@ -21,6 +23,8 @@ import {
   KIND_LABEL,
   PlainText,
   ResourceCard,
+  estimateReadingMinutes,
+  plainTextHeadings,
   resourceCheckLabel,
   liveContent,
 } from "@/components/resource-parts";
@@ -37,8 +41,8 @@ import { ANY_DOCUMENT, signUpFor } from "@/lib/start";
 import { updatedLine } from "@/lib/library-change";
 import { pageHeadings, relatedTemplatesHint, sourceLine } from "@/lib/guidance-record";
 
-/** The guides page's filter beside its search (WEB-002: both are kept in its address). */
-const GUIDE_FILTERS = ["industry"] as const;
+/** The guides page's filters beside its search (WEB-002: all are kept in its address). */
+const GUIDE_FILTERS = ["industry", "kind"] as const;
 
 /** The released resources, starting from what the server read; the browser reads them itself when
  * the server could not, and every 15 seconds after (decision 0011). */
@@ -49,13 +53,18 @@ export function Resources({ initial }: { initial?: ReleasedResource[] | undefine
   const items = q.data ?? [];
   const address = useAddressFilters("/resources", GUIDE_FILTERS);
   const selectedIndustry = address.filters.industry,
+    selectedKind = address.filters.kind,
     searchQuery = address.draft;
   const searchRef = useRef<HTMLInputElement>(null);
   const industries = [...new Set(items.flatMap((r) => r.industrySlugs))].sort();
+  const availableKinds = [...new Set(items.map((r) => r.kind))].filter(
+    (kind): kind is ReleasedResourceKind => kind in KIND_LABEL,
+  );
   const hasGeneral = items.some((r) => r.industrySlugs.length === 0);
   const selected = selectedIndustry;
   const missingIndustry =
     selected && !industries.includes(selected) && !(selected === "general" && hasGeneral);
+  const missingKind = selectedKind && !availableKinds.includes(selectedKind as ReleasedResourceKind);
   const trimmedSearch = searchQuery.trim().toLowerCase();
   const visible = items.filter((r) => {
     if (selected) {
@@ -63,6 +72,7 @@ export function Resources({ initial }: { initial?: ReleasedResource[] | undefine
         selected === "general" ? r.industrySlugs.length === 0 : r.industrySlugs.includes(selected);
       if (!industryMatch) return false;
     }
+    if (selectedKind && r.kind !== selectedKind) return false;
     if (trimmedSearch) {
       const haystack = `${r.title} ${r.summary} ${r.industrySlugs.join(" ")}`.toLowerCase();
       if (!haystack.includes(trimmedSearch)) return false;
@@ -81,7 +91,7 @@ export function Resources({ initial }: { initial?: ReleasedResource[] | undefine
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [items.length]);
-  const hasActiveFilter = Boolean(selected || trimmedSearch);
+  const hasActiveFilter = Boolean(selected || selectedKind || trimmedSearch);
   return (
     <div className="mx-auto max-w-7xl px-5 py-14 lg:px-8">
       <GuidanceTabs current="/resources" />
@@ -123,6 +133,28 @@ export function Resources({ initial }: { initial?: ReleasedResource[] | undefine
                 />
               </div>
             </div>
+            {(availableKinds.length > 1 || selectedKind) && (
+              <div>
+                <label htmlFor="guide-kind" className="label">
+                  Filter by guide type
+                </label>
+                <select
+                  className="field min-w-[12rem]"
+                  id="guide-kind"
+                  value={selectedKind}
+                  onChange={(e) => address.go({ kind: e.target.value })}
+                  data-testid="select-guide-kind"
+                >
+                  <option value="">All guide types</option>
+                  {missingKind && <option value={selectedKind}>{selectedKind} (no guides)</option>}
+                  {availableKinds.map((kind) => (
+                    <option key={kind} value={kind}>
+                      {KIND_LABEL[kind]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             {(industries.length > 0 || selected) && (
               <div>
                 <label htmlFor="guide-industry" className="label">
@@ -171,7 +203,10 @@ export function Resources({ initial }: { initial?: ReleasedResource[] | undefine
             <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {visible.map((r) => (
                 <li key={r.id} data-testid={"card-resource-" + r.id}>
-                  <ResourceCard r={r} context={filteredHref("", { industry: selected, q: searchQuery })} />
+                  <ResourceCard
+                    r={r}
+                    context={filteredHref("", { industry: selected, kind: selectedKind, q: searchQuery })}
+                  />
                 </li>
               ))}
             </ul>
@@ -296,10 +331,25 @@ export function ResourceDetail({
   const industryOrigin = originIndustry && r?.industrySlugs.includes(originIndustry);
   const guideList = filteredHref("/resources", {
     industry: pickedFilter(sp, "industry"),
+    kind: pickedFilter(sp, "kind"),
     q: typedSearch(sp),
   });
   const backHref = industryOrigin ? "/industries/" + encodeURIComponent(originIndustry) : guideList;
   const practicalStart = r?.kind === "guide" ? practicalGuideJourney(r.slug) : undefined;
+  const readingMinutes = r ? estimateReadingMinutes(r.body) : 0;
+  const tocItems = r
+    ? [
+        ...plainTextHeadings(r.body, practicalStart?.sections),
+        ...(r.publicationMethod !== "manual" || r.kind === "guidance"
+          ? [{ id: "resource-scope", label: r.appliesTo ? pageHeadings.appliesTo : "What it covers" }]
+          : []),
+        ...(r.sources.length > 0 ? [{ id: "resource-sources", label: "Sources" }] : []),
+      ]
+    : [];
+  const checkerHref =
+    r && r.industrySlugs.length === 1
+      ? "/checker?sector=" + encodeURIComponent(r.industrySlugs[0]!)
+      : "/checker";
   const notFound =
     (q.isError && describeError(q.error).kind === "notFound") || (initial === "missing" && q.isLoading);
   // A resource the server found missing is shown unavailable while the browser checks again, in the
@@ -307,14 +357,30 @@ export function ResourceDetail({
   const unavailable = notFound || (!q.isLoading && !q.isError && !r);
   return (
     <div className="mx-auto max-w-6xl px-5 py-14 lg:px-8">
-      <Link
-        href={backHref}
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-        data-testid="link-resources"
-      >
-        <ArrowLeft className="h-4 w-4" aria-hidden />{" "}
-        {industryOrigin ? industryName(originIndustry.replaceAll("-", " ")) : "Guides"}
-      </Link>
+      <div className="no-print flex flex-wrap items-center justify-between gap-3">
+        <Breadcrumbs
+          linkComponent={Link}
+          items={[
+            { label: "Home", href: "/" },
+            {
+              label: industryOrigin ? industryName(originIndustry.replaceAll("-", " ")) : "Guides",
+              href: backHref,
+              testId: "link-resources",
+            },
+            ...(r ? [{ label: r.title }] : []),
+          ]}
+        />
+        {r && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => window.print()}
+            data-testid="button-print-guide"
+          >
+            <Printer className="h-4 w-4" aria-hidden="true" /> Print guide
+          </button>
+        )}
+      </div>
       <div className="mt-6">
         {unavailable ? (
           <EmptyState
@@ -346,6 +412,10 @@ export function ResourceDetail({
                   {resourceCheckLabel(r)} {formatDay(r.reviewedAt)}
                 </span>
                 {r.version !== undefined && <span className="pill pill-ink">Version {r.version}</span>}
+                <span className="pill pill-ink" data-testid="text-reading-time">
+                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                  {formatCount(readingMinutes)} min read
+                </span>
               </div>
               <h1
                 className="font-display mt-4 text-[clamp(2.5rem,4.5vw,4rem)] leading-[1.06]"
@@ -388,7 +458,10 @@ export function ResourceDetail({
                 </nav>
               )}
               {(r.publicationMethod !== "manual" || r.kind === "guidance") && (
-                <section className="mt-10 grid gap-6 border-t border-border pt-8 text-sm leading-relaxed">
+                <section
+                  id="resource-scope"
+                  className="mt-10 grid scroll-mt-24 gap-6 border-t border-border pt-8 text-sm leading-relaxed"
+                >
                   {/* A guide released with its record says whom it is for, as its owner signed it
                       (docs/architecture/guidance-record.md, slice 2). */}
                   {r.appliesTo ? (
@@ -437,8 +510,42 @@ export function ResourceDetail({
               )}
             </div>
             <aside className="grid gap-4 lg:sticky lg:top-24 lg:self-start">
+              {tocItems.length >= 2 && (
+                <nav
+                  aria-label="On this page"
+                  className="surface no-print p-5"
+                  data-testid="nav-guide-sections"
+                >
+                  <p className="eyebrow">On this page</p>
+                  <ul className="mt-3 grid gap-2 text-sm">
+                    {tocItems.map((entry) => (
+                      <li key={entry.id}>
+                        <a
+                          href={`#${entry.id}`}
+                          className="text-muted-foreground hover:text-foreground hover:underline underline-offset-4"
+                        >
+                          {entry.label}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </nav>
+              )}
+              {r.kind === "guidance" && (
+                <div className="surface no-print p-5" data-testid="card-guide-checker">
+                  <p className="eyebrow">Personalised check</p>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Answer plain questions about your business to see which sourced rules may apply to you.
+                  </p>
+                  <Link href={checkerHref} className="btn btn-primary btn-sm mt-4 w-full">
+                    <Scale className="h-4 w-4" aria-hidden="true" />
+                    Check my requirements
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </div>
+              )}
               {(r.sources.length > 0 || (r.publicationMethod !== "manual" && r.kind !== "guide")) && (
-                <div className="surface p-5">
+                <div id="resource-sources" className="surface scroll-mt-24 p-5">
                   <p className="eyebrow">Sources</p>
                   {r.sources.length ? (
                     <ul className="mt-3 divide-y divide-border">

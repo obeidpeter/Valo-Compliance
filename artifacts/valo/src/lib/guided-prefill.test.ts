@@ -19,6 +19,7 @@ import {
   extractReusableCustomerDetails,
   extractReusableIssuerDetails,
   formatDocumentPlainText,
+  formatDocumentShareSummary,
   prefillGuidedData,
   savedBusinessName,
   uniqueSavedCustomerNames,
@@ -177,4 +178,50 @@ test("an invoice started from its form gives its saved sender and customer detai
   const v1 = applyIssuerDetailsToGuided(emptyGuidedData("TPL-01"), issuer);
   assert.equal(v1.data.schemaVersion, 1);
   assert.equal(v1.appliedLabels.length, 3);
+});
+
+test("formatDocumentShareSummary produces a concise summary with formatted dates, totals, and draft note", () => {
+  const content: CanonicalDocument = {
+    ...blankContent("Synthetic Trading Ltd"),
+    fields: {
+      issuerName: "Synthetic Trading Ltd",
+      recipientName: "Beta Logistics Ltd",
+      documentNumber: "INV-2026-042",
+      issueDate: "2026-11-18",
+      dueDate: "2026-12-02",
+      notes: "Pay by bank transfer within 14 days.",
+    },
+    blocks: [
+      {
+        id: "financial-items-v1",
+        type: "table",
+        text: "Line items",
+        rows: [
+          ["Description", "Qty", "Unit price", "Amount"],
+          ["Delivery crates", "2", "₦15,000.00", "₦30,000.00"],
+        ],
+      },
+      {
+        id: "financial-summary-v1",
+        type: "table",
+        text: "Totals",
+        rows: [
+          ["Description", "Amount"],
+          ["Subtotal", "₦30,000.00"],
+          ["Draft total from supplied amounts", "₦30,000.00"],
+        ],
+      },
+    ],
+  };
+
+  const summary = formatDocumentShareSummary("Invoice — Beta Logistics Ltd", content, 3);
+  assert.match(summary, /^Invoice — Beta Logistics Ltd \(Draft, version 3\)/);
+  assert.match(summary, /From: Synthetic Trading Ltd/);
+  assert.match(summary, /To: Beta Logistics Ltd/);
+  assert.match(summary, /Reference: INV-2026-042/);
+  assert.match(summary, /Date: 18 Nov 2026/);
+  assert.match(summary, /Due date: 2 Dec 2026/);
+  assert.match(summary, /Items: 1/);
+  assert.match(summary, /Draft total from supplied amounts: ₦30,000\.00/);
+  assert.match(summary, /not legal, tax or accounting advice\./);
 });

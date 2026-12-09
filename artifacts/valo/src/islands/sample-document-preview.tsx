@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Eye } from "lucide-react";
 import { ErrorBoundary, type ErrorFallbackProps } from "@/components/error-boundary";
 
@@ -27,9 +27,27 @@ function SamplePreviewError({ resetError }: ErrorFallbackProps) {
  */
 export function SampleDocumentPreview() {
   const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const syncHash = () => {
+      if (window.location.hash === "#sample-preview") {
+        setOpen(true);
+        containerRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+      }
+    };
+    syncHash();
+    window.addEventListener("hashchange", syncHash);
+    return () => window.removeEventListener("hashchange", syncHash);
+  }, []);
 
   return (
-    <div className="mt-6" data-testid="panel-sample-preview">
+    <div
+      id="sample-preview"
+      ref={containerRef}
+      className="mt-6 scroll-mt-24"
+      data-testid="panel-sample-preview"
+    >
       <button
         type="button"
         className="btn btn-ghost btn-sm"

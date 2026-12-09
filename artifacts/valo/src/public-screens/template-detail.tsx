@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Download, FilePlus2, FileX } from "lucide-react";
+import { Download, FilePlus2, FileX } from "lucide-react";
 import {
   useGetReleasedTemplate,
   useCreateTemplateDraft,
@@ -10,6 +10,7 @@ import {
   type BuildStatus,
   type ReleasedTemplate,
 } from "@workspace/api-client-react";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PublicLink as Link } from "@/components/public-link";
 import { PremiumTemplateDetailAction } from "@/components/premium-template-detail-action";
 import { describeError } from "@/lib/describe-error";
@@ -252,13 +253,14 @@ export function TemplateDetail({
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-14 lg:px-8">
-      <Link
-        href="/library?type=template"
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-        data-testid="link-library"
-      >
-        <ArrowLeft className="h-4 w-4" aria-hidden /> Templates
-      </Link>
+      <Breadcrumbs
+        linkComponent={Link}
+        items={[
+          { label: "Home", href: "/" },
+          { label: "Templates", href: "/library?type=template", testId: "link-library" },
+          ...(t ? [{ label: t.title }] : []),
+        ]}
+      />
       <div className="mt-6">
         {/* A template the server found missing is shown unavailable while the browser checks again,
             in the server's render too, rather than as loading. */}

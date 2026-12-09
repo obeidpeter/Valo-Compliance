@@ -55,12 +55,15 @@ export function DocumentList({
   enabled,
   limit,
   searchable = false,
+  quickActions = searchable,
 }: {
   /** Whether the workspace is known, so the list may be read. */
   enabled: boolean;
   limit?: number;
   /** Show a title search box when the workspace has more than one saved document. */
   searchable?: boolean;
+  /** Show quick actions (Download, Make another, conversions) under each document row. */
+  quickActions?: boolean;
 }) {
   const qc = useQueryClient();
   const [, setLocation] = useLocation();
@@ -365,7 +368,7 @@ export function DocumentList({
                         aria-hidden="true"
                       />
                     </Link>
-                    {searchable && (
+                    {quickActions && (readyExport || canCopy || conversions.length > 0 || searchable) && (
                       <div className="flex flex-wrap items-center gap-2 border-t border-border/70 bg-sidebar/30 px-5 py-2.5 text-xs">
                         {readyExport && (
                           <a
@@ -410,22 +413,24 @@ export function DocumentList({
                             {opt.label}
                           </button>
                         ))}
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm ml-auto !min-h-8 !px-3 text-xs text-muted-foreground"
-                          onClick={() => toggleHidden(d.id)}
-                          data-testid={"button-toggle-hide-" + d.id}
-                        >
-                          {isHidden ? (
-                            <>
-                              <Eye className="h-3.5 w-3.5" aria-hidden="true" /> Show in list
-                            </>
-                          ) : (
-                            <>
-                              <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> Hide
-                            </>
-                          )}
-                        </button>
+                        {searchable && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm ml-auto !min-h-8 !px-3 text-xs text-muted-foreground"
+                            onClick={() => toggleHidden(d.id)}
+                            data-testid={"button-toggle-hide-" + d.id}
+                          >
+                            {isHidden ? (
+                              <>
+                                <Eye className="h-3.5 w-3.5" aria-hidden="true" /> Show in list
+                              </>
+                            ) : (
+                              <>
+                                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> Hide
+                              </>
+                            )}
+                          </button>
+                        )}
                       </div>
                     )}
                   </li>

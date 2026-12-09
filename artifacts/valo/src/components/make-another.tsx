@@ -59,7 +59,12 @@ export function MakeAnother({ saved, unsaved }: { saved: BusinessDocument; unsav
   }
 
   return (
-    <section className="surface p-5" aria-labelledby="make-another-title" data-testid="card-make-another">
+    <section
+      id="make-another-card"
+      className="surface scroll-mt-24 p-5"
+      aria-labelledby="make-another-title"
+      data-testid="card-make-another"
+    >
       <h2 id="make-another-title" className="eyebrow">
         Make another
       </h2>

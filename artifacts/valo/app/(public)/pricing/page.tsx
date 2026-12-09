@@ -1,7 +1,9 @@
-import type { BuildStatus } from "@workspace/api-client-react";
-import { GetBuildStatusResponse } from "@workspace/api-zod";
+import { ArrowRight, Check } from "lucide-react";
+import type { BuildStatus, CataloguePage } from "@workspace/api-client-react";
+import { GetBuildStatusResponse, ListPublicCatalogueResponse } from "@workspace/api-zod";
 import { PageHeader } from "@/components/page-parts";
 import { PublicLink } from "@/components/public-link";
+import { formatCount, formatNaira } from "@/lib/format";
 import { launchedSite } from "@/lib/launch";
 import { PaymentsStatus } from "@/islands/payments-status";
 import { readForPage } from "@/server/page-api";
@@ -10,7 +12,34 @@ import { fixedPageMetadata } from "@/server/page-metadata";
 export const generateMetadata = () => fixedPageMetadata("/pricing");
 
 export default async function Pricing() {
-  const status = await readForPage<BuildStatus>("/public/status", GetBuildStatusResponse);
+  const [status, freeTemplates, paidPage1, paidPage2] = await Promise.all([
+    readForPage<BuildStatus>("/public/status", GetBuildStatusResponse),
+    readForPage<CataloguePage>(
+      "/public/catalogue?type=template&access=free&page=1",
+      ListPublicCatalogueResponse,
+    ),
+    readForPage<CataloguePage>(
+      "/public/catalogue?type=template&access=premium&sort=name&page=1",
+      ListPublicCatalogueResponse,
+    ),
+    readForPage<CataloguePage>(
+      "/public/catalogue?type=template&access=premium&sort=name&page=2",
+      ListPublicCatalogueResponse,
+    ),
+  ]);
+
+  const freeCount = freeTemplates.ok ? freeTemplates.data.total : undefined;
+  const paidItems = [
+    ...(paidPage1.ok ? paidPage1.data.items : []),
+    ...(paidPage2.ok ? paidPage2.data.items : []),
+  ].filter((item) => item.type === "template");
+  const paidCount = paidPage1.ok ? paidPage1.data.total : undefined;
+  const pricedAmounts = paidItems
+    .map((item) => item.amountKobo)
+    .filter((amount): amount is number => typeof amount === "number" && amount > 0);
+  const minPrice = pricedAmounts.length ? Math.min(...pricedAmounts) : undefined;
+  const maxPrice = pricedAmounts.length ? Math.max(...pricedAmounts) : undefined;
+
   return (
     <div className="mx-auto max-w-5xl px-5 py-14 lg:px-8">
       <PageHeader eyebrow="Pricing" title="Free and paid templates">
@@ -42,6 +71,132 @@ export default async function Pricing() {
           </p>
         </div>
       </div>
+
+      <section className="mt-10 grid gap-6 md:grid-cols-2" aria-labelledby="pricing-comparison-heading">
+        <h2 id="pricing-comparison-heading" className="sr-only">
+          What is free and what is paid
+        </h2>
+        <div className="surface p-6 sm:p-7" data-testid="card-pricing-free">
+          <p className="eyebrow">Always free</p>
+          <h3 className="font-display mt-2 text-2xl">Guidance, checks and free templates</h3>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {freeCount !== undefined
+              ? `${formatCount(freeCount)} free ${freeCount === 1 ? "template" : "templates"} currently published, with no subscription required.`
+              : "Browse published guides, check requirements and use free templates with no subscription."}
+          </p>
+          <ul className="mt-4 grid gap-2.5 text-sm">
+            <li className="flex items-start gap-2.5">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <span>All published practical guides, industry introductions and regulatory guides</span>
+            </li>
+            <li className="flex items-start gap-2.5">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <span>Requirements check with official source links, saved results and personal tasks</span>
+            </li>
+            <li className="flex items-start gap-2.5">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <span>Guided drafts, Word files, print previews and calendar due-date alerts</span>
+            </li>
+          </ul>
+        </div>
+        <div className="surface p-6 sm:p-7" data-testid="card-pricing-paid">
+          <p className="eyebrow">One-time edition price</p>
+          <h3 className="font-display mt-2 text-2xl">Paid templates</h3>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {paidCount !== undefined && minPrice !== undefined && maxPrice !== undefined
+              ? `${formatCount(paidCount)} paid ${paidCount === 1 ? "template" : "templates"} published, from ${formatNaira(minPrice)}${maxPrice > minPrice ? ` to ${formatNaira(maxPrice)}` : ""} per edition.`
+              : "Pay once per edition in naira. No recurring subscription or wallet required."}
+          </p>
+          <ul className="mt-4 grid gap-2.5 text-sm">
+            <li className="flex items-start gap-2.5">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <span>
+                One-time payment per template edition, with licence and tax terms shown before paying
+              </span>
+            </li>
+            <li className="flex items-start gap-2.5">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <span>Download the original Word or PDF file anytime from My templates</span>
+            </li>
+            <li className="flex items-start gap-2.5">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <span>
+                Supported guided templates also unlock question-by-question drafting in your workspace
+              </span>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      {paidItems.length > 0 && (
+        <section
+          className="mt-12"
+          aria-labelledby="pricing-editions-heading"
+          data-testid="section-paid-prices"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="eyebrow">Current paid editions</p>
+              <h2 id="pricing-editions-heading" className="font-display mt-2 text-3xl">
+                Published paid template prices
+              </h2>
+            </div>
+            <PublicLink
+              href="/library?type=template&access=premium"
+              className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary hover:underline underline-offset-4"
+            >
+              Filter and search all paid templates <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </PublicLink>
+          </div>
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+            Select any template to read its full description, preview and licence terms before deciding.
+          </p>
+          <div className="mt-5 overflow-x-auto rounded-xl border border-border bg-card">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-border bg-secondary/70">
+                <tr>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Template
+                  </th>
+                  <th scope="col" className="hidden px-4 py-3 font-medium sm:table-cell">
+                    Format
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-right font-medium">
+                    One-time price
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {paidItems.map((item) => (
+                  <tr key={item.id} className="hover:bg-secondary/40">
+                    <td className="px-4 py-3">
+                      <PublicLink
+                        href={"/library/" + encodeURIComponent(item.slug)}
+                        className="font-medium text-primary hover:underline underline-offset-4"
+                      >
+                        {item.title}
+                      </PublicLink>
+                      {item.summary && (
+                        <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{item.summary}</p>
+                      )}
+                    </td>
+                    <td className="hidden whitespace-nowrap px-4 py-3 text-muted-foreground sm:table-cell">
+                      {item.downloadFormat === "docx"
+                        ? "Word (.docx)"
+                        : item.downloadFormat === "pdf"
+                          ? "PDF"
+                          : "Listed on page"}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums">
+                      {typeof item.amountKobo === "number" ? formatNaira(item.amountKobo) : "Check edition"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

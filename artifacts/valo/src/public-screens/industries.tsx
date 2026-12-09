@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { ArrowLeft, ArrowRight, BookOpen, FileText, Scale, Search, X } from "lucide-react";
+import { ArrowRight, BookOpen, FileText, Scale, Search, X } from "lucide-react";
 import {
   useGetPublicCoverage,
   useListReleasedResources,
@@ -12,6 +12,7 @@ import {
   type PublicCoverage,
   type ReleasedResource,
 } from "@workspace/api-client-react";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { GuidanceTabs } from "@/components/guidance-tabs";
 import { PublicLink as Link } from "@/components/public-link";
 import { EmptyState, ErrorState, Notice, PageHeader, Skel } from "@/components/states";
@@ -217,20 +218,24 @@ export function IndustryDetail({
     );
   }
 
+  const industryTitle = industryName(ind?.title ?? slug.replace(/-/g, " "));
+  const checkerSectorHref = "/checker?sector=" + encodeURIComponent(slug);
+
   return (
     <div className="mx-auto max-w-6xl px-5 py-14 lg:px-8">
-      <Link
-        href="/industries"
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-        data-testid="link-industries"
-      >
-        <ArrowLeft className="h-4 w-4" aria-hidden /> Industries
-      </Link>
+      <Breadcrumbs
+        linkComponent={Link}
+        items={[
+          { label: "Home", href: "/" },
+          { label: "Industries", href: "/industries", testId: "link-industries" },
+          { label: industryTitle },
+        ]}
+      />
       <div className="mt-6">
         {coverage.isLoading ? (
           <Skel className="h-12 w-1/2" />
         ) : (
-          <PageHeader eyebrow="Industry" title={industryName(ind?.title ?? slug.replace(/-/g, " "))}>
+          <PageHeader eyebrow="Industry" title={industryTitle}>
             <nav
               aria-label="On this industry page"
               className="flex flex-wrap gap-x-5 text-sm font-medium text-primary"
@@ -288,7 +293,7 @@ export function IndustryDetail({
             <EmptyState
               title="No guidance is published for this industry"
               action={
-                <Link href="/checker" className="btn btn-primary">
+                <Link href={checkerSectorHref} className="btn btn-primary">
                   Check my requirements
                 </Link>
               }
@@ -392,7 +397,7 @@ export function IndustryDetail({
             >
               Include guidance for all businesses
             </Link>
-            <Link href="/checker" className="btn btn-primary">
+            <Link href={checkerSectorHref} className="btn btn-primary">
               Check my requirements
             </Link>
           </div>

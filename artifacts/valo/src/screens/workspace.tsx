@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Link } from "wouter";
 import { useUser } from "@clerk/react";
-import { ArrowRight, Download, FilePlus2, ListTodo, UserRound } from "lucide-react";
+import { ArrowRight, CalendarPlus, Download, FilePlus2, ListTodo, UserRound } from "lucide-react";
 import {
   useGetWorkspace,
   useListAssessments,
@@ -20,6 +20,7 @@ import { CorrectionNotices } from "@/components/correction-notices";
 import { EditionNotices } from "@/components/edition-notices";
 import { RuleNotices } from "@/components/rule-notices";
 import { DocumentList } from "@/components/document-list";
+import { buildTasksIcs, downloadIcsFile } from "@/lib/calendar-export";
 import { FILE_FORMAT_NAMES } from "@/lib/file-formats";
 import { formatCount, formatDay } from "@/lib/format";
 import { formatProfileSummary } from "@/lib/profile-prefill";
@@ -71,6 +72,10 @@ export default function WorkspaceHome() {
   const profileSummary = useMemo(() => (profile ? formatProfileSummary(profile) : null), [profile]);
   const showStarterMap = ws.isSuccess && documents === 0 && !profile;
   const upcomingTasks = (openTasks.data?.items ?? []).slice(0, 2);
+  const datedOpenTasks = useMemo(
+    () => (openTasks.data?.items ?? []).filter((task) => task.dueDate && task.state !== "completed_by_user"),
+    [openTasks.data?.items],
+  );
   const openTaskCount = openTasks.data?.openCount ?? 0;
   const readyFiles = (exportsList.data ?? []).slice(0, 2);
   const attentionItems = useMemo(
@@ -225,7 +230,7 @@ export default function WorkspaceHome() {
                   {formatCount(documents)} saved
                 </span>
               </div>
-              <DocumentList enabled={ws.isSuccess} limit={3} />
+              <DocumentList enabled={ws.isSuccess} limit={3} quickActions />
               {documents > 0 && (
                 <Link
                   href="/workspace/documents"
@@ -374,6 +379,20 @@ export default function WorkspaceHome() {
                 <Link href="/workspace/tasks" className="btn btn-ghost btn-sm" data-testid="link-home-tasks">
                   View tasks <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
+                {datedOpenTasks.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => {
+                      const ics = buildTasksIcs(datedOpenTasks, { alarmDaysBefore: [7, 1, 0] });
+                      if (ics) downloadIcsFile(ics, "valo-tasks.ics");
+                    }}
+                    data-testid="button-home-export-ics"
+                  >
+                    <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+                    Calendar (.ics)
+                  </button>
+                )}
                 <Link href="/workspace/reminders" className="btn btn-ghost btn-sm">
                   Reminders
                 </Link>

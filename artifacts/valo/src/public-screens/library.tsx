@@ -124,14 +124,13 @@ export function Library({
     e.preventDefault();
     go({ q: clippedSearch(draft) });
   }
-  const filtered = !!(
-    q ||
-    industry ||
-    category ||
-    type !== "all" ||
-    access !== "all" ||
-    sort !== "relevance"
-  );
+  const activeFilterCount =
+    Number(type !== "all") +
+    Number(Boolean(industry)) +
+    Number(Boolean(category)) +
+    Number(access !== "all") +
+    Number(sort !== "relevance");
+  const filtered = Boolean(q || activeFilterCount > 0);
   const allResources = libraryHref(filters, { type: "all", category: "", industry: "", access: "all" });
   const d = cat.data;
   // Catalogue API has a fixed 20-row page, including a short final page.
@@ -198,6 +197,15 @@ export function Library({
       >
         <SlidersHorizontal aria-hidden="true" className="size-4" />
         Filters
+        {activeFilterCount > 0 && (
+          <span
+            aria-hidden="true"
+            className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary/15 px-1.5 font-mono text-xs text-primary"
+            data-testid="badge-active-filter-count"
+          >
+            {formatCount(activeFilterCount)}
+          </span>
+        )}
         <ChevronDown aria-hidden="true" className={filtersOpen ? "size-4 rotate-180" : "size-4"} />
       </button>
       <div id="library-filters" className={filtersOpen ? "block" : "hidden sm:block"}>

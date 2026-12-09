@@ -11,7 +11,7 @@ import { ANY_DOCUMENT, signUpFor } from "@/lib/start";
 import type { HomeSections } from "./home-sections";
 
 const WRAP = "mx-auto w-full max-w-[80rem] px-[clamp(1.25rem,3vw,2rem)]";
-const SPACE = "py-14 sm:py-16 lg:py-20";
+const SPACE = "py-10 sm:py-14 lg:py-16";
 const H2 = "font-display text-4xl leading-[1.06] sm:text-5xl";
 const BODY = "mt-4 max-w-prose leading-relaxed text-muted-foreground";
 const INLINE =
@@ -22,17 +22,19 @@ const TEMPLATE_LIBRARY = "/library?type=template";
 
 export function Home({
   templates,
+  industriesCount,
   livePayments,
   sections,
 }: {
   templates: number | undefined;
+  industriesCount?: number | undefined;
   livePayments: boolean | null;
   sections: HomeSections;
 }) {
   return (
     <>
       <Hero />
-      <LibrarySearch />
+      <LibrarySearch templates={templates} industriesCount={industriesCount} />
       <Introductions templates={templates} />
       {sections.industries}
       {sections.checker}
@@ -51,7 +53,7 @@ function Hero() {
   return (
     <section
       className={
-        WRAP + " grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-9 lg:py-20"
+        WRAP + " grid items-center gap-8 py-8 sm:py-14 lg:grid-cols-[1.05fr_0.95fr] lg:gap-9 lg:py-16"
       }
       aria-labelledby="home-title"
     >
@@ -175,7 +177,11 @@ function Examples() {
       </div>
       <figcaption className="mt-3 text-xs leading-relaxed text-muted-foreground lg:text-right">
         Examples with made-up details. The invoice totals {total}. Each result explains why a requirement may
-        apply and identifies its source.
+        apply and identifies its source.{" "}
+        <a href="#sample-preview" className={INLINE} data-testid="link-hero-sample-preview">
+          Inspect full sample documents
+        </a>
+        .
       </figcaption>
     </figure>
   );
@@ -190,7 +196,21 @@ const SEARCH_TERMS = [
   "Data protection",
 ];
 
-function LibrarySearch() {
+function LibrarySearch({
+  templates,
+  industriesCount,
+}: {
+  templates: number | undefined;
+  industriesCount: number | undefined;
+}) {
+  const scopeParts = [
+    templates !== undefined
+      ? `${formatCount(templates)} published ${templates === 1 ? "template" : "templates"}`
+      : null,
+    industriesCount !== undefined
+      ? `${formatCount(industriesCount)} ${industriesCount === 1 ? "industry" : "industries"}`
+      : null,
+  ].filter(Boolean);
   return (
     <section className="border-y border-border bg-sidebar" aria-labelledby="home-search-label">
       <form
@@ -198,11 +218,18 @@ function LibrarySearch() {
         method="get"
         role="search"
         aria-label="Search templates and guidance"
-        className="mx-auto max-w-3xl px-5 py-12 sm:px-8 lg:py-16"
+        className="mx-auto max-w-3xl px-5 py-9 sm:px-8 lg:py-12"
       >
-        <label id="home-search-label" htmlFor="landing-search" className="eyebrow">
-          Search templates and guidance
-        </label>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <label id="home-search-label" htmlFor="landing-search" className="eyebrow">
+            Search templates and guidance
+          </label>
+          {scopeParts.length > 0 && (
+            <p className="text-xs text-muted-foreground" data-testid="text-home-scope">
+              {scopeParts.join(" · ")}
+            </p>
+          )}
+        </div>
         <div className="mt-3 flex items-center gap-2 border-b-2 border-foreground pb-2 sm:gap-4">
           <Search className="size-5 shrink-0 text-muted-foreground" aria-hidden />
           <input

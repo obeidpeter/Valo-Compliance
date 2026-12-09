@@ -1,16 +1,11 @@
 import { SiteLinkTo as Link } from "./site-link";
 import { Fragment } from "react";
-import type { ReleasedResource, ReleasedResourceKind } from "@workspace/api-client-react";
+import type { ReleasedResource } from "@workspace/api-client-react";
 import { formatDay } from "@/lib/format";
+import { KIND_LABEL } from "@/lib/resource-kind";
 import { safeExternalHref } from "@/lib/safe-href";
 
-export const KIND_LABEL: Record<ReleasedResourceKind, string> = {
-  guidance: "Regulatory guidance",
-  guide: "Practical guide",
-  industry_introduction: "Industry introduction",
-  industry_pack: "Industry walkthrough",
-  location_pack: "Location pack",
-};
+export { KIND_LABEL };
 
 export const liveContent = { refetchInterval: 60000, refetchOnWindowFocus: true } as const;
 
@@ -27,6 +22,32 @@ function referenceLinks(text: string, urls: readonly string[]) {
       part
     );
   });
+}
+
+/** Estimates reading time in whole minutes at 220 words per minute (minimum 1 minute). */
+export function estimateReadingMinutes(text: string): number {
+  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.round(words / 220));
+}
+
+/** Extracts deterministic section jump links for a guide whose paragraphs match configured sections. */
+export function plainTextHeadings(
+  text: string,
+  sections?: readonly (readonly [string, string])[],
+): { id: string; label: string }[] {
+  if (!sections?.length) return [];
+  const paras = text
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const found: { id: string; label: string }[] = [];
+  paras.forEach((p, i) => {
+    const lines = p.split("\n");
+    if (lines.every((line) => /^(?:• |- )/.test(line))) return;
+    const section = sections.find(([opening]) => p.startsWith(opening));
+    if (section) found.push({ id: `guide-section-${i}`, label: section[1] });
+  });
+  return found;
 }
 
 /** Plaintext paragraphs with optional links to the exact verified sources. */
@@ -59,7 +80,11 @@ export function PlainText({
           </ul>
         ) : (
           <Fragment key={i}>
-            {section && <h2 className="mt-3 font-display text-2xl">{section[1]}</h2>}
+            {section && (
+              <h2 id={`guide-section-${i}`} className="mt-3 scroll-mt-24 font-display text-2xl">
+                {section[1]}
+              </h2>
+            )}
             {(!section || p.replace(/:$/, "") !== section[0]) && (
               <p className="whitespace-pre-line">{sourceUrls ? referenceLinks(p, sourceUrls) : p}</p>
             )}

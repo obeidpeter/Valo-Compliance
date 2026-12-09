@@ -14,6 +14,7 @@ import { BOTTOM_BAR, MenuPanel } from "@/components/menu-panel";
 import { Wordmark } from "@/components/brand";
 import { DevBanner, DOCK_BUTTON, NAV, SiteFooter, inSection } from "@/components/site-chrome";
 import { QuickFinderDialog, QuickFinderTrigger } from "@/islands/quick-finder";
+import { ThemeToggle } from "@/islands/theme-toggle";
 import { documentContextSubtitle } from "@/lib/document-list-helpers";
 import type { QuickFinderItem } from "@/lib/quick-finder";
 import {
@@ -295,6 +296,10 @@ export function SiteShell({ children }: { children: ReactNode }) {
                 </Link>
               </div>
             </Show>
+            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+              <QuickFinderTrigger compact testId="button-menu-quick-finder" />
+              <ThemeToggle testId="button-menu-theme-toggle" />
+            </div>
           </MenuPanel>
         )}
       </header>

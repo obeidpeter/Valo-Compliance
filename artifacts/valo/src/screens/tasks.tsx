@@ -196,16 +196,32 @@ export default function TasksPage() {
           <p className="eyebrow">Personal tasks</p>
           <h1 className="font-display mt-2 text-4xl">Tasks</h1>
         </div>
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={() => setNewOpen((o) => !o)}
-          aria-expanded={newOpen}
-          data-testid="button-new-task"
-        >
-          <Plus className="h-4 w-4" />
-          New task
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {rows.some((t) => t.dueDate && t.state !== "completed_by_user") && (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => {
+                const ics = buildTasksIcs(rows, { alarmDaysBefore: [7, 1, 0] });
+                if (ics) downloadIcsFile(ics, "valo-tasks.ics");
+              }}
+              data-testid="button-export-tasks-ics"
+            >
+              <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+              Export calendar (.ics)
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => setNewOpen((o) => !o)}
+            aria-expanded={newOpen}
+            data-testid="button-new-task"
+          >
+            <Plus className="h-4 w-4" />
+            New task
+          </button>
+        </div>
       </div>
       <p className="mt-3 max-w-2xl text-muted-foreground">
         Your own to-do list. Marking a task done records your progress only; it is not approval or
@@ -359,20 +375,6 @@ export default function TasksPage() {
           <div />
         )}
         <div className="flex flex-wrap items-center gap-2">
-          {rows.some((t) => t.dueDate && t.state !== "completed_by_user") && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => {
-                const ics = buildTasksIcs(rows, { alarmDaysBefore: [7, 1, 0] });
-                if (ics) downloadIcsFile(ics, "valo-tasks.ics");
-              }}
-              data-testid="button-export-tasks-ics"
-            >
-              <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
-              Export calendar (.ics)
-            </button>
-          )}
           {rows.length > 1 && (
             <button
               type="button"
