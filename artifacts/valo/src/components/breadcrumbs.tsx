@@ -1,5 +1,6 @@
-import { Link } from "wouter";
 import { ChevronRight } from "lucide-react";
+import type { SiteLink } from "./site-chrome";
+import { SiteLinkTo } from "./site-link";
 import { cn } from "@/lib/utils";
 
 export type BreadcrumbItem = {
@@ -9,10 +10,18 @@ export type BreadcrumbItem = {
 };
 
 /**
- * Accessible hierarchical trail for deep workspace screens so users always know where they are and
- * can jump back to any parent section in one click.
+ * Accessible hierarchical trail for deep screens so users always know where they are and can jump
+ * back to any parent section in one click.
  */
-export function Breadcrumbs({ items, className }: { items: readonly BreadcrumbItem[]; className?: string }) {
+export function Breadcrumbs({
+  items,
+  className,
+  linkComponent: Link = SiteLinkTo,
+}: {
+  items: readonly BreadcrumbItem[];
+  className?: string;
+  linkComponent?: SiteLink;
+}) {
   if (items.length === 0) return null;
   return (
     <nav aria-label="Breadcrumb" className={cn("text-sm text-muted-foreground", className)}>
@@ -26,7 +35,7 @@ export function Breadcrumbs({ items, className }: { items: readonly BreadcrumbIt
                 <Link
                   href={item.href}
                   className="inline-flex items-center rounded-sm hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  data-testid={item.testId}
+                  {...(item.testId ? { "data-testid": item.testId } : {})}
                 >
                   {item.label}
                 </Link>

@@ -1,7 +1,14 @@
 import type { CataloguePage, ReleasedResource } from "@workspace/api-client-react";
 import { GetReleasedResourceResponse, ListPublicCatalogueResponse } from "@workspace/api-zod";
+import { KIND_LABEL } from "@/components/resource-parts";
+import {
+  articleStructuredData,
+  breadcrumbStructuredData,
+  StructuredData,
+} from "@/components/structured-data";
 import { catalogueQuery } from "@/lib/catalogue-requests";
 import { practicalGuideJourney, guideFileParams } from "@/lib/practical-guide-journey";
+import { metadataOrigin } from "@/lib/public-metadata";
 import { ResourceDetail } from "@/public-screens/resources";
 import { readForPage } from "@/server/page-api";
 import { detailPageMetadata } from "@/server/page-metadata";
@@ -22,11 +29,36 @@ export default async function ResourcePage({ params }: Params) {
         )
       : undefined,
   ]);
+  const origin = metadataOrigin();
+  const path = `/resources/${encodeURIComponent(slug)}`;
   return (
-    <ResourceDetail
-      slug={slug}
-      initial={read.ok ? read.data : read.reason === "not-found" ? "missing" : undefined}
-      initialTemplates={templates?.ok ? templates.data : undefined}
-    />
+    <>
+      {origin && read.ok && (
+        <>
+          <StructuredData
+            data={articleStructuredData({
+              origin,
+              path,
+              headline: read.data.title,
+              description: read.data.summary,
+              dateModified: read.data.reviewedAt,
+              section: KIND_LABEL[read.data.kind] ?? read.data.kind,
+            })}
+          />
+          <StructuredData
+            data={breadcrumbStructuredData(origin, [
+              { name: "Home", path: "/" },
+              { name: "Guides", path: "/resources" },
+              { name: read.data.title },
+            ])}
+          />
+        </>
+      )}
+      <ResourceDetail
+        slug={slug}
+        initial={read.ok ? read.data : read.reason === "not-found" ? "missing" : undefined}
+        initialTemplates={templates?.ok ? templates.data : undefined}
+      />
+    </>
   );
 }

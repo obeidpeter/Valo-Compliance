@@ -64,7 +64,12 @@ import { formatRequirementsBrief } from "@/lib/requirements-brief";
 import { cn } from "@/lib/utils";
 import { useAccountEpoch } from "@/components/account-state-boundary";
 import { WorkspaceNav } from "@/components/workspace-nav";
-import { checkerExampleForPage, type CheckerExample } from "@/lib/checker-examples";
+import {
+  checkerExampleForPage,
+  checkerSectorForPage,
+  type CheckerExample,
+  type CheckerSectorPrefill,
+} from "@/lib/checker-examples";
 
 const STEPS = CHECKER_STEPS.map((step) => step.name);
 const REVIEW = STEPS.length - 1;
@@ -77,11 +82,25 @@ const questionControl = (answer: string) => (checkerQuestion(answer)?.kind === "
 
 export default function Checker() {
   const [path] = useLocation();
-  const example = checkerExampleForPage(path, useSearch());
-  return <RequirementsCheck key={example?.id ?? "own"} example={example} />;
+  const search = useSearch();
+  const example = checkerExampleForPage(path, search);
+  const sector = example ? undefined : checkerSectorForPage(search);
+  return (
+    <RequirementsCheck
+      key={example?.id ?? (sector ? "sector:" + sector.slug : "own")}
+      example={example}
+      sector={sector}
+    />
+  );
 }
 
-function RequirementsCheck({ example }: { example: CheckerExample | undefined }) {
+function RequirementsCheck({
+  example,
+  sector,
+}: {
+  example: CheckerExample | undefined;
+  sector: CheckerSectorPrefill | undefined;
+}) {
   const currentAccount = useAccountEpoch();
   const search = useSearch();
   const [, navigate] = useLocation();
@@ -103,7 +122,14 @@ function RequirementsCheck({ example }: { example: CheckerExample | undefined })
   const loadedFromAssessment = useRef<string | null>(null);
   const [loadedPreviousCheck, setLoadedPreviousCheck] = useState(false);
   const [copiedLiveBrief, setCopiedLiveBrief] = useState(false);
-  const initialFacts = useMemo(() => ({ ...EMPTY_FACTS, ...example?.answers }), [example]);
+  const initialFacts = useMemo(
+    () => ({
+      ...EMPTY_FACTS,
+      ...example?.answers,
+      ...(sector ? { activities: [sector.activity] } : {}),
+    }),
+    [example, sector],
+  );
   const [facts, setFacts] = useState<RichCheckerFacts>(initialFacts);
   /** The questions the visitor chose "Skip for now" on. A question nobody has touched holds the same
    * "unanswered", and shows nothing chosen. */
@@ -392,6 +418,12 @@ function RequirementsCheck({ example }: { example: CheckerExample | undefined })
         <Notice className="mt-6" tone="forest" title="Loaded from your earlier saved check">
           Edit any answer below, then select <strong>Check my requirements</strong> to see what changes. Your
           earlier saved result stays untouched so you can compare both afterward.
+        </Notice>
+      )}
+      {sector && !example && !loadedPreviousCheck && (
+        <Notice className="mt-6" tone="forest" title={`Started from ${sector.label}`}>
+          We pre-filled your business activity as <strong>{sector.label}</strong> on Step 2. All other
+          questions stay blank for you to answer, and you can edit or remove this activity anytime.
         </Notice>
       )}
 

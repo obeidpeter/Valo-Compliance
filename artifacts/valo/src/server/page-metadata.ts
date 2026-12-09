@@ -8,6 +8,13 @@ import { publicDiscovery } from "./page-api";
  * code (docs/architecture/launch-change.md); then the page may be indexed. An unavailable page stays out. */
 const publicRobots = (): Metadata["robots"] => (launchedSite() ? undefined : { index: false, follow: false });
 
+const OG_IMAGE_ALT = "Valo — Business documents and source-backed guidance for Nigerian small businesses";
+
+function socialImages(origin: string | null | undefined) {
+  if (!origin) return undefined;
+  return [{ url: `${origin}/og-image.png`, width: 1200, height: 630, alt: OG_IMAGE_ALT }];
+}
+
 /** The metadata of a fixed public page: its title and description from the list the sitemap and the
  * browser app also use, and its canonical address on the configured origin. Every page stays out of
  * search engines while launch is not approved. */
@@ -17,6 +24,7 @@ export function fixedPageMetadata(path: string): Metadata {
   const origin = metadataOrigin();
   const title = pageTitle(page.title);
   const url = origin ? origin + path : undefined;
+  const images = socialImages(origin);
   return {
     ...(origin ? { metadataBase: new URL(origin) } : {}),
     title,
@@ -29,11 +37,13 @@ export function fixedPageMetadata(path: string): Metadata {
       siteName: "Valo",
       locale: "en_NG",
       ...(url ? { url } : {}),
+      ...(images ? { images } : {}),
     },
     twitter: {
-      card: "summary",
+      card: origin ? "summary_large_image" : "summary",
       title,
       description: page.description,
+      ...(origin ? { images: [`${origin}/og-image.png`] } : {}),
     },
     robots: publicRobots(),
   };
@@ -50,6 +60,7 @@ export async function detailPageMetadata(path: string): Promise<Metadata> {
   // a capital. Every other title already does.
   const title = pageTitle(detail.title.charAt(0).toUpperCase() + detail.title.slice(1));
   const url = origin ? origin + path : undefined;
+  const images = socialImages(origin);
   return {
     ...(origin ? { metadataBase: new URL(origin) } : {}),
     title,
@@ -62,11 +73,13 @@ export async function detailPageMetadata(path: string): Promise<Metadata> {
       siteName: "Valo",
       locale: "en_NG",
       ...(url ? { url } : {}),
+      ...(images ? { images } : {}),
     },
     twitter: {
-      card: "summary",
+      card: origin ? "summary_large_image" : "summary",
       title,
       description: detail.description,
+      ...(origin ? { images: [`${origin}/og-image.png`] } : {}),
     },
     robots: publicRobots(),
   };

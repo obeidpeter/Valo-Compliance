@@ -5,6 +5,7 @@ import { IdentityLoader } from "@/islands/identity";
 import { HeaderWithMenu } from "@/islands/menu";
 import { MobileNav, PrimaryNav } from "@/islands/primary-nav";
 import { QuickFinderDialog, QuickFinderTrigger } from "@/islands/quick-finder";
+import { ThemeToggle } from "@/islands/theme-toggle";
 import { PublicLink } from "./public-link";
 import { DevBanner, SiteFooter } from "./site-chrome";
 import { WORDMARK_LINK_CLASS, WordmarkMark } from "./wordmark";
@@ -50,6 +51,10 @@ export function PublicShell({ nonce, children }: { nonce?: string | undefined; c
             <MobileNav />
             <div className="mt-4 flex flex-wrap gap-2">
               <AccountLinks place="menu" />
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+              <QuickFinderTrigger compact testId="button-menu-quick-finder" />
+              <ThemeToggle testId="button-menu-theme-toggle" />
             </div>
           </>
         }

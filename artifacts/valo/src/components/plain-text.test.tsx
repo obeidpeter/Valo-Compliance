@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { PlainText } from "./resource-parts";
+import { estimateReadingMinutes, PlainText, plainTextHeadings } from "./resource-parts";
 
 test("a guide's text shows each paragraph, and a paragraph of list lines as a list, whether written with • or -", () => {
   const html = renderToStaticMarkup(
@@ -22,4 +22,26 @@ test("a guide's text shows each paragraph, and a paragraph of list lines as a li
   assert.match(html, /<li>Keep the receipt\.<\/li><li>Note the payment date\.<\/li><\/ul>/);
   assert.match(html, /<p class="whitespace-pre-line">A line that starts - like this\nis still a paragraph/);
   assert.equal(html.match(/<ul /g)?.length, 2);
+});
+
+test("estimateReadingMinutes and plainTextHeadings derive reading time and matching section anchors", () => {
+  assert.equal(estimateReadingMinutes("Short note."), 1);
+  assert.equal(estimateReadingMinutes("word ".repeat(440)), 2);
+
+  const text = [
+    "This paragraph introduces the topic cleanly.",
+    "Check your records before submitting any form.",
+    "- Gather your records.\n- Review dates.",
+  ].join("\n\n");
+  const sections = [
+    ["This paragraph introduces", "Overview"],
+    ["Check your records", "Next steps"],
+  ] as const;
+  assert.deepEqual(plainTextHeadings(text, sections), [
+    { id: "guide-section-0", label: "Overview" },
+    { id: "guide-section-1", label: "Next steps" },
+  ]);
+  const html = renderToStaticMarkup(<PlainText text={text} sections={sections} />);
+  assert.match(html, /<h2 id="guide-section-0"[^>]*>Overview<\/h2>/);
+  assert.match(html, /<h2 id="guide-section-1"[^>]*>Next steps<\/h2>/);
 });

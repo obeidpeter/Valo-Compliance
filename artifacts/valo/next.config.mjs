@@ -42,7 +42,17 @@ const nextConfig = {
       // The middleware keeps every page out of search engines until the owner's approval of the launch is in
       // the code, and then every page but the public ones (docs/architecture/launch-change.md). These are the
       // paths it does not see, which stay out always.
-      ...["/api/:path*", "/_next/:path*", "/favicon.svg", "/logo.svg"].map((source) => ({
+      ...[
+        "/api/:path*",
+        "/_next/:path*",
+        "/favicon.svg",
+        "/logo.svg",
+        "/og-image.png",
+        "/apple-touch-icon.png",
+        "/icon-192.png",
+        "/icon-512.png",
+        "/manifest.webmanifest",
+      ].map((source) => ({
         source,
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }],
       })),

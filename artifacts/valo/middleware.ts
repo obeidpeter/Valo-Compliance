@@ -24,4 +24,8 @@ export function middleware(request: NextRequest) {
     response.headers.set("X-Robots-Tag", NOINDEX);
   return response;
 }
-export const config = { matcher: ["/((?!api(?:/|$)|_next/static|_next/image|favicon\\.svg|logo\\.svg).*)"] };
+export const config = {
+  matcher: [
+    "/((?!api(?:/|$)|_next/static|_next/image|favicon\\.svg|logo\\.svg|og-image\\.png|apple-touch-icon\\.png|icon-192\\.png|icon-512\\.png|manifest\\.webmanifest).*)",
+  ],
+};
