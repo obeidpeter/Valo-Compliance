@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type LazyExoticComponent } from "react";
 import { Link } from "wouter";
 import { KeyRound, Lock, Search, ShieldAlert, X } from "lucide-react";
 import {
@@ -9,6 +9,7 @@ import {
 } from "@workspace/api-client-react";
 import { EmptyState, ErrorState, Skel } from "@/components/states";
 import { dirtyStaffPanels, formatStaffCell, formatStaffColumn } from "@/lib/staff-table";
+import type { ManualLibraryEditor as ManualLibraryEditorType } from "@/components/manual-library-editor";
 import { cn } from "@/lib/utils";
 
 // Role-scoped code splitting so support, finance, content and system operators download only their tab's UI.
@@ -59,7 +60,7 @@ const ContentEscalations = lazy(() =>
 const PreparedCandidates = lazy(() =>
   import("@/components/prepared-candidates").then((m) => ({ default: m.PreparedCandidates })),
 );
-const ManualLibraryEditor = lazy(() =>
+const ManualLibraryEditor: LazyExoticComponent<typeof ManualLibraryEditorType> = lazy(() =>
   import("@/components/manual-library-editor").then((m) => ({ default: m.ManualLibraryEditor })),
 );
 const RetainedDrafts = lazy(() =>
