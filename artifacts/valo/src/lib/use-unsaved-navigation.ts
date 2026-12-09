@@ -139,7 +139,8 @@ export function useUnsavedNavigation(dirty: () => boolean) {
         // The browser has already moved. Put this screen's address back, and go to the other one
         // only if the customer chooses to leave.
         const destination = location.href;
-        (rawPushState ?? history.pushState).call(history, null, "", current);
+        if (rawPushState) rawPushState.call(history, null, "", current);
+        else history.pushState(null, "", current);
         hold(() => location.assign(destination));
       },
       moved: () => {

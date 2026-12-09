@@ -87,10 +87,10 @@ function wordText(bytes: Buffer): string {
   let actualExpanded = 0;
   const names = new Set<string>();
   const entries = new Map<string, Uint8Array>();
-  let streamError: unknown;
+  const streamState: { error: Error | null } = { error: null };
   try {
     const unzip = new Unzip((file) => {
-      if (streamError) return;
+      if (streamState.error) return;
       const lower = file.name.toLowerCase();
       declaredExpanded += file.originalSize ?? 0;
       if (
@@ -102,7 +102,7 @@ function wordText(bytes: Buffer): string {
         file.name.startsWith("/") ||
         /vbaProject|activeX\/|embeddings\/|\.(exe|js|vbs|bin)$/i.test(file.name)
       ) {
-        streamError = invalid("Upload a standard Word document without macros or embedded programs.");
+        streamState.error = invalid("Upload a standard Word document without macros or embedded programs.");
         return;
       }
       names.add(file.name);
@@ -111,23 +111,27 @@ function wordText(bytes: Buffer): string {
       const chunks: Uint8Array[] = [];
       let fileBytes = 0;
       file.ondata = (err, data, final) => {
-        if (streamError) return;
+        if (streamState.error) return;
         if (err) {
-          streamError = err;
+          streamState.error = err instanceof Error ? err : new Error(String(err));
           return;
         }
         if (data.length) {
           fileBytes += data.length;
           actualExpanded += data.length;
           if (actualExpanded > MAX_EXPANDED_BYTES) {
-            streamError = invalid("Upload a standard Word document without macros or embedded programs.");
+            streamState.error = invalid(
+              "Upload a standard Word document without macros or embedded programs.",
+            );
             return;
           }
           chunks.push(data);
         }
         if (final) {
           if (typeof file.originalSize === "number" && fileBytes !== file.originalSize) {
-            streamError = invalid("Upload a standard Word document without macros or embedded programs.");
+            streamState.error = invalid(
+              "Upload a standard Word document without macros or embedded programs.",
+            );
             return;
           }
           const combined = new Uint8Array(fileBytes);
@@ -144,7 +148,7 @@ function wordText(bytes: Buffer): string {
     unzip.register(UnzipPassThrough);
     unzip.register(UnzipInflate);
     unzip.push(bytes, true);
-    if (streamError) throw streamError;
+    if (streamState.error) throw streamState.error;
     if (names.size === 0)
       throw invalid("Valo could not read this Word document. Upload a .docx file or paste its text.");
     const xml = strFromU8(entries.get("word/document.xml") ?? new Uint8Array());
