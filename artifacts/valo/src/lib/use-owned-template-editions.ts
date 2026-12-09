@@ -9,7 +9,7 @@ import type { Identity } from "@/islands/identity-store";
 export function useOwnedTemplateEditions(
   identity: Identity,
   hasPremium: boolean,
-  initialStatus?: BuildStatus | undefined,
+  initialStatus?: BuildStatus,
 ) {
   const session = identity.status === "signed-in" ? identity.sessionId : null;
   const ownership = useListOwnedTemplateEditions({

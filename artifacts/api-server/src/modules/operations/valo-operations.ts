@@ -331,7 +331,7 @@ export async function collectOperationalSample(
 ): Promise<OperationalSample> {
   assertApplicationRuntime();
   const entries = Object.entries(readinessQueries);
-  const metrics = new Array<
+  const metrics: Array<
     readonly [
       string,
       (
@@ -339,7 +339,7 @@ export async function collectOperationalSample(
         | { status: "unavailable"; value: null; elapsedMs: number }
       ),
     ]
-  >(entries.length);
+  > = [];
   let nextIndex = 0;
   // Limit concurrent probe queries so a 36-query sample never starves a 10-connection pool or starts
   // 2s probe timers before a connection slot is available.

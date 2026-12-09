@@ -38,26 +38,9 @@ import { z } from "zod";
 import { authorizeWorkspaceRead, authorizeWorkspaceWrite, type WorkspaceActor } from "../workspaces";
 import { ValoProblem } from "../../platform/valo-problem";
 
-import * as sourcesModule from "../sources";
+import { lockSourceState, sourceTargetsAllowed } from "../sources";
 import { guidancePolicy } from "../publication";
 import { singleRow } from "../../platform/rows";
-const { lockSourceState } = sourcesModule;
-
-async function allowedRuleSourceIds(
-  tx: WorkspaceTx | typeof db,
-  items: ReadonlyArray<{ id: string; raw: unknown }>,
-  now: Date,
-): Promise<Set<string>> {
-  if (typeof sourcesModule.sourceTargetsAllowed === "function") {
-    return sourcesModule.sourceTargetsAllowed(tx, "rule", items, now);
-  }
-  const matched = await Promise.all(
-    items.map(async (item) =>
-      (await sourcesModule.sourceTargetAllowed(tx, "rule", item.id, item.raw, now)) ? item.id : null,
-    ),
-  );
-  return new Set(matched.filter((id): id is string => id !== null));
-}
 
 export type WorkspaceTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 /** Read-only workspace transaction: verifies current membership and tombstone status without
@@ -215,8 +198,9 @@ export async function releasedRegistry(tx: WorkspaceTx | typeof db, now: Date) {
     row,
     parsed: parseEligibleRuleRelease(row, now, guidance),
   }));
-  const allowedSourceIds = await allowedRuleSourceIds(
+  const allowedSourceIds = await sourceTargetsAllowed(
     tx,
+    "rule",
     parsedRows
       .filter((entry) => entry.parsed !== null)
       .map(({ row }) => ({ id: row.id, raw: row.publicationBundle })),
