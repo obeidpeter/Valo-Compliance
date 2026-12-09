@@ -2,10 +2,15 @@ import {
   useGetBuildStatus,
   getListOwnedTemplateEditionsQueryKey,
   useListOwnedTemplateEditions,
+  type BuildStatus,
 } from "@workspace/api-client-react";
 import type { Identity } from "@/islands/identity-store";
 
-export function useOwnedTemplateEditions(identity: Identity, hasPremium: boolean) {
+export function useOwnedTemplateEditions(
+  identity: Identity,
+  hasPremium: boolean,
+  initialStatus?: BuildStatus,
+) {
   const session = identity.status === "signed-in" ? identity.sessionId : null;
   const ownership = useListOwnedTemplateEditions({
     query: {
@@ -18,7 +23,14 @@ export function useOwnedTemplateEditions(identity: Identity, hasPremium: boolean
       refetchOnWindowFocus: true,
     },
   });
-  const build = useGetBuildStatus({ query: { enabled: hasPremium, staleTime: 60_000, retry: false } });
+  const build = useGetBuildStatus({
+    query: {
+      enabled: hasPremium,
+      staleTime: 60_000,
+      retry: false,
+      ...(initialStatus !== undefined ? { initialData: initialStatus } : {}),
+    },
+  });
   return {
     editions: new Set(session && hasPremium && ownership.isSuccess ? ownership.data : []),
     checking: !!session && hasPremium && ownership.isLoading,

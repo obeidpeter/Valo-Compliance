@@ -24,7 +24,18 @@ export { publicationArtifactLocation, type ArtifactRef };
 export const RECENT_ARTIFACT_MS = 10 * 60_000;
 const RECENT_ARTIFACT_BYTES = 32 * 1024 * 1024;
 const recent = new Map<string, { bytes: Buffer; at: number }>();
+const inFlight = new Map<string, Promise<Buffer>>();
+const bucketClients = new Map<string, Client>();
 let recentBytes = 0;
+
+function clientForBucket(bucket: string): Client {
+  let client = bucketClients.get(bucket);
+  if (!client) {
+    client = new Client({ bucketId: bucket });
+    bucketClients.set(bucket, client);
+  }
+  return client;
+}
 function remember(key: string, bytes: Buffer, at: number) {
   const earlier = recent.get(key);
   if (earlier) {
@@ -47,7 +58,7 @@ export async function putPublicationArtifact(
   if (bytes.length > 2 * 1024 * 1024) throw Error("PUBLICATION_ASSET_TOO_LARGE");
   const ref = { id: randomUUID(), hash: sha256(bytes), extension };
   const { bucket, name } = publicationArtifactLocation(ref);
-  const client = new Client({ bucketId: bucket });
+  const client = clientForBucket(bucket);
   const exists = await client.exists(name);
   if (!exists.ok || exists.value) throw Error("PUBLICATION_ASSET_KEY_UNAVAILABLE");
   if (!(await client.uploadFromBytes(name, bytes, { compress: false })).ok)
@@ -76,7 +87,17 @@ export async function getPublicationArtifact(ref: ArtifactRef, now = Date.now())
   const held = recent.get(key);
   if (held && now - held.at < RECENT_ARTIFACT_MS && sha256(held.bytes) === ref.hash)
     return Buffer.from(held.bytes);
-  const bytes = await downloadPublicationArtifact(new Client({ bucketId: bucket }), name, ref.hash);
-  remember(key, Buffer.from(bytes), now);
-  return bytes;
+  let pending = inFlight.get(key);
+  if (!pending) {
+    pending = downloadPublicationArtifact(clientForBucket(bucket), name, ref.hash)
+      .then((downloaded) => {
+        remember(key, Buffer.from(downloaded), Date.now());
+        return downloaded;
+      })
+      .finally(() => {
+        inFlight.delete(key);
+      });
+    inFlight.set(key, pending);
+  }
+  return Buffer.from(await pending);
 }

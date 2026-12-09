@@ -330,27 +330,45 @@ export async function collectOperationalSample(
   directory = operationsDirectory,
 ): Promise<OperationalSample> {
   assertApplicationRuntime();
-  const metrics = await Promise.all(
-    Object.entries(readinessQueries).map(async ([key, sql]) => {
-      const start = performance.now();
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      try {
-        const result = await Promise.race([
-          query(sql),
-          new Promise<never>((_, reject) => {
-            timer = setTimeout(() => reject(Error("PROBE_TIMEOUT")), 2000);
-          }),
-        ]);
-        const value = Number(result.rows[0]?.value);
-        if (!Number.isSafeInteger(value) || value < 0) throw Error("INVALID_METRIC");
-        return [key, { status: "ok", value, elapsedMs: Math.round(performance.now() - start) }] as const;
-      } catch {
-        return [
-          key,
-          { status: "unavailable", value: null, elapsedMs: Math.round(performance.now() - start) },
-        ] as const;
-      } finally {
-        clearTimeout(timer);
+  const entries = Object.entries(readinessQueries);
+  const metrics: Array<
+    readonly [
+      string,
+      (
+        | { status: "ok"; value: number; elapsedMs: number }
+        | { status: "unavailable"; value: null; elapsedMs: number }
+      ),
+    ]
+  > = [];
+  let nextIndex = 0;
+  // Limit concurrent probe queries so a 36-query sample never starves a 10-connection pool or starts
+  // 2s probe timers before a connection slot is available.
+  const concurrency = Math.min(4, entries.length);
+  await Promise.all(
+    Array.from({ length: concurrency }, async () => {
+      while (nextIndex < entries.length) {
+        const index = nextIndex++;
+        const [key, sql] = entries[index]!;
+        const start = performance.now();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          const result = await Promise.race([
+            query(sql),
+            new Promise<never>((_, reject) => {
+              timer = setTimeout(() => reject(Error("PROBE_TIMEOUT")), 2000);
+            }),
+          ]);
+          const value = Number(result.rows[0]?.value);
+          if (!Number.isSafeInteger(value) || value < 0) throw Error("INVALID_METRIC");
+          metrics[index] = [key, { status: "ok", value, elapsedMs: Math.round(performance.now() - start) }];
+        } catch {
+          metrics[index] = [
+            key,
+            { status: "unavailable", value: null, elapsedMs: Math.round(performance.now() - start) },
+          ];
+        } finally {
+          clearTimeout(timer);
+        }
       }
     }),
   );

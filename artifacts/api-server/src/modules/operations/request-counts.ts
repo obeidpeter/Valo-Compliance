@@ -1,4 +1,6 @@
 import { pool } from "@workspace/db";
+import { workerPaused } from "../../platform/worker-topology";
+import { foldHistoryDigestChanges } from "./valo-history-digests";
 
 /**
  * NFR-003, NFR-010 (docs/architecture/alerts.md, part 3): the API counts its requests by the minute they
@@ -149,17 +151,15 @@ type Log = { warn(fields: object): void; info(fields: object): void };
  * write is logged once, by the error's class and code, until a write succeeds again. `stop` writes every
  * minute left, the current one too, as the process stops.
  */
-export function startRequestCountWriter(
-  log: Log,
-  counts: RequestCounts = requestCounts,
-  query: Query = (text, values) => pool.query(text, values),
-) {
+export function startRequestCountWriter(log: Log, counts: RequestCounts = requestCounts, query?: Query) {
+  const useDefaultPool = query === undefined;
+  const runQuery: Query = query ?? ((text, values) => pool.query(text, values));
   let failing = false,
     running: Promise<void> | null = null,
     removedAt = 0;
   const turn = (all: boolean) =>
     (running ??= (async () => {
-      const result = await writeRequestCounts({ counts, all, query });
+      const result = await writeRequestCounts({ counts, all, query: runQuery });
       if ("error" in result) {
         if (!failing)
           log.warn({
@@ -172,9 +172,15 @@ export function startRequestCountWriter(
         failing = false;
         log.info({ event: "operations.request_counts_written", dropped: result.dropped });
       }
-      if (Date.now() - removedAt >= 3_600_000) {
+      const hadActivity = !("error" in result) && result.written > 0;
+      if (useDefaultPool && workerPaused() && (removedAt === 0 || hadActivity)) {
+        await foldHistoryDigestChanges(undefined, 5_000).catch((error: unknown) =>
+          log.warn({ event: "operations.history_digest_changes_unfolded", err: error }),
+        );
+      }
+      if ((removedAt === 0 || hadActivity) && Date.now() - removedAt >= 3_600_000) {
         removedAt = Date.now();
-        await removeOldRequestMinutes(query).catch((error: unknown) =>
+        await removeOldRequestMinutes(runQuery).catch((error: unknown) =>
           log.warn({ event: "operations.request_minutes_not_removed", err: error }),
         );
       }

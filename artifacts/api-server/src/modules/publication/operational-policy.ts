@@ -1,13 +1,36 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { digest, sha256, type PublicationBundle } from "@workspace/valo-core";
 import { narrowOperationalPolicy } from "./operational-restrictions";
 import { allows } from "../../platform/profile-capabilities";
+
+let cachedRootCwd = "";
+let cachedWorkspaceRoot = "";
+const cachedPolicyFiles = new Map<string, { mtimeNs: bigint; size: bigint; text: string; hash: string }>();
+
+async function readCachedPolicyFile(fullPath: string): Promise<{ text: string; hash: string }> {
+  const info = await stat(fullPath, { bigint: true });
+  const hit = cachedPolicyFiles.get(fullPath);
+  if (hit && hit.mtimeNs === info.mtimeNs && hit.size === info.size) {
+    return { text: hit.text, hash: hit.hash };
+  }
+  const text = await readFile(fullPath, "utf8");
+  const hash = sha256(text);
+  cachedPolicyFiles.set(fullPath, { mtimeNs: info.mtimeNs, size: info.size, text, hash });
+  return { text, hash };
+}
+
 export function publicationWorkspaceRoot() {
-  let dir = process.cwd();
+  const cwd = process.cwd();
+  if (cachedWorkspaceRoot && cachedRootCwd === cwd) return cachedWorkspaceRoot;
+  let dir = cwd;
   for (let i = 0; i < 6; i++, dir = dirname(dir))
-    if (existsSync(resolve(dir, "docs/specification/master-execution-prompt.txt"))) return dir;
+    if (existsSync(resolve(dir, "docs/specification/master-execution-prompt.txt"))) {
+      cachedRootCwd = cwd;
+      cachedWorkspaceRoot = dir;
+      return dir;
+    }
   throw Error("OWNER_AUTHORITY_FILES_UNAVAILABLE");
 }
 // Production is intentionally not authorised by this policy.
@@ -26,11 +49,12 @@ export async function operationalPolicy(scope?: "practical_guide") {
         "Regulatory citations are required for regulatory claims, not invented to decorate original non-regulatory fields.",
     },
   ];
+  const root = publicationWorkspaceRoot();
   const authority = [];
   for (const ref of refs) {
-    const text = await readFile(resolve(publicationWorkspaceRoot(), ref.path), "utf8");
+    const { text, hash } = await readCachedPolicyFile(resolve(root, ref.path));
     if (!text.includes(ref.quote)) throw Error("OWNER_AUTHORITY_EXCERPT_MISSING");
-    authority.push({ ...ref, hash: sha256(text), text });
+    authority.push({ ...ref, hash, text });
   }
   const scopeQuote = authority[0]!.text
     .split(/\r?\n/)
@@ -91,7 +115,8 @@ export async function applyOperationalRestrictions(base: PublicationBundle["poli
     "docs/valo/policies/operational-publication-restrictions.json",
   );
   try {
-    policy = narrowOperationalPolicy(policy, JSON.parse(await readFile(restrictionPath, "utf8")));
+    const { text } = await readCachedPolicyFile(restrictionPath);
+    policy = narrowOperationalPolicy(policy, JSON.parse(text));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }

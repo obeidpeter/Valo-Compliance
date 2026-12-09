@@ -45,6 +45,7 @@ function AccountState({ children, onInvalidated }: { children: ReactNode; onInva
         defaultOptions: {
           mutations: { retry: false, networkMode: "always" },
           queries: {
+            staleTime: 15_000,
             refetchOnWindowFocus: false,
             retry: (count, error) => {
               const status = (error as { status?: number })?.status;

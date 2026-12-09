@@ -73,6 +73,7 @@ is that inventory, part 4 of [alerts that reach a person](../architecture/alerts
 | `operations.request_counts_unwritten` | The API's request counts | The counts could not be written, and wait for the next write |
 | `operations.request_counts_written` | The API's request counts | The counts were written again after a failure |
 | `operations.request_minutes_not_removed` | The API's request counts | Minutes older than a week could not be removed |
+| `operations.history_digest_changes_unfolded` | The API's request counts | Pending history digest changes could not be folded while the worker is paused |
 | `operations.page_timings_unwritten` | The API's page timing counts | The counts of the timings public pages reported could not be written, and wait for the next write |
 | `operations.page_timings_written` | The API's page timing counts | The counts were written again after a failure, with how many were dropped meanwhile |
 | `operations.page_timings_not_removed` | The API's page timing counts | Days older than 400 could not be removed |

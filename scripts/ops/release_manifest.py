@@ -1,4 +1,5 @@
 """Pin built server, web app and supervisor files; deployment startup needs no .git directory."""
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -19,10 +20,15 @@ WEB_BUILD_UNPINNED = {'cache'}
 DOCUMENTS = 'docs'
 
 
+def _file_sha256(path):
+    with path.open('rb') as handle:
+        return hashlib.file_digest(handle, 'sha256').hexdigest()
+
+
 def tree_digest(top, unpinned=frozenset()):
     """One digest of a folder's files: each file's path within the folder and the SHA-256 of its bytes, in
     path order, apart from the named folders directly in it. A linked file or folder refuses."""
-    entries = []
+    discovered = []
     for folder, folders, names in os.walk(top):
         here = Path(folder)
         if here == top: folders[:] = [name for name in folders if name not in unpinned]
@@ -30,8 +36,10 @@ def tree_digest(top, unpinned=frozenset()):
         for name in names:
             path = here / name
             require(path.is_file() and not path.is_symlink(), 'RELEASE_FILE_INVALID')
-            entries.append((path.relative_to(top).as_posix(), hashlib.sha256(path.read_bytes()).hexdigest()))
-    return hashlib.sha256(''.join(f'{name}\0{digest}\n' for name, digest in sorted(entries)).encode()).hexdigest()
+            discovered.append((path.relative_to(top).as_posix(), path))
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        digests = list(pool.map(lambda entry: (entry[0], _file_sha256(entry[1])), discovered))
+    return hashlib.sha256(''.join(f'{name}\0{digest}\n' for name, digest in sorted(digests)).encode()).hexdigest()
 
 
 def web_build_digest(root):
@@ -60,7 +68,9 @@ def files(root):
     require(all((root / 'artifacts/api-server/dist' / name).is_file() for name in
                 ('index.mjs', 'export-worker.mjs', 'export-supervisor.mjs', 'production-preflight.mjs')), 'BUILT_RELEASE_REQUIRED')
     require(all(p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(root) for p in paths), 'RELEASE_FILE_INVALID')
-    pinned = {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        pinned_digests = list(pool.map(_file_sha256, paths))
+    pinned = {p.relative_to(root).as_posix(): digest for p, digest in zip(paths, pinned_digests)}
     # The web app's build and the documents the API reads, each as one digest of its files, beside the files
     # the API and the worker run.
     return {**pinned, WEB_BUILD: web_build_digest(root), DOCUMENTS: documents_digest(root)}

@@ -160,8 +160,8 @@ def ingress_configuration(env, launched):
                                                  'X-Forwarded-Proto': ['https'],
                                                  'X-Forwarded-For': ['{http.vars.client_ip}']}}}}
         if env.get('VALO_WORKER_TOPOLOGY') == AUTOSCALE_TOPOLOGY:
-            # A cold instance starts the upstreams alongside the ingress. Briefly retry dialing them.
-            proxy['load_balancing'] = {'try_duration': '4s', 'try_interval': '100ms',
+            # A cold instance starts the upstreams alongside the ingress. Retry dialing through cold Node/DB boot.
+            proxy['load_balancing'] = {'try_duration': '8s', 'try_interval': '75ms',
                                        'retry_match': [{'method': ['GET', 'HEAD']}]}
         return {**({'match': [{'path': paths}]} if paths else {}), 'handle': [proxy], 'terminal': True}
 

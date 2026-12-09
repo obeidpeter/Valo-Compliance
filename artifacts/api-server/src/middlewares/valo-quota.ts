@@ -1,7 +1,12 @@
 import { isIP } from "node:net";
 import type { Request, RequestHandler } from "express";
 import { getAuth } from "@clerk/express";
-import { consumeQuota, schedulePurgeExpiredQuotaBuckets, quotaSubjectHash } from "../lib/valo-quota";
+import {
+  consumeQuota,
+  consumeQuotas,
+  schedulePurgeExpiredQuotaBuckets,
+  quotaSubjectHash,
+} from "../lib/valo-quota";
 import { clientAddress } from "../lib/valo-proxy-boundary";
 import { setting } from "../platform/settings";
 
@@ -61,11 +66,22 @@ export function makeRequestReadQuota(
     const key = quotaSubjectHash(secret, userId ? "user" : "ip", subject ?? "");
     parts.purge();
     const bucket = userId ? "authenticated-read" : "anonymous-read";
-    const shared = visitor
-      ? await parts.consume("page-render-read", quotaSubjectHash(secret, "ip", "page-renders"))
-      : undefined;
-    const refusedByShared = Boolean(shared && !shared.allowed);
-    const decision = refusedByShared ? shared! : await parts.consume(bucket, key);
+    let refusedByShared = false;
+    let decision;
+    if (visitor && parts.consume === consumeQuota) {
+      const batched = await consumeQuotas([
+        { bucket: "page-render-read", subjectHash: quotaSubjectHash(secret, "ip", "page-renders") },
+        { bucket, subjectHash: key },
+      ]);
+      refusedByShared = batched.deniedIndex === 0;
+      decision = batched.decision;
+    } else {
+      const shared = visitor
+        ? await parts.consume("page-render-read", quotaSubjectHash(secret, "ip", "page-renders"))
+        : undefined;
+      refusedByShared = Boolean(shared && !shared.allowed);
+      decision = refusedByShared ? shared! : await parts.consume(bucket, key);
+    }
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("X-RateLimit-Limit", String(decision.limit));
     res.setHeader("X-RateLimit-Remaining", String(Math.max(0, decision.limit - decision.used)));

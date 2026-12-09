@@ -109,7 +109,13 @@ export function HomeChecker() {
   );
 }
 
-export function HomeFeatured({ items }: { items: FeaturedTemplate[] }) {
+export function HomeFeatured({
+  items,
+  status,
+}: {
+  items: FeaturedTemplate[];
+  status?: BuildStatus | undefined;
+}) {
   return (
     <section className={styles.section} aria-labelledby="home-featured">
       <div className={styles.rail}>
@@ -125,7 +131,7 @@ export function HomeFeatured({ items }: { items: FeaturedTemplate[] }) {
           </Link>
         </div>
         {items.length ? (
-          <FeaturedTemplateCards items={items} />
+          <FeaturedTemplateCards items={items} initialStatus={status} />
         ) : (
           <p className={styles.lead}>Browse templates to see the editions available now.</p>
         )}

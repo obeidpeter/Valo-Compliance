@@ -47,6 +47,12 @@ WORKDIR /repo/artifacts/api-server
 COPY --from=api-build /repo/node_modules /repo/node_modules
 COPY --from=api-build /repo/artifacts/api-server/package.json ./
 COPY --from=api-build /repo/artifacts/api-server/node_modules ./node_modules
+# Chromium and its system libraries for PDF rendering, matching the locked Playwright, installed before
+# copying compiled app bundles/migrations/docs so application code edits reuse this cached image layer.
+RUN node node_modules/playwright/cli.js install --with-deps chromium \
+ && apt-get update && apt-get install -y --no-install-recommends poppler-utils \
+ && ln -s "$(node -e "process.stdout.write(require('playwright').chromium.executablePath())")" "$CHROMIUM_EXECUTABLE_PATH" \
+ && rm -rf /var/lib/apt/lists/*
 COPY --from=api-build /repo/artifacts/api-server/dist ./dist
 # The release's migrations, which dist/database-migrate.mjs applies and checks: the SQL and the journal,
 # not the schema snapshots, which only drizzle-kit reads.
@@ -56,11 +62,6 @@ COPY --from=api-build /repo/lib/db/drizzle/meta/_journal.json /repo/lib/db/drizz
 # publication policies and the files beside them, against which the catalogue and the library check each
 # released version (docs/architecture/launch-profiles.md, slice 2c). Development reads the same files.
 COPY --from=api-build /repo/docs /repo/docs
-# Chromium and its system libraries for PDF rendering, matching the locked Playwright.
-RUN node node_modules/playwright/cli.js install --with-deps chromium \
- && apt-get update && apt-get install -y --no-install-recommends poppler-utils \
- && ln -s "$(node -e "process.stdout.write(require('playwright').chromium.executablePath())")" "$CHROMIUM_EXECUTABLE_PATH" \
- && rm -rf /var/lib/apt/lists/*
 USER node
 EXPOSE 8080
 CMD ["node", "--enable-source-maps", "dist/index.mjs"]

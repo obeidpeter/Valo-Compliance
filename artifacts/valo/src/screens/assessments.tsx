@@ -777,26 +777,35 @@ function BatchTasksPanel({
     setError("");
     setProgress({ done: 0, total: targets.length });
     let created = 0;
-    const failedTitles: string[] = [];
-    for (const item of targets) {
-      try {
-        await create.mutateAsync({
-          data: {
-            title: item.title.slice(0, 200),
-            notes: item.nextStep.slice(0, 6000),
-            dueDate: dueDate || null,
-            dateConfirmed: Boolean(dueDate && dateConfirmed),
-            assessmentId,
-            ruleId: item.ruleId,
-          },
-        });
-        created++;
-      } catch {
-        // Record each failed item so already-created tasks remain intact and the user sees what failed.
-        failedTitles.push(item.title);
-      }
-      setProgress({ done: created + failedTitles.length, total: targets.length });
-    }
+    const failedByIndex = new Map<number, string>();
+    let nextIndex = 0;
+    const workers = Math.min(3, targets.length);
+    await Promise.all(
+      Array.from({ length: workers }, async () => {
+        while (nextIndex < targets.length) {
+          const index = nextIndex++;
+          const item = targets[index]!;
+          try {
+            await create.mutateAsync({
+              data: {
+                title: item.title.slice(0, 200),
+                notes: item.nextStep.slice(0, 6000),
+                dueDate: dueDate || null,
+                dateConfirmed: Boolean(dueDate && dateConfirmed),
+                assessmentId,
+                ruleId: item.ruleId,
+              },
+            });
+            created++;
+          } catch {
+            // Record each failed item so already-created tasks remain intact and the user sees what failed.
+            failedByIndex.set(index, item.title);
+          }
+          setProgress({ done: created + failedByIndex.size, total: targets.length });
+        }
+      }),
+    );
+    const failedTitles = [...failedByIndex.entries()].sort((a, b) => a[0] - b[0]).map(([, title]) => title);
     await Promise.all([
       qc.invalidateQueries({ queryKey: getListTasksQueryKey() }),
       qc.invalidateQueries({ queryKey: getListTasksPageQueryKey() }),

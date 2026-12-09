@@ -205,7 +205,8 @@ export function startPageTimingWriter(
         failing = false;
         log.info({ event: "operations.page_timings_written", dropped: result.dropped });
       }
-      if (Date.now() - removedAt >= 3_600_000) {
+      const hadActivity = !("error" in result) && result.written > 0;
+      if ((removedAt === 0 || hadActivity) && Date.now() - removedAt >= 3_600_000) {
         removedAt = Date.now();
         await removeOldPageTimings(query).catch((error: unknown) =>
           log.warn({ event: "operations.page_timings_not_removed", err: error }),

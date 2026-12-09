@@ -71,6 +71,7 @@ def verify_source(root, sha, trusted_receipt_digest):
     dependency_dirs = {(PurePosixPath(p).parent / 'node_modules').as_posix() for p in expected
                        if PurePosixPath(p).name == 'package.json'}
     skipped = BUILD_DIRS | dependency_dirs | {'.git', '.local', '.cache'}
+    to_hash = []
     seen = set()
     for folder, dirs, names in os.walk(root):
         here = Path(folder)
@@ -85,8 +86,16 @@ def verify_source(root, sha, trusted_receipt_digest):
             if rel == RECEIPT:
                 continue
             require(not path.is_symlink() and path.is_file() and rel in expected, 'UNEXPECTED_SOURCE_FILE: ' + rel)
-            require(sha256(path.read_bytes()) == expected[rel], 'SOURCE_FILE_CHANGED: ' + rel)
+            to_hash.append((rel, path))
             seen.add(rel)
+    from concurrent.futures import ThreadPoolExecutor
+    def digest_file(entry):
+        rel, path = entry
+        with path.open('rb') as handle:
+            return rel, hashlib.file_digest(handle, 'sha256').hexdigest()
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        for rel, actual in pool.map(digest_file, to_hash):
+            require(actual == expected[rel], 'SOURCE_FILE_CHANGED: ' + rel)
     require(seen == set(expected), 'SOURCE_FILES_MISSING: ' + ', '.join(sorted(set(expected) - seen)[:3]))
     return len(seen)
 

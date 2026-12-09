@@ -76,6 +76,19 @@ const FORWARDED_FOR = /^[0-9A-Fa-f.:[\], ]{1,512}$/;
 /** The contract's schema for an answer; only its check is used. */
 type Schema = { parse: (value: unknown) => unknown };
 
+const inFlightReads = new Map<string, Promise<PublicRead<unknown>>>();
+
+function isLoopbackHttp(origin: string): boolean {
+  return /^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i.test(origin);
+}
+
+function isConnRefused(error: unknown): boolean {
+  const code =
+    (error as { cause?: { code?: string }; code?: string } | null)?.cause?.code ??
+    (error as { code?: string } | null)?.code;
+  return code === "ECONNREFUSED";
+}
+
 /** Reads a public endpoint. `T` is the answer's type as the API sends it, the browser client's type. */
 export async function readPublic<T>(
   path: string,
@@ -90,34 +103,65 @@ export async function readPublic<T>(
   if (!isPublicPath(path)) throw new Error("PUBLIC_API_PATH_INVALID");
   const origin = apiOrigin(options.env);
   if (!origin) return { ok: false, reason: "unconfigured" };
-  const headers = new Headers({ accept: "application/json" });
-  if (options.forwardedFor && FORWARDED_FOR.test(options.forwardedFor))
-    headers.set("x-forwarded-for", options.forwardedFor);
-  try {
-    const response = await fetch(`${origin}/api${path}`, {
-      headers,
-      credentials: "omit",
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.timeout(options.timeoutMs ?? READ_TIMEOUT_MS),
-    });
-    if (!response.ok) {
-      await response.body?.cancel();
-      return {
-        ok: false,
-        reason: response.status === 404 ? "not-found" : response.status === 429 ? "refused" : "failed",
-      };
+  const forwarded =
+    options.forwardedFor && FORWARDED_FOR.test(options.forwardedFor) ? options.forwardedFor : "";
+  const timeoutMs = options.timeoutMs ?? READ_TIMEOUT_MS;
+  const coalesceKey = `${origin}\u0000${path}\u0000${forwarded}\u0000${timeoutMs}`;
+  const existing = inFlightReads.get(coalesceKey);
+  if (existing) {
+    const shared = await existing;
+    if (!shared.ok) return shared;
+    try {
+      schema.parse(shared.data);
+      return { ok: true, data: shared.data as T };
+    } catch {
+      return { ok: false, reason: "failed" };
     }
-    const text = await boundedText(response, MAX_ANSWER_BYTES);
-    if (text === null) return { ok: false, reason: "failed" };
-    const answer: unknown = JSON.parse(text);
-    schema.parse(answer);
-    return { ok: true, data: answer as T };
-  } catch {
-    // A network error, timeout, refused redirect, malformed JSON or an answer the schema rejects:
-    // the page shows its error state, and nothing about the visitor is in the error to log.
-    return { ok: false, reason: "failed" };
   }
+
+  const run = (async (): Promise<PublicRead<unknown>> => {
+    const headers = new Headers({ accept: "application/json" });
+    if (forwarded) headers.set("x-forwarded-for", forwarded);
+    const deadline = Date.now() + timeoutMs;
+    const retryLoopback = isLoopbackHttp(origin);
+    for (let attempt = 0; ; attempt++) {
+      const remaining = Math.max(50, deadline - Date.now());
+      try {
+        const response = await fetch(`${origin}/api${path}`, {
+          headers,
+          credentials: "omit",
+          cache: "no-store",
+          redirect: "error",
+          signal: AbortSignal.timeout(remaining),
+        });
+        if (!response.ok) {
+          await response.body?.cancel();
+          return {
+            ok: false,
+            reason: response.status === 404 ? "not-found" : response.status === 429 ? "refused" : "failed",
+          };
+        }
+        const text = await boundedText(response, MAX_ANSWER_BYTES);
+        if (text === null) return { ok: false, reason: "failed" };
+        const answer: unknown = JSON.parse(text);
+        schema.parse(answer);
+        return { ok: true, data: answer };
+      } catch (error) {
+        if (retryLoopback && attempt < 3 && isConnRefused(error) && Date.now() + 75 < deadline) {
+          await new Promise<void>((resolve) => setTimeout(resolve, 60));
+          continue;
+        }
+        // A network error, timeout, refused redirect, malformed JSON or an answer the schema rejects:
+        // the page shows its error state, and nothing about the visitor is in the error to log.
+        return { ok: false, reason: "failed" };
+      }
+    }
+  })().finally(() => {
+    inFlightReads.delete(coalesceKey);
+  });
+
+  inFlightReads.set(coalesceKey, run);
+  return (await run) as PublicRead<T>;
 }
 
 /** The body as UTF-8 text, or null once it is longer than `limit` bytes. */

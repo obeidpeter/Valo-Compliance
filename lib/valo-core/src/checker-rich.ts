@@ -502,6 +502,20 @@ export function evaluateReleasedSourceFamily(
   };
 }
 
+function sameFactValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if ((a === undefined) !== (b === undefined)) return false;
+  if (a === null || b === null || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    return a.every((item, index) => sameFactValue(item, b[index]));
+  }
+  const keysA = Object.keys(a).filter((k) => Reflect.get(a, k) !== undefined);
+  const keysB = Object.keys(b).filter((k) => Reflect.get(b, k) !== undefined);
+  if (keysA.length !== keysB.length) return false;
+  return keysA.every((k) => Object.hasOwn(b, k) && sameFactValue(Reflect.get(a, k), Reflect.get(b, k)));
+}
+
 /** Union of leaf paths includes removed answers; arrays use stable positions in
  * the immutable snapshot. Marker objects remain atomic to preserve their state. */
 export function changedCheckerFactPaths(
@@ -510,7 +524,7 @@ export function changedCheckerFactPaths(
 ): string[] {
   const result: string[] = [];
   const visit = (a: unknown, b: unknown, path: string) => {
-    if (digest(a ?? null) === digest(b ?? null) && (a === undefined) === (b === undefined)) return;
+    if (sameFactValue(a, b)) return;
     if (
       path.startsWith("rich") &&
       a !== null &&

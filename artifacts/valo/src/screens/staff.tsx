@@ -1,15 +1,4 @@
-import { StaffRoleAdministration } from "@/components/staff-role-administration";
-import { AuditHistory } from "@/components/audit-history";
-import { OperationalAlerts } from "@/components/operational-alerts";
-import { OwnerRegulatoryGuidance } from "@/components/owner-regulatory-guidance";
-import { OwnerCheckerRules } from "@/components/owner-checker-rules";
-import { OwnerReviewedGuides } from "@/components/owner-reviewed-guides";
-import { OwnerPrices } from "@/components/owner-prices";
-import { OwnerBundles } from "@/components/owner-bundles";
-import { OwnerSettings } from "@/components/owner-settings";
-import { OwnerRefundPolicy } from "@/components/owner-refund-policy";
-import { MfaVerification } from "@/components/mfa-verification";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type LazyExoticComponent } from "react";
 import { Link } from "wouter";
 import { KeyRound, Lock, Search, ShieldAlert, X } from "lucide-react";
 import {
@@ -20,17 +9,69 @@ import {
 } from "@workspace/api-client-react";
 import { EmptyState, ErrorState, Skel } from "@/components/states";
 import { dirtyStaffPanels, formatStaffCell, formatStaffColumn } from "@/lib/staff-table";
+import type { ManualLibraryEditor as ManualLibraryEditorType } from "@/components/manual-library-editor";
 import { cn } from "@/lib/utils";
-import { FinanceRefunds } from "./finance-refunds";
-import { SourceSafetyControls } from "@/components/source-safety-controls";
-import { SupportRecords } from "@/components/support-records";
-import { StaffSupportCases } from "@/components/staff-support-cases";
-import { ContentEscalations } from "@/components/content-escalations";
-import { PreparedCandidates } from "@/components/prepared-candidates";
-import { ManualLibraryEditor } from "@/components/manual-library-editor";
-import { RetainedDrafts } from "@/components/retained-drafts";
-import { SourceRegister } from "@/components/source-register";
-import { ReviewQueue } from "@/components/source-review-queue";
+
+// Role-scoped code splitting so support, finance, content and system operators download only their tab's UI.
+const StaffRoleAdministration = lazy(() =>
+  import("@/components/staff-role-administration").then((m) => ({ default: m.StaffRoleAdministration })),
+);
+const AuditHistory = lazy(() =>
+  import("@/components/audit-history").then((m) => ({ default: m.AuditHistory })),
+);
+const OperationalAlerts = lazy(() =>
+  import("@/components/operational-alerts").then((m) => ({ default: m.OperationalAlerts })),
+);
+const OwnerRegulatoryGuidance = lazy(() =>
+  import("@/components/owner-regulatory-guidance").then((m) => ({ default: m.OwnerRegulatoryGuidance })),
+);
+const OwnerCheckerRules = lazy(() =>
+  import("@/components/owner-checker-rules").then((m) => ({ default: m.OwnerCheckerRules })),
+);
+const OwnerReviewedGuides = lazy(() =>
+  import("@/components/owner-reviewed-guides").then((m) => ({ default: m.OwnerReviewedGuides })),
+);
+const OwnerPrices = lazy(() => import("@/components/owner-prices").then((m) => ({ default: m.OwnerPrices })));
+const OwnerBundles = lazy(() =>
+  import("@/components/owner-bundles").then((m) => ({ default: m.OwnerBundles })),
+);
+const OwnerSettings = lazy(() =>
+  import("@/components/owner-settings").then((m) => ({ default: m.OwnerSettings })),
+);
+const OwnerRefundPolicy = lazy(() =>
+  import("@/components/owner-refund-policy").then((m) => ({ default: m.OwnerRefundPolicy })),
+);
+const MfaVerification = lazy(() =>
+  import("@/components/mfa-verification").then((m) => ({ default: m.MfaVerification })),
+);
+const FinanceRefunds = lazy(() => import("./finance-refunds").then((m) => ({ default: m.FinanceRefunds })));
+const SourceSafetyControls = lazy(() =>
+  import("@/components/source-safety-controls").then((m) => ({ default: m.SourceSafetyControls })),
+);
+const SupportRecords = lazy(() =>
+  import("@/components/support-records").then((m) => ({ default: m.SupportRecords })),
+);
+const StaffSupportCases = lazy(() =>
+  import("@/components/staff-support-cases").then((m) => ({ default: m.StaffSupportCases })),
+);
+const ContentEscalations = lazy(() =>
+  import("@/components/content-escalations").then((m) => ({ default: m.ContentEscalations })),
+);
+const PreparedCandidates = lazy(() =>
+  import("@/components/prepared-candidates").then((m) => ({ default: m.PreparedCandidates })),
+);
+const ManualLibraryEditor: LazyExoticComponent<typeof ManualLibraryEditorType> = lazy(() =>
+  import("@/components/manual-library-editor").then((m) => ({ default: m.ManualLibraryEditor })),
+);
+const RetainedDrafts = lazy(() =>
+  import("@/components/retained-drafts").then((m) => ({ default: m.RetainedDrafts })),
+);
+const SourceRegister = lazy(() =>
+  import("@/components/source-register").then((m) => ({ default: m.SourceRegister })),
+);
+const ReviewQueue = lazy(() =>
+  import("@/components/source-review-queue").then((m) => ({ default: m.ReviewQueue })),
+);
 
 const AREAS: { v: Area; l: string }[] = [
   { v: GetStaffOperationsArea.content, l: "Content" },
@@ -154,7 +195,11 @@ export default function StaffPage() {
           <EmptyState
             mark={<KeyRound className="h-5 w-5 text-muted-foreground" />}
             title="Recent verification needed"
-            action={<MfaVerification onVerified={() => void q.refetch()} />}
+            action={
+              <Suspense fallback={<Skel className="h-10 w-40" />}>
+                <MfaVerification onVerified={() => void q.refetch()} />
+              </Suspense>
+            }
           >
             This area requires both sign-in factors to have been verified recently.
           </EmptyState>
@@ -184,45 +229,48 @@ export default function StaffPage() {
             >
               {q.data.notice}
             </p>
-            {area === "finance" && <FinanceRefunds />}
-            {area === "system" && <OperationalAlerts />}
-            {area === "system" && <StaffRoleAdministration />}
-            {area === "system" && <AuditHistory />}
-            {area === "content" && <RetainedDrafts />}
-            {area === "content" && <ManualLibraryEditor onDirtyChange={setManualDirty} />}
-            {(area === "content" || area === "system") && <SourceSafetyControls key={area} area={area} />}
-            {area === "content" && <ReviewQueue mode="content" />}
-            {area === "content" && <SourceRegister />}
-            {area === "system" && <OwnerRegulatoryGuidance />}
-            {area === "system" && <OwnerCheckerRules />}
-            {area === "system" && <OwnerReviewedGuides />}
-            {area === "system" && <OwnerPrices />}
-            {area === "system" && <OwnerBundles />}
-            {area === "system" && <OwnerSettings />}
-            {area === "system" && <OwnerRefundPolicy />}
-            {area === "system" && <ReviewQueue mode="owner" />}
-            {area === "content" && <ContentEscalations onDirtyChange={setContentDirty} />}
-            {area === "content" && (
-              <details className="mt-6">
-                <summary className="cursor-pointer">Previously prepared review candidates</summary>
-                <PreparedCandidates candidates={q.data.preparedCandidates ?? []} />
-              </details>
-            )}
-            {area === "support" ? (
-              <>
-                <StaffSupportCases onDirtyChange={setSupportDirty} />
-                <details className="mt-8 border-t border-border pt-5">
-                  <summary className="cursor-pointer text-sm font-medium">Original saved requests</summary>
-                  {records.length ? (
-                    <SupportRecords records={records} />
-                  ) : (
-                    <p className="mt-4 text-sm text-muted-foreground">
-                      No original request records in this area.
-                    </p>
-                  )}
+            <Suspense fallback={<Skel className="mt-6 h-48" />}>
+              {area === "finance" && <FinanceRefunds />}
+              {area === "system" && <OperationalAlerts />}
+              {area === "system" && <StaffRoleAdministration />}
+              {area === "system" && <AuditHistory />}
+              {area === "content" && <RetainedDrafts />}
+              {area === "content" && <ManualLibraryEditor onDirtyChange={setManualDirty} />}
+              {(area === "content" || area === "system") && <SourceSafetyControls key={area} area={area} />}
+              {area === "content" && <ReviewQueue mode="content" />}
+              {area === "content" && <SourceRegister />}
+              {area === "system" && <OwnerRegulatoryGuidance />}
+              {area === "system" && <OwnerCheckerRules />}
+              {area === "system" && <OwnerReviewedGuides />}
+              {area === "system" && <OwnerPrices />}
+              {area === "system" && <OwnerBundles />}
+              {area === "system" && <OwnerSettings />}
+              {area === "system" && <OwnerRefundPolicy />}
+              {area === "system" && <ReviewQueue mode="owner" />}
+              {area === "content" && <ContentEscalations onDirtyChange={setContentDirty} />}
+              {area === "content" && (
+                <details className="mt-6">
+                  <summary className="cursor-pointer">Previously prepared review candidates</summary>
+                  <PreparedCandidates candidates={q.data.preparedCandidates ?? []} />
                 </details>
-              </>
-            ) : records.length === 0 ? (
+              )}
+              {area === "support" && (
+                <>
+                  <StaffSupportCases onDirtyChange={setSupportDirty} />
+                  <details className="mt-8 border-t border-border pt-5">
+                    <summary className="cursor-pointer text-sm font-medium">Original saved requests</summary>
+                    {records.length ? (
+                      <SupportRecords records={records} />
+                    ) : (
+                      <p className="mt-4 text-sm text-muted-foreground">
+                        No original request records in this area.
+                      </p>
+                    )}
+                  </details>
+                </>
+              )}
+            </Suspense>
+            {area === "support" ? null : records.length === 0 ? (
               <p className="mt-6 text-sm text-muted-foreground">No records in this area.</p>
             ) : (
               <div className="mt-6 grid gap-3">

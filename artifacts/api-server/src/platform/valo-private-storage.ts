@@ -7,9 +7,15 @@ import { anonymousObjectStatus } from "./anonymous-object";
 import { open, rm } from "node:fs/promises";
 import { openPreviewExport, previewExportPath } from "./preview-export-storage";
 export const fileChecksum = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
+const bucketClients = new Map<string, Client>();
 function object(key: string, scope = runtimePrivateScope()) {
   const name = privateObjectName(scope, key);
-  return { client: new Client({ bucketId: scope.bucket }), bucket: scope.bucket, name };
+  let client = bucketClients.get(scope.bucket);
+  if (!client) {
+    client = new Client({ bucketId: scope.bucket });
+    bucketClients.set(scope.bucket, client);
+  }
+  return { client, bucket: scope.bucket, name };
 }
 /** Callers mint a fresh cryptographic object ID for every attempt, including crash retries.
  * The native SDK has no conditional-create primitive. Never reuse or overwrite a key.

@@ -8,7 +8,8 @@ import { setting } from "../platform/settings";
 type Tx = Pick<Parameters<Parameters<typeof db.transaction>[0]>[0], "execute" | "select" | "selectDistinct">;
 export type PrivacyKeys = { current: string; keys: Record<string, string> };
 const legacy = "session-derived-v1";
-const fingerprint = (key: string) => createHash("sha256").update(key).digest("hex");
+export const privacyKeyFingerprint = (key: string) => createHash("sha256").update(key).digest("hex");
+const fingerprint = privacyKeyFingerprint;
 const held = () =>
   new ValoProblem(
     503,

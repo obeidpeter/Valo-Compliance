@@ -220,20 +220,28 @@ export function evidenceByRequirement(
   root = repositoryRoot,
 ) {
   const byRequirement = new Map<string, object[]>();
+  const fileHashes = new Map<string, string>();
   for (const c of citations) {
+    let hash = fileHashes.get(c.file);
+    if (!hash) {
+      hash = createHash("sha256")
+        .update(readFileSync(join(root, c.file)))
+        .digest("hex");
+      fileHashes.set(c.file, hash);
+    }
     const entry = {
       kind: "test" as const,
       path: c.file,
-      hash: createHash("sha256")
-        .update(readFileSync(join(root, c.file)))
-        .digest("hex"),
+      hash,
       result: records ? citationResult(c, records) : ("not_run" as const),
       test: c.test,
       job: c.job,
       proves: c.proves,
       recordedBy: "ci",
     };
-    byRequirement.set(c.requirement, [...(byRequirement.get(c.requirement) ?? []), entry]);
+    const list = byRequirement.get(c.requirement);
+    if (list) list.push(entry);
+    else byRequirement.set(c.requirement, [entry]);
   }
   return byRequirement;
 }

@@ -473,9 +473,8 @@ export function assess(
   const eligibility: Record<string, string> = {};
   const parsedRules = rules.map((r) => ruleSchema.parse(r));
   const holds = releaseHolds(parsedRules, asOfDate, evaluatedAt, options);
-  for (const raw of [...parsedRules].sort((a, b) => a.id.localeCompare(b.id) || a.version - b.version)) {
-    const r = ruleSchema.parse(raw),
-      key = `${r.id}@${r.version}`;
+  for (const r of [...parsedRules].sort((a, b) => a.id.localeCompare(b.id) || a.version - b.version)) {
+    const key = `${r.id}@${r.version}`;
     const hold = holds.get(key) ?? null;
     eligibility[key] = hold ?? "eligible";
     if (hold) {

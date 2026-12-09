@@ -233,7 +233,7 @@ export function TemplateDetail({
 }) {
   const q = useGetReleasedTemplate(slug, {
     query: {
-      refetchInterval: 15000,
+      refetchInterval: 60000,
       refetchOnWindowFocus: true,
       ...fromServer(initial === "missing" ? undefined : initial),
     },

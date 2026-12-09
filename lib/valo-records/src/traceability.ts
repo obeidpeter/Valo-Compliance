@@ -386,7 +386,7 @@ export const conflicts = [
   },
 ];
 
-export function readiness() {
+function buildReadiness() {
   return {
     brand: "Valo",
     project: "Valo Compliance",
@@ -447,4 +447,11 @@ export function readiness() {
     requirements: requirements.map((r) => ({ ...r, status: requirementStatus(r) })),
     conflicts,
   };
+}
+
+let cachedReadiness: ReturnType<typeof buildReadiness> | undefined;
+
+export function readiness() {
+  cachedReadiness ??= buildReadiness();
+  return cachedReadiness;
 }
