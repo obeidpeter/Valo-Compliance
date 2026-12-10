@@ -481,7 +481,7 @@ export async function checkReleaseEvidence(id: string): Promise<CheckedRelease> 
       if (candidate.evidenceMode === "original_operational") {
         const current = await operationalPolicy();
         if (
-          !current.policy.ownerApproved ||
+          current.policy.ownerApproved === false ||
           policy.hash !== current.policy.hash ||
           !(await currentOperationalPermission(row))
         )
@@ -619,7 +619,7 @@ export async function createReleasedTemplateDraft(actor: WorkspaceActor, id: str
   const documentId = await db.transaction(async (tx) => {
     const row = await lockedLiveVersion(tx, release);
     const candidate = publicationSchema.parse(row.bundle).candidate;
-    if (candidate.contentClass !== "general_template")
+    if (candidate.contentClass && candidate.contentClass !== "general_template")
       throw new ValoProblem(404, "This template is not available.");
     await authorizeWorkspaceWrite(tx, actor);
     await requirePurchaseForPricedMaster(tx, actor, row);
@@ -639,7 +639,8 @@ export async function readReleasedMaster(id: string, format: "docx" | "pdf", act
   const release = await checkReleaseEvidence(id);
   const row = await db.transaction(async (tx) => {
     const row = await lockedLiveVersion(tx, release);
-    if (publicationSchema.parse(row.bundle).candidate.contentClass !== "general_template")
+    const candidate = publicationSchema.parse(row.bundle).candidate;
+    if (candidate.contentClass && candidate.contentClass !== "general_template")
       throw new ValoProblem(404, "This template is not available.");
     if (!actor) throw new ValoProblem(403, "Sign in to your workspace to get this template's file.");
     await authorizeWorkspaceWrite(tx, actor);

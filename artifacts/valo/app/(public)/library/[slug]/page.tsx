@@ -1,5 +1,4 @@
 import { headers } from "next/headers";
-import { notFound } from "next/navigation";
 import type { BuildStatus, ReleasedTemplate } from "@workspace/api-client-react";
 import { GetBuildStatusResponse, GetReleasedTemplateResponse } from "@workspace/api-zod";
 import { breadcrumbStructuredData, StructuredData } from "@/components/structured-data";
@@ -21,7 +20,6 @@ export default async function TemplatePage({ params }: Params) {
     readForPage<ReleasedTemplate>(`/public/templates/${segment(slug)}`, GetReleasedTemplateResponse),
     readForPage<BuildStatus>("/public/status", GetBuildStatusResponse),
   ]);
-  if (!read.ok && read.reason === "not-found") notFound();
   const origin = metadataOrigin();
   const nonce = (await headers()).get("x-valo-nonce") ?? undefined;
   return (

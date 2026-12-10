@@ -283,9 +283,10 @@ export class FiniteInferenceDispatcher {
     if (attempt !== 2) throw Error("RETRY_NOT_ALLOWLISTED");
     const checked = await this.checkBindings(ctx.batchId, (m) => [this.retryWork(m, ctx.rootKey)]);
     const key = await this.store.read(async (c) => {
+      // Lock order must match store.mutate(): valo_inference_budgets before valo_inference_batches.
+      const s = await this.readBudgetState(c);
       const { manifest } = await this.batch(c, ctx.batchId),
         work = this.retryWork(manifest, ctx.rootKey);
-      const s = await this.readBudgetState(c);
       // Only a received/settled schema failure can use the separately approved
       // retry. A timeout or unknown provider completion is never retried here.
       if (s.entries.find((e) => e.runKey === `${ctx.batchId}:${ctx.rootKey}`)?.status !== "settled")
@@ -440,10 +441,11 @@ export class FiniteInferenceDispatcher {
             `SELECT 1 FROM public.valo_safety_switches WHERE key='all_ai' AND enabled=false LIMIT 1`,
           );
           if (paused.rows.length > 0) throw Error("AI_SAFETY_SWITCH_PAUSED");
+          // Lock order must match store.mutate(): valo_inference_budgets before valo_inference_batches.
+          const s = await this.readBudgetState(c);
           const { row, manifest } = await this.batch(c, ctx.batchId);
           if (row.manifest_hash !== admission.manifestHash) throw Error("INFERENCE_MANIFEST_CHANGED");
           const work = this.requestedWork(manifest, workKey, lane, request);
-          const s = await this.readBudgetState(c);
           if (s.entries.find((e) => e.runKey === admission.key)?.status !== "dispatched")
             throw Error("ATTEMPT_ALREADY_DISPATCHED_OR_UNKNOWN");
           this.assertChecked(outbound, [work]);

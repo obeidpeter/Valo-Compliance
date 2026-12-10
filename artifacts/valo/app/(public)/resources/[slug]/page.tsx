@@ -1,5 +1,4 @@
 import { headers } from "next/headers";
-import { notFound } from "next/navigation";
 import type { CataloguePage, ReleasedResource } from "@workspace/api-client-react";
 import { GetReleasedResourceResponse, ListPublicCatalogueResponse } from "@workspace/api-zod";
 import { KIND_LABEL } from "@/lib/resource-kind";
@@ -31,7 +30,6 @@ export default async function ResourcePage({ params }: Params) {
         )
       : undefined,
   ]);
-  if (!read.ok && read.reason === "not-found") notFound();
   const origin = metadataOrigin();
   const nonce = (await headers()).get("x-valo-nonce") ?? undefined;
   const path = `/resources/${encodeURIComponent(slug)}`;

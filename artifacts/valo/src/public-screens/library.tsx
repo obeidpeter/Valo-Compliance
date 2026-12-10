@@ -52,8 +52,7 @@ export function Library({
   initialStatus?: BuildStatus | undefined;
 }) {
   const search = useSearchParams()?.toString() ?? initialSearch;
-  const setLocation = (href: string, replace = false) =>
-    replace ? window.history.replaceState(null, "", href) : window.history.pushState(null, "", href);
+  const setLocation = (href: string) => window.history.pushState(null, "", href);
   const filters = useMemo(() => libraryFilters(new URLSearchParams(search)), [search]);
   const { q, type, industry, page, category, access, sort } = filters;
   const title = type === "template" ? "Document templates" : "Documents and guidance";
@@ -81,7 +80,7 @@ export function Library({
     if (trimmed === q) return;
     const handle = window.setTimeout(() => {
       typed.current = trimmed;
-      setLocation(libraryHref(filters, { q: trimmed }), true);
+      setLocation(libraryHref(filters, { q: trimmed }));
     }, 300);
     return () => window.clearTimeout(handle);
   }, [draft, filters, q]);
