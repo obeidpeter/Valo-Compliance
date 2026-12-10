@@ -397,6 +397,10 @@ export const SETTINGS = {
     description:
       "Writable private directory outside the verified source tree for worker heartbeats and alert state files.",
   },
+  VALO_API_REPLICAS: {
+    group: "Worker and monitoring",
+    description: "Number of API processes to budget database connections for (1-99, default 1).",
+  },
   VALO_WORKER_REPLICAS: {
     group: "Worker and monitoring",
     description: "Number of worker processes: 1 on the Reserved VM, 0 on Autoscale.",
@@ -468,6 +472,11 @@ export const SETTINGS = {
     group: "Production rehearsal",
     description:
       "`approved-payment-jobs`, for the one-time command that adds the payment jobs' schedules to a launched production's database, on the first build with the owner's approval of live payments (docs/architecture/live-payments.md), or `approved-payment-jobs-removal`, for the command that takes them off again before it goes back to a build without that approval (docs/valo/live-payments-runbook.md).",
+  },
+  VALO_OPERATIONS_SYNC: {
+    group: "Production rehearsal",
+    description:
+      "`approved-schedule-sync`, for `production-bootstrap --sync-operational-schedules` to idempotently reconcile a launched production's operational queue schedules with the current build.",
   },
 
   VALO_ISOLATED_RECOVERY: {

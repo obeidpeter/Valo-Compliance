@@ -5,6 +5,7 @@ import {
   prepareEmptyQueue,
   recordIdentityKeys,
   scheduleLivePayments,
+  syncOperationalSchedules,
   unscheduleLivePayments,
   type OperationsInstall,
 } from "../lib/valo-production-bootstrap";
@@ -22,6 +23,7 @@ import {
   PAYMENT_DOMAINS,
   removeOperationsSchedules,
   scheduledDomains,
+  syncOperationsQueue,
   writeOperationsQueue,
 } from "../modules/operations";
 // The rehearsal's database, or staging's: each named by its own option, and only by a process of that profile.
@@ -39,6 +41,7 @@ const OPTIONS = {
   "--launch-production": ["production", "launch"],
   "--schedule-live-payments": ["production", "schedule-payments"],
   "--unschedule-live-payments": ["production", "unschedule-payments"],
+  "--sync-operational-schedules": ["production", "sync-operations"],
 } as const;
 const option = process.argv.slice(2).join(" ");
 const [profile, operation] = Object.hasOwn(OPTIONS, option) ? OPTIONS[option as keyof typeof OPTIONS] : [];
@@ -53,6 +56,10 @@ const FAILED = {
   "unschedule-payments": {
     production: "LIVE_PAYMENTS_UNSCHEDULE_FAILED",
     staging: "LIVE_PAYMENTS_UNSCHEDULE_FAILED",
+  },
+  "sync-operations": {
+    production: "OPERATIONS_SCHEDULE_SYNC_FAILED",
+    staging: "OPERATIONS_SCHEDULE_SYNC_FAILED",
   },
 } as const;
 let client: Client | undefined;
@@ -90,6 +97,8 @@ try {
     result = await unscheduleLivePayments(query, environment(), (q) =>
       removeOperationsSchedules(q, PAYMENT_DOMAINS),
     );
+  else if (operation === "sync-operations")
+    result = await syncOperationalSchedules(query, environment(), (q) => syncOperationsQueue(q, domains));
   else {
     const construction = await readFile(
       new URL("../../../lib/db/drizzle/pg-boss-development.sql", import.meta.url),

@@ -658,6 +658,7 @@ export const valoPaymentReconciliations = pgTable(
   },
   (t) => [
     uniqueIndex("valo_reconciliation_order_day_unique").on(t.orderId, t.day),
+    index("valo_payment_reconciliations_pending_idx").on(t.status, t.lastAttemptAt),
     foreignKey({
       name: "valo_reconciliation_order_tenant_fk",
       columns: [t.workspaceId, t.orderId],

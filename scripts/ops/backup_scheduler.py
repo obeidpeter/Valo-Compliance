@@ -44,9 +44,10 @@ def schedule(config_path, env, stop=None, run_cycle=cycle, interval=INTERVAL_SEC
             except Exception:
                 # Preflight failures must alert too, including key expiry or missing env.
                 ping(url, '/fail')
-            summary = {'version': 1, 'pid': os.getpid(), 'status': status, 'scope': 'development',
+            scope = config.get('scope', 'development')
+            summary = {'version': 1, 'pid': os.getpid(), 'status': status, 'scope': scope,
                        'intervalSeconds': INTERVAL_SECONDS, 'checkedAt': datetime.datetime.now(datetime.timezone.utc).isoformat(),
-                       'hostSuspensionCoveredByExternalMonitor': True, 'productionSchedule': False}
+                       'hostSuspensionCoveredByExternalMonitor': True, 'productionSchedule': scope == 'production'}
             target = state / 'scheduler-status.json'
             temporary = state / 'scheduler-status.tmp'
             require(not temporary.is_symlink() and not target.is_symlink(), 'SCHEDULER_STATUS_LINK_FORBIDDEN')

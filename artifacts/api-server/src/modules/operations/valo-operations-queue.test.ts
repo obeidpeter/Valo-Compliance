@@ -8,6 +8,7 @@ import {
   PAYMENT_DOMAINS,
   addOperationsSchedules,
   removeOperationsSchedules,
+  syncOperationsQueue,
   assertOperationsSchedules,
   installOperationsQueue,
   operationalJobRunner,
@@ -343,4 +344,40 @@ test("the payment jobs' schedules are taken off the queue, and only theirs", asy
       ),
     /WORKER_SCHEDULES_UNEXPECTED/,
   );
+});
+
+test("syncOperationsQueue creates the queue when absent, adds missing schedules, removes unexpected ones, and is idempotent", async () => {
+  const calls: [string, unknown[] | undefined][] = [];
+  const synced = await syncOperationsQueue(
+    async (sql, values) => {
+      calls.push([sql, values]);
+      if (sql.startsWith("SELECT 1 FROM valo_jobs.queue")) return { rows: [] };
+      if (sql.startsWith("SELECT key FROM valo_jobs.schedule"))
+        return { rows: [{ key: "reminders" }, { key: "legacyDomain" }, { key: "sources" }] };
+      if (sql.startsWith("DELETE FROM valo_jobs.schedule"))
+        return { rows: [{ key: "legacyDomain" }, { key: "sources" }] };
+      return { rows: [] };
+    },
+    ["reminders", "historyIntegrity", "messages"],
+  );
+  assert.deepEqual(synced, {
+    createdQueue: true,
+    added: ["historyIntegrity", "messages"],
+    removed: ["legacyDomain", "sources"],
+  });
+  assert.equal(calls[1]?.[0], "SELECT valo_jobs.create_queue($1,$2::jsonb)");
+  // Re-running once aligned performs zero writes.
+  const writeCalls: string[] = [];
+  const steady = await syncOperationsQueue(
+    async (sql) => {
+      if (!sql.startsWith("SELECT")) writeCalls.push(sql);
+      if (sql.startsWith("SELECT 1 FROM valo_jobs.queue")) return { rows: [{ "?column?": 1 }] };
+      if (sql.startsWith("SELECT key FROM valo_jobs.schedule"))
+        return { rows: [{ key: "reminders" }, { key: "historyIntegrity" }, { key: "messages" }] };
+      return { rows: [] };
+    },
+    ["reminders", "historyIntegrity", "messages"],
+  );
+  assert.deepEqual(steady, { createdQueue: false, added: [], removed: [] });
+  assert.deepEqual(writeCalls, []);
 });

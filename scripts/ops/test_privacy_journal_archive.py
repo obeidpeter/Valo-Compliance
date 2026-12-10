@@ -46,6 +46,23 @@ class JournalArchiveTest(unittest.TestCase):
                 with self.assertRaises(Exception): archive_journal(self.path, self.root / 'receipt.json', self.env, 'a' * 64, snapshot.isoformat())
                 backend.assert_not_called()
 
+    def test_production_scope_rejects_development_kind_and_synthetic_local_backend(self):
+        baseline = (self.now - datetime.timedelta(seconds=20)).isoformat()
+        # Development journal rejected under production scope.
+        with patch('privacy_journal_archive.restic') as backend:
+            with self.assertRaisesRegex(Exception, 'JOURNAL_SOURCE_MISMATCH'):
+                archive_journal(self.path, self.root / 'receipt.json', self.env, 'a' * 64, baseline, scope='production')
+            backend.assert_not_called()
+        # Production journal rejected under development scope and under synthetic-local-only mode.
+        self.payload['kind'] = 'current-production-privacy-journal'
+        self.save()
+        with patch('privacy_journal_archive.restic') as backend:
+            with self.assertRaisesRegex(Exception, 'JOURNAL_SOURCE_MISMATCH'):
+                archive_journal(self.path, self.root / 'receipt.json', self.env, 'a' * 64, baseline, scope='development')
+            with self.assertRaisesRegex(Exception, 'JOURNAL_SCOPE_MISMATCH'):
+                archive_journal(self.path, self.root / 'receipt.json', self.env, 'a' * 64, baseline, scope='production')
+            backend.assert_not_called()
+
     def test_real_encrypted_independent_journal_readback(self):
         if not shutil.which('restic'):
             if os.environ.get('VALO_REQUIRE_REAL_RESTIC') == '1': self.fail('restic is required')

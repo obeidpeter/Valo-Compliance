@@ -156,6 +156,48 @@ export async function removeOperationsSchedules(
 }
 
 /**
+ * Reconciles the operational jobs' queue and its schedules idempotently against the domains the
+ * current build's profile schedules: creates the queue when absent, adds missing schedules, and
+ * removes unexpected schedules so forward upgrades or rollbacks across schedule changes never
+ * strand the worker.
+ */
+export async function syncOperationsQueue(
+  query: Query,
+  domains: readonly OperationalDomain[],
+  name: string = OPERATIONS_QUEUE,
+): Promise<{ createdQueue: boolean; added: OperationalDomain[]; removed: string[] }> {
+  const { rows: queues } = (await query("SELECT 1 FROM valo_jobs.queue WHERE name=$1", [name])) as {
+    rows: unknown[];
+  };
+  let createdQueue = false;
+  if (queues.length === 0) {
+    await query("SELECT valo_jobs.create_queue($1,$2::jsonb)", [
+      name,
+      JSON.stringify(OPERATIONS_QUEUE_OPTIONS),
+    ]);
+    createdQueue = true;
+  }
+  const { rows } = (await query("SELECT key FROM valo_jobs.schedule WHERE name=$1", [name])) as {
+    rows: { key: string }[];
+  };
+  const held = new Set(rows.map((row) => row.key));
+  const expected = new Set<string>(domains);
+  const added = domains.filter((domain) => !held.has(domain));
+  for (const domain of added) await insertSchedule(query, name, domain);
+  const unexpected = [...held].filter((key) => !expected.has(key)).sort((a, b) => a.localeCompare(b));
+  let removed: string[] = [];
+  if (unexpected.length > 0) {
+    const { rows: deleted } = (await query(
+      "DELETE FROM valo_jobs.schedule WHERE name=$1 AND key=ANY($2::text[]) RETURNING key",
+      [name, unexpected],
+    )) as { rows: { key: string }[] };
+    const removedSet = new Set(deleted.map((row) => row.key));
+    removed = unexpected.filter((key) => removedSet.has(key));
+  }
+  return { createdQueue, added, removed };
+}
+
+/**
  * The worker's check of the schedules it found: one for each task its profile schedules, and none for a
  * task it does not, whose job would ask for a capability the profile lacks and fail each minute.
  */

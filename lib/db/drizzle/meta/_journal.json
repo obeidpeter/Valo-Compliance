@@ -988,6 +988,13 @@
       "when": 1796250000000,
       "tag": "20261202222000_regulatory_refresh",
       "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1796899258758,
+      "tag": "20261210104058_assessment_hardening",
+      "breakpoints": true
     }
   ]
 }

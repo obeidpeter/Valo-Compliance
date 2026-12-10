@@ -295,18 +295,107 @@ def check_evidence(inventory, raw, expected, now):
     return sorted(held, key=lambda x: x["sourceId"])
 
 
+ENHANCED_RULE_CHECKS = frozenset({
+    "controlling_text",
+    "amendments",
+    "effective_dates",
+    "exceptions",
+    "jurisdiction",
+})
+SALE_POLICY_VERSION = re.compile(r"[a-z0-9][a-z0-9.-]{1,62}\Z")
+
+
+def verify_governance_bundle(raw, expected_sha256, now):
+    require(HEX.fullmatch(expected_sha256 or "") and len(raw) <= MAX_PAYLOAD and sha(raw) == expected_sha256,
+            "GOVERNANCE_BUNDLE_DIGEST")
+    bundle = parse(raw)
+    require(isinstance(bundle, dict) and bundle.get("format") == "valo-governance-carry-v1"
+            and bundle.get("sourceProject") == SOURCE_PROJECT, "GOVERNANCE_BUNDLE_ORIGIN")
+    observed = date(bundle["observedAt"])
+    require(now - timedelta(days=1) <= observed <= now, "REFRESH_GOVERNANCE_READBACK")
+    rules = bundle.get("ruleReleases", [])
+    policies = bundle.get("salePolicies", [])
+    require(isinstance(rules, list) and isinstance(policies, list) and (len(rules) + len(policies)) > 0,
+            "GOVERNANCE_BUNDLE_EMPTY")
+    seen_rules = set()
+    for row in rules:
+        require(isinstance(row, dict) and row.get("status") == "published"
+                and type(row.get("version")) is int and row["version"] > 0
+                and isinstance(row.get("ruleId"), str) and bool(row["ruleId"])
+                and HEX.fullmatch(row.get("manifestHash") or ""), "GOVERNANCE_RULE_INVALID")
+        key = (row["ruleId"], row["version"])
+        require(key not in seen_rules, "DUPLICATE_GOVERNANCE_RULE")
+        seen_rules.add(key)
+        rule_obj = row.get("rule")
+        pub_obj = row.get("publicationBundle")
+        require(isinstance(rule_obj, dict) and isinstance(pub_obj, dict), "GOVERNANCE_RULE_INVALID")
+        if rule_obj.get("provenance") == "owner_signoff" or pub_obj.get("kind") == "owner_signoff":
+            require(rule_obj.get("provenance") == "owner_signoff" and pub_obj.get("kind") == "owner_signoff"
+                    and rule_obj.get("id") == row["ruleId"]
+                    and str(rule_obj.get("version")) == str(row["version"])
+                    and rule_obj.get("manifestHash") == row["manifestHash"], "GOVERNANCE_RULE_BINDING")
+            signoff = row.get("signoff")
+            require(isinstance(signoff, dict) and HEX.fullmatch(signoff.get("ownerIdentitySha256") or ""),
+                    "GOVERNANCE_RULE_SIGNOFF_REQUIRED")
+            checked = date(signoff["sourceCheckedAt"])
+            require(now - timedelta(days=1) < checked <= now, "GOVERNANCE_RULE_SOURCE_STALE")
+            risk = (pub_obj.get("candidate") or {}).get("risk")
+            confirmed = set(signoff.get("confirmedChecks") or [])
+            require(risk == "general" or ENHANCED_RULE_CHECKS <= confirmed, "GOVERNANCE_RULE_CHECKS_REQUIRED")
+    seen_policies = set()
+    for policy in policies:
+        require(isinstance(policy, dict) and policy.get("policy") == "refunds", "GOVERNANCE_POLICY_INVALID")
+        version = policy.get("version")
+        require(isinstance(version, str) and SALE_POLICY_VERSION.fullmatch(version)
+                and not version.startswith("test-") and version != "legacy-unconfirmed",
+                "GOVERNANCE_POLICY_VERSION")
+        key = (policy["policy"], version)
+        require(key not in seen_policies, "DUPLICATE_GOVERNANCE_POLICY")
+        seen_policies.add(key)
+        words = policy.get("words")
+        require(isinstance(words, str) and 20 <= len(words) <= 20000
+                and sha(words.encode()) == policy.get("wordsSha256"), "GOVERNANCE_POLICY_WORDS")
+        require(isinstance(policy.get("approvalReference"), str) and bool(policy["approvalReference"]),
+                "GOVERNANCE_POLICY_APPROVAL")
+        require(date(policy["effectiveFrom"]) <= now
+                and (policy.get("effectiveTo") is None or date(policy["effectiveTo"]) > now),
+                "GOVERNANCE_POLICY_DATES")
+    return {"bundleSha256": sha(raw), "ruleReleases": len(rules), "salePolicies": len(policies)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("inspect-package", "verify-source", "target-preflight",
-                                          "stage-reviewed", "rehearse-reviewed", "dry-run", "import", "import-window"))
+                                          "stage-reviewed", "rehearse-reviewed", "dry-run", "import", "import-window",
+                                          "verify-governance", "dry-run-governance", "import-governance"))
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--package", type=Path)
     source.add_argument("--inventory", type=Path, help="Exact inventory.json from the pinned ZIP. For verify-source only.")
+    source.add_argument("--governance", type=Path, help="Owner-approved rule releases and active sale policies JSON bundle.")
     parser.add_argument("--evidence", type=Path)
     parser.add_argument("--evidence-sha256")
+    parser.add_argument("--governance-sha256")
     parser.add_argument("--expected-instance-id")
     parser.add_argument("--expected-storage-sha256")
     args = parser.parse_args()
+    if args.action in ("verify-governance", "dry-run-governance", "import-governance"):
+        require(args.governance is not None and args.governance.is_file()
+                and args.governance.stat().st_size <= MAX_PAYLOAD and bool(args.governance_sha256),
+                "PINNED_GOVERNANCE_BUNDLE_REQUIRED")
+        raw = args.governance.read_bytes()
+        summary = verify_governance_bundle(raw, args.governance_sha256, datetime.now(timezone.utc))
+        if args.action == "verify-governance":
+            print(json.dumps({**summary, "stage": "governance"}))
+            return
+        require(args.expected_instance_id and args.expected_storage_sha256, "PINNED_PRODUCTION_TARGET_REQUIRED")
+        payload = {"schemaVersion": 1, "bundleSha256": summary["bundleSha256"],
+                   "ruleCount": summary["ruleReleases"], "salePolicyCount": summary["salePolicies"],
+                   "bundleText": raw.decode()}
+        script = Path(__file__).with_name("catalogue_carry_target.mjs")
+        result = subprocess.run(["node", str(script), args.action, args.expected_instance_id, args.expected_storage_sha256],
+                                input=json.dumps(payload).encode(), check=False)
+        raise SystemExit(result.returncode)
+    require(args.governance is None, "COMPLETE_PACKAGE_REQUIRED")
     if args.inventory:
         require(args.action == "verify-source" and args.inventory.is_file() and args.inventory.stat().st_size <= MAX_ASSET,
                 "COMPLETE_PACKAGE_REQUIRED")

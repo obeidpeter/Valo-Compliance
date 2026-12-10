@@ -1,5 +1,5 @@
-// Explicit development capture only, or a synthetic one for the restore drill (VALO_RECOVERY_OBJECT_SOURCE,
-// below). All source transactions are read-only.
+// Explicit development or production capture, or a synthetic one for the restore drill
+// (VALO_RECOVERY_OBJECT_SOURCE, below). All source transactions are read-only.
 import { createRequire } from "node:module";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -43,10 +43,12 @@ function backupEnvironment() {
     PGOPTIONS: "-c default_transaction_read_only=on",
   };
 }
-/** The development store: Replit's private object storage, through its authenticated sidecar. */
-function nativeObjectStore() {
+/** Replit's private object storage, through its authenticated sidecar, scoped by runtime environment. */
+function nativeObjectStore(scope = "development") {
   const { Client: Storage } = require("@replit/object-storage");
-  const parts = String(process.env.PRIVATE_OBJECT_DIR || "")
+  const rawDir =
+    scope === "production" ? process.env.VALO_PRODUCTION_PRIVATE_OBJECT_DIR : process.env.PRIVATE_OBJECT_DIR;
+  const parts = String(rawDir || "")
       .replace(/^\/+|\/+$/g, "")
       .split("/"),
     bucket = parts.shift();
@@ -59,8 +61,8 @@ function nativeObjectStore() {
   const prefix = parts.join("/"),
     storage = new Storage({ bucketId: bucket });
   return {
-    scope: "development",
-    fingerprint: hash(["development", bucket, prefix]),
+    scope,
+    fingerprint: hash([scope, bucket, prefix]),
     async exists(key) {
       const exists = await storage.exists(prefix + "/" + key);
       assert.ok(exists.ok, "Object existence check failed");
@@ -105,8 +107,12 @@ async function syntheticObjectStore(c) {
 
 async function capturePrivateObjects(c, boundary, bundle, store) {
   const inventory = new Map();
-  const objectPattern =
-    /^valo\/development\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.(docx|pdf|json)$/;
+  const keyScope = store.scope === "production" ? "production" : "development";
+  const maxObjects = store.scope === "production" ? 50_000 : 1000;
+  const maxTotalBytes = store.scope === "production" ? 5 * 1024 * 1024 * 1024 : 100 * 1024 * 1024;
+  const objectPattern = new RegExp(
+    `^valo/${keyScope}/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\\.(docx|pdf|json)$`,
+  );
   function add(key, table, metadata, required, checksum, size) {
     const item = inventory.get(key) || { key, required: false, sources: [] };
     item.required ||= required;
@@ -146,7 +152,7 @@ async function capturePrivateObjects(c, boundary, bundle, store) {
       row.current ? row.checksum : undefined,
       row.current ? row.size : undefined,
     );
-  assert.ok(inventory.size <= 1000, "Bounded development capture required");
+  assert.ok(inventory.size <= maxObjects, "Bounded capture size limit exceeded");
   await mkdir(bundle, { mode: 0o700 });
   await mkdir(join(bundle, "objects"), { mode: 0o700 });
   const payloads = new Map();
@@ -167,7 +173,7 @@ async function capturePrivateObjects(c, boundary, bundle, store) {
     // Unknown cleanup/incomplete bytes receive a second read, never a success state.
     if (!item.checksum) assert.equal(hash(await store.read(item.key)), digest, "Unstable nonready object");
     totalBytes += bytes.length;
-    assert.ok(totalBytes <= 100 * 1024 * 1024, "Free-tier rehearsal size limit");
+    assert.ok(totalBytes <= maxTotalBytes, "Bounded capture byte limit exceeded");
     const relative = "objects/" + digest + ".bin";
     if (!payloads.has(relative)) {
       await writeFile(join(bundle, relative), bytes, { mode: 0o600, flag: "wx" });
@@ -210,18 +216,40 @@ try {
   assert.ok(["snapshot", "journal"].includes(mode) && process.argv.length === 6, "CAPTURE_ARGUMENTS_INVALID");
   const objectSource = process.env.VALO_RECOVERY_OBJECT_SOURCE || "native";
   assert.ok(["native", "synthetic-portable"].includes(objectSource), "CAPTURE_OBJECT_SOURCE_INVALID");
-  assert.ok(
-    process.env.NODE_ENV === "development" &&
-      !Object.keys(process.env).some((k) => k.startsWith("REPLIT_DEPLOYMENT") && process.env[k]),
-    "DEVELOPMENT_CAPTURE_ONLY",
-  );
+  const scope = process.env.VALO_RECOVERY_SCOPE || "development";
+  assert.ok(["development", "production"].includes(scope), "CAPTURE_SCOPE_INVALID");
+  if (scope === "development") {
+    assert.ok(
+      process.env.NODE_ENV === "development" &&
+        !Object.keys(process.env).some((k) => k.startsWith("REPLIT_DEPLOYMENT") && process.env[k]),
+      "DEVELOPMENT_CAPTURE_ONLY",
+    );
+  } else {
+    assert.ok(process.env.NODE_ENV === "production", "PRODUCTION_CAPTURE_ONLY");
+    assert.ok(objectSource === "native", "PRODUCTION_NATIVE_STORAGE_REQUIRED");
+    assert.ok(
+      Boolean(process.env.VALO_PRODUCTION_PRIVATE_OBJECT_DIR) && !process.env.PRIVATE_OBJECT_DIR,
+      "PRODUCTION_PRIVATE_STORAGE_REQUIRED",
+    );
+  }
   assert.match(expectedIdentity, /^[a-f0-9]{64}$/);
   assert.match(releaseSha, /^[a-f0-9]{40}$/);
-  assert.equal(
-    (await command("git", ["rev-parse", "HEAD"])).stdout.trim(),
-    releaseSha,
-    "PINNED_RELEASE_REQUIRED",
-  );
+  // Production containers omit .git and ship artifacts/api-server/dist/release.json instead.
+  let observedReleaseSha;
+  if (scope === "production") {
+    const manifestPath = join(root, "artifacts/api-server/dist/release.json");
+    const manifestInfo = await stat(manifestPath).catch(() => null);
+    if (manifestInfo?.isFile()) {
+      const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+      assert.ok(
+        manifest?.version === 1 && typeof manifest.releaseSha === "string",
+        "PINNED_RELEASE_REQUIRED",
+      );
+      observedReleaseSha = manifest.releaseSha;
+    }
+  }
+  if (!observedReleaseSha) observedReleaseSha = (await command("git", ["rev-parse", "HEAD"])).stdout.trim();
+  assert.equal(observedReleaseSha, releaseSha, "PINNED_RELEASE_REQUIRED");
   assert.equal(await realpath(root), root);
   assert.equal(await realpath(resolve(out, "..")), resolve(out, ".."));
   assert.ok(!(await stat(out).catch(() => null)), "NEW_CAPTURE_DIRECTORY_REQUIRED");
@@ -284,7 +312,7 @@ try {
     const journal = signJournal(
       {
         version: 1,
-        kind: "current-development-privacy-journal",
+        kind: `current-${scope}-privacy-journal`,
         sourceIdentitySha256: expectedIdentity,
         releaseSha,
         cutoff: boundary.cutoff,
@@ -326,7 +354,7 @@ try {
       )
     ).rows;
     const store =
-      objectSource === "synthetic-portable" ? await syntheticObjectStore(client) : nativeObjectStore();
+      objectSource === "synthetic-portable" ? await syntheticObjectStore(client) : nativeObjectStore(scope);
     const captured = await capturePrivateObjects(client, boundary, bundle, store),
       dump = join(bundle, "database.dump");
     await command(
@@ -336,7 +364,8 @@ try {
     );
     await chmod(dump, 0o600);
     const dumpBytes = await readFile(dump);
-    assert.ok(dumpBytes.length <= 100 * 1024 * 1024, "BOUNDED_DUMP_REQUIRED");
+    const maxDumpBytes = scope === "production" ? 2 * 1024 * 1024 * 1024 : 100 * 1024 * 1024;
+    assert.ok(dumpBytes.length <= maxDumpBytes, "BOUNDED_DUMP_REQUIRED");
     const payload = {
       version: 1,
       kind: `native-${store.scope}-snapshot-controls`,
