@@ -6,6 +6,7 @@
  * retirement or return as a new version with why. Retiring a source stops its daily check and holds what
  * rests on it. Development only, as the source controls are.
  */
+import { randomUUID } from "node:crypto";
 import { desc, eq, sql } from "drizzle-orm";
 import { allSourceLeads } from "@workspace/valo-core";
 import { STATES } from "@workspace/valo-core/checker-questionnaire";
@@ -49,7 +50,7 @@ function pgCode(error: unknown) {
 }
 async function asEditor<T>(
   actor: SourceStaffActor,
-  work: (tx: Tx) => Promise<T>,
+  work: (tx: Tx, assignmentId: string) => Promise<T>,
   options: { sourceState?: boolean } = {},
 ) {
   assertCapability("content-tools");
@@ -59,8 +60,8 @@ async function asEditor<T>(
       // A change that can stop a watch takes the source-state lock first, as the daily check and the
       // source controls do, so that it and they wait on the same lock before any watch row.
       if (options.sourceState) await lockSourceState(tx, true);
-      await requireSourceStaff(tx, actor, "content");
-      return work(tx);
+      const assignmentId = await requireSourceStaff(tx, actor, "content");
+      return work(tx, assignmentId);
     });
   } catch (error) {
     // A database the register migration has not reached has no register.
@@ -174,7 +175,12 @@ function checkedFields(input: VersionFields) {
 }
 
 export function listSourceRegister(actor: SourceStaffActor) {
-  return asEditor(actor, read);
+  return asEditor(actor, async (tx, assignmentId) => {
+    await tx.execute(
+      sql`insert into valo_staff_access_audit(id,assignment_id,actor_id,area,object,reason) values(${randomUUID()}::uuid,${assignmentId}::uuid,${actor.identityId},'content','source_register:list','Read official source register with active content role and recent MFA')`,
+    );
+    return read(tx);
+  });
 }
 
 /** Files each regulatory lead kept in the repository that the register does not hold yet, as its first

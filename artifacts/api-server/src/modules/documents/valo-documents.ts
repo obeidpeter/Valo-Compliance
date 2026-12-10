@@ -62,42 +62,49 @@ function serialize(
 }
 export async function listDocuments(actor: WorkspaceActor) {
   const { db, valoDocumentRevisions, valoDocuments } = await import("@workspace/db");
-  const rows = await db
-    .select({ document: valoDocuments, revision: valoDocumentRevisions })
-    .from(valoDocuments)
-    .innerJoin(
-      valoDocumentRevisions,
-      and(
-        eq(valoDocumentRevisions.documentId, valoDocuments.id),
-        eq(valoDocumentRevisions.workspaceId, actor.workspaceId),
-        eq(valoDocumentRevisions.revision, valoDocuments.currentRevision),
-      ),
-    )
-    .where(eq(valoDocuments.workspaceId, actor.workspaceId))
-    .orderBy(desc(valoDocuments.updatedAt))
-    .limit(200);
-  return rows.map(({ document, revision }) => serialize(document, revision));
+  return db.transaction(async (tx) => {
+    await authorizeWorkspaceRead(tx, actor);
+    const rows = await tx
+      .select({ document: valoDocuments, revision: valoDocumentRevisions })
+      .from(valoDocuments)
+      .innerJoin(
+        valoDocumentRevisions,
+        and(
+          eq(valoDocumentRevisions.documentId, valoDocuments.id),
+          eq(valoDocumentRevisions.workspaceId, actor.workspaceId),
+          eq(valoDocumentRevisions.revision, valoDocuments.currentRevision),
+        ),
+      )
+      .where(eq(valoDocuments.workspaceId, actor.workspaceId))
+      .orderBy(desc(valoDocuments.updatedAt))
+      .limit(200);
+    return rows.map(({ document, revision }) => serialize(document, revision));
+  });
 }
 export async function getDocument(actor: WorkspaceActor, id: string) {
   const { db, valoDocumentRevisions, valoDocuments } = await import("@workspace/db");
-  const [row] = await db
-    .select({ document: valoDocuments, revision: valoDocumentRevisions })
-    .from(valoDocuments)
-    .innerJoin(
-      valoDocumentRevisions,
-      and(
-        eq(valoDocumentRevisions.documentId, valoDocuments.id),
-        eq(valoDocumentRevisions.workspaceId, actor.workspaceId),
-        eq(valoDocumentRevisions.revision, valoDocuments.currentRevision),
-      ),
-    )
-    .where(and(eq(valoDocuments.id, id), eq(valoDocuments.workspaceId, actor.workspaceId)));
-  if (!row) throw new ValoProblem(404, "This document was not found in your workspace.");
-  return serialize(row.document, row.revision);
+  return db.transaction(async (tx) => {
+    await authorizeWorkspaceRead(tx, actor);
+    const [row] = await tx
+      .select({ document: valoDocuments, revision: valoDocumentRevisions })
+      .from(valoDocuments)
+      .innerJoin(
+        valoDocumentRevisions,
+        and(
+          eq(valoDocumentRevisions.documentId, valoDocuments.id),
+          eq(valoDocumentRevisions.workspaceId, actor.workspaceId),
+          eq(valoDocumentRevisions.revision, valoDocuments.currentRevision),
+        ),
+      )
+      .where(and(eq(valoDocuments.id, id), eq(valoDocuments.workspaceId, actor.workspaceId)));
+    if (!row) throw new ValoProblem(404, "This document was not found in your workspace.");
+    return serialize(row.document, row.revision);
+  });
 }
 export async function listRevisions(actor: WorkspaceActor, id: string) {
   const { db, valoDocumentRevisions, valoDocuments } = await import("@workspace/db");
   const { document, revisions } = await db.transaction(async (tx) => {
+    await authorizeWorkspaceRead(tx, actor);
     const [found] = await tx
       .select()
       .from(valoDocuments)
@@ -352,6 +359,7 @@ export async function listFormTemplates(actor: WorkspaceActor) {
 export async function getDocumentForm(actor: WorkspaceActor, id: string) {
   const { db, valoDocuments } = await import("@workspace/db");
   const form = await db.transaction(async (tx) => {
+    await authorizeWorkspaceRead(tx, actor);
     // The database function answers only for the scoped workspace; the workspace filter stays too.
     const [document] = await tx
       .select({ id: valoDocuments.id })

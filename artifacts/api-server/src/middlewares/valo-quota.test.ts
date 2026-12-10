@@ -50,11 +50,11 @@ test("a page render from this machine counts for the visitor's forwarded address
   assert.equal((await read("203.0.113.9, 198.51.100.8")).status, 200);
   const shared = { bucket: "page-render-read", key: hash("ip", "page-renders") };
   assert.deepEqual(counted, [
-    shared,
     { bucket: "anonymous-read", key: hash("ip", "198.51.100.7") },
-    // The entry the last proxy added counts: a visitor's own earlier entries do not.
     shared,
+    // The entry the last proxy added counts: a visitor's own earlier entries do not.
     { bucket: "anonymous-read", key: hash("ip", "198.51.100.8") },
+    shared,
   ]);
   counted.length = 0;
   // Without a forwarded address, or with one that is not an address, the read is this machine's own.
@@ -67,14 +67,25 @@ test("a page render from this machine counts for the visitor's forwarded address
   assert.ok(counted.every((c) => [hash("ip", "127.0.0.1"), hash("ip", "::ffff:127.0.0.1")].includes(c.key)));
 });
 
-test("when the shared ceiling is reached, page renders are refused before the visitor's own count", async (t) => {
+test("when a visitor's own limit is reached, the shared page-render ceiling is not consumed", async (t) => {
+  const { counted, read } = await app(t, { deny: ["anonymous-read"] });
+  const refused = await read("198.51.100.7");
+  assert.equal(refused.status, 429);
+  assert.equal(refused.headers.get("retry-after"), "30");
+  assert.deepEqual(
+    counted.map((c) => c.bucket),
+    ["anonymous-read"],
+  );
+});
+
+test("when the shared ceiling is reached, page renders are refused after the visitor's own check", async (t) => {
   const { counted, read } = await app(t, { deny: ["page-render-read"] });
   const refused = await read("198.51.100.7");
   assert.equal(refused.status, 429);
   assert.equal(refused.headers.get("retry-after"), "30");
   assert.deepEqual(
     counted.map((c) => c.bucket),
-    ["page-render-read"],
+    ["anonymous-read", "page-render-read"],
   );
 });
 

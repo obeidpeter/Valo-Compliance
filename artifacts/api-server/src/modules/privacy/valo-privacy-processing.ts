@@ -147,15 +147,30 @@ async function preparePrivacyExport(
     });
   try {
     // The requester's workspace data is gathered in that workspace's database scope, so
-    // row-level security also keeps the result to its rows. The case itself stays with staff.
-    const result = await runInWorkspaceScope(start.row.workspaceId, () =>
+    // row-level security also keeps the result to its rows. Stream via sink with a 32 MiB
+    // assisted ceiling so workspaces above the 5,000-row / 8 MB self-serve cap do not hit
+    // a circular 409 error when staff prepare their assisted privacy export.
+    const ASSISTED_EXPORT_MAX_BYTES = 32 * 1024 * 1024;
+    const chunks: string[] = [];
+    let streamedBytes = 0;
+    const header = await runInWorkspaceScope(start.row.workspaceId, () =>
       workspaceDataExport(
         workspaceActorFromRecord({
           identityId: start.row.requesterIdentityId,
           workspaceId: start.row.workspaceId,
         }),
+        async (chunk) => {
+          streamedBytes += Buffer.byteLength(chunk, "utf8");
+          if (streamedBytes > ASSISTED_EXPORT_MAX_BYTES)
+            throw new ValoProblem(
+              409,
+              "This workspace's assisted export exceeds the inline case storage ceiling (32 MiB). Deliver via an out-of-band archive.",
+            );
+          chunks.push(chunk);
+        },
       ),
     );
+    const result = JSON.parse(chunks.join("")) as typeof header & { complete?: boolean };
     return await db.transaction(async (tx) => {
       await requirePrivacyStaff(tx, actor);
       let row = await readPrivacyCase(tx, id);

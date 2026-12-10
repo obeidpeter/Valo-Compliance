@@ -1,6 +1,6 @@
 import { randomUUID, createHash } from "node:crypto";
 import { createPrivacyCase } from "./valo-privacy";
-import { and, eq, desc, like, sql } from "drizzle-orm";
+import { and, eq, desc, gt, like, sql } from "drizzle-orm";
 import { setImmediate as yieldPreparation } from "node:timers/promises";
 import { abortable } from "../../lib/valo-abort";
 import {
@@ -22,6 +22,8 @@ import {
   valoSavedTemplates,
   valoSupportCases,
   valoSupportMessages,
+  valoConsentChanges,
+  valoCorrectionNotices,
 } from "@workspace/db";
 import { RequestAccessSupportBody } from "@workspace/api-zod";
 import { consumeQuotas, quotaLimit, quotaSubjectHash } from "../../lib/valo-quota";
@@ -234,24 +236,30 @@ async function snapshotExport(
         refundHistory: valoRefundTransitions,
         disputes: valoPaymentDisputes,
         disputeHistory: valoDisputeTransitions,
+        consentChanges: valoConsentChanges,
+        correctionNotices: valoCorrectionNotices,
       };
       const data: Record<string, unknown> = {};
       let bytes = 0;
       let sections = 0;
       const counts: Record<string, number> = {};
-      const collect = async <T>(name: string, query: (offset: number) => PromiseLike<T[]>) => {
+      const collect = async <T extends Record<string, unknown>>(
+        name: string,
+        query: (cursor: string | null) => PromiseLike<T[]>,
+        cursorOf: (row: T) => string | null = (row) => (typeof row.id === "string" ? row.id : null),
+      ) => {
         signal?.throwIfAborted();
         if (!sink) {
-          append(name, await query(0));
+          append(name, await query(null));
           return;
         }
         await sink((sections++ ? "," : "") + JSON.stringify(name) + ":[");
-        let offset = 0,
+        let cursor: string | null = null,
           first = true;
         for (;;) {
           signal?.throwIfAborted();
           await currentAccess();
-          const rows = await query(offset);
+          const rows = await query(cursor);
           signal?.throwIfAborted();
           let produced = 0;
           for (let start = 0; start < rows.length; start += 25) {
@@ -268,7 +276,9 @@ async function snapshotExport(
             await onPage?.(name, counts[name]!);
           });
           if (rows.length < 500) break;
-          offset += rows.length;
+          const nextCursor = cursorOf(rows[rows.length - 1]!);
+          if (nextCursor === null || nextCursor === cursor) break;
+          cursor = nextCursor;
         }
         await sink("]");
       };
@@ -287,14 +297,18 @@ async function snapshotExport(
         data[name] = rows;
       };
       for (const [name, table] of Object.entries(tables)) {
-        await collect(name, (offset) =>
+        const hasId = "id" in table;
+        await collect(name, (cursor) =>
           tx
             .select()
             .from(table)
-            .where(eq(table.workspaceId, actor.workspaceId))
-            .orderBy("id" in table ? table.id : table.workspaceId)
-            .limit(sink ? 500 : 5001)
-            .offset(offset),
+            .where(
+              hasId && cursor
+                ? and(eq(table.workspaceId, actor.workspaceId), gt(table.id, cursor))
+                : eq(table.workspaceId, actor.workspaceId),
+            )
+            .orderBy(hasId ? table.id : table.workspaceId)
+            .limit(sink ? 500 : 5001),
         );
       }
       // Each message Valo owed the workspace and what became of it (docs/architecture/messages.md). Whom it
@@ -302,7 +316,7 @@ async function snapshotExport(
       // words of its own, and the record it is about is exported above.
       // A database the messages migration has not reached has none to list.
       const messagesListed = await messagesReady(tx);
-      await collect("messages", async (offset) =>
+      await collect("messages", async (cursor) =>
         !messagesListed
           ? []
           : tx
@@ -320,39 +334,51 @@ async function snapshotExport(
                 updatedAt: valoMessages.updatedAt,
               })
               .from(valoMessages)
-              .where(eq(valoMessages.workspaceId, actor.workspaceId))
+              .where(
+                cursor
+                  ? and(eq(valoMessages.workspaceId, actor.workspaceId), gt(valoMessages.id, cursor))
+                  : eq(valoMessages.workspaceId, actor.workspaceId),
+              )
               .orderBy(valoMessages.id)
-              .limit(sink ? 500 : 5001)
-              .offset(offset),
+              .limit(sink ? 500 : 5001),
       );
       // What the email service last reported about each message or reminder it took (part 3 of that
       // design): the record's id is a message's above, or a reminder delivery's. A database the delivery
       // migration has not reached has none to list.
       const deliveriesListed = await emailEventsReady(tx);
-      await collect("messageDeliveries", async (offset) =>
-        !deliveriesListed
-          ? []
-          : tx
-              .select({
-                source: valoMessageDeliveries.source,
-                recordId: valoMessageDeliveries.recordId,
-                delivery: valoMessageDeliveries.delivery,
-                detail: valoMessageDeliveries.detail,
-                reportedAt: valoMessageDeliveries.reportedAt,
-                updatedAt: valoMessageDeliveries.updatedAt,
-              })
-              .from(valoMessageDeliveries)
-              .where(eq(valoMessageDeliveries.workspaceId, actor.workspaceId))
-              .orderBy(valoMessageDeliveries.id)
-              .limit(sink ? 500 : 5001)
-              .offset(offset),
+      await collect(
+        "messageDeliveries",
+        async (cursor) =>
+          !deliveriesListed
+            ? []
+            : tx
+                .select({
+                  source: valoMessageDeliveries.source,
+                  recordId: valoMessageDeliveries.recordId,
+                  delivery: valoMessageDeliveries.delivery,
+                  detail: valoMessageDeliveries.detail,
+                  reportedAt: valoMessageDeliveries.reportedAt,
+                  updatedAt: valoMessageDeliveries.updatedAt,
+                })
+                .from(valoMessageDeliveries)
+                .where(
+                  cursor
+                    ? and(
+                        eq(valoMessageDeliveries.workspaceId, actor.workspaceId),
+                        gt(valoMessageDeliveries.recordId, cursor),
+                      )
+                    : eq(valoMessageDeliveries.workspaceId, actor.workspaceId),
+                )
+                .orderBy(valoMessageDeliveries.recordId)
+                .limit(sink ? 500 : 5001),
+        (row) => row.recordId,
       );
       // The days whose notices of changes owed the workspace a message (part 7 of that design): a message of
       // the kind `notices_digest` above is about one, by its id. The notices themselves are shown on the
       // workspace's home screen, and this file does not list them. A database the notice digests migration
       // has not reached has none to list.
       const noticeDaysListed = await noticeDigestsReady(tx);
-      await collect("noticeDays", async (offset) =>
+      await collect("noticeDays", async (cursor) =>
         !noticeDaysListed
           ? []
           : tx
@@ -362,14 +388,20 @@ async function snapshotExport(
                 createdAt: valoNoticeDigests.createdAt,
               })
               .from(valoNoticeDigests)
-              .where(eq(valoNoticeDigests.workspaceId, actor.workspaceId))
+              .where(
+                cursor
+                  ? and(
+                      eq(valoNoticeDigests.workspaceId, actor.workspaceId),
+                      gt(valoNoticeDigests.id, cursor),
+                    )
+                  : eq(valoNoticeDigests.workspaceId, actor.workspaceId),
+              )
               .orderBy(valoNoticeDigests.id)
-              .limit(sink ? 500 : 5001)
-              .offset(offset),
+              .limit(sink ? 500 : 5001),
       );
       // Payment concern text and public status/history only. Provider evidence,
       // private staff audit, receipt bytes, intent payloads and authority stay private.
-      await collect("paymentConcerns", (offset) =>
+      await collect("paymentConcerns", (cursor) =>
         tx
           .select({
             id: valoPaymentConcerns.id,
@@ -382,12 +414,18 @@ async function snapshotExport(
             updatedAt: valoPaymentConcerns.updatedAt,
           })
           .from(valoPaymentConcerns)
-          .where(eq(valoPaymentConcerns.workspaceId, actor.workspaceId))
+          .where(
+            cursor
+              ? and(
+                  eq(valoPaymentConcerns.workspaceId, actor.workspaceId),
+                  gt(valoPaymentConcerns.id, cursor),
+                )
+              : eq(valoPaymentConcerns.workspaceId, actor.workspaceId),
+          )
           .orderBy(valoPaymentConcerns.id)
-          .limit(sink ? 500 : 5001)
-          .offset(offset),
+          .limit(sink ? 500 : 5001),
       );
-      await collect("paymentConcernMessages", (offset) =>
+      await collect("paymentConcernMessages", (cursor) =>
         tx
           .select({
             id: valoConcernMessages.id,
@@ -396,12 +434,18 @@ async function snapshotExport(
             createdAt: valoConcernMessages.createdAt,
           })
           .from(valoConcernMessages)
-          .where(eq(valoConcernMessages.workspaceId, actor.workspaceId))
+          .where(
+            cursor
+              ? and(
+                  eq(valoConcernMessages.workspaceId, actor.workspaceId),
+                  gt(valoConcernMessages.id, cursor),
+                )
+              : eq(valoConcernMessages.workspaceId, actor.workspaceId),
+          )
           .orderBy(valoConcernMessages.id)
-          .limit(sink ? 500 : 5001)
-          .offset(offset),
+          .limit(sink ? 500 : 5001),
       );
-      await collect("paymentConcernHistory", (offset) =>
+      await collect("paymentConcernHistory", (cursor) =>
         tx
           .select({
             id: valoPaymentConcernEvents.id,
@@ -417,13 +461,13 @@ async function snapshotExport(
             and(
               eq(valoPaymentConcernEvents.workspaceId, actor.workspaceId),
               eq(valoPaymentConcernEvents.customerVisible, true),
+              ...(cursor ? [gt(valoPaymentConcernEvents.id, cursor)] : []),
             ),
           )
           .orderBy(valoPaymentConcernEvents.id)
-          .limit(sink ? 500 : 5001)
-          .offset(offset),
+          .limit(sink ? 500 : 5001),
       );
-      await collect("disputeIntents", (offset) =>
+      await collect("disputeIntents", (cursor) =>
         tx
           .select({
             id: valoDisputeActions.id,
@@ -435,21 +479,27 @@ async function snapshotExport(
             updatedAt: valoDisputeActions.updatedAt,
           })
           .from(valoDisputeActions)
-          .where(eq(valoDisputeActions.workspaceId, actor.workspaceId))
+          .where(
+            cursor
+              ? and(eq(valoDisputeActions.workspaceId, actor.workspaceId), gt(valoDisputeActions.id, cursor))
+              : eq(valoDisputeActions.workspaceId, actor.workspaceId),
+          )
           .orderBy(valoDisputeActions.id)
-          .limit(sink ? 500 : 5001)
-          .offset(offset),
+          .limit(sink ? 500 : 5001),
       );
-      await collect("paymentEvents", (offset) =>
+      await collect("paymentEvents", (cursor) =>
         tx
           .select()
           .from(valoPaymentEvents)
-          .where(ownedPaymentEvent(actor.workspaceId))
+          .where(
+            cursor
+              ? and(ownedPaymentEvent(actor.workspaceId), gt(valoPaymentEvents.id, cursor))
+              : ownedPaymentEvent(actor.workspaceId),
+          )
           .orderBy(valoPaymentEvents.id)
-          .limit(sink ? 500 : 5001)
-          .offset(offset),
+          .limit(sink ? 500 : 5001),
       );
-      await collect("privacyRequests", (offset) =>
+      await collect("privacyRequests", (cursor) =>
         tx
           .select({
             id: valoPrivacyCases.id,
@@ -469,13 +519,16 @@ async function snapshotExport(
             updatedAt: valoPrivacyCases.updatedAt,
           })
           .from(valoPrivacyCases)
-          .where(eq(valoPrivacyCases.workspaceId, actor.workspaceId))
+          .where(
+            cursor
+              ? and(eq(valoPrivacyCases.workspaceId, actor.workspaceId), gt(valoPrivacyCases.id, cursor))
+              : eq(valoPrivacyCases.workspaceId, actor.workspaceId),
+          )
           .orderBy(valoPrivacyCases.id)
-          .limit(sink ? 500 : 5001)
-          .offset(offset),
+          .limit(sink ? 500 : 5001),
       );
       // Explicit projections: never include storage locators, queue identifiers or leases.
-      await collect("workspaceDataExports", (offset) =>
+      await collect("workspaceDataExports", (cursor) =>
         tx
           .select({
             id: valoWorkspaceExports.id,
@@ -495,13 +548,13 @@ async function snapshotExport(
             and(
               eq(valoWorkspaceExports.workspaceId, actor.workspaceId),
               eq(valoWorkspaceExports.requesterId, actor.identityId),
+              ...(cursor ? [gt(valoWorkspaceExports.id, cursor)] : []),
             ),
           )
           .orderBy(valoWorkspaceExports.id)
-          .limit(sink ? 500 : 5001)
-          .offset(offset),
+          .limit(sink ? 500 : 5001),
       );
-      await collect("supportCases", (offset) =>
+      await collect("supportCases", (cursor) =>
         tx
           .select({
             id: valoSupportCases.id,
@@ -513,12 +566,15 @@ async function snapshotExport(
             updatedAt: valoSupportCases.updatedAt,
           })
           .from(valoSupportCases)
-          .where(eq(valoSupportCases.workspaceId, actor.workspaceId))
+          .where(
+            cursor
+              ? and(eq(valoSupportCases.workspaceId, actor.workspaceId), gt(valoSupportCases.id, cursor))
+              : eq(valoSupportCases.workspaceId, actor.workspaceId),
+          )
           .orderBy(valoSupportCases.id)
-          .limit(sink ? 500 : 5001)
-          .offset(offset),
+          .limit(sink ? 500 : 5001),
       );
-      await collect("supportReplies", (offset) =>
+      await collect("supportReplies", (cursor) =>
         tx
           .select({
             id: valoSupportMessages.id,
@@ -533,13 +589,13 @@ async function snapshotExport(
             and(
               eq(valoSupportMessages.workspaceId, actor.workspaceId),
               eq(valoSupportMessages.visibility, "customer"),
+              ...(cursor ? [gt(valoSupportMessages.id, cursor)] : []),
             ),
           )
           .orderBy(valoSupportMessages.id)
-          .limit(sink ? 500 : 5001)
-          .offset(offset),
+          .limit(sink ? 500 : 5001),
       );
-      await collect("exportJobs", (offset) =>
+      await collect("exportJobs", (cursor) =>
         tx
           .select({
             id: valoExportJobs.id,
@@ -557,12 +613,15 @@ async function snapshotExport(
             updatedAt: valoExportJobs.updatedAt,
           })
           .from(valoExportJobs)
-          .where(eq(valoExportJobs.workspaceId, actor.workspaceId))
+          .where(
+            cursor
+              ? and(eq(valoExportJobs.workspaceId, actor.workspaceId), gt(valoExportJobs.id, cursor))
+              : eq(valoExportJobs.workspaceId, actor.workspaceId),
+          )
           .orderBy(valoExportJobs.id)
-          .limit(sink ? 500 : 5001)
-          .offset(offset),
+          .limit(sink ? 500 : 5001),
       );
-      await collect("fileMetadata", (offset) =>
+      await collect("fileMetadata", (cursor) =>
         tx
           .select({
             id: valoFileAssets.id,
@@ -575,19 +634,27 @@ async function snapshotExport(
             createdAt: valoFileAssets.createdAt,
           })
           .from(valoFileAssets)
-          .where(eq(valoFileAssets.workspaceId, actor.workspaceId))
+          .where(
+            cursor
+              ? and(eq(valoFileAssets.workspaceId, actor.workspaceId), gt(valoFileAssets.id, cursor))
+              : eq(valoFileAssets.workspaceId, actor.workspaceId),
+          )
           .orderBy(valoFileAssets.id)
-          .limit(sink ? 500 : 5001)
-          .offset(offset),
+          .limit(sink ? 500 : 5001),
       );
-      await collect("yourActivity", (offset) =>
+      await collect("yourActivity", (cursor) =>
         tx
           .select()
           .from(valoEvents)
-          .where(and(eq(valoEvents.workspaceId, actor.workspaceId), eq(valoEvents.actorId, actor.identityId)))
+          .where(
+            and(
+              eq(valoEvents.workspaceId, actor.workspaceId),
+              eq(valoEvents.actorId, actor.identityId),
+              ...(cursor ? [gt(valoEvents.id, cursor)] : []),
+            ),
+          )
           .orderBy(valoEvents.id)
-          .limit(sink ? 500 : 5001)
-          .offset(offset),
+          .limit(sink ? 500 : 5001),
       );
       signal?.throwIfAborted();
       await currentAccess();

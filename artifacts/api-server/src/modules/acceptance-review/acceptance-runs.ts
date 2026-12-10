@@ -132,11 +132,16 @@ export async function acceptanceScore(corpus: AcceptanceCorpus, runId?: string) 
   );
 }
 
-/** The latest kept run of a corpus, with the latest decision on each case it left for a reviewer. */
-async function latestRun(tx: Tx, corpus: AcceptanceCorpus) {
+/** A kept run of a corpus (defaulting to the latest), with the latest decision on each case it left for a reviewer. */
+async function latestRun(tx: Tx, corpus: AcceptanceCorpus, targetRunId?: string) {
   const [run] = (
-    await tx.execute(sql`select id,summary,cases,results_hash,kept_by,created_at from valo_acceptance_runs
-      where corpus=${corpus} order by created_at desc,id desc limit 1`)
+    await tx.execute(
+      targetRunId
+        ? sql`select id,summary,cases,results_hash,kept_by,created_at from valo_acceptance_runs
+            where corpus=${corpus} and id::text=${targetRunId} limit 1`
+        : sql`select id,summary,cases,results_hash,kept_by,created_at from valo_acceptance_runs
+            where corpus=${corpus} order by created_at desc,id desc limit 1`,
+    )
   ).rows;
   if (!run) return { corpus, run: null };
   const runId = String(run.id);
@@ -207,7 +212,15 @@ async function latestRun(tx: Tx, corpus: AcceptanceCorpus) {
 
 /** The latest kept run of a corpus for an active reviewer. Other staff learn nothing of the runs. */
 export function listAcceptanceRun(actor: StaffActor, corpus: unknown) {
-  return migrated(asReviewer(actor, (tx) => latestRun(tx, corpusOf(corpus))));
+  return migrated(
+    asReviewer(actor, async (tx, assignmentId) => {
+      const chosen = corpusOf(corpus);
+      await tx.execute(
+        sql`insert into valo_staff_access_audit(id,assignment_id,actor_id,area,object,reason) values(gen_random_uuid(),${assignmentId}::uuid,${actor.identityId},'reviewer',${`acceptance_runs:${chosen}`},'Read acceptance review run with active reviewer role and recent MFA')`,
+      );
+      return latestRun(tx, chosen);
+    }),
+  );
 }
 
 /**
@@ -235,7 +248,8 @@ export async function recordAcceptanceRunDecision(actor: StaffActor, value: unkn
       ).rows;
       if (!run) throw new ValoProblem(404, "There is no such kept run of this corpus.");
       const kept = (run.cases as HashedKeptCase[]).find((item) => item.caseId === body.caseId);
-      if (!kept?.review) throw new ValoProblem(404, "This run left nothing on this case for a reviewer.");
+      if (!kept || (kept.review === null && kept.status !== "needs_evaluator_decision"))
+        throw new ValoProblem(404, "This run left nothing on this case for a reviewer.");
       const { resultHash, ...asKept } = kept;
       if (hashedKeptCase(asKept).resultHash !== resultHash)
         throw new ValoProblem(
@@ -248,7 +262,7 @@ export async function recordAcceptanceRunDecision(actor: StaffActor, value: unkn
         throw new ValoProblem(409, "This is not the result you read. Reopen the run and read it again.");
       await tx.execute(sql`insert into valo_acceptance_reviews(corpus,case_id,case_hash,judgment,run_id,results_hash,answer,reason,reviewer)
         values(${body.corpus},${body.caseId},${body.caseHash},'run_outcome',${body.runId},${resultHash},${body.answer},${reason},${actor.identityId})`);
-      return latestRun(tx, body.corpus);
+      return latestRun(tx, body.corpus, body.runId);
     }),
   );
 }

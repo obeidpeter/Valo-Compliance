@@ -92,7 +92,6 @@ export function createManualLibraryRouter(
   router.use("/admin/manual-library", async (req, res, next) => {
     res.set("Cache-Control", "private, no-store");
     res.locals.manualEditor = res.locals.verifiedStaff ?? (await authenticate(req));
-    await authorizeManualEditor(res.locals.manualEditor);
     next();
   });
   router.get("/admin/manual-library", async (req, res) => {
@@ -117,6 +116,10 @@ export function createManualLibraryRouter(
   const draftMedia = "application/vnd.valo.manual-draft+json";
   router.post(
     "/admin/manual-library/:id/drafts",
+    async (_req, res, next) => {
+      await authorizeManualEditor(res.locals.manualEditor);
+      next();
+    },
     mutationOriginFor(draftMedia),
     express.json({ type: draftMedia, limit: "3mb", inflate: false }),
     requestComplexityLimit,

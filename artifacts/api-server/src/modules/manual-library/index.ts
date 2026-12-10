@@ -352,14 +352,18 @@ const notHeld = (rules: InUse, edition: Column) =>
   rules === "held" ? sql`not public.valo_manual_edition_held(${edition})` : undefined;
 const notOverdue = (rules: InUse, edition: Column) =>
   rules === "none" ? undefined : sql`public.valo_manual_review_due(${edition}) > clock_timestamp()`;
-async function withEditor<T>(actor: SourceStaffActor, work: (tx: Tx) => Promise<T>, itemId?: string) {
+async function withEditor<T>(
+  actor: SourceStaffActor,
+  work: (tx: Tx, assignmentId: string) => Promise<T>,
+  itemId?: string,
+) {
   assertCapability("content-tools");
   const [{ db }, { requireSourceStaff }] = await Promise.all([import("@workspace/db"), import("../sources")]);
   try {
     return await db.transaction(async (tx) => {
       if (itemId) await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${itemId}::text,811))`);
-      await requireSourceStaff(tx, actor, "content");
-      return work(tx);
+      const assignmentId = await requireSourceStaff(tx, actor, "content");
+      return work(tx, assignmentId);
     });
   } catch (error) {
     const e = pgError(error);
@@ -425,7 +429,10 @@ export async function listManualLibrary(
   const industry = filters.industry?.trim();
   if (industry && industry !== "__general__" && !sectors.has(industry))
     throw new ValoProblem(422, "Choose a listed industry filter.");
-  return withEditor(actor, async (tx) => {
+  return withEditor(actor, async (tx, assignmentId) => {
+    await tx.execute(
+      sql`insert into valo_staff_access_audit(id,assignment_id,actor_id,area,object,reason) values(gen_random_uuid(),${assignmentId}::uuid,${actor.identityId},'content','manual_library:list','Read staff library list with active content role and recent MFA')`,
+    );
     const { valoManualLibrary: t } = await import("@workspace/db");
     const latest = tx
       .selectDistinctOn([t.itemId], {
@@ -591,7 +598,10 @@ async function latestRevision(tx: Tx, itemId: string) {
 export async function getManualRevision(actor: SourceStaffActor, itemId: string) {
   return withEditor(
     actor,
-    async (tx) => {
+    async (tx, assignmentId) => {
+      await tx.execute(
+        sql`insert into valo_staff_access_audit(id,assignment_id,actor_id,area,object,reason) values(gen_random_uuid(),${assignmentId}::uuid,${actor.identityId},'content',${`manual_library:${itemId}`},'Read staff library item with active content role and recent MFA')`,
+      );
       const row = await latestRevision(tx, itemId);
       if (!row) throw missing();
       return detail(tx, row);
@@ -894,7 +904,10 @@ function attachment(row: Pick<Revision, "slug" | "version" | "fileBytes" | "file
   };
 }
 export async function privateManualFile(actor: SourceStaffActor, itemId: string, version: number) {
-  return withEditor(actor, async (tx) => {
+  return withEditor(actor, async (tx, assignmentId) => {
+    await tx.execute(
+      sql`insert into valo_staff_access_audit(id,assignment_id,actor_id,area,object,reason) values(gen_random_uuid(),${assignmentId}::uuid,${actor.identityId},'content',${`manual_library_file:${itemId}:v${version}`},'Read staff library revision file with active content role and recent MFA')`,
+    );
     const { valoManualLibrary: t } = await import("@workspace/db");
     return attachment(
       (
@@ -1153,10 +1166,14 @@ export async function retainedDraftStatus(actor: SourceStaffActor) {
       const proposal = await proposedFormText(draft.retainedId);
       if (proposal !== null) proposals.set(draft.retainedId, sha256(proposal));
     }
-  const { library, checks } = await withEditor(actor, async (tx) => {
+  const { library, liveVersions, checks } = await withEditor(actor, async (tx, assignmentId) => {
+    await tx.execute(
+      sql`insert into valo_staff_access_audit(id,assignment_id,actor_id,area,object,reason) values(gen_random_uuid(),${assignmentId}::uuid,${actor.identityId},'content','manual_library:retained','Read retained draft status with active content role and recent MFA')`,
+    );
     const { valoManualLibrary: t, valoManualRegulatoryChecks: c } = await import("@workspace/db");
+    // Hash formText only on the latest revision per item (avoiding a full historical table scan).
     const library = await tx
-      .select({
+      .selectDistinctOn([t.itemId], {
         itemId: t.itemId,
         version: t.version,
         kind: t.kind,
@@ -1167,7 +1184,12 @@ export async function retainedDraftStatus(actor: SourceStaffActor) {
         hasDetails: sql<boolean>`${t.purpose} IS NOT NULL`,
         hasRecord: sql<boolean>`${t.appliesTo} IS NOT NULL`,
       })
-      .from(t);
+      .from(t)
+      .orderBy(t.itemId, desc(t.version));
+    const liveVersions = await tx
+      .select({ itemId: t.itemId, version: t.version })
+      .from(t)
+      .where(eq(t.state, "published"));
     const checks = await tx
       .selectDistinctOn([c.candidateId], {
         candidateId: c.candidateId,
@@ -1177,14 +1199,12 @@ export async function retainedDraftStatus(actor: SourceStaffActor) {
       })
       .from(c)
       .orderBy(c.candidateId, desc(c.checkedAt), desc(c.id));
-    return { library, checks };
+    return { library, liveVersions, checks };
   });
+  const liveByItem = new Map(liveVersions.map((row) => [row.itemId, row.version]));
   const items = new Map<string, { itemId: string; latest: (typeof library)[number]; live: number | null }>();
   for (const row of library) {
-    const item = items.get(row.itemId) ?? { itemId: row.itemId, latest: row, live: null };
-    if (row.version > item.latest.version) item.latest = row;
-    if (row.state === "published") item.live = row.version;
-    items.set(row.itemId, item);
+    items.set(row.itemId, { itemId: row.itemId, latest: row, live: liveByItem.get(row.itemId) ?? null });
   }
   const shownItems = new Set((await releasedManualEntries({ summaryOnly: true })).map((row) => row.itemId));
   const sameIndustry = (kind: string) => kind === "industry_introduction" || kind === "industry_pack";

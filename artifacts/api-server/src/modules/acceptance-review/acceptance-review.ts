@@ -93,13 +93,13 @@ async function casesWithDecisions(tx: Tx, corpus: AcceptanceCorpus) {
 }
 
 /** Work an active reviewer with recent MFA does, in one transaction that holds the reviewer's role. */
-export async function asReviewer<T>(actor: StaffActor, work: (tx: Tx) => Promise<T>) {
+export async function asReviewer<T>(actor: StaffActor, work: (tx: Tx, assignmentId: string) => Promise<T>) {
   assertCapability("content-tools");
   const { db } = await import("@workspace/db");
   try {
     return await db.transaction(async (tx) => {
-      await requireReviewer(tx, actor);
-      return work(tx);
+      const assignment = await requireReviewer(tx, actor);
+      return work(tx, assignment.id);
     });
   } catch (error) {
     // A database the migration has not reached has no reviewer role and no record.
@@ -111,7 +111,13 @@ export async function asReviewer<T>(actor: StaffActor, work: (tx: Tx) => Promise
 
 /** A corpus's cases for an active reviewer. Other staff learn nothing of the corpora's names. */
 export function listAcceptanceCases(actor: StaffActor, corpus: unknown) {
-  return asReviewer(actor, (tx) => casesWithDecisions(tx, corpusOf(corpus)));
+  return asReviewer(actor, async (tx, assignmentId) => {
+    const chosen = corpusOf(corpus);
+    await tx.execute(
+      sql`insert into valo_staff_access_audit(id,assignment_id,actor_id,area,object,reason) values(gen_random_uuid(),${assignmentId}::uuid,${actor.identityId},'reviewer',${`acceptance_cases:${chosen}`},'Read acceptance review cases with active reviewer role and recent MFA')`,
+    );
+    return casesWithDecisions(tx, chosen);
+  });
 }
 
 /**

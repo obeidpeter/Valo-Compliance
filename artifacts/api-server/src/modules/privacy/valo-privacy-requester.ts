@@ -7,6 +7,7 @@ import {
   readVerifiedPrivacyCase,
   respondPrivacyCase,
 } from "./valo-privacy";
+import { authorizeWorkspaceRead } from "../workspaces";
 import { ValoProblem } from "../../platform/valo-problem";
 import { workspaceActorFromRecord } from "../../platform/workspace-context";
 
@@ -38,6 +39,7 @@ export async function requesterPrivacyDetail(identityId: string, id: string) {
   return runInWorkspaceScope(actor.workspaceId, () =>
     db.transaction(async (tx) => {
       const { row, events } = await readVerifiedPrivacyCase(tx, id, actor, { forUpdate: false });
+      if (row.erasurePhase === "not_started") await authorizeWorkspaceRead(tx, actor);
       return privacyDetail(tx, row, events);
     }),
   );
