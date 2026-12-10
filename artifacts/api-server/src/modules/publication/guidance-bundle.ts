@@ -116,9 +116,8 @@ export async function buildGuideCandidate(
   });
   const missingEvidence = [...built.missingEvidence, ...notCurrent];
 
-  // The sources were last read when the newest of them was fetched: that is the check date a guide
-  // can truthfully carry.
-  const checked = new Date(Math.max(...sources.map((s) => Date.parse(s.retrievedAt))));
+  // Use the oldest source capture timestamp so a newer capture never masks an older source's age.
+  const checked = new Date(Math.min(...sources.map((s) => Date.parse(s.retrievedAt))));
   const content = await guidanceCandidate(
     id,
     version,

@@ -28,12 +28,17 @@ const BARE_AMPERSAND = /&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[\dA-Fa-f]+);)/;
  * return, a lone surrogate, or U+FFFE and U+FFFF. */
 const NOT_XML = /[^\t\n\r -퟿-�\u{10000}-\u{10FFFF}]/u;
 
+const safeCodePoint = (code: number) =>
+  Number.isInteger(code) && code >= 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff)
+    ? String.fromCodePoint(code)
+    : "\uFFFD";
+
 const decodeEntities = (text: string) =>
   text.replace(/&(amp|lt|gt|quot|apos|#\d+|#x[\dA-Fa-f]+);/g, (_, entity: string) =>
     entity.startsWith("#x")
-      ? String.fromCodePoint(Number.parseInt(entity.slice(2), 16))
+      ? safeCodePoint(Number.parseInt(entity.slice(2), 16))
       : entity.startsWith("#")
-        ? String.fromCodePoint(Number(entity.slice(1)))
+        ? safeCodePoint(Number(entity.slice(1)))
         : ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" } as Record<string, string>)[entity]!,
   );
 

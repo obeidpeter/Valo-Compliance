@@ -133,19 +133,28 @@ export async function renderDocument(
   const page = printedPage(document, revision, mode);
   const { notice, title, savedLine, fields, blocks } = page;
   if (format === "docx") {
+    const safeTitle = xmlSafeText(title);
+    const safeNotice = xmlSafeText(notice);
+    const safeSavedLine = xmlSafeText(savedLine);
     const children: (Paragraph | Table)[] = [
-      new Paragraph({ text: notice }),
+      new Paragraph({ text: safeNotice }),
       new Paragraph({
         heading: "Title",
         children: [
-          new TextRun({ text: title, color: content.formatting.accent === "forest" ? "214d3b" : "292724" }),
+          new TextRun({
+            text: safeTitle,
+            color: content.formatting.accent === "forest" ? "214d3b" : "292724",
+          }),
         ],
       }),
-      new Paragraph(savedLine),
+      new Paragraph(safeSavedLine),
       ...fields.map(
         ({ name, value }) =>
           new Paragraph({
-            children: [new TextRun({ text: `${name}: `, bold: true }), new TextRun(value)],
+            children: [
+              new TextRun({ text: `${xmlSafeText(name)}: `, bold: true }),
+              new TextRun(xmlSafeText(value)),
+            ],
           }),
       ),
     ];
@@ -153,8 +162,8 @@ export async function renderDocument(
     return Packer.toBuffer(
       new Document({
         creator: "Valo",
-        title,
-        description: notice,
+        title: safeTitle,
+        description: safeNotice,
         styles: {
           default: {
             document: {
@@ -192,16 +201,15 @@ export async function renderDocument(
  * marked to repeat at the top of each page. Two tables in a row are kept apart by an empty paragraph,
  * as Word itself keeps them: with nothing between them, Word and LibreOffice join them into one table,
  * whose heading row is then the first table's (docs/architecture/editor.md, slice 3). */
+const XML_ILLEGAL_CONTROL = /[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/g;
+const xmlSafeText = (value: string) => value.replace(XML_ILLEGAL_CONTROL, "");
+
 export function docxBlocks(blocks: readonly PrintedBlock[], mode: RenderMode = "business_draft") {
   const children: (Paragraph | Table)[] = [];
   for (const block of blocks) {
-    if (block.type === "table" && block.rows.length && children.at(-1) instanceof Table)
-      children.push(new Paragraph({}));
-    if (block.type === "heading")
-      children.push(
-        new Paragraph({ heading: block.level === 3 ? "Heading3" : "Heading2", text: block.text }),
-      );
-    else if (block.type === "table" && block.rows.length)
+    if (block.type === "table") {
+      if (!block.rows.length) continue;
+      if (children.at(-1) instanceof Table) children.push(new Paragraph({}));
       children.push(
         new Table({
           width: { size: 100, type: WidthType.PERCENTAGE },
@@ -211,21 +219,35 @@ export function docxBlocks(blocks: readonly PrintedBlock[], mode: RenderMode = "
                 cantSplit: true,
                 ...(block.headerRows && index === 0 ? { tableHeader: true } : {}),
                 children: (row.length ? row : [""]).map(
-                  (text) => new TableCell({ children: [new Paragraph(text)] }),
+                  (text) => new TableCell({ children: [new Paragraph(xmlSafeText(text))] }),
                 ),
               }),
           ),
         }),
       );
+      continue;
+    }
+    if (block.type === "heading")
+      children.push(
+        new Paragraph({
+          heading: block.level === 3 ? "Heading3" : "Heading2",
+          text: xmlSafeText(block.text),
+        }),
+      );
     else if (block.type === "list")
-      children.push(...block.text.split("\n").map((text) => new Paragraph({ text, bullet: { level: 0 } })));
+      children.push(
+        ...xmlSafeText(block.text)
+          .split("\n")
+          .map((text) => new Paragraph({ text, bullet: { level: 0 } })),
+      );
     else {
-      const part = guidePart(mode, block);
+      const safe = xmlSafeText(block.text);
+      const part = guidePart(mode, { ...block, text: safe });
       children.push(
         new Paragraph({
           children: part
             ? [new TextRun({ text: part.name, bold: true }), new TextRun(part.rest)]
-            : block.text.split("\n").flatMap((text, i) => [new TextRun({ text, break: i ? 1 : 0 })]),
+            : safe.split("\n").flatMap((text, i) => [new TextRun({ text, break: i ? 1 : 0 })]),
         }),
       );
     }
@@ -235,29 +257,39 @@ export function docxBlocks(blocks: readonly PrintedBlock[], mode: RenderMode = "
 async function renderPdf(html: string, notice: string) {
   await acquirePdfSlot();
   let context: BrowserContext | undefined;
-  // A hung render closes only its own context; the shared browser keeps serving others.
-  const timeout = setTimeout(() => {
-    void context?.close().catch(() => {
-      // Expected if the browser already closed or disconnected before the render timeout fired.
-    });
-  }, RENDER_TIMEOUT_MS);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // A hung render rejects and closes only its own context; racing sharedBrowser/newContext
+  // against the timeout guarantees a wedged Chromium IPC can never leak a PDF slot.
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      void context?.close().catch(() => {
+        // Expected if the browser already closed or disconnected before the render timeout fired.
+      });
+      reject(new Error("PDF_RENDER_TIMEOUT"));
+    }, RENDER_TIMEOUT_MS);
+  });
   try {
-    const browser = await sharedBrowser();
-    context = await browser.newContext({ javaScriptEnabled: false, serviceWorkers: "block" });
-    await context.route("**/*", (route) => route.abort("blockedbyclient"));
-    const page = await context.newPage();
-    await page.setContent(html, { waitUntil: "load", timeout: 15000 });
-    return await page.pdf({
-      format: "A4",
-      printBackground: true,
-      displayHeaderFooter: true,
-      headerTemplate: `<div style="font-size:7px;width:100%;text-align:center">${escapeHtml(notice)}</div>`,
-      footerTemplate:
-        '<div style="font-size:8px;width:100%;text-align:center">Valo · <span class="pageNumber"></span> / <span class="totalPages"></span></div>',
-      margin: { top: "25mm", bottom: "20mm", left: "18mm", right: "18mm" },
-    });
+    return await Promise.race([
+      (async () => {
+        const browser = await sharedBrowser();
+        context = await browser.newContext({ javaScriptEnabled: false, serviceWorkers: "block" });
+        await context.route("**/*", (route) => route.abort("blockedbyclient"));
+        const page = await context.newPage();
+        await page.setContent(html, { waitUntil: "load", timeout: 15000 });
+        return await page.pdf({
+          format: "A4",
+          printBackground: true,
+          displayHeaderFooter: true,
+          headerTemplate: `<div style="font-size:7px;width:100%;text-align:center">${escapeHtml(notice)}</div>`,
+          footerTemplate:
+            '<div style="font-size:8px;width:100%;text-align:center">Valo · <span class="pageNumber"></span> / <span class="totalPages"></span></div>',
+          margin: { top: "25mm", bottom: "20mm", left: "18mm", right: "18mm" },
+        });
+      })(),
+      timeout,
+    ]);
   } finally {
-    clearTimeout(timeout);
+    clearTimeout(timer);
     // Best-effort: the context may already be closed by the timeout or a browser crash.
     await context?.close().catch(() => {});
     releasePdfSlot();

@@ -41,6 +41,21 @@ import { privateCleanupAuthority } from "../privacy";
 import { workspaceActorFromRecord } from "../../platform/workspace-context";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+const INLINE_DOCX_MAX_CONCURRENCY = 3;
+let activeInlineDocx = 0;
+const inlineDocxWaiters: Array<() => void> = [];
+async function withInlineDocxSlot<T>(work: () => Promise<T>): Promise<T> {
+  if (activeInlineDocx >= INLINE_DOCX_MAX_CONCURRENCY) {
+    await new Promise<void>((resolve) => inlineDocxWaiters.push(resolve));
+  }
+  activeInlineDocx++;
+  try {
+    return await work();
+  } finally {
+    activeInlineDocx--;
+    inlineDocxWaiters.shift()?.();
+  }
+}
 export function developmentExportsOnly() {
   try {
     assertApplicationRuntime();
@@ -445,7 +460,9 @@ export async function requestExport(actor: WorkspaceActor, documentId: string, k
     }
     if (runQueueId) {
       try {
-        await exitWorkspaceScopeForServiceWork(() => executeExport(target.id, actor.workspaceId, runQueueId));
+        await withInlineDocxSlot(() =>
+          exitWorkspaceScopeForServiceWork(() => executeExport(target.id, actor.workspaceId, runQueueId)),
+        );
       } catch {
         // executeExport already recorded the terminal failure code on valo_export_jobs; surface it cleanly below.
       }
@@ -512,7 +529,9 @@ export async function retryExport(actor: WorkspaceActor, id: string) {
   });
   if (workerPaused() && nextQueueId) {
     try {
-      await exitWorkspaceScopeForServiceWork(() => executeExport(id, actor.workspaceId, nextQueueId));
+      await withInlineDocxSlot(() =>
+        exitWorkspaceScopeForServiceWork(() => executeExport(id, actor.workspaceId, nextQueueId)),
+      );
     } catch {
       // executeExport already recorded the terminal failure code on valo_export_jobs; surface it cleanly below.
     }

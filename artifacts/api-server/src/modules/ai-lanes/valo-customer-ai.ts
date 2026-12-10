@@ -277,13 +277,19 @@ export async function createCustomerAIDraft(
         );
       return { row: old, call: false, lane: "off" as const };
     }
-    // A single cross-workspace budget lock prevents concurrent reservations exceeding the global cost ceiling.
-    await tx.execute(sql`select pg_advisory_xact_lock(760214032)`);
-    const b = await budget(tx, actor.workspaceId, actor.identityId),
-      limits = await allowances(tx),
-      { lane, spend } = await draftingLane(tx, actor.workspaceId);
     const unsupported = unsupportedCustomerInput(input),
       missing = missingCustomerFields(input);
+    const needsLock = !unsupported && !missing.length;
+    // A single cross-workspace budget lock prevents concurrent reservations exceeding the global cost ceiling.
+    // Unsupported or incomplete inputs never call AI, so they avoid contending on the global lock.
+    if (needsLock) await tx.execute(sql`select pg_advisory_xact_lock(760214032)`);
+    const b = needsLock
+        ? await budget(tx, actor.workspaceId, actor.identityId)
+        : { workspaceUsed: 0, globalUsed: 0, userMinuteUsed: 0 },
+      limits = needsLock ? await allowances(tx) : { workspaceDailyLimit: 0, globalDailyLimit: 0 },
+      { lane, spend } = needsLock
+        ? await draftingLane(tx, actor.workspaceId)
+        : { lane: "off" as const, spend: null };
     // Under the standing allowance, the day must have room for this request's own reservation, which
     // the ledger takes again just before the call.
     const standingReached =
@@ -294,10 +300,12 @@ export async function createCustomerAIDraft(
           8192,
         ) >
         spend!.allowanceNano;
+    const standingBusy = lane === "standing" && !standingReached && spend!.inFlight >= 2;
     const standingHalted = lane === "off" && !!spend?.halted && spend.allowanceNano > 0;
     const canCall =
       lane !== "off" &&
       !standingReached &&
+      !standingBusy &&
       !unsupported &&
       !missing.length &&
       b.userMinuteUsed < 5 &&
@@ -315,19 +323,21 @@ export async function createCustomerAIDraft(
       ? unsupportedLimitations(input)
       : standingReached
         ? [dailyAllowanceReachedNotice]
-        : standingHalted
-          ? [dailyAllowanceHaltedNotice]
-          : lane === "off"
-            ? ["AI is disabled. The independent manual editor remains available."]
-            : b.userMinuteUsed >= 5
-              ? [
-                  "The existing five-requests-per-minute AI limit has been reached. Retry after a minute or continue manually.",
-                ]
-              : !canCall && !missing.length
+        : standingBusy
+          ? [draftingBusyNotice]
+          : standingHalted
+            ? [dailyAllowanceHaltedNotice]
+            : lane === "off"
+              ? ["AI is disabled. The independent manual editor remains available."]
+              : b.userMinuteUsed >= 5
                 ? [
-                    "The development daily AI ceiling has been reached. Continue manually or retry after the UTC reset.",
+                    "The existing five-requests-per-minute AI limit has been reached. Retry after a minute or continue manually.",
                   ]
-                : [];
+                : !canCall && !missing.length
+                  ? [
+                      "The development daily AI ceiling has been reached. Continue manually or retry after the UTC reset.",
+                    ]
+                  : [];
     const preview = customerPreview(id, input, status, null, inputHash, canCall ? null : 0, null, extra);
     const [row] = await tx
       .insert(valoAIDrafts)
@@ -348,13 +358,15 @@ export async function createCustomerAIDraft(
           : status === "manual_fallback"
             ? standingReached
               ? "AI_DAILY_ALLOWANCE_REACHED"
-              : standingHalted
-                ? "AI_DAILY_ALLOWANCE_HALTED"
-                : lane === "off" && !hasApprovedInferenceContext("customer")
-                  ? "AI_MANAGED_BUDGET_HELD"
-                  : b.userMinuteUsed >= 5
-                    ? "AI_MINUTE_QUOTA"
-                    : "AI_DISABLED_OR_DAILY_QUOTA"
+              : standingBusy
+                ? "AI_DRAFTING_BUSY"
+                : standingHalted
+                  ? "AI_DAILY_ALLOWANCE_HALTED"
+                  : lane === "off" && !hasApprovedInferenceContext("customer")
+                    ? "AI_MANAGED_BUDGET_HELD"
+                    : b.userMinuteUsed >= 5
+                      ? "AI_MINUTE_QUOTA"
+                      : "AI_DISABLED_OR_DAILY_QUOTA"
             : null,
       })
       .returning();
@@ -405,10 +417,13 @@ export async function createCustomerAIDraft(
             ]
           : [],
     );
+    const releaseReservation =
+      calls === 0 && result.runs.length > 0 && result.runs.every((r) => !r.outboundAttempted);
     const [updated] = await tx
       .update(valoAIDrafts)
       .set({
         status: preview.status,
+        ...(releaseReservation ? { budgetReserved: false } : {}),
         preview,
         plan,
         providerRuns: result.runs,
@@ -485,27 +500,51 @@ export async function acceptCustomerAIDraft(actor: WorkspaceActor, id: string, r
       .where(and(eq(valoAIDrafts.workspaceId, actor.workspaceId), eq(valoAIDrafts.id, id)))
       .for("update");
     if (!row) throw new ValoProblem(404, "AI preview not found");
-    const preview = serializeAIPreview(row);
-    if (row.acceptedDocumentId) {
-      if ((row.preview as Record<string, unknown>).acceptedSelectionHash !== selectionHash)
+    let currentRow = row;
+    if (currentRow.status === "running" && Date.now() - currentRow.createdAt.getTime() > 90000) {
+      const p = serializeAIPreview(currentRow);
+      const fallbackPreview = {
+        ...p,
+        status: "manual_fallback",
+        providerCalls: null,
+        limitations: [
+          ...p.limitations,
+          "AI request was interrupted. Provider completion is unknown; it was not automatically retried. Continue from supplied fields.",
+        ],
+      };
+      const [recovered] = await tx
+        .update(valoAIDrafts)
+        .set({
+          status: "manual_fallback",
+          preview: fallbackPreview,
+          failureCode: "AI_INTERRUPTED_COMPLETION_UNKNOWN",
+          updatedAt: new Date(),
+        })
+        .where(eq(valoAIDrafts.id, id))
+        .returning();
+      currentRow = recovered!;
+    }
+    const preview = serializeAIPreview(currentRow);
+    if (currentRow.acceptedDocumentId) {
+      if ((currentRow.preview as Record<string, unknown>).acceptedSelectionHash !== selectionHash)
         throw new ValoProblem(
           409,
           "This preview is already saved. Open its existing document to edit, rather than silently replacing it.",
         );
-      return row.acceptedDocumentId;
+      return currentRow.acceptedDocumentId;
     }
-    if (["running", "unsupported"].includes(row.status))
+    if (["running", "unsupported"].includes(currentRow.status))
       throw new ValoProblem(
         422,
         "This preview cannot be saved yet. Continue in the independent manual editor.",
       );
-    if (input.content.financialInput?.kind !== row.task)
+    if (input.content.financialInput?.kind !== currentRow.task)
       throw new ValoProblem(422, "Keep the matching structured financial model.");
     const docId = await createDocumentInTransaction(
       tx,
       actor,
       input,
-      row.status === "ready" ? "customer_ai" : "manual",
+      currentRow.status === "ready" ? "customer_ai" : "manual",
     );
     await tx
       .update(valoAIDrafts)

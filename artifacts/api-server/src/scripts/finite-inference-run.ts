@@ -451,6 +451,61 @@ async function main() {
         );
         return;
       }
+      if (
+        report.kind === "editorial-case-finite-preparation-v1" ||
+        report.kind === "checker-challenge-finite-preparation-v1"
+      ) {
+        if (report.proposals?.length !== 1) throw Error("PREPARED_PACKET_CHANGED");
+        const proposal = report.proposals[0],
+          manifest = proposal.manifest as FiniteManifest,
+          first = manifest?.works?.[0];
+        if (!first || Date.parse(proposal.expiresAt) <= Date.now()) throw Error("PREPARED_MANIFEST_EXPIRED");
+        const pkg = await prepareFiniteAllocationPackage(
+          new Date(report.package.preparedAt),
+          report.package.supportedPreparers,
+        );
+        if (requestDigest(pkg) !== requestDigest(report.package)) throw Error("PREPARED_PACKAGE_CHANGED");
+        if (report.kind === "editorial-case-finite-preparation-v1") {
+          if (!first.bindings.caseId) throw Error("PREPARED_PACKET_CHANGED");
+          const { prepareEditorialCaseManifest } = await import("../modules/editorial");
+          const expected = prepareEditorialCaseManifest(
+            first.bindings.caseId,
+            { packageId: allocationPackageId(pkg) },
+            new Date(manifest.preparedAt),
+          );
+          const rebuilt = finiteManifestProposal(expected, proposal.expiresAt);
+          if (requestDigest(rebuilt) !== requestDigest(proposal)) throw Error("PREPARED_PACKET_CHANGED");
+        } else {
+          const rebuilt = finiteManifestProposal(manifest, proposal.expiresAt);
+          if (
+            manifest.packageId !== allocationPackageId(pkg) ||
+            requestDigest(rebuilt) !== requestDigest(proposal)
+          )
+            throw Error("PREPARED_PACKET_CHANGED");
+        }
+        for (const item of manifest.works) await assertFiniteWorkBindings(item);
+        const live = await new InferenceBudgetStore(pool, "public", "additional-new").inspect();
+        console.log(
+          JSON.stringify({
+            kind: report.kind,
+            verifiedWorkItems: manifest.works.length,
+            manifests: 1,
+            caseId: first.bindings.caseId ?? null,
+            manifestHash: proposal.manifestHash,
+            expiresAt: proposal.expiresAt,
+            worstCaseReservationNanoUsd: proposal.worstCaseReservationNanoUsd,
+            currentCapacitySufficient:
+              live.uncommittedCapacityNanoUsd !== null &&
+              BigInt(live.uncommittedCapacityNanoUsd) >= BigInt(proposal.worstCaseReservationNanoUsd),
+            enabled: false,
+            ownerApproved: false,
+            approvalRowsWritten: 0,
+            providerCalls: 0,
+            authorizesDispatch: false,
+          }),
+        );
+        return;
+      }
       const packet = report.decisionPacket;
       if (!packet || Date.parse(packet.expiresAt) <= Date.now()) throw Error("PREPARED_MANIFEST_EXPIRED");
       const currentPackage = await prepareFiniteAllocationPackage(

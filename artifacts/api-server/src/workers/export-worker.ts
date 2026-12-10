@@ -15,7 +15,7 @@ import {
   WORKSPACE_EXPORT_QUEUE,
 } from "../modules/privacy";
 import { db, pool, valoExportJobs } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { exportQueue, EXPORT_QUEUE } from "../modules/exports";
 import { executeExport, developmentExportsOnly } from "../modules/exports";
 import { closeRenderer } from "../lib/valo-render";
@@ -166,10 +166,13 @@ startup = (async () => {
   await publishHeartbeat();
   await boss.start();
   if (stopping) return;
+  const operationsConcurrency = operationsEnabled
+    ? Math.max(1, Math.min(domains.length, Math.max(2, (pool.options.max ?? 10) - 5)))
+    : 0;
   const exportConcurrency = exportWorkerConcurrency(
     setting("VALO_EXPORT_CONCURRENCY"),
     pool.options.max ?? 10,
-    domains.length,
+    operationsConcurrency,
   );
   await boss.work(
     EXPORT_QUEUE,
@@ -209,11 +212,12 @@ startup = (async () => {
       await executeWorkspaceExport(input.jobId, input.workspaceId, entry.id);
     }
   });
-  // Each domain's job runs on its own, so all the profile's tasks can run at once, as the minute loop did.
+  // Cap concurrent operational domains to the pool budget so parallel scheduled tasks never starve
+  // exports, outbox dispatch, or worker heartbeats.
   if (operationsEnabled && !stopping)
     await boss.work(
       OPERATIONS_QUEUE,
-      { batchSize: 1, localConcurrency: domains.length, pollingIntervalSeconds: 2 },
+      { batchSize: 1, localConcurrency: operationsConcurrency, pollingIntervalSeconds: 2 },
       async (jobs) => {
         for (const job of jobs) await runOperationalJob(job.data);
       },
@@ -312,12 +316,15 @@ async function dispatch() {
       })
       .from(valoExportJobs)
       .where(eq(valoExportJobs.status, "queued"))
+      .orderBy(asc(valoExportJobs.createdAt), asc(valoExportJobs.id))
       .limit(25);
     for (const job of pending) {
       if (stopping) break;
       await boss.send(EXPORT_QUEUE, { jobId: job.id, workspaceId: job.workspaceId }, { id: job.queueId });
     }
-    succeeded = operationsHealthy(operationalHealth);
+    // Worker readiness tracks core loop, DB login, queue/schedule integrity, and outbox dispatch;
+    // transient operational-domain failures are surfaced on valo.worker.operations without crash-looping.
+    succeeded = true;
   } catch (error) {
     logger.error({ event: "export.dispatch_failed", err: error });
   } finally {
@@ -326,9 +333,24 @@ async function dispatch() {
       await publishHeartbeat();
       if (!stopping && Date.now() - operationalCheckedAt >= 60000) {
         operationalCheckedAt = Date.now();
-        const sample = await collectOperationalSample((text) => {
-          const config = { text, query_timeout: 1500 };
-          return pool.query(config);
+        const sample = await collectOperationalSample(async (text) => {
+          const client = await pool.connect();
+          let broken = false;
+          try {
+            await client.query("BEGIN READ ONLY");
+            await client.query("SET LOCAL statement_timeout = '2000ms'");
+            const config = { text, query_timeout: 2200 };
+            const result = await client.query<{ value: unknown }>(config);
+            await client.query("COMMIT");
+            return result;
+          } catch (error) {
+            await client.query("ROLLBACK").catch(() => {
+              broken = true;
+            });
+            throw error;
+          } finally {
+            client.release(broken);
+          }
         });
         const alerts = await recordOperationalAlerts(sample);
         // The journal on this disk comes first; the database's journal, which staff read, then takes
@@ -341,7 +363,7 @@ async function dispatch() {
           process.send(
             {
               type: "valo.worker.operations",
-              healthy: alerts.active.length === 0,
+              healthy: alerts.active.length === 0 && operationsHealthy(operationalHealth),
               checkedAt: sample.checkedAt,
             },
             () => {},

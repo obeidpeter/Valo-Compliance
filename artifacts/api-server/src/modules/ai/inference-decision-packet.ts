@@ -31,10 +31,8 @@ export function buildFiniteDecisionPacket(
     inferenceProposal.fallback.outputTokens,
   );
   const cost = perAttempt * BigInt(attempts);
-  if (
-    attempts > inferenceProposal.lanes.publication.slots ||
-    cost > BigInt(additionalInferenceAllocation.capNanoUsd)
-  )
+  const maxTotalSlots = Object.values(inferenceProposal.lanes).reduce((sum, lane) => sum + lane.slots, 0);
+  if (attempts > maxTotalSlots || cost > BigInt(additionalInferenceAllocation.capNanoUsd))
     throw Error("PREPARED_ROSTER_EXCEEDS_ALLOCATION");
   const manifests = proposals.map((p, index) => {
     const artifact = artifacts[index]!;

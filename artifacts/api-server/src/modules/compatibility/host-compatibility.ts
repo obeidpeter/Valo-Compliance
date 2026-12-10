@@ -85,17 +85,21 @@ export function connectionBudget(env: Environment) {
     configuredPoolMax(env.VALO_CUSTOMER_DB_POOL_MAX) +
     2 * SERVICE_LOGIN_POOL_MAX +
     ERASURE_LOCK_POOL_MAX;
+  const rawApiReplicas = env.VALO_API_REPLICAS ?? "1";
+  if (!/^[1-9][0-9]?$/.test(rawApiReplicas)) throw Object.assign(Error(), { code: "INVALID_API_REPLICAS" });
+  const apiReplicas = Number(rawApiReplicas);
   const replicas = env.VALO_WORKER_REPLICAS ?? "1";
   const valid = workerPaused(env) ? replicas === "0" : /^[1-9][0-9]?$/.test(replicas);
   if (!valid) throw Object.assign(Error(), { code: "INVALID_WORKER_REPLICAS" });
   const workers = Number(replicas);
+  const api = pools * apiReplicas;
   const worker = workers ? pools + QUEUE_POOL_MAX : 0;
   return {
-    api: pools,
+    api,
     worker,
     workers,
     operator: OPERATOR_CONNECTIONS,
-    total: pools + workers * worker + OPERATOR_CONNECTIONS,
+    total: api + workers * worker + OPERATOR_CONNECTIONS,
   };
 }
 

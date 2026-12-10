@@ -21,15 +21,22 @@ export type VerifiedSourceCapture = {
 
 const captureFor = async (reader: SourceReader, url: string, snapshotId: string) =>
   (
-    await reader.execute(sql`select s.*,w.last_raw_hash,w.checked_at,w.failure_code,w.stopped_at from valo_source_snapshots s
-   join valo_source_watches w on w.source_id=s.source_id where s.id=${snapshotId}::uuid and s.url=${url} and w.url=${url}`)
+    await reader.execute(sql`select s.*,w.last_raw_hash,w.checked_at,w.failure_code,w.stopped_at,reg.url as registered_url
+   from valo_source_snapshots s
+   join valo_source_watches w on w.source_id=s.source_id
+   left join lateral (
+     select r.url, r.status from valo_source_register r
+     where r.source_id=s.source_id order by r.version desc limit 1
+   ) reg on reg.status='active'
+   where s.id=${snapshotId}::uuid and s.url=${url} and w.url=${url}`)
   ).rows[0];
 
 /** Whether a capture is the source watch's current, successful one, checked within a day. */
 export function currentCapture(snapshot: Record<string, unknown> | undefined, url: string, now: Date) {
   return (
     !!snapshot &&
-    allSourceLeads.some((s) => s.id === snapshot.source_id && s.url === url) &&
+    (allSourceLeads.some((s) => s.id === snapshot.source_id && s.url === url) ||
+      snapshot.registered_url === url) &&
     snapshot.status === "retrieved_unreviewed" &&
     !snapshot.failure_code &&
     !!snapshot.raw_object_key &&
@@ -58,9 +65,11 @@ export async function verifyReleasedSources(
   const bundle = releaseEvidence(raw) ?? publicationSchema.parse(raw);
   const captures: VerifiedSourceCapture[] = [];
   for (const source of bundle.sources) {
-    if (!allSourceLeads.some((s) => s.url === source.url) || !snapshotIds[source.id])
-      throw Error("SOURCE_SNAPSHOT_BINDING_REQUIRED");
+    if (!snapshotIds[source.id]) throw Error("SOURCE_SNAPSHOT_BINDING_REQUIRED");
     const snapshot = await captureFor(reader, source.url, snapshotIds[source.id]!);
+    const knownUrl =
+      allSourceLeads.some((s) => s.url === source.url) || snapshot?.registered_url === source.url;
+    if (!knownUrl) throw Error("SOURCE_SNAPSHOT_BINDING_REQUIRED");
     if (!currentCapture(snapshot, source.url, now)) throw Error("SOURCE_CURRENT_CAPTURE_REQUIRED");
     const text = await readText(String(snapshot!.id), String(snapshot!.text_checksum));
     if (
@@ -110,12 +119,14 @@ export async function inspectReleasedSources(
   for (const source of bundle.sources) {
     const snapshotId = snapshotIds[source.id] ?? null;
     const entry = { bundleSourceId: source.id, snapshotId, checkedAt: null, missingQuotes: [] };
-    if (!snapshotId || !allSourceLeads.some((s) => s.url === source.url)) {
+    if (!snapshotId) {
       inspected.push({ ...entry, state: "no_copy" });
       continue;
     }
     const snapshot = await captureFor(reader, source.url, snapshotId);
-    if (!snapshot) {
+    const knownUrl =
+      allSourceLeads.some((s) => s.url === source.url) || snapshot?.registered_url === source.url;
+    if (!snapshot || !knownUrl) {
       inspected.push({ ...entry, state: "no_copy" });
       continue;
     }

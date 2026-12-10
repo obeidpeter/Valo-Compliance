@@ -69,9 +69,11 @@ type TokenizedLibraryItem = {
   topics: ReturnType<typeof read>;
   whole: ReturnType<typeof read>;
 };
-const tokenizedItems = new WeakMap<ReleasedLibraryItem, TokenizedLibraryItem>();
+const TOKENIZED_CACHE_MAX = 500;
+const tokenizedItems = new Map<string, TokenizedLibraryItem>();
 function tokenizeItem(item: ReleasedLibraryItem): TokenizedLibraryItem {
-  let cached = tokenizedItems.get(item);
+  const key = `${item.id}\0${item.title}\0${item.summary}\0${item.industry}\0${item.type}\0${item.category ?? ""}`;
+  let cached = tokenizedItems.get(key);
   if (cached) return cached;
   const title = read(item.title);
   const topics = read(
@@ -93,7 +95,11 @@ function tokenizeItem(item: ReleasedLibraryItem): TokenizedLibraryItem {
     ].join(" "),
   );
   cached = { title, topics, whole };
-  tokenizedItems.set(item, cached);
+  if (tokenizedItems.size >= TOKENIZED_CACHE_MAX) {
+    const oldest = tokenizedItems.keys().next().value;
+    if (oldest !== undefined) tokenizedItems.delete(oldest);
+  }
+  tokenizedItems.set(key, cached);
   return cached;
 }
 /** Whether a text has a word that begins with this one, or with the word it comes from. */

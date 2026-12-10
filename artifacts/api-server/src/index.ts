@@ -1,9 +1,11 @@
+import { pool } from "@workspace/db";
 import { initializeApplicationRuntime } from "./platform/valo-runtime-activation";
 import { allows } from "./platform/profile-capabilities";
 import app from "./app";
 import { logger } from "./platform/logger";
 import { setting } from "./platform/settings";
 import { pageTimingsOn, startPageTimingWriter, startRequestCountWriter } from "./modules/operations";
+import { closePrivacyErasureLocks } from "./modules/privacy";
 import { logConnectionFailures } from "./platform/database-failures";
 import { requestLimits } from "./lib/valo-quota-policy";
 
@@ -44,9 +46,12 @@ const stopTimings = pageTimingsOn() ? startPageTimingWriter(logger) : async () =
 
 for (const signal of ["SIGTERM", "SIGINT"] as const)
   process.once(signal, () => {
-    // The last minute's counts are written once no request is left.
+    // The last minute's counts are written once no request is left, then DB pools close cleanly.
     server.close(
-      () => void Promise.allSettled([stopCounting(), stopTimings()]).finally(() => process.exit(0)),
+      () =>
+        void Promise.allSettled([stopCounting(), stopTimings()])
+          .then(() => Promise.allSettled([closePrivacyErasureLocks(), pool.end()]))
+          .finally(() => process.exit(0)),
     );
     setTimeout(() => process.exit(1), 75000).unref();
   });

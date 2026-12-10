@@ -157,9 +157,8 @@ export async function buildLawTemplateCandidate(
   });
   const missingEvidence = [...built.missingEvidence, ...notCurrent];
 
-  // The sources were last read when the newest of them was fetched: the check date the template can
-  // truthfully carry.
-  const reviewedAt = new Date(Math.max(...sources.map((s) => Date.parse(s.retrievedAt)))).toISOString();
+  // Use the oldest source capture timestamp so a newer capture never masks an older source's age.
+  const reviewedAt = new Date(Math.min(...sources.map((s) => Date.parse(s.retrievedAt)))).toISOString();
   const reviewBy = new Date(Date.parse(reviewedAt) + TEMPLATE_LAW_REVIEW_DAYS * 86_400_000).toISOString();
   const document = lawTemplateDocument({
     title: intake.section.title,

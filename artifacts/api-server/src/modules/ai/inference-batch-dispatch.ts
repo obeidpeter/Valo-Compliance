@@ -227,25 +227,36 @@ export class FiniteInferenceDispatcher {
       throw Error("WORK_REQUEST_MISMATCH");
     return work;
   }
+  private async readBudgetState(c: import("pg").PoolClient): Promise<BudgetState> {
+    const selected = await c.query(
+      `SELECT state, policy_hash FROM "${this.store.schemaName()}".valo_inference_budgets WHERE id=$1`,
+      [this.store.allocationId()],
+    );
+    const row = selected.rows[0];
+    if (!row) throw Error("BUDGET_INSPECTION_UNAVAILABLE");
+    if (row.policy_hash !== requestDigest(inferenceProposal))
+      throw Error("BUDGET_POLICY_CHANGED_REVIEW_REQUIRED");
+    return row.state as BudgetState;
+  }
   async withWork<T>(batchId: string, key: string, fn: () => Promise<T>) {
     const checked = await this.checkBindings(batchId, (m) => [this.primaryWork(m, key)]);
-    const lane = await this.store.mutate("batch-authority-checked", async (s, c) => {
+    const lane = await this.store.read(async (c) => {
       const { manifest } = await this.batch(c, batchId),
         work = this.primaryWork(manifest, key);
       this.assertChecked(checked, [work]);
-      return { state: s, value: work.lane };
+      return work.lane;
     });
     return this.context.run({ batchId, key, rootKey: key, lane }, fn);
   }
   async withPair<T>(batchId: string, pairKey: string, fn: () => Promise<T>) {
     const checked = await this.checkBindings(batchId, (m) => this.pair(m, pairKey));
-    const lane = await this.store.mutate("batch-pair-authority-checked", async (s, c) => {
+    const lane = await this.store.read(async (c) => {
       const { manifest } = await this.batch(c, batchId),
         pair = this.pair(manifest, pairKey);
       this.assertChecked(checked, pair);
       // The actual caller performs its plan/quota preflight first. The first
       // complete() atomically reserves both roles just before dispatch.
-      return { state: s, value: pair[0]!.lane };
+      return pair[0]!.lane;
     });
     return this.context.run({ batchId, key: null, pair: pairKey, lane }, fn);
   }
@@ -255,11 +266,11 @@ export class FiniteInferenceDispatcher {
     const pairKey = ctx.pair,
       roleWork = (m: FiniteManifest) => this.pair(m, pairKey).find((w) => w.role === role)!;
     const checked = await this.checkBindings(ctx.batchId, (m) => [roleWork(m)]);
-    const key = await this.store.mutate("batch-review-role-checked", async (s, c) => {
+    const key = await this.store.read(async (c) => {
       const { manifest } = await this.batch(c, ctx.batchId),
         work = roleWork(manifest);
       this.assertChecked(checked, [work]);
-      return { state: s, value: work.key };
+      return work.key;
     });
     return this.context.run({ ...ctx, key }, fn);
   }
@@ -269,15 +280,16 @@ export class FiniteInferenceDispatcher {
     if (attempt === 1) return fn();
     if (attempt !== 2) throw Error("RETRY_NOT_ALLOWLISTED");
     const checked = await this.checkBindings(ctx.batchId, (m) => [this.retryWork(m, ctx.rootKey)]);
-    const key = await this.store.mutate("batch-retry-checked", async (s, c) => {
+    const key = await this.store.read(async (c) => {
       const { manifest } = await this.batch(c, ctx.batchId),
         work = this.retryWork(manifest, ctx.rootKey);
+      const s = await this.readBudgetState(c);
       // Only a received/settled schema failure can use the separately approved
       // retry. A timeout or unknown provider completion is never retried here.
       if (s.entries.find((e) => e.runKey === `${ctx.batchId}:${ctx.rootKey}`)?.status !== "settled")
         throw Error("RETRY_REQUIRES_SETTLED_PRIOR_ATTEMPT");
       this.assertChecked(checked, [work]);
-      return { state: s, value: work.key };
+      return work.key;
     });
     return this.context.run({ ...ctx, key }, fn);
   }
@@ -349,8 +361,8 @@ export class FiniteInferenceDispatcher {
           const pair = this.pair(manifest, work.pair);
           this.assertChecked(checked, pair);
           s = this.reservePair(s, pair, ctx.batchId, row.manifest_hash);
-        } else
-          s = reserveBudget(
+        } else {
+          const reserved = reserveBudget(
             s,
             {
               enabled: true,
@@ -360,7 +372,45 @@ export class FiniteInferenceDispatcher {
               contextCapacityVerified: true,
             },
             input,
-          ).state;
+          );
+          if (!reserved.dispatch) {
+            const sourceEntry = s.entries.find(
+              (e) =>
+                e.status === "settled" &&
+                !e.legacy &&
+                e.resultRef === reserved.reuse &&
+                (e.freshUntil ?? 0) > input.now,
+            );
+            const sep = sourceEntry?.runKey.indexOf(":") ?? -1;
+            const priorBatchId = sep > 0 ? sourceEntry!.runKey.slice(0, sep) : null;
+            const priorKey = sep > 0 ? sourceEntry!.runKey.slice(sep + 1) : null;
+            const priorRow =
+              priorBatchId && priorKey
+                ? (
+                    await c.query(
+                      `SELECT results FROM "${this.store.schemaName()}".valo_inference_batches WHERE id=$1`,
+                      [priorBatchId],
+                    )
+                  ).rows[0]
+                : null;
+            const priorResult = priorKey
+              ? (priorRow?.results?.[priorKey] as ManagedCompletionResult | undefined)
+              : undefined;
+            if (!priorResult || requestDigest(priorResult) !== reserved.reuse)
+              throw Error("BOUND_RESULT_UNAVAILABLE");
+            if (!validReceipt(priorResult, request.model)) throw Error("RETAINED_PROVIDER_RECEIPT_INVALID");
+            return {
+              state: s,
+              value: {
+                key,
+                reused: priorResult,
+                manifestHash: row.manifest_hash,
+                expiresAt: inferenceTimestamp(row.expires_at),
+              },
+            };
+          }
+          s = reserved.state;
+        }
       }
       // Reuse above is free; every new transport admission below must observe
       // holds established since reservation, including by its sibling role.
@@ -383,15 +433,19 @@ export class FiniteInferenceDispatcher {
           if (row.manifest_hash !== admission.manifestHash) throw Error("INFERENCE_MANIFEST_CHANGED");
           return [this.requestedWork(m, workKey, lane, request)];
         });
-        await this.store.mutate("batch-outbound-revalidated", async (s, c) => {
+        await this.store.read(async (c) => {
+          const paused = await c.query(
+            `SELECT 1 FROM public.valo_safety_switches WHERE key='all_ai' AND enabled=false LIMIT 1`,
+          );
+          if (paused.rows.length > 0) throw Error("AI_SAFETY_SWITCH_PAUSED");
           const { row, manifest } = await this.batch(c, ctx.batchId);
           if (row.manifest_hash !== admission.manifestHash) throw Error("INFERENCE_MANIFEST_CHANGED");
           const work = this.requestedWork(manifest, workKey, lane, request);
+          const s = await this.readBudgetState(c);
           if (s.entries.find((e) => e.runKey === admission.key)?.status !== "dispatched")
             throw Error("ATTEMPT_ALREADY_DISPATCHED_OR_UNKNOWN");
           this.assertChecked(outbound, [work]);
           assertFinancialDispatchAllowed(s);
-          return { state: s, value: undefined };
         });
       };
       // All transports get a last check at invocation. The real SDK adapter

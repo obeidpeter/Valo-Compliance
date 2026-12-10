@@ -356,8 +356,12 @@ export async function collectOperationalSample(
         const start = performance.now();
         let timer: ReturnType<typeof setTimeout> | undefined;
         try {
+          const pending = query(sql);
+          void pending.catch(() => {
+            /* Swallow late probe rejection if Promise.race already timed out. */
+          });
           const result = await Promise.race([
-            query(sql),
+            pending,
             new Promise<never>((_, reject) => {
               timer = setTimeout(() => reject(Error("PROBE_TIMEOUT")), 2000);
             }),
@@ -742,7 +746,8 @@ async function underAlertFileLock<T>(directory: string, work: () => Promise<T>) 
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
       try {
-        if (Date.now() - (await stat(lock)).mtimeMs > 5000) {
+        const st = await stat(lock);
+        if (Date.now() - st.mtimeMs > 5000) {
           const pid = Number(await readFile(lock, "utf8"));
           let alive = false;
           if (Number.isSafeInteger(pid) && pid > 0)
@@ -752,7 +757,10 @@ async function underAlertFileLock<T>(directory: string, work: () => Promise<T>) 
             } catch {
               // Expected: signal 0 throws when the lock holder no longer exists.
             }
-          if (!alive) await unlink(lock);
+          if (!alive) {
+            const current = await stat(lock);
+            if (current.mtimeMs === st.mtimeMs && current.size === st.size) await unlink(lock);
+          }
         }
       } catch {
         // Expected race: another process released or replaced the lock; retry below.

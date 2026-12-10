@@ -87,7 +87,9 @@ export async function claimSourceCheck(now = new Date()): Promise<Claim | null> 
     const row = (
       await tx.execute(sql`select j.id,j.source_id,j.attempts,w.stopped_at from valo_source_check_jobs j
    join valo_source_watches w on w.source_id=j.source_id
-   where j.status='pending' or (j.status='running' and j.lease_until<=${now}) order by j.created_at,j.id for update of j skip locked limit 1`)
+   where (j.status='pending' and (j.lease_until is null or j.lease_until<=${now}))
+      or (j.status='running' and j.lease_until<=${now})
+   order by j.created_at,j.id for update of j skip locked limit 1`)
     ).rows[0];
     if (!row) return null;
     // A job queued before its source was retired fetches nothing.
@@ -156,6 +158,19 @@ export async function completeSourceCheckIn(
     snapshot.raw_object_key &&
     snapshot.text_object_key;
   const failure = okay ? null : String(snapshot?.failure_code ?? "SOURCE_CAPTURE_UNCONFIRMED");
+  // Transient .gov.ng network/DNS/5xx/429 hiccups retry up to 3 attempts with backoff before marking the
+  // watch failed and holding live dependants.
+  const transientFailure =
+    failure !== null &&
+    (failure === "SOURCE_DNS_TIMEOUT" ||
+      failure.startsWith("SOURCE_TRANSPORT_") ||
+      /^SOURCE_HTTP_(?:429|5\d\d)$/.test(failure));
+  if (!okay && transientFailure && Number(job.attempts) < 3) {
+    const backoffMs = Number(job.attempts) * 300_000;
+    await tx.execute(sql`update valo_source_check_jobs set status='pending',snapshot_id=${snapshot ? String(snapshot.id) : null}::uuid,
+     result=${failure},lease_token=null,lease_until=${new Date(+now + backoffMs)} where id=${claim.id}::uuid`);
+    return true;
+  }
   const current =
     okay && prior.last_snapshot_id
       ? (

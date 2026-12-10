@@ -174,9 +174,14 @@ export function startRequestCountWriter(log: Log, counts: RequestCounts = reques
       }
       const hadActivity = !("error" in result) && result.written > 0;
       if (useDefaultPool && workerPaused() && (removedAt === 0 || hadActivity)) {
-        await foldHistoryDigestChanges(undefined, 5_000).catch((error: unknown) =>
-          log.warn({ event: "operations.history_digest_changes_unfolded", err: error }),
-        );
+        try {
+          for (let batch = 0; batch < 4; batch++) {
+            const folded = await foldHistoryDigestChanges(undefined, 5_000);
+            if (folded < 5_000) break;
+          }
+        } catch (error: unknown) {
+          log.warn({ event: "operations.history_digest_changes_unfolded", err: error });
+        }
       }
       if ((removedAt === 0 || hadActivity) && Date.now() - removedAt >= 3_600_000) {
         removedAt = Date.now();

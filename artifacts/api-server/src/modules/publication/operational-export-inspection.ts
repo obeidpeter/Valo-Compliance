@@ -52,20 +52,36 @@ export async function inspectOperationalExports(
     docxUnsafe = false;
   if (files.docx.length <= 10 * 1024 * 1024)
     try {
+      let inspectedEntries = 0;
+      let inspectedBytes = 0;
       const archive = unzipSync(files.docx, {
         filter: (entry) => {
-          if (/vbaProject|\.exe$|\.js$/i.test(entry.name)) docxUnsafe = true;
-          return (
-            ["word/document.xml", "word/_rels/document.xml.rels"].includes(entry.name) &&
-            entry.originalSize <= 2 * 1024 * 1024
-          );
+          if (/vbaProject|activeX\/|embeddings\/|\.(exe|js|vbs|bin)$/i.test(entry.name)) docxUnsafe = true;
+          const lower = entry.name.toLowerCase();
+          if (!lower.endsWith(".xml") && !lower.endsWith(".rels")) return false;
+          inspectedEntries++;
+          inspectedBytes += entry.originalSize;
+          if (
+            inspectedEntries > 200 ||
+            entry.originalSize > 2 * 1024 * 1024 ||
+            inspectedBytes > 10 * 1024 * 1024
+          ) {
+            docxUnsafe = true;
+            return false;
+          }
+          return true;
         },
       });
       const xml = archive["word/document.xml"] ? strFromU8(archive["word/document.xml"]) : "";
-      const relations = archive["word/_rels/document.xml.rels"]
-        ? strFromU8(archive["word/_rels/document.xml.rels"])
-        : "";
-      docxUnsafe ||= /<!DOCTYPE|<!ENTITY/i.test(xml) || /TargetMode=["']External/i.test(relations);
+      for (const [name, content] of Object.entries(archive)) {
+        const lower = name.toLowerCase();
+        const text = strFromU8(content);
+        if (lower.endsWith(".rels")) {
+          if (/<!DOCTYPE|<!ENTITY|TargetMode=["']External/i.test(text)) docxUnsafe = true;
+        } else if (lower.endsWith(".xml")) {
+          if (/<!DOCTYPE|<!ENTITY|<[A-Za-z0-9_.-]*:?attachedTemplate\b/i.test(text)) docxUnsafe = true;
+        }
+      }
       docxParsed = /<w:document\b/.test(xml) && /<w:body>/.test(xml) && !docxUnsafe;
       docxText = decodeXML(xml.replace(/<\/w:p>|<\/w:tr>/g, " ").replace(/<[^>]*>/g, ""));
     } catch {
