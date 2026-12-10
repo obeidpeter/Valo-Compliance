@@ -230,7 +230,7 @@ export function PrivacyPage() {
                       name="kind"
                       checked={kind === k.v}
                       onChange={() => setKind(k.v)}
-                      className="mt-0.5 h-4 w-4 accent-[hsl(155_42%_21%)]"
+                      className="mt-0.5 h-4 w-4 accent-primary"
                       data-testid={"radio-privacy-" + k.v}
                     />
                     <span>
@@ -266,7 +266,7 @@ export function PrivacyPage() {
                   type="checkbox"
                   checked={ack}
                   onChange={(e) => setAckChecked(e.target.checked)}
-                  className="mt-1 h-4 w-4 accent-[hsl(155_42%_21%)]"
+                  className="mt-1 h-4 w-4 accent-primary"
                   data-testid="checkbox-privacy-ack"
                 />
                 <span>

@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { useUser } from "@clerk/react";
 import { ArrowRight, CalendarPlus, Download, FilePlus2, ListTodo, UserRound } from "lucide-react";
 import {
+  listTasks,
   useGetWorkspace,
   useListAssessments,
   useListDocuments,
@@ -73,7 +74,10 @@ export default function WorkspaceHome() {
   const showStarterMap = ws.isSuccess && documents === 0 && !profile;
   const upcomingTasks = (openTasks.data?.items ?? []).slice(0, 2);
   const datedOpenTasks = useMemo(
-    () => (openTasks.data?.items ?? []).filter((task) => task.dueDate && task.state !== "completed_by_user"),
+    () =>
+      (openTasks.data?.items ?? []).filter(
+        (task) => task.dueDate && task.dateConfirmed && task.state !== "completed_by_user",
+      ),
     [openTasks.data?.items],
   );
   const openTaskCount = openTasks.data?.openCount ?? 0;
@@ -384,8 +388,12 @@ export default function WorkspaceHome() {
                     type="button"
                     className="btn btn-ghost btn-sm"
                     onClick={() => {
-                      const ics = buildTasksIcs(datedOpenTasks, { alarmDaysBefore: [7, 1, 0] });
-                      if (ics) downloadIcsFile(ics, "valo-tasks.ics");
+                      void listTasks()
+                        .catch(() => datedOpenTasks)
+                        .then((allTasks) => {
+                          const ics = buildTasksIcs(allTasks, { alarmDaysBefore: [7, 1, 0] });
+                          if (ics) downloadIcsFile(ics, "valo-tasks.ics");
+                        });
                     }}
                     data-testid="button-home-export-ics"
                   >

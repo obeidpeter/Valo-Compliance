@@ -23,6 +23,7 @@ import {
   type ManualLibraryRevision,
 } from "@workspace/api-client-react";
 import { libraryTemplateStatement } from "@workspace/valo-core/library-statement";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { describeError } from "@/lib/describe-error";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
 import { industryName } from "@/lib/library-filters";
@@ -352,8 +353,13 @@ export function ManualLibraryEditor({ onDirtyChange }: { onDirtyChange: (dirty: 
       setBusy(false);
     }
   }
-  function canLeave() {
-    return !dirty || window.confirm("Discard unsaved edits to this draft?");
+  const [pendingLeaveAction, setPendingLeaveAction] = useState<(() => void) | null>(null);
+  function confirmLeave(action: () => void) {
+    if (!dirty) {
+      action();
+      return;
+    }
+    setPendingLeaveAction(() => action);
   }
   async function save() {
     let upload: ManualLibraryDraft["upload"];
@@ -453,6 +459,20 @@ export function ManualLibraryEditor({ onDirtyChange }: { onDirtyChange: (dirty: 
   }
   return (
     <section className="surface mt-8 p-5 sm:p-7" aria-labelledby="manual-library-title">
+      <ConfirmDialog
+        open={pendingLeaveAction !== null}
+        title="Discard unsaved edits?"
+        keep="Keep editing"
+        confirm="Discard edits"
+        onKeep={() => setPendingLeaveAction(null)}
+        onConfirm={() => {
+          const action = pendingLeaveAction;
+          setPendingLeaveAction(null);
+          action?.();
+        }}
+      >
+        You have unsaved edits to this draft. Switching items discards them.
+      </ConfirmDialog>
       <h2 className="font-display text-2xl" id="manual-library-title">
         Publish guides and templates
       </h2>
@@ -467,11 +487,11 @@ export function ManualLibraryEditor({ onDirtyChange }: { onDirtyChange: (dirty: 
               disabled={busy}
               className="btn btn-ghost btn-sm"
               onClick={() => {
-                if (canLeave()) {
+                confirmLeave(() => {
                   load(null);
                   setMessage("");
                   setError("");
-                }
+                });
               }}
             >
               New item
@@ -591,7 +611,9 @@ export function ManualLibraryEditor({ onDirtyChange }: { onDirtyChange: (dirty: 
                     disabled={busy}
                     className="w-full px-1 py-3 text-left text-sm hover:underline"
                     onClick={() => {
-                      if (canLeave()) void work(async () => load(await getManualLibraryRevision(row.itemId)));
+                      confirmLeave(
+                        () => void work(async () => load(await getManualLibraryRevision(row.itemId))),
+                      );
                     }}
                   >
                     <span className="block font-medium">{row.title}</span>

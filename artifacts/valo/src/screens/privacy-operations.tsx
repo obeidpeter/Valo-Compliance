@@ -10,6 +10,7 @@ import {
   type PrivacyStaffActionOutcome,
   type PrivacyStaffActionSystem,
 } from "@workspace/api-client-react";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ErrorState, Skel } from "@/components/states";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
 import { formatDateTime, formatDay } from "@/lib/format";
@@ -100,12 +101,19 @@ export default function PrivacyOperations() {
     setAck(false);
     mutation.reset();
   };
-  const choose = (row: PrivacyCase) => {
-    if (dirty && !window.confirm("Discard the unsent operation details before opening this request?")) return;
+  const [pendingRow, setPendingRow] = useState<PrivacyCase | null>(null);
+  const openCase = (row: PrivacyCase) => {
     clear();
     setSelected(row);
     setDetail(null);
     setAction("claim");
+  };
+  const choose = (row: PrivacyCase) => {
+    if (dirty) {
+      setPendingRow(row);
+      return;
+    }
+    openCase(row);
   };
   const submit = () => {
     if (
@@ -131,6 +139,20 @@ export default function PrivacyOperations() {
   };
   return (
     <div className="mx-auto max-w-6xl px-5 py-10 lg:px-8">
+      <ConfirmDialog
+        open={pendingRow !== null}
+        title="Discard unsent operation details?"
+        keep="Keep editing"
+        confirm="Discard and open request"
+        onKeep={() => setPendingRow(null)}
+        onConfirm={() => {
+          const next = pendingRow;
+          setPendingRow(null);
+          if (next) openCase(next);
+        }}
+      >
+        You have unsent privacy operation details. Opening another request discards them.
+      </ConfirmDialog>
       <Link href="/staff" className="text-sm underline underline-offset-4">
         All staff operations
       </Link>

@@ -5,7 +5,10 @@ export const THEME_CHANGE_EVENT = "valo-theme-change";
 
 type ReadableStorage = Pick<Storage, "getItem">;
 type WritableStorage = Pick<Storage, "setItem">;
-type ClassTarget = { classList: { toggle(token: string, force?: boolean): boolean } };
+type ClassTarget = {
+  classList: { toggle(token: string, force?: boolean): boolean };
+  style?: { colorScheme: string };
+};
 
 function defaultStorage(): Storage | null {
   try {
@@ -45,6 +48,7 @@ export function applyThemeClass(mode: ThemeMode, root?: ClassTarget | null): voi
     root === undefined ? (typeof document !== "undefined" ? document.documentElement : null) : root;
   if (!target) return;
   target.classList.toggle("dark", mode === "dark");
+  if (target.style) target.style.colorScheme = mode;
 }
 
 export function nextTheme(mode: ThemeMode): ThemeMode {

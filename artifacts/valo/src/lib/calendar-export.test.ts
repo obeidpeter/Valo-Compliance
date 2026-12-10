@@ -61,3 +61,42 @@ test("buildTasksIcs returns null when no open task has a valid due date", () => 
   );
   assert.equal(buildTasksIcs([]), null);
 });
+
+test("buildTasksIcs skips unconfirmed due dates by default and folds long UTF-8 lines at 75 octets", () => {
+  assert.equal(
+    buildTasksIcs([
+      {
+        id: "t-unconfirmed",
+        title: "Unconfirmed deadline",
+        notes: "",
+        dueDate: "2026-12-10",
+        dateConfirmed: false,
+        state: "not_started",
+      },
+    ]),
+    null,
+  );
+  const longTitle =
+    "Annual CAC & NRS filing for ₦500,000,000 Lagos retail enterprise — confirm receipt before deadline";
+  const ics = buildTasksIcs(
+    [
+      {
+        id: "t-long",
+        title: longTitle,
+        notes: "Check portal ".repeat(15),
+        dueDate: "2026-12-15",
+        dateConfirmed: true,
+        state: "not_started",
+      },
+    ],
+    { alarmDaysBefore: [1], now: new Date("2026-11-23T10:00:00Z") },
+  );
+  assert.ok(ics);
+  const encoder = new TextEncoder();
+  const physicalLines = ics!.split("\r\n").filter((line) => line.length > 0);
+  for (const line of physicalLines) {
+    assert.ok(encoder.encode(line).length <= 75, `Line exceeded 75 octets: ${line}`);
+  }
+  const unfolded = ics!.replaceAll("\r\n ", "");
+  assert.match(unfolded, /SUMMARY:Annual CAC & NRS filing for ₦500\\,000\\,000 Lagos retail enterprise/);
+});

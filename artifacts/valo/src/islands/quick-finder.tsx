@@ -124,7 +124,7 @@ export function QuickFinderDialog({
 
   useEffect(() => {
     if (!open) return;
-    const activeEl = listRef.current?.querySelector<HTMLElement>('[aria-current="true"]');
+    const activeEl = listRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
     activeEl?.scrollIntoView?.({ block: "nearest" });
   }, [activeIndex, open]);
 
@@ -166,6 +166,13 @@ export function QuickFinderDialog({
         <input
           ref={inputRef}
           type="search"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={open && results.length > 0}
+          aria-controls="quick-finder-listbox"
+          aria-activedescendant={
+            results[activeIndex] ? `quick-option-${results[activeIndex]!.id}` : undefined
+          }
           className="w-full bg-transparent py-1 text-sm outline-none placeholder:text-muted-foreground"
           aria-label="Jump to a page, action, document, or task"
           placeholder={
@@ -204,14 +211,20 @@ export function QuickFinderDialog({
             No destinations match &ldquo;{query.trim()}&rdquo;.
           </p>
         ) : (
-          <ul ref={listRef} className="grid gap-1" aria-label="Quick jump results">
+          <ul
+            ref={listRef}
+            id="quick-finder-listbox"
+            role="listbox"
+            className="grid gap-1"
+            aria-label="Quick jump results"
+          >
             {results.map((item, index) => {
               const active = index === activeIndex;
               return (
-                <li key={item.id}>
+                <li key={item.id} id={`quick-option-${item.id}`} role="option" aria-selected={active}>
                   <button
                     type="button"
-                    aria-current={active ? "true" : undefined}
+                    tabIndex={-1}
                     className={cn(
                       "flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                       active ? "bg-secondary text-foreground" : "hover:bg-secondary/60",

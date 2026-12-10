@@ -20,6 +20,7 @@ let metadata: typeof import("../server/page-metadata");
 let Help: (typeof import("../../app/(public)/help/page"))["default"];
 let About: (typeof import("../../app/(public)/about/page"))["default"];
 let Privacy: (typeof import("../../app/(public)/privacy/page"))["default"];
+let Terms: (typeof import("../../app/(public)/terms/page"))["default"];
 let Home: (typeof import("../public-screens/home"))["Home"];
 before(async () => {
   launch = await import("./launch");
@@ -30,6 +31,7 @@ before(async () => {
   ({ default: Help } = await import("../../app/(public)/help/page"));
   ({ default: About } = await import("../../app/(public)/about/page"));
   ({ default: Privacy } = await import("../../app/(public)/privacy/page"));
+  ({ default: Terms } = await import("../../app/(public)/terms/page"));
   ({ Home } = await import("../public-screens/home"));
 });
 
@@ -84,6 +86,9 @@ test("the launched site shows no development banner and asks no one for made-up 
   assert.match(help, /How do I get a copy of my data/);
   assert.doesNotMatch(renderToStaticMarkup(<About />), /Still being built|made-up details/);
   assert.doesNotMatch(renderToStaticMarkup(<Privacy />), /Use made-up details only/);
+  const terms = renderToStaticMarkup(<Terms />);
+  assert.doesNotMatch(terms, /Development notice|not yet approved|during development/i);
+  assert.match(terms, /Terms of use/);
   for (const [livePayments, message] of [
     [false, "Real payments are switched off."],
     [true, "Real payments are enabled."],

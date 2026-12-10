@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { ExternalLink, Scale } from "lucide-react";
 import {
   useListPublicCatalogue,
@@ -45,13 +46,18 @@ const sourceId = (url: string) => new URL(url).hostname.replace(/^www\./, "").sp
 /** Released guidance and the official sources, starting from what the server read; the browser
  * reads the guidance itself when the server could not (decision 0011). */
 export function Compliance({ initial }: { initial?: CataloguePage | undefined }) {
-  const guidance = useListPublicCatalogue(guidanceParams, {
+  const [page, setPage] = useState(1);
+  const queryParams = { ...guidanceParams, page };
+  const guidance = useListPublicCatalogue(queryParams, {
     query: {
       enabled: true,
-      queryKey: getListPublicCatalogueQueryKey(guidanceParams),
-      ...fromServer(initial),
+      queryKey: getListPublicCatalogueQueryKey(queryParams),
+      ...(page === 1 ? fromServer(initial) : {}),
     },
   });
+  const CATALOGUE_PAGE_SIZE = 20;
+  const totalPages = guidance.data ? Math.max(1, Math.ceil(guidance.data.total / CATALOGUE_PAGE_SIZE)) : 1;
+  const hasPublishedGuidance = Boolean(guidance.data && guidance.data.items.length > 0);
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-14 lg:px-8">
@@ -67,20 +73,45 @@ export function Compliance({ initial }: { initial?: CataloguePage | undefined })
             <Skel className="h-56" />
           ) : guidance.isError ? (
             <ErrorState error={guidance.error} onRetry={() => guidance.refetch()} />
-          ) : guidance.data && guidance.data.items.length > 0 ? (
-            <ul className="directory-grid">
-              {guidance.data.items.map((g) => (
-                <li key={g.id}>
-                  <Link
-                    href={"/resources/" + encodeURIComponent(g.slug)}
-                    className="block bg-card p-5 transition-colors hover:bg-secondary"
+          ) : hasPublishedGuidance && guidance.data ? (
+            <>
+              <ul className="directory-grid">
+                {guidance.data.items.map((g) => (
+                  <li key={g.id}>
+                    <Link
+                      href={"/resources/" + encodeURIComponent(g.slug)}
+                      className="block bg-card p-5 transition-colors hover:bg-secondary"
+                    >
+                      <p className="font-display text-2xl">{g.title}</p>
+                      <p className="mt-1 text-sm text-muted-foreground">{g.summary}</p>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              {totalPages > 1 && (
+                <nav className="mt-4 flex items-center justify-between gap-3" aria-label="Guidance pages">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={page <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
                   >
-                    <p className="font-display text-2xl">{g.title}</p>
-                    <p className="mt-1 text-sm text-muted-foreground">{g.summary}</p>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+                    Previous
+                  </button>
+                  <span className="font-mono text-xs text-muted-foreground">
+                    Page {page} of {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={page >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  >
+                    Next
+                  </button>
+                </nav>
+              )}
+            </>
           ) : (
             <EmptyState
               mark={<Scale className="h-5 w-5 text-muted-foreground" />}
@@ -101,8 +132,9 @@ export function Compliance({ initial }: { initial?: CataloguePage | undefined })
             </EmptyState>
           )}
           <Notice className="mt-4" title="What this means for you">
-            Valo cannot yet tell you which rules apply to your business. Please confirm what applies directly
-            with the relevant authority.
+            {hasPublishedGuidance
+              ? "Each published guide cites the official source it relies on. Confirm how any rule applies to your business directly with the relevant authority."
+              : "Valo cannot yet tell you which rules apply to your business. Please confirm what applies directly with the relevant authority."}
           </Notice>
         </section>
 

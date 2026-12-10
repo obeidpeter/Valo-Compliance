@@ -4,6 +4,7 @@ import { CheckCircle2, Loader2 } from "lucide-react";
 import { useCreateSupportTicket, TicketInputCategory, type TicketReceipt } from "@workspace/api-client-react";
 import { describeError } from "@/lib/describe-error";
 import { enquiryProblems, needsSharingConsent } from "@/lib/enquiry";
+import { launchedSite } from "@/lib/launch";
 import { supportCaseKeys } from "@/lib/support-case-api";
 import { CATEGORY_LABELS } from "@/lib/ticket-categories";
 import { SiteLinkTo as Link } from "./site-link";
@@ -152,12 +153,17 @@ export function TicketFormInner({
           value={scope}
           maxLength={4000}
           aria-invalid={touched && !!scopeErr}
+          aria-describedby="t-scope-hint"
           onChange={(e) => setScope(e.target.value)}
-          placeholder="Describe it in your own words. While Valo is being built, use test details only."
+          placeholder={
+            launchedSite()
+              ? "Describe what you need in your own words."
+              : "Describe it in your own words. While Valo is being built, use test details only."
+          }
           data-testid="input-scope"
         />
         <div className="hint flex justify-between">
-          <span className={touched && scopeErr ? "text-destructive" : ""}>
+          <span id="t-scope-hint" className={touched && scopeErr ? "text-destructive" : ""}>
             {touched && scopeErr ? scopeErr : "At least 10 characters."}
           </span>
           <span className="font-mono">{scope.length}/4000</span>
@@ -174,25 +180,31 @@ export function TicketFormInner({
           value={email}
           maxLength={254}
           aria-invalid={touched && !!emailErr}
+          aria-describedby={touched && emailErr ? "t-email-error" : undefined}
           onChange={(e) => setEmail(e.target.value)}
           data-testid="input-email"
         />
-        {touched && emailErr && <p className="hint text-destructive">{emailErr}</p>}
+        {touched && emailErr && (
+          <p id="t-email-error" className="hint text-destructive">
+            {emailErr}
+          </p>
+        )}
       </div>
       <div>
         <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-background p-4 text-sm">
           <input
             type="checkbox"
-            className="mt-1 h-4 w-4 accent-[hsl(155_42%_21%)]"
+            className="mt-1 h-4 w-4 accent-primary"
             checked={consent}
             required={consentRequired}
             aria-invalid={touched && !!consentErr}
+            aria-describedby={touched && consentErr ? "t-consent-error" : "t-consent-hint"}
             onChange={(e) => setConsent(e.target.checked)}
             data-testid="checkbox-consent"
           />
           <span>
             I agree Valo staff may share this request with an outside adviser if that ever becomes available.{" "}
-            <span className="text-muted-foreground" data-testid="text-consent-hint">
+            <span id="t-consent-hint" className="text-muted-foreground" data-testid="text-consent-hint">
               {consentRequired
                 ? "Required for a service enquiry. Nothing is shared today, and no advisers are offered."
                 : "Optional for product support. Nothing is shared today, and no advisers are offered."}
@@ -200,7 +212,7 @@ export function TicketFormInner({
           </span>
         </label>
         {touched && consentErr && (
-          <p className="hint text-destructive" data-testid="text-consent-error">
+          <p id="t-consent-error" className="hint text-destructive" data-testid="text-consent-error">
             {consentErr}
           </p>
         )}

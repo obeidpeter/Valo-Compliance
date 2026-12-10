@@ -13,6 +13,7 @@ import {
 import { PaymentConcerns } from "@/components/payment-concerns";
 import { CustomerDisputeInformation, useDisputeDirty } from "@/components/dispute-workflows";
 import { describeError } from "@/lib/api";
+import { downloadAuthenticatedFile } from "@/lib/download-file";
 import { formatDateTime, formatNaira, formatPercent } from "@/lib/format";
 import { basePath } from "@/lib/env";
 import { messageLabel, messageMeaning } from "@/lib/message-words";
@@ -98,6 +99,13 @@ export function OrderCard({
   const policyAccepted = refundTerms !== null && acceptedVersion === refundTerms.version;
   // Whether Paystack can be asked about this order now (live payments, slice 3).
   const askable = paymentsOpen;
+  function downloadOrderFile(url: string, fallback: string) {
+    setError(null);
+    setNotice(null);
+    void downloadAuthenticatedFile(url, fallback).then((outcome) => {
+      if (!outcome.ok) setError(outcome.message);
+    });
+  }
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError(null);
@@ -179,6 +187,10 @@ export function OrderCard({
                       className="btn btn-secondary btn-sm"
                       aria-label={`Download ${file.title}`}
                       data-testid="bundle-template-download"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        downloadOrderFile(basePath + file.download!.downloadPath, "valo-template.docx");
+                      }}
                     >
                       <Download className="h-4 w-4" aria-hidden /> Download
                     </a>
@@ -237,6 +249,10 @@ export function OrderCard({
               className="btn btn-primary"
               aria-label={`Download ${download.pdfDownloadPath ? "Word template" : "original template"} for ${order.title}`}
               data-testid="order-template-download"
+              onClick={(e) => {
+                e.preventDefault();
+                downloadOrderFile(basePath + download.downloadPath, "valo-template.docx");
+              }}
             >
               <Download className="h-4 w-4" aria-hidden />{" "}
               {download.pdfDownloadPath ? "Download Word template" : "Download original template"}
@@ -247,6 +263,10 @@ export function OrderCard({
                 className="btn btn-secondary"
                 aria-label={`Download PDF for ${order.title}`}
                 data-testid="order-template-download-pdf"
+                onClick={(e) => {
+                  e.preventDefault();
+                  downloadOrderFile(basePath + download.pdfDownloadPath!, "valo-template.pdf");
+                }}
               >
                 <Download className="h-4 w-4" aria-hidden /> Download PDF
               </a>
@@ -295,6 +315,13 @@ export function OrderCard({
             className="btn btn-secondary"
             aria-label={`Download ${test ? "test receipt" : "receipt"} (PDF) for order ${order.reference}`}
             data-testid="order-receipt-download"
+            onClick={(e) => {
+              e.preventDefault();
+              downloadOrderFile(
+                basePath + getDownloadCommerceReceiptUrl(order.id),
+                `valo-receipt-${order.reference}.pdf`,
+              );
+            }}
           >
             <Download className="h-4 w-4" aria-hidden /> {test ? "Test receipt (PDF)" : "Receipt (PDF)"}
           </a>

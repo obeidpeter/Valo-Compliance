@@ -363,15 +363,15 @@ export default function DocumentEditor({ id }: { id: string }) {
     }
   }, [online, state]);
 
-  function update(next: Snapshot) {
+  function update(next: Snapshot, immediate = false) {
     const prev = latest.current;
     latest.current = next;
     setTitle(next.title);
     setContent(next.content);
     const now = Date.now();
-    if (prev && now - lastPush.current > 800) {
+    if (prev && (immediate || now - lastPush.current > 800)) {
       setHistory((h) => [...h.slice(-49), prev]);
-      lastPush.current = now;
+      lastPush.current = immediate ? 0 : now;
     }
     setRedoStack([]);
     if (state === "conflict") return;
@@ -492,7 +492,7 @@ export default function DocumentEditor({ id }: { id: string }) {
         financialInput: financialValue.current,
       }) as CanonicalDocument,
     };
-    update(next);
+    update(next, true);
     resetFinancial(next.content);
     setLeaveError("");
     return true;
@@ -651,7 +651,11 @@ export default function DocumentEditor({ id }: { id: string }) {
   function removeBlock(block: DocumentBlock) {
     const hasContent =
       block.text.trim().length > 0 || block.rows.some((row) => row.some((cell) => cell.trim().length > 0));
-    const run = () => setBlocks(content!.blocks.filter((x) => x.id !== block.id));
+    const run = () =>
+      setBlocks(
+        content!.blocks.filter((x) => x.id !== block.id),
+        true,
+      );
     if (hasContent) {
       ask({
         title: "Delete this block?",
@@ -680,23 +684,27 @@ export default function DocumentEditor({ id }: { id: string }) {
   };
   const setFields = (k: keyof CanonicalDocument["fields"], v: string) =>
     update({ title, content: { ...content, fields: { ...content.fields, [k]: v } } });
-  const setBlocks = (blocks: DocumentBlock[]) => update({ title, content: { ...content, blocks } });
+  const setBlocks = (blocks: DocumentBlock[], immediate = false) =>
+    update({ title, content: { ...content, blocks } }, immediate);
   const addBlock = (type: DocumentBlockType) =>
-    setBlocks([
-      ...content.blocks,
-      {
-        id: newBlockId(),
-        type,
-        text: "",
-        rows:
-          type === "table"
-            ? [
-                ["", ""],
-                ["", ""],
-              ]
-            : [],
-      },
-    ]);
+    setBlocks(
+      [
+        ...content.blocks,
+        {
+          id: newBlockId(),
+          type,
+          text: "",
+          rows:
+            type === "table"
+              ? [
+                  ["", ""],
+                  ["", ""],
+                ]
+              : [],
+        },
+      ],
+      true,
+    );
   const saved = doc.data;
   const titleSuggestion = suggestedDocumentTitle(title, content);
   // The answers this document's form holds, of either version; a form document's only once its
@@ -1087,379 +1095,391 @@ export default function DocumentEditor({ id }: { id: string }) {
               />
             </div>
           ) : (
-            <div className={cn(splitPreview && "xl:grid xl:grid-cols-2 xl:items-start xl:gap-6")}>
+            <>
+              <div className="hidden print:block">
+                <DocPreview
+                  title={title || saved.title}
+                  content={content}
+                  revision={baseRev.current}
+                  formText={formText}
+                />
+              </div>
               <div
-                className="min-w-0 rounded-md border border-border bg-card p-4 sm:p-7"
-                role="tabpanel"
-                id="editor-edit-panel"
-                aria-labelledby="editor-tab-edit"
-                tabIndex={0}
+                className={cn("no-print", splitPreview && "xl:grid xl:grid-cols-2 xl:items-start xl:gap-6")}
               >
-                {guidedError && (
-                  <p role="alert" className="mb-5 text-sm text-destructive">
-                    {guidedError}
-                  </p>
-                )}
-                {(reusableSources.length > 0 || reusableCustomers.length > 0) && !guidedError && (
-                  <div
-                    className="mb-6 grid gap-4 rounded-md border border-border bg-secondary/50 p-4"
-                    data-testid="bar-reuse-issuer"
-                  >
-                    <div>
-                      <p className="text-sm font-medium">Reuse saved details</p>
-                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                        Fill your sender details or a repeat customer from earlier documents without retyping.
-                        References, dates, and amounts stay untouched.
-                      </p>
-                    </div>
-                    {reusableSources.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <label className="sr-only" htmlFor="select-reuse-issuer">
-                          Choose a previous document for sender details
-                        </label>
-                        <select
-                          id="select-reuse-issuer"
-                          className="field min-w-[12rem] flex-1 !min-h-9 !py-1.5 text-sm"
-                          value={selectedSource?.doc.id ?? ""}
-                          onChange={(e) => setReuseDocId(e.target.value)}
-                          data-testid="select-reuse-issuer"
-                        >
-                          {reusableSources.map((entry) => (
-                            <option key={entry.doc.id} value={entry.doc.id}>
-                              {entry.doc.title}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={applySelectedIssuerDetails}
-                          data-testid="button-apply-reuse-issuer"
-                        >
-                          Fill sender details
-                        </button>
-                      </div>
-                    )}
-                    {reusableCustomers.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-2" data-testid="bar-reuse-customer">
-                        <label className="sr-only" htmlFor="select-reuse-customer">
-                          Choose a repeat customer
-                        </label>
-                        <select
-                          id="select-reuse-customer"
-                          className="field min-w-[12rem] flex-1 !min-h-9 !py-1.5 text-sm"
-                          value={selectedCustomer?.key ?? ""}
-                          onChange={(e) => setReuseCustomerKey(e.target.value)}
-                          data-testid="select-reuse-customer"
-                        >
-                          {reusableCustomers.map((entry) => (
-                            <option key={entry.key} value={entry.key}>
-                              {entry.label}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={applySelectedCustomerDetails}
-                          data-testid="button-apply-reuse-customer"
-                        >
-                          Fill customer details
-                        </button>
-                      </div>
-                    )}
-                    {reuseNotice && (
-                      <p role="status" className="text-xs text-primary" data-testid="status-reuse-issuer">
-                        {reuseNotice}
-                      </p>
-                    )}
-                  </div>
-                )}
-                {formAnswers ? (
-                  formView && formText ? (
-                    <>
-                      <GuidedFields spec={formView} value={formAnswers} onChange={fillAnswers} />
-                      {/* A form document's wording is fixed (docs/architecture/editor.md, slice 4). */}
-                      <p className="hint mt-4" data-testid="form-wording-fixed">
-                        The template&rsquo;s wording stays as it was released. You change this document by
-                        changing your answers.
-                      </p>
-                    </>
-                  ) : formWording.isError || (formWording.isSuccess && !formText) || !formView ? (
-                    <ErrorState
-                      error={formWording.error}
-                      onRetry={() => void formWording.refetch()}
-                      title="This document's wording could not be loaded"
-                    />
-                  ) : (
-                    <p role="status" className="text-sm text-muted-foreground">
-                      Loading this document&rsquo;s wording…
+                <div
+                  className="min-w-0 rounded-md border border-border bg-card p-4 sm:p-7"
+                  role="tabpanel"
+                  id="editor-edit-panel"
+                  aria-labelledby="editor-tab-edit"
+                  tabIndex={0}
+                >
+                  {guidedError && (
+                    <p role="alert" className="mb-5 text-sm text-destructive">
+                      {guidedError}
                     </p>
-                  )
-                ) : guided ? (
-                  <>
-                    <GuidedFields
-                      spec={GUIDED_SPECS_V1[guided.templateId]}
-                      value={guided}
-                      disabled={!!guidedError}
-                      onChange={(next) =>
-                        update({
-                          title,
-                          content: compileGuidedContent(next as GuidedData, content) as CanonicalDocument,
-                        })
-                      }
-                    />
-                  </>
-                ) : (
-                  <>
-                    <p className="eyebrow mb-4">Key details</p>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      {(["issuerName", "recipientName", "documentNumber"] as const).map((k) => (
-                        <div key={k}>
-                          <label className="label" htmlFor={"f-" + k}>
-                            {FIELD_LABELS[k]}
+                  )}
+                  {(reusableSources.length > 0 || reusableCustomers.length > 0) && !guidedError && (
+                    <div
+                      className="mb-6 grid gap-4 rounded-md border border-border bg-secondary/50 p-4"
+                      data-testid="bar-reuse-issuer"
+                    >
+                      <div>
+                        <p className="text-sm font-medium">Reuse saved details</p>
+                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                          Fill your sender details or a repeat customer from earlier documents without
+                          retyping. References, dates, and amounts stay untouched.
+                        </p>
+                      </div>
+                      {reusableSources.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label className="sr-only" htmlFor="select-reuse-issuer">
+                            Choose a previous document for sender details
                           </label>
-                          <input
-                            id={"f-" + k}
-                            className="field"
-                            maxLength={k === "documentNumber" ? 80 : 160}
-                            value={content.fields[k]}
-                            onChange={(e) => setFields(k, e.target.value)}
-                            data-testid={"input-field-" + k}
-                          />
+                          <select
+                            id="select-reuse-issuer"
+                            className="field min-w-[12rem] flex-1 !min-h-9 !py-1.5 text-sm"
+                            value={selectedSource?.doc.id ?? ""}
+                            onChange={(e) => setReuseDocId(e.target.value)}
+                            data-testid="select-reuse-issuer"
+                          >
+                            {reusableSources.map((entry) => (
+                              <option key={entry.doc.id} value={entry.doc.id}>
+                                {entry.doc.title}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={applySelectedIssuerDetails}
+                            data-testid="button-apply-reuse-issuer"
+                          >
+                            Fill sender details
+                          </button>
                         </div>
-                      ))}
-                      <div className="grid grid-cols-2 gap-3">
-                        {(["issueDate", "dueDate"] as const).map((k) => (
+                      )}
+                      {reusableCustomers.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-2" data-testid="bar-reuse-customer">
+                          <label className="sr-only" htmlFor="select-reuse-customer">
+                            Choose a repeat customer
+                          </label>
+                          <select
+                            id="select-reuse-customer"
+                            className="field min-w-[12rem] flex-1 !min-h-9 !py-1.5 text-sm"
+                            value={selectedCustomer?.key ?? ""}
+                            onChange={(e) => setReuseCustomerKey(e.target.value)}
+                            data-testid="select-reuse-customer"
+                          >
+                            {reusableCustomers.map((entry) => (
+                              <option key={entry.key} value={entry.key}>
+                                {entry.label}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={applySelectedCustomerDetails}
+                            data-testid="button-apply-reuse-customer"
+                          >
+                            Fill customer details
+                          </button>
+                        </div>
+                      )}
+                      {reuseNotice && (
+                        <p role="status" className="text-xs text-primary" data-testid="status-reuse-issuer">
+                          {reuseNotice}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  {formAnswers ? (
+                    formView && formText ? (
+                      <>
+                        <GuidedFields spec={formView} value={formAnswers} onChange={fillAnswers} />
+                        {/* A form document's wording is fixed (docs/architecture/editor.md, slice 4). */}
+                        <p className="hint mt-4" data-testid="form-wording-fixed">
+                          The template&rsquo;s wording stays as it was released. You change this document by
+                          changing your answers.
+                        </p>
+                      </>
+                    ) : formWording.isError || (formWording.isSuccess && !formText) || !formView ? (
+                      <ErrorState
+                        error={formWording.error}
+                        onRetry={() => void formWording.refetch()}
+                        title="This document's wording could not be loaded"
+                      />
+                    ) : (
+                      <p role="status" className="text-sm text-muted-foreground">
+                        Loading this document&rsquo;s wording…
+                      </p>
+                    )
+                  ) : guided ? (
+                    <>
+                      <GuidedFields
+                        spec={GUIDED_SPECS_V1[guided.templateId]}
+                        value={guided}
+                        disabled={!!guidedError}
+                        onChange={(next) =>
+                          update({
+                            title,
+                            content: compileGuidedContent(next as GuidedData, content) as CanonicalDocument,
+                          })
+                        }
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <p className="eyebrow mb-4">Key details</p>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        {(["issuerName", "recipientName", "documentNumber"] as const).map((k) => (
                           <div key={k}>
                             <label className="label" htmlFor={"f-" + k}>
                               {FIELD_LABELS[k]}
                             </label>
                             <input
                               id={"f-" + k}
-                              type="date"
                               className="field"
+                              maxLength={k === "documentNumber" ? 80 : 160}
                               value={content.fields[k]}
                               onChange={(e) => setFields(k, e.target.value)}
                               data-testid={"input-field-" + k}
                             />
                           </div>
                         ))}
+                        <div className="grid grid-cols-2 gap-3">
+                          {(["issueDate", "dueDate"] as const).map((k) => (
+                            <div key={k}>
+                              <label className="label" htmlFor={"f-" + k}>
+                                {FIELD_LABELS[k]}
+                              </label>
+                              <input
+                                id={"f-" + k}
+                                type="date"
+                                className="field"
+                                value={content.fields[k]}
+                                onChange={(e) => setFields(k, e.target.value)}
+                                data-testid={"input-field-" + k}
+                              />
+                            </div>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  </>
-                )}
+                    </>
+                  )}
 
-                {content.financialInput && (
-                  <div
-                    className="mt-10 rounded-2xl border border-border bg-sidebar/50 p-4 sm:p-5"
-                    data-testid="panel-financial"
-                  >
-                    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                      <p className="eyebrow">Financial details</p>
-                      <span className="text-xs text-muted-foreground">
-                        The document&rsquo;s tables update when you apply your changes
-                      </span>
-                    </div>
-                    <FinancialFields
-                      key={"fin-" + finKey}
-                      idPrefix="doc"
-                      value={content.financialInput}
-                      onChange={(value) => {
-                        financialValue.current = value;
-                        setFinDraft(value);
-                      }}
-                      onDirtyChange={(dirty) => {
-                        financialDirty.current = dirty;
-                        setFinDirty(dirty);
-                        if (dirty) {
-                          financialValue.current = null;
-                          setFinDraft(null);
-                        }
-                      }}
-                    />
-                    {finDirty && (
-                      <p
-                        role="status"
-                        className="hint !text-destructive"
-                        data-testid="status-financial-unsaved"
-                      >
-                        You have changed amounts that are not applied, so they are not saved. Apply them
-                        before you download or leave.
-                      </p>
-                    )}
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        disabled={
-                          !finDirty ||
-                          !finDraft ||
-                          JSON.stringify(finDraft) === JSON.stringify(content.financialInput)
-                        }
-                        onClick={applyFinancial}
-                        data-testid="button-apply-financial"
-                      >
-                        Apply these amounts
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => {
-                          if (financialDirty.current)
-                            ask({
-                              title: "Discard the amounts you have not applied?",
-                              body: "The amounts go back to the ones last applied to the document.",
-                              keep: "Keep them",
-                              confirm: "Discard them",
-                              // The document as it is when the answer comes, not as it was when asked.
-                              run: () => resetFinancial(latest.current?.content ?? content),
-                            });
-                          else resetFinancial(content);
+                  {content.financialInput && (
+                    <div
+                      className="mt-10 rounded-2xl border border-border bg-sidebar/50 p-4 sm:p-5"
+                      data-testid="panel-financial"
+                    >
+                      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                        <p className="eyebrow">Financial details</p>
+                        <span className="text-xs text-muted-foreground">
+                          The document&rsquo;s tables update when you apply your changes
+                        </span>
+                      </div>
+                      <FinancialFields
+                        key={"fin-" + finKey}
+                        idPrefix="doc"
+                        value={content.financialInput}
+                        onChange={(value) => {
+                          financialValue.current = value;
+                          setFinDraft(value);
                         }}
-                        data-testid="button-reset-financial"
-                      >
-                        Reset
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {formAnswers ? (
-                  <p className="hint mt-10" data-testid="text-form-wording">
-                    This document&rsquo;s wording comes from its released template and is filled from the
-                    answers above. To write your own wording, start a blank document.
-                  </p>
-                ) : (
-                  <>
-                    <p className="eyebrow mb-4 mt-10">Text and tables</p>
-                    <ol className="grid gap-3">
-                      {manualBlocks.map((b, i) => (
-                        <BlockEditor
-                          key={b.id}
-                          block={b}
-                          index={i}
-                          count={manualBlocks.length}
-                          onChange={(nb) => setBlocks(content.blocks.map((x) => (x.id === b.id ? nb : x)))}
-                          onMove={(dir) => {
-                            const a = [...content.blocks];
-                            const from = a.findIndex((x) => x.id === b.id),
-                              j = a.findIndex((x) => x.id === manualBlocks[i + dir]?.id);
-                            if (from >= 0 && j >= 0) {
-                              [a[from], a[j]] = [a[j]!, a[from]!];
-                              setBlocks(a);
-                            }
-                          }}
-                          onDelete={() => removeBlock(b)}
-                        />
-                      ))}
-                    </ol>
-                    {content.blocks.length < 100 && (
+                        onDirtyChange={(dirty) => {
+                          financialDirty.current = dirty;
+                          setFinDirty(dirty);
+                          if (dirty) {
+                            financialValue.current = null;
+                            setFinDraft(null);
+                          }
+                        }}
+                      />
+                      {finDirty && (
+                        <p
+                          role="status"
+                          className="hint !text-destructive"
+                          data-testid="status-financial-unsaved"
+                        >
+                          You have changed amounts that are not applied, so they are not saved. Apply them
+                          before you download or leave.
+                        </p>
+                      )}
                       <div className="mt-4 flex flex-wrap gap-2">
                         <button
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => addBlock("paragraph")}
-                          data-testid="button-add-paragraph"
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={
+                            !finDirty ||
+                            !finDraft ||
+                            JSON.stringify(finDraft) === JSON.stringify(content.financialInput)
+                          }
+                          onClick={applyFinancial}
+                          data-testid="button-apply-financial"
                         >
-                          <Pilcrow className="h-4 w-4" aria-hidden="true" /> Add a paragraph
+                          Apply these amounts
                         </button>
                         <button
+                          type="button"
                           className="btn btn-ghost btn-sm"
-                          onClick={() => addBlock("list")}
-                          data-testid="button-add-list"
+                          onClick={() => {
+                            if (financialDirty.current)
+                              ask({
+                                title: "Discard the amounts you have not applied?",
+                                body: "The amounts go back to the ones last applied to the document.",
+                                keep: "Keep them",
+                                confirm: "Discard them",
+                                // The document as it is when the answer comes, not as it was when asked.
+                                run: () => resetFinancial(latest.current?.content ?? content),
+                              });
+                            else resetFinancial(content);
+                          }}
+                          data-testid="button-reset-financial"
                         >
-                          <List className="h-4 w-4" aria-hidden="true" /> Add a list
-                        </button>
-                        <button
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => addBlock("table")}
-                          data-testid="button-add-table"
-                        >
-                          <Table2 className="h-4 w-4" aria-hidden="true" /> Add a table
+                          Reset
                         </button>
                       </div>
-                    )}
-                  </>
-                )}
+                    </div>
+                  )}
 
-                <div className="mt-10">
-                  <label className="label" htmlFor="f-notes">
-                    {FIELD_LABELS.notes}
-                  </label>
-                  <textarea
-                    id="f-notes"
-                    className="field min-h-24"
-                    maxLength={5000}
-                    value={content.fields.notes}
-                    onChange={(e) => setFields("notes", e.target.value)}
-                    data-testid="input-field-notes"
-                  />
-                </div>
+                  {formAnswers ? (
+                    <p className="hint mt-10" data-testid="text-form-wording">
+                      This document&rsquo;s wording comes from its released template and is filled from the
+                      answers above. To write your own wording, start a blank document.
+                    </p>
+                  ) : (
+                    <>
+                      <p className="eyebrow mb-4 mt-10">Text and tables</p>
+                      <ol className="grid gap-3">
+                        {manualBlocks.map((b, i) => (
+                          <BlockEditor
+                            key={b.id}
+                            block={b}
+                            index={i}
+                            count={manualBlocks.length}
+                            onChange={(nb) => setBlocks(content.blocks.map((x) => (x.id === b.id ? nb : x)))}
+                            onMove={(dir) => {
+                              const a = [...content.blocks];
+                              const from = a.findIndex((x) => x.id === b.id),
+                                j = a.findIndex((x) => x.id === manualBlocks[i + dir]?.id);
+                              if (from >= 0 && j >= 0) {
+                                [a[from], a[j]] = [a[j]!, a[from]!];
+                                setBlocks(a, true);
+                              }
+                            }}
+                            onDelete={() => removeBlock(b)}
+                          />
+                        ))}
+                      </ol>
+                      {content.blocks.length < 100 && (
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          <button
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => addBlock("paragraph")}
+                            data-testid="button-add-paragraph"
+                          >
+                            <Pilcrow className="h-4 w-4" aria-hidden="true" /> Add a paragraph
+                          </button>
+                          <button
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => addBlock("list")}
+                            data-testid="button-add-list"
+                          >
+                            <List className="h-4 w-4" aria-hidden="true" /> Add a list
+                          </button>
+                          <button
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => addBlock("table")}
+                            data-testid="button-add-table"
+                          >
+                            <Table2 className="h-4 w-4" aria-hidden="true" /> Add a table
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
 
-                <div className="mt-8 grid gap-4 border-t border-border pt-6 sm:grid-cols-2">
-                  <div>
-                    <label className="label" htmlFor="fmt-font">
-                      Lettering
+                  <div className="mt-10">
+                    <label className="label" htmlFor="f-notes">
+                      {FIELD_LABELS.notes}
                     </label>
-                    <select
-                      id="fmt-font"
-                      className="field"
-                      value={content.formatting.font}
-                      onChange={(e) =>
-                        update({
-                          title,
-                          content: {
-                            ...content,
-                            formatting: { ...content.formatting, font: e.target.value as "sans" | "serif" },
-                          },
-                        })
-                      }
-                      data-testid="select-font"
-                    >
-                      <option value="serif">Classic (serif)</option>
-                      <option value="sans">Plain (sans-serif)</option>
-                    </select>
+                    <textarea
+                      id="f-notes"
+                      className="field min-h-24"
+                      maxLength={5000}
+                      value={content.fields.notes}
+                      onChange={(e) => setFields("notes", e.target.value)}
+                      data-testid="input-field-notes"
+                    />
                   </div>
-                  <div>
-                    <label className="label" htmlFor="fmt-accent">
-                      Colour
-                    </label>
-                    <select
-                      id="fmt-accent"
-                      className="field"
-                      value={content.formatting.accent}
-                      onChange={(e) =>
-                        update({
-                          title,
-                          content: {
-                            ...content,
-                            formatting: {
-                              ...content.formatting,
-                              accent: e.target.value as "forest" | "charcoal",
+
+                  <div className="mt-8 grid gap-4 border-t border-border pt-6 sm:grid-cols-2">
+                    <div>
+                      <label className="label" htmlFor="fmt-font">
+                        Lettering
+                      </label>
+                      <select
+                        id="fmt-font"
+                        className="field"
+                        value={content.formatting.font}
+                        onChange={(e) =>
+                          update({
+                            title,
+                            content: {
+                              ...content,
+                              formatting: { ...content.formatting, font: e.target.value as "sans" | "serif" },
                             },
-                          },
-                        })
-                      }
-                      data-testid="select-accent"
-                    >
-                      <option value="forest">Green</option>
-                      <option value="charcoal">Dark grey</option>
-                    </select>
+                          })
+                        }
+                        data-testid="select-font"
+                      >
+                        <option value="serif">Classic (serif)</option>
+                        <option value="sans">Plain (sans-serif)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="label" htmlFor="fmt-accent">
+                        Colour
+                      </label>
+                      <select
+                        id="fmt-accent"
+                        className="field"
+                        value={content.formatting.accent}
+                        onChange={(e) =>
+                          update({
+                            title,
+                            content: {
+                              ...content,
+                              formatting: {
+                                ...content.formatting,
+                                accent: e.target.value as "forest" | "charcoal",
+                              },
+                            },
+                          })
+                        }
+                        data-testid="select-accent"
+                      >
+                        <option value="forest">Green</option>
+                        <option value="charcoal">Dark grey</option>
+                      </select>
+                    </div>
                   </div>
                 </div>
+                {splitPreview && (
+                  <div className="hidden xl:sticky xl:top-24 xl:block" aria-label="Live preview">
+                    <p className="eyebrow mb-3">Live preview</p>
+                    <DocPreview
+                      title={title || saved.title}
+                      content={deferredContent ?? content}
+                      revision={baseRev.current}
+                      formText={formText}
+                    />
+                  </div>
+                )}
               </div>
-              {splitPreview && (
-                <div className="hidden xl:sticky xl:top-24 xl:block" aria-label="Live preview">
-                  <p className="eyebrow mb-3">Live preview</p>
-                  <DocPreview
-                    title={title || saved.title}
-                    content={deferredContent ?? content}
-                    revision={baseRev.current}
-                    formText={formText}
-                  />
-                </div>
-              )}
-            </div>
+            </>
           )}
         </div>
 

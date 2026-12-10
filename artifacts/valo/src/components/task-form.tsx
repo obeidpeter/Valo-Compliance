@@ -136,7 +136,7 @@ export function TaskForm({
           <label className="mt-0 flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-sidebar p-3 text-sm sm:mt-6">
             <input
               type="checkbox"
-              className="mt-0.5 h-4 w-4 accent-[hsl(155_42%_21%)]"
+              className="mt-0.5 h-4 w-4 accent-primary"
               checked={draft.dateConfirmed}
               onChange={(e) => onChange({ ...draft, dateConfirmed: e.target.checked })}
               data-testid={"checkbox-" + idPrefix + "-confirm"}

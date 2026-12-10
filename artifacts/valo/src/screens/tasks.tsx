@@ -3,6 +3,7 @@ import { Link, useSearch } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowUpDown, CalendarPlus, ListTodo, Plus, Search, X } from "lucide-react";
 import {
+  listTasks,
   useCreateTask,
   getListTasksQueryKey,
   getListRemindersQueryKey,
@@ -197,13 +198,17 @@ export default function TasksPage() {
           <h1 className="font-display mt-2 text-4xl">Tasks</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {rows.some((t) => t.dueDate && t.state !== "completed_by_user") && (
+          {rows.some((t) => t.dueDate && t.dateConfirmed && t.state !== "completed_by_user") && (
             <button
               type="button"
               className="btn btn-ghost"
               onClick={() => {
-                const ics = buildTasksIcs(rows, { alarmDaysBefore: [7, 1, 0] });
-                if (ics) downloadIcsFile(ics, "valo-tasks.ics");
+                void listTasks()
+                  .catch(() => rows)
+                  .then((allTasks) => {
+                    const ics = buildTasksIcs(allTasks, { alarmDaysBefore: [7, 1, 0] });
+                    if (ics) downloadIcsFile(ics, "valo-tasks.ics");
+                  });
               }}
               data-testid="button-export-tasks-ics"
             >

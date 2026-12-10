@@ -151,7 +151,7 @@ export function SavePanel({
           <input
             type="radio"
             name="save-mode"
-            className="mt-0.5 accent-[hsl(155_42%_21%)]"
+            className="mt-0.5 accent-primary"
             checked={mode === "answers"}
             onChange={() => setMode("answers")}
             data-testid="radio-save-answers"
@@ -173,7 +173,7 @@ export function SavePanel({
           <input
             type="radio"
             name="save-mode"
-            className="mt-0.5 accent-[hsl(155_42%_21%)]"
+            className="mt-0.5 accent-primary"
             disabled={!hasProfile}
             checked={mode === "profile"}
             onChange={() => setMode("profile")}
@@ -196,7 +196,7 @@ export function SavePanel({
       <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm">
         <input
           type="checkbox"
-          className="mt-0.5 h-4 w-4 accent-[hsl(155_42%_21%)]"
+          className="mt-0.5 h-4 w-4 accent-primary"
           checked={consent}
           onChange={(ev) => setConsent(ev.target.checked)}
           data-testid="checkbox-save-consent"
