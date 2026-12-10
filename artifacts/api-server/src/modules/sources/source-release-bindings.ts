@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { allSourceLeads, publicationSchema, releaseEvidence } from "@workspace/valo-core";
 import { logger } from "../../platform/logger";
+import { assertOfficialAddress } from "./source-fetch";
 import { readSourceText } from "./source-storage";
 import {
   type SourceReader,
@@ -18,6 +19,18 @@ export type VerifiedSourceCapture = {
   rawChecksum: string;
   textChecksum: string;
 };
+
+/** Whether a URL is a built-in lead or an allowlisted official host that can appear in valo_source_register. */
+function mayBeOfficialSourceUrl(url: string): boolean {
+  if (allSourceLeads.some((s) => s.url === url)) return true;
+  try {
+    assertOfficialAddress(url);
+    return true;
+  } catch {
+    // Non-allowlisted host/URL cannot exist as an active registered official source.
+    return false;
+  }
+}
 
 const captureFor = async (reader: SourceReader, url: string, snapshotId: string) =>
   (
@@ -65,7 +78,8 @@ export async function verifyReleasedSources(
   const bundle = releaseEvidence(raw) ?? publicationSchema.parse(raw);
   const captures: VerifiedSourceCapture[] = [];
   for (const source of bundle.sources) {
-    if (!snapshotIds[source.id]) throw Error("SOURCE_SNAPSHOT_BINDING_REQUIRED");
+    if (!snapshotIds[source.id] || !mayBeOfficialSourceUrl(source.url))
+      throw Error("SOURCE_SNAPSHOT_BINDING_REQUIRED");
     const snapshot = await captureFor(reader, source.url, snapshotIds[source.id]!);
     const knownUrl =
       allSourceLeads.some((s) => s.url === source.url) || snapshot?.registered_url === source.url;
@@ -119,7 +133,7 @@ export async function inspectReleasedSources(
   for (const source of bundle.sources) {
     const snapshotId = snapshotIds[source.id] ?? null;
     const entry = { bundleSourceId: source.id, snapshotId, checkedAt: null, missingQuotes: [] };
-    if (!snapshotId) {
+    if (!snapshotId || !mayBeOfficialSourceUrl(source.url)) {
       inspected.push({ ...entry, state: "no_copy" });
       continue;
     }

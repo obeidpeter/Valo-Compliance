@@ -646,7 +646,13 @@ export async function actOnSupportCase(actor: SupportStaffActor, id: string, raw
                     .where(eq(valoRuleReleases.id, input.targetId))
                     .for("share")
                 )[0];
-          if (found && !["published", "candidate"].includes(found.status))
+          // Rule referrals may cite a previously released version that was since superseded or withdrawn
+          // (docs/architecture/library-holds.md, slice 3 / ADM-008) so saved-assessment reports reach triage.
+          const allowedStatuses =
+            input.targetKind === "rule"
+              ? ["published", "superseded", "withdrawn"]
+              : ["published", "candidate"];
+          if (found && !allowedStatuses.includes(found.status))
             throw new ValoProblem(
               409,
               "This content or rule version is no longer active. Escalate the current version instead.",
