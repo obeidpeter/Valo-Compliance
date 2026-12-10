@@ -324,18 +324,22 @@ test("the checks hold the provider's terms, the policy and each source's decisio
   };
   assert.deepEqual(await failing(base, { policy: narrowed, trustedPolicy: narrowed }), ["scope"]);
   // A source is not the copy its recorded passage describes: another address, title, reading or date
-  // from which it has effect.
-  for (const change of [
-    { url: `${base.bundle.sources[0]!.url}?another-copy` },
-    { title: `${base.bundle.sources[0]!.title} (another copy)` },
-    { retrievedAt: new Date(Date.parse(base.bundle.sources[0]!.retrievedAt) - 60_000).toISOString() },
-    { effectiveFrom: "2020-01-01" },
-  ])
+  // from which it has effect. Moving a source capture earlier also pulls the oldest capture before
+  // lastVerifiedAt, so both `dates` and `scope` fail.
+  for (const [change, expected] of [
+    [{ url: `${base.bundle.sources[0]!.url}?another-copy` }, ["scope"]],
+    [{ title: `${base.bundle.sources[0]!.title} (another copy)` }, ["scope"]],
+    [
+      { retrievedAt: new Date(Date.parse(base.bundle.sources[0]!.retrievedAt) - 60_000).toISOString() },
+      ["dates", "scope"],
+    ],
+    [{ effectiveFrom: "2020-01-01" }, ["scope"]],
+  ] as const)
     assert.deepEqual(
       await failing(base, {
         sources: base.bundle.sources.map((s, i) => (i === 0 ? { ...s, ...change } : s)),
       }),
-      ["scope"],
+      expected,
       Object.keys(change)[0],
     );
   // A source has no recorded passage.

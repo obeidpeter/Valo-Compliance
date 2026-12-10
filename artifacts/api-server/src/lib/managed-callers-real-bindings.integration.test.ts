@@ -161,7 +161,7 @@ test(
         `GRANT SELECT ON "${schema}".valo_publication_policies TO valo_content_publisher_dev,valo_content_drafter_dev`,
       );
       await scoped.query(
-        `GRANT SELECT ON "${schema}".valo_source_watches,"${schema}".valo_source_snapshots,"${schema}".valo_source_release_bindings,"${schema}".valo_source_impacts,"${schema}".valo_source_review_work TO valo_content_publisher_dev`,
+        `GRANT SELECT ON "${schema}".valo_source_watches,"${schema}".valo_source_snapshots,"${schema}".valo_source_register,"${schema}".valo_source_release_bindings,"${schema}".valo_source_impacts,"${schema}".valo_source_review_work TO valo_content_publisher_dev`,
       );
       await scoped.query(
         `GRANT INSERT ON "${schema}".valo_source_release_bindings TO valo_content_publisher_dev`,
