@@ -8,6 +8,7 @@ import {
   useRetryDocumentExport,
 } from "@workspace/api-client-react";
 import { describeError } from "@/lib/api";
+import { downloadAuthenticatedFile } from "@/lib/download-file";
 import { backgroundJobsPaused } from "@/lib/env";
 import { FILE_FORMAT_NAMES } from "@/lib/file-formats";
 import { formatDateTime, formatFileSize } from "@/lib/format";
@@ -124,6 +125,7 @@ export function DocumentExports({
   const [canShare, setCanShare] = useState(false);
   const [sharingId, setSharingId] = useState<string | null>(null);
   const [shareNote, setShareNote] = useState("");
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   useEffect(() => {
     setCanShare(canUseWebShare());
   }, []);
@@ -420,7 +422,20 @@ export function DocumentExports({
             </div>
             {job.downloadUrl && (
               <div className="flex flex-wrap gap-2">
-                <a href={job.downloadUrl} className="btn btn-primary btn-sm">
+                <a
+                  href={job.downloadUrl}
+                  className="btn btn-primary btn-sm"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setDownloadError(null);
+                    void downloadAuthenticatedFile(
+                      job.downloadUrl!,
+                      `valo-document-r${job.revision}.${job.format}`,
+                    ).then((outcome) => {
+                      if (!outcome.ok) setDownloadError(outcome.message);
+                    });
+                  }}
+                >
                   <Download className="h-4 w-4" aria-hidden="true" />
                   Download the {FILE_FORMAT_NAMES[job.format]} file
                 </a>
@@ -457,6 +472,11 @@ export function DocumentExports({
           </li>
         ))}
       </ul>
+      {downloadError && (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          {downloadError}
+        </p>
+      )}
       {shareNote && (
         <p role="status" className="mt-2 text-xs text-muted-foreground">
           {shareNote}

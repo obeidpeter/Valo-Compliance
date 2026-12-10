@@ -58,7 +58,9 @@ const TasksPage = lazy(() => import("@/screens/tasks"));
 const RemindersPage = lazy(() => import("@/screens/reminders"));
 const MessagesPage = lazy(() => import("@/screens/messages"));
 const AIDraftCompose = lazy(() => import("@/screens/ai-drafts").then((m) => ({ default: m.AIDraftCompose })));
-const AIDraftPreview = lazy(() => import("@/screens/ai-drafts").then((m) => ({ default: m.AIDraftPreview })));
+const AIDraftPreview = lazy(() =>
+  import("@/screens/ai-draft-preview").then((m) => ({ default: m.AIDraftPreview })),
+);
 
 // Canonical Clerk wiring; only the env adapter differs (Next exposes NEXT_PUBLIC_*).
 const clerkPubKey = publishableKeyFromHost(

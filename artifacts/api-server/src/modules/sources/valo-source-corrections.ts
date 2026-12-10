@@ -290,7 +290,7 @@ export async function queueExpiredSourceReviews(now = new Date()) {
   return db.transaction(async (tx) => {
     await lockSourceState(tx, true);
     const stale = await tx.execute(
-      sql`select source_id from valo_source_watches where checked_at is null or checked_at<=${new Date(+now - 86400000)} or failure_code is not null order by source_id limit 100`,
+      sql`select source_id from valo_source_watches where stopped_at is null and (checked_at is null or checked_at<=${new Date(+now - 86400000)} or failure_code is not null) order by source_id limit 100`,
     );
     for (const row of stale.rows)
       await impactSourceDependants(

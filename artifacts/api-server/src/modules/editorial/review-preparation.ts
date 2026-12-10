@@ -28,6 +28,9 @@ import { prepareLawTemplateCandidate } from "./law-template-preparation";
  * states the law has its own (docs/architecture/reviewed-route.md, part 4).
  */
 export function reviewPreparer(templateId: string): "template" | "guide" | "law_template" | null {
+  // GUIDE-C03 and GUIDE-C04 are policy-restricted to version 1 only, so preparing a follow-up v2+
+  // candidate from review work can never pass the practical-guide release policy.
+  if (templateId === "GUIDE-C03" || templateId === "GUIDE-C04") return null;
   if (supportsOperationalInferenceTemplate(templateId) || isPracticalGuideId(templateId)) return "template";
   if (mappedGuideIds.includes(templateId)) return "guide";
   if (mappedLawTemplateIds.includes(templateId)) return "law_template";

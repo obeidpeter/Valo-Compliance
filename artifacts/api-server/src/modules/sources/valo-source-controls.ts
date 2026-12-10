@@ -79,7 +79,12 @@ export const sourceControlInput = z.discriminatedUnion("action", [
 ]);
 /** Staff reads and writes use the shared authority checks: fresh MFA, an active and
  * unexpired assignment for this area, and both re-checked after any row-lock wait. */
-export async function requireSourceStaff(tx: SourceTx, actor: SourceStaffActor, area: "content" | "system") {
+export async function requireSourceStaff(
+  tx: SourceTx,
+  actor: SourceStaffActor,
+  area: "content" | "system",
+  requirePermanent = false,
+) {
   // The staff checks and the database schema load here, when a staff request runs, not with
   // every reader of the source code.
   const [
@@ -95,10 +100,17 @@ export async function requireSourceStaff(tx: SourceTx, actor: SourceStaffActor, 
         eq(valoStaffAssignments.identityId, actor.identityId),
         eq(valoStaffAssignments.role, area),
         activeStaffAssignment(),
+        ...(requirePermanent ? [eq(valoStaffAssignments.grantMode, "permanent")] : []),
       ),
     )
     .for("share");
-  if (!row) throw new ValoProblem(403, "An active role for this staff area is required.");
+  if (!row)
+    throw new ValoProblem(
+      403,
+      requirePermanent
+        ? "An active permanent role for this staff area is required."
+        : "An active role for this staff area is required.",
+    );
   await assertStaffAssignmentCurrent(tx, row.id);
   requireFreshStaffSession(actor);
   return row.id;
@@ -253,14 +265,16 @@ async function serviceImpact(tx: SourceTx, service: keyof typeof SERVICE_SWITCHE
 }
 
 export async function actOnSourceControls(actor: SourceStaffActor, raw: unknown) {
-  assertCapability("content-tools");
   const input = sourceControlInput.parse(raw),
     area = "service" in input ? "system" : "content";
+  // Watching a new official source is a development authoring tool; emergency service pauses,
+  // version holds and withdrawals must stay operable wherever customer traffic is served.
+  assertCapability(input.action === "watch_source" ? "content-tools" : "customer-features");
   const hash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
   const { db } = await import("@workspace/db");
   return db.transaction(async (tx) => {
     await lockSourceState(tx, true);
-    const assignment = await requireSourceStaff(tx, actor, area);
+    const assignment = await requireSourceStaff(tx, actor, area, input.action === "withdraw_version");
     const prior = (
       await tx.execute(
         sql`select id,actor_id,payload_hash,current from valo_safety_control_audit where request_key=${input.requestKey}::uuid`,

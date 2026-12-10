@@ -69,18 +69,26 @@ export function makeRequestReadQuota(
     let refusedByShared = false;
     let decision;
     if (visitor && parts.consume === consumeQuota) {
+      // Evaluate the narrower per-visitor bucket before the shared global page-render bucket so
+      // a single already-blocked visitor IP cannot exhaust page-render capacity for everyone else.
       const batched = await consumeQuotas([
-        { bucket: "page-render-read", subjectHash: quotaSubjectHash(secret, "ip", "page-renders") },
         { bucket, subjectHash: key },
+        { bucket: "page-render-read", subjectHash: quotaSubjectHash(secret, "ip", "page-renders") },
       ]);
-      refusedByShared = batched.deniedIndex === 0;
+      refusedByShared = batched.deniedIndex === 1;
       decision = batched.decision;
     } else {
-      const shared = visitor
-        ? await parts.consume("page-render-read", quotaSubjectHash(secret, "ip", "page-renders"))
-        : undefined;
-      refusedByShared = Boolean(shared && !shared.allowed);
-      decision = refusedByShared ? shared! : await parts.consume(bucket, key);
+      const own = await parts.consume(bucket, key);
+      if (!own.allowed || !visitor) {
+        decision = own;
+      } else {
+        const shared = await parts.consume(
+          "page-render-read",
+          quotaSubjectHash(secret, "ip", "page-renders"),
+        );
+        refusedByShared = !shared.allowed;
+        decision = shared;
+      }
     }
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("X-RateLimit-Limit", String(decision.limit));

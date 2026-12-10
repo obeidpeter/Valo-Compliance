@@ -24,6 +24,31 @@ function formatUtcStamp(now: Date): string {
   );
 }
 
+const utf8Encoder = new TextEncoder();
+
+/** Folds an iCalendar content line at 75 UTF-8 octets per RFC 5545 §3.1 without splitting characters. */
+function foldIcsLine(line: string): string {
+  if (utf8Encoder.encode(line).length <= 75) return line;
+  const chunks: string[] = [];
+  let current = "";
+  let octets = 0;
+  let limit = 75;
+  for (const char of line) {
+    const size = utf8Encoder.encode(char).length;
+    if (octets + size > limit && current.length > 0) {
+      chunks.push(current);
+      current = ` ${char}`;
+      octets = 1 + size;
+      limit = 75;
+    } else {
+      current += char;
+      octets += size;
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks.join("\r\n");
+}
+
 /**
  * Builds a standards-compliant RFC 5545 `.ics` calendar file for one or more dated workspace tasks.
  * Uses all-day `VALUE=DATE` events so Nigerian due dates never shift across viewer time zones, and
@@ -31,10 +56,14 @@ function formatUtcStamp(now: Date): string {
  */
 export function buildTasksIcs(
   tasks: readonly Pick<WorkspaceTask, "id" | "title" | "notes" | "dueDate" | "dateConfirmed" | "state">[],
-  options: { alarmDaysBefore?: readonly number[]; now?: Date } = {},
+  options: { alarmDaysBefore?: readonly number[]; now?: Date; includeUnconfirmed?: boolean } = {},
 ): string | null {
   const dated = tasks.filter(
-    (task) => task.state !== "completed_by_user" && task.dueDate && ISO_DATE.test(task.dueDate),
+    (task) =>
+      task.state !== "completed_by_user" &&
+      task.dueDate &&
+      ISO_DATE.test(task.dueDate) &&
+      (options.includeUnconfirmed || task.dateConfirmed),
   );
   if (dated.length === 0) return null;
 
@@ -85,8 +114,8 @@ export function buildTasksIcs(
     lines.push("END:VEVENT");
   }
 
-  lines.push("END:VCALENDAR", "");
-  return lines.join("\r\n");
+  lines.push("END:VCALENDAR");
+  return `${lines.map(foldIcsLine).join("\r\n")}\r\n`;
 }
 
 /** Triggers a browser download for a generated `.ics` calendar file. */

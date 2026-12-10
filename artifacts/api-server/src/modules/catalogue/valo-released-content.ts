@@ -476,15 +476,23 @@ export async function checkReleaseEvidence(id: string): Promise<CheckedRelease> 
       .from(valoPublicationPolicies)
       .where(eq(valoPublicationPolicies.id, row.policyId));
     // A version that is not visible now is refused under the lock; skip its storage reads.
-    if (
-      policy &&
-      releaseVisible(row, policy.hash) &&
-      publicationSchema.parse(row.bundle).candidate.evidenceMode === "original_operational"
-    ) {
-      const current = await operationalPolicy();
-      if (policy.hash !== current.policy.hash || !(await currentOperationalPermission(row)))
-        throw evidenceUnresolved();
-      operationalEvidence = true;
+    if (policy && releaseVisible(row, policy.hash)) {
+      const candidate = publicationSchema.parse(row.bundle).candidate;
+      if (candidate.evidenceMode === "original_operational") {
+        const current = await operationalPolicy();
+        if (
+          current.policy.ownerApproved === false ||
+          policy.hash !== current.policy.hash ||
+          !(await currentOperationalPermission(row))
+        )
+          throw evidenceUnresolved();
+        operationalEvidence = true;
+      } else if (releasePolicyKind(candidate) === "template_law") {
+        const currentLaw = (await templateLawPolicy()).policy;
+        if (!guidePolicyStands(policy.hash, currentLaw) || !(await currentOperationalPermission(row)))
+          throw evidenceUnresolved();
+        operationalEvidence = true;
+      }
     }
   }
   return { id, operationalEvidence } as CheckedRelease;
@@ -530,8 +538,9 @@ export async function lockedLiveVersion(
     throw new ValoProblem(404, "This template has been withdrawn or has expired, or it is not available.");
   // If the version was published after its evidence check, the evidence was never read:
   // refuse instead of reading storage under the lock. The next request checks it.
+  const candidate = publicationSchema.parse(row.bundle).candidate;
   if (
-    publicationSchema.parse(row.bundle).candidate.evidenceMode === "original_operational" &&
+    (candidate.evidenceMode === "original_operational" || releasePolicyKind(candidate) === "template_law") &&
     !release.operationalEvidence
   )
     throw evidenceUnresolved();
@@ -566,6 +575,9 @@ export async function requirePurchaseForPricedMaster(
         eq(valoEntitlements.workspaceId, actor.workspaceId),
         eq(valoContentVersions.templateId, row.templateId),
         eq(valoEntitlements.status, "active"),
+        eq(valoOrders.status, "verified_success"),
+        sql`length(coalesce(${valoOrders.providerTransactionId}, '')) > 0`,
+        sql`public.valo_order_terms_hold(${valoOrders.id}, ${valoEntitlements.contentVersionId})`,
         sql`(${valoEntitlements.contentVersionId} = ${row.id} or ${valoOrders.carriesToLaterEditions} is not false)`,
       ),
     )
@@ -606,9 +618,12 @@ export async function createReleasedTemplateDraft(actor: WorkspaceActor, id: str
   const release = await checkReleaseEvidence(id);
   const documentId = await db.transaction(async (tx) => {
     const row = await lockedLiveVersion(tx, release);
+    const candidate = publicationSchema.parse(row.bundle).candidate;
+    if (candidate.contentClass && candidate.contentClass !== "general_template")
+      throw new ValoProblem(404, "This template is not available.");
     await authorizeWorkspaceWrite(tx, actor);
     await requirePurchaseForPricedMaster(tx, actor, row);
-    const document = documentInput.parse(JSON.parse(publicationSchema.parse(row.bundle).candidate.body));
+    const document = documentInput.parse(JSON.parse(candidate.body));
     const documentId = await createDocumentInTransaction(tx, actor, document);
     await tx
       .update(valoDocuments)
@@ -624,6 +639,9 @@ export async function readReleasedMaster(id: string, format: "docx" | "pdf", act
   const release = await checkReleaseEvidence(id);
   const row = await db.transaction(async (tx) => {
     const row = await lockedLiveVersion(tx, release);
+    const candidate = publicationSchema.parse(row.bundle).candidate;
+    if (candidate.contentClass && candidate.contentClass !== "general_template")
+      throw new ValoProblem(404, "This template is not available.");
     if (!actor) throw new ValoProblem(403, "Sign in to your workspace to get this template's file.");
     await authorizeWorkspaceWrite(tx, actor);
     await requirePurchaseForPricedMaster(tx, actor, row);

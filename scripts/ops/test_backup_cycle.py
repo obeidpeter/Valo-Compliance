@@ -98,5 +98,29 @@ class BackupCycleTest(unittest.TestCase):
         self.assertEqual([c.args[1] for c in ping.call_args_list], ['/fail'])
         self.assertEqual(json.loads((self.root / 'scheduler-status.json').read_text())['status'], 'failed')
 
+    def test_production_scope_requires_production_env_and_never_activates_production(self):
+        self.values['scope'] = 'production'
+        self.config.write_text(json.dumps(self.values))
+        # Development env or missing production storage dir is rejected.
+        for bad_env in (
+            self.env,
+            {**self.env, 'NODE_ENV': 'production'},
+        ):
+            with self.assertRaisesRegex(Exception, 'PRODUCTION_BACKUP_CONFIG_REQUIRED'):
+                backup.configuration(self.config, bad_env)
+        prod_env = {**self.env, 'NODE_ENV': 'production', 'VALO_PRODUCTION_PRIVATE_OBJECT_DIR': '/bucket/prod-prefix'}
+        journal_scopes = []
+        def fake_archive_journal(*args, **kwargs):
+            journal_scopes.append(kwargs.get('scope'))
+            return {'snapshotId': 'd' * 64, 'retentionInventoryPresent': True}
+        with patch.object(backup, 'capture', self.capture), patch.object(backup, 'ping', return_value=True), \
+             patch.object(backup, 'backup_and_verify', return_value={'snapshotId': 'c' * 64}), \
+             patch.object(backup, 'archive_journal', side_effect=fake_archive_journal):
+            report = backup.cycle(self.config, prod_env)
+        self.assertEqual(report['status'], 'verified')
+        self.assertEqual(report['scope'], 'production')
+        self.assertFalse(report['productionActivated'])
+        self.assertEqual(journal_scopes, ['production'])
+
 
 if __name__ == '__main__': unittest.main()

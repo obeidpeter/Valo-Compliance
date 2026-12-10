@@ -26,6 +26,8 @@ export function serializeRevision(input: CanonicalDocument): string {
         "requestedTotalKobo",
         "disputedKobo",
         "optionalLines",
+        "contingencyPercent",
+        "customerBudgetCeilingKobo",
       ].some((key) => (m as unknown as Record<string, unknown>)[key] !== undefined) ||
         m.lines.some((l) => l.currency !== undefined) ||
         m.paymentRecord?.duplicatesConfirmed !== undefined));

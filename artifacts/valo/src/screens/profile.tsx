@@ -473,7 +473,7 @@ export default function ProfilePage() {
         <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border p-5 text-sm">
           <input
             type="checkbox"
-            className="mt-1 h-4 w-4 accent-[hsl(155_42%_21%)]"
+            className="mt-1 h-4 w-4 accent-primary"
             checked={p.marketingConsent}
             onChange={(e) => set("marketingConsent", e.target.checked)}
             data-testid="checkbox-marketing"

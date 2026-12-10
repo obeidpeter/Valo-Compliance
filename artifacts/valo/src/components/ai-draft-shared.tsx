@@ -4,6 +4,7 @@ import { ArrowLeft, Gauge } from "lucide-react";
 import type { CustomerAIPreview, CustomerAITask, CustomerAIUsage } from "@workspace/api-client-react";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { ErrorState, Skel } from "@/components/states";
+import { launchedSite } from "@/lib/launch";
 
 export const TASKS: { id: CustomerAITask; label: string; blurb: string }[] = [
   { id: "invoice", label: "Invoice", blurb: "Bill for goods or work already supplied." },
@@ -64,7 +65,7 @@ export function UsageCard({
   return (
     <div className="surface p-5" data-testid="card-ai-usage">
       <div className="flex items-center justify-between">
-        <p className="eyebrow">Development quota</p>
+        <p className="eyebrow">{launchedSite() ? "Daily drafting quota" : "Development quota"}</p>
         <Gauge className="h-4 w-4 text-muted-foreground" />
       </div>
       <p className="mt-3 font-mono text-2xl tabular-nums" data-testid="text-ai-usage">
@@ -96,7 +97,9 @@ export function UsageCard({
         </p>
       )}
       <p className="mt-2 text-xs text-muted-foreground">
-        Technical development limits, not a plan or purchase.
+        {launchedSite()
+          ? "Daily workspace drafting limits, not a subscription plan."
+          : "Technical development limits, not a plan or purchase."}
       </p>
     </div>
   );

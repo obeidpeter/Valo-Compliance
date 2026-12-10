@@ -10,6 +10,12 @@ const publisher = {
   urlEnv: "VALO_CATALOGUE_IMPORT_DATABASE_URL",
   otherRole: "valo_drafter_login",
 };
+const governancePublisher = {
+  login: "valo_publisher_login",
+  routine: "valo_catalogue_promotion.import_governance_carry(jsonb)",
+  urlEnv: "VALO_CATALOGUE_IMPORT_DATABASE_URL",
+  otherRole: "valo_drafter_login",
+};
 const drafter = {
   login: "valo_drafter_login",
   routine: "public.valo_stage_catalogue_candidates(jsonb)",
@@ -121,7 +127,8 @@ export async function inspectTarget(db, instance, storageHash, binding = publish
 export async function execute(db, action, instance, storageHash, payload) {
   assertVerifiedTransport(db);
   const staging = ["stage-reviewed", "rehearse-reviewed"].includes(action);
-  requireCheck(staging || ["target-preflight", "dry-run", "import"].includes(action), "ACTION");
+  const governance = ["dry-run-governance", "import-governance"].includes(action);
+  requireCheck(staging || governance || ["target-preflight", "dry-run", "import"].includes(action), "ACTION");
   await db.query(
     action === "target-preflight"
       ? "begin isolation level repeatable read read only"
@@ -130,12 +137,41 @@ export async function execute(db, action, instance, storageHash, payload) {
   try {
     await db.query("set local lock_timeout='15s'");
     await db.query("set local statement_timeout='120s'");
-    await inspectTarget(db, instance, storageHash, staging ? drafter : publisher);
+    await inspectTarget(
+      db,
+      instance,
+      storageHash,
+      staging ? drafter : governance ? governancePublisher : publisher,
+    );
     if (action === "target-preflight") {
       await db.query("rollback");
       return { action, status: "target_ready", productionWritten: false };
     }
     const release = { ...payload, expectedInstanceId: instance, expectedStorageSha256: storageHash };
+    if (governance) {
+      const { rows } = await db.query(
+        "select * from valo_catalogue_promotion.import_governance_carry($1::jsonb)",
+        [release],
+      );
+      requireCheck(rows.length === 1, "IMPORT_RECEIPT_MISSING");
+      const receipt = rows[0];
+      requireCheck(
+        receipt.bundle_sha256 === payload.bundleSha256 &&
+          receipt.rule_count === payload.ruleCount &&
+          receipt.sale_policy_count === payload.salePolicyCount &&
+          ["imported", "already_imported"].includes(receipt.status),
+        "IMPORT_RECEIPT_MISMATCH",
+      );
+      await db.query(action === "import-governance" ? "commit" : "rollback");
+      return {
+        action,
+        status: action === "dry-run-governance" ? "rolled_back" : receipt.status,
+        bundleSha256: receipt.bundle_sha256,
+        ruleReleases: receipt.rule_count,
+        salePolicies: receipt.sale_policy_count,
+        productionWritten: action === "import-governance" && receipt.status === "imported",
+      };
+    }
     if (staging) {
       const staged = await db.query("select public.valo_stage_catalogue_candidates($1::jsonb) as count", [
         release,

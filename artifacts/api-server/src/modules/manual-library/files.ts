@@ -72,10 +72,30 @@ function hasUnsafeExternalRelationship(relsXml: string): boolean {
 
 function hasDangerousWordMarkup(xml: string): boolean {
   if (/macroEnabled|<!DOCTYPE|<!ENTITY|<[A-Za-z0-9_.-]*:?attachedTemplate\b/i.test(xml)) return true;
-  for (const match of xml.matchAll(/<w:instrText(?:\s[^>]*)?>([\s\S]*?)<\/w:instrText>/gi)) {
-    if (DANGEROUS_WORD_FIELD.test(readEntities(match[1] ?? ""))) return true;
+  // Concatenate split <*:instrText> runs across <*:fldChar begin..separate/end> spans so payloads split
+  // across Word runs cannot evade detection.
+  const fieldStack: string[] = [];
+  const tokenPattern =
+    /<[A-Za-z0-9_.-]*:?fldChar\b[^>]*\b(?:[A-Za-z0-9_.-]+:)?fldCharType\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*\/?>|<[A-Za-z0-9_.-]*:?instrText(?:\s[^>]*)?>([\s\S]*?)<\/[A-Za-z0-9_.-]*:?instrText>/gi;
+  for (const match of xml.matchAll(tokenPattern)) {
+    const fldType = (match[1] ?? match[2])?.toLowerCase();
+    if (fldType === "begin") {
+      fieldStack.push("");
+    } else if (fldType === "separate" || fldType === "end") {
+      const completed = fieldStack.pop();
+      if (completed !== undefined && DANGEROUS_WORD_FIELD.test(completed)) return true;
+    } else if (match[3] !== undefined) {
+      const text = readEntities(match[3]);
+      if (DANGEROUS_WORD_FIELD.test(text)) return true;
+      if (fieldStack.length > 0) fieldStack[fieldStack.length - 1] += text;
+    }
   }
-  for (const match of xml.matchAll(/<w:fldSimple\b[^>]*\bw:instr\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
+  for (const open of fieldStack) {
+    if (DANGEROUS_WORD_FIELD.test(open)) return true;
+  }
+  for (const match of xml.matchAll(
+    /<[A-Za-z0-9_.-]*:?fldSimple\b[^>]*\b(?:[A-Za-z0-9_.-]+:)?instr\s*=\s*(?:"([^"]*)"|'([^']*)')/gi,
+  )) {
     if (DANGEROUS_WORD_FIELD.test(readEntities(match[1] ?? match[2] ?? ""))) return true;
   }
   return false;
@@ -182,7 +202,10 @@ function wordText(bytes: Buffer): string {
 }
 async function pdfText(bytes: Buffer): Promise<string> {
   if (!bytes.subarray(0, 5).equals(Buffer.from("%PDF-"))) throw invalid("Upload a valid PDF document.");
-  if (/\/(?:Launch|GoToR|SubmitForm|XFA)\b/.test(bytes.toString("latin1")))
+  const decodedPdf = bytes
+    .toString("latin1")
+    .replace(/#([0-9a-fA-F]{2})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+  if (/\/(?:Launch|GoToR|SubmitForm|XFA)\b/i.test(decodedPdf))
     throw invalid("Upload a PDF with up to 100 pages, without encryption, scripts or embedded files.");
   const directory = await mkdtemp(join(tmpdir(), "valo-manual-pdf-"));
   const file = join(directory, "upload.pdf");

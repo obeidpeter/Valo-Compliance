@@ -36,9 +36,13 @@ export async function currentSourceCaptures(
   const reader = options.reader ?? (await import("@workspace/db")).db;
   const readText = options.readText ?? readSourceText;
   const rows = (
-    await reader.execute(sql`select s.*, w.last_raw_hash, w.checked_at, w.failure_code
+    await reader.execute(sql`select s.*, w.last_raw_hash, w.checked_at, w.failure_code, reg.url as registered_url
       from valo_source_watches w
       join valo_source_snapshots s on s.id = w.last_snapshot_id and s.source_id = w.source_id and s.url = w.url
+      left join lateral (
+        select r.url, r.status from valo_source_register r
+        where r.source_id = w.source_id order by r.version desc limit 1
+      ) reg on reg.status = 'active'
       where w.stopped_at is null and w.source_id in (${sql.join(
         leadIds.map((id) => sql`${id}`),
         sql`, `,

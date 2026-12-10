@@ -34,6 +34,17 @@ test("the connections a deployment may open are each pool at its maximum, in the
     assert.throws(() => connectionBudget({ VALO_WORKER_REPLICAS: replicas }), {
       code: "INVALID_WORKER_REPLICAS",
     });
+  assert.deepEqual(connectionBudget({ VALO_API_REPLICAS: "2", VALO_WORKER_REPLICAS: "1" }), {
+    api: 52,
+    worker: 29,
+    workers: 1,
+    operator: 5,
+    total: 52 + 29 + 5,
+  });
+  for (const apiReplicas of ["0", "-1", "1.5", "100"])
+    assert.throws(() => connectionBudget({ VALO_API_REPLICAS: apiReplicas }), {
+      code: "INVALID_API_REPLICAS",
+    });
 });
 
 test("the database check passes when the limit, less its reserved slots, holds every connection the deployment may open", async () => {

@@ -271,6 +271,26 @@ export async function unscheduleLivePayments(
   await holdLaunchedDatabase(query, config);
   return { removed: await removeSchedules(query) };
 }
+const OPERATIONS_SYNC_WORD = "approved-schedule-sync";
+/**
+ * Idempotently reconciles the operational jobs' queue and schedules on a launched production's database
+ * to match the domains the current build's profile expects (`production-bootstrap --sync-operational-schedules`
+ * with `VALO_OPERATIONS_SYNC=approved-schedule-sync`), run with the worker stopped whenever a release adds or
+ * removes scheduled domains.
+ */
+export async function syncOperationalSchedules(
+  query: Query,
+  env: Record<string, string | undefined>,
+  syncQueue: OperationsInstall,
+  approval: LaunchApproval | null = LAUNCH_APPROVAL,
+  payments: LivePaymentsApproval | null = LIVE_PAYMENTS_APPROVAL,
+) {
+  if (!launchedProduction(env, approval)) throw Error("LAUNCH_APPROVAL_REQUIRED");
+  const config = rehearsalConfiguration(env, approval, payments);
+  if (env.VALO_OPERATIONS_SYNC !== OPERATIONS_SYNC_WORD) throw Error("EXPLICIT_OPERATIONS_SYNC_REQUIRED");
+  await holdLaunchedDatabase(query, config);
+  return { synced: await syncQueue(query) };
+}
 /**
  * Holds the identity row of this configuration's launched production database until the transaction ends, and
  * refuses any other: the rehearsal's, staging's, development's, another database or one with other private files.

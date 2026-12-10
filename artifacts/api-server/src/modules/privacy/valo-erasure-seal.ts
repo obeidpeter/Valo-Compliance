@@ -13,10 +13,11 @@ function equalPrivacyMac(a: string, b: string) {
     timingSafeEqual(Buffer.from(a, "hex"), Buffer.from(b, "hex"))
   );
 }
-export type ErasureEnvironment = "development" | "production";
+export type ErasureEnvironment = "development" | "staging" | "production";
 export type ErasureScope =
   | "development-application-content-erasure-v2"
   | "development-application-content-erasure-v3"
+  | "staging-application-content-erasure-v3"
   | "production-application-content-erasure-v3";
 export type ErasureSeal = {
   version: 2;
@@ -33,7 +34,9 @@ export type ErasureSeal = {
   mac: string;
 };
 export function erasureEnvironmentForScope(scope: ErasureScope): ErasureEnvironment {
-  return scope === "production-application-content-erasure-v3" ? "production" : "development";
+  if (scope === "production-application-content-erasure-v3") return "production";
+  if (scope === "staging-application-content-erasure-v3") return "staging";
+  return "development";
 }
 export type ReplayState = {
   version: 1;
@@ -50,6 +53,8 @@ const digest = /^[a-f0-9]{64}$/;
 const erasureObjectPattern: Record<ErasureEnvironment, RegExp> = {
   development:
     /^valo\/development\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.(docx|pdf|json)$/,
+  staging:
+    /^valo\/staging\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.(docx|pdf|json)$/,
   production:
     /^valo\/production\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.(docx|pdf|json)$/,
 };
@@ -133,6 +138,7 @@ export function verifyErasureSeal(
     ![
       "development-application-content-erasure-v2",
       "development-application-content-erasure-v3",
+      "staging-application-content-erasure-v3",
       "production-application-content-erasure-v3",
     ].includes(s.scope) ||
     s.synthetic !== (s.scope !== "production-application-content-erasure-v3") ||
@@ -210,6 +216,7 @@ export function verifyReplayState(
     const environment = erasureEnvironmentForScope(seal.scope);
     if (
       seal.scope === "development-application-content-erasure-v3" ||
+      seal.scope === "staging-application-content-erasure-v3" ||
       seal.scope === "production-application-content-erasure-v3"
     )
       assertErasureLocatorScope(seal.workspaceId, s.cursor, environment);

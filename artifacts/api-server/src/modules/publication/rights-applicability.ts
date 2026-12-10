@@ -239,6 +239,7 @@ export async function loadChatGPTPermission(
     note: string;
     noteHash: string;
   },
+  now = new Date(),
 ) {
   const root = publicationWorkspaceRoot();
   // A guide's wording is bound to its own draft file through the intake manifest.
@@ -255,7 +256,7 @@ export async function loadChatGPTPermission(
       provenance.noteHash !== intake.provenance.noteHash
     )
       throw Error("INTAKE_AUTHORING_LINEAGE_MISMATCH");
-    return chatGPTPermissionRecord(snapshot, provenance.sourceText, provenance.note, new Date(), {
+    return chatGPTPermissionRecord(snapshot, provenance.sourceText, provenance.note, now, {
       path: provenance.path,
       notePath: practical
         ? practicalProvenancePath
@@ -278,7 +279,7 @@ export async function loadChatGPTPermission(
       provenance.noteHash !== intake.manifestHash
     )
       throw Error("INTAKE_AUTHORING_LINEAGE_MISMATCH");
-    return chatGPTPermissionRecord(snapshot, provenance.sourceText, provenance.note, new Date(), {
+    return chatGPTPermissionRecord(snapshot, provenance.sourceText, provenance.note, now, {
       path: provenance.path,
       notePath: "docs/content-candidates/r1-content-intake-manifest.json",
       templateId: provenance.templateId,
@@ -294,16 +295,16 @@ export async function loadChatGPTPermission(
       provenance.noteHash !== sha256(note))
   )
     throw Error("INTAKE_AUTHORING_LINEAGE_MISMATCH");
-  return chatGPTPermissionRecord(snapshot, source, note);
+  return chatGPTPermissionRecord(snapshot, source, note, now);
 }
 export function assertPermissionRoute(record: { integration: string }, recordedAuthoring: boolean) {
   if (record.integration !== (recordedAuthoring ? "replit_managed_openai" : "chatgpt"))
     throw Error("AUTHORING_RIGHTS_ROUTE_MISMATCH");
 }
-export async function loadRightsApplicability() {
+export async function loadRightsApplicability(now = new Date()) {
   const bytes = await readFile(
     resolve(publicationWorkspaceRoot(), "docs/valo/policies/provider-rights-applicability.json"),
   );
   const record = schema.parse(JSON.parse(bytes.toString()));
-  return { record, hash: sha256(bytes), verified: verifiedRightsApplicability(record) };
+  return { record, hash: sha256(bytes), verified: verifiedRightsApplicability(record, now) };
 }

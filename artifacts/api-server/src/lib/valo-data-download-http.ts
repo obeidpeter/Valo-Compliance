@@ -32,6 +32,11 @@ export function makeWorkspaceDataDownloadHandler(
       "X-Content-Type-Options": "nosniff",
     });
     if (req.aborted || res.destroyed) controller.abort();
+    // Throttle live Clerk session revalidation during preparation to at most once every 5s
+    // so exporting 30+ tables does not fire 60+ sequential HTTPS calls inside the DB snapshot.
+    // The final `beforeRelease` check still always runs unconditionally before streaming bytes.
+    const PREPARATION_REVALIDATE_INTERVAL_MS = 5_000;
+    let lastPreparationCheckAt = 0;
     try {
       await withWorkspaceDataFile(
         actor,
@@ -49,7 +54,11 @@ export function makeWorkspaceDataDownloadHandler(
           signal: controller.signal,
           beforeRelease: () => revalidate(req, actor, "release"),
           duringPreparation: async (section, rows) => {
-            await revalidate(req, actor, "preparation");
+            const now = Date.now();
+            if (now - lastPreparationCheckAt >= PREPARATION_REVALIDATE_INTERVAL_MS) {
+              lastPreparationCheckAt = now;
+              await revalidate(req, actor, "preparation");
+            }
             await onPage?.(section, rows);
           },
         },

@@ -196,8 +196,8 @@ export async function validateOperationalVersionInTransaction(
   const rights = JSON.parse((await getPublicationArtifact(a.rights)).toString());
   const provider = JSON.parse((await getPublicationArtifact(rights.snapshot as ArtifactRef)).toString());
   const applicability = provenance.generation
-    ? await loadRightsApplicability()
-    : await loadChatGPTPermission(provider, provenance);
+    ? await loadRightsApplicability(now)
+    : await loadChatGPTPermission(provider, provenance, now);
   assertPermissionRoute(applicability.record, Boolean(provenance.generation));
   if (
     !provenance.generation &&
@@ -269,6 +269,7 @@ export async function validateOperationalVersionInTransaction(
           rights,
           applicability,
           snapshot: provider,
+          now,
           sources: bundle.sources,
         });
   if (

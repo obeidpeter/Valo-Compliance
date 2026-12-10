@@ -191,6 +191,12 @@ test("default managed entry and customer organizer use actual finite dispatch an
             const row = copies.get(String(values[0]));
             return { rows: row ? [row] : [] };
           }
+          if (sql.startsWith("SELECT 1 FROM public.valo_safety_switches")) return { rows: [] };
+          if (sql.startsWith('SELECT state, policy_hash FROM "public".valo_inference_budget_lock(')) {
+            return {
+              rows: [{ state: structuredClone(state), policy_hash: requestDigest(inferenceProposal) }],
+            };
+          }
           throw Error("UNEXPECTED_TEST_SQL");
         },
       });
@@ -211,7 +217,10 @@ test("default managed entry and customer organizer use actual finite dispatch an
       const copies = new Map([...batches].map(([key, value]) => [key, structuredClone(value)]));
       const client: SQLClient = {
         query: async (sql, values = []) => {
-          if (sql.startsWith('SELECT * FROM "public".valo_inference_batches')) {
+          if (
+            sql.startsWith('SELECT * FROM "public".valo_inference_batches') ||
+            sql.startsWith('SELECT results FROM "public".valo_inference_batches')
+          ) {
             const row = copies.get(String(values[0]));
             return { rows: row ? [row] : [] };
           }

@@ -37,9 +37,9 @@ test("existing actor, safety and exact historical uncertainty checks make no mut
       };
     }
     if (sql.startsWith("select enabled")) {
-      // The lane reads the staff's pause of the drafting assistant and the workspace's own pause
-      // (docs/architecture/drafting-pause.md).
-      assert.deepEqual(values, [["customer_ai", `customer_ai_workspace:${actor.workspaceId}`]]);
+      // The lane reads the global AI switch, the staff's pause of the drafting assistant, and the
+      // workspace's own pause (docs/architecture/drafting-pause.md).
+      assert.deepEqual(values, [["all_ai", "customer_ai", `customer_ai_workspace:${actor.workspaceId}`]]);
       return { rows: paused ? [{ enabled: false }] : [] };
     }
     assert.doesNotMatch(

@@ -36,7 +36,7 @@ export async function assertFiniteWorkBindings(work: FiniteWork) {
     if (!row || requestDigest(row) !== work.caseHash) throw Error("CASE_BINDING_CHANGED");
     if (work.lane === "customer" && work.candidateHash !== work.caseHash)
       throw Error("CUSTOMER_CASE_BINDING_CHANGED");
-    if (work.lane === "customer") {
+    if (work.lane === "customer" && !b.customerPlan) {
       const { prepareCustomerFiniteManifest } = await import("./inference-customer-manifest");
       const expected = await prepareCustomerFiniteManifest(b.caseId);
       if (requestDigest(work.request) !== requestDigest(expected.manifest.works[0]!.request))

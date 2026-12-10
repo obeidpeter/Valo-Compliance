@@ -27,6 +27,7 @@ import {
 import { EmptyState, ErrorState, Skel } from "@/components/states";
 import { editionMark, useDocumentEditions } from "@/components/document-edition";
 import { describeError, missingFields } from "@/lib/api";
+import { downloadAuthenticatedFile } from "@/lib/download-file";
 import { anotherFormLike, anotherLike } from "@/lib/document-copy";
 import {
   availableConversions,
@@ -78,6 +79,7 @@ export function DocumentList({
   const startFormCopy = useStartFormDocument();
   const copying = createCopy.isPending || startFormCopy.isPending;
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<DocumentStatusFilter>("all");
   const [kindFilter, setKindFilter] = useState("all");
@@ -301,6 +303,11 @@ export function DocumentList({
               {describeError(createCopy.error ?? startFormCopy.error).message}
             </p>
           )}
+          {downloadError && (
+            <p role="alert" className="mb-4 text-sm text-destructive">
+              {downloadError}
+            </p>
+          )}
           {shown.length > 0 ? (
             <ul className="grid divide-y divide-border rounded-md border border-border bg-card">
               {shown.map((d) => {
@@ -375,6 +382,16 @@ export function DocumentList({
                             href={readyExport.downloadUrl}
                             className="btn btn-ghost btn-sm !min-h-8 !px-3 text-xs"
                             data-testid={"link-quick-download-" + d.id}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              setDownloadError(null);
+                              void downloadAuthenticatedFile(
+                                readyExport.downloadUrl,
+                                `valo-document.${readyExport.format}`,
+                              ).then((outcome) => {
+                                if (!outcome.ok) setDownloadError(outcome.message);
+                              });
+                            }}
                           >
                             <Download className="h-3.5 w-3.5" aria-hidden="true" />
                             Download {FILE_FORMAT_NAMES[readyExport.format]}

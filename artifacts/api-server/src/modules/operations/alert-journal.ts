@@ -1,5 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { desc } from "drizzle-orm";
-import { db, valoOperationalAlerts, type ValoOperationalAlert } from "@workspace/db";
+import { db, valoOperationalAlerts, valoStaffAccessAudit, type ValoOperationalAlert } from "@workspace/db";
 import { systemAuthority, type StaffActor } from "../staff";
 import { ValoProblem } from "../../platform/valo-problem";
 import { alertTitle, type AlertChange } from "./valo-operations";
@@ -75,8 +76,21 @@ export async function operationalAlerts(actor: StaffActor, database: Pick<typeof
 
 function readAlerts(actor: StaffActor, database: Pick<typeof db, "transaction">) {
   return database.transaction(async (tx) => {
-    await systemAuthority(tx, actor, "A current system assignment is required to read the alerts.", {
-      emergency: true,
+    const assignment = await systemAuthority(
+      tx,
+      actor,
+      "A current system assignment is required to read the alerts.",
+      {
+        emergency: true,
+      },
+    );
+    await tx.insert(valoStaffAccessAudit).values({
+      id: randomUUID(),
+      assignmentId: assignment.id,
+      actorId: actor.identityId,
+      area: "system",
+      object: "operations:alerts",
+      reason: "Read operational alert journal with active system assignment and recent MFA",
     });
     // Each alert's latest change: those whose latest change raised it are active.
     const latest = await tx

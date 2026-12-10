@@ -8,7 +8,8 @@ import { metadataOrigin } from "@/lib/public-metadata";
  * character set, as every text file the site sends does (small hardening, part 5). It is made when the site is
  * built, from the build and the approval in the code.
  */
-export const dynamic = "force-static";
+// Evaluate per request so runtime public-origin configuration is always reflected in Sitemap lines.
+export const dynamic = "force-dynamic";
 
 export function GET(): Response {
   return new Response(robotsText(siteRobots(launchedSite(), metadataOrigin())), {

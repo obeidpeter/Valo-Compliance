@@ -177,9 +177,10 @@ export function BlockEditor({
               ))}
             </tbody>
           </table>
-          <div className="mt-2 flex gap-2">
+          <div className="mt-2 flex flex-wrap gap-2">
             <button
-              className="text-xs text-muted-foreground underline-offset-2 hover:underline disabled:opacity-40"
+              type="button"
+              className="min-h-6 px-1.5 py-0.5 text-xs text-muted-foreground underline-offset-2 hover:underline disabled:opacity-40"
               disabled={block.rows.length >= 100}
               onClick={() =>
                 onChange({ ...block, rows: [...block.rows, block.rows[0]?.map(() => "") ?? [""]] })
@@ -189,18 +190,37 @@ export function BlockEditor({
               Add a row
             </button>
             <button
-              className="text-xs text-muted-foreground underline-offset-2 hover:underline disabled:opacity-40"
+              type="button"
+              className="min-h-6 px-1.5 py-0.5 text-xs text-muted-foreground underline-offset-2 hover:underline disabled:opacity-40"
+              disabled={block.rows.length <= 1}
+              onClick={() => onChange({ ...block, rows: block.rows.slice(0, -1) })}
+            >
+              <Trash2 className="mr-0.5 inline h-3 w-3" aria-hidden="true" />
+              Remove row
+            </button>
+            <button
+              type="button"
+              className="min-h-6 px-1.5 py-0.5 text-xs text-muted-foreground underline-offset-2 hover:underline disabled:opacity-40"
               disabled={(block.rows[0]?.length ?? 0) >= 10}
               onClick={() => onChange({ ...block, rows: block.rows.map((r) => [...r, ""]) })}
             >
               <Plus className="mr-0.5 inline h-3 w-3" aria-hidden="true" />
               Add a column
             </button>
+            <button
+              type="button"
+              className="min-h-6 px-1.5 py-0.5 text-xs text-muted-foreground underline-offset-2 hover:underline disabled:opacity-40"
+              disabled={(block.rows[0]?.length ?? 0) <= 1}
+              onClick={() => onChange({ ...block, rows: block.rows.map((r) => r.slice(0, -1)) })}
+            >
+              <Trash2 className="mr-0.5 inline h-3 w-3" aria-hidden="true" />
+              Remove column
+            </button>
           </div>
           <label className="mt-2 flex w-fit cursor-pointer items-center gap-2 text-xs text-muted-foreground">
             <input
               type="checkbox"
-              className="h-4 w-4 accent-[hsl(155_42%_21%)]"
+              className="h-4 w-4 accent-primary"
               checked={block.headerRows === 1}
               onChange={(e) => onChange(withHeadingRow(block, e.target.checked))}
               data-testid={"checkbox-heading-row-" + index}

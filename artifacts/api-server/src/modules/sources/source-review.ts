@@ -172,13 +172,16 @@ function pgCode(error: unknown) {
   const e = error as { cause?: { code?: string }; code?: string };
   return (e.cause ?? e).code;
 }
-async function asContentEditor<T>(actor: SourceStaffActor, work: (tx: SourceTx) => Promise<T>) {
+async function asContentEditor<T>(
+  actor: SourceStaffActor,
+  work: (tx: SourceTx, assignmentId: string) => Promise<T>,
+) {
   assertCapability("content-tools");
   const { db } = await import("@workspace/db");
   try {
     return await db.transaction(async (tx) => {
-      await requireSourceStaff(tx, actor, "content");
-      return work(tx);
+      const assignmentId = await requireSourceStaff(tx, actor, "content");
+      return work(tx, assignmentId);
     });
   } catch (error) {
     // A database the review migration has not reached has no notes.
@@ -193,7 +196,12 @@ export function listSourceReview(
   actor: SourceStaffActor,
   options: Omit<ReviewQueueOptions, "ownerOnly"> = {},
 ) {
-  return asContentEditor(actor, (tx) => reviewWorkQueue(tx, options));
+  return asContentEditor(actor, async (tx, assignmentId) => {
+    await tx.execute(
+      sql`insert into valo_staff_access_audit(id,assignment_id,actor_id,area,object,reason) values(gen_random_uuid(),${assignmentId}::uuid,${actor.identityId},'content','source_review:queue','Read source review queue with active content role and recent MFA')`,
+    );
+    return reviewWorkQueue(tx, options);
+  });
 }
 
 /** A Content editor records what was checked on an open row. */

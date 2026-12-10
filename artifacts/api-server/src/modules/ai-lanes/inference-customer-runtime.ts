@@ -107,7 +107,7 @@ export async function assertCustomerEvaluationActor(
   if (!reusableExisting) {
     const flags = (
       await read("select enabled from valo_safety_switches where key=any($1::text[])", [
-        ["customer_ai", `customer_ai_workspace:${actor.workspaceId}`],
+        ["all_ai", "customer_ai", `customer_ai_workspace:${actor.workspaceId}`],
       ])
     ).rows;
     if (flags.some((row) => row.enabled !== true)) throw Error("CUSTOMER_AI_SAFETY_SWITCH_HELD");

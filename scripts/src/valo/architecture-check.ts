@@ -840,6 +840,7 @@ export const LAUNCH_APPROVAL_PARAMETERS: Record<string, number> = {
   livePayments: 1,
   rehearsalConfiguration: 1,
   scheduleLivePayments: 3,
+  syncOperationalSchedules: 3,
   paymentsSwitchedOn: 1,
   paymentsMode: 1,
 };
@@ -851,6 +852,7 @@ export const LIVE_PAYMENTS_APPROVAL_PARAMETERS: Record<string, number> = {
   livePayments: 2,
   rehearsalConfiguration: 2,
   scheduleLivePayments: 4,
+  syncOperationalSchedules: 4,
   paymentsSwitchedOn: 2,
   paymentsMode: 2,
 };
@@ -1153,7 +1155,7 @@ export const RAW_SQL_ENTRIES: Record<string, { texts: number; reason: string }> 
       "the inference ledger's schema name, checked against ^[a-z_][a-z0-9_]*$ before any query names it",
   },
   "artifacts/api-server/src/modules/ai/inference-batch-dispatch.ts": {
-    texts: 2,
+    texts: 4,
     reason:
       "the inference ledger's schema name, checked against ^[a-z_][a-z0-9_]*$ before any query names it",
   },

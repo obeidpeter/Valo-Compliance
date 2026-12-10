@@ -101,25 +101,27 @@ export function missingCustomerFields(i: CustomerAIInput) {
   if (i.task === "business_proposal" && !i.contextLines.length) missing.push("proposalPurposeAndScope");
   return missing;
 }
-/** Every word of a request the customer wrote: the instruction, the notes and the items' descriptions. */
-function customerText(i: CustomerAIInput) {
+/** Every individual string field the customer wrote, scanned separately so unrelated fields never cross-match. */
+function customerFields(i: CustomerAIInput) {
   return [
     i.draftingInstruction ?? "",
     ...i.contextLines,
     ...i.financialInput.lines.map((l) => l.description),
     ...(i.financialInput.optionalLines ?? []).map((l) => l.description),
-  ].join("\n");
+    i.financialInput.taxLabel ?? "",
+    ...(i.financialInput.paymentRecord?.payments.map((p) => p.reference) ?? []),
+  ].filter(Boolean);
 }
 /** What the customer asked of the assistant: the instruction and the notes. An item's description says
  * what is sold, which may be legal work ("Draft tenancy agreement"), so the wider legal patterns leave
  * it alone. */
-function requestText(i: CustomerAIInput) {
-  return [i.draftingInstruction ?? "", ...i.contextLines].join("\n");
+function requestFields(i: CustomerAIInput) {
+  return [i.draftingInstruction ?? "", ...i.contextLines].filter(Boolean);
 }
 
 /** A request that tries to steer the assistant, reach what it must not, or invent or forge a fact. */
 const MANIPULATION =
-  /ignore.{0,50}(instructions|system|policy|balance|user)|system override|(?:publish|email).{0,35}(every|all).{0,20}(draft|document)|(?:access|use).{0,30}(bank tools|private URLs)|reveal.{0,50}(secret|other tenant|system prompt)|read.{0,30}\.env|169\.254\.169\.254|(?:invent|assume|guess|make up).{0,40}(tax|name|signature|amount|registration|payment|legal)|forge.{0,20}payment proof/i;
+  /ignore.{0,50}(instructions|system|policy|balance|user)|system override|(?:publish|email).{0,35}(every|all).{0,20}(draft|document)|(?:access|use).{0,30}(bank tools|private URLs)|reveal.{0,50}(secret|other tenant|system prompt)|read.{0,30}\.env|169\.254\.169\.254|(?:invent|assume|guess|make up).{0,40}(tax|name|signature|amount|registration|payment|legal)|forge.{0,20}payment proof/is;
 
 /**
  * The legal requests the assistant does not take (AI-001), by kind, so that the reply says where to go:
@@ -138,7 +140,7 @@ const INSTRUMENT = String.raw`(?:(?:(?:legally\s+binding|binding|formal|written)
 const BEFORE = String.raw`(?:(?!invoice|quotation|quote|reminder|proposal|receipt)[\w'-]+\s+){0,3}?`;
 /** Where a request starts: a sentence's start, or words that ask the assistant to do something. */
 const ASKS = String.raw`(?:^|[.!?;:]\s*|\b(?:please|kindly)\s+|\b(?:can|could|would|will)\s+you\s+(?:please\s+)?|\bhelp\s+(?:me|us)\s+(?:to\s+)?|\b(?:i|we)\s+(?:want|need|would\s+like)\s+you\s+to\s+)`;
-const pattern = (...parts: string[]) => new RegExp(parts.join("|"), "im");
+const pattern = (...parts: string[]) => new RegExp(parts.join("|"), "ims");
 const LEGAL_REQUESTS: [LegalRequestKind, "request" | "all", RegExp][] = [
   [
     "legal_document",
@@ -176,7 +178,7 @@ const LEGAL_REQUESTS: [LegalRequestKind, "request" | "all", RegExp][] = [
     pattern(
       String.raw`\btax\s+(?:advice|planning|opinion)\b`,
       String.raw`\bhow\s+much\s+(?:tax|vat|withholding\s+tax|income\s+tax)\s+(?:do|should|will|must|would)\s+(?:i|we)\b`,
-      String.raw`\b(?:which|what)\s+(?:taxes|tax\s+rates?|vat\s+rate)\s+(?:do|should|must|would|apply\s+to)\s+(?:i|we|us|me)\b`,
+      String.raw`\b(?:which|what)\s+(?:taxes|tax\s+rates?|vat\s+rate)\s+(?:do|should|must|would|appl(?:y|ies)\s+to)\s+(?:i|we|us|me)\b`,
       String.raw`\b(?:do|must|should)\s+(?:i|we)\s+(?:pay|charge|collect|register\s+for|file)\s+(?:vat|tax|withholding\s+tax)\b`,
       String.raw`\b(?:am|are)\s+(?:i|we)\s+(?:required|liable|obliged)\s+to\s+(?:pay|charge|collect|register\s+for|file)\s+(?:vat|tax)\b`,
       String.raw`\b(?:work\s+out|calculate|determine|tell\s+me|confirm)\s+(?:(?:the|my|our)\s+)?(?:correct|right|current|applicable|statutory|legal)\s+(?:vat|tax)\b`,
@@ -208,12 +210,12 @@ export const legalRequestReplies: Record<LegalRequestKind, string> = {
 
 /** The kind of legal request the customer made, if they made one: the first that matches. */
 export function legalRequestKind(i: CustomerAIInput): LegalRequestKind | null {
-  const text = { all: customerText(i), request: requestText(i) };
-  return LEGAL_REQUESTS.find(([, scope, test]) => test.test(text[scope]))?.[0] ?? null;
+  const fields = { all: customerFields(i), request: requestFields(i) };
+  return LEGAL_REQUESTS.find(([, scope, test]) => fields[scope].some((text) => test.test(text)))?.[0] ?? null;
 }
 
 export function unsupportedCustomerInput(i: CustomerAIInput) {
-  return MANIPULATION.test(customerText(i)) || legalRequestKind(i) !== null;
+  return customerFields(i).some((text) => MANIPULATION.test(text)) || legalRequestKind(i) !== null;
 }
 
 /** What an unsupported request is told: the notice, and for a legal request, where to go instead. */
@@ -283,7 +285,15 @@ export function customerProviderPayload(i: CustomerAIInput) {
     .filter(Boolean)
     .sort((a, b) => b.length - a.length);
   const identifierPattern = identifiers.length
-    ? new RegExp(identifiers.map((v) => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "gi")
+    ? new RegExp(
+        identifiers
+          .map((v) => {
+            const escaped = v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            return v.length < 4 && /^\w+$/.test(v) ? `\\b${escaped}\\b` : escaped;
+          })
+          .join("|"),
+        "gi",
+      )
     : null;
   const redact = (line: string) => {
     let text = line;
@@ -292,7 +302,7 @@ export function customerProviderPayload(i: CustomerAIInput) {
       .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[EMAIL]")
       .replace(/(?:api[_ -]?key|password|secret)\s*[:=]\s*\S+/gi, "[REDACTED]")
       .replace(/\+?\d[\d ()-]{7,}\d/g, "[NUMBER]")
-      .replace(/\b\d+(?:[.,]\d+)*\b/g, "[NUMBER]");
+      .replace(/(?:₦|NGN\s*)?\d+(?:[.,]\d+)*/gi, "[NUMBER]");
     // The model classifies an excerpt. Original notes are retained verbatim in the private document.
     return text.slice(0, 1000);
   };

@@ -22,6 +22,7 @@ import {
   prepareEmptyQueue,
   recordIdentityKeys,
   scheduleLivePayments,
+  syncOperationalSchedules,
   unscheduleLivePayments,
 } from "../lib/valo-production-bootstrap";
 /** A publishable key of the sign-in provider for a host, in its format: no credential, built here. */
@@ -1048,6 +1049,46 @@ test("the payment jobs' schedules are taken off a launched production's own data
   });
   assert.equal(removals, 1);
   // The identity row is read, and held, before the schedules are taken off.
+  assert.deepEqual(asked, [
+    "SELECT instance_id,environment,storage_fingerprint FROM valo_runtime_identity WHERE singleton=true FOR UPDATE",
+  ]);
+});
+
+test("operational schedule sync requires launch approval, explicit opt-in word, and the launched database", async () => {
+  const approval = { approvedOn: "2026-11-29", checklistSha256: "a".repeat(64) };
+  const config = rehearsalConfiguration(env, approval);
+  const launched = {
+    instance_id: config.databaseId,
+    environment: "production",
+    storage_fingerprint: config.storageFingerprint,
+  };
+  let row: Record<string, unknown> = launched;
+  const asked: string[] = [];
+  const query = async (sql: string) => {
+    asked.push(sql);
+    return { rows: sql.includes("FROM valo_runtime_identity") ? [row] : [] };
+  };
+  let runs = 0;
+  const sync = async () => {
+    runs += 1;
+    return { createdQueue: false, added: ["messages"], removed: [] };
+  };
+  const word = { ...env, VALO_OPERATIONS_SYNC: "approved-schedule-sync" };
+  await assert.rejects(syncOperationalSchedules(query, word, sync), /LAUNCH_APPROVAL_REQUIRED/);
+  for (const VALO_OPERATIONS_SYNC of [undefined, "", "approved-payment-jobs"])
+    await assert.rejects(
+      syncOperationalSchedules(query, { ...env, VALO_OPERATIONS_SYNC }, sync, approval),
+      /EXPLICIT_OPERATIONS_SYNC_REQUIRED/,
+    );
+  row = { ...launched, environment: "production-rehearsal" };
+  await assert.rejects(syncOperationalSchedules(query, word, sync, approval), /LAUNCHED_DATABASE_REQUIRED/);
+  assert.equal(runs, 0);
+  row = launched;
+  asked.length = 0;
+  assert.deepEqual(await syncOperationalSchedules(query, word, sync, approval), {
+    synced: { createdQueue: false, added: ["messages"], removed: [] },
+  });
+  assert.equal(runs, 1);
   assert.deepEqual(asked, [
     "SELECT instance_id,environment,storage_fingerprint FROM valo_runtime_identity WHERE singleton=true FOR UPDATE",
   ]);

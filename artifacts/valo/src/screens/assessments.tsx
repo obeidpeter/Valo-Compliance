@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  createTask,
   useListAssessments,
   useGetAssessment,
   useGetWorkspace,
@@ -768,7 +769,6 @@ function BatchTasksPanel({
 }) {
   const qc = useQueryClient();
   const { toast } = useToast();
-  const create = useCreateTask();
   const [selected, setSelected] = useState<string[]>(() => items.map((item) => item.ruleId));
   const [dueDate, setDueDate] = useState("");
   const [dateConfirmed, setDateConfirmed] = useState(false);
@@ -797,15 +797,13 @@ function BatchTasksPanel({
           const index = nextIndex++;
           const item = targets[index]!;
           try {
-            await create.mutateAsync({
-              data: {
-                title: item.title.slice(0, 200),
-                notes: item.nextStep.slice(0, 6000),
-                dueDate: dueDate || null,
-                dateConfirmed: Boolean(dueDate && dateConfirmed),
-                assessmentId,
-                ruleId: item.ruleId,
-              },
+            await createTask({
+              title: item.title.slice(0, 200),
+              notes: item.nextStep.slice(0, 6000),
+              dueDate: dueDate || null,
+              dateConfirmed: Boolean(dueDate && dateConfirmed),
+              assessmentId,
+              ruleId: item.ruleId,
             });
             created++;
             succeededRuleIds.add(item.ruleId);

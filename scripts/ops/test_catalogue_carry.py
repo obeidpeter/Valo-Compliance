@@ -1,9 +1,20 @@
 from datetime import datetime, timedelta, timezone
+import json
 from pathlib import Path
 import tempfile
 import unittest
 
-from catalogue_carry import check_evidence, held_regulatory, parse, read_package, Rejected, sha, source_check
+from catalogue_carry import (
+    check_evidence,
+    held_regulatory,
+    parse,
+    read_package,
+    Rejected,
+    sha,
+    source_check,
+    SOURCE_PROJECT,
+    verify_governance_bundle,
+)
 
 
 class CarryValidation(unittest.TestCase):
@@ -51,6 +62,65 @@ class CarryValidation(unittest.TestCase):
         bad = {"promotionReady": False, "holds": [{"edition": "a", "code": "MANUAL_EDITION_DRIFT"}]}
         with self.assertRaisesRegex(Rejected, "NON_PROMOTABLE_CORPUS_CONFLICT"):
             held_regulatory(bad, {"a": {"id": "a", "kind": "regulatory_article"}})
+
+    def test_governance_bundle_validates_owner_signed_rules_and_active_sale_policies(self):
+        now = datetime.now(timezone.utc)
+        words = "Approved production refund policy wording for commercial sales."
+        bundle = {
+            "format": "valo-governance-carry-v1",
+            "sourceProject": SOURCE_PROJECT,
+            "observedAt": (now - timedelta(minutes=5)).isoformat(),
+            "ruleReleases": [
+                {
+                    "id": "00000000-0000-4000-8000-000000000010",
+                    "ruleId": "RULE-01",
+                    "version": 1,
+                    "status": "published",
+                    "manifestHash": "a" * 64,
+                    "publishedAt": (now - timedelta(hours=2)).isoformat(),
+                    "rule": {"id": "RULE-01", "version": "1", "manifestHash": "a" * 64, "provenance": "owner_signoff"},
+                    "publicationBundle": {"kind": "owner_signoff", "candidate": {"risk": "general"}},
+                    "signoff": {
+                        "id": "00000000-0000-4000-8000-000000000011",
+                        "ownerIdentitySha256": "b" * 64,
+                        "sourceCheckedAt": (now - timedelta(hours=1)).isoformat(),
+                        "confirmedChecks": [],
+                    },
+                }
+            ],
+            "salePolicies": [
+                {
+                    "policy": "refunds",
+                    "version": "2026.12",
+                    "words": words,
+                    "wordsSha256": sha(words.encode()),
+                    "approvalReference": "OWNER-REF-001",
+                    "effectiveFrom": (now - timedelta(hours=1)).isoformat(),
+                    "effectiveTo": None,
+                }
+            ],
+        }
+        raw = json.dumps(bundle).encode()
+        summary = verify_governance_bundle(raw, sha(raw), now)
+        self.assertEqual(summary, {"bundleSha256": sha(raw), "ruleReleases": 1, "salePolicies": 1})
+        # Test-prefixed refund policy version is rejected.
+        bad_policy = {**bundle, "salePolicies": [{**bundle["salePolicies"][0], "version": "test-refund-1"}]}
+        bad_raw = json.dumps(bad_policy).encode()
+        with self.assertRaisesRegex(Rejected, "GOVERNANCE_POLICY_VERSION"):
+            verify_governance_bundle(bad_raw, sha(bad_raw), now)
+        # Non-general risk rule without EDP-005 enhanced checks is rejected.
+        high_risk = {
+            **bundle,
+            "ruleReleases": [
+                {
+                    **bundle["ruleReleases"][0],
+                    "publicationBundle": {"kind": "owner_signoff", "candidate": {"risk": "statutory"}},
+                }
+            ],
+        }
+        high_raw = json.dumps(high_risk).encode()
+        with self.assertRaisesRegex(Rejected, "GOVERNANCE_RULE_CHECKS_REQUIRED"):
+            verify_governance_bundle(high_raw, sha(high_raw), now)
 
 
 if __name__ == "__main__":

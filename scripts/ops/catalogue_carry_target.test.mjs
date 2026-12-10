@@ -65,6 +65,7 @@ function testDb({
           ],
         };
       if (statement.includes("valo_import_catalogue_release")) return { rows: [result] };
+      if (statement.includes("import_governance_carry")) return { rows: [result] };
       if (statement.includes("valo_stage_catalogue_candidates")) return { rows: [{ count: 2 }] };
       return { rows: [] };
     },
@@ -174,4 +175,31 @@ test("an eligible import records the exact private regulatory editions and reaso
     /IMPORT_RECEIPT_MISMATCH/,
   );
   assert.equal(wrongEdition.commands.at(-1), "rollback");
+});
+
+test("governance carry supports dry-run rollback, commit, and idempotent replay", async () => {
+  const bundle = { schemaVersion: 1, bundleSha256: "9".repeat(64), ruleCount: 3, salePolicyCount: 1 };
+  const govReceipt = {
+    bundle_sha256: bundle.bundleSha256,
+    rule_count: 3,
+    sale_policy_count: 1,
+    status: "imported",
+  };
+  const dryDb = testDb({ result: govReceipt });
+  const dry = await execute(dryDb, "dry-run-governance", instance, fingerprint, bundle);
+  assert.equal(dry.status, "rolled_back");
+  assert.equal(dry.productionWritten, false);
+  assert.equal(dryDb.commands.at(-1), "rollback");
+  const liveDb = testDb({ result: govReceipt });
+  const live = await execute(liveDb, "import-governance", instance, fingerprint, bundle);
+  assert.equal(live.status, "imported");
+  assert.equal(live.productionWritten, true);
+  assert.equal(live.ruleReleases, 3);
+  assert.equal(live.salePolicies, 1);
+  assert.equal(liveDb.commands.at(-1), "commit");
+  const replayDb = testDb({ result: { ...govReceipt, status: "already_imported" } });
+  const replay = await execute(replayDb, "import-governance", instance, fingerprint, bundle);
+  assert.equal(replay.status, "already_imported");
+  assert.equal(replay.productionWritten, false);
+  assert.equal(replayDb.commands.at(-1), "commit");
 });

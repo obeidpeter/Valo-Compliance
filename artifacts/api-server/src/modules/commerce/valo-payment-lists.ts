@@ -22,7 +22,7 @@ export function previousUtcDay(now: Date) {
 
 /** The key of the event a day's own list leaves for finance. No event Paystack sends has a key like it. */
 export function listingEventKey(day: string) {
-  return `listing:test:${day}`;
+  return `listing:${ordersMode()}:${day}`;
 }
 
 /** A provider event that waits for finance, for what a day's list holds or could not give. */

@@ -55,6 +55,9 @@ export async function fencePrivateCopies(tx: Tx, workspaceId: string) {
   // tracking row is already absent need cleanup. Either trustworthy link is
   // sufficient only after conflicting ownership has been excluded.
   await tx.execute(sql`DELETE FROM valo_jobs.job q WHERE q.name='valo-manual-export-v1' AND ${candidate}`);
+  await tx.execute(
+    sql`DELETE FROM valo_jobs.job q WHERE q.name='valo-workspace-data-v1' AND q.data->>'workspaceId'=${workspaceId}`,
+  );
   await tx.execute(sql`UPDATE valo_refund_requests SET status='needs_review',failure='PRIVACY_ERASURE_FINANCE_REVIEW',
     lease_token=NULL,lease_until=NULL,next_attempt_at=NULL
     WHERE workspace_id=${workspaceId}::uuid AND status IN('approved','submitting','sending','dispatching','pending','unknown')`);

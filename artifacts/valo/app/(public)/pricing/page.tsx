@@ -12,7 +12,7 @@ import { fixedPageMetadata } from "@/server/page-metadata";
 export const generateMetadata = () => fixedPageMetadata("/pricing");
 
 export default async function Pricing() {
-  const [status, freeTemplates, paidPage1, paidPage2] = await Promise.all([
+  const [status, freeTemplates, paidPage1] = await Promise.all([
     readForPage<BuildStatus>("/public/status", GetBuildStatusResponse),
     readForPage<CataloguePage>(
       "/public/catalogue?type=template&access=free&page=1",
@@ -22,16 +22,27 @@ export default async function Pricing() {
       "/public/catalogue?type=template&access=premium&sort=name&page=1",
       ListPublicCatalogueResponse,
     ),
-    readForPage<CataloguePage>(
-      "/public/catalogue?type=template&access=premium&sort=name&page=2",
-      ListPublicCatalogueResponse,
-    ),
   ]);
+  const CATALOGUE_PAGE_SIZE = 20;
+  const totalPaidPages = paidPage1.ok
+    ? Math.min(10, Math.max(1, Math.ceil(paidPage1.data.total / CATALOGUE_PAGE_SIZE)))
+    : 1;
+  const extraPaidPages =
+    totalPaidPages > 1
+      ? await Promise.all(
+          Array.from({ length: totalPaidPages - 1 }, (_, index) =>
+            readForPage<CataloguePage>(
+              `/public/catalogue?type=template&access=premium&sort=name&page=${index + 2}`,
+              ListPublicCatalogueResponse,
+            ),
+          ),
+        )
+      : [];
 
   const freeCount = freeTemplates.ok ? freeTemplates.data.total : undefined;
   const paidItems = [
     ...(paidPage1.ok ? paidPage1.data.items : []),
-    ...(paidPage2.ok ? paidPage2.data.items : []),
+    ...extraPaidPages.flatMap((page) => (page.ok ? page.data.items : [])),
   ].filter((item) => item.type === "template");
   const paidCount = paidPage1.ok ? paidPage1.data.total : undefined;
   const pricedAmounts = paidItems

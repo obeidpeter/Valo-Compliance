@@ -30,6 +30,7 @@ import { firstFollowUpTarget, followUpQuestions, reopenedRequest } from "@/lib/d
 import { live } from "@/lib/checker";
 import { addCalendarDays } from "@/lib/date-shortcuts";
 import { lagosToday } from "@/lib/format";
+import { launchedSite } from "@/lib/launch";
 import { savedBusinessName, uniqueSavedCustomerNames } from "@/lib/guided-prefill";
 import { resolveIdempotencyKey, type IdempotencySlot } from "@/lib/idempotency";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
@@ -450,7 +451,7 @@ export function AIDraftCompose() {
                   >
                     <input
                       type="checkbox"
-                      className="h-4 w-4 accent-[hsl(155_42%_21%)]"
+                      className="h-4 w-4 accent-primary"
                       checked={l.send}
                       onChange={(e) =>
                         setLines(lines.map((x, j) => (j === i ? { ...x, send: e.target.checked } : x)))
@@ -543,13 +544,14 @@ export function AIDraftCompose() {
               history are not sent.
             </p>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Automatic redaction is incomplete. Read your notes and do not enter confidential or real
-              customer data in this development build.
+              {launchedSite()
+                ? "Automatic redaction is incomplete. Read your notes before submitting and do not include passwords, bank PINs, or payment card details."
+                : "Automatic redaction is incomplete. Read your notes and do not enter confidential or real customer data in this development build."}
             </p>
             <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-sidebar p-3 text-sm">
               <input
                 type="checkbox"
-                className="mt-0.5 h-4 w-4 accent-[hsl(155_42%_21%)]"
+                className="mt-0.5 h-4 w-4 accent-primary"
                 checked={consent}
                 onChange={(e) => setConsent(e.target.checked)}
                 data-testid="checkbox-ai-consent"

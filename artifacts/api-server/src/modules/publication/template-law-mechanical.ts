@@ -186,8 +186,8 @@ export async function lawTemplateMechanicalChecks(input: {
     checked <= recorded &&
     r.validUntil === c.reviewBy &&
     bundle.sources.length > 0 &&
-    // The check date is the day its newest source was read; none was read after it.
-    Math.max(...bundle.sources.map((source) => Date.parse(source.retrievedAt))) === checked;
+    // The check date is the day its oldest source was read so stale captures are never masked.
+    Math.min(...bundle.sources.map((source) => Date.parse(source.retrievedAt))) === checked;
 
   const rightsProblems = lawTemplateRightsProblems({
     rights: r,

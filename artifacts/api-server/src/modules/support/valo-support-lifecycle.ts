@@ -621,23 +621,44 @@ export async function actOnSupportCase(actor: SupportStaffActor, id: string, raw
               "This library version is no longer published. Find the entry by its title again.",
             );
           target = { hash: edition.digest, version: edition.version };
-        } else
-          target =
+        } else {
+          const found =
             input.targetKind === "content"
               ? (
                   await tx
-                    .select({ hash: valoContentVersions.candidateHash, version: valoContentVersions.version })
+                    .select({
+                      hash: valoContentVersions.candidateHash,
+                      version: valoContentVersions.version,
+                      status: valoContentVersions.status,
+                    })
                     .from(valoContentVersions)
                     .where(eq(valoContentVersions.id, input.targetId))
                     .for("share")
                 )[0]
               : (
                   await tx
-                    .select({ hash: valoRuleReleases.manifestHash, version: valoRuleReleases.version })
+                    .select({
+                      hash: valoRuleReleases.manifestHash,
+                      version: valoRuleReleases.version,
+                      status: valoRuleReleases.status,
+                    })
                     .from(valoRuleReleases)
                     .where(eq(valoRuleReleases.id, input.targetId))
                     .for("share")
                 )[0];
+          // Rule referrals may cite a previously released version that was since superseded or withdrawn
+          // (docs/architecture/library-holds.md, slice 3 / ADM-008) so saved-assessment reports reach triage.
+          const allowedStatuses =
+            input.targetKind === "rule"
+              ? ["published", "superseded", "withdrawn"]
+              : ["published", "candidate"];
+          if (found && !allowedStatuses.includes(found.status))
+            throw new ValoProblem(
+              409,
+              "This content or rule version is no longer active. Escalate the current version instead.",
+            );
+          target = found;
+        }
         if (!target) throw new ValoProblem(404, "The exact content or rule version is unavailable.");
         await currentSupportStaff(tx, actor, "support");
         await tx.insert(valoSupportEscalations).values({

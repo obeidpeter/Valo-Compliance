@@ -370,7 +370,7 @@ export function AIDraftPreview({ id }: { id: string }) {
                 <label className="mt-3 flex cursor-pointer items-start gap-3 text-sm">
                   <input
                     type="checkbox"
-                    className="mt-0.5 h-4 w-4 accent-[hsl(155_42%_21%)]"
+                    className="mt-0.5 h-4 w-4 accent-primary"
                     checked={confirm}
                     onChange={(e) => setConfirm(e.target.checked)}
                     data-testid="checkbox-confirm-draft"

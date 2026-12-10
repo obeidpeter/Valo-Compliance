@@ -660,17 +660,28 @@ export async function withPreparedWorkspaceExport<T>(
   }
 }
 export async function retireWorkspaceExports(tx: Tx, workspaceId: string) {
-  // Quarantine already revokes every membership. Bound metadata work without
-  // delaying that fence or changing the signed erasure phase array.
-  const changed = await tx.execute(sql`UPDATE valo_workspace_exports SET status='cancelled',version=version+1,
-    queue_id=gen_random_uuid(),lease_until=NULL,updated_at=now() WHERE ctid IN
-    (SELECT ctid FROM valo_workspace_exports WHERE workspace_id=${workspaceId}::uuid AND status<>'cancelled' LIMIT 100)`);
-  const used = changed.rowCount ?? 0;
-  if (used < 100)
-    await tx.execute(sql`UPDATE valo_workspace_export_attempts SET status='cleanup',cleanup_checked_at=NULL,
-    next_cleanup_at=now(),cleanup_error_code=NULL WHERE ctid IN
-    (SELECT ctid FROM valo_workspace_export_attempts WHERE workspace_id=${workspaceId}::uuid AND status<>'cleanup' LIMIT ${100 - used})`);
-  return { rowCount: used };
+  // Quarantine already revokes every membership. Retire every active export first, then
+  // fence all remaining non-cancelled export jobs and non-cleanup attempts so >100 historical
+  // expired rows never leave an active queued/preparing job unfenced before sealing inventory.
+  let totalChanged = 0;
+  for (;;) {
+    const changed =
+      await tx.execute(sql`UPDATE valo_workspace_exports SET status='cancelled',version=version+1,
+      queue_id=gen_random_uuid(),lease_until=NULL,updated_at=now() WHERE ctid IN
+      (SELECT ctid FROM valo_workspace_exports WHERE workspace_id=${workspaceId}::uuid AND status<>'cancelled'
+       ORDER BY CASE WHEN status IN ('queued','preparing','ready') THEN 0 ELSE 1 END LIMIT 100)`);
+    const count = changed.rowCount ?? 0;
+    totalChanged += count;
+    if (count < 100) break;
+  }
+  for (;;) {
+    const attemptsChanged =
+      await tx.execute(sql`UPDATE valo_workspace_export_attempts SET status='cleanup',cleanup_checked_at=NULL,
+      next_cleanup_at=now(),cleanup_error_code=NULL WHERE ctid IN
+      (SELECT ctid FROM valo_workspace_export_attempts WHERE workspace_id=${workspaceId}::uuid AND status<>'cleanup' LIMIT 100)`);
+    if ((attemptsChanged.rowCount ?? 0) < 100) break;
+  }
+  return { rowCount: totalChanged };
 }
 export async function cleanupWorkspaceExports(
   storage: WorkspaceExportStorage = workspaceExportStorage,

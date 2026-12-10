@@ -343,6 +343,7 @@ async function profileRecheck(
 export async function getWorkspace(actor: WorkspaceActor) {
   const { db, valoDocuments, valoProfileVersions, valoWorkspaces } = await import("@workspace/db");
   return db.transaction(async (tx) => {
+    await authorizeWorkspaceRead(tx, actor);
     const [row] = await tx
       .select({
         id: valoWorkspaces.id,

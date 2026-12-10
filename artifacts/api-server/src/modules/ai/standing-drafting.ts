@@ -123,7 +123,18 @@ export async function standingDraftingCompletion(
     throw error;
   }
   const usage = response.usage;
-  if (!usage || !response.id || !response.model) {
+  const validId =
+    typeof response.id === "string" && response.id.trim().length > 0 && response.id.length <= 200;
+  const validModel =
+    typeof response.model === "string" && response.model.trim().length > 0 && response.model.length <= 200;
+  const validUsage =
+    !!usage &&
+    [usage.prompt_tokens, usage.completion_tokens, usage.total_tokens].every(
+      (n) => Number.isSafeInteger(n) && n >= 0,
+    ) &&
+    Number.isSafeInteger(usage.prompt_tokens + usage.completion_tokens) &&
+    usage.total_tokens === usage.prompt_tokens + usage.completion_tokens;
+  if (!validId || !validModel || !validUsage) {
     await abandon();
     throw new InferenceHeld("DRAFTING_RECEIPT_UNREADABLE");
   }

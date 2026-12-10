@@ -65,8 +65,10 @@ export function editionStanding(recorded: RecordedEdition, latest: LatestEdition
  */
 export async function listDocumentEditions(actor: WorkspaceActor) {
   const { db, valoContentVersions, valoDocuments } = await import("@workspace/db");
+  const { authorizeWorkspaceRead } = await import("../workspaces");
   const at = (value: Date | string | null) => (value === null ? null : new Date(value));
   const { library, reviewed, latestRows, titlesByVersionId } = await db.transaction(async (tx) => {
+    await authorizeWorkspaceRead(tx, actor);
     // The staff library's editions, read through its owner's function: a customer request cannot read
     // the editorial table.
     const { rows: libraryRows } = await tx.execute<{

@@ -44,7 +44,7 @@ export async function extractSource(bytes: Buffer, mime: string, maximumBytes = 
       text = (
         await execute("pdftotext", ["-layout", "-enc", "UTF-8", file, "-"], {
           timeout: 20000,
-          maxBuffer: MAX_SOURCE_BYTES,
+          maxBuffer: Math.max(MAX_SOURCE_BYTES, maximumBytes),
         })
       ).stdout;
       locatorKind = "pdf_pages_and_extracted_lines";
@@ -67,7 +67,13 @@ export async function extractSource(bytes: Buffer, mime: string, maximumBytes = 
       const context = await browser.newContext({ javaScriptEnabled: false, serviceWorkers: "block" });
       await context.route("**/*", (route) => route.abort());
       const page = await context.newPage();
-      const isolatedHtml = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'">${bytes.toString("utf8")}`;
+      const rawHtml = bytes.toString("utf8");
+      const cspMeta = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'">`;
+      const isolatedHtml = /<head\b[^>]*>/i.test(rawHtml)
+        ? rawHtml.replace(/<head\b[^>]*>/i, (headTag) => `${headTag}${cspMeta}`)
+        : /^\s*<!DOCTYPE\b[^>]*>/i.test(rawHtml)
+          ? rawHtml.replace(/^\s*<!DOCTYPE\b[^>]*>/i, (doctype) => `${doctype}${cspMeta}`)
+          : `${cspMeta}${rawHtml}`;
       await page.setContent(isolatedHtml, { waitUntil: "domcontentloaded", timeout: 10000 });
       title = (await page.title()).slice(0, 500) || null;
       await page

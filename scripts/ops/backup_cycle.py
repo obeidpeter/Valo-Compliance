@@ -1,4 +1,4 @@
-"""One bounded, non-overlapping development backup cycle for an external timer.
+"""One bounded, non-overlapping backup cycle (development or production) for an external timer.
 
 Never initializes/prunes a repository, installs a timer, or activates production.
 Success requires a fresh snapshot read-back AND a newer independent journal read-back.
@@ -20,11 +20,18 @@ from privacy_journal_archive import archive_journal
 def configuration(path, env):
     private_regular(path)
     config = json.loads(path.read_text('utf-8'))
-    require(set(config) == {'version', 'sourceRoot', 'stateDirectory', 'sourceIdentitySha256', 'releaseSha', 'credentialExpiresAt'}, 'BACKUP_CONFIG_INVALID')
+    required = {'version', 'sourceRoot', 'stateDirectory', 'sourceIdentitySha256', 'releaseSha', 'credentialExpiresAt'}
+    require(required <= set(config) <= (required | {'scope'}), 'BACKUP_CONFIG_INVALID')
+    scope = config.get('scope', 'development')
+    require(scope in ('development', 'production'), 'BACKUP_SCOPE_INVALID')
     require(config['version'] == 1 and re.fullmatch(r'[a-f0-9]{64}', config['sourceIdentitySha256']) and
             re.fullmatch(r'[a-f0-9]{40}', config['releaseSha']), 'BACKUP_BINDING_INVALID')
-    require(os.name == 'posix' and env.get('NODE_ENV') == 'development' and
-            not any(v for k, v in env.items() if k.startswith('REPLIT_DEPLOYMENT')), 'DEVELOPMENT_BACKUP_ONLY')
+    if scope == 'development':
+        require(os.name == 'posix' and env.get('NODE_ENV') == 'development' and
+                not any(v for k, v in env.items() if k.startswith('REPLIT_DEPLOYMENT')), 'DEVELOPMENT_BACKUP_ONLY')
+    else:
+        require(os.name == 'posix' and env.get('NODE_ENV') == 'production' and
+                bool(env.get('VALO_PRODUCTION_PRIVATE_OBJECT_DIR')), 'PRODUCTION_BACKUP_CONFIG_REQUIRED')
     for name in ('sourceRoot', 'stateDirectory'):
         p = Path(config[name])
         require(p.is_absolute() and p == p.resolve() and p.is_dir(), 'CANONICAL_BACKUP_DIRECTORY_REQUIRED')
@@ -33,7 +40,7 @@ def configuration(path, env):
     require(info.st_uid == os.getuid() and not info.st_mode & 0o077, 'PRIVATE_BACKUP_STATE_REQUIRED')
     expiry = datetime.datetime.fromisoformat(config['credentialExpiresAt'].replace('Z', '+00:00'))
     require(expiry > datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=2), 'BACKUP_CREDENTIAL_ROTATION_REQUIRED')
-    return config
+    return {**config, 'scope': scope}
 
 
 def monitor_url(env):
@@ -59,10 +66,12 @@ def ping(url, suffix):
 
 def capture(mode, directory, config, env):
     # Only database/storage identity and signing context enter capture; no B2 or monitor credentials.
+    scope = config.get('scope', 'development')
+    storage_key = 'VALO_PRODUCTION_PRIVATE_OBJECT_DIR' if scope == 'production' else 'PRIVATE_OBJECT_DIR'
     child = {k: v for k, v in env.items() if k in ('PATH', 'LANG', 'LC_ALL', 'TMP', 'TEMP', 'LD_LIBRARY_PATH',
-             'DATABASE_URL', 'SESSION_SECRET', 'VALO_PRIVACY_KEYRING', 'PRIVATE_OBJECT_DIR')}
+             'DATABASE_URL', 'SESSION_SECRET', 'VALO_PRIVACY_KEYRING', storage_key)}
     # The installed native SDK obtains its credentials from the loopback sidecar.
-    child.update(NODE_ENV='development', VALO_RECOVERY_SOURCE_ROOT=config['sourceRoot'])
+    child.update(NODE_ENV=scope, VALO_RECOVERY_SCOPE=scope, VALO_RECOVERY_SOURCE_ROOT=config['sourceRoot'])
     command = ['node', str(Path(__file__).with_name('recovery_capture.mjs')), mode, str(directory),
                config['sourceIdentitySha256'], config['releaseSha']]
     result = subprocess.run(command, cwd=config['sourceRoot'], env=child, capture_output=True, timeout=300)
@@ -76,6 +85,7 @@ def cycle(config_path, env):
     import fcntl
     os.umask(0o077)
     config = configuration(config_path, env)
+    scope = config['scope']
     url = monitor_url(env)
     state = Path(config['stateDirectory'])
     lock_path = state / 'cycle.lock'
@@ -86,7 +96,7 @@ def cycle(config_path, env):
         except BlockingIOError:
             raise RuntimeError('BACKUP_ALREADY_RUNNING') from None
         run_id = str(uuid.uuid4())
-        report = {'version': 1, 'runId': run_id, 'status': 'running', 'scope': 'development',
+        report = {'version': 1, 'runId': run_id, 'status': 'running', 'scope': scope,
                   'sourceWrites': 0, 'pruningEnabled': False, 'productionActivated': False}
         receipt_path = state / (run_id + '.json')
         ping(url, '/start')
@@ -105,7 +115,7 @@ def cycle(config_path, env):
                 require(type(journal.get('retentionEntries')) is int and 0 <= journal['retentionEntries'] <= 10000,
                         'RETENTION_JOURNAL_CAPTURE_REQUIRED')
                 journal_archive = archive_journal(scratch / 'journal' / 'privacy-journal.json', scratch / 'journal-receipt.json',
-                                                 archive_env, config['sourceIdentitySha256'], snapshot['cutoff'])
+                                                 archive_env, config['sourceIdentitySha256'], snapshot['cutoff'], scope=scope)
                 require(journal_archive['snapshotId'] != archived['snapshotId'], 'INDEPENDENT_JOURNAL_SNAPSHOT_REQUIRED')
                 require(journal_archive.get('retentionInventoryPresent') is True, 'RETENTION_JOURNAL_READBACK_REQUIRED')
                 report.update(status='verified', snapshot=snapshot, archive=archived, journal=journal_archive,

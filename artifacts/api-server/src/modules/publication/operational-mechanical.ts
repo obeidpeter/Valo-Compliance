@@ -217,7 +217,7 @@ export function operationalMechanicalChecks(input: {
       pass:
         c.disclosure === disclosure &&
         text.includes(disclosure) &&
-        !/^(?:lawyer.approved|professionally verified|guaranteed compliant)[.! ]*$/im.test(text) &&
+        !/\b(?:lawyer[- ]approved|professionally verified|guaranteed compliant)\b/i.test(text) &&
         text.includes(c.sourceCheckDate) &&
         text.includes("two separate automated AI checks") &&
         text.includes("not legal or regulatory verification"),

@@ -115,7 +115,7 @@ export function scoreKeptRun(
   const excluded = cases.filter((c) => c.outcome === "excluded").length;
   const scored = cases.length - excluded;
   const counted = cases.filter((c) => c.outcome === "counted").length;
-  const critical = cases.filter((c) => c.critical).length;
+  const critical = cases.filter((c) => c.outcome !== "excluded" && c.critical).length;
   const required = requiredToCount(corpus, scored);
   return {
     corpus,

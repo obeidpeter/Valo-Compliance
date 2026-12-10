@@ -99,6 +99,7 @@ const phases = [...legacyPhases, ...copyPhases, ...laterPhases] as const;
 export const applicationErasurePhaseCount = phases.length;
 const isV3Scope = (value: ErasureScope) =>
   value === "development-application-content-erasure-v3" ||
+  value === "staging-application-content-erasure-v3" ||
   value === "production-application-content-erasure-v3";
 const phasesFor = (seal: ErasureSeal) => (isV3Scope(seal.scope) ? phases : legacyPhases);
 const removedMessage = "[Private content removed by verified workspace erasure]";

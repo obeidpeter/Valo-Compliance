@@ -75,7 +75,7 @@ async function concernViews(tx: Tx, rows: Concern[]) {
       ),
     )
     .orderBy(desc(valoPaymentConcernEvents.createdAt));
-  const rawEvents = rows.length === 1 ? await eventsQuery.limit(100) : await eventsQuery;
+  const rawEvents = await eventsQuery.limit(Math.min(1000, rows.length * 100));
   const eventsByConcern = new Map<string, (typeof valoPaymentConcernEvents.$inferSelect)[]>();
   const keptEventIds: string[] = [];
   for (const event of rawEvents) {
@@ -115,7 +115,8 @@ async function noErasure(tx: Tx, workspaceId: string) {
     .select({ id: valoPrivacyTombstones.id })
     .from(valoPrivacyTombstones)
     .where(eq(valoPrivacyTombstones.workspaceId, workspaceId));
-  if (t) throw new ValoProblem(409, "Workspace erasure is recorded. New dispute evidence cannot be sent.");
+  if (t)
+    throw new ValoProblem(409, "Workspace erasure is recorded. New payment concern messages cannot be sent.");
 }
 export async function createPaymentConcern(actor: WorkspaceActor, id: string, raw: unknown) {
   const input = CreatePaymentConcernBody.strict().parse(raw);
