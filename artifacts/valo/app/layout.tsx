@@ -39,10 +39,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     });
   return (
     <html lang="en-NG" suppressHydrationWarning>
-      <head>
+      <body>
         <script {...(nonce ? { nonce } : {})}>{THEME_INIT_SCRIPT}</script>
-      </head>
-      <body>{children}</body>
+        {children}
+      </body>
     </html>
   );
 }
