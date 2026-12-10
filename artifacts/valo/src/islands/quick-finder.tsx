@@ -70,7 +70,7 @@ export function QuickFinderDialog({
   const [activeIndex, setActiveIndex] = useState(0);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   const items = useMemo(() => {
     const base =
@@ -211,7 +211,7 @@ export function QuickFinderDialog({
             No destinations match &ldquo;{query.trim()}&rdquo;.
           </p>
         ) : (
-          <ul
+          <div
             ref={listRef}
             id="quick-finder-listbox"
             role="listbox"
@@ -221,35 +221,37 @@ export function QuickFinderDialog({
             {results.map((item, index) => {
               const active = index === activeIndex;
               return (
-                <li key={item.id} id={`quick-option-${item.id}`} role="option" aria-selected={active}>
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    className={cn(
-                      "flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                      active ? "bg-secondary text-foreground" : "hover:bg-secondary/60",
-                    )}
-                    onMouseEnter={() => setActiveIndex(index)}
-                    onClick={() => choose(item)}
-                    data-testid={"quick-item-" + item.id}
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium text-sm">{item.label}</span>
-                        <span className="rounded-full bg-background/80 px-2 py-0.5 text-[0.68rem] text-muted-foreground">
-                          {item.group}
-                        </span>
-                      </span>
-                      <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                        {item.description}
+                <button
+                  key={item.id}
+                  id={`quick-option-${item.id}`}
+                  type="button"
+                  role="option"
+                  aria-selected={active}
+                  tabIndex={-1}
+                  className={cn(
+                    "flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                    active ? "bg-secondary text-foreground" : "hover:bg-secondary/60",
+                  )}
+                  onMouseEnter={() => setActiveIndex(index)}
+                  onClick={() => choose(item)}
+                  data-testid={"quick-item-" + item.id}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium text-sm">{item.label}</span>
+                      <span className="rounded-full bg-background/80 px-2 py-0.5 text-[0.68rem] text-muted-foreground">
+                        {item.group}
                       </span>
                     </span>
-                    <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  </button>
-                </li>
+                    <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                      {item.description}
+                    </span>
+                  </span>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                </button>
               );
             })}
-          </ul>
+          </div>
         )}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-sidebar/50 px-4 py-2 text-[0.72rem] text-muted-foreground">

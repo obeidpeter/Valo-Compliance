@@ -201,8 +201,21 @@ export async function renderDocument(
  * marked to repeat at the top of each page. Two tables in a row are kept apart by an empty paragraph,
  * as Word itself keeps them: with nothing between them, Word and LibreOffice join them into one table,
  * whose heading row is then the first table's (docs/architecture/editor.md, slice 3). */
-const XML_ILLEGAL_CONTROL = /[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/g;
-const xmlSafeText = (value: string) => value.replace(XML_ILLEGAL_CONTROL, "");
+function xmlSafeText(value: string) {
+  let out = "";
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (
+      code === 0x09 ||
+      code === 0x0a ||
+      code === 0x0d ||
+      (code >= 0x20 && code !== 0xfffe && code !== 0xffff)
+    ) {
+      out += value[i];
+    }
+  }
+  return out;
+}
 
 export function docxBlocks(blocks: readonly PrintedBlock[], mode: RenderMode = "business_draft") {
   const children: (Paragraph | Table)[] = [];

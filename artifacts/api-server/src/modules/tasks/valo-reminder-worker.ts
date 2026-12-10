@@ -112,8 +112,7 @@ async function deliverReminder(workspaceId: string, id: string, sender: Reminder
       return row.status;
     const eligible = await eligibleReminder(tx, workspaceId, row, now);
     if (eligible.reason) {
-      const permanentHold =
-        eligible.reason === "TASK_REVIEW_REQUIRED" || eligible.reason === "SOURCE_NO_LONGER_ELIGIBLE";
+      const permanentHold = eligible.reason === "TASK_REVIEW_REQUIRED";
       await tx
         .update(valoReminderOutbox)
         .set({
@@ -121,8 +120,8 @@ async function deliverReminder(workspaceId: string, id: string, sender: Reminder
           reason: eligible.reason,
           leaseToken: null,
           leaseUntil: null,
-          // Stop churning permanently held review-required reminders every 15 minutes; updating
-          // the task or resolving its review reschedules eligible reminders cleanly.
+          // Stop churning permanently held review-required reminders every 15 minutes; source
+          // holds still back off by 15 minutes so they never starve other eligible reminders.
           nextAttemptAt: eligible.status === "held" && !permanentHold ? new Date(+now + 15 * 60000) : null,
         })
         .where(and(eq(valoReminderOutbox.workspaceId, workspaceId), eq(valoReminderOutbox.id, id)));
@@ -322,7 +321,7 @@ export async function reconcileDueReminders(
       and(
         inArray(valoReminderOutbox.status, ["pending", "held", "failed"]),
         ...(scope ? [eq(valoReminderOutbox.workspaceId, scope.workspaceId)] : []),
-        sql`coalesce(${valoReminderOutbox.reason},'') not in ('EMAIL_REPLAY_WINDOW_EXPIRED','EMAIL_FIRST_ATTEMPT_UNKNOWN')`,
+        sql`coalesce(${valoReminderOutbox.reason},'') not in ('EMAIL_REPLAY_WINDOW_EXPIRED','EMAIL_FIRST_ATTEMPT_UNKNOWN','TASK_REVIEW_REQUIRED')`,
         or(
           lt(valoReminderOutbox.attempts, reminderAttemptLimit),
           and(isNotNull(valoReminderOutbox.leaseToken), lte(valoReminderOutbox.leaseUntil, now)),

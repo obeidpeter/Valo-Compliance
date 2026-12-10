@@ -228,9 +228,11 @@ export class FiniteInferenceDispatcher {
     return work;
   }
   private async readBudgetState(c: import("pg").PoolClient): Promise<BudgetState> {
+    // Runs inside store.read() which always rolls back, so calling the SECURITY DEFINER ledger
+    // reader works for both service and workspace-scoped roles without mutating version or events.
     const selected = await c.query(
-      `SELECT state, policy_hash FROM "${this.store.schemaName()}".valo_inference_budgets WHERE id=$1`,
-      [this.store.allocationId()],
+      `SELECT state, policy_hash FROM "${this.store.schemaName()}".valo_inference_budget_lock($1,$2)`,
+      [this.store.allocationId(), requestDigest(inferenceProposal)],
     );
     const row = selected.rows[0];
     if (!row) throw Error("BUDGET_INSPECTION_UNAVAILABLE");

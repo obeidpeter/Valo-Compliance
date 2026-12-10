@@ -150,7 +150,8 @@
         "20261127231133_payment_lists",
         "20261201185510_skip_erased_edition_notices",
         "20261202204000_catalogue_promotion",
-        "20261202222000_regulatory_refresh"
+        "20261202222000_regulatory_refresh",
+        "20261210104058_assessment_hardening"
       ],
       "file": "artifacts/api-server/src/lib/valo-release-record.integration.test.ts",
       "tests": [
