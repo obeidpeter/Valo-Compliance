@@ -170,6 +170,12 @@ test("actual operational caller recovers an artifact failure from settled receip
       return fn({
         query: async (text: string) => {
           if (text.startsWith('SELECT * FROM "public".valo_inference_batches')) return { rows: [current] };
+          if (text.startsWith("SELECT 1 FROM public.valo_safety_switches")) return { rows: [] };
+          if (text.startsWith('SELECT state, policy_hash FROM "public".valo_inference_budget_lock(')) {
+            return {
+              rows: [{ state: structuredClone(state), policy_hash: requestDigest(inferenceProposal) }],
+            };
+          }
           throw Error("UNEXPECTED_BUDGET_TEST_SQL");
         },
       });
@@ -190,7 +196,11 @@ test("actual operational caller recovers an artifact failure from settled receip
       const nextBatch = structuredClone(batch);
       const client = {
         query: async (text: string, values: unknown[] = []) => {
-          if (text.startsWith('SELECT * FROM "public".valo_inference_batches')) return { rows: [nextBatch] };
+          if (
+            text.startsWith('SELECT * FROM "public".valo_inference_batches') ||
+            text.startsWith('SELECT results FROM "public".valo_inference_batches')
+          )
+            return { rows: [nextBatch] };
           if (text.startsWith('SELECT "public".valo_inference_batch_record_result(')) {
             nextBatch.results[String(values[1])] = JSON.parse(String(values[2]));
             return { rows: [{ saved: true }], rowCount: 1 };

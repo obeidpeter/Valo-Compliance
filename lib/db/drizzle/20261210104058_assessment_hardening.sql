@@ -309,4 +309,6 @@ GRANT USAGE ON SCHEMA valo_catalogue_promotion TO valo_publisher_login;--> state
 REVOKE ALL ON FUNCTION valo_catalogue_promotion.import_governance_carry(jsonb)
   FROM PUBLIC, valo_service, valo_workspace_scope, valo_drafter_login;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION valo_catalogue_promotion.import_governance_carry(jsonb)
-  TO valo_publisher_login;
+  TO valo_publisher_login;--> statement-breakpoint
+-- Allow the content publisher role to read registered official sources when binding releases.
+GRANT SELECT ON public.valo_source_register TO valo_content_publisher_dev;
