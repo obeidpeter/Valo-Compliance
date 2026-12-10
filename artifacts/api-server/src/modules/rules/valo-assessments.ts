@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import {
   db,
   valoAssessments,
@@ -35,7 +35,12 @@ import {
   type CheckerFacts,
 } from "@workspace/valo-core";
 import { z } from "zod";
-import { authorizeWorkspaceRead, authorizeWorkspaceWrite, type WorkspaceActor } from "../workspaces";
+import {
+  authorizeWorkspaceRead,
+  authorizeWorkspaceWrite,
+  limitWorkspaceWrite,
+  type WorkspaceActor,
+} from "../workspaces";
 import { ValoProblem } from "../../platform/valo-problem";
 
 import { lockSourceState, sourceTargetsAllowed } from "../sources";
@@ -174,7 +179,14 @@ export async function currentRuleGuidance(): Promise<CurrentGuidance> {
 }
 /** No customer endpoint writes this registry or supplies a publication manifest. */
 export async function releasedRegistry(tx: WorkspaceTx | typeof db, now: Date) {
-  const rows = await tx.select().from(valoRuleReleases).limit(501);
+  // Read only currently published versions so cumulative superseded/withdrawn history never
+  // triggers false excluded-version gap warnings or hits the 500-row safety breaker.
+  const rows = await tx
+    .select()
+    .from(valoRuleReleases)
+    .where(eq(valoRuleReleases.status, "published"))
+    .orderBy(asc(valoRuleReleases.ruleId), asc(valoRuleReleases.version))
+    .limit(501);
   if (rows.length > 500)
     throw new ValoProblem(
       503,
@@ -289,7 +301,10 @@ export async function runAssessment(
  */
 export async function listRulesInUse(now = new Date()) {
   const asOfDate = currentAssessmentDate(now);
-  const registry = await releasedRegistry(db, now);
+  const registry = await db.transaction(async (tx) => {
+    await lockSourceState(tx);
+    return releasedRegistry(tx, now);
+  });
   return {
     asOfDate,
     rules: rulesInUse(registry.rules, asOfDate, now, { trustedManifestHashes: registry.trusted }).map(
@@ -310,7 +325,10 @@ export async function previewAssessment(raw: unknown) {
       "Sign in to add details about your business name. A check without an account does not take them.",
     );
   const input = PreviewAssessmentBody.strict().parse(raw);
-  return runAssessment(facts, input.asOfDate);
+  return db.transaction(async (tx) => {
+    await lockSourceState(tx);
+    return runAssessment(facts, input.asOfDate, tx);
+  });
 }
 export async function previewWorkspaceAssessment(actor: WorkspaceActor, raw: unknown) {
   const facts = checkerFactsSchema.parse(z.object({ facts: z.unknown() }).parse(raw).facts);
@@ -342,6 +360,7 @@ export async function createAssessment(actor: WorkspaceActor, raw: unknown) {
     .refine((i) => i.saveConsent, "Saving requires explicit consent")
     .parse(raw);
   return workspaceTransaction(actor, async (tx) => {
+    await limitWorkspaceWrite(tx, actor, "document");
     const workspace = singleRow(
       await tx.select().from(valoWorkspaces).where(eq(valoWorkspaces.id, actor.workspaceId)),
     );

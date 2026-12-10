@@ -202,7 +202,14 @@ export async function controlDisputeAction(
     if (a.version !== input.expectedVersion)
       throw new ValoProblem(409, "Intent changed. Reload its authoritative version.");
     if (operation === "cancel") {
-      if (a.attempts !== 0 || a.status !== "prepared")
+      // Non-financial receipt S3 upload attempts in `unknown` state cannot be canonically
+      // reconciled via Paystack GET /dispute/:id; allow finance to cancel them once their
+      // lease expires so an S3 timeout cannot deadlock evidence submission or merchant decision.
+      const cancellableUnknownUpload =
+        a.kind === "upload_receipt" &&
+        a.status === "unknown" &&
+        (!a.leaseUntil || +a.leaseUntil <= Date.now());
+      if (!cancellableUnknownUpload && (a.attempts !== 0 || a.status !== "prepared"))
         throw new ValoProblem(409, "A sent or unknown mutation cannot be cancelled locally.");
       await tx
         .update(valoDisputeActions)
@@ -215,7 +222,7 @@ export async function controlDisputeAction(
     if (!provider.configured())
       throw new ValoProblem(
         503,
-        "Merchant test execution is disabled or unconfigured. Prepared work is saved; nothing was sent.",
+        "Merchant dispute execution is disabled or unconfigured. Prepared work is saved; nothing was sent.",
       );
     const s = await source(tx, order, row.id, a.informationId, operation === "reconcile");
     if (a.sourceHash !== s.hash || a.policyVersion !== "test-dispute-v1")

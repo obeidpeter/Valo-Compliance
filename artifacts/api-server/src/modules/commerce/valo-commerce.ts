@@ -3,7 +3,7 @@ import { syntheticReceiptBlockers } from "./valo-receipt-provenance";
 import { premiumEditions, type PremiumEdition } from "./premium-editions";
 import { baselineTemplates } from "@workspace/valo-core";
 import { liveLibraryTemplates } from "../manual-library";
-import { and, desc, eq, sql, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, sql, inArray } from "drizzle-orm";
 import {
   db,
   valoContentVersions,
@@ -42,7 +42,7 @@ import { allows, assertCapability } from "../../platform/profile-capabilities";
 import { CreateCommerceOrderBody } from "@workspace/api-zod";
 import { requestOrderRefund, refundView, handleRefundEvent } from "./valo-refunds";
 import { syncDispute } from "./valo-payment-disputes";
-import { refundBalance, testOrders } from "./valo-refund-provider";
+import { refundBalance, refundProvider, testOrders } from "./valo-refund-provider";
 import { orderWords, purchasesMessage } from "./payment-words";
 import { orderVat } from "./sale-vat";
 import { refundPolicyWordsInEffect } from "./refund-policy";
@@ -102,6 +102,7 @@ function display(
   refunds: (typeof valoRefundRequests.$inferSelect)[] = [],
   disputeStatus: string | null = null,
   originalReceipt = false,
+  liveRefundPolicyWords?: string | null,
 ) {
   return {
     id: order.id,
@@ -127,7 +128,7 @@ function display(
     refundStatus: refunds[0]?.status ?? null,
     refunds: refunds.map(refundView),
     ...refundBalance(order.amountKobo, refunds),
-    refundPolicy: orderWords(testOrders()).refundPolicy,
+    refundPolicy: liveRefundPolicyWords ?? orderWords(testOrders()).refundPolicy,
     disputeStatus,
     receiptReference:
       order.providerTransactionId && (order.status === "verified_success" || originalReceipt)
@@ -155,6 +156,7 @@ async function presentOrder(tx: Tx, order: typeof valoOrders.$inferSelect) {
     .from(valoPaymentDisputes)
     .where(eq(valoPaymentDisputes.orderId, order.id))
     .orderBy(desc(valoPaymentDisputes.checkedAt));
+  const liveRefundPolicy = testOrders() ? null : await refundPolicyWordsInEffect(tx);
   return display(
     order,
     await tx
@@ -164,6 +166,7 @@ async function presentOrder(tx: Tx, order: typeof valoOrders.$inferSelect) {
       .orderBy(desc(valoRefundRequests.createdAt)),
     dispute?.status ?? null,
     await originalReceiptExists(tx, order.id, order.workspaceId),
+    liveRefundPolicy?.words,
   );
 }
 /** The released catalogue. It reads publication artifacts from storage and takes its own
@@ -387,6 +390,7 @@ export async function purchases(actor: WorkspaceActor) {
     const { rows: carried } = await tx.execute<{ edition: string }>(
       sql`select edition from public.valo_workspace_carried_editions()`,
     );
+    const liveRefundPolicy = testOrders() ? null : await refundPolicyWordsInEffect(tx);
     return {
       ownedPrices: ownedPrices.rows,
       heldEditions: new Set([
@@ -402,7 +406,7 @@ export async function purchases(actor: WorkspaceActor) {
       ordersInTestMode: testOrders(),
       // The version of Valo's refund policy in effect, under which a live order's refund is asked for (live
       // payments, slice 2c), or none for test orders and while none is recorded.
-      liveRefundPolicy: testOrders() ? null : await refundPolicyWordsInEffect(tx),
+      liveRefundPolicy,
       hasMoreOrders,
       message: purchasesMessage(testOrders(), paymentsMode() === "live"),
       orders: orders.map((o) =>
@@ -411,6 +415,7 @@ export async function purchases(actor: WorkspaceActor) {
           refundsByOrder.get(o.id) ?? [],
           disputeByOrder.get(o.id) ?? null,
           originalReceipts.has(o.id),
+          liveRefundPolicy?.words,
         ),
       ),
     };
@@ -581,7 +586,7 @@ async function priceOrder(
           workspaceId: actor.workspaceId,
           requestedBy: actor.identityId,
           requestKey: input.requestKey,
-          reference: `${paymentsMode() === "live" ? "valo" : "valo-test"}-${id}`,
+          reference: `${!testOrders() ? "valo" : "valo-test"}-${id}`,
           ...priceOrderTerms(price),
           // The database refuses any rule but the one in effect, which this transaction holds.
           carriesToLaterEditions: carries,
@@ -677,7 +682,7 @@ async function createBundleOrder(
           workspaceId: actor.workspaceId,
           requestedBy: actor.identityId,
           requestKey: input.requestKey,
-          reference: `${paymentsMode() === "live" ? "valo" : "valo-test"}-${id}`,
+          reference: `${!testOrders() ? "valo" : "valo-test"}-${id}`,
           ...bundleOrderTerms(version, templates),
           // The database refuses any rule but the one in effect, which this transaction holds.
           carriesToLaterEditions: carries,
@@ -1130,10 +1135,21 @@ export async function recordPaymentEvent(raw: Buffer) {
 }
 export async function processPaymentEvents() {
   if (!paymentsConfigured()) return;
+  const refundsReady = refundProvider.configured();
+  // Skip pending refund.* events when refund processing is not configured so they cannot
+  // fill the LIMIT 20 window and starve charge.success fulfilment events.
   const events = await db
     .select()
     .from(valoPaymentEvents)
-    .where(eq(valoPaymentEvents.status, "pending"))
+    .where(
+      refundsReady
+        ? eq(valoPaymentEvents.status, "pending")
+        : and(
+            eq(valoPaymentEvents.status, "pending"),
+            sql`${valoPaymentEvents.eventType} NOT LIKE 'refund.%'`,
+          ),
+    )
+    .orderBy(asc(valoPaymentEvents.createdAt), asc(valoPaymentEvents.id))
     .limit(20);
   for (const event of events) {
     try {

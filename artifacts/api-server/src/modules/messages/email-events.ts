@@ -175,13 +175,17 @@ export const resendEvents: EmailEventSource = {
     const occurredAt =
       Number.isNaN(+said) || +said > +signedAt + SIGNED_WITHIN_MS || +said < 0 ? signedAt : said;
     if (Number.isNaN(+occurredAt)) throw Error("EMAIL_EVENT_WITHOUT_TIME");
-    // Valo sends each message to one address. A report naming several, or none, suppresses none.
+    // Valo sends each message to one address. Extract the bare address from optional RFC 5322
+    // display-name formatting (`Name <user@example.com>`) so bounce/complaint suppression is never skipped.
     const to = event.data.to ?? [];
+    const rawRecipient = to.length === 1 ? to[0]!.trim() : "";
+    const angleMatch = /<([^\s<>@]+@[^\s<>@]+)>$/.exec(rawRecipient);
+    const candidateAddress = angleMatch ? angleMatch[1]! : rawRecipient;
     const address =
       (known.delivery === "bounced" || known.delivery === "complained") &&
       to.length === 1 &&
-      /^[^\s@]+@[^\s@]+$/.test(to[0]!)
-        ? to[0]!
+      /^[^\s@]+@[^\s@]+$/.test(candidateAddress)
+        ? candidateAddress
         : null;
     return {
       eventKey,

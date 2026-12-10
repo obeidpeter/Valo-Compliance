@@ -129,7 +129,7 @@ export async function source(
 
 export function context(order: Order, providerId: string): DisputeContext {
   if (!order.providerTransactionId || order.currency !== "NGN")
-    throw new ValoProblem(409, "A verified test transaction is required.");
+    throw new ValoProblem(409, "A verified payment transaction is required.");
   return {
     providerId,
     transactionId: order.providerTransactionId,
@@ -281,7 +281,9 @@ export async function orderDisputeInformation(actor: WorkspaceActor, orderId: st
         .from(valoDisputeInformation)
         .where(eq(valoDisputeInformation.orderId, orderId)),
       notice:
-        "This saves your statement for the selected existing bank dispute. It does not create a bank dispute or prove delivery. With your consent, finance may send these exact fields and your verified account email to Paystack. Development only; no automatic sending.",
+        ordersMode() === "live"
+          ? "This saves your statement for the selected existing bank dispute. It does not create a bank dispute or prove delivery. With your consent, finance may send these exact fields and your verified account email to Paystack; nothing is sent automatically."
+          : "This saves your statement for the selected existing bank dispute. It does not create a bank dispute or prove delivery. With your consent, finance may send these exact fields and your verified account email to Paystack. Development only; no automatic sending.",
     };
   });
 }

@@ -11,7 +11,7 @@ import {
   ListRemindersResponse,
 } from "@workspace/api-zod";
 import { z } from "zod";
-import type { WorkspaceActor } from "../workspaces";
+import { limitWorkspaceWrite, type WorkspaceActor } from "../workspaces";
 import { ValoProblem } from "../../platform/valo-problem";
 import {
   assessmentRow,
@@ -162,6 +162,7 @@ async function scheduleTask(
     !task.dateConfirmed ||
     task.deletedAt ||
     task.state === "completed_by_user" ||
+    task.state === "needs_review" ||
     task.needsReview
   )
     return;
@@ -187,6 +188,9 @@ async function scheduleTask(
       return;
     }
   }
+  const deliveryReady = automaticReminderDeliveryReady();
+  const initialStatus = deliveryReady ? "pending" : "held";
+  const initialReason = deliveryReady ? null : "EMAIL_PROVIDER_NOT_CONFIGURED";
   for (const offset of prefs.offsets) {
     const scheduledAt = reminderInstant(task.dueDate, offset);
     if (scheduledAt <= now) continue; // Do not backdate a new reminder.
@@ -199,15 +203,41 @@ async function scheduleTask(
         taskId: task.id,
         idempotencyKey,
         scheduledAt,
-        status: "held",
-        reason: "EMAIL_PROVIDER_NOT_CONFIGURED",
+        status: initialStatus,
+        reason: initialReason,
       })
       .onConflictDoUpdate({
         target: [valoReminderOutbox.workspaceId, valoReminderOutbox.idempotencyKey],
-        set: { scheduledAt, status: "held", reason: "EMAIL_PROVIDER_NOT_CONFIGURED" },
-        setWhere: ne(valoReminderOutbox.status, "sent"),
+        set: {
+          scheduledAt,
+          status: initialStatus,
+          reason: initialReason,
+          attempts: 0,
+          firstAttemptAt: null,
+          lastAttemptAt: null,
+          nextAttemptAt: null,
+          leaseToken: null,
+          leaseUntil: null,
+        },
+        setWhere: sql`${valoReminderOutbox.status} <> 'sent' AND coalesce(${valoReminderOutbox.reason}, '') <> 'EMAIL_ADDRESS_SUPPRESSED'`,
       });
   }
+}
+function ruleVersionEligible(
+  registry: ReleasedRegistry,
+  ruleId: string | null,
+  ruleVersion: number | null,
+  now: Date,
+) {
+  const day = new Date(now.getTime() + 3600000).toISOString().slice(0, 10);
+  return registry.rules.some(
+    (r) =>
+      r.id === ruleId &&
+      r.version === ruleVersion &&
+      Date.parse(r.reviewBy) > now.getTime() &&
+      r.validFrom <= day &&
+      (r.validTo === null || r.validTo > day),
+  );
 }
 async function markIneligibleSourceTasks(
   tx: WorkspaceTx,
@@ -216,9 +246,10 @@ async function markIneligibleSourceTasks(
 ) {
   const candidates = rows.filter((row) => row.ruleId && !row.needsReview);
   if (candidates.length === 0) return;
-  const registry = await releasedRegistry(tx, new Date());
+  const now = new Date();
+  const registry = await releasedRegistry(tx, now);
   for (const row of candidates) {
-    if (!registry.rules.some((r) => r.id === row.ruleId && r.version === row.ruleVersion)) {
+    if (!ruleVersionEligible(registry, row.ruleId, row.ruleVersion, now)) {
       await tx
         .update(valoTasks)
         .set({ needsReview: true })
@@ -232,6 +263,7 @@ async function markIneligibleSourceTasks(
 export async function createTask(actor: WorkspaceActor, raw: unknown) {
   const input = taskInput.parse(raw);
   return workspaceTransaction(actor, async (tx) => {
+    await limitWorkspaceWrite(tx, actor, "document");
     let ruleVersion: number | null = null;
     let checkedRegistry: ReleasedRegistry | undefined;
     let checkedNow: Date | undefined;
@@ -291,10 +323,9 @@ async function hasIneligibleSourceTasks(
 ): Promise<boolean> {
   const candidates = rows.filter((row) => row.ruleId && !row.needsReview);
   if (candidates.length === 0) return false;
-  const registry = await releasedRegistry(tx, new Date());
-  return candidates.some(
-    (row) => !registry.rules.some((r) => r.id === row.ruleId && r.version === row.ruleVersion),
-  );
+  const now = new Date();
+  const registry = await releasedRegistry(tx, now);
+  return candidates.some((row) => !ruleVersionEligible(registry, row.ruleId, row.ruleVersion, now));
 }
 
 export async function listTasksPage(actor: WorkspaceActor, raw: unknown) {
@@ -434,6 +465,7 @@ export async function listTasks(actor: WorkspaceActor) {
 export async function updateTask(actor: WorkspaceActor, id: string, raw: unknown) {
   const { expectedRevision, ...input } = taskUpdate.parse(raw);
   return workspaceTransaction(actor, async (tx) => {
+    await limitWorkspaceWrite(tx, actor, "document");
     const old = await findTask(tx, actor, id);
     if (old.revision !== expectedRevision)
       throw new ValoProblem(
@@ -441,22 +473,44 @@ export async function updateTask(actor: WorkspaceActor, id: string, raw: unknown
         "This task was changed somewhere else after you opened it. Your unsaved notes were not overwritten.",
         old.revision,
       );
+    // Keep `needsReview` aligned with user edits: setting `state: "needs_review"` marks it
+    // needing review; moving a task back to an active state clears `needsReview` when its
+    // source rule is eligible again (or if it is a manual task).
+    let nextNeedsReview = old.needsReview;
+    if (input.state === "needs_review") {
+      nextNeedsReview = true;
+    } else if (old.needsReview) {
+      if (!old.ruleId) {
+        nextNeedsReview = false;
+      } else {
+        const now = new Date();
+        const registry = await releasedRegistry(tx, now);
+        if (ruleVersionEligible(registry, old.ruleId, old.ruleVersion, now)) nextNeedsReview = false;
+      }
+    }
     const row = singleRow(
       await tx
         .update(valoTasks)
-        .set({ ...input, revision: expectedRevision + 1, updatedAt: new Date() })
+        .set({
+          ...input,
+          needsReview: nextNeedsReview,
+          revision: expectedRevision + 1,
+          updatedAt: new Date(),
+        })
         .where(and(eq(valoTasks.workspaceId, actor.workspaceId), eq(valoTasks.id, id)))
         .returning(),
     );
     await cancelOutstanding(tx, actor, id, "TASK_CHANGED");
     await scheduleTask(tx, actor, row);
     await workspaceEvent(tx, actor, "task.updated", id, row.revision);
-    return taskDto(row);
+    const changes = await taskRuleChanges(tx, actor, [row]);
+    return taskDto(row, changes.get(`${row.ruleId}@${row.ruleVersion}`));
   });
 }
 export async function deleteTask(actor: WorkspaceActor, id: string, raw: unknown) {
   const input = DeleteTaskBody.strict().parse(raw);
   return workspaceTransaction(actor, async (tx) => {
+    await limitWorkspaceWrite(tx, actor, "document");
     const task = await findTask(tx, actor, id);
     if (task.revision !== input.expectedRevision)
       throw new ValoProblem(
@@ -502,6 +556,7 @@ export async function saveReminderPreferences(actor: WorkspaceActor, raw: unknow
   if (input.enabled && workerPaused())
     throw new ValoProblem(503, "Automatic reminders are paused. You can still keep track of tasks here.");
   await workspaceTransaction(actor, async (tx) => {
+    await limitWorkspaceWrite(tx, actor, "document");
     const [old] = await tx
       .select()
       .from(valoReminderPreferences)

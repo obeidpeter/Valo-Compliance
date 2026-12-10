@@ -46,7 +46,7 @@ export async function storeVerifiedDispute(providerId: string, raw: unknown) {
       order.amountKobo !== data.transaction.amount ||
       (data.refund_amount !== null && data.refund_amount > order.amountKobo)
     )
-      throw new ValoProblem(409, "Dispute does not match a known test order and amount.");
+      throw new ValoProblem(409, "Dispute does not match a known order and amount.");
     const [old] = await tx
       .select()
       .from(valoPaymentDisputes)

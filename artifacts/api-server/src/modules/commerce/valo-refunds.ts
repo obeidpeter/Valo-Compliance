@@ -315,7 +315,8 @@ export async function decideRefund(actor: FinanceActor, id: string, raw: unknown
     return refundView(result);
   });
 }
-const workerStates = ["approved", "submitting", "unknown", "pending", "processing", "needs_attention"];
+const pollingStates = ["pending", "processing", "needs_attention"];
+const workerStates = ["approved", "submitting", "unknown", ...pollingStates];
 /** Only approved persisted requests reach this service. Controlled adapters are
  * restricted to explicitly owned synthetic development fixtures, never HTTP. */
 export async function processRefund(
@@ -333,7 +334,11 @@ export async function processRefund(
         !order.requestedBy.startsWith("synthetic-refund-"))
     )
       throw new ValoProblem(403, "Controlled adapters require owned synthetic development orders.");
-    const terminal = lookupOnly && ["processed", "failed"].includes(row.status);
+    const terminal =
+      lookupOnly &&
+      (["processed", "failed"].includes(row.status) ||
+        (row.status === "needs_review" && Boolean(row.authorisedBy && row.amountKobo)));
+    const isPolling = pollingStates.includes(row.status);
     if (
       (!terminal && !workerStates.includes(row.status)) ||
       (row.leaseUntil && +row.leaseUntil > Date.now()) ||
@@ -368,7 +373,9 @@ export async function processRefund(
       );
       return;
     }
-    if (row.attempts >= 5 && !terminal) {
+    // Submission/unknown retries are capped at 5 attempts; once Paystack accepts the refund into
+    // pending/processing/needs_attention, status polling must not exhaust the submission retry budget.
+    if (row.attempts >= 5 && !terminal && !isPolling) {
       await tx
         .update(valoRefundRequests)
         .set({
@@ -393,7 +400,7 @@ export async function processRefund(
       .update(valoRefundRequests)
       .set({
         status: row.status === "approved" && !lookupOnly ? "submitting" : row.status,
-        attempts: Math.min(5, row.attempts + 1),
+        attempts: isPolling || terminal ? row.attempts : Math.min(5, row.attempts + 1),
         leaseToken: token,
         leaseUntil: new Date(Date.now() + 45000),
         version: row.version + 1,
@@ -454,6 +461,7 @@ export async function processRefund(
         return;
       }
       const status = verified.status.replace("-", "_");
+      const settled = status === "processed" || status === "failed";
       const result = singleRow(
         await tx
           .update(valoRefundRequests)
@@ -465,7 +473,7 @@ export async function processRefund(
             failure: null,
             leaseToken: null,
             leaseUntil: null,
-            nextAttemptAt: new Date(Date.now() + 60000),
+            nextAttemptAt: settled ? null : new Date(Date.now() + (row.providerId ? 300_000 : 60_000)),
             version: row.version + 1,
           })
           .where(eq(valoRefundRequests.id, id))
@@ -476,7 +484,7 @@ export async function processRefund(
         result,
         "service:refund-verifier",
         status,
-        "Exact test domain, transaction, amount, currency and reference verified server-side.",
+        "Exact payment domain, transaction, amount, currency and reference verified server-side.",
       );
       if (status === "processed") {
         const all = await tx
@@ -576,7 +584,7 @@ export async function reconcileFinanceRefund(actor: FinanceActor, id: string) {
     if (!refundProvider.configured())
       throw new ValoProblem(
         503,
-        "Test merchant and explicit test-refund enablement are required. No provider request was made.",
+        "Merchant refund execution is disabled or unconfigured. No provider request was made.",
       );
     if (row.status === "needs_review" && row.authorisedBy && row.amountKobo) {
       await tx

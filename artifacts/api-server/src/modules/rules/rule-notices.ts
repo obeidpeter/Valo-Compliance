@@ -1,5 +1,10 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
-import { authorizeWorkspaceRead, authorizeWorkspaceWrite, type WorkspaceActor } from "../workspaces";
+import {
+  authorizeWorkspaceRead,
+  authorizeWorkspaceWrite,
+  limitWorkspaceWrite,
+  type WorkspaceActor,
+} from "../workspaces";
 import { ValoProblem } from "../../platform/valo-problem";
 
 /**
@@ -41,6 +46,7 @@ export async function markRuleNoticeRead(actor: WorkspaceActor, id: string) {
   const { db, valoRuleNotices: n } = await import("@workspace/db");
   await db.transaction(async (tx) => {
     await authorizeWorkspaceWrite(tx, actor);
+    await limitWorkspaceWrite(tx, actor, "document");
     const [row] = await tx
       .select({ id: n.id })
       .from(n)

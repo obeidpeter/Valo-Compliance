@@ -28,15 +28,15 @@ type Order = typeof valoOrders.$inferSelect;
 
 /** Whether the record explains a paid order's suspended grant: its processed refunds come to its whole
  * amount, or a dispute is recorded against it. Those are the two things that suspend a paid order's grant. */
-async function accessWithheldOnRecord(order: Order) {
-  const refunds = await db
+async function accessWithheldOnRecord(order: Order, executor: Pick<typeof db, "select"> = db) {
+  const refunds = await executor
     .select()
     .from(valoRefundRequests)
     .where(
       and(eq(valoRefundRequests.orderId, order.id), eq(valoRefundRequests.workspaceId, order.workspaceId)),
     );
   if (refundBalance(order.amountKobo, refunds).refundedKobo >= order.amountKobo) return true;
-  const [dispute] = await db
+  const [dispute] = await executor
     .select({ id: valoPaymentDisputes.id })
     .from(valoPaymentDisputes)
     .where(
@@ -50,46 +50,48 @@ async function accessWithheldOnRecord(order: Order) {
  * provider's event for its payment (docs/architecture/reconciliation.md, slice 1). Nothing for an order
  * that is not paid. */
 export async function paidOrderFindings(id: string) {
-  const order = singleRow(await db.select().from(valoOrders).where(eq(valoOrders.id, id)));
-  if (order.status !== "verified_success") return [];
-  const grants = await db
-    .select({ edition: valoEntitlements.contentVersionId, status: valoEntitlements.status })
-    .from(valoEntitlements)
-    .where(and(eq(valoEntitlements.orderId, id), eq(valoEntitlements.workspaceId, order.workspaceId)));
-  const ungranted = orderEditions(order.line).some(
-    (edition) => !grants.some((grant) => grant.edition === edition),
-  );
-  const withheld =
-    grants.some((grant) => grant.status !== "active") && !(await accessWithheldOnRecord(order));
-  const [receipt] = await db
-    .select({ id: valoPurchaseOutbox.id })
-    .from(valoPurchaseOutbox)
-    .where(and(eq(valoPurchaseOutbox.orderId, id), eq(valoPurchaseOutbox.kind, "purchase_receipt")))
-    .limit(1);
-  const [event] = await db
-    .select({ id: valoPaymentEvents.id })
-    .from(valoPaymentEvents)
-    .where(
-      and(
-        eq(valoPaymentEvents.reference, order.reference),
-        eq(valoPaymentEvents.eventType, "charge.success"),
-      ),
-    )
-    .limit(1);
-  // An order is written as checked when it becomes paid, and not again while it stays paid. The time is
-  // read on the database's clock, as the check's own times are.
-  const [timing] = await db
-    .select({
-      paidForLong: sql<boolean>`${valoOrders.lastCheckedAt} <= now() - ${PAYMENT_EVENT_GRACE_MINUTES} * interval '1 minute'`,
-    })
-    .from(valoOrders)
-    .where(eq(valoOrders.id, id));
-  const paidForLong = timing?.paidForLong === true;
-  return [
-    ...(ungranted || withheld ? ["ENTITLEMENT_DIFFERENCE"] : []),
-    ...(!receipt ? ["RECEIPT_OUTBOX_MISSING"] : []),
-    ...(!event && paidForLong ? ["EVENT_MISSING"] : []),
-  ];
+  return db.transaction(async (tx) => {
+    const order = singleRow(await tx.select().from(valoOrders).where(eq(valoOrders.id, id)));
+    if (order.status !== "verified_success") return [];
+    const grants = await tx
+      .select({ edition: valoEntitlements.contentVersionId, status: valoEntitlements.status })
+      .from(valoEntitlements)
+      .where(and(eq(valoEntitlements.orderId, id), eq(valoEntitlements.workspaceId, order.workspaceId)));
+    const ungranted = orderEditions(order.line).some(
+      (edition) => !grants.some((grant) => grant.edition === edition),
+    );
+    const withheld =
+      grants.some((grant) => grant.status !== "active") && !(await accessWithheldOnRecord(order, tx));
+    const [receipt] = await tx
+      .select({ id: valoPurchaseOutbox.id })
+      .from(valoPurchaseOutbox)
+      .where(and(eq(valoPurchaseOutbox.orderId, id), eq(valoPurchaseOutbox.kind, "purchase_receipt")))
+      .limit(1);
+    const [event] = await tx
+      .select({ id: valoPaymentEvents.id })
+      .from(valoPaymentEvents)
+      .where(
+        and(
+          eq(valoPaymentEvents.reference, order.reference),
+          eq(valoPaymentEvents.eventType, "charge.success"),
+        ),
+      )
+      .limit(1);
+    // An order is written as checked when it becomes paid, and not again while it stays paid. The time is
+    // read on the database's clock, as the check's own times are.
+    const [timing] = await tx
+      .select({
+        paidForLong: sql<boolean>`${valoOrders.lastCheckedAt} <= now() - ${PAYMENT_EVENT_GRACE_MINUTES} * interval '1 minute'`,
+      })
+      .from(valoOrders)
+      .where(eq(valoOrders.id, id));
+    const paidForLong = timing?.paidForLong === true;
+    return [
+      ...(ungranted || withheld ? ["ENTITLEMENT_DIFFERENCE"] : []),
+      ...(!receipt ? ["RECEIPT_OUTBOX_MISSING"] : []),
+      ...(!event && paidForLong ? ["EVENT_MISSING"] : []),
+    ];
+  });
 }
 
 /** One order's check. The provider's answer is compared with the order before anything is settled: an
@@ -114,7 +116,9 @@ export async function reconcilePayments() {
   if (!paymentsConfigured()) return;
   await db.execute(sql`insert into valo_payment_reconciliations(id,workspace_id,order_id,day)
     select gen_random_uuid(),workspace_id,id,to_char(now() at time zone 'UTC','YYYY-MM-DD')
-    from valo_orders where status <> 'created'
+    from valo_orders
+    where status <> 'created'
+      and (status in ('pending','needs_review') or last_checked_at is null or last_checked_at >= now() - interval '90 days' or created_at >= now() - interval '90 days')
     on conflict(order_id,day) do nothing`);
   // A row the provider gave no answer for waits an hour before its next attempt, so one that cannot be
   // answered does not hold up the others.
