@@ -4,6 +4,36 @@ import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AccountLinksFor } from "./account";
 import type { Identity } from "./identity-store";
+import { accountEpochKey } from "../components/account-epoch-context";
+
+test("the public checker survives guest resolution and resets on every account boundary", () => {
+  const pending = { isLoaded: false, userId: undefined, sessionId: undefined };
+  const guest = { isLoaded: true, userId: null, sessionId: null };
+  const loading = { isLoaded: false, user: undefined };
+  const empty = { isLoaded: true, user: null };
+  const key = accountEpochKey(pending, loading);
+  assert.equal(key, "anonymous");
+  assert.equal(accountEpochKey(pending, empty), key);
+  assert.equal(accountEpochKey(guest, loading), key);
+  assert.equal(accountEpochKey(guest, empty), key);
+  const account = { isLoaded: true, userId: "A", sessionId: "first" };
+  const profile = { isLoaded: true, user: { id: "A" } };
+  assert.equal(accountEpochKey(account, loading), null);
+  assert.equal(accountEpochKey(pending, profile), null);
+  assert.equal(accountEpochKey({ ...pending, sessionId: "first" }, loading), null);
+  assert.equal(accountEpochKey({ ...account, userId: "B" }, profile), null);
+  assert.equal(accountEpochKey({ ...account, sessionId: null }, profile), null);
+  const signed = accountEpochKey(account, profile);
+  assert.equal(signed, "A/first/none");
+  assert.notEqual(accountEpochKey({ ...account, sessionId: "second" }, profile), signed);
+  assert.notEqual(
+    accountEpochKey(account, {
+      isLoaded: true,
+      user: { id: "A", primaryEmailAddress: { verification: { status: "verified" } } },
+    }),
+    signed,
+  );
+});
 
 /**
  * The account links of a server-rendered public page, drawn for each kind of visitor. No browser

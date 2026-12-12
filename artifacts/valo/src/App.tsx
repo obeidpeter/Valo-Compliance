@@ -3,6 +3,7 @@ import { ClerkProvider, Show, SignIn, SignUp, useAuth, useUser } from "@clerk/re
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
 import { AccountStateBoundary } from "@/components/account-state-boundary";
+import { accountEpochKey } from "@/components/account-epoch-context";
 import { Link, Redirect, Route, Switch, useLocation, Router as WouterRouter } from "wouter";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { Toaster } from "@/components/ui/toaster";
@@ -307,19 +308,9 @@ function SignUpPage() {
 function ClerkAccountState({ children }: { children: ReactNode }) {
   const auth = useAuth(),
     user = useUser();
-  const coherent =
-    auth.isLoaded && user.isLoaded && (auth.userId ? user.user?.id === auth.userId : user.user === null);
-  // Initial SDK loading must not block free public content. Known incoherent
-  // account state is different: hide it until both identity views agree.
-  const publicOnlyLoading = (!auth.isLoaded || !user.isLoaded) && !auth.userId && !user.user;
-  const key = coherent
-    ? `${auth.userId ?? "anonymous"}/${auth.sessionId ?? "none"}/${user.user?.primaryEmailAddress?.verification.status ?? "none"}`
-    : publicOnlyLoading
-      ? "unresolved"
-      : null;
   return (
     <AccountStateBoundary
-      identityKey={key}
+      identityKey={accountEpochKey(auth, user)}
       sessionKey={auth.userId && auth.sessionId ? `${auth.userId}/${auth.sessionId}` : null}
     >
       {children}
