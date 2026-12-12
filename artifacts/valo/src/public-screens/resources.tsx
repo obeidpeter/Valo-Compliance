@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useBrowseOnly } from "@/islands/public-providers";
 import { useSearchParams } from "next/navigation";
 import { ArrowRight, BookOpen, Clock, ExternalLink, FileX, Printer, Scale, Search, X } from "lucide-react";
 import {
@@ -48,6 +49,7 @@ const GUIDE_FILTERS = ["industry", "kind"] as const;
 /** The released resources, starting from what the server read; the browser reads them itself when
  * the server could not, and every 60 seconds after (decision 0011). */
 export function Resources({ initial }: { initial?: ResourceSummary[] | undefined }) {
+  const browseOnly = useBrowseOnly();
   const q = useListResourceSummaries(undefined, {
     query: { queryKey: getListResourceSummariesQueryKey(), ...liveContent, ...fromServer(initial) },
   });
@@ -63,8 +65,7 @@ export function Resources({ initial }: { initial?: ResourceSummary[] | undefined
   );
   const hasGeneral = items.some((r) => r.industrySlugs.length === 0);
   const filterCount = Number(!!selectedIndustry) + Number(!!selectedKind);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const showFilters = filtersOpen || filterCount > 0;
+  const [showFilters, setFiltersOpen] = useState(filterCount > 0);
   const selected = selectedIndustry;
   const missingIndustry =
     selected && !industries.includes(selected) && !(selected === "general" && hasGeneral);
@@ -136,23 +137,18 @@ export function Resources({ initial }: { initial?: ResourceSummary[] | undefined
                 />
               </div>
             </div>
-            {(availableKinds.length > 1 || industries.length > 0 || filterCount > 0) && filterCount === 0 && (
+            {(availableKinds.length > 1 || industries.length > 0 || filterCount > 0) && (
               <button
                 type="button"
                 className="btn btn-secondary btn-sm sm:hidden"
                 aria-expanded={showFilters}
                 aria-controls="guide-filters"
-                onClick={() => setFiltersOpen(!filtersOpen)}
+                onClick={() => setFiltersOpen((open) => !open)}
               >
-                Filters
+                Filters{filterCount > 0 ? ` (${filterCount} active)` : ""}
               </button>
             )}
             <div id="guide-filters" className={`${showFilters ? "grid" : "hidden"} w-full gap-3 sm:contents`}>
-              {filterCount > 0 && (
-                <span className="text-xs text-muted-foreground sm:hidden">
-                  {filterCount} active filter{filterCount === 1 ? "" : "s"}
-                </span>
-              )}
               {(availableKinds.length > 1 || selectedKind) && (
                 <div>
                   <label htmlFor="guide-kind" className="label">
@@ -247,8 +243,12 @@ export function Resources({ initial }: { initial?: ResourceSummary[] | undefined
             title="No guides are published yet"
             action={
               <>
-                <Link href="/checker" className="btn btn-primary" data-testid="link-empty-checker">
-                  Check my requirements
+                <Link
+                  href={browseOnly ? "/industries" : "/checker"}
+                  className="btn btn-primary"
+                  data-testid="link-empty-checker"
+                >
+                  {browseOnly ? "Browse industries" : "Check my requirements"}
                 </Link>
                 <Link href="/compliance" className="btn btn-ghost">
                   Official sources
@@ -256,9 +256,7 @@ export function Resources({ initial }: { initial?: ResourceSummary[] | undefined
               </>
             }
           >
-            Nothing has passed its checks yet, so nothing is shown here. The requirements check still names
-            the official source for each result, and the overview lists the authorities to check with
-            directly.
+            Find the authority responsible for your topic in the official sources list.
           </EmptyState>
           <Notice title="Need a document instead?">
             Documents are made in your own workspace.{" "}
@@ -339,6 +337,7 @@ export function ResourceDetail({
   initial?: ReleasedResource | "missing" | undefined;
   initialTemplates?: CataloguePage | undefined;
 }) {
+  const browseOnly = useBrowseOnly();
   const q = useGetReleasedResource(slug, {
     query: {
       queryKey: getGetReleasedResourceQueryKey(slug),
@@ -552,7 +551,7 @@ export function ResourceDetail({
                   </ul>
                 </nav>
               )}
-              {r.kind === "guidance" && (
+              {r.kind === "guidance" && !browseOnly && (
                 <div className="surface no-print p-5" data-testid="card-guide-checker">
                   <p className="eyebrow">Personalised check</p>
                   <p className="mt-2 text-sm text-muted-foreground">

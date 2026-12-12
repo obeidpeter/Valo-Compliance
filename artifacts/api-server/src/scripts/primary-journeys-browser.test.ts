@@ -1,7 +1,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { expect, type Locator, type Page } from "@playwright/test";
-import { serverAnswer } from "../test-support/public-answers";
+import { serverAnswer, industries, resources } from "../test-support/public-answers";
 import { startWebServer } from "../test-support/web-server";
 
 /**
@@ -85,6 +85,37 @@ test("on a phone, the home page's hero links to both journeys, and one tap on ei
     await page.goBack();
     await tapOpens(page, page.getByTestId("link-hero-create"), "/sign-up?start=document");
   }));
+
+test("industry and article pages never promise a check when the rule list is empty", async () => {
+  try {
+    for (const available of [true, false]) {
+      coverage = available ? "active" : "empty";
+      for (const [path, marker] of [
+        ["/industries/" + industries[0]!.slug, "ind-templates"],
+        ["/resources/" + resources[0]!.slug, resources[0]!.title],
+      ] as const) {
+        const { page, close, errors, unknown } = await web.phone(path);
+        try {
+          const main = page.locator("main");
+          if (marker === "ind-templates") await expect(main.locator("#ind-templates")).toBeVisible();
+          else await expect(main).toContainText(marker);
+          const link = main.locator('a[href^="/checker"]');
+          if (available) await expect(link.first()).toBeVisible();
+          else {
+            await expect(link).toHaveCount(0);
+            await expect(main).not.toContainText("Check my requirements");
+          }
+          assert.deepEqual(errors, []);
+          assert.deepEqual(unknown, []);
+        } finally {
+          await close();
+        }
+      }
+    }
+  } finally {
+    coverage = "active";
+  }
+});
 
 test("empty and failed coverage replace the homepage, menu and dock actions without promising an example", async () => {
   try {

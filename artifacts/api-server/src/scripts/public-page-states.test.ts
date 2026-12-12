@@ -497,6 +497,12 @@ test("the guides, industries and help pages keep their search and filter in the 
       await expect(box).toHaveAttribute("maxlength", "120");
       await delay(500);
       assert.equal(at(page), shared, "opening a view does not change its address");
+      const toggle = page.getByRole("button", { name: "Filters (1 active)" });
+      await toggle.click();
+      await expect(industry).toBeHidden();
+      await expect(count).toHaveText("1 guide");
+      await toggle.click();
+      await expect(industry).toBeVisible();
       // A changed filter is in the address at once.
       await industry.selectOption(first!.slug);
       await expect(count).toHaveText("0 guides");

@@ -3,6 +3,7 @@ import { Download, Search } from "lucide-react";
 import type { OwnedCheckoutDownload } from "@workspace/api-client-react";
 import { downloadAuthenticatedFile } from "@/lib/download-file";
 import { formatCount } from "@/lib/format";
+import { safeInternalHref } from "@/lib/safe-href";
 import { basePath } from "@/lib/env";
 import { StartTemplateDocument } from "./start-template-document";
 
@@ -27,22 +28,30 @@ function OwnedDownloads({ file, checkout = false }: { file: OwnedCheckoutDownloa
       setPending(null);
     }
   }
-  const link = (url: string, label: string, pdf = false) => (
-    <a
-      href={basePath + url}
-      aria-label={checkout ? undefined : label + " for " + file.title}
-      data-testid={checkout ? (pdf ? "checkout-download-pdf" : "checkout-download") : undefined}
-      aria-busy={pending === url || undefined}
-      aria-disabled={!!pending || undefined}
-      className={checkout && !pdf ? "btn btn-primary" : "btn btn-secondary"}
-      onClick={(e) => {
-        e.preventDefault();
-        void download(url);
-      }}
-    >
-      <Download className="h-4 w-4" aria-hidden /> {label}
-    </a>
-  );
+  const link = (path: string, label: string, pdf = false) => {
+    const url = safeInternalHref(path);
+    if (!url || !url.startsWith("/"))
+      return <span role="alert">This file link is unavailable. Refresh your purchases.</span>;
+    const downloadPath = safeInternalHref(basePath + url);
+    if (!downloadPath)
+      return <span role="alert">This file link is unavailable. Refresh your purchases.</span>;
+    return (
+      <a
+        href={downloadPath}
+        aria-label={checkout ? undefined : label + " for " + file.title}
+        data-testid={checkout ? (pdf ? "checkout-download-pdf" : "checkout-download") : undefined}
+        aria-busy={pending === url || undefined}
+        aria-disabled={!!pending || undefined}
+        className={checkout && !pdf ? "btn btn-primary" : "btn btn-secondary"}
+        onClick={(e) => {
+          e.preventDefault();
+          void download(url);
+        }}
+      >
+        <Download className="h-4 w-4" aria-hidden /> {label}
+      </a>
+    );
+  };
   return (
     <>
       {link(

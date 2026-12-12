@@ -13,6 +13,7 @@ import {
   type ResourceSummary,
 } from "@workspace/api-client-react";
 import { Breadcrumbs } from "@/components/breadcrumbs";
+import { useBrowseOnly } from "@/islands/public-providers";
 import { GuidanceTabs } from "@/components/guidance-tabs";
 import { PublicLink as Link } from "@/components/public-link";
 import { EmptyState, ErrorState, Notice, PageHeader, Skel } from "@/components/states";
@@ -184,6 +185,7 @@ export function IndustryDetail({
       ...fromServer(initial.templates),
     },
   });
+  const browseOnly = useBrowseOnly();
   const ind = coverage.data?.industries.find((i) => i.slug === slug);
   const matching = (res.data ?? []).filter((r) => r.industrySlugs.includes(slug));
   const intro = matching.find((r) => r.kind === "industry_introduction");
@@ -211,7 +213,8 @@ export function IndustryDetail({
   }
 
   const industryTitle = industryName(ind?.title ?? slug.replace(/-/g, " "));
-  const checkerSectorHref = "/checker?sector=" + encodeURIComponent(slug);
+  const checkerSectorHref = browseOnly ? "/compliance" : "/checker?sector=" + encodeURIComponent(slug);
+  const sectorAction = browseOnly ? "Browse business requirements" : "Check my requirements";
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-14 lg:px-8">
@@ -286,13 +289,12 @@ export function IndustryDetail({
               title="No guidance is published for this industry"
               action={
                 <Link href={checkerSectorHref} className="btn btn-primary">
-                  Check my requirements
+                  {sectorAction}
                 </Link>
               }
             >
-              Valo has not published guidance for this industry. The requirements check can still point you to
-              the official authority for your answers. Please confirm what applies with the relevant
-              authority.
+              Valo has no published guide for this industry yet. Check the official sources for your business
+              activities and location.
             </EmptyState>
           )}
         </div>
@@ -406,7 +408,7 @@ export function IndustryDetail({
               Include guidance for all businesses
             </Link>
             <Link href={checkerSectorHref} className="btn btn-primary">
-              Check my requirements
+              {sectorAction}
             </Link>
           </div>
         </section>
