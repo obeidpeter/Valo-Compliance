@@ -415,6 +415,14 @@ export class FiniteInferenceDispatcher {
           s = reserved.state;
         }
       }
+      // Check AI safety switches before transitioning the ledger to "dispatched" so paused
+      // runs fail cleanly without consuming an active concurrency slot as "unknown".
+      const safetyKeys = lane === "customer" ? ["all_ai", "customer_ai"] : ["all_ai"];
+      const pausedBeforeDispatch = await c.query(
+        `SELECT 1 FROM public.valo_safety_switches WHERE key = ANY($1::text[]) AND enabled = false LIMIT 1`,
+        [safetyKeys],
+      );
+      if (pausedBeforeDispatch.rows.length > 0) throw Error("AI_SAFETY_SWITCH_PAUSED");
       // Reuse above is free; every new transport admission below must observe
       // holds established since reservation, including by its sibling role.
       assertFinancialDispatchAllowed(s);
@@ -437,8 +445,10 @@ export class FiniteInferenceDispatcher {
           return [this.requestedWork(m, workKey, lane, request)];
         });
         await this.store.read(async (c) => {
+          const safetyKeys = lane === "customer" ? ["all_ai", "customer_ai"] : ["all_ai"];
           const paused = await c.query(
-            `SELECT 1 FROM public.valo_safety_switches WHERE key='all_ai' AND enabled=false LIMIT 1`,
+            `SELECT 1 FROM public.valo_safety_switches WHERE key = ANY($1::text[]) AND enabled = false LIMIT 1`,
+            [safetyKeys],
           );
           if (paused.rows.length > 0) throw Error("AI_SAFETY_SWITCH_PAUSED");
           // Lock order must match store.mutate(): valo_inference_budgets before valo_inference_batches.
@@ -499,7 +509,7 @@ export class FiniteInferenceDispatcher {
           `SELECT "${this.store.schemaName()}".valo_inference_batch_record_result($1,$2,$3,$4) AS saved`,
           [ctx.batchId, ctx.key, JSON.stringify(result), admission.manifestHash],
         );
-        if (saved.rows[0]?.saved !== true) return { state, value: false };
+        if (saved.rows[0]?.saved !== true) throw Error("INFERENCE_RESULT_RECORD_FAILED");
         return { state, value: true };
       });
       if (!accepted) throw Error("PROVIDER_RECEIPT_INVALID_OR_BOUND_EXCEEDED");

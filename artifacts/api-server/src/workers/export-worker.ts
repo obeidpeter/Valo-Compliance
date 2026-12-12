@@ -319,7 +319,7 @@ async function dispatch() {
       .from(valoExportJobs)
       .where(eq(valoExportJobs.status, "queued"))
       .orderBy(asc(valoExportJobs.createdAt), asc(valoExportJobs.id))
-      .limit(25);
+      .limit(100);
     for (const job of pending) {
       if (stopping) break;
       await boss.send(EXPORT_QUEUE, { jobId: job.id, workspaceId: job.workspaceId }, { id: job.queueId });

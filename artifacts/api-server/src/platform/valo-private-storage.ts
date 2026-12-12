@@ -17,20 +17,38 @@ function object(key: string, scope = runtimePrivateScope()) {
   }
   return { client, bucket: scope.bucket, name };
 }
+const PRIVATE_STORAGE_TIMEOUT_MS = 30_000;
+async function withStorageTimeout<T>(operation: Promise<T>, code: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      operation,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(code)), PRIVATE_STORAGE_TIMEOUT_MS);
+        timer.unref();
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 /** Callers mint a fresh cryptographic object ID for every attempt, including crash retries.
  * The native SDK has no conditional-create primitive. Never reuse or overwrite a key.
  * Source/render hashes live in the immutable-revision/job/file relational chain.
  */
 async function write(scope: StorageScope, key: string, bytes: Buffer, onUploading?: () => Promise<void>) {
   const { client, name } = object(key, scope);
-  const exists = await client.exists(name);
+  const exists = await withStorageTimeout(client.exists(name), "PRIVATE_STORAGE_CHECK_FAILED");
   if (!exists.ok) throw new Error("PRIVATE_STORAGE_CHECK_FAILED");
   if (exists.value) throw new Error("PRIVATE_FILE_KEY_ALREADY_WRITTEN");
-  const uploading = client.uploadFromBytes(name, bytes, { compress: false });
+  const uploading = withStorageTimeout(
+    client.uploadFromBytes(name, bytes, { compress: false }),
+    "PRIVATE_STORAGE_WRITE_FAILED",
+  );
   if (onUploading) await onUploading();
   const uploaded = await uploading;
   if (!uploaded.ok) throw new Error("PRIVATE_STORAGE_WRITE_FAILED");
-  const read = await client.downloadAsBytes(name);
+  const read = await withStorageTimeout(client.downloadAsBytes(name), "PRIVATE_STORAGE_READ_FAILED");
   if (!read.ok) throw new Error("PRIVATE_STORAGE_READ_FAILED");
   const stored = read.value[0];
   const checksum = fileChecksum(bytes);
@@ -39,7 +57,7 @@ async function write(scope: StorageScope, key: string, bytes: Buffer, onUploadin
 }
 async function read(scope: StorageScope, key: string, checksum: string) {
   const { client, name } = object(key, scope);
-  const read = await client.downloadAsBytes(name);
+  const read = await withStorageTimeout(client.downloadAsBytes(name), "PRIVATE_STORAGE_READ_FAILED");
   if (!read.ok) throw new Error("PRIVATE_STORAGE_READ_FAILED");
   const bytes = read.value[0];
   if (bytes.length > 10 * 1024 * 1024 || fileChecksum(bytes) !== checksum)
@@ -48,7 +66,10 @@ async function read(scope: StorageScope, key: string, checksum: string) {
 }
 async function remove(scope: StorageScope, key: string) {
   const { client, name } = object(key, scope);
-  const result = await client.delete(name, { ignoreNotFound: true });
+  const result = await withStorageTimeout(
+    client.delete(name, { ignoreNotFound: true }),
+    "PRIVATE_STORAGE_DELETE_FAILED",
+  );
   if (!result.ok) throw new Error("PRIVATE_STORAGE_DELETE_FAILED");
 }
 /** Server-owned candidate adapter. Existing customer exports remain development-only. */

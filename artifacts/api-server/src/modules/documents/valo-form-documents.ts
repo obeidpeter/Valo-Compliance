@@ -73,6 +73,8 @@ export async function assertOwnedFormEdition(
       join bought b on b.edition = original.id
       where v.id = ${edition}::uuid and v.template_id = ${templateId}
         and v.status = 'published' and v.review_by > now() and (b.edition = v.id or b.carries)
+        and not exists (select 1 from public.valo_source_impacts i
+          where i.target_kind = 'content' and i.target_id = v.id)
         and not exists (select from public.valo_content_versions later where later.template_id = v.template_id
           and later.version > v.version and later.status in ('published','withdrawn'))
     ) as available`);
@@ -101,6 +103,7 @@ export function assertPlainContent(content: Content) {
       (block) =>
         block.type === "heading" ||
         block.id.startsWith(GUIDED_V2_PREFIX) ||
+        block.level !== undefined ||
         (block.headerRows !== undefined && block.type !== "table"),
     )
   )
@@ -118,7 +121,7 @@ export function assertPlainContent(content: Content) {
  * edition is told to buy the template first, and one whose edition has no form text yet starts the
  * questions-only form, as for a free template.
  */
-export async function formEdition(tx: Tx, templateId: string) {
+export async function formEdition(tx: Tx, templateId: string, ownedEdition?: string) {
   const spec = GUIDED_SPECS_V2[templateId as GuidedTemplateId];
   const template = baselineTemplates.find((entry) => entry.id === templateId);
   if (!spec || !template)
@@ -137,7 +140,7 @@ export async function formEdition(tx: Tx, templateId: string) {
       ? sql`select edition, version, form_text, purchase from public.valo_premium_form_edition(${template.title})`
       : sql`select edition, version, form_text, null::uuid as purchase from public.valo_free_form_edition(${template.title})`,
   );
-  const row = rows[0];
+  const row = ownedEdition ? rows.find((entry) => entry.edition === ownedEdition) : rows[0];
   if (!row) {
     if (premium) await assertFormAvailable(tx, templateId);
     throw new ValoProblem(

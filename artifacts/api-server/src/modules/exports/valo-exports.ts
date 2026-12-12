@@ -42,18 +42,45 @@ import { workspaceActorFromRecord } from "../../platform/workspace-context";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const INLINE_DOCX_MAX_CONCURRENCY = 3;
+const INLINE_DOCX_MAX_WAITERS = 25;
+const INLINE_DOCX_WAIT_TIMEOUT_MS = 30_000;
+const EXPORT_MAX_HEARTBEAT_DURATION_MS = 105_000;
 let activeInlineDocx = 0;
 const inlineDocxWaiters: Array<() => void> = [];
-async function withInlineDocxSlot<T>(work: () => Promise<T>): Promise<T> {
-  if (activeInlineDocx >= INLINE_DOCX_MAX_CONCURRENCY) {
-    await new Promise<void>((resolve) => inlineDocxWaiters.push(resolve));
+async function acquireInlineDocxSlot(): Promise<void> {
+  if (activeInlineDocx < INLINE_DOCX_MAX_CONCURRENCY) {
+    activeInlineDocx++;
+    return;
   }
-  activeInlineDocx++;
+  if (inlineDocxWaiters.length >= INLINE_DOCX_MAX_WAITERS)
+    throw new ValoProblem(503, "Document exports are busy right now. Try again in a moment.", undefined, 15);
+  await new Promise<void>((resolve, reject) => {
+    const wake = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      const idx = inlineDocxWaiters.indexOf(wake);
+      if (idx !== -1) inlineDocxWaiters.splice(idx, 1);
+      reject(
+        new ValoProblem(503, "Document exports are busy right now. Try again in a moment.", undefined, 15),
+      );
+    }, INLINE_DOCX_WAIT_TIMEOUT_MS);
+    timer.unref();
+    inlineDocxWaiters.push(wake);
+  });
+}
+function releaseInlineDocxSlot(): void {
+  const next = inlineDocxWaiters.shift();
+  if (next) return next();
+  activeInlineDocx--;
+}
+async function withInlineDocxSlot<T>(work: () => Promise<T>): Promise<T> {
+  await acquireInlineDocxSlot();
   try {
     return await work();
   } finally {
-    activeInlineDocx--;
-    inlineDocxWaiters.shift()?.();
+    releaseInlineDocxSlot();
   }
 }
 export function developmentExportsOnly() {
@@ -555,7 +582,8 @@ export async function downloadExport(actor: WorkspaceActor, id: string) {
       410,
       "This file stopped being available while it was being fetched. Make it again from your saved version.",
     );
-  return { bytes, mime: asset.mime, filename: `valo-business-draft-r${job.revision}.${job.format}` };
+  const prefix = job.finished ? "valo-document" : "valo-business-draft";
+  return { bytes, mime: asset.mime, filename: `${prefix}-r${job.revision}.${job.format}` };
 }
 /** Worker entry: load scoped immutable inputs afresh; never trust queue-supplied document bodies or paths. */
 export type ExportStage =
@@ -610,7 +638,12 @@ export async function executeExport(
   const actor = workspaceActorFromRecord({ workspaceId, identityId: job.requestedBy });
   let temporaryKey: string | null = null;
   let heartbeating = false;
+  const heartbeatStartedAt = Date.now();
   const heartbeat = setInterval(() => {
+    if (Date.now() - heartbeatStartedAt >= EXPORT_MAX_HEARTBEAT_DURATION_MS) {
+      clearInterval(heartbeat);
+      return;
+    }
     if (heartbeating) return;
     heartbeating = true;
     void db

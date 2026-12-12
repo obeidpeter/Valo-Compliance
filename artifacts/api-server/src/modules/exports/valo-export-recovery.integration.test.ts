@@ -26,7 +26,12 @@ import {
   retryExport,
   type ExportStage,
 } from "./valo-exports";
-import { recoverAbandonedExports, reconcileExportOrphans, EXPORT_LEASE_MS } from "./valo-export-recovery";
+import {
+  recoverAbandonedExports,
+  reconcileExportOrphans,
+  EXPORT_LEASE_MS,
+  EXPORT_QUEUED_STALE_MS,
+} from "./valo-export-recovery";
 import { deletePrivateFile, readPrivateFile, writePrivateFile } from "../../platform/valo-private-storage";
 import { syntheticDocument } from "../../lib/valo-test-fixtures";
 
@@ -62,10 +67,10 @@ test(
       process.kill(-child.pid!, "SIGKILL");
       await ended;
     }
-    async function expire(id: string) {
+    async function expire(id: string, ageMs = EXPORT_LEASE_MS) {
       await db
         .update(valoExportJobs)
-        .set({ updatedAt: new Date(Date.now() - EXPORT_LEASE_MS - 1000) })
+        .set({ updatedAt: new Date(Date.now() - ageMs - 1000) })
         .where(eq(valoExportJobs.id, id));
     }
     async function create() {
@@ -265,7 +270,7 @@ test(
         async () => {
           const { job } = await create();
           for (let i = 0; i < 3; i++) {
-            await expire(job.id);
+            await expire(job.id, EXPORT_QUEUED_STALE_MS);
             await recoverAbandonedExports(job.id);
           }
           const failed = (await getExport(a, job.id)).job;

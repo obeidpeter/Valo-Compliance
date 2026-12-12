@@ -114,7 +114,7 @@ function buildControlledHtml(
     (blocks.includes(' class="whole"') ? WHOLE_CELL_STYLE : "");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>${e(title)}</title><style>
   @page{size:A4;margin:25mm 18mm}body{font:11pt/1.25 ${font};color:#292724;overflow-wrap:anywhere}h1{color:${colour};font-size:23pt}p,li,td{white-space:pre-wrap}table{width:100%;border-collapse:collapse;margin:14pt 0}td{border:1px solid #aaa;padding:7pt;vertical-align:top}tr{break-inside:avoid}.notice{border:1px solid #b6ac94;padding:10pt;color:#675c3b;font-size:9pt}.field{margin:5pt 0}thead{display:table-header-group}${layout}</style></head><body>
-  <div class="notice">${notice}</div><h1>${e(title)}</h1><p>${savedLine}</p>
+  <div class="notice">${e(notice)}</div><h1>${e(title)}</h1><p>${e(savedLine)}</p>
   ${fields.map(({ name, value }) => `<div class="field"><strong>${e(name)}:</strong> ${e(value)}</div>`).join("")}
   ${blocks}</body></html>`;
 }
@@ -179,7 +179,7 @@ export async function renderDocument(
                 margin: { top: 1200, bottom: 1200, left: 1020, right: 1020 },
               },
             },
-            headers: { default: new Header({ children: [new Paragraph(notice)] }) },
+            headers: { default: new Header({ children: [new Paragraph(safeNotice)] }) },
             footers: {
               default: new Footer({
                 children: [
@@ -205,6 +205,15 @@ function xmlSafeText(value: string) {
   let out = "";
   for (let i = 0; i < value.length; i++) {
     const code = value.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = i + 1 < value.length ? value.charCodeAt(i + 1) : 0;
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        out += value[i]! + value[i + 1]!;
+        i++;
+      }
+      continue;
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) continue;
     if (
       code === 0x09 ||
       code === 0x0a ||
@@ -215,6 +224,11 @@ function xmlSafeText(value: string) {
     }
   }
   return out;
+}
+function multilineRuns(text: string) {
+  return xmlSafeText(text)
+    .split("\n")
+    .map((line, i) => new TextRun({ text: line, break: i ? 1 : 0 }));
 }
 
 export function docxBlocks(blocks: readonly PrintedBlock[], mode: RenderMode = "business_draft") {
@@ -232,7 +246,7 @@ export function docxBlocks(blocks: readonly PrintedBlock[], mode: RenderMode = "
                 cantSplit: true,
                 ...(block.headerRows && index === 0 ? { tableHeader: true } : {}),
                 children: (row.length ? row : [""]).map(
-                  (text) => new TableCell({ children: [new Paragraph(xmlSafeText(text))] }),
+                  (text) => new TableCell({ children: [new Paragraph({ children: multilineRuns(text) })] }),
                 ),
               }),
           ),
@@ -259,7 +273,10 @@ export function docxBlocks(blocks: readonly PrintedBlock[], mode: RenderMode = "
       children.push(
         new Paragraph({
           children: part
-            ? [new TextRun({ text: part.name, bold: true }), new TextRun(part.rest)]
+            ? [
+                new TextRun({ text: part.name, bold: true }),
+                ...part.rest.split("\n").map((line, i) => new TextRun({ text: line, break: i ? 1 : 0 })),
+              ]
             : safe.split("\n").flatMap((text, i) => [new TextRun({ text, break: i ? 1 : 0 })]),
         }),
       );
@@ -267,45 +284,73 @@ export function docxBlocks(blocks: readonly PrintedBlock[], mode: RenderMode = "
   }
   return children;
 }
+async function closeWithTimeout(close: () => Promise<void>, timeoutMs = 5_000) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      close(),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, timeoutMs);
+        timer.unref();
+      }),
+    ]);
+  } catch {
+    // Best-effort cleanup; ignore errors from already-closed or disconnected Chromium instances.
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 async function renderPdf(html: string, notice: string) {
   await acquirePdfSlot();
   let context: BrowserContext | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  // A hung render rejects and closes only its own context; racing sharedBrowser/newContext
-  // against the timeout guarantees a wedged Chromium IPC can never leak a PDF slot.
+  let timedOut = false;
+  // A hung render rejects, closes its context, and evicts any wedged shared browser;
+  // racing sharedBrowser/newContext against the timeout guarantees a wedged Chromium IPC
+  // can never leak a PDF slot or context.
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
+      timedOut = true;
       void context?.close().catch(() => {
         // Expected if the browser already closed or disconnected before the render timeout fired.
       });
+      void evictRenderer();
       reject(new Error("PDF_RENDER_TIMEOUT"));
     }, RENDER_TIMEOUT_MS);
   });
+  const renderTask = (async () => {
+    const browser = await sharedBrowser();
+    if (timedOut) throw new Error("PDF_RENDER_TIMEOUT");
+    const created = await browser.newContext({ javaScriptEnabled: false, serviceWorkers: "block" });
+    if (timedOut) {
+      await closeWithTimeout(() => created.close());
+      throw new Error("PDF_RENDER_TIMEOUT");
+    }
+    context = created;
+    await created.route("**/*", (route) => route.abort("blockedbyclient"));
+    const page = await created.newPage();
+    await page.setContent(html, { waitUntil: "load", timeout: 15000 });
+    return await page.pdf({
+      format: "A4",
+      printBackground: true,
+      displayHeaderFooter: true,
+      headerTemplate: `<div style="font-size:7px;width:100%;text-align:center">${escapeHtml(notice)}</div>`,
+      footerTemplate:
+        '<div style="font-size:8px;width:100%;text-align:center">Valo · <span class="pageNumber"></span> / <span class="totalPages"></span></div>',
+      margin: { top: "25mm", bottom: "20mm", left: "18mm", right: "18mm" },
+    });
+  })();
+  // Attach a catch handler so a late rejection after timeout never becomes an unhandledRejection.
+  renderTask.catch(() => {});
   try {
-    return await Promise.race([
-      (async () => {
-        const browser = await sharedBrowser();
-        context = await browser.newContext({ javaScriptEnabled: false, serviceWorkers: "block" });
-        await context.route("**/*", (route) => route.abort("blockedbyclient"));
-        const page = await context.newPage();
-        await page.setContent(html, { waitUntil: "load", timeout: 15000 });
-        return await page.pdf({
-          format: "A4",
-          printBackground: true,
-          displayHeaderFooter: true,
-          headerTemplate: `<div style="font-size:7px;width:100%;text-align:center">${escapeHtml(notice)}</div>`,
-          footerTemplate:
-            '<div style="font-size:8px;width:100%;text-align:center">Valo · <span class="pageNumber"></span> / <span class="totalPages"></span></div>',
-          margin: { top: "25mm", bottom: "20mm", left: "18mm", right: "18mm" },
-        });
-      })(),
-      timeout,
-    ]);
+    return await Promise.race([renderTask, timeout]);
   } finally {
-    clearTimeout(timer);
-    // Best-effort: the context may already be closed by the timeout or a browser crash.
-    await context?.close().catch(() => {});
-    releasePdfSlot();
+    try {
+      clearTimeout(timer);
+      if (context) await closeWithTimeout(() => context!.close());
+    } finally {
+      releasePdfSlot();
+    }
   }
 }
 
@@ -372,16 +417,50 @@ function releasePdfSlot(): void {
   }
 }
 
-/** Closes the shared browser, for worker shutdown and idle processes. */
-export async function closeRenderer(): Promise<void> {
+function forceKillBrowser(browser: Browser) {
+  const maybe = browser as unknown as { process?: () => { kill?: (signal?: string) => void } | null };
+  try {
+    maybe.process?.()?.kill?.("SIGKILL");
+  } catch {
+    // Process already exited.
+  }
+}
+async function closeSharedBrowser(forceKillOnTimeout: boolean): Promise<void> {
   const pending = browserPromise;
   browserPromise = undefined;
   if (!pending) return;
+  let browser: Browser | undefined;
   try {
-    await (await pending).close();
+    browser = await pending;
+  } catch {
+    return;
+  }
+  let closed = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      browser.close().then(() => {
+        closed = true;
+      }),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, 5_000);
+        timer.unref();
+      }),
+    ]);
   } catch {
     // Expected when the browser already exited or failed to launch.
+  } finally {
+    if (timer) clearTimeout(timer);
+    if (!closed && forceKillOnTimeout) forceKillBrowser(browser);
   }
+}
+function evictRenderer(): Promise<void> {
+  return closeSharedBrowser(true);
+}
+
+/** Closes the shared browser, for worker shutdown and idle processes. */
+export async function closeRenderer(): Promise<void> {
+  return closeSharedBrowser(false);
 }
 
 /** Browser launches and peak concurrent renders in this process, for tests and diagnostics. */

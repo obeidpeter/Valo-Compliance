@@ -1070,8 +1070,6 @@ const parse = (path: string, text: string) =>
 export const RAW_HTML_ENTRIES: Record<string, string> = {
   "artifacts/api-server/src/lib/valo-render.ts":
     "draws a document's PDF from HTML in which every text is escaped, with scripts off and every request the page makes refused (valo-render.test.ts)",
-  "artifacts/api-server/src/modules/sources/source-extract.ts":
-    "reads an official source's own HTML for its text, with scripts off and every request the page makes refused (source-controls.test.ts)",
 };
 const HTML_PROPERTIES = new Set(["innerHTML", "outerHTML"]);
 const HTML_METHODS = new Set(["insertAdjacentHTML", "createContextualFragment", "setContent"]);
