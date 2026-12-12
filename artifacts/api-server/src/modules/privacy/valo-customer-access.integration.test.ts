@@ -126,11 +126,14 @@ test(
         },
       );
       await t.test("different contacts receive the same non-enumerating wording", async () => {
+        // Use a fresh socket after the 15-request burst subtest above so the
+        // per-socket intake ceiling (20/min) does not mask wording comparison.
+        const wordingSocket = `synthetic-wording-${run}`;
         const other = await saveAccessSupport(
           { ...input, email: `other-${run}@example.invalid`, idempotencyKey: randomUUID() },
-          socket,
+          wordingSocket,
         );
-        const original = await saveAccessSupport(input, socket);
+        const original = await saveAccessSupport(input, wordingSocket);
         assert.equal(other.message, original.message);
         assert.equal(other.delivery, original.delivery);
         assert.equal(other.reference.length, original.reference.length);

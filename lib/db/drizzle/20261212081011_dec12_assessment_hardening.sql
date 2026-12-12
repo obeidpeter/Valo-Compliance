@@ -68,7 +68,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
       CASE
         WHEN coalesce(current_setting('role', true) = 'valo_workspace_scope', false)
              OR session_user = 'valo_workspace_login'
-          THEN (SELECT public.valo_scope_workspace()) IS NOT NULL
+          THEN (SELECT "public".valo_scope_workspace()) IS NOT NULL
         ELSE true
       END AS allowed
   )
@@ -148,6 +148,18 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
   )
 $$;--> statement-breakpoint
 -- Harden search_path to pg_catalog, pg_temp and include valo_reviewer_login in governance carry guards.
+-- Qualify valo_manual_regulatory_owner so triggers running with search_path = pg_catalog, pg_temp can
+-- call it cleanly while copyDatabaseFunctions still rewrites public.<table> into disposable test schemas.
+CREATE OR REPLACE FUNCTION public.valo_manual_regulatory_owner(who text) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT FROM public.valo_staff_assignments a JOIN public.valo_staff_role_changes c
+      ON c.assignment_id = a.id AND c.actor_assignment_id = a.id AND c.target_identity_id = a.identity_id
+    WHERE a.identity_id = who AND a.role = 'system' AND a.active AND a.grant_mode = 'permanent'
+      AND a.expires_at IS NULL AND c.action = 'grant' AND c.role = 'system'
+      AND c.actor_id LIKE 'operator-bootstrap:%'
+  )
+$$;--> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.valo_guard_owner_signed_rule() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN

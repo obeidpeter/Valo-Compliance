@@ -52,10 +52,13 @@ export const checkerFactsSchema = legacyCheckerFactsSchema
         path: ["factsVersion"],
         message: "Rich answers require their explicit facts version",
       });
+    const isoDate = /^\d{4}-\d{2}-\d{2}$/;
     const tax = facts.rich?.tax;
     if (
       typeof tax?.accountingPeriodStart === "string" &&
       typeof tax.accountingPeriodEnd === "string" &&
+      isoDate.test(tax.accountingPeriodStart) &&
+      isoDate.test(tax.accountingPeriodEnd) &&
       tax.accountingPeriodStart > tax.accountingPeriodEnd
     )
       ctx.addIssue({
@@ -66,6 +69,8 @@ export const checkerFactsSchema = legacyCheckerFactsSchema
     if (
       typeof facts.turnoverPeriodStart === "string" &&
       typeof facts.turnoverPeriodEnd === "string" &&
+      isoDate.test(facts.turnoverPeriodStart) &&
+      isoDate.test(facts.turnoverPeriodEnd) &&
       facts.turnoverPeriodStart > facts.turnoverPeriodEnd
     )
       ctx.addIssue({

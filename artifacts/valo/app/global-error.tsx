@@ -11,7 +11,9 @@ export default function GlobalError({ reset }: { error: Error & { digest?: strin
             <button type="button" onClick={() => reset()}>
               Try again
             </button>
-            <a href="/">Go to home</a>
+            <button type="button" onClick={() => window.location.assign("/")}>
+              Go to home
+            </button>
           </div>
         </main>
       </body>

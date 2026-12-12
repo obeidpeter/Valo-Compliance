@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect } from "react";
 
 export default function RootError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
@@ -19,9 +20,9 @@ export default function RootError({ reset }: { error: Error & { digest?: string 
           <button type="button" className="btn btn-primary" onClick={() => reset()}>
             Try again
           </button>
-          <a href="/" className="btn btn-ghost">
+          <Link href="/" className="btn btn-ghost">
             Go to home
-          </a>
+          </Link>
         </div>
       </div>
     </main>

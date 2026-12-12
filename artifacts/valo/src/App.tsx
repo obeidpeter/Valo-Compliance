@@ -539,9 +539,9 @@ function ClerkProviderWithRoutes({ nonce }: { nonce?: string | undefined }) {
             Public pages and guides remain available. Sign-in is currently unavailable on this server.
           </p>
           <div className="mt-6">
-            <a href="/" className="btn btn-primary">
+            <button type="button" className="btn btn-primary" onClick={() => window.location.assign("/")}>
               Go to home
-            </a>
+            </button>
           </div>
         </div>
       </main>

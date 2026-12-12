@@ -224,6 +224,7 @@ test("default managed entry and customer organizer use actual finite dispatch an
             const row = copies.get(String(values[0]));
             return { rows: row ? [row] : [] };
           }
+          if (sql.startsWith("SELECT 1 FROM public.valo_safety_switches")) return { rows: [] };
           if (sql.startsWith('SELECT "public".valo_inference_batch_record_result(')) {
             const row = copies.get(String(values[0]));
             assert.ok(row);

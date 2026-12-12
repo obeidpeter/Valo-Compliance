@@ -302,6 +302,16 @@ export default function DocumentEditor({ id }: { id: string }) {
       }
       return;
     }
+    if (!onlineRef.current) {
+      const msg = "You seem to be offline. Reconnect and try again.";
+      setErrMsg(msg);
+      setState("error");
+      if (leaveAfterSave.current) {
+        leaveAfterSave.current = false;
+        setLeaveError(msg);
+      }
+      return;
+    }
     inFlight.current = true;
     setState("saving");
     const sent = ser(snap);
@@ -331,7 +341,7 @@ export default function DocumentEditor({ id }: { id: string }) {
           }
           if (latest.current && ser(latest.current) !== sent) {
             setState("dirty");
-            if (onlineRef.current) timer.current = setTimeout(doSaveRef.current, AUTOSAVE_MS);
+            timer.current = setTimeout(doSaveRef.current, AUTOSAVE_MS);
           } else {
             wasOffline.current = false;
             setState("saved");
@@ -369,10 +379,6 @@ export default function DocumentEditor({ id }: { id: string }) {
   useEffect(() => {
     if (!online) {
       wasOffline.current = true;
-      if (timer.current) {
-        clearTimeout(timer.current);
-        timer.current = null;
-      }
       return;
     }
     if (wasOffline.current) {
@@ -402,7 +408,7 @@ export default function DocumentEditor({ id }: { id: string }) {
     const isSaved = ser(next) === lastSaved.current;
     setState(isSaved ? "saved" : "dirty");
     if (timer.current) clearTimeout(timer.current);
-    if (!isSaved && onlineRef.current) {
+    if (!isSaved) {
       timer.current = setTimeout(() => doSaveRef.current(), AUTOSAVE_MS);
     }
   }
@@ -432,7 +438,7 @@ export default function DocumentEditor({ id }: { id: string }) {
       stateRef.current !== "conflict" &&
       (stateRef.current === "dirty" ||
         (latest.current !== null && ser(latest.current) !== lastSaved.current));
-    if (isDirtyNow && !inFlight.current && onlineRef.current) {
+    if (isDirtyNow && !inFlight.current) {
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => doSaveRef.current(), AUTOSAVE_MS);
     }
@@ -480,7 +486,7 @@ export default function DocumentEditor({ id }: { id: string }) {
       const isSaved = ser(prev) === lastSaved.current;
       setState(isSaved ? "saved" : "dirty");
       if (timer.current) clearTimeout(timer.current);
-      if (!isSaved && onlineRef.current) {
+      if (!isSaved) {
         timer.current = setTimeout(() => doSaveRef.current(), AUTOSAVE_MS);
       }
     }
@@ -518,7 +524,7 @@ export default function DocumentEditor({ id }: { id: string }) {
       const isSaved = ser(next) === lastSaved.current;
       setState(isSaved ? "saved" : "dirty");
       if (timer.current) clearTimeout(timer.current);
-      if (!isSaved && onlineRef.current) {
+      if (!isSaved) {
         timer.current = setTimeout(() => doSaveRef.current(), AUTOSAVE_MS);
       }
     }
