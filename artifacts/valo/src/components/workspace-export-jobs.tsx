@@ -131,10 +131,17 @@ export function WorkspaceExportJobs({ pollMs = 2000 }: { pollMs?: number }) {
     return () => clearInterval(timer);
   }, [activeIds, accessDenied, pollMs, report, paused]);
   useEffect(() => {
-    if (!jobs.some((job) => !["cancelled", "expired"].includes(job.status))) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [jobs]);
+    const nowMs = Date.now();
+    const upcomingExpiries = jobs
+      .filter((job) => !["cancelled", "expired"].includes(job.status) && job.expiresAt)
+      .map((job) => Date.parse(job.expiresAt!))
+      .filter((ms) => Number.isFinite(ms) && ms > nowMs);
+    if (!upcomingExpiries.length) return;
+    const nextExpiry = Math.min(...upcomingExpiries);
+    const delay = Math.max(1000, Math.min(nextExpiry - nowMs + 250, 2_147_483_647));
+    const timer = setTimeout(() => setNow(Date.now()), delay);
+    return () => clearTimeout(timer);
+  }, [jobs, now]);
 
   async function mutate(action: "create" | "cancel" | "retry", job?: WorkspaceExportJob) {
     const request = controller.current;

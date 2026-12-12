@@ -75,10 +75,6 @@ function stripBase(path: string): string {
   return basePath && path.startsWith(basePath) ? path.slice(basePath.length) || "/" : path;
 }
 
-if (!clerkPubKey) {
-  throw new Error("Missing Clerk publishable key (VITE_CLERK_PUBLISHABLE_KEY / CLERK_PUBLISHABLE_KEY).");
-}
-
 // Overlap the active route's screen chunk download with Clerk's initial session handshake without
 // mounting protected components before RequireAuth / AccountStateBoundary confirms identity.
 (function preloadInitialRouteChunk() {
@@ -230,16 +226,33 @@ function AuthFrame({ children, side }: { children: ReactNode; side: "in" | "up" 
  * choice between the sign-in and the sign-up page. Both are empty for a choice the site does not
  * offer, so the provider is never handed an address that came from outside.
  */
+const INTERNAL_RETURN_PATH = /^\/(?:workspace|staff)(?:\/[a-zA-Z0-9_-]+)*(?:\?[a-zA-Z0-9_=&%+-]*)?$/;
+function safeReturnPath(raw: string | null): string | undefined {
+  if (!raw || raw.includes("..") || raw.startsWith("//") || !INTERNAL_RETURN_PATH.test(raw)) return undefined;
+  return raw;
+}
 function useChosenStart() {
-  const [start] = useState(() => new URLSearchParams(window.location.search).get("start"));
-  const path = startPath(start);
-  return path && start
-    ? {
-        path,
-        after: { forceRedirectUrl: basePath + path },
-        carry: "?start=" + encodeURIComponent(start),
-      }
-    : { path: "/workspace", after: {}, carry: "" };
+  const [params] = useState(() => {
+    const search = new URLSearchParams(window.location.search);
+    return { start: search.get("start"), returnTo: search.get("returnTo") };
+  });
+  const chosenStart = startPath(params.start);
+  if (chosenStart && params.start) {
+    return {
+      path: chosenStart,
+      after: { forceRedirectUrl: basePath + chosenStart },
+      carry: "?start=" + encodeURIComponent(params.start),
+    };
+  }
+  const returned = safeReturnPath(params.returnTo);
+  if (returned) {
+    return {
+      path: returned,
+      after: { forceRedirectUrl: basePath + returned },
+      carry: "?returnTo=" + encodeURIComponent(returned),
+    };
+  }
+  return { path: "/workspace", after: {}, carry: "" };
 }
 
 /**
@@ -358,7 +371,7 @@ function ShellRoutes() {
         <Route path="/account-access" component={AccountAccess} />
         <Route path="/support" component={Support} />
         <Route path="/unsubscribe" component={Unsubscribe} />
-        <Route path="/development" component={Development} />
+        {!launchedSite() && <Route path="/development" component={Development} />}
         <Route path="/checker" component={Checker} />
         <Route path="/workspace/assessments">
           {() => (
@@ -516,6 +529,24 @@ function ShellRoutes() {
 
 function ClerkProviderWithRoutes({ nonce }: { nonce?: string | undefined }) {
   const [, setLocation] = useLocation();
+  if (!clerkPubKey) {
+    return (
+      <main className="mx-auto max-w-2xl px-5 py-16">
+        <div role="alert" className="surface p-8">
+          <p className="eyebrow">Sign-in unavailable</p>
+          <h1 className="font-display mt-2 text-3xl">Account features are not configured</h1>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            Public pages and guides remain available. Sign-in is currently unavailable on this server.
+          </p>
+          <div className="mt-6">
+            <a href="/" className="btn btn-primary">
+              Go to home
+            </a>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <ClerkProvider

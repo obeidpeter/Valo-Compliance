@@ -31,7 +31,11 @@ export function StaffRoleAdministration() {
     ? { identityId: debouncedIdentityId }
     : undefined;
   const q = useGetStaffRoleAdministration(params, {
-    query: { retry: false, refetchInterval: 15000, placeholderData: keepPreviousData },
+    query: {
+      retry: false,
+      refetchInterval: (query) => (query.state.status === "error" ? false : 15000),
+      placeholderData: keepPreviousData,
+    },
   });
   const lookupPending =
     /^user_[A-Za-z0-9_-]+$/.test(trimmedId) && (debouncedIdentityId !== trimmedId || q.isPlaceholderData);

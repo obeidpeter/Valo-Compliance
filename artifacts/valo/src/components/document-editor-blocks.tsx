@@ -159,7 +159,7 @@ export function BlockEditor({
                     <td key={ci} className="border border-border p-0">
                       <input
                         aria-label={"Row " + (ri + 1) + " column " + (ci + 1)}
-                        className="w-full bg-transparent px-2.5 py-2 outline-none focus:bg-accent/50"
+                        className="w-full bg-transparent px-2.5 py-2 outline-none focus:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                         maxLength={1000}
                         value={cell}
                         onChange={(e) =>
@@ -231,7 +231,7 @@ export function BlockEditor({
       ) : (
         <textarea
           aria-label={block.type === "list" ? "List items, one per line" : "Paragraph"}
-          className="min-h-24 w-full resize-y rounded-lg bg-transparent px-2.5 py-2 leading-relaxed outline-none focus:bg-background"
+          className="min-h-24 w-full resize-y rounded-lg bg-transparent px-2.5 py-2 leading-relaxed outline-none focus:bg-background focus-visible:ring-2 focus-visible:ring-ring"
           maxLength={8000}
           value={block.text}
           placeholder={block.type === "list" ? "One item per line" : "Write in your own words"}

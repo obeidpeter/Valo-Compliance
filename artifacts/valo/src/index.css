@@ -357,14 +357,17 @@ html { scroll-behavior: smooth; }
   /* Tailwind's reset removes the margin that puts a dialog in the middle of the screen. Without it
      every dialog opened in the top corner, and filled a phone's width edge to edge. The inset keeps
      a dialog clear of a narrow screen's sides. */
-  dialog { margin: auto; inset-inline: 1rem; max-block-size: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; }
+  dialog { margin: auto; inset-inline: 1rem; max-inline-size: calc(100vw - 2rem); max-block-size: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; }
 }
 body { font-feature-settings: 'ss01', 'cv11'; }
 body::before {
   content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 60; opacity: .035;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .boot-mark { animation: none; }
+}
 /* A server-rendered page on its way after a click (islands/link-pending.tsx): a bar runs along the
    top of the screen at once, and the page being left fades a little if the new one takes longer than
    a moment. Without movement, the bar simply shows. In the base layer, so a utility still wins. */

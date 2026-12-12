@@ -15,6 +15,8 @@ import { PublicLink as Link } from "@/components/public-link";
 import { PremiumTemplateCardAction } from "@/components/premium-template-card-action";
 import { EmptyState, ErrorState, Skel } from "@/components/states";
 import { useIdentity } from "@/islands/identity-store";
+import { downloadAuthenticatedFile } from "@/lib/download-file";
+import { basePath } from "@/lib/env";
 import { formatCount, formatNaira } from "@/lib/format";
 import { templateDownloadSignInPath } from "@/lib/template-download";
 import { useOwnedTemplateEditions } from "@/lib/use-owned-template-editions";
@@ -68,6 +70,8 @@ export function Library({
   // own does not: a space typed at the end of a word stays there for the next word.
   const typed = useRef(q);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const identity = useIdentity();
   const signedIn = identity.status === "signed-in";
   useEffect(() => {
@@ -88,7 +92,7 @@ export function Library({
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
-      if (target && /INPUT|TEXTAREA|SELECT/.test(target.tagName)) return;
+      if (target && (/INPUT|TEXTAREA|SELECT/.test(target.tagName) || target.isContentEditable)) return;
       event.preventDefault();
       searchInputRef.current?.focus();
     };
@@ -101,7 +105,7 @@ export function Library({
     query: {
       enabled: true,
       queryKey: getListPublicCatalogueQueryKey(params),
-      refetchInterval: 60000,
+      refetchInterval: (query) => (query.state.status === "error" ? false : 60000),
       refetchOnWindowFocus: true,
       ...fromServer(serverResults),
     },
@@ -491,9 +495,42 @@ export function Library({
                         href={signedIn ? it.freeDownloadPath : templateDownloadSignInPath(it.id, it.slug)}
                         className="btn btn-ghost btn-sm"
                         data-testid="card-download"
+                        onClick={
+                          signedIn
+                            ? async (event) => {
+                                if (
+                                  event.metaKey ||
+                                  event.ctrlKey ||
+                                  event.shiftKey ||
+                                  event.altKey ||
+                                  event.button !== 0
+                                )
+                                  return;
+                                event.preventDefault();
+                                if (downloadingId === it.id) return;
+                                setDownloadError(null);
+                                setDownloadingId(it.id);
+                                try {
+                                  const ext = it.downloadFormat === "pdf" ? "pdf" : "docx";
+                                  const outcome = await downloadAuthenticatedFile(
+                                    basePath + it.freeDownloadPath!,
+                                    `${it.slug || "template"}.${ext}`,
+                                  );
+                                  if (!outcome.ok) setDownloadError(outcome.message);
+                                } finally {
+                                  setDownloadingId(null);
+                                }
+                              }
+                            : undefined
+                        }
                       >
-                        {signedIn ? "Download" : "Sign in to download"}
+                        {signedIn
+                          ? downloadingId === it.id
+                            ? "Downloading…"
+                            : "Download"
+                          : "Sign in to download"}
                         {it.downloadFormat &&
+                          downloadingId !== it.id &&
                           (it.downloadFormat === "docx" ? " Word template" : " PDF template")}
                         <span className="sr-only"> {it.title}</span>
                       </Link>
@@ -502,8 +539,14 @@ export function Library({
                 </li>
               ))}
             </ul>
+            {downloadError && (
+              <p role="alert" className="mt-4 text-sm text-destructive">
+                {downloadError}
+              </p>
+            )}
             <div className="mt-6 flex justify-between">
               <button
+                type="button"
                 className="btn btn-ghost btn-sm"
                 disabled={page <= 1}
                 onClick={() => go({ page: page - 1 })}
@@ -512,6 +555,7 @@ export function Library({
                 Previous
               </button>
               <button
+                type="button"
                 className="btn btn-ghost btn-sm"
                 disabled={!hasMore}
                 onClick={() => go({ page: page + 1 })}

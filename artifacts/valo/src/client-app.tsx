@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import * as React from "react";
+import { ErrorBoundary } from "@/components/error-boundary";
 
 function LoadingApp() {
   return (
@@ -30,5 +31,11 @@ export default function ClientApp({ nonce }: { nonce?: string | undefined }) {
 
   // Render identical HTML on the server and the first client pass, even if the
   // dynamic chunk is already cached. Mount the browser router after hydration.
-  return mounted ? <App nonce={nonce} /> : <LoadingApp />;
+  return mounted ? (
+    <ErrorBoundary>
+      <App nonce={nonce} />
+    </ErrorBoundary>
+  ) : (
+    <LoadingApp />
+  );
 }

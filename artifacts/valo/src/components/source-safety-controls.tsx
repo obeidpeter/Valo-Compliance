@@ -53,7 +53,10 @@ export function SourceSafetyControls({ area }: { area: "content" | "system" }) {
     [reason, setReason] = useState(""),
     [source, setSource] = useState(""),
     [record, setRecord] = useState<string | null>(null);
-  const q = useGetSourceControls({ area, page }, { query: { retry: false, refetchInterval: 15000 } });
+  const q = useGetSourceControls(
+    { area, page },
+    { query: { retry: false, refetchInterval: (query) => (query.state.status === "error" ? false : 15000) } },
+  );
   const mutation = useActOnSourceControls();
   const retry = useRef<{ body: string; key: string } | null>(null);
   const [saved, setSaved] = useState("");

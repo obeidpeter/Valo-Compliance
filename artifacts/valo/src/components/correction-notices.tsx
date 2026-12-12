@@ -5,7 +5,12 @@ import { ErrorState } from "@/components/states";
 import { formatDateTime } from "@/lib/format";
 export function CorrectionNotices() {
   const [page, setPage] = useState(1),
-    q = useGetCorrectionNotices({ page }, { query: { retry: false, refetchInterval: 60000 } });
+    q = useGetCorrectionNotices(
+      { page },
+      {
+        query: { retry: false, refetchInterval: (query) => (query.state.status === "error" ? false : 60000) },
+      },
+    );
   if (q.isError)
     return (
       <section className="mt-5">

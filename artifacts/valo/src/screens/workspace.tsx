@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { useUser } from "@clerk/react";
 import { ArrowRight, CalendarPlus, Download, FilePlus2, ListTodo, UserRound } from "lucide-react";
@@ -22,6 +22,8 @@ import { EditionNotices } from "@/components/edition-notices";
 import { RuleNotices } from "@/components/rule-notices";
 import { DocumentList } from "@/components/document-list";
 import { buildTasksIcs, downloadIcsFile } from "@/lib/calendar-export";
+import { downloadAuthenticatedFile } from "@/lib/download-file";
+import { exportFileName } from "@/lib/share-file";
 import { FILE_FORMAT_NAMES } from "@/lib/file-formats";
 import { formatCount, formatDay } from "@/lib/format";
 import { formatProfileSummary } from "@/lib/profile-prefill";
@@ -52,6 +54,8 @@ export default function WorkspaceHome() {
     query: { enabled: true, queryKey: getListWorkspaceExportsQueryKey() },
   });
 
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const name = user?.firstName;
   const profile = ws.data?.profile ?? null;
   const documents = ws.data?.documentCount ?? 0;
@@ -274,13 +278,47 @@ export default function WorkspaceHome() {
                           {formatDay(file.readyAt)}
                         </p>
                       </div>
-                      <a href={file.downloadUrl} className="btn btn-ghost btn-sm">
-                        <Download className="h-4 w-4" aria-hidden="true" /> Download{" "}
-                        {FILE_FORMAT_NAMES[file.format]}
+                      <a
+                        href={file.downloadUrl}
+                        className="btn btn-ghost btn-sm"
+                        aria-disabled={downloadingId === file.id || undefined}
+                        onClick={async (event) => {
+                          if (
+                            event.metaKey ||
+                            event.ctrlKey ||
+                            event.shiftKey ||
+                            event.altKey ||
+                            event.button !== 0
+                          )
+                            return;
+                          event.preventDefault();
+                          if (downloadingId === file.id) return;
+                          setDownloadError(null);
+                          setDownloadingId(file.id);
+                          try {
+                            const outcome = await downloadAuthenticatedFile(
+                              file.downloadUrl,
+                              exportFileName(file.documentTitle, file.format),
+                            );
+                            if (!outcome.ok) setDownloadError(outcome.message);
+                          } finally {
+                            setDownloadingId(null);
+                          }
+                        }}
+                      >
+                        <Download className="h-4 w-4" aria-hidden="true" />{" "}
+                        {downloadingId === file.id
+                          ? "Downloading…"
+                          : `Download ${FILE_FORMAT_NAMES[file.format]}`}
                       </a>
                     </li>
                   ))}
                 </ul>
+                {downloadError && (
+                  <p role="alert" className="mt-3 text-sm text-destructive">
+                    {downloadError}
+                  </p>
+                )}
               </section>
             )}
           </div>

@@ -179,7 +179,12 @@ export function FinanceRefunds() {
   );
 }
 function FinanceRefundsContent() {
-  const q = useGetFinanceRefunds({ query: { refetchInterval: 30000, refetchOnWindowFocus: true } });
+  const q = useGetFinanceRefunds({
+    query: {
+      refetchInterval: (query) => (query.state.status === "error" ? false : 30000),
+      refetchOnWindowFocus: true,
+    },
+  });
   // Where test payments are taken, refunds are asked for under the test policy; a launched production's under the
   // version of Valo's refund policy in effect (docs/architecture/live-payments.md, slice 2c).
   const test = siteOrdersInTestMode(launchedSite());

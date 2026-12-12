@@ -188,7 +188,7 @@ test("the web app shows no testimonials, customer counts, ratings or regulator e
   // The About page lists what Valo is not, under that heading; its items deny by position.
   const about = fileURLToPath(new URL("../../app/(public)/about/page.tsx", import.meta.url));
   const aboutText = readFileSync(about, "utf8");
-  assert.match(aboutText, /<p className="eyebrow">What Valo is not<\/p>\s*<ul[^>]*>\s*\{NOT\.map\(/);
+  assert.match(aboutText, /<h2 className="eyebrow">What Valo is not<\/h2>\s*<ul[^>]*>\s*\{NOT\.map\(/);
   const notStart = aboutText.indexOf("const NOT = [");
   const notList = [notStart, aboutText.indexOf("];", notStart)] as const;
   assert.ok(notList[0] > 0 && notList[1] > notList[0], "the About page's list of what Valo is not");

@@ -46,7 +46,7 @@ export default function About() {
       </PageHeader>
       <div className="grid gap-12 lg:grid-cols-[1.2fr_1fr]">
         <section>
-          <p className="eyebrow">What works today</p>
+          <h2 className="eyebrow">What works today</h2>
           <ul className="mt-4 grid gap-px overflow-hidden rounded-2xl border border-border bg-border">
             {WORKS.map(([t, b]) => (
               <li key={t} className="bg-card p-5">
@@ -57,7 +57,7 @@ export default function About() {
           </ul>
         </section>
         <section>
-          <p className="eyebrow">What Valo is not</p>
+          <h2 className="eyebrow">What Valo is not</h2>
           <ul className="mt-4 grid gap-3">
             {NOT.map((n) => (
               <li key={n} className="flex gap-3 border-t border-border pt-3 text-sm leading-relaxed">

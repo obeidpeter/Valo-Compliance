@@ -105,7 +105,11 @@ export default function StaffPage() {
   const filterRef = useRef<HTMLInputElement>(null);
   const params = { area };
   const q = useGetStaffOperations(params, {
-    query: { queryKey: getGetStaffOperationsQueryKey(params), refetchInterval: 15000, retry: false },
+    query: {
+      queryKey: getGetStaffOperationsQueryKey(params),
+      refetchInterval: (query) => (query.state.status === "error" ? false : 15000),
+      retry: false,
+    },
   });
   const status = (q.error as { status?: number } | null)?.status;
   const errText = (q.error as { data?: { error?: string; code?: string } } | null)?.data;

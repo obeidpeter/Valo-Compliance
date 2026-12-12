@@ -5,6 +5,7 @@ import { AccountMenu } from "@/components/account-menu";
 import type { SiteLink } from "@/components/site-chrome";
 import { ACCOUNT_PAGES } from "@/components/workspace-sections";
 import { basePath } from "@/lib/env";
+import { allowUnsavedExit, hasUnsavedChanges } from "@/lib/use-unsaved-navigation";
 import { useIdentity, type Identity } from "./identity-store";
 
 /** A link into the browser app, which every account page belongs to: a plain link that loads it in
@@ -44,7 +45,15 @@ export function AccountLinksFor({ identity, place }: { identity: Identity; place
           className="btn btn-ghost btn-sm !px-2.5"
           aria-label="Sign out"
           title={SIGN_OUT_HINT}
-          onClick={() => void identity.signOut()}
+          onClick={() => {
+            if (
+              hasUnsavedChanges() &&
+              !window.confirm("You have unsaved changes. Sign out and discard them?")
+            )
+              return;
+            allowUnsavedExit();
+            void identity.signOut();
+          }}
           data-testid="button-signout"
         >
           <LogOut className="h-4 w-4" aria-hidden="true" />
@@ -69,7 +78,15 @@ export function AccountLinksFor({ identity, place }: { identity: Identity; place
           type="button"
           className="btn btn-ghost mt-4"
           title={SIGN_OUT_HINT}
-          onClick={() => void identity.signOut()}
+          onClick={() => {
+            if (
+              hasUnsavedChanges() &&
+              !window.confirm("You have unsaved changes. Sign out and discard them?")
+            )
+              return;
+            allowUnsavedExit();
+            void identity.signOut();
+          }}
           data-testid="button-signout-menu"
         >
           <LogOut className="h-4 w-4" /> Sign out

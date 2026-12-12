@@ -15,6 +15,19 @@ function authenticationOrigin(env: Environment): string | undefined {
   return "https://" + host.toLowerCase();
 }
 
+function proxyOrigin(env: Environment): string | undefined {
+  const raw = env.VITE_CLERK_PROXY_URL || env.CLERK_PROXY_URL || env.NEXT_PUBLIC_CLERK_PROXY_URL;
+  if (!raw?.trim()) return undefined;
+  let parsed: URL;
+  try {
+    parsed = new URL(raw.trim());
+  } catch {
+    throw Error("INVALID_PUBLIC_AUTH_CONFIGURATION");
+  }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password)
+    throw Error("INVALID_PUBLIC_AUTH_CONFIGURATION");
+  return parsed.origin.toLowerCase();
+}
 const NONCE_PLACEHOLDER = "__VALO_CSP_NONCE__";
 let cachedProcessEnvKey = "";
 let cachedProcessEnvParts: readonly [string, string] | undefined;
@@ -34,7 +47,8 @@ function buildPolicyTemplate(nonceToken: string, env: Environment): string {
   // reaches the compiled build, and a deployment is never the development site.
   const developmentSite = (development || env.VALO_DEVELOPMENT_SITE === "compiled") && !deployed;
   const auth = authenticationOrigin(env),
-    sources = auth ? [auth] : [];
+    proxy = proxyOrigin(env),
+    sources = [...new Set([auth, proxy].filter((v): v is string => Boolean(v)))];
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
     "script-src": [
@@ -85,6 +99,9 @@ export function contentSecurityPolicy(nonce: string, env: Environment = process.
       env.VALO_DEVELOPMENT_SITE ?? "",
       env.VITE_CLERK_PUBLISHABLE_KEY ?? "",
       env.CLERK_PUBLISHABLE_KEY ?? "",
+      env.VITE_CLERK_PROXY_URL ?? "",
+      env.CLERK_PROXY_URL ?? "",
+      env.NEXT_PUBLIC_CLERK_PROXY_URL ?? "",
       isDeployedEnvironment(env) ? "1" : "0",
     ].join("\u0000");
     if (!cachedProcessEnvParts || cachedProcessEnvKey !== key) {

@@ -7,6 +7,7 @@ function escapeIcsText(value: string): string {
   return value
     .replaceAll("\\", "\\\\")
     .replaceAll("\r\n", "\\n")
+    .replaceAll("\r", "\\n")
     .replaceAll("\n", "\\n")
     .replaceAll(";", "\\;")
     .replaceAll(",", "\\,");
@@ -93,7 +94,7 @@ export function buildTasksIcs(
 
     lines.push(
       "BEGIN:VEVENT",
-      `UID:valo-task-${task.id}@valo.invalid`,
+      `UID:valo-task-${task.id}@valo.app`,
       `DTSTAMP:${stamp}`,
       `DTSTART;VALUE=DATE:${compactDate(start)}`,
       `DTEND;VALUE=DATE:${compactDate(end)}`,
@@ -128,5 +129,5 @@ export function downloadIcsFile(content: string, filename: string): void {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

@@ -8,7 +8,11 @@ import { useListOperationalRecommendations } from "@workspace/api-client-react";
  */
 export function OperationalAids() {
   const recs = useListOperationalRecommendations({
-    query: { refetchInterval: 15000, refetchOnWindowFocus: true, retry: false },
+    query: {
+      refetchInterval: (query) => (query.state.status === "error" ? false : 15000),
+      refetchOnWindowFocus: true,
+      retry: false,
+    },
   });
   const items = recs.data?.items ?? [];
   if (recs.isError) {

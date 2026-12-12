@@ -3,7 +3,11 @@ import { ErrorState, Skel } from "@/components/states";
 import { safeExternalHref } from "@/lib/safe-href";
 export function SourceEvidence() {
   const query = useGetSourceEvidence({
-    query: { retry: false, refetchInterval: 30000, refetchOnWindowFocus: true },
+    query: {
+      retry: false,
+      refetchInterval: (query) => (query.state.status === "error" ? false : 30000),
+      refetchOnWindowFocus: true,
+    },
   });
   return (
     <section className="mt-10" aria-labelledby="source-evidence-title">

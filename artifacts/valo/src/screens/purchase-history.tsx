@@ -234,13 +234,19 @@ function PurchaseHistoryContent() {
                             <label className="my-3 flex items-start gap-2 text-sm">
                               <input
                                 type="checkbox"
-                                checked={licences[p.id] ?? false}
-                                onChange={(e) => setLicences((s) => ({ ...s, [p.id]: e.target.checked }))}
+                                checked={licences[`${p.id}:${p.licenceVersion}`] ?? false}
+                                onChange={(e) =>
+                                  setLicences((s) => ({
+                                    ...s,
+                                    [`${p.id}:${p.licenceVersion}`]: e.target.checked,
+                                  }))
+                                }
                               />
                               I accept this version of the licence for this business.
                             </label>
                             <button
-                              disabled={busy || !licences[p.id]}
+                              type="button"
+                              disabled={busy || !licences[`${p.id}:${p.licenceVersion}`]}
                               className="btn btn-primary"
                               onClick={() =>
                                 void saveOrder(
@@ -308,15 +314,19 @@ function PurchaseHistoryContent() {
                             <label className="my-3 flex items-start gap-2 text-sm">
                               <input
                                 type="checkbox"
-                                checked={licences["bundle:" + b.id] ?? false}
+                                checked={licences[`bundle:${b.id}:${b.licenceVersion}`] ?? false}
                                 onChange={(e) =>
-                                  setLicences((s) => ({ ...s, ["bundle:" + b.id]: e.target.checked }))
+                                  setLicences((s) => ({
+                                    ...s,
+                                    [`bundle:${b.id}:${b.licenceVersion}`]: e.target.checked,
+                                  }))
                                 }
                               />
                               I accept this version of the licence for this business.
                             </label>
                             <button
-                              disabled={busy || !licences["bundle:" + b.id]}
+                              type="button"
+                              disabled={busy || !licences[`bundle:${b.id}:${b.licenceVersion}`]}
                               className="btn btn-primary"
                               onClick={() =>
                                 void saveOrder(

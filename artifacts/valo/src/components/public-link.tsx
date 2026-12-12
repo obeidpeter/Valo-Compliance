@@ -1,5 +1,5 @@
 import NextLink from "next/link";
-import type { ReactNode } from "react";
+import type { MouseEventHandler, ReactNode } from "react";
 import { LinkPending } from "@/islands/link-pending";
 import { basePath } from "@/lib/env";
 import { isServerPage } from "@/lib/server-pages";
@@ -15,6 +15,7 @@ export function PublicLink({
   className,
   children,
   current,
+  onClick,
   "data-testid": testId,
 }: {
   href: string;
@@ -22,9 +23,13 @@ export function PublicLink({
   children?: ReactNode;
   /** The link leads to the page being read, or to the section it belongs to. */
   current?: boolean;
+  onClick?: MouseEventHandler<HTMLAnchorElement> | undefined;
   "data-testid"?: string;
 }) {
-  const mark = current ? ({ "aria-current": "page" } as const) : {};
+  const mark = {
+    ...(current ? { "aria-current": "page" as const } : {}),
+    ...(onClick ? { onClick } : {}),
+  };
   return isServerPage(href) ? (
     <NextLink href={href} prefetch={false} className={className} data-testid={testId} {...mark}>
       {children}

@@ -67,6 +67,19 @@ export default function TasksPage() {
     const startFocus = parseTaskFocus(initialParams.get("focus"));
     return startFocus === "overdue" || startFocus === "due_soon" ? "due_soonest" : "default";
   });
+  const syncedSearch = useRef(search);
+  useEffect(() => {
+    if (syncedSearch.current === search) return;
+    syncedSearch.current = search;
+    const params = new URLSearchParams(search);
+    const nextFilter = parseTaskFilter(params.get("filter"));
+    const nextFocus = parseTaskFocus(params.get("focus"));
+    setFilter(nextFilter);
+    setFocus(nextFocus);
+    setTaskQuery(params.get("q")?.trim() ?? "");
+    setSortMode(nextFocus === "overdue" || nextFocus === "due_soon" ? "due_soonest" : "default");
+    setPage(1);
+  }, [search]);
   const searchRef = useRef<HTMLInputElement>(null);
   const newDraftRef = useRef(newDraft);
   newDraftRef.current = newDraft;

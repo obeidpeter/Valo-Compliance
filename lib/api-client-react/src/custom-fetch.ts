@@ -373,9 +373,11 @@ export async function customFetch<T = unknown>(
 
   // Attach bearer token when an auth getter is configured and no
   // Authorization header has been explicitly provided.
+  let attachedToken: string | null = null;
   if (_authTokenGetter && !headers.has("authorization")) {
     const token = await _authTokenGetter();
     if (token) {
+      attachedToken = token;
       headers.set("authorization", `Bearer ${token}`);
     }
   }
@@ -389,8 +391,25 @@ export async function customFetch<T = unknown>(
     accountScope?.signal,
   );
   try {
-    const response = await fetch(input, { ...init, method, headers, signal: cancellation.signal });
+    let response = await fetch(input, { ...init, method, headers, signal: cancellation.signal });
     assertRequestScope(accountScope);
+    // If a short-lived bearer token rotated mid-session, attempt one token refresh before
+    // invalidating the mounted account boundary (which would discard unsaved editor state).
+    if (response.status === 401 && _authTokenGetter) {
+      const refreshed = await _authTokenGetter();
+      assertRequestScope(accountScope);
+      if (refreshed && refreshed !== attachedToken) {
+        const retryHeaders = new Headers(headers);
+        retryHeaders.set("authorization", `Bearer ${refreshed}`);
+        response = await fetch(input, {
+          ...init,
+          method,
+          headers: retryHeaders,
+          signal: cancellation.signal,
+        });
+        assertRequestScope(accountScope);
+      }
+    }
     if (response.status === 401) accountScope?.onUnauthorized?.();
     if (!response.ok) {
       const errorData = await parseErrorBody(response, method);

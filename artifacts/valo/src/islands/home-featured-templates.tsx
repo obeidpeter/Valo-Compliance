@@ -1,10 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import { FileText, LockKeyhole } from "lucide-react";
 import type { BuildStatus, PublicItem } from "@workspace/api-client-react";
 import { PublicLink as Link } from "@/components/public-link";
 import { PremiumTemplateCardAction } from "@/components/premium-template-card-action";
 import { useIdentity } from "@/islands/identity-store";
+import { downloadAuthenticatedFile } from "@/lib/download-file";
+import { basePath } from "@/lib/env";
 import { formatNaira } from "@/lib/format";
 import { templateDownloadSignInPath } from "@/lib/template-download";
 import { useOwnedTemplateEditions } from "@/lib/use-owned-template-editions";
@@ -25,6 +28,8 @@ export function FeaturedTemplateCards({
   initialStatus?: BuildStatus | undefined;
 }) {
   const identity = useIdentity();
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const owned = useOwnedTemplateEditions(
     identity,
     items.some(({ item }) => item.access === "premium"),
@@ -107,8 +112,40 @@ export function FeaturedTemplateCards({
                     }
                     className="btn btn-primary btn-sm"
                     data-testid="home-free-download"
+                    onClick={
+                      identity.status === "signed-in"
+                        ? async (event) => {
+                            if (
+                              event.metaKey ||
+                              event.ctrlKey ||
+                              event.shiftKey ||
+                              event.altKey ||
+                              event.button !== 0
+                            )
+                              return;
+                            event.preventDefault();
+                            if (downloadingId === item.id) return;
+                            setDownloadError(null);
+                            setDownloadingId(item.id);
+                            try {
+                              const ext = item.downloadFormat === "pdf" ? "pdf" : "docx";
+                              const outcome = await downloadAuthenticatedFile(
+                                basePath + item.freeDownloadPath!,
+                                `${item.slug || "template"}.${ext}`,
+                              );
+                              if (!outcome.ok) setDownloadError(outcome.message);
+                            } finally {
+                              setDownloadingId(null);
+                            }
+                          }
+                        : undefined
+                    }
                   >
-                    {identity.status === "signed-in" ? "Download" : "Sign in to download"}
+                    {identity.status === "signed-in"
+                      ? downloadingId === item.id
+                        ? "Downloading…"
+                        : "Download"
+                      : "Sign in to download"}
                     <span className="sr-only"> {item.title}</span>
                   </Link>
                 )}
@@ -124,6 +161,11 @@ export function FeaturedTemplateCards({
           );
         })}
       </ul>
+      {downloadError && (
+        <p role="alert" className="mt-3 text-sm text-destructive">
+          {downloadError}
+        </p>
+      )}
     </>
   );
 }
