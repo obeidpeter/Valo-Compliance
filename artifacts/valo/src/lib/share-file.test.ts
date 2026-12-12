@@ -1,6 +1,32 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { canUseWebShare, exportFileName, exportMimeType, shareExportFile } from "./share-file";
+import { cancelFileDownloads } from "./file-session";
+
+test("a late file response never opens the share sheet after an account change", async () => {
+  let opened = false;
+  const result = await shareExportFile(
+    { title: "Example", format: "docx", downloadUrl: "/example" },
+    {
+      fetchImpl: (async () => {
+        const response = new Response("test");
+        response.blob = async () => {
+          cancelFileDownloads();
+          return new Blob(["test"]);
+        };
+        return response;
+      }) as typeof fetch,
+      nav: {
+        canShare: () => true,
+        share: async () => {
+          opened = true;
+        },
+      },
+    },
+  );
+  assert.equal(result, "cancelled");
+  assert.equal(opened, false);
+});
 
 test("exportFileName and exportMimeType build safe filenames and standard MIME types", () => {
   assert.equal(exportFileName("Invoice — Acme Stores #07!", "pdf"), "invoice-acme-stores-07.pdf");

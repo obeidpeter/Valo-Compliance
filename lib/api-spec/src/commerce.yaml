@@ -1081,6 +1081,7 @@ schemas:
         properties:
           templateId: { type: string, pattern: "^TPL-[0-9]{2}$" }
           edition: { type: string, format: uuid, description: "The released edition accessible to this buyer, including an edition their purchase carries to." }
+          matchesEdition: { type: boolean, description: "Whether the form currently fills this exact edition. Otherwise it starts a separate draft from answers. Access and form availability are rechecked on creation." }
       carried:
         type: object
         additionalProperties: false

@@ -46,8 +46,10 @@ supportCustomerRouter.use("/workspace/support-cases", (_req, res, next) => {
   next();
 });
 supportCustomerRouter.get("/workspace/support-cases", async (req, res) => {
-  const { page } = ListCustomerSupportCasesQueryParams.parse(req.query);
-  res.json(ListCustomerSupportCasesResponse.parse(await customerSupportCases(res.locals.valoActor, page)));
+  const { page, reference } = ListCustomerSupportCasesQueryParams.parse(req.query);
+  res.json(
+    ListCustomerSupportCasesResponse.parse(await customerSupportCases(res.locals.valoActor, page, reference)),
+  );
 });
 supportCustomerRouter.get("/workspace/support-cases/:id", async (req, res) => {
   const { id } = GetCustomerSupportCaseParams.parse(req.params),
@@ -92,8 +94,8 @@ export function makeSupportOperationsRouter(
   });
   router.get("/admin/support-cases", async (req, res) => {
     const actor = await authenticate(req),
-      { status, page } = ListStaffSupportCasesQueryParams.parse(req.query);
-    res.json(ListStaffSupportCasesResponse.parse(await staffSupportCases(actor, status, page)));
+      { status, page, reference } = ListStaffSupportCasesQueryParams.parse(req.query);
+    res.json(ListStaffSupportCasesResponse.parse(await staffSupportCases(actor, status, page, reference)));
   });
   router.get("/admin/support-cases/assignees", async (req, res) => {
     res.json(ListSupportAssigneesResponse.parse(await supportAssignees(await authenticate(req))));

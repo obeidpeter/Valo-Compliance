@@ -9,6 +9,7 @@ import type { CustomerSupportCaseSummarySourceKind } from './customerSupportCase
 import type { SupportCaseStatus } from './supportCaseStatus';
 
 export interface CustomerSupportCaseSummary {
+  latestStaffReplyId?: string;
   id: string;
   sourceKind: CustomerSupportCaseSummarySourceKind;
   reference: string;

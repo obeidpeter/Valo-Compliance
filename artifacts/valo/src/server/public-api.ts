@@ -50,6 +50,8 @@ export function apiOrigin(env: NodeJS.ProcessEnv = process.env) {
 /** A public endpoint path with an optional query, as callers build it with `segment` and
  * URLSearchParams. No dot segments, empty segments or other characters. */
 export function isPublicPath(path: string) {
+  // Only the anonymous, read-only list. No query, answer submission or workspace route.
+  if (path === "/checker/questions") return true;
   const [pathname = "", ...rest] = path.split("?");
   return (
     rest.length <= 1 &&

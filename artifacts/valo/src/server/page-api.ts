@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { headers } from "next/headers";
-import { GetPublicDiscoveryResponse } from "@workspace/api-zod";
+import { GetPublicDiscoveryResponse, ListCheckerRulesInUseResponse } from "@workspace/api-zod";
 import { parsePublicMetadata, type PublicMetadataItem } from "@/lib/public-metadata";
 import { readPublic, type PublicRead } from "./public-api";
 
@@ -20,4 +20,13 @@ export const readForPage = cache(
 export async function publicDiscovery(): Promise<PublicMetadataItem[]> {
   const read = await readForPage<unknown>("/public/discovery", GetPublicDiscoveryResponse);
   return read.ok ? parsePublicMetadata(read.data) : [];
+}
+
+/** Only released rules can power a personalised result. A failed read is distinct from no rules. */
+export async function checkerAvailability() {
+  const read = await readForPage<{ rules: { title: string }[] }>(
+    "/checker/questions",
+    ListCheckerRulesInUseResponse,
+  );
+  return read.ok ? read.data.rules.map((rule) => rule.title) : null;
 }

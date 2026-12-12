@@ -15,8 +15,15 @@ import { startWebServer } from "../test-support/web-server";
  * the contract's schema accepts.
  */
 let web: Awaited<ReturnType<typeof startWebServer>>;
+let coverage: "active" | "empty" | "failed" = "active";
 before(async () => {
-  web = await startWebServer(serverAnswer);
+  web = await startWebServer((method, url) => {
+    if (url.pathname === "/api/checker/questions" && coverage !== "active")
+      return coverage === "empty"
+        ? { status: 200, body: { asOfDate: "2026-11-18", rules: [] } }
+        : { status: 503, body: { error: "Synthetic outage." } };
+    return serverAnswer(method, url);
+  });
 });
 after(() => web.close());
 
@@ -77,6 +84,55 @@ test("on a phone, the home page's hero links to both journeys, and one tap on ei
     await tapOpens(page, compliance, "/checker");
     await page.goBack();
     await tapOpens(page, page.getByTestId("link-hero-create"), "/sign-up?start=document");
+  }));
+
+test("empty and failed coverage replace the homepage, menu and dock actions without promising an example", async () => {
+  try {
+    for (const state of ["empty", "failed"] as const) {
+      coverage = state;
+      await onPhoneHome(async (page) => {
+        const fallback = page.getByTestId("link-hero-compliance");
+        await expect(fallback).toHaveText("Browse business requirements");
+        await expect(fallback).toHaveAttribute("href", "/compliance");
+        await expect(page.getByTestId("link-dock-compliance")).toHaveAttribute("href", "/compliance");
+        await expect(page.locator('a[href^="/checker"]')).toHaveCount(0);
+        await expect(page.getByTestId("figure-examples")).not.toContainText("May apply");
+        const note = page.getByTestId("home-check-availability");
+        if (state === "empty") await expect(note).toContainText("Personalised checks are being prepared");
+        else {
+          coverage = "active";
+          await note.getByRole("link", { name: "Try again" }).click();
+          await expect(fallback).toHaveAttribute("href", "/checker");
+          // Wait for the new document's interactive navigation before simulating a tab return.
+          await page.getByRole("button", { name: "Open menu" }).tap();
+          await expect(page.getByRole("navigation", { name: "Mobile" })).toBeVisible();
+          await page.keyboard.press("Escape");
+          coverage = "empty";
+          await page.evaluate("document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))");
+          await expect(fallback).toHaveAttribute("href", "/compliance");
+          await expect(page.locator('a[href^="/checker"]')).toHaveCount(0);
+        }
+      });
+    }
+  } finally {
+    coverage = "active";
+  }
+});
+
+test("try an invoice opens the guided example before registration and updates its total", () =>
+  onPhoneHome(async (page) => {
+    await page.getByRole("link", { name: "Try an invoice" }).tap();
+    const slider = page.getByRole("slider", { name: "Try changing the number of cartons" });
+    const total = page.getByTestId("sample-total");
+    await expect(total).toContainText("₦83,500");
+    await slider.press("ArrowRight");
+    await expect(total).toContainText("₦108,500");
+    await expect(page.getByTestId("preview-doc")).toContainText("108,500");
+    await expect(page.getByTestId("link-start-from-sample")).toHaveAttribute(
+      "href",
+      "/sign-up?start=invoice",
+    );
+    assert.equal(await page.evaluate("document.documentElement.scrollWidth"), 360);
   }));
 
 test("with scripts off, the home page disclosures and library search work on the narrowest phone", async () => {

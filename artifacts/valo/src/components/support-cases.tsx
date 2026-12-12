@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccountEpoch } from "./account-state-boundary";
 import { ErrorState } from "./states";
+import { Link } from "wouter";
+import { SupportLookup, isSupportReference } from "./support-lookup";
 import { formatDateTime } from "@/lib/format";
 import { supportEmailLabel, supportEmailMeaning } from "@/lib/support-email-words";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
@@ -108,7 +110,21 @@ export function SupportMessages({
   );
 }
 
-export function CustomerSupportCases() {
+export function CustomerSupportCases({ withForm = false }: { withForm?: boolean }) {
+  const [reference, setReference] = useState(() => {
+    const value =
+      typeof window === "undefined"
+        ? ""
+        : (new URLSearchParams(window.location.hash.slice(1)).get("request") ?? "");
+    return isSupportReference(value) ? value : "";
+  });
+  // The account query cache is discarded on sign-out or account change. No case IDs in web storage.
+  const { data: seen = {} } = useQuery<Record<string, string>>({
+    queryKey: ["support-replies-read"],
+    queryFn: () => ({}),
+    enabled: false,
+    gcTime: Infinity,
+  });
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string | null>(null);
   const [messagesPage, setMessagesPage] = useState(1);
@@ -126,8 +142,8 @@ export function CustomerSupportCases() {
   const accountActive = useAccountEpoch();
   const client = useQueryClient();
   const list = useQuery({
-    queryKey: [...supportCaseKeys.list(false), page],
-    queryFn: ({ signal }) => listSupportCases(false, page, "all", signal),
+    queryKey: [...supportCaseKeys.list(false), page, reference],
+    queryFn: ({ signal }) => listSupportCases(false, page, "all", signal, reference),
     retry: false,
   });
   const detail = useQuery({
@@ -152,6 +168,25 @@ export function CustomerSupportCases() {
   const uncertain = uncertainSupportResult(mutation.error);
   const conflict = supportErrorStatus(mutation.error) === 409;
   const dirty = !!body.trim() || mutation.isPending || uncertain;
+  useEffect(() => {
+    if (!reference || !list.isSuccess || dirty || selected) return;
+    const match = list.data.cases.find((item) => item.reference.toLowerCase() === reference.toLowerCase());
+    if (match) setSelected(match.id);
+  }, [reference, list.isSuccess, list.data, dirty, selected]);
+  useEffect(() => {
+    if (!selected || !detail.isSuccess || !list.isSuccess) return;
+    const last = list.data.cases.find((item) => item.id === selected)?.latestStaffReplyId;
+    if (
+      last &&
+      detail.data.messages.some(
+        (message) =>
+          message.id === last && message.authorKind === "staff" && message.visibility === "customer",
+      )
+    )
+      client.setQueryData<Record<string, string>>(["support-replies-read"], (prev) =>
+        prev?.[selected] === last ? prev : { ...prev, [selected]: last },
+      );
+  }, [client, selected, detail.isSuccess, detail.data, list.isSuccess, list.data]);
   const row = detail.data?.case;
   const denied = [401, 403].includes(supportErrorStatus(list.error) ?? 0);
   const detailDenied = [401, 403, 404].includes(supportErrorStatus(detail.error) ?? 0);
@@ -202,6 +237,17 @@ export function CustomerSupportCases() {
           Refresh requests
         </button>
       </div>
+      <SupportLookup
+        reference={reference}
+        disabled={dirty || list.isFetching}
+        search={(value) => {
+          discard();
+          setMessagesPage(1);
+          setSelected(null);
+          setPage(1);
+          setReference(value);
+        }}
+      />
       {list.isLoading && (
         <p role="status" className="mt-5">
           Loading your support requests…
@@ -216,13 +262,27 @@ export function CustomerSupportCases() {
         <>
           {!list.data.cases.length && (
             <p className="mt-5 text-sm">
-              No requests on this page. To make one, use the form above, then refresh this list.
+              {reference
+                ? "No request in this workspace matches this reference."
+                : "No requests on this page."}{" "}
+              {withForm ? (
+                "To make one, use the form above, then refresh this list."
+              ) : (
+                <Link className="text-primary underline" href="/support">
+                  Make a new request
+                </Link>
+              )}
             </p>
           )}
           <ul className="mt-5 grid gap-3 sm:grid-cols-2">
             {list.data.cases.map((item) => (
               <li key={item.id} className="surface min-w-0 p-5">
                 <h3 className="break-all font-mono text-sm">{item.reference}</h3>
+                {item.latestStaffReplyId && seen[item.id] !== item.latestStaffReplyId && (
+                  <span className="pill pill-forest" title="You have not opened this reply on this visit.">
+                    Unread this visit
+                  </span>
+                )}
                 <p className="mt-2 text-sm">
                   {supportTopic(item.category)} · <strong>{supportStatusWords(item.status)}</strong>
                 </p>

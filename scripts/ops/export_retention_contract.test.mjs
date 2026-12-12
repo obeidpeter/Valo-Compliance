@@ -1,7 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID, randomBytes } from "node:crypto";
-import { validateExportRetention, planExportRetention } from "./export_retention_contract.mjs";
+import {
+  validateExportRetention,
+  planExportRetention,
+  captureExportRetention,
+} from "./export_retention_contract.mjs";
 import { signJournal, verifyJournal } from "./recovery_contract.mjs";
 const databaseId = randomUUID(),
   workspaceId = randomUUID(),
@@ -27,6 +31,27 @@ const inventory = (rows) => ({
 });
 const old = inventory([entry]),
   current = inventory([{ ...entry, retentionAt: "2026-02-01T00:00:00.000Z" }]);
+test("capture requires the exact production marker and refuses rehearsal and development databases", async () => {
+  const database = (environment) => ({
+    query: async (sql) => ({
+      rows: sql.includes("valo_runtime_identity") ? [{ environment, instance_id: databaseId }] : [],
+    }),
+  });
+  for (const scope of ["production-rehearsal", "development", "staging"])
+    await assert.rejects(
+      captureExportRetention(database(scope), "production", databaseId),
+      /SOURCE_IDENTITY/,
+    );
+  await assert.rejects(
+    captureExportRetention(database("production"), "production", randomUUID()),
+    /SOURCE_IDENTITY/,
+  );
+  assert.deepEqual(await captureExportRetention(database("production"), "production", databaseId), {
+    ...inventory([]),
+    environment: "production",
+  });
+});
+
 test("journal records a complete bounded, canonical generation inventory", () => {
   assert.equal(validateExportRetention(current), current);
   for (const value of [
@@ -80,6 +105,33 @@ test("retention decisions are authenticated with the fresh independent privacy j
     requireExportRetention: true,
   };
   assert.deepEqual(verifyJournal(signJournal(payload, key), key, binding), payload);
+  const scope = "production";
+  const target = { ...binding, expectedScope: scope, expectedDatabaseId: databaseId };
+  const mislabeled = { ...payload, kind: "current-production-privacy-journal" };
+  assert.throws(() => verifyJournal(signJournal(mislabeled, key), key, target), /RETENTION/);
+  const production = {
+    ...mislabeled,
+    exportRetention: {
+      ...current,
+      environment: scope,
+      entries: current.entries.map((row) => ({
+        ...row,
+        objectKey: row.objectKey.replace("development/", "production/"),
+      })),
+    },
+  };
+  const journal = signJournal(production, key);
+  assert.deepEqual(verifyJournal(journal, key, target), production);
+  assert.throws(
+    () => verifyJournal(journal, key, { ...target, expectedDatabaseId: randomUUID() }),
+    /DATABASE_MISMATCH/,
+  );
+  assert.throws(() => verifyJournal(journal, key, binding), /SOURCE_MISMATCH/);
+  assert.throws(() => planExportRetention(old, production.exportRetention, scope), /RETENTION/);
+  assert.equal(
+    planExportRetention(production.exportRetention, production.exportRetention, scope)[0].kind,
+    "deadline",
+  );
   const legacy = { ...payload };
   delete legacy.exportRetention;
   assert.throws(() => verifyJournal(signJournal(legacy, key), key, binding), /RETENTION_JOURNAL_REQUIRED/);

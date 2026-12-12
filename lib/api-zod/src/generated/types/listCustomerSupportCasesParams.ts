@@ -8,6 +8,11 @@
 
 export type ListCustomerSupportCasesParams = {
   /**
+   * @minLength 1
+   * @maxLength 60
+   */
+  reference?: string;
+  /**
    * @minimum 1
    * @maximum 10000
    */

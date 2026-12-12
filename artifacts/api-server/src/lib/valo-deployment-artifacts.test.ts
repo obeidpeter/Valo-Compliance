@@ -3,6 +3,34 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createServer, type AddressInfo } from "node:net";
 import { resolve } from "node:path";
+import { reviewWindow, maintenanceTarget } from "./maintenance-report";
+test("web maintenance refuses implicit writes and marks early source deadlines", () => {
+  const sha = "a".repeat(40),
+    id = "11111111-1111-4111-8111-111111111111";
+  assert.equal(maintenanceTarget(["report", id, sha], sha).apply, false);
+  assert.equal(maintenanceTarget(["apply-expired-exports", id, sha], sha).apply, true);
+  assert.throws(() => maintenanceTarget(["apply-expired-exports", id, sha], "b".repeat(40)));
+  assert.throws(() => maintenanceTarget(["report", id, sha, "extra"], sha));
+  const denied = invoke("web-maintenance", {}, []);
+  assert.equal(denied.status, 1);
+  assert.equal(denied.stdout, "");
+  const row = {
+    slug: "example",
+    kind: "regulatory_article",
+    candidate: null,
+    version: 1,
+    due: null,
+    held: false,
+    changed: false,
+  };
+  assert.equal(reviewWindow(row), "missing-deadline");
+  assert.equal(reviewWindow({ ...row, held: true }), "held");
+  assert.equal(reviewWindow({ ...row, changed: true }), "check-evidence");
+  assert.deepEqual(
+    [0, 1, 7, 14, 15].map((day) => reviewWindow({ ...row, due: new Date(day * 86400000) }, 0)),
+    ["expired", "within-1-day", "within-7-days", "within-14-days", "current"],
+  );
+});
 const candidate = {
   NODE_ENV: "production",
   PRIVATE_OBJECT_DIR: "/synthetic-bucket/development",

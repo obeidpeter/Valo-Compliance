@@ -8,6 +8,9 @@ import {
   libraryFilters,
   libraryHref,
   typeName,
+  relatedStart,
+  relatedReason,
+  templateMode,
 } from "./library-filters";
 
 test("the library reads its filters from the address, with anything unknown read as its default", () => {
@@ -120,4 +123,55 @@ test("library categories cover every reviewed, manual and directory category wit
   ]) {
     assert.ok((LIBRARY_CATEGORIES as readonly string[]).includes(required), required);
   }
+});
+
+test("guided filters survive paging, clear on switching away from templates, and distinguish paid downloads", () => {
+  const filters = libraryFilters(new URLSearchParams("type=template&guided=yes&access=premium"));
+  assert.equal(libraryHref(filters, { page: 2 }), "/library?type=template&access=premium&page=2&guided=yes");
+  assert.equal(libraryHref(filters, { type: "all" }), "/library?access=premium");
+  const ids = catalogueParams(filters).templateIds!.split(",");
+  assert.equal(ids.length, 12);
+  assert.deepEqual(
+    ids.filter((id) => Number(id.slice(-2)) >= 13),
+    ["TPL-13", "TPL-14", "TPL-15", "TPL-16", "TPL-17"],
+  );
+  for (let n = 1; n <= 40; n++) {
+    const templateNumber = "TPL-" + String(n).padStart(2, "0");
+    const access = n >= 13 ? "premium" : "free";
+    assert.equal(
+      templateMode({ templateNumber, access }),
+      ids.includes(templateNumber)
+        ? "Start from questions"
+        : n >= 13
+          ? "File download only"
+          : "Make a copy in Valo",
+    );
+  }
+});
+test("the related group begins after direct and equivalent title matches", () => {
+  const items = ["Invoice", "Prepare an invoice", "Another guide"].map((title) => ({ title }));
+  assert.equal(relatedStart("INVOICE", items), 2);
+  assert.equal(relatedStart("bill", items), 2);
+  assert.equal(relatedStart("", items), 3);
+});
+
+test("each weaker item explains the part of its public description matching the search", () => {
+  const item = {
+    title: "Receipt",
+    summary: "Keep the invoice number",
+    category: "Finance",
+    industry: "retail",
+    type: "template",
+  };
+  assert.equal(relatedReason("Invoice", item), "Matched by description.");
+  assert.equal(relatedReason("Bill", item), "Matched by description.");
+  assert.equal(relatedReason("Receipt finance", item), "Matched by title and category.");
+  assert.equal(relatedReason("Retail", item), "Matched by industry.");
+  assert.equal(
+    relatedReason("receipt", { title: "What to include in transaction details", type: "article" }),
+    "Matched by topic.",
+  );
+  assert.equal(relatedReason("", item), "");
+  assert.equal(relatedStart("Invoice", [{ title: "Invoice" }, item, { title: "Invoice archive" }]), 1);
+  assert.equal(relatedStart("invoices", [{ title: "Invoice" }, { title: "Prepare an invoice" }, item]), 2);
 });

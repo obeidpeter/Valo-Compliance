@@ -4,13 +4,13 @@ import { useEffect, useRef } from "react";
 import { ArrowRight, BookOpen, FileText, Scale, Search, X } from "lucide-react";
 import {
   useGetPublicCoverage,
-  useListReleasedResources,
+  useListResourceSummaries,
   useListPublicCatalogue,
-  getListReleasedResourcesQueryKey,
+  getListResourceSummariesQueryKey,
   getListPublicCatalogueQueryKey,
   type CataloguePage,
   type PublicCoverage,
-  type ReleasedResource,
+  type ResourceSummary,
 } from "@workspace/api-client-react";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { GuidanceTabs } from "@/components/guidance-tabs";
@@ -30,7 +30,7 @@ const JUMP_LINK = "inline-flex min-h-11 items-center rounded-sm underline underl
 /** What an industry page starts from: the reads the server made, each missing if it failed. */
 export type IndustryReads = {
   coverage?: PublicCoverage | undefined;
-  resources?: ReleasedResource[] | undefined;
+  resources?: ResourceSummary[] | undefined;
 };
 
 /** The industries and how much released guidance each has, starting from what the server read; the
@@ -39,15 +39,7 @@ export function Industries({ initial }: { initial: IndustryReads }) {
   const coverage = useGetPublicCoverage({
     query: { retry: false, staleTime: 60000, ...(initial.coverage ? { initialData: initial.coverage } : {}) },
   });
-  const res = useListReleasedResources({
-    query: {
-      queryKey: getListReleasedResourcesQueryKey(),
-      ...liveContent,
-      ...fromServer(initial.resources),
-    },
-  });
-  const counts = new Map<string, number>();
-  (res.data ?? []).forEach((r) => r.industrySlugs.forEach((s) => counts.set(s, (counts.get(s) ?? 0) + 1)));
+  // The coverage response counts eligible articles by sector, excluding templates.
   // WEB-002: the search is kept in the page's address.
   const address = useAddressFilters("/industries");
   const query = address.draft;
@@ -119,7 +111,7 @@ export function Industries({ initial }: { initial: IndustryReads }) {
           {visibleIndustries.length > 0 ? (
             <ul className="directory-grid sm:grid-cols-2 lg:grid-cols-4">
               {visibleIndustries.map((ind) => {
-                const n = counts.get(ind.slug) ?? 0;
+                const n = ind.publishedItems;
                 return (
                   <li key={ind.slug} data-testid={"row-industry-" + ind.slug}>
                     <Link
@@ -131,11 +123,7 @@ export function Industries({ initial }: { initial: IndustryReads }) {
                           {industryName(ind.title)}
                         </p>
                         <p className="mt-1 text-sm text-muted-foreground">
-                          {res.isLoading || res.isError
-                            ? "Explore this industry"
-                            : n > 0
-                              ? `${formatCount(n)} guide${n === 1 ? "" : "s"}`
-                              : "No guides yet"}
+                          {n > 0 ? `${formatCount(n)} guide${n === 1 ? "" : "s"}` : "No guides yet"}
                         </p>
                       </div>
                       <ArrowRight
@@ -178,13 +166,16 @@ export function IndustryDetail({
   const coverage = useGetPublicCoverage({
     query: { retry: false, staleTime: 60000, ...(initial.coverage ? { initialData: initial.coverage } : {}) },
   });
-  const res = useListReleasedResources({
-    query: {
-      queryKey: [...getListReleasedResourcesQueryKey(), slug],
-      ...liveContent,
-      ...fromServer(initial.resources),
+  const res = useListResourceSummaries(
+    { industry: slug },
+    {
+      query: {
+        queryKey: getListResourceSummariesQueryKey({ industry: slug }),
+        ...liveContent,
+        ...fromServer(initial.resources),
+      },
     },
-  });
+  );
   const params = industryTemplatesParams(slug);
   const tpl = useListPublicCatalogue(params, {
     query: {
@@ -201,7 +192,8 @@ export function IndustryDetail({
     ...matching.filter((r) => r.kind === "guide" || r.kind === "location_pack"),
   ];
   const regulations = matching.filter((r) => r.kind === "guidance");
-  const templates = tpl.data?.items ?? [];
+  const reading = (res.data ?? []).filter((r) => r.kind === "guidance" && !r.industrySlugs.length);
+  const templates = (tpl.data?.items ?? []).slice(0, 4);
   const showRegulatorySection = Boolean(ind) && !res.isLoading && !res.isError;
   if (coverage.isError || (coverage.data && !ind)) {
     return (
@@ -265,7 +257,7 @@ export function IndustryDetail({
           <h2 className="font-display mt-2 text-2xl" id="industry-introduction">
             {intro.title}
           </h2>
-          <PlainText text={intro.body} className="mt-4 grid gap-4 leading-relaxed" />
+          <PlainText text={intro.introduction ?? intro.summary} className="mt-4 grid gap-4 leading-relaxed" />
         </section>
       )}
       <section aria-labelledby="ind-guidance" className="mt-2">
@@ -311,7 +303,7 @@ export function IndustryDetail({
           <FileText className="h-5 w-5 text-primary" aria-hidden /> Templates
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Templates are everyday business documents. They do not tell you what the law requires.
+          Start with these documents for common tasks. Select a title for its file, price and access options.
         </p>
         <div className="mt-4">
           {tpl.isLoading ? (
@@ -389,6 +381,22 @@ export function IndustryDetail({
             <p className="mt-2 text-sm">
               No regulatory guide is filed specifically under this industry. Other requirements may apply.
             </p>
+          )}
+          {reading.length > 0 && (
+            <div className="mt-6">
+              <h3 className="font-display text-xl">General guidance for related tasks</h3>
+              <p className="mt-1 mb-3 text-sm text-muted-foreground">
+                These national guides cover topics you may encounter. Check the scope and sources before
+                acting.
+              </p>
+              <ul className="grid gap-3 md:grid-cols-2">
+                {reading.map((r) => (
+                  <li key={r.id}>
+                    <ResourceCard r={r} context={"?fromIndustry=" + encodeURIComponent(slug)} />
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
           <div className="mt-4 flex flex-wrap gap-3">
             <Link

@@ -14,6 +14,7 @@ import {
   GetPublicCoverageResponse,
   ListPublicCatalogueResponse,
   ListReleasedResourcesResponse,
+  ListResourceSummariesResponse,
 } from "@workspace/api-zod";
 import { coveragePlan } from "@workspace/valo-core";
 import { chromiumLaunchPath } from "../platform/chromium";
@@ -56,7 +57,7 @@ function answers(published: boolean) {
     coverageState: industry.coverageState,
     evidenceState: industry.evidenceState,
     sourceCheckedAt: industry.sourceCheckedAt,
-    publishedItems: published ? industry.publishedItems : 0,
+    publishedItems: 0,
   }));
   const items = published
     ? Array.from({ length: 12 }, (_, i) => ({
@@ -89,6 +90,9 @@ function answers(published: boolean) {
         sources: [],
       }))
     : [];
+  for (const resource of resources) {
+    for (const row of industries) if (resource.industrySlugs.includes(row.slug)) row.publishedItems++;
+  }
   return {
     "/public/status": GetBuildStatusResponse.parse({
       receivedRequirements: 127,
@@ -119,6 +123,9 @@ function answers(published: boolean) {
       page: 1,
       heldTemplates: 0,
     }),
+    "/public/resource-summaries": ListResourceSummariesResponse.parse(
+      resources.map((r) => ({ ...r, sourceCount: r.sources.length })),
+    ),
     "/public/resources": ListReleasedResourcesResponse.parse(resources),
   } as Record<string, unknown>;
 }
@@ -302,7 +309,7 @@ test("a public page whose data fails to load shows an alert with a retry button,
   }
 });
 
-// The industries page reads the industries and, for the count under each, the published guides.
+// Coverage reports the directly tagged published guides for each industry.
 test("the industries page waiting for its data shows a loading placeholder, then lists every industry and says of each that it has no guides when none is published; a search that names no industry says so and offers the whole list again", async () => {
   const industries = coveragePlan().industries;
   const rows = (page: Page) => page.locator('[data-testid^="row-industry-"]');

@@ -114,6 +114,11 @@ export default function StaffPage() {
   const status = (q.error as { status?: number } | null)?.status;
   const errText = (q.error as { data?: { error?: string; code?: string } } | null)?.data;
   const mfa = status === 403 && /mfa|factor|reverif/i.test(`${errText?.code ?? ""} ${errText?.error ?? ""}`);
+  // AccountStateBoundary resets all component state when identity or session changes.
+  // A failed verification leaves the same editor mounted but removes its DOM and actions.
+  // A revoked role or an expired session must destroy the editor, including any draft.
+  const unlocked = q.isSuccess;
+  const keepEditors = status !== 401 && (status !== 403 || mfa);
   const records = useMemo(() => q.data?.records ?? [], [q.data?.records]);
   const cols = useMemo(
     () =>
@@ -154,6 +159,14 @@ export default function StaffPage() {
       <p className="eyebrow">Staff</p>
       <h1 className="font-display mt-2 text-4xl">Operations</h1>
       <div className="mt-4 flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          disabled={q.isFetching}
+          onClick={() => void q.refetch()}
+        >
+          Refresh staff access
+        </button>
         <Link href="/staff/privacy" className="btn btn-ghost btn-sm">
           Privacy request operations
         </Link>
@@ -191,8 +204,17 @@ export default function StaffPage() {
           className="mt-3 rounded-xl border border-[hsl(var(--ochre-border))] bg-[hsl(var(--ochre-soft))] px-4 py-2.5 text-sm text-[hsl(var(--ochre-foreground))]"
           data-testid="status-staff-area-locked"
         >
-          Area switching is paused while you have unsaved edits in {dirtyPanels.join(" and ")}. Save or
-          discard those edits to switch areas.
+          {unlocked ? (
+            <>
+              Area switching is paused while you have unsaved edits in {dirtyPanels.join(" and ")}. Save or
+              discard those edits to switch areas.
+            </>
+          ) : (
+            <>
+              Your unsaved edits are locked in this tab. Restore access to continue. Signing out, reloading or
+              losing permission clears them.
+            </>
+          )}
         </p>
       )}
       <div className="mt-8">
@@ -225,50 +247,55 @@ export default function StaffPage() {
         ) : status === 403 ? (
           <EmptyState
             mark={<ShieldAlert className="h-5 w-5 text-muted-foreground" />}
-            title="Not a staff account"
+            title={`${AREAS.find((a) => a.v === area)?.l} permission required`}
             action={
               <Link href="/workspace" className="btn btn-ghost">
                 Back to workspace
               </Link>
             }
           >
-            Your account does not have a staff role for this area. Roles are assigned on the server; there is
-            no way to request one here.
+            Choose a staff area you have access to, or ask your administrator to grant access to this one.
           </EmptyState>
-        ) : q.isError && !q.data ? (
-          <ErrorState error={q.error} onRetry={() => q.refetch()} />
-        ) : q.data ? (
+        ) : q.isError ? (
+          <ErrorState error={q.error} onRetry={() => q.refetch()} title="Staff access check failed" />
+        ) : null}
+        {q.data && keepEditors ? (
           <>
-            {q.isError && (
-              <ErrorState error={q.error} onRetry={() => q.refetch()} title="Staff overview refresh failed" />
+            {unlocked && (
+              <p
+                className="rounded-2xl border border-border bg-sidebar p-4 text-sm"
+                data-testid="text-staff-notice"
+              >
+                {q.data.notice}
+              </p>
             )}
-            <p
-              className="rounded-2xl border border-border bg-sidebar p-4 text-sm"
-              data-testid="text-staff-notice"
-            >
-              {q.data.notice}
-            </p>
             <ErrorBoundary FallbackComponent={StaffPanelError} resetKey={area}>
               <Suspense fallback={<Skel className="mt-6 h-48" />}>
-                {area === "finance" && <FinanceRefunds />}
-                {area === "system" && <OperationalAlerts />}
-                {area === "system" && <StaffRoleAdministration />}
-                {area === "system" && <AuditHistory />}
-                {area === "content" && <RetainedDrafts />}
-                {area === "content" && <ManualLibraryEditor onDirtyChange={setManualDirty} />}
-                {(area === "content" || area === "system") && <SourceSafetyControls key={area} area={area} />}
-                {area === "content" && <ReviewQueue mode="content" />}
-                {area === "content" && <SourceRegister />}
-                {area === "system" && <OwnerRegulatoryGuidance />}
-                {area === "system" && <OwnerCheckerRules />}
-                {area === "system" && <OwnerReviewedGuides />}
-                {area === "system" && <OwnerPrices />}
-                {area === "system" && <OwnerBundles />}
-                {area === "system" && <OwnerSettings />}
-                {area === "system" && <OwnerRefundPolicy />}
-                {area === "system" && <ReviewQueue mode="owner" />}
-                {area === "content" && <ContentEscalations onDirtyChange={setContentDirty} />}
+                {unlocked && area === "finance" && <FinanceRefunds />}
+                {unlocked && area === "system" && <OperationalAlerts />}
+                {unlocked && area === "system" && <StaffRoleAdministration />}
+                {unlocked && area === "system" && <AuditHistory />}
+                {unlocked && area === "content" && <RetainedDrafts />}
                 {area === "content" && (
+                  <ManualLibraryEditor paused={!unlocked} onDirtyChange={setManualDirty} />
+                )}
+                {unlocked && (area === "content" || area === "system") && (
+                  <SourceSafetyControls key={area} area={area} />
+                )}
+                {unlocked && area === "content" && <ReviewQueue mode="content" />}
+                {unlocked && area === "content" && <SourceRegister />}
+                {unlocked && area === "system" && <OwnerRegulatoryGuidance />}
+                {unlocked && area === "system" && <OwnerCheckerRules />}
+                {unlocked && area === "system" && <OwnerReviewedGuides />}
+                {unlocked && area === "system" && <OwnerPrices />}
+                {unlocked && area === "system" && <OwnerBundles />}
+                {unlocked && area === "system" && <OwnerSettings />}
+                {unlocked && area === "system" && <OwnerRefundPolicy />}
+                {unlocked && area === "system" && <ReviewQueue mode="owner" />}
+                {area === "content" && (
+                  <ContentEscalations paused={!unlocked} onDirtyChange={setContentDirty} />
+                )}
+                {unlocked && area === "content" && (
                   <details className="mt-6">
                     <summary className="cursor-pointer">Previously prepared review candidates</summary>
                     <PreparedCandidates candidates={q.data.preparedCandidates ?? []} />
@@ -276,24 +303,26 @@ export default function StaffPage() {
                 )}
                 {area === "support" && (
                   <>
-                    <StaffSupportCases onDirtyChange={setSupportDirty} />
-                    <details className="mt-8 border-t border-border pt-5">
-                      <summary className="cursor-pointer text-sm font-medium">
-                        Original saved requests
-                      </summary>
-                      {records.length ? (
-                        <SupportRecords records={records} />
-                      ) : (
-                        <p className="mt-4 text-sm text-muted-foreground">
-                          No original request records in this area.
-                        </p>
-                      )}
-                    </details>
+                    <StaffSupportCases paused={!unlocked} onDirtyChange={setSupportDirty} />
+                    {unlocked && (
+                      <details className="mt-8 border-t border-border pt-5">
+                        <summary className="cursor-pointer text-sm font-medium">
+                          Original saved requests
+                        </summary>
+                        {records.length ? (
+                          <SupportRecords records={records} />
+                        ) : (
+                          <p className="mt-4 text-sm text-muted-foreground">
+                            No original request records in this area.
+                          </p>
+                        )}
+                      </details>
+                    )}
                   </>
                 )}
               </Suspense>
             </ErrorBoundary>
-            {area === "support" ? null : records.length === 0 ? (
+            {!unlocked || area === "support" ? null : records.length === 0 ? (
               <p className="mt-6 text-sm text-muted-foreground">No records in this area.</p>
             ) : (
               <div className="mt-6 grid gap-3">

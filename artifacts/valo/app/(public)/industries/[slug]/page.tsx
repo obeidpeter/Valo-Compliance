@@ -1,10 +1,10 @@
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import type { CataloguePage, PublicCoverage, ReleasedResource } from "@workspace/api-client-react";
+import type { CataloguePage, PublicCoverage, ResourceSummary } from "@workspace/api-client-react";
 import {
   GetPublicCoverageResponse,
   ListPublicCatalogueResponse,
-  ListReleasedResourcesResponse,
+  ListResourceSummariesResponse,
 } from "@workspace/api-zod";
 import { breadcrumbStructuredData, StructuredData } from "@/components/structured-data";
 import { catalogueQuery, industryTemplatesParams } from "@/lib/catalogue-requests";
@@ -24,7 +24,10 @@ export default async function IndustryPage({ params }: Params) {
   const { slug } = await params;
   const [coverage, resources, templates] = await Promise.all([
     readForPage<PublicCoverage>("/public/coverage", GetPublicCoverageResponse),
-    readForPage<ReleasedResource[]>("/public/resources", ListReleasedResourcesResponse),
+    readForPage<ResourceSummary[]>(
+      `/public/resource-summaries?industry=${encodeURIComponent(slug)}`,
+      ListResourceSummariesResponse,
+    ),
     readForPage<CataloguePage>(
       `/public/catalogue?${catalogueQuery(industryTemplatesParams(slug))}`,
       ListPublicCatalogueResponse,
@@ -50,7 +53,7 @@ export default async function IndustryPage({ params }: Params) {
         slug={slug}
         initial={{
           coverage: coverage.ok ? coverage.data : undefined,
-          resources: resources.ok ? resources.data.filter((r) => r.industrySlugs.includes(slug)) : undefined,
+          resources: resources.ok ? resources.data : undefined,
           templates: templates.ok ? templates.data : undefined,
         }}
       />

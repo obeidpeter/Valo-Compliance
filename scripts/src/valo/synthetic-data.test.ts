@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -12,8 +13,63 @@ import { repositoryRoot } from "./architecture-check";
 // fixtures, operator scripts and migrations put into a test or development database.
 
 const tracked = () =>
-  execFileSync("git", ["ls-files"], { cwd: repositoryRoot, encoding: "utf8" }).split("\n").filter(Boolean);
+  execFileSync("git", ["ls-files", "-z"], { cwd: repositoryRoot, encoding: "utf8" })
+    .split("\0")
+    .filter(Boolean);
 const read = (path: string) => readFileSync(join(repositoryRoot, path), "utf8");
+
+// These are the already-public candidate files, not an approval of the wording or a release.
+// Normalize checkout line endings so Windows and Linux verify the same SHA-256 values.
+const historicalTemplates = {
+  "additional-template-candidates-a.md": "0659f3e1f035277a16c37f7876042199aeaf49e836b8f0f97ae694f7db812306",
+  "additional-template-candidates-b.md": "6e5d39fb2f6480ef1ae198c19561b9dfc932f1dee4b7cf97494a6dac3ed21889",
+  "commercial-template-candidates.md": "5f6ac775542a776f08f1a55505d7b5333ef9e1787fc47aad846948e730bfb963",
+  "employment-template-candidates.md": "716037213d047dbbafd4ce4124e538c9aa4adc9a354c91eceac0e266a418e90c",
+  "governance-safety-template-candidates.md":
+    "5a13329b1421103e2b7ea81c2d5e2c9cd43f4f7853b2bb42b0fedc27eb354dc5",
+  "operational-template-candidates.md": "07b23152ea8f3588644b5f996bc900a6fb5942022b61605ce8565a21c7d3494c",
+  "operational-template-revisions.md": "f0a427d404b8fc4d2c09b6444ca01760ac221836f52d8781dadc4248237ec664",
+  "privacy-template-candidates.md": "371c85bb8942cb046204ba8e4c27c69df032225590deabea82dc9a2b574a5bf9",
+};
+
+function candidateMaster(path: string, text: string) {
+  if (/template|premium|(?:^|[/_. -])tpl[-_ ]?\d+/i.test(path)) return true;
+  if (/\.(?:doc[xm]?|dot[xm]?|odt|ott|rtf|xls[xmb]?|xlt[xm]?|ods|ots|pages)$/i.test(path)) return true;
+  // Official source evidence includes PDFs. It remains separate from template drafts.
+  if (/\.pdf$/i.test(path) && !path.startsWith("source-evidence/")) return true;
+  return /^[ \t]*#{1,6}[ \t]+.*\bTPL-\d+\b/im.test(text);
+}
+
+test("template candidates stay at their historical baseline and new masters remain private", () => {
+  const folder = "docs/content-candidates/";
+  const actual: Record<string, string> = {};
+  for (const file of tracked()) {
+    if (!file.startsWith(folder)) continue;
+    const name = file.slice(folder.length);
+    const text = /\.(?:md|mdx|txt)$/i.test(name) ? read(file).replaceAll("\r\n", "\n") : "";
+    if (candidateMaster(name, text)) actual[name] = createHash("sha256").update(text).digest("hex");
+  }
+  assert.deepEqual(
+    actual,
+    historicalTemplates,
+    "Keep new template masters in private storage and use synthetic fixtures for tests.",
+  );
+});
+
+test("candidate checks catch renamed drafts while allowing guidance and public source material", () => {
+  for (const path of [
+    "new-template.md",
+    "paid/premium-copy.md",
+    "incoming/TPL-41.json",
+    "supplier/terms.DOCX",
+    "pricing.xlsx",
+    "draft.pdf",
+  ])
+    assert.equal(candidateMaster(path, ""), true, path);
+  assert.equal(candidateMaster("new.md", "## TPL-41 — Synthetic example"), true);
+  assert.equal(candidateMaster("guide.md", "See TPL-41 for an example."), false);
+  assert.equal(candidateMaster("source-evidence/official.pdf", ""), false);
+});
 
 /** Files whose data can reach a database: tests, fixtures, test support, operator scripts, migrations. */
 function seedingFiles() {

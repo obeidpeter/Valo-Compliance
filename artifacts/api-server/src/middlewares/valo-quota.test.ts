@@ -3,6 +3,7 @@ import test from "node:test";
 import express from "express";
 import type { AddressInfo } from "node:net";
 import { quotaSubjectHash } from "../lib/valo-quota";
+import { makeReadiness } from "../lib/readiness";
 import { makeRequestReadQuota } from "./valo-quota";
 
 const secret = "synthetic-session-secret-for-quota-tests-0001";
@@ -33,6 +34,26 @@ async function app(
     }),
   );
   server.get("/api/public/catalogue", (_req, res) => res.json({ ok: true }));
+  const destroyed: boolean[] = [];
+  server.get(
+    "/api/readyz",
+    makeReadiness(async () => ({ query: async () => true, release: () => undefined })),
+  );
+  server.get(
+    "/test-slow",
+    makeReadiness(
+      async () => ({
+        query: () =>
+          new Promise<void>(() => {
+            /* stuck test query */
+          }),
+        release: (discard) => {
+          destroyed.push(!!discard);
+        },
+      }),
+      15,
+    ),
+  );
   const listening = server.listen(0, "127.0.0.1");
   await new Promise<void>((done) => listening.once("listening", () => done()));
   t.after(() => new Promise<void>((done) => listening.close(() => done())));
@@ -41,8 +62,25 @@ async function app(
     fetch(origin + "/api/public/catalogue", {
       headers: forwardedFor ? { "x-forwarded-for": forwardedFor } : {},
     });
-  return { counted, read };
+  return { counted, read, origin, destroyed };
 }
+
+test("readiness is independent of browsing, bounded and distinguishes slow database replies", async (t) => {
+  const { origin, read, destroyed } = await app(t, { deny: ["anonymous-read"] });
+  assert.equal((await read()).status, 429);
+  for (let i = 0; i < 60; i++) {
+    const res = await fetch(origin + "/api/readyz");
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("cache-control"), "no-store");
+    await res.text();
+  }
+  const limited = await fetch(origin + "/api/readyz");
+  assert.equal(limited.status, 429);
+  assert.ok(limited.headers.get("retry-after"));
+  assert.deepEqual(await limited.json(), { status: "throttled" });
+  assert.equal((await fetch(origin + "/test-slow")).status, 503);
+  assert.deepEqual(destroyed, [true]);
+});
 
 test("a page render from this machine counts for the visitor's forwarded address, under one shared ceiling", async (t) => {
   const { counted, read } = await app(t);

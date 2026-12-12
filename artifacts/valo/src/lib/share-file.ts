@@ -1,3 +1,4 @@
+import { fileSessionSignal } from "./file-session";
 import { FILE_FORMAT_NAMES } from "./file-formats";
 
 type ShareNavigator = {
@@ -45,9 +46,12 @@ export async function shareExportFile(
   const label = `${options.title} (${FILE_FORMAT_NAMES[options.format]})`;
 
   try {
-    const response = await fetcher(options.downloadUrl, { credentials: "same-origin" });
+    const signal = fileSessionSignal();
+    const response = await fetcher(options.downloadUrl, { credentials: "same-origin", signal });
+    signal.throwIfAborted();
     if (!response.ok) return "error";
     const blob = await response.blob();
+    signal.throwIfAborted();
     const file = new File([blob], fileName, { type: exportMimeType(options.format) });
     if (!nav.canShare({ files: [file] })) return "error";
     await nav.share({ title: label, files: [file] });

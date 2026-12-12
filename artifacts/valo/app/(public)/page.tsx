@@ -25,7 +25,7 @@ import {
   HomePricing,
   HomeTopics,
 } from "@/public-screens/home-sections";
-import { readForPage } from "@/server/page-api";
+import { checkerAvailability, readForPage } from "@/server/page-api";
 import { fixedPageMetadata } from "@/server/page-metadata";
 import { segment } from "@/server/public-api";
 
@@ -78,7 +78,7 @@ async function featuredTemplates() {
 /** The anonymous page and its public data sections render on the server. Signed-in visitors resume
  * their workspace after the identity provider is ready. Each section has its own browse fallback. */
 export default async function HomePage() {
-  const [status, coverage, firstTopics, freeTemplates, featured] = await Promise.all([
+  const [status, coverage, firstTopics, freeTemplates, featured, rules] = await Promise.all([
     readForPage<BuildStatus>("/public/status", GetBuildStatusResponse),
     readForPage<PublicCoverage>("/public/coverage", GetPublicCoverageResponse),
     // Read page 1 first; only request page 2 when there are more than 20 regulatory editions.
@@ -88,6 +88,7 @@ export default async function HomePage() {
     ),
     readForPage<CataloguePage>("/public/catalogue?type=template&access=free", ListPublicCatalogueResponse),
     featuredTemplates(),
+    checkerAvailability(),
   ]);
   const nextTopics =
     firstTopics.ok && firstTopics.data.total > firstTopics.data.items.length
@@ -104,12 +105,14 @@ export default async function HomePage() {
       {origin && <StructuredData data={websiteStructuredData(origin)} {...(nonce ? { nonce } : {})} />}
       <SignedInRedirect />
       <Home
+        rules={rules}
         templates={status.ok ? status.data.publishedTemplates : undefined}
         industriesCount={coverage.ok ? coverage.data.industries.length : undefined}
         livePayments={status.ok ? status.data.livePaymentsEnabled : null}
+        paused={status.ok ? status.data.backgroundJobsPaused : true}
         sections={{
           industries: <HomeIndustries coverage={coverage.ok ? coverage.data : undefined} />,
-          checker: <HomeChecker />,
+          checker: <HomeChecker rules={rules} />,
           featured: (
             <HomeFeatured
               status={status.ok ? status.data : undefined}

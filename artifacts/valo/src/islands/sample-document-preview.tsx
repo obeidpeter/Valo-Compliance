@@ -52,7 +52,12 @@ export function SampleDocumentPreview() {
         type="button"
         className="btn btn-ghost btn-sm"
         aria-expanded={open}
-        onClick={() => setOpen((shown) => !shown)}
+        onClick={() => {
+          // A second click on the jump link must reopen a previously collapsed preview.
+          if (open && window.location.hash === "#sample-preview")
+            history.replaceState(history.state, "", window.location.pathname + window.location.search);
+          setOpen((shown) => !shown);
+        }}
         data-testid="button-toggle-sample-preview"
       >
         <Eye className="h-4 w-4" aria-hidden="true" />

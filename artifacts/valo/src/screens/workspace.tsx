@@ -1,9 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { useUser } from "@clerk/react";
-import { ArrowRight, CalendarPlus, Download, FilePlus2, ListTodo, UserRound } from "lucide-react";
+import { ArrowRight, Download, FilePlus2, ListTodo, UserRound } from "lucide-react";
 import {
-  listTasks,
   useGetWorkspace,
   useListAssessments,
   useListDocuments,
@@ -21,7 +20,7 @@ import { CorrectionNotices } from "@/components/correction-notices";
 import { EditionNotices } from "@/components/edition-notices";
 import { RuleNotices } from "@/components/rule-notices";
 import { DocumentList } from "@/components/document-list";
-import { buildTasksIcs, downloadIcsFile } from "@/lib/calendar-export";
+import { TaskCalendar } from "@/components/task-calendar";
 import { downloadAuthenticatedFile } from "@/lib/download-file";
 import { exportFileName } from "@/lib/share-file";
 import { FILE_FORMAT_NAMES } from "@/lib/file-formats";
@@ -47,8 +46,13 @@ export default function WorkspaceHome() {
     query: { enabled: true, queryKey: getListAssessmentsQueryKey() },
   });
   const openTasks = useListTasksPage(
-    { page: 1, filter: "open" },
-    { query: { enabled: true, queryKey: getListTasksPageQueryKey({ page: 1, filter: "open" }) } },
+    { page: 1, filter: "open", sort: "due_soonest" },
+    {
+      query: {
+        enabled: true,
+        queryKey: getListTasksPageQueryKey({ page: 1, filter: "open", sort: "due_soonest" }),
+      },
+    },
   );
   const exportsList = useListWorkspaceExports({
     query: { enabled: true, queryKey: getListWorkspaceExportsQueryKey() },
@@ -90,11 +94,12 @@ export default function WorkspaceHome() {
     () =>
       ws.isSuccess
         ? buildWorkspaceAttention({
-            openTasks: openTasks.data?.items ?? [],
+            openTasks: openTasks.isSuccess ? openTasks.data.items : [],
+            counts: openTasks.isSuccess ? openTasks.data.openDeadlines : undefined,
             recheck,
           })
         : [],
-    [openTasks.data?.items, recheck, ws.isSuccess],
+    [openTasks.data, openTasks.isSuccess, recheck, ws.isSuccess],
   );
 
   return (
@@ -397,7 +402,15 @@ export default function WorkspaceHome() {
                   </span>
                 )}
               </div>
-              {upcomingTasks.length > 0 ? (
+              {openTasks.isLoading ? (
+                <Skel className="mt-3 h-14" />
+              ) : openTasks.isError ? (
+                <ErrorState
+                  error={openTasks.error}
+                  title="Tasks could not be loaded"
+                  onRetry={() => void openTasks.refetch()}
+                />
+              ) : upcomingTasks.length > 0 ? (
                 <ul className="mt-3 grid gap-2 text-sm">
                   {upcomingTasks.map((task) => (
                     <li
@@ -421,24 +434,10 @@ export default function WorkspaceHome() {
                 <Link href="/workspace/tasks" className="btn btn-ghost btn-sm" data-testid="link-home-tasks">
                   View tasks <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
-                {datedOpenTasks.length > 0 && (
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => {
-                      void listTasks()
-                        .catch(() => datedOpenTasks)
-                        .then((allTasks) => {
-                          const ics = buildTasksIcs(allTasks, { alarmDaysBefore: [7, 1, 0] });
-                          if (ics) downloadIcsFile(ics, "valo-tasks.ics");
-                        });
-                    }}
-                    data-testid="button-home-export-ics"
-                  >
-                    <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-                    Calendar (.ics)
-                  </button>
-                )}
+                {openTasks.isSuccess &&
+                  (openTasks.data.openDeadlines?.confirmed ?? datedOpenTasks.length) > 0 && (
+                    <TaskCalendar home />
+                  )}
                 <Link href="/workspace/reminders" className="btn btn-ghost btn-sm">
                   Reminders
                 </Link>

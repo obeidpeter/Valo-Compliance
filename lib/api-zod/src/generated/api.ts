@@ -1034,6 +1034,35 @@ export const GetPublicDiscoveryResponse = zod.object({
 })
 
 
+export const listResourceSummariesQueryIndustryMax = 80;
+
+
+export const listResourceSummariesQueryIndustryRegExp = new RegExp('^[a-z0-9-]+$');
+
+
+export const ListResourceSummariesQueryParams = zod.object({
+  "industry": zod.coerce.string().max(listResourceSummariesQueryIndustryMax).regex(listResourceSummariesQueryIndustryRegExp).optional()
+})
+
+export const listResourceSummariesResponseSourceCountMin = 0;
+
+
+
+export const ListResourceSummariesResponseItem = zod.object({
+  "id": zod.string(),
+  "slug": zod.string(),
+  "title": zod.string(),
+  "kind": zod.enum(['guidance', 'guide', 'industry_introduction', 'industry_pack', 'location_pack']),
+  "publicationMethod": zod.enum(['manual']).optional(),
+  "industrySlugs": zod.array(zod.string()),
+  "summary": zod.string(),
+  "reviewedAt": zod.string(),
+  "sourceCount": zod.int().min(listResourceSummariesResponseSourceCountMin),
+  "introduction": zod.string().optional()
+})
+export const ListResourceSummariesResponse = zod.array(ListResourceSummariesResponseItem)
+
+
 
 export const listReleasedResourcesResponseRelatedTemplatesItemNumberRegExp = new RegExp('^TPL-[0-9]{2}$');
 
@@ -1764,7 +1793,8 @@ export const GetCustomerPurchasesResponse = zod.object({
   "pdfDownloadPath": zod.string().optional().describe('Optional same-origin PDF file path for multi-format reviewed editions.'),
   "guidedStart": zod.object({
   "templateId": zod.string().regex(getCustomerPurchasesResponseOwnedDownloadsItemGuidedStartTemplateIdRegExp),
-  "edition": zod.uuid().describe('The released edition accessible to this buyer, including an edition their purchase carries to.')
+  "edition": zod.uuid().describe('The released edition accessible to this buyer, including an edition their purchase carries to.'),
+  "matchesEdition": zod.boolean().optional().describe('Whether the form currently fills this exact edition. Otherwise it starts a separate draft from answers. Access and form availability are rechecked on creation.')
 }).optional(),
   "carried": zod.object({
   "boughtVersion": zod.int(),
@@ -6853,6 +6883,7 @@ export const GetBuildStatusResponse = zod.object({
   "p0Passed": zod.boolean(),
   "r2Unlocked": zod.boolean(),
   "livePaymentsEnabled": zod.boolean(),
+  "backgroundJobsPaused": zod.boolean().optional().describe('True for a web-only release without a background processor.'),
   "checkoutAvailable": zod.boolean().optional().describe('Whether hosted checkout is configured in the current environment\'s permitted payment mode.'),
   "notice": zod.string()
 })
@@ -10586,12 +10617,15 @@ export const CreateSupportTicketResponse = zod.object({
 /**
  * @summary Saved support cases for the current workspace
  */
+export const listCustomerSupportCasesQueryReferenceMax = 60;
+
 export const listCustomerSupportCasesQueryPageDefault = 1;
 export const listCustomerSupportCasesQueryPageMax = 10000;
 
 
 
 export const ListCustomerSupportCasesQueryParams = zod.object({
+  "reference": zod.coerce.string().min(1).max(listCustomerSupportCasesQueryReferenceMax).optional(),
   "page": zod.coerce.number().int().min(1).max(listCustomerSupportCasesQueryPageMax).default(listCustomerSupportCasesQueryPageDefault)
 })
 
@@ -10600,6 +10634,7 @@ export const ListCustomerSupportCasesQueryParams = zod.object({
 
 export const ListCustomerSupportCasesResponse = zod.object({
   "cases": zod.array(zod.object({
+  "latestStaffReplyId": zod.uuid().optional(),
   "id": zod.uuid(),
   "sourceKind": zod.enum(['workspace', 'access']),
   "reference": zod.string(),
@@ -10730,6 +10765,8 @@ export const ReplyToSupportCaseResponse = zod.object({
 /**
  * @summary Support case queue
  */
+export const listStaffSupportCasesQueryReferenceMax = 60;
+
 export const listStaffSupportCasesQueryStatusDefault = `all`;
 export const listStaffSupportCasesQueryPageDefault = 1;
 export const listStaffSupportCasesQueryPageMax = 10000;
@@ -10737,6 +10774,7 @@ export const listStaffSupportCasesQueryPageMax = 10000;
 
 
 export const ListStaffSupportCasesQueryParams = zod.object({
+  "reference": zod.coerce.string().min(1).max(listStaffSupportCasesQueryReferenceMax).optional(),
   "status": zod.enum(['all', 'open', 'in_progress', 'awaiting_customer', 'resolved']).default(listStaffSupportCasesQueryStatusDefault),
   "page": zod.coerce.number().int().min(1).max(listStaffSupportCasesQueryPageMax).default(listStaffSupportCasesQueryPageDefault)
 })
@@ -10746,6 +10784,7 @@ export const ListStaffSupportCasesQueryParams = zod.object({
 
 export const ListStaffSupportCasesResponse = zod.object({
   "cases": zod.array(zod.object({
+  "latestStaffReplyId": zod.uuid().optional(),
   "id": zod.uuid(),
   "sourceKind": zod.enum(['workspace', 'access']),
   "reference": zod.string(),
@@ -11077,8 +11116,19 @@ export const listTasksPageQueryFilterDefault = `open`;
 
 export const ListTasksPageQueryParams = zod.object({
   "page": zod.coerce.number().int().min(1).max(listTasksPageQueryPageMax).default(listTasksPageQueryPageDefault),
-  "filter": zod.enum(['open', 'done', 'all']).default(listTasksPageQueryFilterDefault)
+  "filter": zod.enum(['open', 'done', 'all']).default(listTasksPageQueryFilterDefault),
+  "sort": zod.enum(['default', 'due_soonest']).optional()
 })
+
+export const listTasksPageResponseOpenDeadlinesOverdueMin = 0;
+
+export const listTasksPageResponseOpenDeadlinesDueSoonMin = 0;
+
+export const listTasksPageResponseOpenDeadlinesReviewMin = 0;
+
+export const listTasksPageResponseOpenDeadlinesConfirmedMin = 0;
+
+
 
 export const ListTasksPageResponse = zod.object({
   "items": zod.array(zod.object({
@@ -11106,6 +11156,12 @@ export const ListTasksPageResponse = zod.object({
   "total": zod.int(),
   "openCount": zod.int(),
   "filteredTotal": zod.int(),
+  "openDeadlines": zod.object({
+  "overdue": zod.int().min(listTasksPageResponseOpenDeadlinesOverdueMin),
+  "dueSoon": zod.int().min(listTasksPageResponseOpenDeadlinesDueSoonMin),
+  "review": zod.int().min(listTasksPageResponseOpenDeadlinesReviewMin),
+  "confirmed": zod.int().min(listTasksPageResponseOpenDeadlinesConfirmedMin)
+}).optional(),
   "page": zod.int(),
   "pageSize": zod.int(),
   "hasNext": zod.boolean()

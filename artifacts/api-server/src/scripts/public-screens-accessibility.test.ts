@@ -158,6 +158,102 @@ function checking(rules: unknown = rulesInUse) {
 /** Chooses an answer as a visitor does, by its label: the radio button itself is not drawn. */
 const choose = (page: Page, id: string) => page.getByTestId(id).locator("xpath=..").click();
 
+test("an empty rule list keeps direct example links out of review until a successful retry", async () => {
+  let available = false;
+  const active = checking({ ...rulesInUse, rules: rulesInUse.rules.slice(0, 1) });
+  const empty = checking(noRules);
+  const { page, errors, unknown, close } = await app.phone("/checker?example=lagos-food", (...args) =>
+    (available ? active : empty).respond(...args),
+  );
+  try {
+    const notice = page.getByTestId("checker-availability");
+    await expect(notice).toContainText("Personalised checks are being prepared");
+    await expect(notice.getByRole("link", { name: "Browse business requirements" })).toHaveAttribute(
+      "href",
+      "/compliance",
+    );
+    await expect(page.getByTestId("button-run")).toHaveCount(0);
+    await expect(page.getByTestId("list-review")).toHaveCount(0);
+    await expect(page.getByTestId("button-dock-step")).toHaveCount(0);
+    await expect(page.locator('a[href^="/checker"]')).toHaveCount(0);
+    available = true;
+    await page.getByTestId("button-retry-coverage").click();
+    await expect(page.getByTestId("list-review")).toContainText("Lagos");
+    const topics = page.getByTestId("checker-topics");
+    await topics.locator("summary").click();
+    await expect(topics.locator("li")).toHaveCount(1);
+    await expect(topics).toContainText(rulesInUse.rules[0]!.title);
+    available = false;
+    await page.evaluate("document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))");
+    await expect(notice).toContainText("No rules are active");
+    await expect(page.getByTestId("button-run")).toHaveCount(0);
+    assert.deepEqual([...errors, ...unknown, ...active.sent, ...empty.sent], []);
+  } finally {
+    await close();
+  }
+});
+
+test("a delayed preview or an immediate edit cannot share an earlier result with new answers", async () => {
+  let release!: () => void;
+  const delay = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const { sent, respond } = checking();
+  const { page, errors, unknown, close } = await app.phone("/checker", async (route, method, path, query) => {
+    if (method === "POST" && path === "/checker/preview") await delay;
+    return respond(route, method, path, query);
+  });
+  try {
+    const copy = page.getByTestId("button-copy-live-brief");
+    const print = page.getByTestId("button-print-live-result");
+    const selectState = async (name: string) => {
+      await page.getByTestId("button-step-2").click();
+      await page.getByTestId("select-state").selectOption(name);
+    };
+    await selectState("Lagos");
+    await page.getByTestId("button-step-5").click();
+    await page.getByTestId("button-dock-step").click();
+    await expect(page.getByTestId("button-run")).toBeDisabled();
+    await selectState("Oyo");
+    release();
+    await expect(page.getByTestId("status-stale")).toBeVisible();
+    await expect(copy).toBeDisabled();
+    await expect(print).toBeDisabled();
+    await page.emulateMedia({ media: "print" });
+    await expect(page.getByTestId("assessment-result")).toBeHidden();
+    await page.emulateMedia({ media: "screen" });
+    await page.getByTestId("button-step-5").click();
+    await page.getByTestId("button-run").click();
+    await expect(copy).toBeEnabled();
+    await expect(print).toBeEnabled();
+    await page.evaluate(`Object.defineProperty(navigator, "clipboard", {
+      configurable: true, value: { writeText: async text => { window.copiedCheck = text; } }
+    })`);
+    await copy.click();
+    await expect(copy).toContainText("Copied summary");
+    const shared = await page.evaluate<string>("window.copiedCheck");
+    assert.match(shared, /Oyo/);
+    assert.doesNotMatch(shared, /Lagos/);
+    assert.deepEqual(
+      sent.map((request) => request.facts["state"]),
+      ["Lagos", "Oyo"],
+    );
+    await page.getByTestId("link-dock-documents").click();
+    const leave = page.locator("dialog[open]");
+    await expect(leave).toContainText("Leave your requirements answers?");
+    await page.keyboard.press("Escape");
+    await selectState("Kano");
+    await expect(copy).toBeDisabled();
+    await page.evaluate(`document.querySelector('[data-testid="button-copy-live-brief"]').click()`);
+    assert.equal(await page.evaluate<string>("window.copiedCheck"), shared);
+    await expect(print).toBeDisabled();
+    assert.deepEqual([...errors, ...unknown], []);
+  } finally {
+    release();
+    await close();
+  }
+});
+
 test("each fictional checker example opens in review, takes edited answers through the public preview and allows retry", async () => {
   for (const [id, state, form] of [
     ["lagos-food", "Lagos", "limited_company"],
@@ -264,6 +360,10 @@ test("the requirements check chooses no answer for a visitor: every question sta
   try {
     await ready(page);
     const step = page.locator("#checker-step");
+    await expect(page.getByTestId("checker-availability")).toContainText("No rules are active");
+    await expect(step).toHaveCount(0);
+    await expect(page.getByTestId("link-dock-compliance")).toHaveAttribute("href", "/compliance");
+    await page.getByTestId("button-explore-questions").click();
     await expect(page.getByTestId("button-reset")).toBeDisabled();
 
     // On every step nothing is chosen and every answer box is empty; no step is ticked.
@@ -627,8 +727,9 @@ test("progress counts the questions asked now, the rules' among them, and a step
 
 test("when the rules the check uses cannot be loaded, the steps that would ask their questions say so, and the check still runs on its own questions", async () => {
   const { sent, respond } = checking();
+  let offline = true;
   const failing: Api = async (route, method, path, query) =>
-    method === "GET" && path === "/checker/questions"
+    offline && method === "GET" && path === "/checker/questions"
       ? route.fulfill({
           status: 503,
           contentType: "application/json",
@@ -650,6 +751,11 @@ test("when the rules the check uses cannot be loaded, the steps that would ask t
     await page.getByTestId("assessment-result").waitFor();
     assert.equal(sent.length, 1);
     assert.equal(Object.hasOwn(sent[0]!.facts, "rich"), false);
+    offline = false;
+    await page.getByTestId("button-retry-coverage").click();
+    await expect(page.getByTestId("checker-topics")).toBeVisible();
+    await expect(page.getByTestId("status-stale")).toBeVisible();
+    await expect(page.getByTestId("button-copy-live-brief")).toBeDisabled();
     assert.deepEqual(errors, []);
   } finally {
     await close();

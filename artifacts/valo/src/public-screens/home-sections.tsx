@@ -69,7 +69,40 @@ export function HomeIndustries({ coverage }: { coverage?: PublicCoverage | undef
   );
 }
 
-export function HomeChecker() {
+export function HomeChecker({ rules }: { rules: string[] | null }) {
+  if (!rules?.length)
+    return (
+      <section className={styles.checkerBand} aria-labelledby="home-checker">
+        <div className={`${styles.rail} ${styles.split}`}>
+          <div>
+            <p className="eyebrow">Business guidance</p>
+            <h2 id="home-checker" className={styles.heading}>
+              Start with your industry.
+            </h2>
+            <p className={styles.lead}>
+              Find examples and documents for your work. Check individual requirements with the authority.
+            </p>
+            <Link href="/industries" className={styles.lightButton}>
+              Browse industries <ArrowRight aria-hidden="true" />
+            </Link>
+          </div>
+          <ul className={styles.profiles}>
+            {[
+              ["/resources", "Read business guides"],
+              ["/compliance#official-sources", "Find official sources"],
+              ["/library?type=template", "Find a template"],
+            ].map(([href, title]) => (
+              <li key={href}>
+                <Link href={href!} className={styles.profile}>
+                  <h3>{title}</h3>
+                  <ArrowRight aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    );
   return (
     <section className={styles.checkerBand} aria-labelledby="home-checker">
       <div className={`${styles.rail} ${styles.split}`}>
@@ -79,8 +112,7 @@ export function HomeChecker() {
             Find out which requirements may apply.
           </h2>
           <p className={styles.lead}>
-            Answer questions about your business. See why each result appeared and which details to check
-            next.
+            Current checks include {rules.slice(0, 3).join(", ")}. Other topics may have guides only.
           </p>
           <Link href="/checker" className={styles.lightButton}>
             Start your check <ArrowRight aria-hidden="true" />
@@ -88,7 +120,7 @@ export function HomeChecker() {
         </div>
         <div>
           <p className={styles.sampleIntro}>
-            Try a fictional business. You can edit its answers before checking.
+            Explore a fictional business. Some examples may have no matching rule.
           </p>
           <ul className={styles.profiles}>
             {checkerExamples.map((profile) => (
@@ -169,10 +201,7 @@ export function HomeTopics({ items }: { items: PublicItem[] }) {
           <h2 id="home-topics" className={styles.heading}>
             Explore the rules behind the guidance.
           </h2>
-          <p className={styles.lead}>
-            Read the published guide and its official sources. Check your requirements to see how your
-            circumstances affect the result.
-          </p>
+          <p className={styles.lead}>Read the published guide and its official sources before you act.</p>
           <Link href="/compliance#official-sources" className={styles.textLink}>
             Find official sources <ArrowRight aria-hidden="true" />
           </Link>

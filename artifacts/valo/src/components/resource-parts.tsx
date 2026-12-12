@@ -1,6 +1,6 @@
 import { SiteLinkTo as Link } from "./site-link";
 import { Fragment } from "react";
-import type { ReleasedResource } from "@workspace/api-client-react";
+import type { ReleasedResource, ResourceSummary } from "@workspace/api-client-react";
 import { formatDay } from "@/lib/format";
 import { KIND_LABEL } from "@/lib/resource-kind";
 import { safeExternalHref } from "@/lib/safe-href";
@@ -95,12 +95,14 @@ export function PlainText({
   );
 }
 
-export function resourceCheckLabel(r: ReleasedResource) {
+export function resourceCheckLabel(r: ReleasedResource | ResourceSummary) {
   if (r.publicationMethod === "manual") return r.kind === "guidance" ? "Sources checked" : "Published";
-  return r.kind === "guide" && r.sources.length === 0 ? "Draft and evidence checked" : "Sources checked";
+  return r.kind === "guide" && ("sourceCount" in r ? r.sourceCount : r.sources.length) === 0
+    ? "Draft and evidence checked"
+    : "Sources checked";
 }
 
-export function ResourceCard({ r, context = "" }: { r: ReleasedResource; context?: string }) {
+export function ResourceCard({ r, context = "" }: { r: ResourceSummary; context?: string }) {
   return (
     <Link
       href={"/resources/" + encodeURIComponent(r.slug) + context}
@@ -109,9 +111,9 @@ export function ResourceCard({ r, context = "" }: { r: ReleasedResource; context
     >
       <div className="flex flex-wrap items-center gap-2">
         <span className="pill pill-forest">{KIND_LABEL[r.kind] ?? r.kind}</span>
-        {r.sources.length > 0 && (
+        {r.sourceCount > 0 && (
           <span className="pill pill-ink">
-            {r.sources.length} source{r.sources.length === 1 ? "" : "s"}
+            {r.sourceCount} source{r.sourceCount === 1 ? "" : "s"}
           </span>
         )}
       </div>

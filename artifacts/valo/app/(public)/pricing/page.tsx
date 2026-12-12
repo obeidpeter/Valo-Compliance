@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/page-parts";
 import { PublicLink } from "@/components/public-link";
 import { formatCount, formatNaira } from "@/lib/format";
 import { launchedSite } from "@/lib/launch";
+import { templateMode } from "@/lib/library-filters";
 import { PaymentsStatus } from "@/islands/payments-status";
 import { readForPage } from "@/server/page-api";
 import { fixedPageMetadata } from "@/server/page-metadata";
@@ -102,11 +103,14 @@ export default async function Pricing() {
             </li>
             <li className="flex items-start gap-2.5">
               <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-              <span>Requirements check with official source links, saved results and personal tasks</span>
+              <span>Official sources, personal tasks and saved checks where rule coverage is available</span>
             </li>
             <li className="flex items-start gap-2.5">
               <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-              <span>Guided drafts, Word files, print previews and calendar due-date alerts</span>
+              <span>
+                Guided drafts, Word files, browser printing and calendar due-date alerts. Choose Save as PDF
+                in the print dialog if your device supports it.
+              </span>
             </li>
           </ul>
         </div>
@@ -127,7 +131,9 @@ export default async function Pricing() {
             </li>
             <li className="flex items-start gap-2.5">
               <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-              <span>Download the original Word or PDF file anytime from My templates</span>
+              <span>
+                Download the original file in its listed format from My templates while you have access
+              </span>
             </li>
             <li className="flex items-start gap-2.5">
               <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
@@ -187,6 +193,7 @@ export default async function Pricing() {
                       >
                         {item.title}
                       </PublicLink>
+                      <p className="mt-1 text-xs font-medium text-primary">{templateMode(item)}</p>
                       {item.summary && (
                         <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{item.summary}</p>
                       )}

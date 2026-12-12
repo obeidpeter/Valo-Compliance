@@ -1,10 +1,63 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { resourceSummaries, suggestedPosition } from "./industry-selection";
+import { coveragePlan } from "@workspace/valo-core";
+import { ListResourceSummariesResponse } from "@workspace/api-zod";
 import { paginateReleasedItems } from "./valo-catalogue";
 import { manualCatalogue, manualResource, manualTemplate } from "./manual-presentation";
 import { releasedDocumentText, sampleFieldsPreview, templatePreview } from "./template-preview";
 import { escapeLikePattern } from "../manual-library";
 import { verifiedRightsApplicability } from "../publication/rights-applicability";
+test("all sectors prioritise four useful documents and exclude held versions before ranking", () => {
+  const items = Array.from({ length: 40 }, (_, i) => ({
+    id: "test-" + i,
+    type: "template",
+    industry: "All industries",
+    title: "Synthetic",
+    slug: "synthetic-" + i,
+    summary: "example",
+    templateNumber: "TPL-" + String(i + 1).padStart(2, "0"),
+  }));
+  for (const { slug } of coveragePlan().industries) {
+    const first = paginateReleasedItems(items, { industry: slug }).items.slice(0, 4);
+    assert.deepEqual(
+      first.map((item) => suggestedPosition(slug, item)),
+      [5, 4, 3, 2],
+      slug,
+    );
+    const without = items.filter((r) => r !== first[0]);
+    assert.ok(!paginateReleasedItems(without, { industry: slug }).items.includes(first[0]!));
+  }
+  assert.equal(paginateReleasedItems(items, { industry: "e-commerce" }).items[0]!.templateNumber, "TPL-01");
+  assert.equal(
+    paginateReleasedItems(items, { industry: "packaged-food-manufacturing" }).items[0]!.templateNumber,
+    "TPL-37",
+  );
+  assert.equal(suggestedPosition("constructor", items[0]!), 0);
+});
+test("directory summaries keep sources and bodies on detail pages, and isolate introductions", () => {
+  const entries = Array.from({ length: 82 }, (_, i) => ({
+    id: String(i),
+    slug: "synthetic-" + i,
+    title: "Example",
+    kind: i === 0 ? "industry_introduction" : "guide",
+    industrySlugs: [i === 0 ? "retail-wholesale" : "other"],
+    body: "test ".repeat(400),
+    sources: [{ title: "Example source" }],
+    reviewedAt: "2026-12-01",
+    summary: "Example summary",
+  }));
+  const cards = ListResourceSummariesResponse.parse(resourceSummaries(entries));
+  assert.equal(cards.length, 82);
+  assert.ok(
+    cards.every((r) => r.sourceCount === 1 && !("body" in r || "sources" in r || "introduction" in r)),
+  );
+  assert.ok(JSON.stringify(cards).length < JSON.stringify(entries).length / 2);
+  const one = resourceSummaries(entries, "retail-wholesale");
+  assert.equal(one.length, 1);
+  assert.equal(one[0]!.introduction, entries[0]!.body);
+  assert.deepEqual(resourceSummaries(entries, "unknown"), []);
+});
 test("synthetic already-eligible catalogue metadata produces nonzero counts, filters and pagination", () => {
   const rows = Array.from({ length: 23 }, (_, i) => ({
     id: `synthetic-${i}`,

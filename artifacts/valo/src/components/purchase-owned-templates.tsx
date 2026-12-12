@@ -6,50 +6,81 @@ import { formatCount } from "@/lib/format";
 import { basePath } from "@/lib/env";
 import { StartTemplateDocument } from "./start-template-document";
 
-export function OwnedChoice({ file }: { file: OwnedCheckoutDownload }) {
-  const [downloadError, setDownloadError] = useState<string | null>(null);
-  function triggerDownload(url: string, fallback: string) {
-    setDownloadError(null);
-    void downloadAuthenticatedFile(url, fallback).then((outcome) => {
-      if (!outcome.ok) setDownloadError(outcome.message);
-    });
+function OwnedDownloads({ file, checkout = false }: { file: OwnedCheckoutDownload; checkout?: boolean }) {
+  const [pending, setPending] = useState<string | null>(null);
+  const [error, setError] = useState<{ url: string; message: string } | null>(null);
+  const busy = useRef(false);
+
+  async function download(url: string) {
+    if (busy.current) return;
+    busy.current = true;
+    setError(null);
+    setPending(url);
+    try {
+      const outcome = await downloadAuthenticatedFile(
+        basePath + url,
+        url === file.pdfDownloadPath ? "valo-template.pdf" : "valo-template.docx",
+      );
+      if (!outcome.ok) setError({ url, message: outcome.message });
+    } finally {
+      busy.current = false;
+      setPending(null);
+    }
   }
+  const link = (url: string, label: string, pdf = false) => (
+    <a
+      href={basePath + url}
+      aria-label={checkout ? undefined : label + " for " + file.title}
+      data-testid={checkout ? (pdf ? "checkout-download-pdf" : "checkout-download") : undefined}
+      aria-busy={pending === url || undefined}
+      aria-disabled={!!pending || undefined}
+      className={checkout && !pdf ? "btn btn-primary" : "btn btn-secondary"}
+      onClick={(e) => {
+        e.preventDefault();
+        void download(url);
+      }}
+    >
+      <Download className="h-4 w-4" aria-hidden /> {label}
+    </a>
+  );
+  return (
+    <>
+      {link(
+        file.downloadPath,
+        file.pdfDownloadPath ? "Download Word template" : "Download original template",
+      )}
+      {file.pdfDownloadPath && link(file.pdfDownloadPath, "Download PDF", true)}
+      {pending && (
+        <p role="status" className="w-full text-sm">
+          Downloading {file.title}…
+        </p>
+      )}
+      {error && (
+        <div className="w-full text-sm">
+          <p className="text-destructive" role="alert">
+            {error.message}
+          </p>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm mt-2"
+            onClick={() => void download(error.url)}
+          >
+            Retry download<span className="sr-only"> for {file.title}</span>
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function OwnedChoice({ file }: { file: OwnedCheckoutDownload }) {
   return (
     <li className="rounded-md border border-border bg-card p-5">
       <h3 className="font-display text-2xl">{file.title}</h3>
       <p className="my-3 text-sm font-medium text-primary">Your workspace owns this edition.</p>
       <div className="flex flex-wrap gap-2">
-        <a
-          href={basePath + file.downloadPath}
-          className="btn btn-primary"
-          data-testid="checkout-download"
-          onClick={(e) => {
-            e.preventDefault();
-            triggerDownload(basePath + file.downloadPath, "valo-template.docx");
-          }}
-        >
-          <Download className="h-4 w-4" aria-hidden />{" "}
-          {file.pdfDownloadPath ? "Download Word template" : "Download original template"}
-        </a>
-        {file.pdfDownloadPath && (
-          <a
-            href={basePath + file.pdfDownloadPath}
-            className="btn btn-secondary"
-            data-testid="checkout-download-pdf"
-            onClick={(e) => {
-              e.preventDefault();
-              triggerDownload(basePath + file.pdfDownloadPath!, "valo-template.pdf");
-            }}
-          >
-            <Download className="h-4 w-4" aria-hidden /> Download PDF
-          </a>
-        )}
+        <OwnedDownloads file={file} key={file.downloadPath} checkout />
       </div>
-      {downloadError && (
-        <p role="alert" className="mt-3 text-sm text-destructive">
-          {downloadError}
-        </p>
-      )}
     </li>
   );
 }
@@ -62,17 +93,11 @@ export function MyTemplates({
   standalone?: boolean;
 }) {
   const [search, setSearch] = useState("");
-  const [downloadError, setDownloadError] = useState<string | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
-  function triggerTemplateDownload(url: string, fallback: string) {
-    setDownloadError(null);
-    void downloadAuthenticatedFile(url, fallback).then((outcome) => {
-      if (!outcome.ok) setDownloadError(outcome.message);
-    });
-  }
+  const [guidedOnly, setGuidedOnly] = useState(false);
   const query = search.trim().toLowerCase();
   const files = [...editions.values()]
-    .filter((file) => file.title.toLowerCase().includes(query))
+    .filter((file) => (!guidedOnly || !!file.guidedStart) && file.title.toLowerCase().includes(query))
     .sort((a, b) => a.title.localeCompare(b.title, "en-NG") || a.edition.localeCompare(b.edition));
   return (
     <section className="mb-8" aria-labelledby="my-templates">
@@ -118,6 +143,12 @@ export function MyTemplates({
           )}
         </div>
       </div>
+      {(guidedOnly || [...editions.values()].some((file) => file.guidedStart)) && (
+        <label className="mb-4 inline-flex gap-2 items-center text-sm">
+          <input type="checkbox" checked={guidedOnly} onChange={(e) => setGuidedOnly(e.target.checked)} />
+          Only show templates I can start in Valo
+        </label>
+      )}
       <p
         role="status"
         className={
@@ -132,11 +163,6 @@ export function MyTemplates({
             ? "No owned editions match your search."
             : `${formatCount(files.length)} ${files.length === 1 ? "edition" : "editions"} available to download.`}
       </p>
-      {downloadError && (
-        <p role="alert" className="mb-3 text-sm text-destructive">
-          {downloadError}
-        </p>
-      )}
       {files.length > 0 && (
         <ul className="grid gap-3 md:grid-cols-2">
           {files.map((file) => (
@@ -146,6 +172,9 @@ export function MyTemplates({
             >
               <div className="p-4 sm:p-5">
                 <h3 className="font-display break-words text-2xl leading-tight">{file.title}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {file.guidedStart ? "Guided draft and original file" : "File download only"}
+                </p>
                 {(file.downloadVersion ?? file.carried?.version) && (
                   <p className="mt-1.5 font-mono text-xs text-muted-foreground">
                     Edition {file.downloadVersion ?? file.carried?.version}
@@ -153,36 +182,13 @@ export function MyTemplates({
                 )}
               </div>
               <div className="flex flex-wrap items-start gap-2 border-t border-border p-4">
-                <a
-                  href={basePath + file.downloadPath}
-                  aria-label={`Download ${file.pdfDownloadPath ? "Word template" : "original template"} for ${file.title}`}
-                  className="btn btn-secondary shrink-0"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    triggerTemplateDownload(basePath + file.downloadPath, "valo-template.docx");
-                  }}
-                >
-                  <Download className="h-4 w-4" aria-hidden />{" "}
-                  {file.pdfDownloadPath ? "Download Word template" : "Download original template"}
-                </a>
-                {file.pdfDownloadPath && (
-                  <a
-                    href={basePath + file.pdfDownloadPath}
-                    aria-label={`Download PDF for ${file.title}`}
-                    className="btn btn-secondary shrink-0"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      triggerTemplateDownload(basePath + file.pdfDownloadPath!, "valo-template.pdf");
-                    }}
-                  >
-                    <Download className="h-4 w-4" aria-hidden /> Download PDF
-                  </a>
-                )}
+                <OwnedDownloads file={file} key={file.downloadPath} />
                 {file.guidedStart && (
                   <StartTemplateDocument
                     templateId={file.guidedStart.templateId}
                     title={file.title}
                     ownedEdition={file.guidedStart.edition}
+                    matchesEdition={file.guidedStart.matchesEdition}
                   />
                 )}
               </div>

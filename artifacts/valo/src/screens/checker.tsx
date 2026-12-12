@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useLocation, useSearch } from "wouter";
 import { useUser } from "@clerk/react";
 import {
@@ -41,6 +42,8 @@ import { NameQuestionsNeedSignIn, RuleQuestions } from "@/components/rule-questi
 import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog";
 import { richQuestionTarget, type RichCheckerFacts } from "@/lib/rich-checker";
 import { Notice } from "@/components/states";
+import { DOCK_BUTTON } from "@/components/site-chrome";
+import { basePath } from "@/lib/env";
 import { describeError } from "@/lib/api";
 import { clearCheckerHandoff, readCheckerHandoff, stashCheckerHandoff } from "@/lib/checker-handoff";
 import { CheckerAccountActions } from "@/components/checker-account-actions";
@@ -139,7 +142,14 @@ function RequirementsCheck({
   const [own, setOwn] = useState(false);
   const [asking, setAsking] = useState<"start-over" | "fill-in" | null>(null);
   const [step, setStep] = useState(example ? REVIEW : 0);
-  const [result, setResult] = useState<{ r: AssessmentResult; sig: string } | null>(null);
+  const [result, setResult] = useState<{ r: AssessmentResult; sig: string; facts: RichCheckerFacts } | null>(
+    null,
+  );
+  const [exploring, setExploring] = useState(false);
+  const [phoneAction, setPhoneAction] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setPhoneAction(document.getElementById("checker-phone-action"));
+  }, []);
   const [filledIn, setFilledIn] = useState(false);
   const [amountText, setAmountText] = useState("");
   const [amountError, setAmountError] = useState<string | null>(null);
@@ -168,16 +178,18 @@ function RequirementsCheck({
     },
   });
   const profile = isSignedIn ? (ws.data?.profile ?? null) : null;
-  // The released rules the check uses today, read once: only their questions are asked (RUL-001).
+  // Recheck on return. A rule may be released, withdrawn or expire while this tab is hidden.
   const rulesInUse = useListCheckerRulesInUse({
     query: {
       queryKey: getListCheckerRulesInUseQueryKey(),
-      staleTime: Infinity,
-      refetchOnWindowFocus: false,
+      staleTime: 0,
+      refetchOnWindowFocus: "always",
       retry: 1,
     },
   });
   const rules = rulesInUse.data?.rules;
+  const unavailable = rulesInUse.isError || (!rulesInUse.isPending && !Array.isArray(rules));
+  const empty = !unavailable && rules?.length === 0;
   /** The kinds of rule in use, each with its rules' titles. */
   const inUse = useMemo(() => {
     const titles = new Map<RuleFamily, string[]>();
@@ -212,12 +224,15 @@ function RequirementsCheck({
     () => progressOf(facts, skipped, final, askedNow),
     [facts, skipped, final, askedNow],
   );
-  const sig = JSON.stringify(final);
-  const stale = result && result.sig !== sig;
+  const sig = JSON.stringify([final, rulesInUse.data, unavailable, lagosToday()]);
+  const stale = !!result && (result.sig !== sig || !!amountError);
+  const blocked = stale || preview.isPending || preview.isError || rulesInUse.isFetching;
   /** Answers that only this page holds: starting over would lose them. */
   const mine = own || !!facts.rich;
   const untouched = !mine && !filledIn && !result && step === (example ? REVIEW : 0);
-  const navigation = useUnsavedNavigation(() => !leavingForAuth.current && mine && (!result || !!stale));
+  const navigation = useUnsavedNavigation(
+    () => !leavingForAuth.current && (example ? mine && (!result || stale) : mine || !!result),
+  );
 
   function loadHandoff() {
     const handoff = readCheckerHandoff();
@@ -300,6 +315,8 @@ function RequirementsCheck({
     setAmountText("");
     setAmountError(null);
     setResult(null);
+    setExploring(false);
+    setCopiedLiveBrief(false);
     setFilledIn(false);
     setPendingHandoff(null);
     if (!example) clearCheckerHandoff();
@@ -309,12 +326,15 @@ function RequirementsCheck({
   }
 
   function run() {
+    if (preview.isPending || amountError || rulesInUse.isFetching) return;
+    setCopiedLiveBrief(false);
     const body = { facts: final, asOfDate: lagosToday() };
     preview.mutate(
       { data: body },
       {
         onSuccess: (r) => {
-          if (currentAccount()) setResult({ r, sig: JSON.stringify(final) });
+          // Capture the submitted answers, even if the visitor edits them before the response.
+          if (currentAccount()) setResult({ r, sig, facts: body.facts });
         },
       },
     );
@@ -366,6 +386,17 @@ function RequirementsCheck({
   }
 
   const err = preview.error ? describeError(preview.error) : null;
+  const showQuestions =
+    !rulesInUse.isPending && ((!empty && (!unavailable || !example)) || exploring || mine || !!result);
+  const runDisabled = preview.isPending || !!amountError || rulesInUse.isFetching;
+  const nextDisabled = step === TURNOVER && !!amountError;
+  const runLabel = empty
+    ? "Review coverage gaps"
+    : result
+      ? "Check again"
+      : example
+        ? "Check example requirements"
+        : "Check my requirements";
   const lastYear = Number(lagosToday().slice(0, 4)) - 1;
   /** What every question takes from the page: the answers, which were skipped, and where an answer
    * goes. */
@@ -387,15 +418,88 @@ function RequirementsCheck({
     lastYear,
   };
 
-  return (
-    <div className="mx-auto max-w-6xl px-5 py-5 sm:py-10 lg:py-14 lg:px-8">
+  const frame = "mx-auto max-w-6xl px-5 py-5 sm:py-10 lg:py-14 lg:px-8";
+  const introduction = (
+    <>
       {/* Inside the workspace this is a page of its Requirements section; elsewhere it shows nothing. */}
       <WorkspaceNav />
+      {phoneAction &&
+        createPortal(
+          showQuestions ? (
+            <button
+              type="button"
+              className={DOCK_BUTTON + " btn-ink"}
+              onClick={() => (step === REVIEW ? run() : go(step + 1))}
+              disabled={step === REVIEW ? runDisabled : nextDisabled}
+              data-testid="button-dock-step"
+            >
+              {step === REVIEW ? runLabel : "Next step"}
+            </button>
+          ) : (
+            <a
+              href={basePath + "/compliance"}
+              className={DOCK_BUTTON + " btn-ink"}
+              data-testid="link-dock-compliance"
+            >
+              Browse requirements
+            </a>
+          ),
+          phoneAction,
+        )}
       <header className="reveal border-b border-border pb-4 sm:pb-6">
         <h1 className="font-display text-3xl leading-[1.08] sm:text-5xl">
           {example ? example.title : "Check your requirements"}
         </h1>
-        {example ? (
+        {rulesInUse.isPending ? (
+          <p role="status" className="mt-4">
+            Checking available topics…
+          </p>
+        ) : empty || unavailable ? (
+          <div className="mt-4 max-w-2xl space-y-3" data-testid="checker-availability">
+            <p role="status">
+              {unavailable
+                ? "We couldn’t load the available topics. Some questions may be missing."
+                : "Personalised checks are being prepared. You can read the guides and official sources now."}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {empty && "No rules are active. This does not mean you are exempt. "}
+              {example && "This fictional example may have no matching result."}
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <a className="font-medium text-primary underline" href={basePath + "/compliance"}>
+                Browse business requirements
+              </a>
+              <a className="font-medium text-primary underline" href={basePath + "/industries"}>
+                Browse industries
+              </a>
+              <a className="font-medium text-primary underline" href={basePath + "/library?type=template"}>
+                Browse templates
+              </a>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => void rulesInUse.refetch()}
+                disabled={rulesInUse.isFetching}
+                data-testid="button-retry-coverage"
+              >
+                {rulesInUse.isFetching ? "Checking…" : "Try again"}
+              </button>
+            </div>
+            {!showQuestions && !example && (
+              <button
+                type="button"
+                className="text-sm font-medium text-primary underline underline-offset-4"
+                data-testid="button-explore-questions"
+                onClick={() => {
+                  setExploring(true);
+                  show(step);
+                }}
+              >
+                Review questions without a personalised result
+              </button>
+            )}
+          </div>
+        ) : example ? (
           <div className="mt-4 max-w-2xl space-y-3">
             <p className="text-lg leading-relaxed text-muted-foreground">
               Fictional example. {example.summary} Change any of the suggested answers, then run the check.
@@ -409,11 +513,39 @@ function RequirementsCheck({
           </div>
         ) : (
           <p className="mt-2 max-w-2xl leading-relaxed text-muted-foreground">
-            See which requirements may apply to your business and why.
+            Check the topics listed below.
             {!isSignedIn && " You can start without an account."}
           </p>
         )}
+        {!unavailable && !!rules?.length && (
+          <details className="mt-2 max-w-2xl text-sm" data-testid="checker-topics">
+            <summary className="cursor-pointer font-medium text-primary">
+              What this covers and what it leaves out
+            </summary>
+            <ul className="my-2 list-disc pl-5">
+              {rules.map((rule) => (
+                <li key={rule.ruleId}>
+                  {rule.title}
+                  {rule.family === "businessName" && !isSignedIn && " (sign in to answer name questions)"}
+                </li>
+              ))}
+            </ul>
+            <p>
+              Only these topics are checked. For other requirements,{" "}
+              <a className="underline" href={basePath + "/compliance"}>
+                read the guides and official sources
+              </a>
+              .
+            </p>
+          </details>
+        )}
       </header>
+    </>
+  );
+  if (!showQuestions) return <div className={frame}>{introduction}</div>;
+  return (
+    <div className={frame}>
+      {introduction}
       {loadedPreviousCheck && (
         <Notice className="mt-6" tone="forest" title="Loaded from your earlier saved check">
           Edit any answer below, then select <strong>Check my requirements</strong> to see what changes. Your
@@ -431,7 +563,7 @@ function RequirementsCheck({
         open={navigation.blocked}
         busy={preview.isPending}
         title="Leave your requirements answers?"
-        description="You have answers on this page that have not been checked yet. Stay here to finish, or leave and discard them."
+        description="This page holds your unsaved answers and any result. Stay here to keep them, or leave and discard them."
         onStay={navigation.stay}
         onDiscard={navigation.proceed}
       />
@@ -594,11 +726,9 @@ function RequirementsCheck({
                   />
                 ),
             )}
-            {rulesInUse.isError && RULE_STEP_NUMBERS.has(step) && (
+            {unavailable && RULE_STEP_NUMBERS.has(step) && (
               <Notice title="Some questions could not be loaded">
-                Some requirements ask questions of their own, and they could not be loaded just now. You can
-                still check your requirements: those requirements will say what more they need. Reload the
-                page to try again.
+                You can continue with the general questions or try loading the topics again above.
               </Notice>
             )}
             {step === REVIEW && (
@@ -628,7 +758,7 @@ function RequirementsCheck({
                 type="button"
                 className="btn btn-primary"
                 onClick={() => go(step + 1)}
-                disabled={step === TURNOVER && !!amountError}
+                disabled={nextDisabled}
                 data-testid="button-next"
               >
                 Continue
@@ -639,11 +769,11 @@ function RequirementsCheck({
                 type="button"
                 className="btn btn-primary"
                 onClick={run}
-                disabled={preview.isPending || !!amountError}
+                disabled={runDisabled}
                 data-testid="button-run"
               >
                 {preview.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                {result ? "Check again" : example ? "Check example requirements" : "Check my requirements"}
+                {runLabel}
               </button>
             )}
           </div>
@@ -669,13 +799,13 @@ function RequirementsCheck({
           )}
 
           {result && (
-            <section className="mt-10" aria-live="polite" aria-label="Results">
+            <section className={cn("mt-10", blocked && "no-print")} aria-live="polite" aria-label="Results">
               <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-3">
                   <h2 className="font-display text-3xl">{example ? "Example results" : "Results"}</h2>
                   {stale && (
                     <span className="pill pill-ochre" data-testid="status-stale">
-                      Answers changed since this result. Check again.
+                      Answers or available topics changed. Check again before using this result.
                     </span>
                   )}
                 </div>
@@ -683,10 +813,11 @@ function RequirementsCheck({
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
+                    disabled={blocked}
                     onClick={async () => {
                       const brief = formatRequirementsBrief({
                         result: result.r,
-                        facts: final as unknown as Record<string, unknown>,
+                        facts: result.facts as unknown as Record<string, unknown>,
                       });
                       try {
                         await navigator.clipboard.writeText(brief);
@@ -708,6 +839,7 @@ function RequirementsCheck({
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
+                    disabled={blocked}
                     onClick={() => window.print()}
                     data-testid="button-print-live-result"
                   >
@@ -743,10 +875,11 @@ function RequirementsCheck({
               />
               {isSignedIn ? (
                 <SavePanel
-                  facts={final}
+                  key={result.r.resultHash}
+                  facts={result.facts}
                   profileRevision={ws.data?.profileRevision ?? 0}
                   hasProfile={!!profile}
-                  stale={!!stale}
+                  stale={blocked}
                   follows={follows}
                 />
               ) : example ? (
