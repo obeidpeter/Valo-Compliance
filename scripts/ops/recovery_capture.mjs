@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { createHash, createHmac } from "node:crypto";
+import { createReadStream } from "node:fs";
 import { mkdir, readFile, writeFile, chmod, stat, realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
@@ -18,6 +19,11 @@ const hash = (x) =>
   createHash("sha256")
     .update(Buffer.isBuffer(x) || typeof x === "string" ? x : JSON.stringify(x))
     .digest("hex");
+async function hashFileStream(filePath) {
+  const digest = createHash("sha256");
+  for await (const chunk of createReadStream(filePath)) digest.update(chunk);
+  return digest.digest("hex");
+}
 const ident = (x) => '"' + x.replaceAll('"', '""') + '"';
 const safeEnv = Object.fromEntries(
   Object.entries(process.env).filter(([k]) => /^(PATH|LANG|LC_ALL|TMP|TEMP|LD_LIBRARY_PATH)$/.test(k)),
@@ -359,13 +365,23 @@ try {
       dump = join(bundle, "database.dump");
     await command(
       "pg_dump",
-      ["-Fc", "--snapshot", boundary.id, "--no-publications", "--no-subscriptions", "-f", dump],
+      [
+        "-Fc",
+        "--compress=0",
+        "--snapshot",
+        boundary.id,
+        "--no-publications",
+        "--no-subscriptions",
+        "-f",
+        dump,
+      ],
       backupEnvironment(),
     );
     await chmod(dump, 0o600);
-    const dumpBytes = await readFile(dump);
+    const dumpSize = (await stat(dump)).size;
     const maxDumpBytes = scope === "production" ? 2 * 1024 * 1024 * 1024 : 100 * 1024 * 1024;
-    assert.ok(dumpBytes.length <= maxDumpBytes, "BOUNDED_DUMP_REQUIRED");
+    assert.ok(dumpSize <= maxDumpBytes, "BOUNDED_DUMP_REQUIRED");
+    const dumpSha256 = await hashFileStream(dump);
     const payload = {
       version: 1,
       kind: `native-${store.scope}-snapshot-controls`,
@@ -373,7 +389,7 @@ try {
       sourceIdentitySha256: expectedIdentity,
       cutoff: boundary.cutoff,
       walCutoff: boundary.lsn,
-      databaseSha256: hash(dumpBytes),
+      databaseSha256: dumpSha256,
       objectIndexSha256: hash(await readFile(join(bundle, "object-index.json"))),
       privacyControls: controls,
       sourceSchema,
@@ -399,7 +415,7 @@ try {
       releaseSha,
       files: [
         ...captured.files,
-        { path: "database.dump", sha256: hash(dumpBytes), bytes: dumpBytes.length },
+        { path: "database.dump", sha256: dumpSha256, bytes: dumpSize },
         {
           path: "recovery-controls.json",
           sha256: hash(controlBytes),

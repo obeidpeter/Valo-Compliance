@@ -16,6 +16,7 @@ import sys
 import threading
 import time
 
+from operator_journal import error_code
 from recovery_archive import require, private_regular
 from replit_release import AUTOSCALE_TOPOLOGY
 
@@ -98,7 +99,9 @@ def process_environment(env, name=None):
 # The web app's own configuration: what its server reads, and nothing else. It opens no database, signs
 # no session and calls no provider, so no connection string, key or password reaches it.
 WEB_ENVIRONMENT = ('PATH', 'HOME', 'LANG', 'LC_ALL', 'TZ', 'NODE_ENV', 'BASE_PATH', 'VALO_ENVIRONMENT',
-                   'VALO_TRUSTED_ORIGIN', 'VALO_WORKER_TOPOLOGY', 'CLERK_PUBLISHABLE_KEY', 'CLERK_PROXY_URL')
+                   'VALO_TRUSTED_ORIGIN', 'VALO_WORKER_TOPOLOGY', 'VALO_PAGE_TIMING', 'CLERK_PUBLISHABLE_KEY',
+                   'CLERK_PROXY_URL')
+MAX_LOG_BYTES = 10_000_000
 
 
 def service_port(env, name):
@@ -183,11 +186,16 @@ def recover_previous(state, grace=STOP_GRACE_SECONDS, maximum_services=len(SERVI
         current = process_identity(record['pid'])
         if current and current != record:
             continue  # PID reuse is not permission to signal an unrelated process.
-        if current:
+        if current or group_alive(record['pid']):
             try: os.killpg(record['pid'], signal.SIGTERM)
             except ProcessLookupError: pass
         until = time.monotonic() + grace
         while group_alive(record['pid']) and time.monotonic() < until: time.sleep(0.05)
+        if group_alive(record['pid']):
+            try: os.killpg(record['pid'], signal.SIGKILL)
+            except ProcessLookupError: pass
+            kill_until = time.monotonic() + KILL_CONFIRM_SECONDS
+            while group_alive(record['pid']) and time.monotonic() < kill_until: time.sleep(0.05)
         require(not group_alive(record['pid']), 'PREVIOUS_HOST_GROUP_STILL_PRESENT')
 
 
@@ -226,6 +234,10 @@ def supervise(commands, cwd, env, state, stopped, grace=STOP_GRACE_SECONDS, rest
     def start(name):
         log = state / (name + '-private.log')
         require(not log.is_symlink(), 'HOST_LOG_LINK_FORBIDDEN')
+        if log.exists() and log.stat().st_size >= MAX_LOG_BYTES:
+            rotated = state / (name + '-private.log.1')
+            require(not rotated.is_symlink(), 'HOST_LOG_LINK_FORBIDDEN')
+            log.replace(rotated)
         logs[name] = log.open('ab')
         guarded = [sys.executable, str(Path(__file__).with_name('parent_guard.py')), str(os.getpid()), *commands[name]]
         children[name] = subprocess.Popen(guarded, cwd=cwd, env=(environments or {}).get(name, env), stdin=subprocess.DEVNULL,
@@ -314,6 +326,6 @@ if __name__ == '__main__':
     try:
         require(len(sys.argv) == 2, 'HOST_CONFIG_PATH_REQUIRED')
         run(Path(sys.argv[1]), dict(os.environ), stopped)
-    except Exception:
-        print('RUNTIME_HOST_FAILED', file=sys.stderr)
+    except Exception as error:
+        print(f'RUNTIME_HOST_FAILED:{error_code(error)}', file=sys.stderr)
         sys.exit(1)

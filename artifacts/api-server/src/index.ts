@@ -44,8 +44,11 @@ const stopCounting = allows("request-counts") ? startRequestCountWriter(logger) 
 // at all (docs/architecture/page-timing.md).
 const stopTimings = pageTimingsOn() ? startPageTimingWriter(logger) : async () => {};
 
+let stopping = false;
 for (const signal of ["SIGTERM", "SIGINT"] as const)
   process.once(signal, () => {
+    if (stopping) return;
+    stopping = true;
     // The last minute's counts are written once no request is left, then DB pools close cleanly.
     server.close(
       () =>

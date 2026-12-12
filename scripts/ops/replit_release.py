@@ -26,16 +26,16 @@ RUNTIME_ENV = (*HOST_ENV, 'NODE_ENV', 'LOG_LEVEL', 'CLERK_SECRET_KEY', 'CLERK_PU
                'VALO_LIVE_PAYMENTS', 'VALO_BUSINESS_NAME', 'VALO_BUSINESS_REGISTRATION', 'VALO_BUSINESS_ADDRESS',
                'VALO_BUSINESS_CONTACT', 'VALO_CUSTOMER_AI_ENABLED', 'VALO_EMAIL_MODE', 'VALO_EMAIL_OUTBOX_ENABLED',
                'VALO_EMAIL_FROM', 'VALO_EMAIL_TEST_RECIPIENT', 'VALO_EMAIL_WEBHOOK_SECRET', 'VALO_MESSAGE_SENDER',
-               'VALO_ACCESS_REPLIES', 'VALO_PAGE_TIMING', 'VALO_WORKER_TOPOLOGY', 'VALO_WORKER_REPLICAS',
-               'VALO_EXPORT_CONCURRENCY', 'VALO_EXTERNAL_MONITORING', 'VALO_WORKER_MONITOR_URL',
+               'VALO_ACCESS_REPLIES', 'VALO_PAGE_TIMING', 'VALO_API_REPLICAS', 'VALO_WORKER_TOPOLOGY',
+               'VALO_WORKER_REPLICAS', 'VALO_EXPORT_CONCURRENCY', 'VALO_EXTERNAL_MONITORING', 'VALO_WORKER_MONITOR_URL',
                'VALO_OPERATIONS_MONITOR_URL', 'VALO_RUNTIME_ACTIVATION', 'VALO_RELEASE_SHA',
                'VALO_PRODUCTION_DATABASE_ID', 'VALO_STAGING_DATABASE_ID', 'VALO_ISOLATED_RECOVERY')
 LIMITS = ('PUBLIC_SUPPORT', 'PUBLIC_SUPPORT_DAY', 'PUBLIC_SUPPORT_SOCKET', 'PUBLIC_SUPPORT_SOCKET_DAY',
           'PUBLIC_SUPPORT_ALL', 'PUBLIC_SUPPORT_ALL_DAY', 'ANONYMOUS_READ', 'AUTHENTICATED_READ',
           'PAGE_RENDER_READ', 'CUSTOMER_AI', 'CHECKOUT_CREATE', 'CHECKOUT_CREATE_DAY', 'EXPORT_CREATE',
-          'PROFILE_WRITE', 'DOCUMENT_WRITE', 'DOCUMENT_WRITE_DAY', 'SUPPORT_WRITE', 'SUPPORT_WRITE_DAY',
-          'STAFF_SUPPORT_WRITE', 'STAFF_SUPPORT_WRITE_DAY', 'ACCESS_REPLY_DAY', 'REFUND_CREATE',
-          'REFUND_CREATE_DAY', 'UNSUBSCRIBE_LINK', 'PAGE_TIMING', 'PAGE_TIMING_ALL')
+          'PROFILE_WRITE', 'PROFILE_WRITE_DAY', 'DOCUMENT_WRITE', 'DOCUMENT_WRITE_DAY', 'SUPPORT_WRITE',
+          'SUPPORT_WRITE_DAY', 'STAFF_SUPPORT_WRITE', 'STAFF_SUPPORT_WRITE_DAY', 'ACCESS_REPLY_DAY',
+          'REFUND_CREATE', 'REFUND_CREATE_DAY', 'UNSUBSCRIBE_LINK', 'PAGE_TIMING', 'PAGE_TIMING_ALL')
 
 
 def select(env, names):
@@ -159,10 +159,9 @@ def ingress_configuration(env, launched):
                                          'set': {'Host': [origin.hostname], 'X-Forwarded-Host': [origin.hostname],
                                                  'X-Forwarded-Proto': ['https'],
                                                  'X-Forwarded-For': ['{http.vars.client_ip}']}}}}
-        if env.get('VALO_WORKER_TOPOLOGY') == AUTOSCALE_TOPOLOGY:
-            # A cold instance starts the upstreams alongside the ingress. Retry dialing through cold Node/DB boot.
-            proxy['load_balancing'] = {'try_duration': '8s', 'try_interval': '75ms',
-                                       'retry_match': [{'method': ['GET', 'HEAD']}]}
+        # Upstreams start alongside Caddy on both Autoscale and Reserved VM; retry dialing through cold boot.
+        proxy['load_balancing'] = {'try_duration': '8s', 'try_interval': '75ms',
+                                   'retry_match': [{'method': ['GET', 'HEAD']}]}
         return {**({'match': [{'path': paths}]} if paths else {}), 'handle': [proxy], 'terminal': True}
 
     # During rehearsal even a request for a static Next asset goes through the API's existing launch gate.

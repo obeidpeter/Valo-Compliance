@@ -10,6 +10,8 @@ import {
   type OperationsInstall,
 } from "../lib/valo-production-bootstrap";
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { releaseMigrationsFolder } from "../platform/database-migrations";
 import { runtimeProfile } from "../platform/valo-development-runtime";
 import {
   rehearsalConfiguration,
@@ -101,7 +103,7 @@ try {
     result = await syncOperationalSchedules(query, environment(), (q) => syncOperationsQueue(q, domains));
   else {
     const construction = await readFile(
-      new URL("../../../lib/db/drizzle/pg-boss-development.sql", import.meta.url),
+      join(releaseMigrationsFolder(import.meta.dirname), "pg-boss-development.sql"),
       "utf8",
     );
     await prepareEmptyQueue(

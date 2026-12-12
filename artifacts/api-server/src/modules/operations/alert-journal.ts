@@ -35,6 +35,24 @@ export async function publishAlertChanges(
     .onConflictDoNothing({ target: valoOperationalAlerts.id });
 }
 
+/** Reads the currently active alert codes from the durable DB alert journal (used to seed local state after restart). */
+export async function readActiveAlertCodes(database: Pick<typeof db, "selectDistinctOn"> = db) {
+  try {
+    const latest = await database
+      .selectDistinctOn([valoOperationalAlerts.code])
+      .from(valoOperationalAlerts)
+      .orderBy(
+        valoOperationalAlerts.code,
+        desc(valoOperationalAlerts.raisedAt),
+        desc(valoOperationalAlerts.recordedAt),
+      );
+    return latest.filter((row) => row.state === "active").map((row) => row.code);
+  } catch {
+    // Best-effort seed: if the journal table is absent or unreachable, fall back to an empty active list.
+    return [];
+  }
+}
+
 function shown(row: ValoOperationalAlert) {
   return {
     id: row.id,

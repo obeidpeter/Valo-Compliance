@@ -77,12 +77,14 @@ def inspect_bundle(bundle):
         require(info.st_uid == os.getuid() and not info.st_mode & 0o077, "PRIVATE_BUNDLE_DIRECTORY_REQUIRED")
     manifest_path = bundle / "manifest.json"
     private_regular(manifest_path)
-    require(manifest_path.stat().st_size <= 4_000_000, "MANIFEST_TOO_LARGE")
+    require(manifest_path.stat().st_size <= 32_000_000, "MANIFEST_TOO_LARGE")
     manifest = json.loads(manifest_path.read_text("utf-8"))
     require(isinstance(manifest, dict) and set(manifest) == {"version", "scope", "releaseSha", "files"}
             and manifest["version"] == 1 and manifest["scope"] in ("synthetic", "development", "production")
             and isinstance(manifest["releaseSha"], str) and re.fullmatch(r"[a-f0-9]{40}", manifest["releaseSha"])
             and isinstance(manifest["files"], list), "MANIFEST_INVALID")
+    if manifest["scope"] != "production":
+        require(manifest_path.stat().st_size <= 4_000_000, "MANIFEST_TOO_LARGE")
     files = {}
     for entry in manifest["files"]:
         require(isinstance(entry, dict) and set(entry) == {"path", "sha256", "bytes"}, "MANIFEST_ENTRY_INVALID")
@@ -164,9 +166,8 @@ def backup_and_verify(bundle, receipt_path, env):
     require(receipt_path.is_absolute() and receipt_path == receipt_path.resolve() and not receipt_path.exists()
             and not receipt_path.is_relative_to(bundle) and receipt_path.parent.is_dir(), "NEW_PRIVATE_RECEIPT_PATH_REQUIRED")
     run_id = str(uuid.uuid4())
-    # New independent restore directory and --no-cache force repository read-back.
-    # Nothing is restored into the source or into a live database/object namespace.
-    with tempfile.TemporaryDirectory(prefix="valo-archive-") as scratch_name:
+    # Stage temporary tar and read-back under the private receipt parent rather than small /tmp tmpfs.
+    with tempfile.TemporaryDirectory(prefix="valo-archive-", dir=receipt_path.parent) as scratch_name:
         scratch = Path(scratch_name)
         archive = scratch / "recovery-bundle.tar"
         create_tar(bundle, files, archive)

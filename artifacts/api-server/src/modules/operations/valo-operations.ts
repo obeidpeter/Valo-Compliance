@@ -2,12 +2,13 @@ import { mkdir, open, readFile, rename, unlink, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { assertApplicationRuntime, runtimeEnvironment } from "../../platform/valo-runtime-activation";
+import { launchedProduction } from "../../platform/profile-capabilities";
 import { workerReadiness, type WorkerHeartbeat } from "../../platform/valo-worker-health";
 import { quotaLimit, type QuotaBucket } from "../../lib/valo-quota-policy";
 import { PRIVACY_REQUEST_AIM_DAYS } from "../../lib/valo-privacy-state";
 import { COMMERCIAL_SETTINGS } from "../commercial-settings";
 import { previewExportDirectory } from "../../platform/preview-export-storage";
-import { setting } from "../../platform/settings";
+import { environment, setting } from "../../platform/settings";
 const configuredDirectory = setting("VALO_OPERATIONS_DIR");
 const previewDirectory = previewExportDirectory();
 export const operationsDirectory = configuredDirectory
@@ -401,7 +402,7 @@ export async function collectOperationalSample(
       {
         development: "development-project-local",
         staging: "staging-local",
-        production: "production-rehearsal-local",
+        production: launchedProduction(environment()) ? "production-local" : "production-rehearsal-local",
       } as const
     )[runtimeEnvironment()],
     worker,
@@ -737,7 +738,7 @@ async function underAlertFileLock<T>(directory: string, work: () => Promise<T>) 
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const lock = join(directory, "alerts.lock");
   let acquired = false;
-  for (let n = 0; n < 200 && !acquired; n++) {
+  for (let n = 0; n < 300 && !acquired; n++) {
     try {
       const fd = await open(lock, "wx", 0o600);
       await fd.writeFile(String(process.pid));
@@ -747,7 +748,7 @@ async function underAlertFileLock<T>(directory: string, work: () => Promise<T>) 
       if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
       try {
         const st = await stat(lock);
-        if (Date.now() - st.mtimeMs > 5000) {
+        if (Date.now() - st.mtimeMs > 500) {
           const pid = Number(await readFile(lock, "utf8"));
           let alive = false;
           if (Number.isSafeInteger(pid) && pid > 0)
@@ -765,7 +766,7 @@ async function underAlertFileLock<T>(directory: string, work: () => Promise<T>) 
       } catch {
         // Expected race: another process released or replaced the lock; retry below.
       }
-      await new Promise((r) => setTimeout(r, 10));
+      await new Promise((r) => setTimeout(r, 20));
     }
   }
   if (!acquired) throw Error("INTERNAL_ALERT_LOCK_UNAVAILABLE");
@@ -775,13 +776,36 @@ async function underAlertFileLock<T>(directory: string, work: () => Promise<T>) 
     await unlink(lock);
   }
 }
-/** The journal as the file holds it, or an empty one where there is no file yet. */
-async function readAlertState(file: string): Promise<AlertState> {
+/**
+ * Routine business-queue or single-caller informational indicators that belong in the staff alert
+ * journal but should not mark the external uptime/operations monitor down.
+ */
+export const NON_PAGING_ALERTS = new Set([
+  "NEW_ENQUIRIES_DETECTED",
+  "ROLE_CHANGES_DETECTED",
+  "SIGNATURE_FAILURES_DETECTED",
+  "BULK_EXPORTS_DETECTED",
+  "PAYMENT_ACTIVITY_DETECTED",
+  "AI_ACTIVITY_DETECTED",
+]);
+
+/** Filters active alert codes down to operational/incident alerts that should page an external monitor. */
+export function pagingAlerts(active: readonly string[]) {
+  return active.filter((code) => !NON_PAGING_ALERTS.has(code));
+}
+
+/** The journal as the file holds it, or seeded from `seedActive` when there is no file yet. */
+async function readAlertState(file: string, seedActive?: () => Promise<string[]>): Promise<AlertState> {
   let stored: StoredAlertState = { sequence: 0, published: 0, active: [], events: [] };
+  let missing = false;
   try {
     stored = JSON.parse(await readFile(file, "utf8"));
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw Error("INTERNAL_ALERT_HISTORY_UNREADABLE");
+    missing = true;
+  }
+  if (missing && seedActive) {
+    stored = { ...stored, active: [...new Set(await seedActive())] };
   }
   // A journal written before changes were numbered: number its changes by their place, the last being
   // the journal's count. None of them has been copied yet.
@@ -794,14 +818,22 @@ async function readAlertState(file: string): Promise<AlertState> {
     })),
   };
 }
-export async function recordOperationalAlerts(sample: OperationalSample, directory = operationsDirectory) {
+export async function recordOperationalAlerts(
+  sample: OperationalSample,
+  directory = operationsDirectory,
+  seedActive?: () => Promise<string[]>,
+) {
   assertApplicationRuntime();
   return underAlertLock(directory, () =>
-    recordOperationalAlertsLocked(sample, join(directory, "alerts.json")),
+    recordOperationalAlertsLocked(sample, join(directory, "alerts.json"), seedActive),
   );
 }
-async function recordOperationalAlertsLocked(sample: OperationalSample, file: string) {
-  let state = await readAlertState(file);
+async function recordOperationalAlertsLocked(
+  sample: OperationalSample,
+  file: string,
+  seedActive?: () => Promise<string[]>,
+) {
+  let state = await readAlertState(file, seedActive);
   const active: string[] = [];
   if (sample.database.status !== "ok" || sample.database.value !== 1) active.push("DATABASE_UNAVAILABLE");
   if (sample.worker.status !== "healthy") active.push("WORKER_UNAVAILABLE");

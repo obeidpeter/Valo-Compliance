@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from operator_journal import JOURNAL_NAME, verify
 from recovery_archive import create_tar, inspect_bundle
-from recovery_restore import unpack_verified_archive
+from recovery_restore import SCOPE_LIMITS, unpack_verified_archive
 
 WHO = {'operator': 'synthetic-operator', 'reason': 'Synthetic restore drill of a pinned archive.'}
 
@@ -77,6 +77,13 @@ class RestoreTest(unittest.TestCase):
             self.assertFalse((root / 'outside').exists())
             # A refused archive is refused before anything is unpacked, so the journal holds only the restore.
             self.assertEqual(verify(journal)['entries'], 2)
+
+    def test_production_restore_bounds_cover_production_capture_ceilings(self):
+        prod = SCOPE_LIMITS['production']
+        self.assertGreaterEqual(prod['max_entries'], 50_004)
+        self.assertGreaterEqual(prod['max_file_bytes'], 2 * 1024 * 1024 * 1024)
+        self.assertGreaterEqual(prod['max_total_bytes'], (5 + 2) * 1024 * 1024 * 1024)
+        self.assertGreaterEqual(prod['max_archive_bytes'], prod['max_total_bytes'])
 
 
 if __name__ == '__main__':

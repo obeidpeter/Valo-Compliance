@@ -16,7 +16,8 @@ from recovery_archive import ArchiveError, require
 from replit_release import API_PORT, AUTOSCALE_TOPOLOGY, WEB_PORT, restricted_dsn
 from replit_source import prepare
 
-DEFAULT_REPLIT_PROXY_CIDRS = '34.0.0.0/8,35.184.0.0/13,10.0.0.0/8,172.16.0.0/12'
+# Private VPC proxy hops only; never trust broad public cloud ranges by default.
+DEFAULT_REPLIT_PROXY_CIDRS = '10.0.0.0/8,172.16.0.0/12'
 ALLOWED_DSN_QUERY = ('sslmode', 'channel_binding', 'connect_timeout', 'application_name')
 PLACEHOLDER_WORDS = re.compile(
     r'(?:^|[^a-z])(?:password|postgres|changeme|default|admin|letmein|qwerty|12345678)(?:$|[^a-z])',
@@ -185,6 +186,18 @@ def ensure_operator_dist(repo, env):
     require(build.returncode == 0, 'OPERATOR_DIST_BUILD_FAILED')
 
 
+FIXABLE_EMPTY_DB_GAPS = frozenset({'PUBLIC_MAY_CREATE_OBJECTS', 'CREATEROLE_SELF_GRANT_MUST_BE_EMPTY'})
+
+
+def should_harden_empty_database(payload):
+    gaps = set(payload.get('gaps') or [])
+    if not gaps or not (gaps <= FIXABLE_EMPTY_DB_GAPS):
+        return False
+    if payload.get('empty') is True or payload.get('target', {}).get('empty') is True:
+        return True
+    return 'EMPTY_DATABASE_REQUIRED' not in gaps and 'PUBLIC_SCHEMA_MISSING' not in gaps
+
+
 def prepare_empty_database_privileges(repo, owner_url, base_env):
     script = """
 import pg from 'pg';
@@ -281,9 +294,7 @@ def run_setup(args, env):
         preflight = run_node(repo, [migrate_js, '--preflight-empty'], migrate_env)
         if preflight.returncode != 0:
             payload = json.loads(preflight.stdout.strip().splitlines()[-1]) if preflight.stdout.strip() else {}
-            fixable = {'PUBLIC_MAY_CREATE_OBJECTS', 'CREATEROLE_SELF_GRANT_MUST_BE_EMPTY'}
-            gaps = set(payload.get('gaps') or [])
-            if payload.get('target', {}).get('empty') is True and gaps and gaps <= fixable:
+            if should_harden_empty_database(payload):
                 prepare_empty_database_privileges(repo, owner_url, base_env)
                 preflight = run_node(repo, [migrate_js, '--preflight-empty'], migrate_env)
         require(preflight.returncode == 0 or check.returncode == 3, 'EMPTY_DATABASE_PREFLIGHT_FAILED')

@@ -111,6 +111,32 @@ class ReplitPublishSetupTest(unittest.TestCase):
             setup.write_private_secrets_file(local_ok, {'NODE_ENV': 'production'}, repo, bundle)
             self.assertTrue(local_ok.is_file())
 
+    def test_empty_database_privilege_hardening_matches_preflight_json_and_cidrs_are_private(self):
+        import ipaddress
+        for cidr in setup.DEFAULT_REPLIT_PROXY_CIDRS.split(','):
+            self.assertTrue(ipaddress.ip_network(cidr.strip(), strict=False).is_private, cidr)
+        self.assertTrue(setup.should_harden_empty_database({
+            'preflight': 'empty database',
+            'ok': False,
+            'empty': True,
+            'gaps': ['PUBLIC_MAY_CREATE_OBJECTS', 'CREATEROLE_SELF_GRANT_MUST_BE_EMPTY'],
+            'existingRoles': [],
+        }))
+        self.assertTrue(setup.should_harden_empty_database({
+            'preflight': 'empty database',
+            'ok': False,
+            'gaps': ['PUBLIC_MAY_CREATE_OBJECTS'],
+            'existingRoles': [],
+        }))
+        self.assertFalse(setup.should_harden_empty_database({
+            'preflight': 'empty database',
+            'ok': False,
+            'empty': False,
+            'gaps': ['PUBLIC_MAY_CREATE_OBJECTS', 'EMPTY_DATABASE_REQUIRED'],
+            'existingRoles': [],
+        }))
+        self.assertFalse(setup.should_harden_empty_database({'ok': True, 'empty': True, 'gaps': []}))
+
 
 if __name__ == '__main__':
     unittest.main()
