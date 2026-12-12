@@ -1,0 +1,65 @@
+{
+  "description": "Known issues a release record names (OPS-005; artifacts/api-server/src/scripts/release-record.ts). The release owner keeps this list current: an entry leaves only when its issue is resolved, and a release record copies the list as committed at the release. Each entry restates what the repository already records; requirements lists the requirement IDs whose acceptance waits on it.",
+  "issues": [
+    {
+      "id": "KI-001",
+      "summary": "Production mode serves only /api/healthz until the owner approves the launch: the launch change is built (docs/architecture/launch-change.md) but applies only once LAUNCH_APPROVAL names the owner's approval of the launch checklist's exact text, which it does not. Public launch, production deployment and live payments (KI-013) are not enabled, and each needs the owner's approval.",
+      "requirements": []
+    },
+    {
+      "id": "KI-002",
+      "summary": "The production compatibility check has not run: identity callbacks, private storage, the background queue, browser binaries, database connection limits, backup and restore, domains and outbound provider calls are unproved on production hosting, which needs the owner's hosting approval.",
+      "requirements": ["OPS-007"]
+    },
+    {
+      "id": "KI-003",
+      "summary": "Nothing has been published through the reviewed route (decision 0014): it needs two passing AI reviews under an owner-approved finite AI allocation, none is approved, and it cannot release a regulatory guide. In development, decision 0018 lets a Content editor publish guides, industry introductions and templates after a preview, with no AI review and none of decision 0014's enhanced checks. A regulatory guide is released only on the owner's sign-off, on a source check of its exact text under a day old; in development a requirements-check rule can be too (decision 0020); four await sign-off.",
+      "requirements": ["EDP-005"]
+    },
+    {
+      "id": "KI-004",
+      "summary": "Customer AI drafting runs only inside an owner-approved finite AI allocation, or under the owner's standing daily drafting allowance (decision 0021). No allocation is approved and no daily amount is recorded, so no customer request reaches a model. The production preflight requires customer AI to be off.",
+      "requirements": []
+    },
+    {
+      "id": "KI-005",
+      "summary": "The 60-case editorial evaluation (EDP-010) has not run against a model. In its last retained run 14 of the 26 deterministic controls passed and 46 cases were blocked, a score of 14 of 60. The rest need real reviews under an owner-approved AI budget, a first template published with them, an independent check of the expected outcomes and, for 11 cases, official source texts not yet retained (decision 0015).",
+      "requirements": ["EDP-010"]
+    },
+    {
+      "id": "KI-006",
+      "summary": "Background PDF and whole-workspace exports require a supervised worker (replit-reserved-vm-same-app); on Replit Autoscale (replit-autoscale-web), Word (.docx) document exports run inline while background PDF and workspace archive exports remain paused, and production customer traffic stays closed pending launch approval (KI-001).",
+      "requirements": []
+    },
+    {
+      "id": "KI-007",
+      "summary": "Accessibility has automated checks only: axe-core, keyboard focus and phone-width layout on the public pages, the sign-in frames and the signed-in workspace and staff screens, and page titles after moving in the app, with the identity provider's own sign-in and account widgets not checked. No manual keyboard or assistive-technology review is recorded.",
+      "requirements": ["NFR-006"]
+    },
+    {
+      "id": "KI-008",
+      "summary": "The repository is public by owner decision (16 November 2026; private from 1 to 2 December 2026, and public again by the owner's decision of 2 December), so OPS-005's private repository does not hold, and whether main is protected is an account setting the repository cannot show.",
+      "requirements": ["OPS-005"]
+    },
+    {
+      "id": "KI-009",
+      "summary": "No requirement is accepted. Cited CI tests are partial evidence, and acceptance needs the owner's review of each requirement.",
+      "requirements": []
+    },
+    {
+      "id": "KI-011",
+      "summary": "Browsers are checked only in Playwright's own builds of Chromium, Firefox and WebKit on Linux, with phones emulated: no branded Edge, Firefox or Safari, no preceding major version and no real Android phone or iPhone has been checked. The real-device checks in docs/valo/supported-browsers.md wait on a person with the devices before a release.",
+      "requirements": ["NFR-007"]
+    },
+    {
+      "id": "KI-012",
+      "summary": "No real visit's timings have been measured: page timing from real visits is built, and only development counts it. Production gets it with the launch change, once the owner turns it on and decides the minimum sample, how long the daily counts are kept and the privacy notice's sentence (docs/architecture/page-timing.md). Until then NFR-002 rests on the lab check alone.",
+      "requirements": ["NFR-002"]
+    },
+    {
+      "id": "KI-013",
+      "summary": "No real payment can be taken: live payments are built but apply only in a launched production whose code holds the owner's approval of docs/valo/live-payments-checklist.md, which it does not, with their own switch and a live key, by the steps in docs/valo/live-payments-runbook.md. No request has run in Paystack's live mode, the receipt names Valo's business only once its four settings are set, its VAT is the rate the owner records with each price, and a live order's refund waits until the owner records Valo's refund policy, in words of the owner's.",
+      "requirements": ["PAY-002", "PAY-009", "PAY-010"]
+    }
+  ]
+}

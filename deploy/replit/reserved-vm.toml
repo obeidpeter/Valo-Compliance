@@ -1,0 +1,14 @@
+modules = ["nodejs-24", "python-base-3.13", "postgresql-16"]
+
+[deployment]
+deploymentTarget = "vm"
+build = ["python3", "scripts/ops/replit_release.py", "build"]
+run = ["python3", "scripts/ops/launch_rehearsal.py", "--replit"]
+
+[[ports]]
+localPort = 3000
+externalPort = 80
+
+[nix]
+channel = "stable-25_05"
+packages = ["caddy", "chromium", "poppler-utils"]

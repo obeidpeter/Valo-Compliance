@@ -1,0 +1,866 @@
+name: Valo foundation CI
+
+on:
+  pull_request:
+    branches: [main, "feature/valo-p0-foundation"]
+  push:
+    branches: [main, "feature/valo-*", "claude/**"]
+  # The dependency, secret and static checks once a week too, so an advisory published after the
+  # last merge is found (SEC-007). The other jobs skip a scheduled run. GitHub starts a schedule
+  # only from the default branch, main, so this runs once the workflow reaches main.
+  schedule:
+    - cron: "41 5 * * 1"
+  # The requirement's 30-minute load run (NFR-003), started by hand from the Actions tab: the whole
+  # workflow runs, and the postgres job's load step sends its 20 requests a second for the time chosen.
+  # GitHub offers it only once this workflow is on the default branch, main, as with the schedule.
+  workflow_dispatch:
+    inputs:
+      load_seconds:
+        description: How long the NFR-003 load step runs, in seconds (1800 is the requirement's 30 minutes)
+        type: choice
+        options: ["1800", "600", "60"]
+        default: "1800"
+
+permissions:
+  contents: read
+
+# The load step's length: the hand-started run's choice, otherwise the 60 seconds of every other run.
+env:
+  VALO_LOAD_SECONDS: ${{ inputs.load_seconds || '60' }}
+
+# Each event has its own group, so a push does not cancel a hand-started load run, nor it a push's run.
+concurrency:
+  group: valo-foundation-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  merge-security:
+    name: Dependency and redacted secret checks on actual merges
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.24"
+      - name: Install pinned open-source secret scanner
+        run: |
+          go install github.com/zricethezav/gitleaks/v8@v8.26.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Install frozen dependencies and run detector canaries and scans
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.26.1 --activate
+          pnpm install --frozen-lockfile
+          pnpm --filter @workspace/scripts exec tsx src/valo/merge-security.ts
+      - name: Make the software bill of materials from the lockfile (SEC-007)
+        # After a blocked scan too: the bill lists what the lockfile installs either way.
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @workspace/scripts exec tsx src/valo/sbom.ts
+      - name: Retain sanitized reports even on failure
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: redacted-merge-security
+          path: generated-artifacts/valo-security/merge-security.json
+      - name: Retain the software bill of materials
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: software-bill-of-materials
+          path: generated-artifacts/valo-security/sbom.cdx.json
+  merge-static:
+    name: Static security checks with detector canary
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install pinned open-source local scanner
+        run: python -m pip install semgrep==1.179.0
+      - name: Run canary and static security rules without cloud upload
+        run: bash scripts/src/valo/merge-static.sh
+      - name: Retain sanitized static scan report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: redacted-merge-static-security
+          path: generated-artifacts/valo-security/merge-static.json
+  foundation:
+    name: Foundation typecheck and unit tests
+    if: github.event_name != 'schedule'
+    # PostgreSQL 16 recovery tooling is part of the supported CI target.
+    # ubuntu-latest advanced to 26.04, which no longer supplies that package.
+    runs-on: ubuntu-24.04
+    # The job's own steps take 9 to 22 minutes. Its system packages, 131 MB of them, install in about
+    # a minute when the runner's Ubuntu mirror is quick. On 2 December 2026 it was slow: LibreOffice's
+    # 97 MB arrived at 102 kB/s, the installs took 19 minutes and the job 31, which its earlier
+    # 30-minute limit would have cancelled. 45 covers those 19 minutes on top of the slowest run
+    # seen, 41 minutes together, and still stops a hang.
+    timeout-minutes: 45
+    env:
+      # How each test ends, for the requirement evidence register (decision 0010). NODE_OPTIONS
+      # is set for the whole job here because the runner refuses it through $GITHUB_ENV.
+      VALO_TEST_RESULTS_DIR: ${{ github.workspace }}/generated-artifacts/test-results/foundation
+      NODE_OPTIONS: >-
+        --test-reporter=spec --test-reporter-destination=stdout
+        --test-reporter=${{ github.workspace }}/scripts/src/valo/test-results-reporter.mjs
+        --test-reporter-destination=${{ github.workspace }}/generated-artifacts/test-results/foundation/reporter-output.txt
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The handover test verifies the original specification commit is an ancestor.
+          fetch-depth: 0
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Set up pinned pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.26.1 --activate
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Make the folder for this job's test results
+        run: mkdir -p "$VALO_TEST_RESULTS_DIR"
+      - name: Typecheck all source
+        run: pnpm run typecheck
+      - name: Check formatting, lint rules and repository rules
+        run: pnpm run lint
+      - name: Check the generated API client matches the contract
+        run: |
+          pnpm --filter @workspace/api-spec run codegen
+          git diff --exit-code -- lib/api-spec/openapi.yaml lib/api-zod lib/api-client-react
+      - name: Check the database schema matches its migrations and the guarded push
+        run: |
+          pnpm --filter @workspace/db test:schema-drift
+          pnpm --filter @workspace/db test:schema-guard
+          pnpm --filter @workspace/db test:expand-only
+      - name: Reject first-factor-only staff sessions and untrusted proxy chains
+        run: pnpm --filter @workspace/api-server exec node --import tsx --test src/lib/valo-managed-session.test.ts src/lib/valo-proxy-boundary.test.ts src/middlewares/valo-quota.test.ts src/middlewares/clerkProxyMiddleware.test.ts ../valo/src/lib/content-security-policy.test.ts
+      - name: Prove bounded native workspace storage and versioned UI helpers
+        run: pnpm --filter @workspace/api-server test:valo-workspace-export-controls
+      - name: Prove unit imports and disabled inference need no database or native storage
+        run: pnpm --filter @workspace/api-server exec tsx --test src/lib/inference-no-database.test.ts
+      - name: Prove workspace download release requires the current session
+        run: pnpm --filter @workspace/api-server test:valo-workspace-download
+      - name: Prove finite inference scope, actual callers and disabled entry without network
+        run: pnpm --filter @workspace/api-server test:valo-finite-entry
+      - name: Verify the private industry guide review packets against their retained drafts
+        run: pnpm --filter @workspace/api-server test:valo-industry-guide-reviews
+      - name: Prove read-only inference capacity and historical-exposure inspection
+        run: pnpm --filter @workspace/api-server test:valo-budget-inspection
+      - name: Prove original lifecycle admission and final publication expiry/scope checks
+        run: pnpm --filter @workspace/api-server test:valo-editorial-lifecycle
+      - name: Prove exact editorial baselines and current-run denial evidence
+        run: pnpm --filter @workspace/api-server test:valo-editorial-provenance
+      - name: Prove rich checker contracts, factual states and UI helper targets
+        run: pnpm --filter @workspace/api-server test:valo-rich-checker
+      - name: Prove signed erasure inventory and isolated lock controls
+        run: pnpm --filter @workspace/api-server test:valo-erasure-controls
+      - name: Prove portable storage bytes and fail-closed native proof selection
+        run: pnpm --filter @workspace/api-server test:valo-erasure-storage
+      - name: Prove native test namespace guards without native credentials
+        run: pnpm --filter @workspace/api-server exec node --experimental-test-module-mocks --test src/test-support/native-proof-namespace.test.mjs
+      - name: Run foundation unit tests
+        run: pnpm --filter @workspace/scripts test:valo
+      - name: Install standard PDF readers
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y poppler-utils
+      - name: Install LibreOffice, a second program that opens the Word files
+        run: sudo apt-get -o Acquire::Retries=3 install -y libreoffice-writer-nogui
+      - name: Install the locked Playwright Chromium
+        run: |
+          pnpm --filter @workspace/api-server exec playwright install --with-deps chromium
+          echo "CHROMIUM_EXECUTABLE_PATH=$(pnpm --filter @workspace/api-server exec node --input-type=module -e 'import {chromium} from "playwright"; process.stdout.write(chromium.executablePath())')" >> "$GITHUB_ENV"
+      - name: Run API input-safety tests
+        env:
+          # The guide export test keeps its sample Word and PDF files here; they are unreviewed drafts.
+          VALO_GUIDANCE_SAMPLES: ${{ github.workspace }}/generated-artifacts/guidance-samples
+          # The run of the 80 frozen scenarios through the live check writes its report here (RUL-008).
+          VALO_CHECKER_CORPUS_RUN: ${{ github.workspace }}/generated-artifacts/checker-corpus/live-run.json
+        run: pnpm --filter @workspace/api-server test:valo
+      - name: Open every guided template's Word file in LibreOffice and compare its text with the page (EDT-006)
+        run: pnpm --filter @workspace/api-server test:valo-word-files
+      - name: Compare every guided template's page and files with its kept golden samples (UAT-03)
+        env:
+          VALO_GOLDEN_FILES: ${{ github.workspace }}/generated-artifacts/golden-samples
+        run: pnpm --filter @workspace/api-server test:valo-golden-samples
+      - name: Retain the golden samples' pages, Word files and PDFs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: uat-03-golden-samples
+          path: generated-artifacts/golden-samples
+          if-no-files-found: ignore
+      - name: Retain the draft guides' sample Word and PDF files
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: guidance-draft-samples
+          path: generated-artifacts/guidance-samples
+      - name: Retain the run of the 80 frozen scenarios through the live check
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: checker-corpus-live-run
+          path: generated-artifacts/checker-corpus
+      - name: Prove template downloads read storage outside the source-state lock, and when a published guide is shown
+        run: pnpm --filter @workspace/api-server test:valo-released-content
+      - name: Prove saved-template journeys
+        run: pnpm --filter @workspace/api-server test:valo-catalogue-browser
+      - name: Prove additional source freshness and strict staff command boundaries
+        run: pnpm --filter @workspace/api-server test:valo-source-controls
+      - name: Prove native workspace download, cancellation and account boundaries
+        run: pnpm --filter @workspace/api-server test:valo-workspace-download-browser
+      - name: Retain controlled workspace download browser evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: controlled-workspace-download-browser
+          path: generated-artifacts/valo-completion/workspace-export-jobs-*
+      - name: Reject unsafe export modes and stale account requests
+        run: pnpm --filter @workspace/api-server test:valo-runtime-boundaries
+      - name: Prove the generated web client keeps every identifier inside its path segment
+        run: pnpm --filter @workspace/api-server test:valo-client-paths
+      - name: Prove scratch replay cursors preserve tenant and legacy scope
+        run: pnpm --filter @workspace/api-server exec node --import tsx --test src/modules/privacy/valo-erasure-replay-cursor.test.ts
+      - name: Check HTTP log privacy, internal alerts and recovery effects
+        run: pnpm --filter @workspace/api-server test:valo-operations
+      - name: Prove production storage isolation and worker readiness failures
+        run: pnpm --filter @workspace/api-server test:valo-production-readiness
+      - name: Build and exercise the shipped worker and operator commands
+        run: |
+          pnpm --filter @workspace/api-server run build
+          pnpm --filter @workspace/api-server test:valo-deployment-artifacts
+      - name: Build both Git-free Replit releases with no database credentials
+        run: |
+          export VALO_RELEASE_SHA="$(git rev-parse HEAD)"
+          for profile in reserved-vm autoscale; do
+            release="$RUNNER_TEMP/valo-replit-$profile"
+            pins="$RUNNER_TEMP/valo-source-$profile.json"
+            python3 scripts/ops/replit_source.py prepare --profile "$profile" "$PWD" "$VALO_RELEASE_SHA" "$release" > "$pins"
+            export VALO_RELEASE_SOURCE_SHA256="$(jq -er .VALO_RELEASE_SOURCE_SHA256 "$pins")"
+            (cd "$release" && python3 scripts/ops/replit_release.py build)
+            python3 scripts/ops/replit_source.py check "$release" "$VALO_RELEASE_SHA" "$VALO_RELEASE_SOURCE_SHA256"
+          done
+      - name: Install local-only recovery tools
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get -o Acquire::Retries=3 install -y postgresql-16 restic
+          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
+      - name: Install the release channel's Caddy for the single-port smoke test
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --output caddy.tar.gz https://github.com/caddyserver/caddy/releases/download/v2.10.0/caddy_2.10.0_linux_amd64.tar.gz
+          echo "626682d623ca04356ab3c9a93a82386cfde6d8243b11f2d0eea9e97ba630c7ada62373401e96b72c6690c98ae8dd004d61fafe477f5249690d5cb251ebbfd2d9  caddy.tar.gz" | sha512sum --check
+          mkdir -p valo-ingress
+          tar -xzf caddy.tar.gz -C valo-ingress caddy
+          echo "$RUNNER_TEMP/valo-ingress" >> "$GITHUB_PATH"
+      - name: Reject stale recovery controls, unsafe archives and false backup success
+        run: |
+          node --test scripts/ops/recovery_contract.test.mjs scripts/ops/export_retention_contract.test.mjs scripts/ops/previous_release.test.mjs
+          node --test scripts/ops/catalogue_carry_target.test.mjs scripts/ops/catalogue_carry_window.test.mjs
+          VALO_REQUIRE_REAL_RESTIC=1 VALO_REQUIRE_REPLIT_INGRESS=1 python3 -m unittest discover -v -s scripts/ops -p 'test_*.py'
+          systemd-analyze verify scripts/ops/systemd/*.service scripts/ops/systemd/*.timer
+      - name: Restore old export deadlines with authenticated current controls
+        run: python3 scripts/ops/retention_recovery_drill.py
+      - name: Retain isolated retention recovery evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: isolated-retention-recovery
+          path: generated-artifacts/valo-retention-recovery/report.json
+      - name: Activate real production-mode API and worker against an isolated empty database
+        run: pnpm --filter @workspace/api-server test:valo-production-rehearsal
+      - name: Start the real API and worker as staging on a database of their own, serving past the health check that production keeps shut (OPS-001)
+        run: pnpm --filter @workspace/api-server test:valo-staging-rehearsal
+      - name: Restore disposable synthetic database and fixture objects
+        run: pnpm --filter @workspace/api-server test:valo-isolated-recovery
+      - name: Validate phase 2 migrations, applied phase 1 bytes and existing staff preservation
+        run: VALO_RUN_MIGRATION_TESTS=synthetic-isolated-only pnpm --filter @workspace/db test:phase1-migrations
+      - name: Rehearse rotating, revoking and restoring each database login (SEC-002, OPS-004)
+        run: pnpm --filter @workspace/api-server test:valo-login-rotation
+      - name: Apply and check the release's migrations with its own command on a cluster of its own, and refuse an untracked, changed, newer or busy database (OPS-003)
+        run: pnpm --filter @workspace/api-server test:valo-database-migrate
+      - name: Restore a synthetic backup from its archive alone into an isolated cluster, and measure its loss window and recovery time (UAT-08, NFR-005, OPS-008)
+        run: pnpm --filter @workspace/api-server test:valo-restore-drill
+      - name: Retain the restore drill's report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: uat-08-restore-drill
+          path: artifacts/api-server/generated-artifacts/valo-recovery/restore-drill.json
+          if-no-files-found: ignore
+      - name: Retain isolated recovery report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: isolated-development-recovery
+          path: artifacts/api-server/generated-artifacts/valo-recovery/isolated-recovery.json
+      - name: Prove isolated source-candidate controls, not legal acceptance
+        run: pnpm --filter @workspace/api-server test:valo-source-candidates
+      - name: Prove editorial pipeline contracts, source controls and review clarifications
+        run: |
+          pnpm --filter @workspace/api-server test:valo-editorial
+          pnpm --filter @workspace/api-server test:valo-sources
+          pnpm --filter @workspace/api-server test:valo-source-challenges
+      - name: Prove the web app shell renders deterministically without browser state
+        run: pnpm --filter @workspace/api-server test:valo-web
+      - name: Prove refund reference and timeout contract without a merchant
+        run: pnpm --filter @workspace/api-server test:valo-refund-provider
+      - name: Build the Next.js application
+        run: pnpm --filter @workspace/valo run build
+      - name: Check that no file the browser is sent holds a secret (SEC-002, OPS-004)
+        run: pnpm --filter @workspace/api-server exec tsx src/scripts/bundle-secrets.ts ../valo
+      - name: Prove the compiled frontend's headers, content types, folder and TRACE answers, unique nonces and script blocking
+        run: pnpm --filter @workspace/api-server exec tsx src/scripts/frontend-security-browser.ts
+      - name: Retain compiled frontend security evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compiled-frontend-security
+          path: generated-artifacts/valo-completion/frontend-security-browser.json
+      - name: Start the built web app as the host supervisor does, on this machine's loopback address with its own configuration (OPS-002)
+        run: node --test scripts/ops/supervised_web.test.mjs
+      - name: Prove controlled profile and checker state does not cross accounts
+        run: NODE_ENV=development VALO_RUN_ACCOUNT_SCOPE_BROWSER=synthetic-development-only pnpm --filter @workspace/api-server exec tsx src/scripts/account-switch-browser.ts
+      - name: Prove staff role confirmation, stable retry and private account boundary
+        run: pnpm --filter @workspace/api-server test:valo-staff-role-browser
+      - name: Retain controlled staff role browser evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: controlled-staff-role-browser
+          path: generated-artifacts/valo-completion/staff-role-browser.*
+      - name: Prove native dispute workflow and payment concerns in a controlled browser
+        run: pnpm --filter @workspace/api-server test:valo-dispute-browser
+      - name: Retain controlled dispute browser evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: controlled-dispute-workflow-browser
+          path: generated-artifacts/valo-completion/dispute-*
+      - name: Prove protected support transport and private conversation rendering
+        run: pnpm --filter @workspace/api-server test:valo-support-ui
+      - name: Exercise actual support components with controlled local responses
+        run: |
+          mkdir -p generated-artifacts/valo-support
+          VALO_SUPPORT_BROWSER_EVIDENCE_PATH="$PWD/generated-artifacts/valo-support/browser.json" pnpm --filter @workspace/api-server test:valo-support-browser
+      - name: Retain controlled support browser evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: controlled-support-browser
+          path: generated-artifacts/valo-support/browser.json
+      - name: Print factual readiness
+        run: pnpm --filter @workspace/scripts valo:readiness
+      - name: Check every test the evidence register cites for this job passed
+        run: pnpm --filter @workspace/scripts valo:ci-evidence --job foundation
+      - name: Retain this job's test results for the evidence job
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-foundation-attempt-${{ github.run_attempt }}
+          path: generated-artifacts/test-results/foundation
+          if-no-files-found: ignore
+  postgres:
+    name: Synthetic PostgreSQL isolation and concurrency
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    # On the private runner the suite reached its last export timing test at 25 minutes. Allow time
+    # for that test and the evidence checks. A hand-started load run can add a further 30 minutes.
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 65 || 35 }}
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: valo_ci
+          POSTGRES_PASSWORD: synthetic_ci_only
+          POSTGRES_DB: valo_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U valo_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      # Ephemeral synthetic CI service only; no workspace/provider/production secret.
+      DATABASE_URL: postgresql://valo_ci:synthetic_ci_only@localhost:5432/valo_ci
+      VALO_RUN_DB_TESTS: synthetic-development-only
+      # Never attach native App Storage credentials to this disposable runner.
+      VALO_ERASURE_STORAGE_PROOF: portable
+      SESSION_SECRET: synthetic-ci-only-write-quota-key-not-a-production-secret
+      NODE_ENV: test
+      # How each test ends, for the requirement evidence register (decision 0010). NODE_OPTIONS is
+      # set for the whole job here because the runner refuses it through $GITHUB_ENV. Its last
+      # option loads the nested-connection preload once a step sets VALO_NESTED_PRELOAD.
+      VALO_TEST_RESULTS_DIR: ${{ github.workspace }}/generated-artifacts/test-results/postgres
+      NODE_OPTIONS: >-
+        --test-reporter=spec --test-reporter-destination=stdout
+        --test-reporter=${{ github.workspace }}/scripts/src/valo/test-results-reporter.mjs
+        --test-reporter-destination=${{ github.workspace }}/generated-artifacts/test-results/postgres/reporter-output.txt
+        --import=data:text/javascript,if(process.env.VALO_NESTED_PRELOAD)await%20import(process.env.VALO_NESTED_PRELOAD)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Set up pinned pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.26.1 --activate
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Make the folder for this job's test results
+        run: mkdir -p "$VALO_TEST_RESULTS_DIR"
+      - name: Apply tracked migrations to empty synthetic database
+        run: pnpm --filter @workspace/db exec drizzle-kit migrate --config ./drizzle.config.ts
+      - name: Let customer requests connect as the workspace login, and check nothing widens it
+        env:
+          # Ephemeral synthetic CI service only; not a production secret.
+          VALO_WORKSPACE_LOGIN_PASSWORD: synthetic_ci_only_workspace_login
+        run: |
+          url=$(node lib/db/scripts/workspace-login.mjs --print-url)
+          echo "VALO_CUSTOMER_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          node lib/db/scripts/workspace-row-security.mjs
+      - name: Let the publisher connect as the publisher login
+        env:
+          # Ephemeral synthetic CI service only; not a production secret.
+          VALO_PUBLISHER_LOGIN_PASSWORD: synthetic_ci_only_publisher_login
+        run: |
+          url=$(node lib/db/scripts/publisher-login.mjs --print-url)
+          echo "VALO_PUBLISHER_DATABASE_URL=$url" >> "$GITHUB_ENV"
+      - name: Let drafting connect as the drafting login
+        env:
+          # Ephemeral synthetic CI service only; not a production secret.
+          VALO_DRAFTER_LOGIN_PASSWORD: synthetic_ci_only_drafter_login
+        run: |
+          url=$(node lib/db/scripts/drafter-login.mjs --print-url)
+          echo "VALO_DRAFTER_DATABASE_URL=$url" >> "$GITHUB_ENV"
+      - name: Let review connect as the review login
+        env:
+          # Ephemeral synthetic CI service only; not a production secret.
+          VALO_REVIEWER_LOGIN_PASSWORD: synthetic_ci_only_reviewer_login
+        run: |
+          url=$(node lib/db/scripts/reviewer-login.mjs --print-url)
+          echo "VALO_REVIEWER_DATABASE_URL=$url" >> "$GITHUB_ENV"
+      - name: Check the service login owns nothing and holds what the API and the worker use (OPS-003)
+        run: node lib/db/scripts/service-login.mjs --check
+      - name: Record pooled connections taken inside transactions in every later step
+        run: |
+          echo "VALO_NESTED_PRELOAD=file://$PWD/artifacts/api-server/src/test-support/nested-connection-preload.mjs" >> "$GITHUB_ENV"
+          echo "VALO_NESTED_REPORT_DIR=$PWD/generated-artifacts/nested-connections" >> "$GITHUB_ENV"
+      - name: Prove audited staff changes, last-admin concurrency and post-lock emergency expiry
+        run: pnpm --filter @workspace/api-server test:valo-staff-roles
+      - name: Prove a reviewer's decisions are kept as written, bound to each case's hash, from someone who prepares no content
+        run: pnpm --filter @workspace/api-server test:valo-acceptance-review
+      - name: Install reviewed durable queue before payload and erasure tests
+        run: NODE_ENV=development VALO_DEV_QUEUE_MIGRATION=reviewed-synthetic-development pnpm --filter @workspace/api-server exec tsx src/scripts/queue-migration.ts apply-development
+      - name: Prove real worker readiness, supervised crash restart, parent loss and drain
+        run: NODE_ENV=development pnpm --filter @workspace/api-server exec node --import tsx --test src/lib/valo-worker-readiness.integration.test.ts
+        env:
+          PRIVATE_OBJECT_DIR: ""
+          DEFAULT_OBJECT_STORAGE_BUCKET_ID: ""
+          PUBLIC_OBJECT_SEARCH_PATHS: ""
+      - name: Prove each operational task is its own scheduled job, held back by no other
+        run: pnpm --filter @workspace/api-server test:valo-operations-queue-db
+      - name: Prove dispute HTTP and transport controls without merchant calls
+        run: pnpm --filter @workspace/api-server test:valo-disputes
+      - name: Prove canonical background exports, restart, holds and final byte release
+        run: pnpm --filter @workspace/api-server test:valo-workspace-export-convergence-db
+      - name: Prove cleanup retry fairness, privacy holds and outage recovery
+        run: NODE_ENV=development pnpm --filter @workspace/api-server exec node --import tsx --test src/modules/privacy/valo-workspace-cleanup.integration.test.ts
+      - name: Prove export retention, hold safety, regeneration and final-byte expiry
+        run: NODE_ENV=development pnpm --filter @workspace/api-server exec node --experimental-test-module-mocks --import tsx --test src/modules/exports/valo-export-retention.integration.test.ts
+      - name: Prove read-only legacy retention inventory, privacy exclusions and proposal drift
+        run: NODE_ENV=development pnpm --filter @workspace/api-server exec node --import tsx --test src/lib/valo-export-retention-inventory.integration.test.ts
+      - name: Prove dispute immutability and authenticated privacy-copy redaction coexist
+        run: VALO_RUN_DB_TESTS=synthetic-development-only NODE_ENV=development pnpm --filter @workspace/api-server exec node --import tsx --test src/modules/privacy/valo-private-copy-inventory.integration.test.ts
+      - name: Prove paged workspace attachment, final authorization and disconnect cleanup
+        run: pnpm --filter @workspace/api-server test:valo-workspace-download-db
+      - name: Prove saved-template ownership, concurrency and withdrawal
+        run: pnpm --filter @workspace/api-server test:valo-saved-templates
+      - name: Prove durable source corrections, review due dates, staff authority and dispatch races
+        run: pnpm --filter @workspace/api-server test:valo-source-controls-db
+      - name: Rehearse an incident's technical steps on synthetic data (SEC-008), with the services paused on their own
+        run: pnpm --filter @workspace/api-server test:valo-incident-rehearsal-db
+      - name: Prove concrete editorial reviewer denial, retained snapshots and isolated lifecycle copies
+        run: pnpm --filter @workspace/api-server test:valo-editorial-lifecycle-db
+      - name: Prove a candidate that fails its gates stays held on every publication path
+        run: pnpm --filter @workspace/api-server test:valo-publication-guards-db
+      - name: Prove current-rule task guards against synthetic PostgreSQL
+        run: pnpm --filter @workspace/api-server test:valo-task-source-guard
+      - name: Prove rich checker HTTP preview, consent, history and tenant boundaries
+        run: pnpm --filter @workspace/api-server test:valo-checker-http-db
+      # The foundation job runs these tests without a database, so the one that starts the real API
+      # skips there; here it runs.
+      - name: Prove the real API refuses compressed and oversized JSON and keeps serving
+        run: pnpm --filter @workspace/api-server test:valo-request-budget
+      # Before the first step that renders: the next one asks the API for a receipt as a PDF, as its owner.
+      - name: Install Chromium and independent PDF reader before actual render proofs
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y poppler-utils
+          pnpm --filter @workspace/api-server exec playwright install --with-deps chromium
+          echo "CHROMIUM_EXECUTABLE_PATH=$(pnpm --filter @workspace/api-server exec node --input-type=module -e 'import {chromium} from "playwright"; process.stdout.write(chromium.executablePath())')" >> "$GITHUB_ENV"
+      - name: Prove another workspace's identifiers are refused like unknown ones on every private route (SEC-001)
+        run: pnpm --filter @workspace/api-server test:valo-tenant-substitution
+      - name: Prove every change in the contract refuses a request another site's page could send (SEC-003)
+        run: pnpm --filter @workspace/api-server test:valo-cross-site-db
+      - name: Prove hostile text sent to every operation comes back only inside JSON, and stays text in the database (SEC-003)
+        run: pnpm --filter @workspace/api-server test:valo-reflection-db
+      - name: Prove row-level security keeps customer requests inside their own workspace
+        run: pnpm --filter @workspace/api-server test:valo-row-security
+      - name: Prove premium template files need the workspace's own active purchase
+        run: pnpm --filter @workspace/api-server test:valo-template-entitlement
+      - name: Prove synthetic erasure holds, late-upload races and bounded recovery
+        run: pnpm --filter @workspace/api-server test:valo-erasure-portable-db
+        env:
+          PRIVATE_OBJECT_DIR: ""
+          DEFAULT_OBJECT_STORAGE_BUCKET_ID: ""
+          PUBLIC_OBJECT_SEARCH_PATHS: ""
+      - name: Prove tenant boundaries, conflicts and history
+        run: pnpm --filter @workspace/api-server test:valo-db-core
+      - name: Prove the messages' outbox, log, delivery reports, suppression and daily notices, one file at a time
+        # Each of these files writes the staff pause on messages, which is one row for every
+        # workspace, so they run one at a time. They were part of the step before, and run
+        # whatever became of it.
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @workspace/api-server test:valo-messages-db
+      - name: Prove reminders are delivered with no transaction or lock held while the provider is called, on its own
+        # This file counts every workspace session left inside a transaction while the provider is
+        # called, so no other file may run beside it: one that did failed it once. It was part of the
+        # step before the messages', and runs whatever became of it.
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @workspace/api-server test:valo-reminders-db
+      - name: Prove actual HTTP privacy-role and session boundary
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @workspace/api-server test:valo-privacy-http-db
+      - name: Prove original customer fault, quota and tenant service controls without a provider
+        run: pnpm --filter @workspace/api-server test:valo-customer-controls-db
+      - name: Prove durable dispute intents against synthetic orders and controlled transport
+        run: pnpm --filter @workspace/api-server test:valo-disputes-db
+      - name: Prove durable support workflow and content-role boundaries
+        run: pnpm --filter @workspace/api-server test:valo-support-db
+      - name: Prove durable write limits and membership revocation races
+        run: pnpm --filter @workspace/api-server test:valo-write-security
+      - name: Prove export crash recovery with shared portable private files and real worker processes
+        run: pnpm --filter @workspace/api-server test:valo-export-worker-portable-db
+      - name: Prove document exports keep their revision, render A4 PDFs and refuse other members, with portable private files
+        run: pnpm --filter @workspace/api-server test:valo-exports-portable-db
+      - name: Prove ready exports appear in the business library with the template version used (DOC-005)
+        run: pnpm --filter @workspace/api-server test:valo-export-library-db
+      # The rehearsal draws the real web app, which needs its compiled styles. The identity key names
+      # a reserved, unreachable host (RFC 2606), as in the phone job; the page is bundled with a
+      # stand-in for the identity library, so the provider's script is never asked for.
+      - name: Build the web app for the rehearsal of a business owner's first tasks
+        run: NODE_ENV=production CLERK_PUBLISHABLE_KEY="pk_test_$(printf 'clerk.example.invalid$' | base64 -w0)" pnpm --filter @workspace/valo run build
+      - name: Check that no file the browser is sent holds a secret this job holds (SEC-002, OPS-004)
+        run: pnpm --filter @workspace/api-server exec tsx src/scripts/bundle-secrets.ts ../valo
+      - name: Rehearse a business owner's first tasks in a browser against the real API and database
+        env:
+          VALO_TESTER_TASKS_FILES: ${{ github.workspace }}/generated-artifacts/tester-tasks
+        run: pnpm --filter @workspace/api-server test:valo-tester-tasks-db
+      - name: Retain the two invoices the rehearsal downloaded
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tester-tasks-invoices
+          path: generated-artifacts/tester-tasks
+          if-no-files-found: ignore
+      # UAT-01's recorded journey (docs/architecture/acceptance-pack.md): the home page from the
+      # compiled web server built above, then sign-up and the workspace from the browser app, each
+      # against this job's API and database, on a phone and on a desktop.
+      - name: Record the free journey on a phone and a desktop against the real API and database (UAT-01)
+        env:
+          VALO_FREE_JOURNEY_FILES: ${{ github.workspace }}/generated-artifacts/free-journey
+        run: pnpm --filter @workspace/api-server test:valo-free-journey-db
+      - name: Retain the free journey's recordings, files and what they were made from
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: uat-01-free-journey
+          path: generated-artifacts/free-journey
+          if-no-files-found: ignore
+      - name: Draw markup saved through the API on the customer's and staff's screens, and find it shown as text (SEC-003)
+        run: pnpm --filter @workspace/api-server test:valo-stored-markup-db
+      - name: Prove the release record names the commit, migrations, content and rule versions and known issues (OPS-005)
+        run: pnpm --filter @workspace/api-server test:valo-release-record-db
+      - name: Prove the staff Content area lists templates awaiting their reviews (KI-010)
+        run: pnpm --filter @workspace/api-server test:valo-staff-prepared-db
+      - name: Staff manual publishing, withdrawal and regulatory source hold
+        run: pnpm --filter @workspace/api-server test:valo-manual-library-db
+      # The owner's approval of the guidance policy is supposed inside this test only. Nothing is
+      # published: the publisher's checks run in a transaction that is always rolled back.
+      - name: Prove a guide is prepared from captures, measured for its reviews and passes every publisher check, with nothing published
+        run: pnpm --filter @workspace/api-server test:valo-guide-route-db
+      - name: Prove controlled payment settlement and refund lifecycle
+        run: |
+          pnpm --filter @workspace/api-server test:valo-commerce
+          pnpm --filter @workspace/api-server test:valo-refunds
+      - name: Measure branch coverage of the payment code and require 80% (NFR-011)
+        run: pnpm --filter @workspace/scripts valo:code-coverage payment --minimum
+      - name: Measure branch coverage of the sign-in and access code and require 80% (NFR-011)
+        run: pnpm --filter @workspace/scripts valo:code-coverage auth --minimum
+      - name: Measure branch coverage of the rules engine and require 80% (NFR-011)
+        run: pnpm --filter @workspace/scripts valo:code-coverage rules --minimum
+      # These two add shared rows (held and candidate versions, security counts), so they run on
+      # their own after every suite that hashes shared tables or reuses a held version.
+      - name: Prove public search never shows unpublished versions or customer drafts (WEB-003)
+        run: pnpm --filter @workspace/api-server test:valo-catalogue-visibility-db
+      - name: Prove refusals and signature failures are counted for the security alerts (SEC-008)
+        run: pnpm --filter @workspace/api-server test:valo-security-signals-db
+      # Publishes synthetic rule versions, so it runs after every suite that reads the registry.
+      - name: Prove a rule version is released only after its plan, source check and confirmation (ADM-004)
+        run: pnpm --filter @workspace/api-server test:valo-rule-release-db
+      # Adds many synthetic workspaces and request counts, so it runs after every other suite. The
+      # requirement's 30-minute run is the same test with VALO_LOAD_SECONDS=1800, which a run started
+      # by hand from the Actions tab sets (the workflow's env above).
+      - name: Measure ordinary requests and catalogue search at 20 requests per second (NFR-003)
+        run: pnpm --filter @workspace/api-server test:valo-load-db
+      - name: Measure export times under five parallel jobs, queue time included (NFR-004)
+        run: pnpm --filter @workspace/api-server test:valo-export-timing-db
+      - name: Check that no transaction took a second pooled connection
+        run: node artifacts/api-server/src/test-support/nested-connection-report.mjs
+      - name: Check every test the evidence register cites for this job passed
+        run: pnpm --filter @workspace/scripts valo:ci-evidence --job postgres
+      - name: Retain nested-connection records
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nested-connection-records
+          path: generated-artifacts/nested-connections
+          if-no-files-found: ignore
+      - name: Retain this job's test results for the evidence job
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-postgres-attempt-${{ github.run_attempt }}
+          path: generated-artifacts/test-results/postgres
+          if-no-files-found: ignore
+  container-images:
+    name: Container images build and start safely
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the API and web images and prove PDF rendering, refusal without configuration, web headers and no source control metadata
+        run: scripts/ops/check-container-images.sh
+  rollback:
+    # OPS-008 (docs/architecture/rollback.md): the release before this one still runs on the schema
+    # this one leaves, so that a code fault is rolled back by deploying it again.
+    name: The previous release on this schema (OPS-008)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    # Two installs, a browser download and, only when a migration was added, the previous release's
+    # database job, which takes 10 to 13 minutes on its own.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The previous release's commit and its migrations are read from the history.
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Set up pinned pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.26.1 --activate
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Name the previous release
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BEFORE: ${{ github.event.before }}
+          REF: ${{ github.ref }}
+        run: node scripts/ops/previous_release.mjs >> "$GITHUB_ENV"
+      - name: Check that every migration since the previous release only adds, and none it has changed (OPS-008)
+        run: node lib/db/scripts/expand-only.mjs --since "$VALO_PREVIOUS_RELEASE"
+      - name: Detect whether any migration changed since the previous release
+        id: migration_diff
+        run: |
+          if git diff --quiet "$VALO_PREVIOUS_RELEASE" HEAD -- lib/db/drizzle; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install PostgreSQL, Chromium and the PDF reader the previous release's database job needs
+        if: steps.migration_diff.outputs.changed == 'true'
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get -o Acquire::Retries=3 install -y postgresql-16 poppler-utils
+          pnpm --filter @workspace/api-server exec playwright install --with-deps chromium
+          echo "CHROMIUM_EXECUTABLE_PATH=$(pnpm --filter @workspace/api-server exec node --input-type=module -e 'import {chromium} from "playwright"; process.stdout.write(chromium.executablePath())')" >> "$GITHUB_ENV"
+      - name: Run the previous release's database job on this schema, when a migration was added since it (OPS-008)
+        # The previous release's load step runs its usual minute; a hand-started run's long load is this
+        # release's alone, in the postgres job.
+        env:
+          VALO_LOAD_SECONDS: "60"
+        run: |
+          if [ "${{ steps.migration_diff.outputs.changed }}" != "true" ]; then
+            echo "No migration was added since $VALO_PREVIOUS_RELEASE: its schema is this one."
+            exit 0
+          fi
+          git worktree add --detach "$RUNNER_TEMP/previous-release" "$VALO_PREVIOUS_RELEASE"
+          (cd "$RUNNER_TEMP/previous-release" && pnpm install --frozen-lockfile)
+          pnpm test:db --previous "$RUNNER_TEMP/previous-release" --keep-going
+  web-performance:
+    name: Public pages on an emulated phone (NFR-002 lab check)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    # The same Playwright install as the foundation job, and Firefox and WebKit besides. The browsers
+    # themselves download in seconds: the time goes on the 138 MB of system packages they need. The
+    # job's own steps take 15 to 27 minutes. Those packages install in under a minute when the
+    # runner's Ubuntu mirror is quick. On 1 and 2 December 2026 it was slow: three runs were
+    # cancelled at a 30-minute limit with no step failed, and in one the installs took 19 minutes
+    # and the job 40. 60 covers those 19 minutes on top of the slowest run seen, 46 minutes
+    # together, and still stops a hang.
+    timeout-minutes: 60
+    env:
+      # How each test ends, for the requirement evidence register (decision 0010).
+      VALO_TEST_RESULTS_DIR: ${{ github.workspace }}/generated-artifacts/test-results/web-performance
+      NODE_OPTIONS: >-
+        --test-reporter=spec --test-reporter-destination=stdout
+        --test-reporter=${{ github.workspace }}/scripts/src/valo/test-results-reporter.mjs
+        --test-reporter-destination=${{ github.workspace }}/generated-artifacts/test-results/web-performance/reporter-output.txt
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Set up pinned pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.26.1 --activate
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Make the folder for this job's test results
+        run: mkdir -p "$VALO_TEST_RESULTS_DIR"
+      # The app refuses to start without an identity publishable key. This one names a reserved,
+      # unreachable host (RFC 2606), so the identity provider's script never loads in the lab.
+      - name: Build the web app with a synthetic identity key
+        run: CLERK_PUBLISHABLE_KEY="pk_test_$(printf 'clerk.example.invalid$' | base64 -w0)" pnpm --filter @workspace/valo run build
+      - name: Install the locked Playwright Chromium
+        run: |
+          pnpm --filter @workspace/api-server exec playwright install --with-deps chromium
+          echo "CHROMIUM_EXECUTABLE_PATH=$(pnpm --filter @workspace/api-server exec node --input-type=module -e 'import {chromium} from "playwright"; process.stdout.write(chromium.executablePath())')" >> "$GITHUB_ENV"
+      # The other two engines the locked Playwright pins, for the checks in Firefox and WebKit
+      # (NFR-007, docs/valo/supported-browsers.md).
+      - name: Install the locked Playwright Firefox and WebKit
+        run: pnpm --filter @workspace/api-server exec playwright install --with-deps firefox webkit
+      - name: Measure public pages on an emulated mid-range phone over slow 4G (NFR-002)
+        run: pnpm --filter @workspace/api-server test:valo-page-performance
+      - name: Check the public pages' keyboard, loading, empty, error and phone states and automated accessibility (WEB-002, NFR-006)
+        run: pnpm --filter @workspace/api-server test:valo-public-states
+      - name: Check the signed-in screens' keyboard, title, empty, error and phone states and automated accessibility (NFR-006)
+        run: pnpm --filter @workspace/api-server test:valo-workspace-accessibility
+      - name: Check the other public screens' keyboard, phone states and automated accessibility (NFR-006)
+        run: pnpm --filter @workspace/api-server test:valo-public-screens-accessibility
+      - name: Check the server-rendered public pages, their nonces and islands, and moving between pages (decision 0011, NFR-006)
+        run: pnpm --filter @workspace/api-server test:valo-public-server-pages
+      - name: Check that a utility class wins over a component class, in the header, the library search and a form's errors
+        run: pnpm --filter @workspace/api-server test:valo-component-styles
+      - name: Prove both journeys are one tap from the home page's hero, the mobile menu and the dock (WEB-001)
+        run: pnpm --filter @workspace/api-server test:valo-primary-journeys-browser
+      - name: Check the public pages in Firefox and WebKit, on a phone with touch and at desktop width (NFR-007)
+        run: pnpm --filter @workspace/api-server test:valo-other-browsers
+      - name: Check that a public page reports its visit's timings once, and only with page timing on (NFR-002)
+        run: pnpm --filter @workspace/api-server test:valo-page-timing-browser
+      # The harness the browser tests above share. A page they close, or an answer that fails, must
+      # not fail whichever test is running at the time.
+      - name: Check that a page closed while its answers are on their way, or an answer that fails, fails no other browser test
+        run: pnpm --filter @workspace/api-server test:valo-browser-harness
+      - name: Check every test the evidence register cites for this job passed
+        run: pnpm --filter @workspace/scripts valo:ci-evidence --job web-performance
+      - name: Retain this job's test results for the evidence job
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-web-performance-attempt-${{ github.run_attempt }}
+          path: generated-artifacts/test-results/web-performance
+          if-no-files-found: ignore
+  evidence:
+    name: Requirement evidence from this run
+    needs: [foundation, postgres, web-performance]
+    # Runs after a failed job too, so the report shows which cited tests did not pass, but not on
+    # the weekly schedule, which runs no tests.
+    if: ${{ !cancelled() && github.event_name != 'schedule' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Set up pinned pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.26.1 --activate
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Collect the test results each job recorded
+        # Every attempt's upload lands in a folder of its own, and the readers count only each
+        # job's latest attempt, so re-running a job replaces its earlier results
+        # (scripts/src/valo/result-attempts.ts).
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: test-results-*
+          path: generated-artifacts/test-results
+      - name: Write the readiness report with this run's requirement evidence
+        run: |
+          mkdir -p generated-artifacts/readiness
+          VALO_EVIDENCE_RESULTS_DIR="$PWD/generated-artifacts/test-results" pnpm --filter @workspace/scripts exec tsx src/valo/readiness.ts > generated-artifacts/readiness/readiness.json
+      - name: Write the acceptance pack, each user-test pack's evidence from this run
+        # It accepts no pack: it places each part of a pack's required evidence as a script's, the
+        # owner's or a person's, with the cited tests' results (docs/architecture/acceptance-pack.md).
+        run: VALO_EVIDENCE_RESULTS_DIR="$PWD/generated-artifacts/test-results" pnpm --filter @workspace/scripts valo:acceptance-pack "$PWD/generated-artifacts/readiness/acceptance-pack.json"
+      - name: Check every cited test passed in this run
+        run: VALO_EVIDENCE_RESULTS_DIR="$PWD/generated-artifacts/test-results" pnpm --filter @workspace/scripts valo:ci-evidence --all
+      - name: Check no test was skipped in every job that ran it
+        # Only when every job finished: a job that failed or was cancelled stops early, so its
+        # later tests are missing from the results rather than skipped.
+        if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+        run: VALO_EVIDENCE_RESULTS_DIR="$PWD/generated-artifacts/test-results" pnpm --filter @workspace/scripts valo:skipped-tests
+      - name: Retain the readiness report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: readiness-report
+          path: generated-artifacts/readiness/readiness.json
+          if-no-files-found: ignore
+      - name: Retain the acceptance pack
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: acceptance-pack
+          path: generated-artifacts/readiness/acceptance-pack.json
+          if-no-files-found: ignore
