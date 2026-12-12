@@ -59,27 +59,54 @@ async function saleableTemplates(tx: Pick<Tx, "execute">, bundleId: string) {
 export async function bundleOffers(reader: Reader = db): Promise<BundleOffer[]> {
   if (!allows("customer-features")) return [];
   const b = valoBundles;
-  const versions = await reader
-    .select()
-    .from(b)
-    .where(and(lte(b.effectiveFrom, sql`now()`), or(isNull(b.effectiveTo), gt(b.effectiveTo, sql`now()`))))
-    .orderBy(asc(b.title), asc(b.id));
+  const versions = (
+    await reader
+      .select()
+      .from(b)
+      .where(and(lte(b.effectiveFrom, sql`now()`), or(isNull(b.effectiveTo), gt(b.effectiveTo, sql`now()`))))
+      .orderBy(asc(b.title), asc(b.id))
+  ).filter((version) => Boolean(version.approvalReference));
+  if (!versions.length) return [];
+  const bundleIds = versions.map((version) => version.id);
+  const { rows: editionRows } = await reader.execute<{
+    bundle_id: string;
+    item: string;
+    edition: string | null;
+    title: string | null;
+    held: boolean | null;
+  }>(sql`
+    select v.id as bundle_id, e.item, e.edition, e.title, e.held
+    from valo_bundles v
+    cross join lateral public.valo_bundle_editions(v.id) e
+    where v.id in ${bundleIds}
+  `);
+  const byBundle = new Map<
+    string,
+    { edition: string | null; title: string | null; held: boolean | null }[]
+  >();
+  for (const row of editionRows) {
+    const list = byBundle.get(row.bundle_id) ?? [];
+    list.push({ edition: row.edition, title: row.title, held: row.held });
+    byBundle.set(row.bundle_id, list);
+  }
   const offers: BundleOffer[] = [];
   for (const version of versions) {
-    if (!version.approvalReference) continue;
-    const templates = await saleableTemplates(reader, version.id);
-    if (templates)
-      offers.push({
-        id: version.id,
-        bundle: version.bundleKey,
-        title: version.title,
-        amountKobo: version.amountKobo,
-        currency: version.currency,
-        licenceVersion: version.licenceVersion,
-        licenceText: version.licenceText,
-        taxTreatment: version.taxTreatment,
-        templates,
-      });
+    const rows = byBundle.get(version.id) ?? [];
+    if (!rows.length || rows.some((row) => !row.edition || row.held !== false)) continue;
+    const templates = rows
+      .map((row) => ({ edition: row.edition!, title: row.title! }))
+      .sort((a, b) => a.title.localeCompare(b.title) || a.edition.localeCompare(b.edition));
+    offers.push({
+      id: version.id,
+      bundle: version.bundleKey,
+      title: version.title,
+      amountKobo: version.amountKobo,
+      currency: version.currency,
+      licenceVersion: version.licenceVersion,
+      licenceText: version.licenceText,
+      taxTreatment: version.taxTreatment,
+      templates,
+    });
   }
   return offers;
 }

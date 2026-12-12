@@ -63,6 +63,16 @@ export const checkerFactsSchema = legacyCheckerFactsSchema
         path: ["rich", "tax", "accountingPeriodEnd"],
         message: "The accounting period end must not precede its start",
       });
+    if (
+      typeof facts.turnoverPeriodStart === "string" &&
+      typeof facts.turnoverPeriodEnd === "string" &&
+      facts.turnoverPeriodStart > facts.turnoverPeriodEnd
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["turnoverPeriodEnd"],
+        message: "The turnover period end must not precede its start",
+      });
   });
 export type CheckerFacts = z.infer<typeof checkerFactsSchema>;
 export const factNames = Object.keys(legacyCheckerFactsSchema.shape) as (keyof z.infer<
@@ -530,9 +540,11 @@ export function assess(
             : scope === "unknown" || results.some((p) => p.truth === "unknown")
               ? "unknown"
               : "true"
-          : scope === "true" && results.some((p) => p.truth === "true")
-            ? "true"
-            : scope === "unknown" || results.some((p) => p.truth === "unknown")
+          : results.some((p) => p.truth === "true")
+            ? scope === "true"
+              ? "true"
+              : "unknown"
+            : results.some((p) => p.truth === "unknown")
               ? "unknown"
               : "false";
     items.push({

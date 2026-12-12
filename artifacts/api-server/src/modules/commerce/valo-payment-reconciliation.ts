@@ -1,4 +1,4 @@
-import { and, eq, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, lte, or, sql } from "drizzle-orm";
 import {
   db,
   valoEntitlements,
@@ -136,6 +136,11 @@ export async function reconcilePayments() {
           ),
         ),
       ),
+    )
+    .orderBy(
+      asc(valoPaymentReconciliations.day),
+      asc(valoPaymentReconciliations.createdAt),
+      asc(valoPaymentReconciliations.id),
     )
     .limit(10);
   for (const job of waiting) {

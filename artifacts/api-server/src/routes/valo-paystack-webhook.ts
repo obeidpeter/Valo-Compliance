@@ -28,8 +28,14 @@ paystackWebhookRouter.post(
     const mode = setting("PAYSTACK_WEBHOOK_MODE"),
       webhookSecret = setting("PAYSTACK_WEBHOOK_SECRET"),
       apiSecret = setting("PAYSTACK_SECRET_KEY");
-    if (mode === "timestamped" && webhookSecret)
-      config = { mode: "timestamped", secrets: webhookSecret.split(",") };
+    const timestampedSecrets = webhookSecret
+      ? webhookSecret
+          .split(",")
+          .map((secret) => secret.trim())
+          .filter(Boolean)
+      : [];
+    if (mode === "timestamped" && timestampedSecrets.length > 0)
+      config = { mode: "timestamped", secrets: timestampedSecrets };
     else if (mode === "legacy" && apiSecret?.startsWith(PAYMENTS_KEY_PREFIX[payments]))
       config = { mode: "legacy", apiSecret, payments };
     else {

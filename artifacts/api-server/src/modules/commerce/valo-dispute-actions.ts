@@ -1,6 +1,13 @@
 import { randomUUID, createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
-import { db, valoOrders, valoPaymentDisputes, valoDisputeActions, valoRefundRequests } from "@workspace/db";
+import {
+  db,
+  valoOrders,
+  valoPaymentDisputes,
+  valoDisputeActions,
+  valoRefundRequests,
+  valoSalePolicies,
+} from "@workspace/db";
 import {
   PrepareFinanceDisputeBody,
   ControlFinanceDisputeBody,
@@ -47,6 +54,26 @@ export {
   orderDisputeInformation,
   saveDisputeInformation,
 };
+async function activeDisputePolicyVersion(tx: Parameters<Parameters<typeof db.transaction>[0]>[0]) {
+  if (testOrders()) return "test-dispute-v1";
+  const [live] = await tx
+    .select({ version: valoSalePolicies.version })
+    .from(valoSalePolicies)
+    .where(
+      and(
+        eq(valoSalePolicies.policy, "dispute"),
+        sql`${valoSalePolicies.effectiveFrom} <= now()`,
+        sql`(${valoSalePolicies.effectiveTo} IS NULL OR ${valoSalePolicies.effectiveTo} > now())`,
+      ),
+    )
+    .limit(1);
+  if (!live)
+    throw new ValoProblem(
+      503,
+      "Live dispute handling requires an owner-approved dispute policy version before actions can be prepared or sent.",
+    );
+  return live.version;
+}
 export async function prepareDisputeAction(actor: FinanceActor, id: string, raw: unknown) {
   const input = PrepareFinanceDisputeBody.strict().parse(raw);
   await assertFinanceActor(actor);
@@ -139,6 +166,7 @@ export async function prepareDisputeAction(actor: FinanceActor, id: string, raw:
       if (BigInt(input.amountKobo) + reserved > BigInt(order.amountKobo))
         throw new ValoProblem(409, "Refunds and other retained decisions reserve this balance.");
     }
+    const policyVersion = await activeDisputePolicyVersion(tx);
     const a = singleRow(
       await tx
         .insert(valoDisputeActions)
@@ -152,7 +180,7 @@ export async function prepareDisputeAction(actor: FinanceActor, id: string, raw:
           payload,
           informationId: input.informationId ?? null,
           sourceHash: s.hash,
-          policyVersion: "test-dispute-v1",
+          policyVersion,
           authorisedBy: actor.identityId,
         })
         .returning(),
@@ -198,6 +226,8 @@ export async function controlDisputeAction(
         !order.requestedBy.startsWith("synthetic-dispute-"))
     )
       throw new ValoProblem(403, "Controlled transports require an owned synthetic development fixture.");
+    if (operation === "execute" && a.status === "cancelled")
+      throw new ValoProblem(409, "A cancelled dispute intent cannot be executed.");
     if (operation === "execute" && a.status !== "prepared") return { done: true as const, disputeId: row.id };
     if (a.version !== input.expectedVersion)
       throw new ValoProblem(409, "Intent changed. Reload its authoritative version.");
@@ -225,7 +255,8 @@ export async function controlDisputeAction(
         "Merchant dispute execution is disabled or unconfigured. Prepared work is saved; nothing was sent.",
       );
     const s = await source(tx, order, row.id, a.informationId, operation === "reconcile");
-    if (a.sourceHash !== s.hash || a.policyVersion !== "test-dispute-v1")
+    const policyVersion = await activeDisputePolicyVersion(tx);
+    if (a.sourceHash !== s.hash || a.policyVersion !== policyVersion)
       throw new ValoProblem(409, "Source or policy changed. The old intent cannot dispatch.");
     const others = await tx.select().from(valoDisputeActions).where(eq(valoDisputeActions.disputeId, row.id));
     let claimToken = a.claimToken;
@@ -571,26 +602,35 @@ export async function reconcileDisputeActions(provider: DisputeTransport = dispu
         await tx.select().from(valoDisputeActions).where(eq(valoDisputeActions.id, item.id)).for("update"),
       );
       if (a.status !== "dispatching" && a.status !== "unknown") return null;
-      if (
-        a.status === "dispatching" &&
-        (a.leaseUntil ?? new Date(a.updatedAt.getTime() + 120000)).getTime() > Date.now()
-      )
-        return null;
+      if (a.status === "dispatching") {
+        if ((a.leaseUntil ?? new Date(a.updatedAt.getTime() + 120000)).getTime() > Date.now()) return null;
+        const n = singleRow(
+          await tx
+            .update(valoDisputeActions)
+            .set({
+              status: "unknown",
+              claimToken: null,
+              leaseUntil: null,
+              version: a.version + 1,
+              updatedAt: new Date(),
+              failure: "ABANDONED_OR_UNCERTAIN_NO_AUTOMATIC_RESEND",
+            })
+            .where(eq(valoDisputeActions.id, a.id))
+            .returning(),
+        );
+        await transition(tx, n, "service:dispute-recovery", "unknown");
+        return { a: n, row, order };
+      }
+      // Already unknown: only merchant_decision actions can be canonically observed when the
+      // provider is configured; never bump version, overwrite failure, or append duplicate transitions.
+      if (!provider.configured() || a.kind !== "merchant_decision") return null;
       const n = singleRow(
         await tx
           .update(valoDisputeActions)
-          .set({
-            status: "unknown",
-            claimToken: null,
-            leaseUntil: null,
-            version: a.version + 1,
-            updatedAt: new Date(),
-            failure: "ABANDONED_OR_UNCERTAIN_NO_AUTOMATIC_RESEND",
-          })
+          .set({ updatedAt: new Date() })
           .where(eq(valoDisputeActions.id, a.id))
           .returning(),
       );
-      await transition(tx, n, "service:dispute-recovery", "unknown");
       return { a: n, row, order };
     });
     if (!saved || !provider.configured()) continue;

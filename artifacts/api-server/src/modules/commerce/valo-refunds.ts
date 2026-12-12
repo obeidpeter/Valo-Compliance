@@ -461,6 +461,21 @@ export async function processRefund(
         return;
       }
       const status = verified.status.replace("-", "_");
+      if (row.status === "processed" && status === "processed") {
+        await tx
+          .update(valoRefundRequests)
+          .set({
+            providerId: verified.id,
+            checkedAt: new Date(),
+            failure: null,
+            leaseToken: null,
+            leaseUntil: null,
+            nextAttemptAt: null,
+            version: row.version + 1,
+          })
+          .where(eq(valoRefundRequests.id, id));
+        return;
+      }
       const settled = status === "processed" || status === "failed";
       const result = singleRow(
         await tx
@@ -469,7 +484,7 @@ export async function processRefund(
             status,
             providerId: verified.id,
             checkedAt: new Date(),
-            completedAt: status === "processed" ? new Date() : row.completedAt,
+            completedAt: status === "processed" ? (row.completedAt ?? new Date()) : row.completedAt,
             failure: null,
             leaseToken: null,
             leaseUntil: null,
@@ -531,14 +546,24 @@ export async function processRefund(
       const { row } = await refundLock(tx, id);
       if (row.leaseToken !== claim.token) return;
       const mismatch = (error instanceof ValoProblem && error.status === 409) || error instanceof z.ZodError;
+      const alreadyTerminal = row.status === "processed" || row.status === "failed";
+      const providerAccepted = pollingStates.includes(row.status) && row.providerId !== null;
+      const nextStatus = mismatch
+        ? alreadyTerminal
+          ? row.status
+          : "needs_review"
+        : alreadyTerminal || providerAccepted
+          ? row.status
+          : "unknown";
+      const backoffMs = Math.min(3600, 60 * 2 ** Math.min(row.attempts, 6)) * 1000;
       await tx
         .update(valoRefundRequests)
         .set({
-          status: mismatch ? "needs_review" : "unknown",
+          status: nextStatus,
           failure: mismatch ? "PROVIDER_MISMATCH" : "PROVIDER_RESPONSE_UNKNOWN",
           leaseToken: null,
           leaseUntil: null,
-          nextAttemptAt: new Date(Date.now() + 60000),
+          nextAttemptAt: alreadyTerminal ? null : new Date(Date.now() + backoffMs),
           version: row.version + 1,
         })
         .where(eq(valoRefundRequests.id, id));
@@ -563,7 +588,13 @@ export async function processRefundQueue() {
       and(
         inArray(valoRefundRequests.status, workerStates),
         sql`(${valoRefundRequests.nextAttemptAt} is null or ${valoRefundRequests.nextAttemptAt} <= now())`,
+        sql`(${valoRefundRequests.leaseUntil} is null or ${valoRefundRequests.leaseUntil} <= now())`,
       ),
+    )
+    .orderBy(
+      sql`coalesce(${valoRefundRequests.nextAttemptAt}, to_timestamp(0)) asc`,
+      sql`${valoRefundRequests.createdAt} asc`,
+      sql`${valoRefundRequests.id} asc`,
     )
     .limit(20);
   for (const row of rows) await processRefund(row.id);
@@ -572,6 +603,9 @@ export async function handleRefundEvent(reference: string) {
   if (!refundProvider.configured()) return false;
   const [row] = await db.select().from(valoRefundRequests).where(eq(valoRefundRequests.reference, reference));
   if (!row) throw new UnmatchedPaymentEvent("Unmatched refund event requires finance reconciliation.");
+  if (row.status === "requested" || row.status === "rejected")
+    throw new ValoProblem(409, "Unexpected provider refund event for an unapproved refund request.");
+  if (row.leaseUntil && +row.leaseUntil > Date.now()) return false;
   // Ignore the event's claimed status/amount. Poll the canonical provider record.
   await db.update(valoRefundRequests).set({ nextAttemptAt: null }).where(eq(valoRefundRequests.id, row.id));
   await processRefund(row.id, refundProvider, true);

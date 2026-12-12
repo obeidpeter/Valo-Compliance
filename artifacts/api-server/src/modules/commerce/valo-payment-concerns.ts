@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   db,
   valoOrders,
@@ -52,37 +52,45 @@ async function audit(
     .values({ id, workspaceId: o.workspaceId, orderId: o.id, actorType, actorId, action, reason, ...extra });
   return id;
 }
-const history = (r: typeof valoPaymentConcernEvents.$inferSelect) => ({
-  id: r.id,
-  action: r.action,
-  reason: r.reason,
-  actorType: r.actorType,
-  createdAt: r.createdAt.toISOString(),
-});
 async function concernViews(tx: Tx, rows: Concern[]) {
   if (!rows.length) return [];
   const orderIds = [...new Set(rows.map((r) => r.orderId))];
   const concernIds = rows.map((r) => r.id);
   const orders = await tx.select().from(valoOrders).where(inArray(valoOrders.id, orderIds));
   const orderById = new Map(orders.map((o) => [o.id, o]));
-  const eventsQuery = tx
-    .select()
-    .from(valoPaymentConcernEvents)
-    .where(
-      and(
-        inArray(valoPaymentConcernEvents.concernId, concernIds),
-        eq(valoPaymentConcernEvents.customerVisible, true),
-      ),
-    )
-    .orderBy(desc(valoPaymentConcernEvents.createdAt));
-  const rawEvents = await eventsQuery.limit(Math.min(1000, rows.length * 100));
-  const eventsByConcern = new Map<string, (typeof valoPaymentConcernEvents.$inferSelect)[]>();
+  const rankedEvents = await tx.execute<{
+    id: string;
+    concern_id: string;
+    action: string;
+    reason: string;
+    actor_type: string;
+    created_at: Date | string;
+  }>(sql`
+    SELECT id, concern_id, action, reason, actor_type, created_at
+    FROM (
+      SELECT id, concern_id, action, reason, actor_type, created_at,
+             row_number() OVER (PARTITION BY concern_id ORDER BY created_at DESC, id DESC) AS rn
+      FROM valo_payment_concern_events
+      WHERE concern_id IN ${concernIds} AND customer_visible = true
+    ) ranked
+    WHERE rn <= 100
+    ORDER BY concern_id, rn ASC
+  `);
+  const eventsByConcern = new Map<
+    string,
+    { id: string; action: string; reason: string; actorType: string; createdAt: Date }[]
+  >();
   const keptEventIds: string[] = [];
-  for (const event of rawEvents) {
-    const list = eventsByConcern.get(event.concernId) ?? [];
-    if (list.length >= 100) continue;
-    list.push(event);
-    eventsByConcern.set(event.concernId, list);
+  for (const event of rankedEvents.rows) {
+    const list = eventsByConcern.get(event.concern_id) ?? [];
+    list.push({
+      id: event.id,
+      action: event.action,
+      reason: event.reason,
+      actorType: event.actor_type,
+      createdAt: event.created_at instanceof Date ? event.created_at : new Date(event.created_at),
+    });
+    eventsByConcern.set(event.concern_id, list);
     keptEventIds.push(event.id);
   }
   const messages = keptEventIds.length
@@ -103,7 +111,13 @@ async function concernViews(tx: Tx, rows: Concern[]) {
       version: c.version,
       createdAt: c.createdAt.toISOString(),
       updatedAt: c.updatedAt.toISOString(),
-      history: events.reverse().map((e) => ({ ...history(e), reason: byId.get(e.id) ?? e.reason })),
+      history: events.reverse().map((e) => ({
+        id: e.id,
+        action: e.action,
+        reason: byId.get(e.id) ?? e.reason,
+        actorType: e.actorType,
+        createdAt: e.createdAt.toISOString(),
+      })),
     };
   });
 }

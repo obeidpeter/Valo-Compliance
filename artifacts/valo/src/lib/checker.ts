@@ -260,7 +260,7 @@ const VALUE_LABELS: Record<string, string> = {
   yes: "Yes",
   no: "No",
   under_5m: "Under ₦5 million",
-  "5m_to_25m": "₦5 million to ₦25 million",
+  "5m_to_25m": "₦5 million to under ₦25 million",
   "25m_to_100m": "₦25 million to ₦100 million",
   over_100m: "Over ₦100 million",
   gross_revenue: "Gross revenue",

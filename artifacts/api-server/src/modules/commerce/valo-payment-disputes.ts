@@ -55,8 +55,13 @@ export async function storeVerifiedDispute(providerId: string, raw: unknown) {
       throw new ValoProblem(409, "Dispute is already bound to another order.");
     const snapshotHash = disputeSnapshotHash(data),
       providerUpdatedAt = data.updatedAt ? new Date(data.updatedAt) : null;
-    if (old?.providerUpdatedAt && (!providerUpdatedAt || providerUpdatedAt < old.providerUpdatedAt))
+    if (old?.providerUpdatedAt && (!providerUpdatedAt || providerUpdatedAt < old.providerUpdatedAt)) {
+      await tx
+        .update(valoPaymentDisputes)
+        .set({ checkedAt: new Date() })
+        .where(eq(valoPaymentDisputes.id, old.id));
       return old;
+    }
     if (
       old?.providerUpdatedAt &&
       providerUpdatedAt?.getTime() === old.providerUpdatedAt.getTime() &&
@@ -69,8 +74,13 @@ export async function storeVerifiedDispute(providerId: string, raw: unknown) {
       old &&
       ["resolved", "archived"].includes(old.status) &&
       !["resolved", "archived"].includes(data.status)
-    )
+    ) {
+      await tx
+        .update(valoPaymentDisputes)
+        .set({ checkedAt: new Date() })
+        .where(eq(valoPaymentDisputes.id, old.id));
       return old;
+    }
     const values = {
       status: data.status,
       resolution: data.resolution,
@@ -121,13 +131,21 @@ export async function reconcileKnownDisputes() {
   const rows = await db
     .select()
     .from(valoPaymentDisputes)
-    .where(sql`${valoPaymentDisputes.checkedAt} < now()-interval '1 hour'`)
+    .where(
+      sql`${valoPaymentDisputes.checkedAt} < now()-interval '1 hour' AND ${valoPaymentDisputes.status} NOT IN ('resolved', 'archived')`,
+    )
+    .orderBy(sql`${valoPaymentDisputes.checkedAt} asc`, sql`${valoPaymentDisputes.id} asc`)
     .limit(10);
   for (const row of rows) {
     try {
       await syncDispute(row.providerId);
     } catch {
-      /* Leave the last verified state; never infer a bank resolution. */
+      /* Leave the last verified state; advance checkedAt so one failing dispute cannot starve others. */
+      await db
+        .update(valoPaymentDisputes)
+        .set({ checkedAt: new Date() })
+        .where(eq(valoPaymentDisputes.id, row.id))
+        .catch(() => undefined);
     }
   }
 }

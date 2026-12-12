@@ -52,7 +52,7 @@ export function createFinancePaymentConcernsRouter(
   authenticate: (req: Request) => Promise<FinanceActor> = makeVerifiedStaffSession(),
 ) {
   const router = Router();
-  router.use((_req, res, next) => {
+  router.use(["/admin/payment-concerns", "/admin/disputes"], (_req, res, next) => {
     res.set("Cache-Control", "private, no-store");
     next();
   });
