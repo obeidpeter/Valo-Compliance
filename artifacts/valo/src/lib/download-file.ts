@@ -25,9 +25,10 @@ export type DownloadOutcome = { ok: true } | { ok: false; message: string };
 export async function downloadAuthenticatedFile(
   url: string,
   fallbackName = "valo-download",
+  signal?: AbortSignal,
 ): Promise<DownloadOutcome> {
   try {
-    const response = await fetch(url, { credentials: "same-origin" });
+    const response = await fetch(url, { credentials: "same-origin", ...(signal ? { signal } : {}) });
     if (!response.ok) {
       let body: unknown = null;
       const contentType = response.headers.get("content-type") ?? "";
@@ -57,7 +58,7 @@ export async function downloadAuthenticatedFile(
     document.body.appendChild(link);
     link.click();
     link.remove();
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
     return { ok: true };
   } catch (error) {
     return { ok: false, message: describeError(error).message };

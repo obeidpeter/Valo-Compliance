@@ -146,6 +146,13 @@ export async function runContentSupportEscalation(
       return { replayed: true as const, escalation: e, caseVersion: row.version };
     if (e.status === "resolved" && !recoveringHold)
       throw new ValoProblem(409, "This content triage is already resolved.");
+    if (
+      input.action === "hold_and_reassess" &&
+      e.targetKind !== "library" &&
+      e.sourceImpactId &&
+      !recoveringHold
+    )
+      throw new ValoProblem(409, "This referral's version is already held. Reload its recorded outcome.");
     const target =
       e.targetKind === "content"
         ? (
@@ -230,6 +237,13 @@ export async function runContentSupportEscalation(
       throw new ValoProblem(409, "Case changed during triage. Reload before trying again.", row.version);
     if (e.status === "resolved" && !impactId)
       throw new ValoProblem(409, "Triage resolved concurrently. Reload its recorded outcome.");
+    if (
+      input.action === "hold_and_reassess" &&
+      e.targetKind !== "library" &&
+      e.sourceImpactId &&
+      e.sourceImpactId !== impactId
+    )
+      throw new ValoProblem(409, "This referral's version is already held. Reload its recorded outcome.");
     // A library version is held here, in the staff library, by the Content editor triaging it
     // (docs/architecture/library-holds.md, slice 3). The hold's reason names the request and copies none
     // of its text.

@@ -23,7 +23,7 @@ export default async function Services({
       </PageHeader>
       <div className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr]">
         <div>
-          <p className="eyebrow mb-4">What you can ask about</p>
+          <h2 className="eyebrow mb-4">What you can ask about</h2>
           <ServiceCategories />
           <Notice className="mt-6" tone="ink" title="No prices, no promises">
             We have not set fees or response times. You will hear from a person before anything is arranged.

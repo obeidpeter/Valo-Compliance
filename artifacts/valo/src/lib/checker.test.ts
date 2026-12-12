@@ -209,7 +209,7 @@ test("answers read back in the words the visitor chose, with turnover in naira",
   assert.equal(displayFact("legalForm", "unanswered"), "Not answered");
   assert.equal(displayFact("employees", "not_applicable"), "Not applicable");
   assert.equal(displayFact("turnoverBand", "under_5m"), "Under ₦5 million");
-  assert.equal(displayFact("turnoverBand", "5m_to_25m"), "₦5 million to ₦25 million");
+  assert.equal(displayFact("turnoverBand", "5m_to_25m"), "₦5 million to under ₦25 million");
   assert.equal(displayFact("turnoverBand", "25m_to_100m"), "₦25 million to ₦100 million");
   assert.equal(displayFact("turnoverBand", "over_100m"), "Over ₦100 million");
   assert.equal(displayFact("turnoverAmountKobo", "150000"), "₦1,500.00");

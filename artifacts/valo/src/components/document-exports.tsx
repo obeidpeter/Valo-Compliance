@@ -242,12 +242,18 @@ export function DocumentExports({
           ) : null}
         </div>
         <div className="flex items-center gap-2">
-          {acknowledged ? (
+          {finishedFile === "complete" || acknowledged ? (
             <Check className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
           ) : (
             <Circle className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
           )}
-          <span>{acknowledged ? "Draft copy notice confirmed" : "Confirm draft copy notice below"}</span>
+          <span>
+            {finishedFile === "complete"
+              ? "Ready for a finished file (no draft notice required)"
+              : acknowledged
+                ? "Draft copy notice confirmed"
+                : "Confirm draft copy notice below"}
+          </span>
         </div>
       </div>
       <div className="mt-4 grid gap-2" data-testid="finished-file">

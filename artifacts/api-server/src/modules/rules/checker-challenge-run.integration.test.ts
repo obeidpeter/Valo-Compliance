@@ -58,57 +58,62 @@ test(
     process.env.NODE_ENV = "development";
 
     const { pool } = await import("@workspace/db");
-    const [
-      { InferenceBudgetStore },
-      { FiniteInferenceDispatcher },
-      { emptyBudget, inferenceProposal, requestDigest },
-      {
-        allocationPackageId,
-        finitePackagePreparers,
-        prepareFiniteAllocationPackage,
-        registerPreparedInferenceSubmanifest,
-      },
-      { withBoundInferenceDispatcher },
-      { createManagedSDKTransport },
-      { assertFiniteWorkBindings },
-      { ownerRuleCandidates },
-      { signRuleForTest },
-      { prepareCheckerChallengeManifest },
-      { executeCheckerChallenges },
-      { copyDatabaseFunctions, INFERENCE_LEDGER_FUNCTIONS },
-    ] = await Promise.all([
-      import("../ai/inference-budget-store"),
-      import("../ai/inference-batch-dispatch"),
-      import("../ai/inference-budget"),
-      import("../ai/inference-allocation-package"),
-      import("../ai/managed-inference"),
-      import("../ai/managed-sdk-transport"),
-      import("../ai-lanes"),
-      import("../editorial/owner-rule-candidates"),
-      import("../../test-support/owner-rule-signing"),
-      import("./checker-challenge"),
-      import("./checker-challenge-run"),
-      import("../../test-support/database-functions"),
-    ]);
-    const schema = `checker_challenge_${randomUUID().replaceAll("-", "")}`;
-    const c = await pool.connect();
-    try {
-      await c.query(`CREATE SCHEMA "${schema}"`);
-      await c.query(`SET search_path TO "${schema}"`);
-      for (const file of ["0018_inference_budget.sql", "0020_inference_batch_authorization.sql"]) {
-        const ddl = await readFile(new URL(`../../../../../lib/db/drizzle/${file}`, import.meta.url), "utf8");
-        await c.query(ddl.replaceAll("--> statement-breakpoint", ""));
-      }
-      await copyDatabaseFunctions(c, schema, INFERENCE_LEDGER_FUNCTIONS);
-    } finally {
-      await c.query("RESET search_path");
-      c.release();
-    }
-    const ruleId = "cac-business-name-814";
-    const candidate = ownerRuleCandidates.find((r) => r.rule.id === ruleId)!;
-    const signed = await signRuleForTest(candidate.rule, candidate.scenarios);
+    let schema: string | null = null;
+    let signed: { withdraw: (reason: string) => Promise<unknown> } | null = null;
     let withdrawn = false;
     try {
+      const [
+        { InferenceBudgetStore },
+        { FiniteInferenceDispatcher },
+        { emptyBudget, inferenceProposal, requestDigest },
+        {
+          allocationPackageId,
+          finitePackagePreparers,
+          prepareFiniteAllocationPackage,
+          registerPreparedInferenceSubmanifest,
+        },
+        { withBoundInferenceDispatcher },
+        { createManagedSDKTransport },
+        { assertFiniteWorkBindings },
+        { ownerRuleCandidates },
+        { signRuleForTest },
+        { prepareCheckerChallengeManifest },
+        { executeCheckerChallenges },
+        { copyDatabaseFunctions, INFERENCE_LEDGER_FUNCTIONS },
+      ] = await Promise.all([
+        import("../ai/inference-budget-store"),
+        import("../ai/inference-batch-dispatch"),
+        import("../ai/inference-budget"),
+        import("../ai/inference-allocation-package"),
+        import("../ai/managed-inference"),
+        import("../ai/managed-sdk-transport"),
+        import("../ai-lanes"),
+        import("../editorial/owner-rule-candidates"),
+        import("../../test-support/owner-rule-signing"),
+        import("./checker-challenge"),
+        import("./checker-challenge-run"),
+        import("../../test-support/database-functions"),
+      ]);
+      schema = `checker_challenge_${randomUUID().replaceAll("-", "")}`;
+      const c = await pool.connect();
+      try {
+        await c.query(`CREATE SCHEMA "${schema}"`);
+        await c.query(`SET search_path TO "${schema}"`);
+        for (const file of ["0018_inference_budget.sql", "0020_inference_batch_authorization.sql"]) {
+          const ddl = await readFile(
+            new URL(`../../../../../lib/db/drizzle/${file}`, import.meta.url),
+            "utf8",
+          );
+          await c.query(ddl.replaceAll("--> statement-breakpoint", ""));
+        }
+        await copyDatabaseFunctions(c, schema, INFERENCE_LEDGER_FUNCTIONS);
+      } finally {
+        await c.query("RESET search_path");
+        c.release();
+      }
+      const ruleId = "cac-business-name-814";
+      const candidate = ownerRuleCandidates.find((r) => r.rule.id === ruleId)!;
+      signed = await signRuleForTest(candidate.rule, candidate.scenarios);
       const store = new InferenceBudgetStore(pool, schema, "additional-new");
       await store.mutate("isolated-fixture-reset", () => ({
         state: { ...emptyBudget(), priorUseReconciled: true },
@@ -212,10 +217,12 @@ test(
       await assert.rejects(prepareCheckerChallengeManifest(ruleId, { packageId }), /RELEASE_UNAVAILABLE/);
       assert.equal(received.length, 20);
     } finally {
-      if (!withdrawn) await signed.withdraw("Synthetic withdrawal after a failed challenge run test.");
+      if (signed && !withdrawn)
+        await signed.withdraw("Synthetic withdrawal after a failed challenge run test.");
       process.env.NODE_ENV = previousMode;
-      await pool.query(`DROP SCHEMA "${schema}" CASCADE`);
+      if (schema) await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
       await pool.end();
+      destination.closeAllConnections?.();
       await new Promise<void>((done) => destination.close(() => done()));
     }
   },

@@ -78,21 +78,24 @@ async function featuredTemplates() {
 /** The anonymous page and its public data sections render on the server. Signed-in visitors resume
  * their workspace after the identity provider is ready. Each section has its own browse fallback. */
 export default async function HomePage() {
-  const [status, coverage, firstTopics, nextTopics, freeTemplates, featured] = await Promise.all([
+  const [status, coverage, firstTopics, freeTemplates, featured] = await Promise.all([
     readForPage<BuildStatus>("/public/status", GetBuildStatusResponse),
     readForPage<PublicCoverage>("/public/coverage", GetPublicCoverageResponse),
-    // Two 20-row public summary pages cover the current regulatory editions without loading article bodies.
+    // Read page 1 first; only request page 2 when there are more than 20 regulatory editions.
     readForPage<CataloguePage>(
       "/public/catalogue?type=guidance&category=Regulatory+guidance&page=1",
-      ListPublicCatalogueResponse,
-    ),
-    readForPage<CataloguePage>(
-      "/public/catalogue?type=guidance&category=Regulatory+guidance&page=2",
       ListPublicCatalogueResponse,
     ),
     readForPage<CataloguePage>("/public/catalogue?type=template&access=free", ListPublicCatalogueResponse),
     featuredTemplates(),
   ]);
+  const nextTopics =
+    firstTopics.ok && firstTopics.data.total > firstTopics.data.items.length
+      ? await readForPage<CataloguePage>(
+          "/public/catalogue?type=guidance&category=Regulatory+guidance&page=2",
+          ListPublicCatalogueResponse,
+        )
+      : { ok: false as const, reason: "not-found" as const };
   const industries = new Map(coverage.ok ? coverage.data.industries.map((i) => [i.slug, i.title]) : []);
   const origin = metadataOrigin();
   const nonce = (await headers()).get("x-valo-nonce") ?? undefined;

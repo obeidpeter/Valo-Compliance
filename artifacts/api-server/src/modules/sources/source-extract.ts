@@ -65,16 +65,19 @@ export async function extractSource(bytes: Buffer, mime: string, maximumBytes = 
     }, 15000);
     try {
       const context = await browser.newContext({ javaScriptEnabled: false, serviceWorkers: "block" });
-      await context.route("**/*", (route) => route.abort());
+      await context.route("**/*", (route) => {
+        if (route.request().url() === "https://source.invalid/" && route.request().isNavigationRequest()) {
+          return route.fulfill({
+            status: 200,
+            contentType: `${mime}; charset=utf-8`,
+            headers: { "Content-Security-Policy": "default-src 'none'" },
+            body: bytes,
+          });
+        }
+        return route.abort("blockedbyclient");
+      });
       const page = await context.newPage();
-      const rawHtml = bytes.toString("utf8");
-      const cspMeta = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'">`;
-      const isolatedHtml = /<head\b[^>]*>/i.test(rawHtml)
-        ? rawHtml.replace(/<head\b[^>]*>/i, (headTag) => `${headTag}${cspMeta}`)
-        : /^\s*<!DOCTYPE\b[^>]*>/i.test(rawHtml)
-          ? rawHtml.replace(/^\s*<!DOCTYPE\b[^>]*>/i, (doctype) => `${doctype}${cspMeta}`)
-          : `${cspMeta}${rawHtml}`;
-      await page.setContent(isolatedHtml, { waitUntil: "domcontentloaded", timeout: 10000 });
+      await page.goto("https://source.invalid/", { waitUntil: "domcontentloaded", timeout: 10000 });
       title = (await page.title()).slice(0, 500) || null;
       await page
         .locator("script,style,template")
@@ -83,7 +86,33 @@ export async function extractSource(bytes: Buffer, mime: string, maximumBytes = 
       text = await ((await root.count()) ? root : page.locator("body")).innerText({ timeout: 5000 });
     } finally {
       clearTimeout(timer);
-      await browser.close();
+      let closed = false;
+      let closeTimer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          browser.close().then(() => {
+            closed = true;
+          }),
+          new Promise<void>((resolve) => {
+            closeTimer = setTimeout(resolve, 5_000);
+            closeTimer.unref();
+          }),
+        ]);
+      } catch {
+        // Expected if browser already exited on timeout.
+      } finally {
+        if (closeTimer) clearTimeout(closeTimer);
+        if (!closed) {
+          const maybe = browser as unknown as {
+            process?: () => { kill?: (signal?: string) => void } | null;
+          };
+          try {
+            maybe.process?.()?.kill?.("SIGKILL");
+          } catch {
+            // Process already exited.
+          }
+        }
+      }
     }
   } else if (mime === "text/plain" || mime === "text/markdown") {
     text = bytes.toString("utf8");

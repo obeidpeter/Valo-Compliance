@@ -644,7 +644,7 @@ test(
               assert.equal(replay.duplicate, true);
               const mine = [good.key, unmatched.key, failing.key, different.key];
               for (let run = 0; run < 12; run++) {
-                await commerce.processPaymentEvents();
+                await commerce.processPaymentEvents({ retryDelayMs: () => 0 });
                 if ((await events(mine)).every((e) => e.status !== "pending")) break;
               }
               const byKey = new Map((await events(mine)).map((e) => [e.eventKey, e]));

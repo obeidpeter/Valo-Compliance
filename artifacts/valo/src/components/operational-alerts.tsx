@@ -29,7 +29,9 @@ function Owners({ alert }: { alert: OperationalAlert }) {
  */
 export function OperationalAlerts() {
   // The worker takes its readings once a minute, so the list is read again as often.
-  const q = useGetOperationalAlerts({ query: { retry: false, refetchInterval: 60000 } });
+  const q = useGetOperationalAlerts({
+    query: { retry: false, refetchInterval: (query) => (query.state.status === "error" ? false : 60000) },
+  });
   const alerts = q.data;
   return (
     <section className="mt-6 space-y-4 rounded-xl border p-4" aria-labelledby="operational-alerts-heading">

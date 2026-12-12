@@ -21,9 +21,10 @@ import { consumeQuota } from "../lib/valo-quota";
 import { quotaSubjectHash } from "../lib/valo-quota-policy";
 import { clientAddress } from "../lib/valo-proxy-boundary";
 import { setting } from "../platform/settings";
+import { sameOriginMutation } from "../middlewares/valo-identity";
 const router = Router();
 const id = (v: unknown) => z.string().uuid().parse(v);
-router.post("/checker/preview", async (req, res): Promise<void> => {
+router.post("/checker/preview", sameOriginMutation, async (req, res): Promise<void> => {
   res.set("Cache-Control", "no-store");
   const quota = await consumeQuota(
     "anonymous-read",

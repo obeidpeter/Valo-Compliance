@@ -81,6 +81,29 @@ export async function saveAccessSupport(raw: unknown, remoteAddress: string) {
   if (data.message.length < 20)
     throw new ValoProblem(422, "Please include at least 20 characters describing the problem.");
   const payloadHash = createHash("sha256").update(JSON.stringify(data)).digest("hex");
+  // Socket address only: hostile Forwarded/X-Forwarded-For cannot choose a quota identity.
+  // Enforce socket and global ceilings before checking idempotency keys so replays and
+  // key-collision probes cannot bypass intake rate limiting even when 409 rolls back tx.
+  const socketAndGlobalChecks = (
+    [
+      ["ip", `access-socket:${remoteAddress}`, "public-support-socket", "public-support-socket-day"],
+      ["user", "access-intake-global", "public-support-all", "public-support-all-day"],
+    ] as const
+  ).flatMap(([kind, value, minute, day]) => {
+    const subjectHash = quotaSubjectHash(setting("SESSION_SECRET"), kind, value);
+    return [
+      { bucket: minute, subjectHash, limit: quotaLimit(minute), window: "minute" as const },
+      { bucket: day, subjectHash, limit: quotaLimit(day), window: "day" as const },
+    ];
+  });
+  const { decision: intakeQuota } = await consumeQuotas(socketAndGlobalChecks);
+  if (!intakeQuota.allowed)
+    throw new ValoProblem(
+      429,
+      `Please retry in ${intakeQuota.retryAfter} seconds. No new request was saved.`,
+      undefined,
+      intakeQuota.retryAfter,
+    );
   return db.transaction(async (tx) => {
     const id = randomUUID();
     const inserted = await tx
@@ -105,22 +128,24 @@ export async function saveAccessSupport(raw: unknown, remoteAddress: string) {
         throw new ValoProblem(409, "This request key was already used. Start a new request.");
       return ack(old.id);
     }
-    // Socket address only: hostile Forwarded/X-Forwarded-For cannot choose a quota identity.
-    // One contact address, one network address and everyone together, each with ceilings of its own.
-    const checks = (
+    const contactHash = quotaSubjectHash(setting("SESSION_SECRET"), "user", `access-contact:${data.email}`);
+    const { decision: q } = await consumeQuotas(
       [
-        ["user", `access-contact:${data.email}`, "public-support", "public-support-day"],
-        ["ip", `access-socket:${remoteAddress}`, "public-support-socket", "public-support-socket-day"],
-        ["user", "access-intake-global", "public-support-all", "public-support-all-day"],
-      ] as const
-    ).flatMap(([kind, value, minute, day]) => {
-      const subjectHash = quotaSubjectHash(setting("SESSION_SECRET"), kind, value);
-      return [
-        { bucket: minute, subjectHash, limit: quotaLimit(minute), window: "minute" as const },
-        { bucket: day, subjectHash, limit: quotaLimit(day), window: "day" as const },
-      ];
-    });
-    const { decision: q } = await consumeQuotas(checks, tx);
+        {
+          bucket: "public-support",
+          subjectHash: contactHash,
+          limit: quotaLimit("public-support"),
+          window: "minute" as const,
+        },
+        {
+          bucket: "public-support-day",
+          subjectHash: contactHash,
+          limit: quotaLimit("public-support-day"),
+          window: "day" as const,
+        },
+      ],
+      tx,
+    );
     if (!q.allowed)
       throw new ValoProblem(
         429,
@@ -247,10 +272,11 @@ async function snapshotExport(
         name: string,
         query: (cursor: string | null) => PromiseLike<T[]>,
         cursorOf: (row: T) => string | null = (row) => (typeof row.id === "string" ? row.id : null),
+        format: (row: T) => Record<string, unknown> = (row) => row,
       ) => {
         signal?.throwIfAborted();
         if (!sink) {
-          append(name, await query(null));
+          append(name, (await query(null)).map(format));
           return;
         }
         await sink((sections++ ? "," : "") + JSON.stringify(name) + ":[");
@@ -265,7 +291,7 @@ async function snapshotExport(
           for (let start = 0; start < rows.length; start += 25) {
             signal?.throwIfAborted();
             const batch = rows.slice(start, start + 25);
-            const serialized = batch.map((row) => JSON.stringify(row)).join(",");
+            const serialized = batch.map((row) => JSON.stringify(format(row))).join(",");
             await sink((first ? "" : ",") + serialized);
             first = false;
             produced += batch.length;
@@ -353,6 +379,7 @@ async function snapshotExport(
             ? []
             : tx
                 .select({
+                  id: valoMessageDeliveries.id,
                   source: valoMessageDeliveries.source,
                   recordId: valoMessageDeliveries.recordId,
                   delivery: valoMessageDeliveries.delivery,
@@ -365,13 +392,14 @@ async function snapshotExport(
                   cursor
                     ? and(
                         eq(valoMessageDeliveries.workspaceId, actor.workspaceId),
-                        gt(valoMessageDeliveries.recordId, cursor),
+                        gt(valoMessageDeliveries.id, cursor),
                       )
                     : eq(valoMessageDeliveries.workspaceId, actor.workspaceId),
                 )
-                .orderBy(valoMessageDeliveries.recordId)
+                .orderBy(valoMessageDeliveries.id)
                 .limit(sink ? 500 : 5001),
-        (row) => row.recordId,
+        (row) => row.id,
+        ({ id: _id, ...rest }) => rest,
       );
       // The days whose notices of changes owed the workspace a message (part 7 of that design): a message of
       // the kind `notices_digest` above is about one, by its id. The notices themselves are shown on the

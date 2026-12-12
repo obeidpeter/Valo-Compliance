@@ -82,6 +82,7 @@ export const valoPrivacyCases = pgTable(
     ),
     check("valo_privacy_cases_steps_check", sql`jsonb_typeof(${t.steps}) = 'array'`),
     check("valo_privacy_cases_version_check", sql`${t.version} > 0`),
+    index("valo_privacy_cases_requester_created_idx").on(t.requesterIdentityId, t.createdAt),
     workspaceRowPolicy(t.workspaceId),
     serviceRowPolicy(),
   ],
@@ -105,6 +106,7 @@ export const valoPrivacyEvents = pgTable(
   },
   (t) => [
     uniqueIndex("valo_privacy_event_sequence").on(t.caseId, t.sequence),
+    index("valo_privacy_events_workspace_idx").on(t.workspaceId),
     foreignKey({
       columns: [t.caseId, t.workspaceId],
       foreignColumns: [valoPrivacyCases.id, valoPrivacyCases.workspaceId],
@@ -131,6 +133,7 @@ export const valoPrivacyMessages = pgTable(
   },
   (t) => [
     uniqueIndex("valo_privacy_message_reply").on(t.caseId, t.replyToVersion),
+    index("valo_privacy_messages_workspace_idx").on(t.workspaceId),
     foreignKey({
       name: "valo_privacy_message_case",
       columns: [t.caseId, t.workspaceId],

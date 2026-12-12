@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { downloadAuthenticatedFile } from "@/lib/download-file";
 import {
   useListPrivacyCases,
   useGetPrivacyCase,
@@ -25,8 +26,8 @@ export function PrivacyCases() {
   const nav = useUnsavedNavigation(() => Object.values(drafts).some((text) => !!text.trim()));
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (nav.blocked) dialog.current?.showModal();
-    else dialog.current?.close();
+    if (nav.blocked && !dialog.current?.open) dialog.current?.showModal();
+    else if (!nav.blocked && dialog.current?.open) dialog.current?.close();
   }, [nav.blocked]);
   return (
     <section className="mt-8" aria-labelledby="privacy-cases-heading">
@@ -126,6 +127,8 @@ function PrivacyCaseCard({
       },
     },
   });
+  const [downloadingResult, setDownloadingResult] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const row = detail.data?.request ?? request,
     busy = verify.isPending || cancel.isPending || respond.isPending;
   const mayVerify = !row.verifiedAt && ["awaiting_verification", "needs_information"].includes(row.status);
@@ -284,11 +287,38 @@ function PrivacyCaseCard({
               </button>
             )}
             {row.resultAvailable && (
-              <a className="btn btn-ghost btn-sm" href={getDownloadPrivacyCaseResultUrl(row.id)} download>
-                Download the result
+              <a
+                className="btn btn-ghost btn-sm"
+                href={getDownloadPrivacyCaseResultUrl(row.id)}
+                download
+                aria-disabled={downloadingResult || undefined}
+                onClick={async (event) => {
+                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)
+                    return;
+                  event.preventDefault();
+                  if (downloadingResult) return;
+                  setDownloadError(null);
+                  setDownloadingResult(true);
+                  try {
+                    const outcome = await downloadAuthenticatedFile(
+                      getDownloadPrivacyCaseResultUrl(row.id),
+                      `valo-privacy-${row.id}.json`,
+                    );
+                    if (!outcome.ok) setDownloadError(outcome.message);
+                  } finally {
+                    setDownloadingResult(false);
+                  }
+                }}
+              >
+                {downloadingResult ? "Downloading…" : "Download the result"}
               </a>
             )}
           </div>
+          {downloadError && (
+            <p role="alert" className="text-sm text-destructive">
+              {downloadError}
+            </p>
+          )}
           {verify.isError && <ErrorState error={verify.error} />}
           {cancel.isError && <ErrorState error={cancel.error} />}
           {!!detail.data?.events.length && (

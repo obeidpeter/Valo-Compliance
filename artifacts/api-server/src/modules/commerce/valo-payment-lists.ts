@@ -123,20 +123,39 @@ export async function listProviderTransactions(now = new Date()) {
     // Another worker finished this day while the list was read.
     if (!open) return null;
     const references = [...new Set(paid.map((transaction) => transaction.reference))];
-    const known = new Set(
-      references.length
-        ? (
-            await tx
-              .select({ reference: valoOrders.reference })
-              .from(valoOrders)
-              .where(inArray(valoOrders.reference, references))
-          ).map((row) => row.reference)
-        : [],
-    );
+    const matchedOrders = references.length
+      ? await tx
+          .select({
+            reference: valoOrders.reference,
+            status: valoOrders.status,
+            createdAt: valoOrders.createdAt,
+          })
+          .from(valoOrders)
+          .where(inArray(valoOrders.reference, references))
+      : [];
+    const knownByRef = new Map(matchedOrders.map((row) => [row.reference, row]));
     const unmatched = [
       ...new Map(
         paid
-          .filter((transaction) => !known.has(transaction.reference))
+          .filter((transaction) => !knownByRef.has(transaction.reference))
+          .map((transaction) => [transaction.id, transaction]),
+      ).values(),
+    ];
+    // Orders older than reconcilePayments' 90-day lookback that settle late on Paystack must still
+    // be queued for verification so late payments cannot silently fall through the 90-day crack.
+    const ninetyDaysAgo = Date.now() - 90 * 86_400_000;
+    const lateUnsettled = [
+      ...new Map(
+        paid
+          .filter((transaction) => {
+            const order = knownByRef.get(transaction.reference);
+            return (
+              order !== undefined &&
+              order.createdAt.getTime() < ninetyDaysAgo &&
+              order.status !== "verified_success" &&
+              order.status !== "reversed"
+            );
+          })
           .map((transaction) => [transaction.id, transaction]),
       ).values(),
     ];
@@ -152,6 +171,21 @@ export async function listProviderTransactions(now = new Date()) {
             "UNMATCHED_REFERENCE",
           ),
         )
+        .onConflictDoNothing();
+    for (const transaction of lateUnsettled)
+      await tx
+        .insert(valoPaymentEvents)
+        .values({
+          id: randomUUID(),
+          eventKey: `${ordersMode()}:charge.success:${transaction.id}`,
+          bodyHash: createHash("sha256")
+            .update(`late-list:${ordersMode()}:${transaction.id}:${transaction.reference}`)
+            .digest("hex"),
+          eventType: "charge.success",
+          reference: transaction.reference,
+          status: "pending",
+          attempts: 0,
+        })
         .onConflictDoNothing();
     if (!whole)
       await tx

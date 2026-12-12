@@ -12,16 +12,17 @@ test("exportFileName and exportMimeType build safe filenames and standard MIME t
   );
 });
 
-test("canUseWebShare detects navigator.share safely", () => {
+test("canUseWebShare detects navigator.share and canShare safely", () => {
   assert.equal(canUseWebShare(null), false);
   assert.equal(canUseWebShare({}), false);
-  assert.equal(canUseWebShare({ share: async () => undefined }), true);
+  assert.equal(canUseWebShare({ share: async () => undefined }), false);
+  assert.equal(canUseWebShare({ share: async () => undefined, canShare: () => true }), true);
 });
 
-test("shareExportFile attaches the fetched file when supported, falls back to URL, and handles cancel", async () => {
+test("shareExportFile attaches the fetched file, never leaks private URLs, and handles cancel", async () => {
   let received: ShareData | null = null;
   const result = await shareExportFile(
-    { title: "Synthetic Invoice", format: "pdf", downloadUrl: "https://example.test/file.pdf" },
+    { title: "Synthetic Invoice", format: "pdf", downloadUrl: "https://example.test/api/v1/exports/1/file" },
     {
       fetchImpl: (async () =>
         new Response(new Uint8Array([1, 2, 3]), { status: 200 })) as unknown as typeof fetch,
@@ -36,10 +37,45 @@ test("shareExportFile attaches the fetched file when supported, falls back to UR
   assert.equal(result, "shared");
   assert.equal((received as ShareData | null)?.files?.[0]?.name, "synthetic-invoice.pdf");
 
-  const cancelled = await shareExportFile(
-    { title: "Synthetic Invoice", format: "docx", downloadUrl: "https://example.test/file.docx" },
+  let leakedUrl = false;
+  const unsupported = await shareExportFile(
+    { title: "Synthetic Invoice", format: "pdf", downloadUrl: "https://example.test/api/v1/exports/1/file" },
     {
+      fetchImpl: (async () =>
+        new Response(new Uint8Array([1, 2, 3]), { status: 200 })) as unknown as typeof fetch,
       nav: {
+        canShare: () => false,
+        share: async () => {
+          leakedUrl = true;
+        },
+      },
+    },
+  );
+  assert.equal(unsupported, "error");
+  assert.equal(leakedUrl, false);
+
+  const failedFetch = await shareExportFile(
+    { title: "Synthetic Invoice", format: "pdf", downloadUrl: "https://example.test/api/v1/exports/1/file" },
+    {
+      fetchImpl: (async () => new Response("{}", { status: 401 })) as unknown as typeof fetch,
+      nav: {
+        canShare: () => true,
+        share: async () => {
+          leakedUrl = true;
+        },
+      },
+    },
+  );
+  assert.equal(failedFetch, "error");
+  assert.equal(leakedUrl, false);
+
+  const cancelled = await shareExportFile(
+    { title: "Synthetic Invoice", format: "docx", downloadUrl: "https://example.test/api/v1/exports/1/file" },
+    {
+      fetchImpl: (async () =>
+        new Response(new Uint8Array([1, 2, 3]), { status: 200 })) as unknown as typeof fetch,
+      nav: {
+        canShare: () => true,
         share: async () => {
           const err = new Error("cancelled");
           err.name = "AbortError";

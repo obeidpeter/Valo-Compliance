@@ -15,6 +15,7 @@ import { reminderInstant } from "./valo-tasks";
 import { configuredReminderSender } from "./valo-reminder-resend";
 import { ReminderAddressSuppressed, type ReminderSender } from "./valo-reminder-sender";
 import { workspaceActorFromRecord } from "../../platform/workspace-context";
+import { messagesPaused } from "../messages";
 
 export type { ReminderSender } from "./valo-reminder-sender";
 export const reminderAttemptLimit = 5;
@@ -126,6 +127,19 @@ async function deliverReminder(workspaceId: string, id: string, sender: Reminder
         })
         .where(and(eq(valoReminderOutbox.workspaceId, workspaceId), eq(valoReminderOutbox.id, id)));
       return eligible.status;
+    }
+    if (await messagesPaused(tx)) {
+      await tx
+        .update(valoReminderOutbox)
+        .set({
+          status: "held",
+          reason: "MESSAGES_PAUSED",
+          leaseToken: null,
+          leaseUntil: null,
+          nextAttemptAt: new Date(+now + 5 * 60000),
+        })
+        .where(and(eq(valoReminderOutbox.workspaceId, workspaceId), eq(valoReminderOutbox.id, id)));
+      return "held";
     }
     if (row.attempts >= reminderAttemptLimit) {
       await tx

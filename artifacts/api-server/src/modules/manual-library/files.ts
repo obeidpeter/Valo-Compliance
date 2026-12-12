@@ -127,7 +127,6 @@ function wordText(bytes: Buffer): string {
       }
       names.add(file.name);
       const shouldInspect = lower.endsWith(".xml") || lower.endsWith(".rels");
-      if (!shouldInspect) return;
       const chunks: Uint8Array[] = [];
       let fileBytes = 0;
       file.ondata = (err, data, final) => {
@@ -145,7 +144,7 @@ function wordText(bytes: Buffer): string {
             );
             return;
           }
-          chunks.push(data);
+          if (shouldInspect) chunks.push(data);
         }
         if (final) {
           if (typeof file.originalSize === "number" && fileBytes !== file.originalSize) {
@@ -154,13 +153,15 @@ function wordText(bytes: Buffer): string {
             );
             return;
           }
-          const combined = new Uint8Array(fileBytes);
-          let offset = 0;
-          for (const chunk of chunks) {
-            combined.set(chunk, offset);
-            offset += chunk.length;
+          if (shouldInspect) {
+            const combined = new Uint8Array(fileBytes);
+            let offset = 0;
+            for (const chunk of chunks) {
+              combined.set(chunk, offset);
+              offset += chunk.length;
+            }
+            entries.set(file.name, combined);
           }
-          entries.set(file.name, combined);
         }
       };
       file.start();

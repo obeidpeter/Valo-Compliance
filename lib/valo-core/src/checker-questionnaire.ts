@@ -309,7 +309,7 @@ export const CHECKER_QUESTIONNAIRE: readonly CheckerStep[] = [
         hint: "Turnover is the total of the business's sales over a period.",
         choices: [
           { value: "under_5m", label: "Under ₦5 million" },
-          { value: "5m_to_25m", label: "₦5 million to ₦25 million" },
+          { value: "5m_to_25m", label: "₦5 million to under ₦25 million" },
           { value: "25m_to_100m", label: "₦25 million to ₦100 million" },
           { value: "over_100m", label: "Over ₦100 million" },
         ],

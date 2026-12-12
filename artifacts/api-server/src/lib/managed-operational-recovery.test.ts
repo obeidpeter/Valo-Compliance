@@ -201,6 +201,7 @@ test("actual operational caller recovers an artifact failure from settled receip
             text.startsWith('SELECT results FROM "public".valo_inference_batches')
           )
             return { rows: [nextBatch] };
+          if (text.startsWith("SELECT 1 FROM public.valo_safety_switches")) return { rows: [] };
           if (text.startsWith('SELECT "public".valo_inference_batch_record_result(')) {
             nextBatch.results[String(values[1])] = JSON.parse(String(values[2]));
             return { rows: [{ saved: true }], rowCount: 1 };

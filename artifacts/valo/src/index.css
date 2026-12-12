@@ -357,14 +357,16 @@ html { scroll-behavior: smooth; }
   /* Tailwind's reset removes the margin that puts a dialog in the middle of the screen. Without it
      every dialog opened in the top corner, and filled a phone's width edge to edge. The inset keeps
      a dialog clear of a narrow screen's sides. */
-  dialog { margin: auto; inset-inline: 1rem; max-block-size: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; }
+  dialog { margin: auto; inset-inline: 1rem; max-inline-size: calc(100vw - 2rem); max-block-size: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; }
 }
 body { font-feature-settings: 'ss01', 'cv11'; }
 body::before {
   content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 60; opacity: .035;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
 /* A server-rendered page on its way after a click (islands/link-pending.tsx): a bar runs along the
    top of the screen at once, and the page being left fades a little if the new one takes longer than
    a moment. Without movement, the bar simply shows. In the base layer, so a utility still wins. */
@@ -456,7 +458,7 @@ body::before {
   .reveal { animation: reveal .7s cubic-bezier(.2,.7,.2,1) both; }
   .reveal-2 { animation-delay: .08s; } .reveal-3 { animation-delay: .16s; } .reveal-4 { animation-delay: .24s; }
   @keyframes reveal { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-  @media (prefers-reduced-motion: reduce) { .reveal { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .reveal, .boot-mark { animation: none; } }
 
   .boot { min-height: 100dvh; display: grid; place-items: center; background: hsl(var(--background)); }
   .boot-mark { width: 3rem; height: 3rem; border-radius: .9rem; display: grid; place-items: center; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); font-family: var(--app-font-serif); font-size: 1.5rem; animation: boot-pulse 1.4s ease-in-out infinite; }

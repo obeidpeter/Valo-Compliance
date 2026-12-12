@@ -116,11 +116,11 @@ export function createManualLibraryRouter(
   const draftMedia = "application/vnd.valo.manual-draft+json";
   router.post(
     "/admin/manual-library/:id/drafts",
+    mutationOriginFor(draftMedia),
     async (_req, res, next) => {
       await authorizeManualEditor(res.locals.manualEditor);
       next();
     },
-    mutationOriginFor(draftMedia),
     express.json({ type: draftMedia, limit: "3mb", inflate: false }),
     requestComplexityLimit,
     async (req, res) => {

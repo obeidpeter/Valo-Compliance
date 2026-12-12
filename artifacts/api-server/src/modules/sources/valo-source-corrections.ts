@@ -223,7 +223,7 @@ export async function processSourceImpact() {
     if (impact.phase === "tasks" && impact.target_kind === "rule")
       rows = (
         await tx.execute(sql`select id,workspace_id from valo_tasks
-   where rule_id=${impact.target_key} and rule_version=${impact.target_version} and id>${cursor}::uuid order by id limit 200`)
+   where rule_id=${impact.target_key} and rule_version=${impact.target_version} and deleted_at is null and id>${cursor}::uuid order by id limit 200`)
       ).rows as typeof rows;
     if (impact.phase === "assessments")
       rows = (

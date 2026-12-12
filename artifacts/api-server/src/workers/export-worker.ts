@@ -40,8 +40,10 @@ import {
   recordWorkerHeartbeat,
   collectOperationalSample,
   recordOperationalAlerts,
+  pagingAlerts,
   copyAlertChanges,
   publishAlertChanges,
+  readActiveAlertCodes,
   countHistories,
   scheduledDomains,
   assertOperationsSchedules,
@@ -317,7 +319,7 @@ async function dispatch() {
       .from(valoExportJobs)
       .where(eq(valoExportJobs.status, "queued"))
       .orderBy(asc(valoExportJobs.createdAt), asc(valoExportJobs.id))
-      .limit(25);
+      .limit(100);
     for (const job of pending) {
       if (stopping) break;
       await boss.send(EXPORT_QUEUE, { jobId: job.id, workspaceId: job.workspaceId }, { id: job.queueId });
@@ -352,7 +354,7 @@ async function dispatch() {
             client.release(broken);
           }
         });
-        const alerts = await recordOperationalAlerts(sample);
+        const alerts = await recordOperationalAlerts(sample, undefined, () => readActiveAlertCodes());
         // The journal on this disk comes first; the database's journal, which staff read, then takes
         // every change it does not yet hold (docs/architecture/alerts.md, part 1).
         const copy = await copyAlertChanges(publishAlertChanges);
@@ -363,7 +365,7 @@ async function dispatch() {
           process.send(
             {
               type: "valo.worker.operations",
-              healthy: alerts.active.length === 0 && operationsHealthy(operationalHealth),
+              healthy: pagingAlerts(alerts.active).length === 0 && operationsHealthy(operationalHealth),
               checkedAt: sample.checkedAt,
             },
             () => {},

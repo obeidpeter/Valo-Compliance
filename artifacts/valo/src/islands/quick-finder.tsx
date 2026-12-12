@@ -153,7 +153,7 @@ export function QuickFinderDialog({
     <dialog
       ref={dialogRef}
       aria-label="Quick jump"
-      className="surface w-full max-w-xl overflow-hidden p-0 text-foreground backdrop:bg-foreground/35 backdrop:backdrop-blur-[2px]"
+      className="surface w-[calc(100%-2rem)] max-w-xl overflow-hidden p-0 text-foreground backdrop:bg-foreground/35 backdrop:backdrop-blur-[2px]"
       onCancel={(event) => {
         event.preventDefault();
         setOpen(false);
@@ -169,7 +169,7 @@ export function QuickFinderDialog({
           role="combobox"
           aria-autocomplete="list"
           aria-expanded={open && results.length > 0}
-          aria-controls="quick-finder-listbox"
+          aria-controls={results.length > 0 ? "quick-finder-listbox" : undefined}
           aria-activedescendant={
             results[activeIndex] ? `quick-option-${results[activeIndex]!.id}` : undefined
           }
@@ -198,7 +198,7 @@ export function QuickFinderDialog({
         />
         <button
           type="button"
-          className="btn btn-ghost btn-sm !min-h-8 !px-2"
+          className="btn btn-ghost btn-sm !px-2"
           aria-label="Close quick jump"
           onClick={() => setOpen(false)}
         >

@@ -388,9 +388,14 @@ export default function ProfilePage() {
         </Section>
 
         <Section title="Size">
-          <Field label="Employees" id="employees" error={touched ? errors.employees : undefined}>
+          <Field
+            label="Employees"
+            id={empMode === "number" ? "employees" : "employees-mode"}
+            error={touched ? errors.employees : undefined}
+          >
             <div className="grid gap-2 sm:grid-cols-[1fr_1fr]">
               <select
+                id="employees-mode"
                 className="field"
                 aria-label="Employees answer type"
                 value={empMode}
@@ -407,6 +412,7 @@ export default function ProfilePage() {
                   id="employees"
                   inputMode="numeric"
                   className="field"
+                  aria-label="Number of employees"
                   value={p.employees}
                   aria-invalid={touched && !!errors.employees}
                   onChange={(e) => set("employees", e.target.value.replace(/[^0-9]/g, "").slice(0, 7))}
@@ -417,9 +423,14 @@ export default function ProfilePage() {
           </Field>
           <div className="grid gap-5 sm:grid-cols-2">
             {sel("turnoverBand", ProfileTurnoverBand, "Annual turnover band")}
-            <Field label="Turnover year" id="turnoverYear" error={touched ? errors.turnoverYear : undefined}>
-              <div className="grid grid-cols-2 gap-2">
+            <Field
+              label="Turnover year"
+              id={yearMode === "year" ? "turnoverYear" : "turnover-year-mode"}
+              error={touched ? errors.turnoverYear : undefined}
+            >
+              <div className="grid gap-2 sm:grid-cols-2">
                 <select
+                  id="turnover-year-mode"
                   className="field"
                   aria-label="Year answer type"
                   value={yearMode}
@@ -439,6 +450,7 @@ export default function ProfilePage() {
                     id="turnoverYear"
                     inputMode="numeric"
                     className="field"
+                    aria-label="Turnover year"
                     value={p.turnoverYear}
                     onChange={(e) => set("turnoverYear", e.target.value.replace(/[^0-9]/g, "").slice(0, 4))}
                     data-testid="input-turnover-year"
@@ -551,6 +563,7 @@ export default function ProfilePage() {
         busy={save.isPending}
         description="You have unsaved changes to your business profile. Save, explicitly discard, or stay here."
         onSave={() => {
+          setTouched(true);
           if (Object.keys(errors).length) return;
           leaving.current = true;
           form.current?.requestSubmit();

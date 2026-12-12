@@ -276,7 +276,7 @@ export async function startFormDocument(actor: WorkspaceActor, raw: unknown) {
     if (ownedEdition) await assertOwnedFormEdition(tx, actor, templateId, ownedEdition);
     let form;
     try {
-      form = await formEdition(tx, templateId);
+      form = await formEdition(tx, templateId, ownedEdition);
     } catch (error) {
       if (!ownedEdition || !(error instanceof ValoProblem) || error.status !== 409) throw error;
     }

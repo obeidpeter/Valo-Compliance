@@ -29,7 +29,7 @@ import {
 import type { db, valoManualLibrary } from "@workspace/db";
 import type { SourceStaffActor } from "../sources";
 import { ValoProblem } from "../../platform/valo-problem";
-import { allows, assertCapability } from "../../platform/profile-capabilities";
+import { allows, assertCapability, type Capability } from "../../platform/profile-capabilities";
 import type { EditorialFile } from "./files";
 import { authorizeWorkspaceWrite, type WorkspaceActor } from "../workspaces";
 
@@ -217,7 +217,7 @@ export async function holdForReferral(
   tx: Tx,
   referral: { edition: string; digest: string; version: number; reason: string; placedBy: string },
 ) {
-  assertCapability("content-tools");
+  assertCapability("customer-features");
   if (!(await holdsReady(tx)))
     throw new ValoProblem(503, "Apply the holds migration before holding a library entry.");
   const { valoManualLibrary: t, valoManualHolds } = await import("@workspace/db");
@@ -356,8 +356,9 @@ async function withEditor<T>(
   actor: SourceStaffActor,
   work: (tx: Tx, assignmentId: string) => Promise<T>,
   itemId?: string,
+  capability: Capability = "content-tools",
 ) {
-  assertCapability("content-tools");
+  assertCapability(capability);
   const [{ db }, { requireSourceStaff }] = await Promise.all([import("@workspace/db"), import("../sources")]);
   try {
     return await db.transaction(async (tx) => {
@@ -429,79 +430,84 @@ export async function listManualLibrary(
   const industry = filters.industry?.trim();
   if (industry && industry !== "__general__" && !sectors.has(industry))
     throw new ValoProblem(422, "Choose a listed industry filter.");
-  return withEditor(actor, async (tx, assignmentId) => {
-    await tx.execute(
-      sql`insert into valo_staff_access_audit(id,assignment_id,actor_id,area,object,reason) values(gen_random_uuid(),${assignmentId}::uuid,${actor.identityId},'content','manual_library:list','Read staff library list with active content role and recent MFA')`,
-    );
-    const { valoManualLibrary: t } = await import("@workspace/db");
-    const latest = tx
-      .selectDistinctOn([t.itemId], {
-        itemId: t.itemId,
-        version: t.version,
-        title: t.title,
-        kind: t.kind,
-        state: t.state,
-        industry: t.industry,
-        createdAt: t.createdAt,
-      })
-      .from(t)
-      .orderBy(t.itemId, desc(t.version))
-      .as("latest");
-    const conditions = [
-      q ? ilike(latest.title, `%${escapeLikePattern(q)}%`) : undefined,
-      filters.kind ? eq(latest.kind, filters.kind) : undefined,
-      filters.state ? eq(latest.state, filters.state) : undefined,
-      industry === "__general__"
-        ? isNull(latest.industry)
-        : industry
-          ? eq(latest.industry, industry)
+  return withEditor(
+    actor,
+    async (tx, assignmentId) => {
+      await tx.execute(
+        sql`insert into valo_staff_access_audit(id,assignment_id,actor_id,area,object,reason) values(gen_random_uuid(),${assignmentId}::uuid,${actor.identityId},'content','manual_library:list','Read staff library list with active content role and recent MFA')`,
+      );
+      const { valoManualLibrary: t } = await import("@workspace/db");
+      const latest = tx
+        .selectDistinctOn([t.itemId], {
+          itemId: t.itemId,
+          version: t.version,
+          title: t.title,
+          kind: t.kind,
+          state: t.state,
+          industry: t.industry,
+          createdAt: t.createdAt,
+        })
+        .from(t)
+        .orderBy(t.itemId, desc(t.version))
+        .as("latest");
+      const conditions = [
+        q ? ilike(latest.title, `%${escapeLikePattern(q)}%`) : undefined,
+        filters.kind ? eq(latest.kind, filters.kind) : undefined,
+        filters.state ? eq(latest.state, filters.state) : undefined,
+        industry === "__general__"
+          ? isNull(latest.industry)
+          : industry
+            ? eq(latest.industry, industry)
+            : undefined,
+        filters.review === "due"
+          ? sql`exists (select from valo_manual_library released where released.item_id = ${latest.itemId}
+              and released.state = 'published' and released.kind <> 'regulatory_article'
+              and public.valo_manual_review_due(released.id) <= clock_timestamp() + interval '14 days')`
           : undefined,
-      filters.review === "due"
-        ? sql`exists (select from valo_manual_library released where released.item_id = ${latest.itemId}
-            and released.state = 'published' and released.kind <> 'regulatory_article'
-            and public.valo_manual_review_due(released.id) <= clock_timestamp() + interval '14 days')`
-        : undefined,
-    ];
-    // A held entry is listed first (docs/architecture/library-holds.md, slice 2); a database the holds
-    // migration has not reached has none. The latest version's item is named in full: in a select list
-    // Drizzle names a subquery's column without its alias, which inside this nested query would mean the
-    // released row's own item, and every row would read as held.
-    const latestItem = sql`${sql.identifier("latest")}.${sql.identifier("item_id")}`;
-    const held = (await holdsReady(tx))
-      ? sql<boolean>`exists (select from valo_manual_library released
-          join valo_manual_holds h on h.edition = released.id
-          where released.item_id = ${latestItem} and released.state = 'published'
-            and not exists (select from valo_manual_hold_lifts l where l.hold = h.id))`
-      : sql<boolean>`false`;
-    const items = await tx
-      .select({
-        itemId: latest.itemId,
-        version: latest.version,
-        title: latest.title,
-        kind: latest.kind,
-        state: latest.state,
-        industry: latest.industry,
-        createdAt: latest.createdAt,
-        held: held.mapWith(Boolean),
-      })
-      .from(latest)
-      .where(and(...conditions))
-      .orderBy(desc(held), desc(latest.createdAt), latest.itemId)
-      .offset((filters.page - 1) * 50)
-      .limit(51);
-    const page = items.slice(0, 50);
-    const dates = await reviewDates(
-      tx,
-      page.map((item) => item.itemId),
-    );
-    return {
-      items: page.map((item) => {
-        const review = dates.get(item.itemId);
-        return review ? { ...item, review } : item;
-      }),
-      hasMore: items.length > 50,
-    };
-  });
+      ];
+      // A held entry is listed first (docs/architecture/library-holds.md, slice 2); a database the holds
+      // migration has not reached has none. The latest version's item is named in full: in a select list
+      // Drizzle names a subquery's column without its alias, which inside this nested query would mean the
+      // released row's own item, and every row would read as held.
+      const latestItem = sql`${sql.identifier("latest")}.${sql.identifier("item_id")}`;
+      const held = (await holdsReady(tx))
+        ? sql<boolean>`exists (select from valo_manual_library released
+            join valo_manual_holds h on h.edition = released.id
+            where released.item_id = ${latestItem} and released.state = 'published'
+              and not exists (select from valo_manual_hold_lifts l where l.hold = h.id))`
+        : sql<boolean>`false`;
+      const items = await tx
+        .select({
+          itemId: latest.itemId,
+          version: latest.version,
+          title: latest.title,
+          kind: latest.kind,
+          state: latest.state,
+          industry: latest.industry,
+          createdAt: latest.createdAt,
+          held: held.mapWith(Boolean),
+        })
+        .from(latest)
+        .where(and(...conditions))
+        .orderBy(desc(held), desc(latest.createdAt), latest.itemId)
+        .offset((filters.page - 1) * 50)
+        .limit(51);
+      const page = items.slice(0, 50);
+      const dates = await reviewDates(
+        tx,
+        page.map((item) => item.itemId),
+      );
+      return {
+        items: page.map((item) => {
+          const review = dates.get(item.itemId);
+          return review ? { ...item, review } : item;
+        }),
+        hasMore: items.length > 50,
+      };
+    },
+    undefined,
+    "customer-features",
+  );
 }
 /**
  * A Content editor records that they re-read the published version of an entry other than a regulatory
@@ -587,6 +593,7 @@ export async function holdManualEntry(actor: SourceStaffActor, itemId: string, v
       return detail(tx, (await latestRevision(tx, itemId))!);
     },
     itemId,
+    input.action === "hold" ? "customer-features" : "content-tools",
   );
 }
 async function latestRevision(tx: Tx, itemId: string) {
@@ -607,6 +614,7 @@ export async function getManualRevision(actor: SourceStaffActor, itemId: string)
       return detail(tx, row);
     },
     itemId,
+    "customer-features",
   );
 }
 const normalize = (s: string) => s.replace(/\r\n?/g, "\n").trim();

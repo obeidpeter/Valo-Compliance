@@ -13,6 +13,7 @@ import sys
 import tempfile
 import urllib.request
 import uuid
+from operator_journal import error_code
 from recovery_archive import require, private_regular, backup_and_verify
 from privacy_journal_archive import archive_journal
 
@@ -126,8 +127,9 @@ def cycle(config_path, env):
             receipt_path.write_text(json.dumps(report))
             require(report['monitorAcknowledged'], 'BACKUP_MONITOR_DELIVERY_FAILED')
             return report
-        except Exception:
+        except Exception as error:
             report['status'] = 'failed'
+            report['error'] = error_code(error)
             report['monitorAcknowledged'] = ping(url, '/fail')
             receipt_path.write_text(json.dumps(report))
             raise
@@ -138,6 +140,6 @@ if __name__ == '__main__':
         require(len(sys.argv) == 2, 'BACKUP_CONFIG_PATH_REQUIRED')
         report = cycle(Path(sys.argv[1]), dict(os.environ))
         print(json.dumps({'status': report['status'], 'runId': report['runId'], 'monitorAcknowledged': report['monitorAcknowledged']}))
-    except Exception:
-        print('BACKUP_CYCLE_FAILED', file=sys.stderr)
+    except Exception as error:
+        print(f'BACKUP_CYCLE_FAILED:{error_code(error)}', file=sys.stderr)
         sys.exit(1)

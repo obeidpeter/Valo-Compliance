@@ -15,6 +15,21 @@ function sourceObject(snapshotId: string, kind: "raw" | "text") {
     name = `${parts.join("/")}/${key}`;
   return { client, name, key, bucket };
 }
+const SOURCE_STORAGE_TIMEOUT_MS = 30_000;
+async function withSourceTimeout<T>(operation: Promise<T>, code: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      operation,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(Error(code)), SOURCE_STORAGE_TIMEOUT_MS);
+        timer.unref();
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 /** Dedicated namespace: cannot accept document keys or expose source bytes publicly. */
 export async function storeSourceSnapshot(
   snapshotId: string,
@@ -29,11 +44,14 @@ export async function storeSourceSnapshot(
   )
     throw Error("SOURCE_STORAGE_TOO_LARGE");
   const { client, name, key } = sourceObject(snapshotId, kind);
-  const existing = await client.exists(name);
+  const existing = await withSourceTimeout(client.exists(name), "SOURCE_STORAGE_KEY_UNAVAILABLE");
   if (!existing.ok || existing.value) throw Error("SOURCE_STORAGE_KEY_UNAVAILABLE");
-  const result = await client.uploadFromBytes(name, bytes, { compress: false });
+  const result = await withSourceTimeout(
+    client.uploadFromBytes(name, bytes, { compress: false }),
+    "SOURCE_STORAGE_WRITE_FAILED",
+  );
   if (!result.ok) throw Error("SOURCE_STORAGE_WRITE_FAILED");
-  const check = await client.downloadAsBytes(name);
+  const check = await withSourceTimeout(client.downloadAsBytes(name), "SOURCE_STORAGE_CHECKSUM_FAILED");
   if (!check.ok || checksum(check.value[0]) !== checksum(bytes))
     throw Error("SOURCE_STORAGE_CHECKSUM_FAILED");
   return { key, checksum: checksum(bytes) };
@@ -41,7 +59,7 @@ export async function storeSourceSnapshot(
 /** Operator proof only; returns no bucket, object locator or source body. */
 export async function probePrivateSource(snapshotId: string, kind: "raw" | "text", expectedChecksum: string) {
   const { client, name, bucket } = sourceObject(snapshotId, kind);
-  const stored = await client.downloadAsBytes(name);
+  const stored = await withSourceTimeout(client.downloadAsBytes(name), "SOURCE_STORAGE_CHECKSUM_FAILED");
   if (!stored.ok || checksum(stored.value[0]) !== expectedChecksum)
     throw Error("SOURCE_STORAGE_CHECKSUM_FAILED");
   return {
@@ -53,7 +71,7 @@ export async function probePrivateSource(snapshotId: string, kind: "raw" | "text
 /** Internal source-evidence reader only; never mounted as a public download. */
 export async function readSourceText(snapshotId: string, expectedChecksum: string) {
   const { client, name } = sourceObject(snapshotId, "text");
-  const stored = await client.downloadAsBytes(name);
+  const stored = await withSourceTimeout(client.downloadAsBytes(name), "SOURCE_STORAGE_CHECKSUM_FAILED");
   if (
     !stored.ok ||
     stored.value[0].length > 8 * 1024 * 1024 ||

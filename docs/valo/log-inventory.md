@@ -87,6 +87,8 @@ is that inventory, part 4 of [alerts that reach a person](../architecture/alerts
 | `workspace_export.cleanup_failed` | The worker | Clearing whole-workspace downloads failed |
 | `privacy.erasure_replay_held` | The worker | A privacy hold kept an erasure from being replayed, by how many |
 | `operational.dispatch_failed` | The worker | A scheduled task failed, by its name |
+| `source_monitor.capture_superseded` | The worker | A stuck source capture exceeded its supersede ceiling and was released for a fresh claim |
+| `source_monitor.capture_timeout` | The worker | A source capture timed out before completing, by its source id |
 | `queue.database_error` | The worker | The job queue lost its database |
 | `worker.heartbeat_publish_failed` | The worker | The worker's heartbeat could not be written |
 | `operations.internal_probe_failed` | The worker | Its readings could not be taken |

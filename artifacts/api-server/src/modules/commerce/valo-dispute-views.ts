@@ -240,11 +240,13 @@ export async function detail(
       .select()
       .from(valoDisputeInformation)
       .where(eq(valoDisputeInformation.disputeId, id))
+      .orderBy(desc(valoDisputeInformation.createdAt), desc(valoDisputeInformation.id))
       .limit(100),
     history: await tx
       .select()
       .from(valoDisputeTransitions)
       .where(eq(valoDisputeTransitions.orderId, order.id))
+      .orderBy(desc(valoDisputeTransitions.createdAt), desc(valoDisputeTransitions.id))
       .limit(100),
     executionEnabled: enabled,
     policy: DISPUTE_POLICY,
@@ -295,13 +297,18 @@ export async function saveDisputeInformation(
   raw: unknown,
 ) {
   const input = SaveOrderDisputeInformationBody.strict().parse(raw);
+  const deliveryDate = input.deliveryDate
+    ? input.deliveryDate instanceof Date
+      ? input.deliveryDate.toISOString().slice(0, 10)
+      : String(input.deliveryDate).slice(0, 10)
+    : undefined;
   const information = disputeInformation.parse({
     customer_email: email,
     customer_name: input.customerName,
     customer_phone: input.customerPhone,
     service_details: input.serviceDetails,
     ...(input.deliveryAddress ? { delivery_address: input.deliveryAddress } : {}),
-    ...(input.deliveryDate ? { delivery_date: input.deliveryDate } : {}),
+    ...(deliveryDate ? { delivery_date: deliveryDate } : {}),
   });
   await db.transaction(async (tx) => {
     // Tenant concealment precedes an unscoped dispute lookup.

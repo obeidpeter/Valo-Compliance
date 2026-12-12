@@ -6,7 +6,7 @@
  * outside artifacts/api-server/src/modules/messages imports only this file (repository rule
  * `module-boundary`); tests may import the module's files directly.
  */
-export { messagesReady, queueMessage } from "./valo-messages";
+export { messagesPaused, messagesReady, queueMessage } from "./valo-messages";
 export {
   accessRepliesAllowed,
   MESSAGE_ATTEMPT_LIMIT,

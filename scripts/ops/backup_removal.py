@@ -20,9 +20,11 @@ The operator gives their name and their reason (ADM-009). The command writes the
 removes by and the snapshots it will remove, to the operator's journal (operator_journal.py) before it
 removes anything, and writes what came of it afterwards: the receipt, or the code of the refusal.
 """
+from contextlib import ExitStack
 import datetime
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -85,31 +87,44 @@ def remove(plan_path, confirmed_sha256, env, now=None, operator=None, reason=Non
     require(not journal.is_relative_to(plan_path.parent) and not plan_path.parent.is_relative_to(journal),
             "OPERATOR_JOURNAL_SEPARATE_REQUIRED")
     mode, backend, child_env = configuration(env, plan_path.parent)
-    current = plan(snapshots(child_env), now)
-    chosen = removals(reviewed, current)
-    kept = [i for group in current["groups"].values() for i in group["keep"]] + current["unknownSnapshots"]
-    target = f"backup_plan:{confirmed_sha256}"
-    # Nothing is removed until the journal holds who asked, why, and what will go.
-    started = append(journal, who, "backup_removal", target, "started",
-                     {"mode": mode, "backend": backend, "removing": sorted(chosen)})
-    try:
-        if chosen:
-            restic(["forget", *chosen], child_env)
-            restic(["prune"], child_env)
-        remaining = {snapshot["id"] for snapshot in snapshots(child_env)}
-        require(not remaining & set(chosen), "SNAPSHOT_REMOVAL_UNVERIFIED")
-        require(set(kept) <= remaining, "KEPT_SNAPSHOT_MISSING")
-    except Exception as error:
-        append(journal, who, "backup_removal", target, "failed",
-               {"error": error_code(error), "startedSha256": started["sha256"]})
-        raise
-    receipt = {"version": 1, "mode": mode, "backend": backend, "policy": dict(POLICY),
-               "plannedAt": reviewed["plannedAt"], "removedAt": now.isoformat(),
-               "planSha256": confirmed_sha256, "snapshotsRemoved": len(chosen), "removed": sorted(chosen),
-               "snapshotsKept": len(kept), "pruned": bool(chosen), "operator": who["operator"],
-               "reason": who["reason"], "startedSha256": started["sha256"]}
-    finished = append(journal, who, "backup_removal", target, "completed", receipt)
-    return {**receipt, "journalSha256": finished["sha256"]}
+    with ExitStack() as locks:
+        state_dir = env.get("VALO_BACKUP_STATE_DIR")
+        if state_dir and os.name == "posix":
+            import fcntl
+            state = Path(state_dir)
+            require(state.is_absolute() and state == state.resolve() and state.is_dir(), "CANONICAL_BACKUP_DIRECTORY_REQUIRED")
+            lock_path = state / "cycle.lock"
+            require(not lock_path.is_symlink(), "BACKUP_LOCK_LINK_FORBIDDEN")
+            lock = locks.enter_context(lock_path.open("a"))
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise ArchiveError("BACKUP_CYCLE_IN_PROGRESS") from None
+        current = plan(snapshots(child_env), now)
+        chosen = removals(reviewed, current)
+        kept = [i for group in current["groups"].values() for i in group["keep"]] + current["unknownSnapshots"]
+        target = f"backup_plan:{confirmed_sha256}"
+        # Nothing is removed until the journal holds who asked, why, and what will go.
+        started = append(journal, who, "backup_removal", target, "started",
+                         {"mode": mode, "backend": backend, "removing": sorted(chosen)})
+        try:
+            if chosen:
+                restic(["forget", *chosen], child_env)
+                restic(["prune"], child_env)
+            remaining = {snapshot["id"] for snapshot in snapshots(child_env)}
+            require(not remaining & set(chosen), "SNAPSHOT_REMOVAL_UNVERIFIED")
+            require(set(kept) <= remaining, "KEPT_SNAPSHOT_MISSING")
+        except Exception as error:
+            append(journal, who, "backup_removal", target, "failed",
+                   {"error": error_code(error), "startedSha256": started["sha256"]})
+            raise
+        receipt = {"version": 1, "mode": mode, "backend": backend, "policy": dict(POLICY),
+                   "plannedAt": reviewed["plannedAt"], "removedAt": now.isoformat(),
+                   "planSha256": confirmed_sha256, "snapshotsRemoved": len(chosen), "removed": sorted(chosen),
+                   "snapshotsKept": len(kept), "pruned": bool(chosen), "operator": who["operator"],
+                   "reason": who["reason"], "startedSha256": started["sha256"]}
+        finished = append(journal, who, "backup_removal", target, "completed", receipt)
+        return {**receipt, "journalSha256": finished["sha256"]}
 
 
 if __name__ == "__main__":

@@ -50,7 +50,15 @@ export { contentTriageSchema };
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Case = typeof valoSupportCases.$inferSelect;
 export type SupportStaffActor = StaffActor;
-const body = z.string().trim().min(8).max(4000),
+const body = z
+    .string()
+    .trim()
+    .min(8)
+    .max(4000)
+    .refine((value) => {
+      const len = Array.from(value).length;
+      return len >= 8 && len <= 4000;
+    }, "Message must be between 8 and 4,000 characters."),
   base = { idempotencyKey: z.string().uuid(), expectedVersion: z.number().int().min(1) };
 export const supportReplySchema = z.object({ ...base, body }).strict();
 export const supportActionSchema = z.discriminatedUnion("action", [
@@ -479,6 +487,20 @@ async function emailReply(
   // The case stays with Valo, as after any reply to such a request, until a member of staff resolves it.
   return change(tx, row, actorId, input, "staff_emailed_reply", { status: "in_progress" });
 }
+async function activeAssigneeId(tx: Tx, identityId: string | null) {
+  if (!identityId) return null;
+  const [assignee] = await tx
+    .select({ identityId: valoStaffAssignments.identityId })
+    .from(valoStaffAssignments)
+    .where(
+      and(
+        eq(valoStaffAssignments.identityId, identityId),
+        eq(valoStaffAssignments.role, "support"),
+        activeStaffAssignment(),
+      ),
+    );
+  return assignee?.identityId ?? null;
+}
 export async function replyToSupportCase(actor: WorkspaceActor, id: string, raw: unknown) {
   const input = supportReplySchema.parse(raw);
   return db.transaction(async (tx) => {
@@ -487,8 +509,10 @@ export async function replyToSupportCase(actor: WorkspaceActor, id: string, raw:
     if (await replay(tx, row, actor.identityId, input)) return detail(tx, row, false);
     await limitWorkspaceWrite(tx, actor, "support");
     await message(tx, row, actor.identityId, "customer", input.body);
+    const assignedTo = await activeAssigneeId(tx, row.assignedTo);
     row = await change(tx, row, actor.identityId, input, "customer_replied", {
-      status: row.assignedTo ? "in_progress" : "open",
+      assignedTo,
+      status: assignedTo ? "in_progress" : "open",
     });
     return detail(tx, row, false);
   });
@@ -570,8 +594,10 @@ export async function actOnSupportCase(actor: SupportStaffActor, id: string, raw
     if (input.action === "reopen") {
       if (row.status !== "resolved") throw new ValoProblem(409, "Only resolved cases can be reopened.");
       await message(tx, row, actor.identityId, "staff", input.body);
+      const assignedTo = await activeAssigneeId(tx, row.assignedTo);
       row = await change(tx, row, actor.identityId, input, "staff_reopened", {
-        status: row.assignedTo ? "in_progress" : "open",
+        assignedTo,
+        status: assignedTo ? "in_progress" : "open",
       });
     } else {
       if (row.status === "resolved")

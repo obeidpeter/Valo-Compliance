@@ -100,7 +100,15 @@ export async function openEditionOrder(tx: Tx, actor: WorkspaceActor, editions: 
         eq(valoOrders.workspaceId, actor.workspaceId),
         namesAny(editions),
         or(
-          inArray(valoOrders.status, ["verified_success", "needs_review", "pending"]),
+          inArray(valoOrders.status, ["verified_success", "needs_review"]),
+          and(
+            eq(valoOrders.status, "pending"),
+            or(
+              isNotNull(valoOrders.checkoutUrl),
+              sql`NOT EXISTS (SELECT 1 FROM valo_payment_reconciliations c WHERE c.order_id = ${valoOrders.id}
+                AND c.workspace_id = ${valoOrders.workspaceId} AND c.status = 'resolved' AND c.outcome = 'no_payment_stands')`,
+            ),
+          ),
           and(
             eq(valoOrders.status, "created"),
             or(

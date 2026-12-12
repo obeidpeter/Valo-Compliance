@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, lte, sql } from "drizzle-orm";
+import { and, eq, inArray, lte, or, sql } from "drizzle-orm";
 import {
   db,
   valoExportJobs,
@@ -15,21 +15,34 @@ import { assertApplicationRuntime } from "../../platform/valo-runtime-activation
 import { allows } from "../../platform/profile-capabilities";
 
 export const EXPORT_LEASE_MS = 90_000;
+export const EXPORT_QUEUED_STALE_MS = 10 * 60_000;
 export const EXPORT_HEARTBEAT_MS = 10_000;
 
 /** Application leases are independent of pg-boss retry/retention state.
  * Rotate the generation before redispatch, fencing every prior worker.
+ * Active running/retrying leases expire after EXPORT_LEASE_MS (90s), while queued jobs
+ * waiting behind a backlog use EXPORT_QUEUED_STALE_MS (10m) so normal queue wait time
+ * does not rotate queueIds or permanently fail unstarted jobs.
  */
 export async function recoverAbandonedExports(jobId?: string) {
   assertApplicationRuntime();
   return db.transaction(async (tx) => {
+    const now = Date.now();
     const due = await tx
       .select()
       .from(valoExportJobs)
       .where(
         and(
-          inArray(valoExportJobs.status, ["queued", "running", "retrying"]),
-          lte(valoExportJobs.updatedAt, new Date(Date.now() - EXPORT_LEASE_MS)),
+          or(
+            and(
+              inArray(valoExportJobs.status, ["running", "retrying"]),
+              lte(valoExportJobs.updatedAt, new Date(now - EXPORT_LEASE_MS)),
+            ),
+            and(
+              eq(valoExportJobs.status, "queued"),
+              lte(valoExportJobs.updatedAt, new Date(now - EXPORT_QUEUED_STALE_MS)),
+            ),
+          ),
           jobId ? eq(valoExportJobs.id, jobId) : undefined,
         ),
       )

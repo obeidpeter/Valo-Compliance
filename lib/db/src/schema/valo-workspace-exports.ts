@@ -55,6 +55,7 @@ export const valoWorkspaceExports = pgTable(
       .where(sql`${t.status} in ('queued', 'preparing', 'interrupted')`),
     index("valo_workspace_export_expiry").on(t.expiresAt),
     index("valo_workspace_export_dispatch").on(t.status, t.updatedAt),
+    index("valo_workspace_exports_ws_req_created_idx").on(t.workspaceId, t.requesterId, t.createdAt),
     check("valo_workspace_exports_attempts_check", sql`${t.attempts} BETWEEN 0 AND 5`),
     check("valo_workspace_exports_bytes_prepared_check", sql`${t.bytesPrepared} >= 0`),
     check(
@@ -98,6 +99,7 @@ export const valoWorkspaceExportAttempts = pgTable(
     index("valo_workspace_cleanup_due").on(t.nextCleanupAt, t.id),
     index("valo_workspace_export_cleanup").on(t.status, t.createdAt),
     index("valo_workspace_export_cleanup_round_robin").on(t.cleanupCheckedAt),
+    index("valo_workspace_export_attempts_ws_job_idx").on(t.workspaceId, t.jobId),
     check("valo_workspace_export_attempts_cleanup_attempts_check", sql`${t.cleanupAttempts} >= 0`),
     check(
       "valo_workspace_export_attempts_cleanup_error_code_check",

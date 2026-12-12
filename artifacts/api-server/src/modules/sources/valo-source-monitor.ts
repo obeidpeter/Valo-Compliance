@@ -9,6 +9,7 @@ import {
   queueExpiredSourceReviews,
 } from "./valo-source-corrections";
 import { assertCapability } from "../../platform/profile-capabilities";
+import { logger } from "../../platform/logger";
 export async function registerSourceWatch(tx: SourceTx, id: string) {
   // A lead kept in the repository, or a source a Content editor added to the register at an address on
   // a policy host. No request URL or newly discovered domain is fetched.
@@ -203,10 +204,16 @@ export async function completeSourceCheckIn(
     );
   return true;
 }
-let captureInFlight: Promise<string> | null = null;
+const SOURCE_CAPTURE_TIMEOUT_MS = 180_000;
+const SOURCE_CAPTURE_SUPERSEDE_MS = 360_000;
+let captureInFlight: { promise: Promise<string>; startedAt: number } | null = null;
 export async function reconcileSourceMonitoring() {
   assertCapability("content-tools");
   await scheduleSourceChecks();
+  if (captureInFlight && Date.now() - captureInFlight.startedAt >= SOURCE_CAPTURE_SUPERSEDE_MS) {
+    logger.warn({ event: "source_monitor.capture_superseded" });
+    captureInFlight = null;
+  }
   // One bounded source fetch per wake-up. No provider review or external message
   // is performed; required review work remains explicitly held for authorization.
   const claim = captureInFlight ? null : await claimSourceCheck();
@@ -215,21 +222,24 @@ export async function reconcileSourceMonitoring() {
       timer: ReturnType<typeof setTimeout> | undefined;
     const capture = (async () =>
       (await (await import("./source-capture")).captureReference(claim.source_id)).id)();
-    captureInFlight = capture;
+    const tracked = { promise: capture, startedAt: Date.now() };
+    captureInFlight = tracked;
     // The race below handles the capture's outcome; this chain only clears the in-flight marker.
     void capture
       .finally(() => {
-        if (captureInFlight === capture) captureInFlight = null;
+        if (captureInFlight === tracked) captureInFlight = null;
       })
       .catch(() => {});
     try {
       id = await Promise.race([
         capture,
         new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(Error("SOURCE_CAPTURE_TIMEOUT")), 180000);
+          timer = setTimeout(() => reject(Error("SOURCE_CAPTURE_TIMEOUT")), SOURCE_CAPTURE_TIMEOUT_MS);
         }),
       ]);
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.message === "SOURCE_CAPTURE_TIMEOUT")
+        logger.warn({ event: "source_monitor.capture_timeout", sourceId: claim.source_id });
       /* Unconfirmed capture is held; a late artifact cannot complete this job. */
     } finally {
       if (timer) clearTimeout(timer);

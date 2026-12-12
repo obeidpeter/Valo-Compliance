@@ -551,6 +551,11 @@ async function priceOrder(
       const { rows } = await tx.execute<PremiumEdition>(premiumEditions(price.contentVersionId));
       if (!rows[0] || rows[0].held)
         throw new ValoProblem(409, "This template version is no longer available for purchase.");
+    } else {
+      const heldImpact = await tx.execute(sql`select 1 from public.valo_source_impacts
+        where target_kind = 'content' and target_id = ${price.contentVersionId}::uuid limit 1`);
+      if (heldImpact.rows.length)
+        throw new ValoProblem(409, "This template version is no longer available for purchase.");
     }
     if (input.acceptedLicenceVersion !== price.licenceVersion)
       throw new ValoProblem(409, "The licence changed. Review the current licence before continuing.");
@@ -558,6 +563,11 @@ async function priceOrder(
       throw new ValoProblem(
         409,
         "What a purchase includes has changed. Review it before continuing. No order was created.",
+      );
+    if (await holdsAny(tx, actor, [price.contentVersionId]))
+      throw new ValoProblem(
+        409,
+        "A payment for this edition is already on record. Check your purchases before paying again.",
       );
     const existing = await openEditionOrder(tx, actor, [price.contentVersionId], {
       priceId: price.id,
@@ -603,6 +613,24 @@ async function holdsAny(tx: Tx, actor: WorkspaceActor, editions: string[]) {
     select owned.edition from (${verifiedEditions(actor)}) owned where owned.edition in ${editions}
     union all
     select c.edition from public.valo_workspace_carried_editions() c where c.edition in ${editions}
+    union all
+    select v.id as edition
+    from public.valo_content_versions v
+    join public.valo_content_versions b on b.template_id = v.template_id
+    join (${verifiedEditions(actor)}) owned on owned.edition = b.id
+    where v.id in ${editions}
+      and v.status = 'published'
+      and v.review_by > now()
+      and owned.carries
+      and not exists (
+        select 1 from public.valo_source_impacts i
+        where i.target_kind = 'content' and i.target_id = v.id
+      )
+      and not exists (
+        select 1 from public.valo_content_versions later
+        where later.template_id = v.template_id and later.version > v.version
+          and later.status in ('published', 'withdrawn')
+      )
     limit 1`);
   return rows.length > 0;
 }
@@ -792,7 +820,9 @@ async function checkoutOrder(
         "Checkout is already starting for this order. Check its status before retrying.",
       );
     await limit(tx, actor);
-    await tx.update(valoOrders).set({ status: "pending" }).where(eq(valoOrders.id, id));
+    // Keep status='created' until Paystack actually returns checkoutUrl in the follow-up transaction;
+    // checkout.starting + lockCheckoutWorkspace prevent concurrent duplicate starts without trapping
+    // an order in status='pending' (checkoutUrl IS NULL) if provider initialisation fails.
     await audit(tx, actor.workspaceId, actor.identityId, "checkout.starting", id);
     return order;
   });
@@ -1133,41 +1163,70 @@ export async function recordPaymentEvent(raw: Buffer) {
     .returning();
   return { received: true, duplicate: !inserted };
 }
-export async function processPaymentEvents() {
+export async function processPaymentEvents(options?: { retryDelayMs?: (attempts: number) => number }) {
   if (!paymentsConfigured()) return;
   const refundsReady = refundProvider.configured();
-  // Skip pending refund.* events when refund processing is not configured so they cannot
-  // fill the LIMIT 20 window and starve charge.success fulfilment events.
-  const events = await db
-    .select()
-    .from(valoPaymentEvents)
-    .where(
-      refundsReady
-        ? eq(valoPaymentEvents.status, "pending")
-        : and(
-            eq(valoPaymentEvents.status, "pending"),
-            sql`${valoPaymentEvents.eventType} NOT LIKE 'refund.%'`,
-          ),
-    )
-    .orderBy(asc(valoPaymentEvents.createdAt), asc(valoPaymentEvents.id))
-    .limit(20);
+  const retryDelayMs =
+    options?.retryDelayMs ?? ((attempts: number) => Math.min(3_600_000, 30_000 * 2 ** Math.min(attempts, 7)));
+  // Atomically lease up to 20 due pending events using FOR UPDATE SKIP LOCKED so concurrent
+  // workers do not duplicate provider verification calls or starve fresh events behind failing ones.
+  const events = await db.transaction(async (tx) => {
+    const due = await tx
+      .select()
+      .from(valoPaymentEvents)
+      .where(
+        and(
+          eq(valoPaymentEvents.status, "pending"),
+          sql`(${valoPaymentEvents.nextAttemptAt} IS NULL OR ${valoPaymentEvents.nextAttemptAt} <= now())`,
+          sql`(${valoPaymentEvents.leaseUntil} IS NULL OR ${valoPaymentEvents.leaseUntil} <= now())`,
+          refundsReady ? undefined : sql`${valoPaymentEvents.eventType} NOT LIKE 'refund.%'`,
+        ),
+      )
+      .orderBy(asc(valoPaymentEvents.createdAt), asc(valoPaymentEvents.id))
+      .limit(20)
+      .for("update", { skipLocked: true });
+    if (!due.length) return [];
+    const leaseUntil = new Date(Date.now() + 60_000);
+    await tx
+      .update(valoPaymentEvents)
+      .set({ leaseUntil })
+      .where(
+        inArray(
+          valoPaymentEvents.id,
+          due.map((e) => e.id),
+        ),
+      );
+    return due;
+  });
   for (const event of events) {
     try {
       if (!event.reference) throw new UnmatchedPaymentEvent("Missing reference");
       if (event.eventType.startsWith("refund.")) {
-        if (!(await handleRefundEvent(event.reference))) continue;
+        if (!(await handleRefundEvent(event.reference))) {
+          await db
+            .update(valoPaymentEvents)
+            .set({ leaseUntil: null })
+            .where(and(eq(valoPaymentEvents.id, event.id), eq(valoPaymentEvents.status, "pending")));
+          continue;
+        }
         await db
           .update(valoPaymentEvents)
-          .set({ status: "processed", failure: null })
-          .where(eq(valoPaymentEvents.id, event.id));
+          .set({ status: "processed", failure: null, leaseUntil: null, nextAttemptAt: null })
+          .where(and(eq(valoPaymentEvents.id, event.id), eq(valoPaymentEvents.status, "pending")));
         continue;
       }
       if (event.eventType.startsWith("charge.dispute.")) {
-        if (!(await syncDispute(event.reference))) continue;
+        if (!(await syncDispute(event.reference))) {
+          await db
+            .update(valoPaymentEvents)
+            .set({ leaseUntil: null })
+            .where(and(eq(valoPaymentEvents.id, event.id), eq(valoPaymentEvents.status, "pending")));
+          continue;
+        }
         await db
           .update(valoPaymentEvents)
-          .set({ status: "processed", failure: null })
-          .where(eq(valoPaymentEvents.id, event.id));
+          .set({ status: "processed", failure: null, leaseUntil: null, nextAttemptAt: null })
+          .where(and(eq(valoPaymentEvents.id, event.id), eq(valoPaymentEvents.status, "pending")));
         continue;
       }
       const [order] = await db.select().from(valoOrders).where(eq(valoOrders.reference, event.reference));
@@ -1175,15 +1234,21 @@ export async function processPaymentEvents() {
       await settleVerifiedOrder(order.id, await paystack.verify(order.reference));
       await db
         .update(valoPaymentEvents)
-        .set({ status: "processed", failure: null })
-        .where(eq(valoPaymentEvents.id, event.id));
+        .set({ status: "processed", failure: null, leaseUntil: null, nextAttemptAt: null })
+        .where(and(eq(valoPaymentEvents.id, event.id), eq(valoPaymentEvents.status, "pending")));
     } catch (error) {
       // Atomic attempts bound retries even across multiple worker processes. A refusal ends the event at
-      // once; anything else is tried again, five times in all. Its finding says which, for finance
-      // (docs/architecture/reconciliation.md, slice 3a).
+      // once; anything else is tried again with exponential backoff, five times in all.
+      const nextDelayMs = Math.max(0, Math.floor(retryDelayMs(event.attempts)));
+      const nextAttemptAt = nextDelayMs > 0 ? new Date(Date.now() + nextDelayMs) : null;
+      const terminal = error instanceof ValoProblem && error.status === 409;
+      const nextAttemptIso = nextAttemptAt ? nextAttemptAt.toISOString() : null;
       await db.execute(sql`update valo_payment_events set attempts=LEAST(attempts+1,5),
-        status=case when attempts>=4 or ${error instanceof ValoProblem && error.status === 409} then 'needs_review' else 'pending' end,
-        failure=${paymentEventFinding(error)} where id=${event.id} and status='pending'`);
+        status=case when attempts>=4 or ${terminal} then 'needs_review' else 'pending' end,
+        failure=${paymentEventFinding(error)},
+        lease_until=null,
+        next_attempt_at=case when attempts>=4 or ${terminal} then null else ${nextAttemptIso}::timestamptz end
+        where id=${event.id} and status='pending'`);
     }
   }
 }

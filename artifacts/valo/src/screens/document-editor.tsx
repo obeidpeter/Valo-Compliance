@@ -207,10 +207,14 @@ export default function DocumentEditor({ id }: { id: string }) {
   const [tab, setTab] = useState<"edit" | "preview">("edit");
   const [splitPreview, setSplitPreview] = useState(false);
   const [state, setState] = useState<SaveState>("idle");
+  const stateRef = useRef<SaveState>(state);
+  stateRef.current = state;
   const [errMsg, setErrMsg] = useState("");
   const [conflictRev, setConflictRev] = useState<number | null>(null);
   const [history, setHistory] = useState<Snapshot[]>([]);
+  const historyRef = useRef<Snapshot[]>([]);
   const [redoStack, setRedoStack] = useState<Snapshot[]>([]);
+  const redoStackRef = useRef<Snapshot[]>([]);
   const [restoring, setRestoring] = useState<number | null>(null);
   const [finDraft, setFinDraft] = useState<FinancialInput | null>(null);
   const [finKey, setFinKey] = useState(0);
@@ -226,6 +230,8 @@ export default function DocumentEditor({ id }: { id: string }) {
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [asking, setAsking] = useState<Asking | null>(null);
   const online = useOnlineStatus();
+  const onlineRef = useRef(online);
+  onlineRef.current = online;
   const wasOffline = useRef(false);
   /** Whether a question is open. The autosave and the keyboard's save and undo wait for its answer. */
   const questionOpen = useRef(false);
@@ -262,6 +268,8 @@ export default function DocumentEditor({ id }: { id: string }) {
       setTitle(d.title);
       setContent(d.content);
       resetFinancial(d.content);
+      historyRef.current = [];
+      redoStackRef.current = [];
       setHistory([]);
       setRedoStack([]);
       setConflictRev(null);
@@ -294,6 +302,16 @@ export default function DocumentEditor({ id }: { id: string }) {
       }
       return;
     }
+    if (!onlineRef.current) {
+      const msg = "You seem to be offline. Reconnect and try again.";
+      setErrMsg(msg);
+      setState("error");
+      if (leaveAfterSave.current) {
+        leaveAfterSave.current = false;
+        setLeaveError(msg);
+      }
+      return;
+    }
     inFlight.current = true;
     setState("saving");
     const sent = ser(snap);
@@ -313,11 +331,19 @@ export default function DocumentEditor({ id }: { id: string }) {
           } else {
             void qc.invalidateQueries({ queryKey: revKey });
           }
-          void qc.invalidateQueries({ queryKey: getListDocumentsQueryKey() });
+          const listKey = getListDocumentsQueryKey();
+          const existingList = qc.getQueryData<BusinessDocument[]>(listKey);
+          if (existingList) {
+            qc.setQueryData<BusinessDocument[]>(listKey, [
+              d,
+              ...existingList.filter((item) => item.id !== d.id),
+            ]);
+          }
           if (latest.current && ser(latest.current) !== sent) {
             setState("dirty");
             timer.current = setTimeout(doSaveRef.current, AUTOSAVE_MS);
           } else {
+            wasOffline.current = false;
             setState("saved");
             if (leaveAfterSave.current && !financialDirty.current) {
               leaveAfterSave.current = false;
@@ -356,12 +382,13 @@ export default function DocumentEditor({ id }: { id: string }) {
       return;
     }
     if (wasOffline.current) {
+      if (financialDirty.current || questionOpen.current) return;
       wasOffline.current = false;
-      if (!financialDirty.current && (state === "error" || state === "dirty")) {
+      if (state === "error" || state === "dirty") {
         doSaveRef.current();
       }
     }
-  }, [online, state]);
+  }, [online, state, finDirty]);
 
   function update(next: Snapshot, immediate = false) {
     const prev = latest.current;
@@ -370,14 +397,20 @@ export default function DocumentEditor({ id }: { id: string }) {
     setContent(next.content);
     const now = Date.now();
     if (prev && (immediate || now - lastPush.current > 800)) {
-      setHistory((h) => [...h.slice(-49), prev]);
+      const nextHistory = [...historyRef.current.slice(-49), prev];
+      historyRef.current = nextHistory;
+      setHistory(nextHistory);
       lastPush.current = immediate ? 0 : now;
     }
+    redoStackRef.current = [];
     setRedoStack([]);
-    if (state === "conflict") return;
-    setState(ser(next) === lastSaved.current ? "saved" : "dirty");
+    if (stateRef.current === "conflict") return;
+    const isSaved = ser(next) === lastSaved.current;
+    setState(isSaved ? "saved" : "dirty");
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => doSaveRef.current(), AUTOSAVE_MS);
+    if (!isSaved) {
+      timer.current = setTimeout(() => doSaveRef.current(), AUTOSAVE_MS);
+    }
   }
 
   useEffect(
@@ -401,7 +434,11 @@ export default function DocumentEditor({ id }: { id: string }) {
     setAsking(null);
     run?.();
     // Text that was waiting to be saved is saved as it would have been.
-    if (state === "dirty" && !inFlight.current) {
+    const isDirtyNow =
+      stateRef.current !== "conflict" &&
+      (stateRef.current === "dirty" ||
+        (latest.current !== null && ser(latest.current) !== lastSaved.current));
+    if (isDirtyNow && !inFlight.current) {
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => doSaveRef.current(), AUTOSAVE_MS);
     }
@@ -417,7 +454,7 @@ export default function DocumentEditor({ id }: { id: string }) {
 
   function undo() {
     // With nothing to undo there is nothing to ask about.
-    if (inFlight.current || !history.length) return;
+    if (inFlight.current || !historyRef.current.length) return;
     if (financialDirty.current)
       ask({
         title: "Undo, and discard the amounts you have not applied?",
@@ -429,27 +466,33 @@ export default function DocumentEditor({ id }: { id: string }) {
     else undoNow();
   }
   function undoNow() {
-    if (inFlight.current) return;
+    if (inFlight.current || !historyRef.current.length) return;
     const current = latest.current;
-    setHistory((h) => {
-      if (!h.length) return h;
-      const prev = h[h.length - 1]!;
-      if (current) setRedoStack((r) => [...r.slice(-49), current]);
-      latest.current = prev;
-      setTitle(prev.title);
-      setContent(prev.content);
-      resetFinancial(prev.content);
-      lastPush.current = 0;
-      if (state !== "conflict") {
-        setState(ser(prev) === lastSaved.current ? "saved" : "dirty");
-        if (timer.current) clearTimeout(timer.current);
+    const prev = historyRef.current[historyRef.current.length - 1]!;
+    const nextHistory = historyRef.current.slice(0, -1);
+    historyRef.current = nextHistory;
+    setHistory(nextHistory);
+    if (current) {
+      const nextRedo = [...redoStackRef.current.slice(-49), current];
+      redoStackRef.current = nextRedo;
+      setRedoStack(nextRedo);
+    }
+    latest.current = prev;
+    setTitle(prev.title);
+    setContent(prev.content);
+    resetFinancial(prev.content);
+    lastPush.current = 0;
+    if (stateRef.current !== "conflict") {
+      const isSaved = ser(prev) === lastSaved.current;
+      setState(isSaved ? "saved" : "dirty");
+      if (timer.current) clearTimeout(timer.current);
+      if (!isSaved) {
         timer.current = setTimeout(() => doSaveRef.current(), AUTOSAVE_MS);
       }
-      return h.slice(0, -1);
-    });
+    }
   }
   function redo() {
-    if (inFlight.current || !redoStack.length) return;
+    if (inFlight.current || !redoStackRef.current.length) return;
     if (financialDirty.current)
       ask({
         title: "Redo, and discard the amounts you have not applied?",
@@ -461,24 +504,30 @@ export default function DocumentEditor({ id }: { id: string }) {
     else redoNow();
   }
   function redoNow() {
-    if (inFlight.current) return;
+    if (inFlight.current || !redoStackRef.current.length) return;
     const current = latest.current;
-    setRedoStack((r) => {
-      if (!r.length) return r;
-      const next = r[r.length - 1]!;
-      if (current) setHistory((h) => [...h.slice(-49), current]);
-      latest.current = next;
-      setTitle(next.title);
-      setContent(next.content);
-      resetFinancial(next.content);
-      lastPush.current = 0;
-      if (state !== "conflict") {
-        setState(ser(next) === lastSaved.current ? "saved" : "dirty");
-        if (timer.current) clearTimeout(timer.current);
+    const next = redoStackRef.current[redoStackRef.current.length - 1]!;
+    const nextRedo = redoStackRef.current.slice(0, -1);
+    redoStackRef.current = nextRedo;
+    setRedoStack(nextRedo);
+    if (current) {
+      const nextHistory = [...historyRef.current.slice(-49), current];
+      historyRef.current = nextHistory;
+      setHistory(nextHistory);
+    }
+    latest.current = next;
+    setTitle(next.title);
+    setContent(next.content);
+    resetFinancial(next.content);
+    lastPush.current = 0;
+    if (stateRef.current !== "conflict") {
+      const isSaved = ser(next) === lastSaved.current;
+      setState(isSaved ? "saved" : "dirty");
+      if (timer.current) clearTimeout(timer.current);
+      if (!isSaved) {
         timer.current = setTimeout(() => doSaveRef.current(), AUTOSAVE_MS);
       }
-      return r.slice(0, -1);
-    });
+    }
   }
   function applyFinancial() {
     if (!latest.current || !financialValue.current) {

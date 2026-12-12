@@ -49,6 +49,7 @@ class RuntimeConfigTest(unittest.TestCase):
             'PATH': '/usr/bin', 'NODE_ENV': 'production', 'VALO_TRUSTED_ORIGIN': 'https://valo.example',
             'CLERK_PUBLISHABLE_KEY': 'synthetic-publishable', 'NEXT_TELEMETRY_DISABLED': '1',
             'VALO_API_INTERNAL_ORIGIN': 'http://127.0.0.1:8080'})
+        self.assertEqual(host.web_environment({**env, 'VALO_PAGE_TIMING': 'on'})['VALO_PAGE_TIMING'], 'on')
 
     def test_each_host_mode_runs_its_own_profile_and_no_other(self):
         for mode, env in (('development', {'NODE_ENV': 'development'}),

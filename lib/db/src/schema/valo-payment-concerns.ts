@@ -34,6 +34,7 @@ export const valoPaymentConcerns = pgTable(
     // Events and messages reference a concern with its workspace and order, so they
     // cannot attach to another order's concern.
     unique("valo_concern_exact_binding").on(t.workspaceId, t.orderId, t.id),
+    index("valo_payment_concerns_workspace_updated_idx").on(t.workspaceId, t.updatedAt),
     foreignKey({
       name: "valo_concern_order_scope",
       columns: [t.workspaceId, t.orderId],

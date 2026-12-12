@@ -20,7 +20,11 @@ export function middleware(request: NextRequest) {
   // Every page stays out of search engines until the owner's approval of the launch is in the code; then
   // only the public pages may be indexed (docs/architecture/launch-change.md). next.config.mjs keeps the
   // paths this does not see out.
-  if (!(launchedSite() && indexablePath(request.nextUrl.pathname)))
+  const pathname = request.nextUrl.pathname;
+  if (!(
+    launchedSite() &&
+    (indexablePath(pathname) || pathname === "/sitemap.xml" || pathname === "/robots.txt")
+  ))
     response.headers.set("X-Robots-Tag", NOINDEX);
   return response;
 }

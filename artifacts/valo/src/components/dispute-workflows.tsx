@@ -10,7 +10,9 @@ export { FinanceDisputeLink } from "./finance-dispute-action";
 export { CustomerDisputeInformation } from "./customer-dispute-information";
 
 export function FinanceDisputeCard({ id }: { id: string }) {
-  const q = useGetFinanceDispute(id, { query: { refetchInterval: 30000 } });
+  const q = useGetFinanceDispute(id, {
+    query: { refetchInterval: (query) => (query.state.status === "error" ? false : 30000) },
+  });
   const [kind, setKind] = useState<"upload_receipt" | "submit_evidence" | "merchant_decision">(
     "upload_receipt",
   );

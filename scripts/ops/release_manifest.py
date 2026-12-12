@@ -78,7 +78,7 @@ def files(root):
 
 def verify(root, sha):
     path = root / 'artifacts/api-server/dist/release.json'
-    require(path.is_file() and not path.is_symlink() and path.stat().st_size < 100000, 'RELEASE_MANIFEST_REQUIRED')
+    require(path.is_file() and not path.is_symlink() and path.stat().st_size < 1_000_000, 'RELEASE_MANIFEST_REQUIRED')
     data = json.loads(path.read_text())
     require(set(data) == {'version', 'releaseSha', 'files'} and data['version'] == 1 and
             re.fullmatch(r'[a-f0-9]{40}', sha) and data['releaseSha'] == sha and data['files'] == files(root), 'RELEASE_MANIFEST_MISMATCH')

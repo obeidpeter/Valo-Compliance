@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
 import { valoTasks, valoReminderPreferences, valoReminderOutbox, valoRuleNotices } from "@workspace/db";
 import {
   CreateTaskBody,
@@ -191,37 +191,41 @@ async function scheduleTask(
   const deliveryReady = automaticReminderDeliveryReady();
   const initialStatus = deliveryReady ? "pending" : "held";
   const initialReason = deliveryReady ? null : "EMAIL_PROVIDER_NOT_CONFIGURED";
-  for (const offset of prefs.offsets) {
-    const scheduledAt = reminderInstant(task.dueDate, offset);
-    if (scheduledAt <= now) continue; // Do not backdate a new reminder.
-    const idempotencyKey = `${task.id}/${task.dueDate}/${offset}`;
-    await tx
-      .insert(valoReminderOutbox)
-      .values({
+  const toSchedule = prefs.offsets
+    .map((offset) => ({
+      offset,
+      scheduledAt: reminderInstant(task.dueDate!, offset),
+    }))
+    .filter(({ scheduledAt }) => scheduledAt > now); // Do not backdate a new reminder.
+  if (!toSchedule.length) return;
+  await tx
+    .insert(valoReminderOutbox)
+    .values(
+      toSchedule.map(({ offset, scheduledAt }) => ({
         id: randomUUID(),
         workspaceId: actor.workspaceId,
         taskId: task.id,
-        idempotencyKey,
+        idempotencyKey: `${task.id}/${task.dueDate}/${offset}`,
         scheduledAt,
         status: initialStatus,
         reason: initialReason,
-      })
-      .onConflictDoUpdate({
-        target: [valoReminderOutbox.workspaceId, valoReminderOutbox.idempotencyKey],
-        set: {
-          scheduledAt,
-          status: initialStatus,
-          reason: initialReason,
-          attempts: 0,
-          firstAttemptAt: null,
-          lastAttemptAt: null,
-          nextAttemptAt: null,
-          leaseToken: null,
-          leaseUntil: null,
-        },
-        setWhere: sql`${valoReminderOutbox.status} <> 'sent' AND coalesce(${valoReminderOutbox.reason}, '') <> 'EMAIL_ADDRESS_SUPPRESSED'`,
-      });
-  }
+      })),
+    )
+    .onConflictDoUpdate({
+      target: [valoReminderOutbox.workspaceId, valoReminderOutbox.idempotencyKey],
+      set: {
+        scheduledAt: sql`excluded.scheduled_at`,
+        status: initialStatus,
+        reason: initialReason,
+        attempts: 0,
+        firstAttemptAt: null,
+        lastAttemptAt: null,
+        nextAttemptAt: null,
+        leaseToken: null,
+        leaseUntil: null,
+      },
+      setWhere: sql`${valoReminderOutbox.status} <> 'sent' AND coalesce(${valoReminderOutbox.reason}, '') <> 'EMAIL_ADDRESS_SUPPRESSED'`,
+    });
 }
 function ruleVersionEligible(
   registry: ReleasedRegistry,
@@ -600,7 +604,18 @@ export async function saveReminderPreferences(actor: WorkspaceActor, raw: unknow
       const tasks = await tx
         .select()
         .from(valoTasks)
-        .where(and(eq(valoTasks.workspaceId, actor.workspaceId), isNull(valoTasks.deletedAt)));
+        .where(
+          and(
+            eq(valoTasks.workspaceId, actor.workspaceId),
+            isNull(valoTasks.deletedAt),
+            sql`${valoTasks.dueDate} IS NOT NULL`,
+            eq(valoTasks.dateConfirmed, true),
+            eq(valoTasks.needsReview, false),
+            sql`${valoTasks.state} NOT IN ('completed_by_user', 'needs_review')`,
+          ),
+        )
+        .orderBy(asc(valoTasks.dueDate), asc(valoTasks.id))
+        .limit(500);
       const now = new Date();
       let cachedRegistry: ReleasedRegistry | undefined;
       const getRegistry = async () => (cachedRegistry ??= await releasedRegistry(tx, now));

@@ -5,7 +5,8 @@ import { useListWorkspaceExports, getListWorkspaceExportsQueryKey } from "@works
 import { FILE_FORMAT_NAMES } from "@/lib/file-formats";
 import { backgroundJobsPaused } from "@/lib/env";
 import { formatDateTime } from "@/lib/format";
-import { canUseWebShare, shareExportFile } from "@/lib/share-file";
+import { downloadAuthenticatedFile } from "@/lib/download-file";
+import { canUseWebShare, exportFileName, shareExportFile } from "@/lib/share-file";
 import { ErrorState, Skel } from "./states";
 
 /** The business library's files (DOC-005): each ready file with the saved version it was made from
@@ -14,6 +15,8 @@ export function LibraryExports() {
   const files = useListWorkspaceExports({ query: { queryKey: getListWorkspaceExportsQueryKey() } });
   const [canShare, setCanShare] = useState(false);
   const [sharingId, setSharingId] = useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   useEffect(() => {
     setCanShare(canUseWebShare());
   }, []);
@@ -25,6 +28,11 @@ export function LibraryExports() {
         </h2>
         {files.data && <span className="text-sm text-muted-foreground">{files.data.length} ready</span>}
       </div>
+      {actionError && (
+        <p role="alert" className="mb-3 text-sm text-destructive">
+          {actionError}
+        </p>
+      )}
       {files.isLoading ? (
         <Skel className="h-20" />
       ) : files.isError ? (
@@ -62,9 +70,38 @@ export function LibraryExports() {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <a href={file.downloadUrl} className="btn btn-ghost btn-sm">
+                <a
+                  href={file.downloadUrl}
+                  className="btn btn-ghost btn-sm"
+                  aria-disabled={downloadingId === file.id || undefined}
+                  onClick={async (event) => {
+                    if (
+                      event.metaKey ||
+                      event.ctrlKey ||
+                      event.shiftKey ||
+                      event.altKey ||
+                      event.button !== 0
+                    )
+                      return;
+                    event.preventDefault();
+                    if (downloadingId === file.id) return;
+                    setActionError(null);
+                    setDownloadingId(file.id);
+                    try {
+                      const outcome = await downloadAuthenticatedFile(
+                        file.downloadUrl,
+                        exportFileName(file.documentTitle, file.format),
+                      );
+                      if (!outcome.ok) setActionError(outcome.message);
+                    } finally {
+                      setDownloadingId(null);
+                    }
+                  }}
+                >
                   <Download className="h-4 w-4" aria-hidden="true" />
-                  Download the {FILE_FORMAT_NAMES[file.format]} file
+                  {downloadingId === file.id
+                    ? "Downloading…"
+                    : `Download the ${FILE_FORMAT_NAMES[file.format]} file`}
                 </a>
                 {canShare && (
                   <button
@@ -72,13 +109,22 @@ export function LibraryExports() {
                     className="btn btn-ghost btn-sm"
                     disabled={sharingId === file.id}
                     onClick={async () => {
+                      setActionError(null);
                       setSharingId(file.id);
-                      await shareExportFile({
-                        title: file.documentTitle,
-                        format: file.format,
-                        downloadUrl: file.downloadUrl,
-                      });
-                      setSharingId(null);
+                      try {
+                        const outcome = await shareExportFile({
+                          title: file.documentTitle,
+                          format: file.format,
+                          downloadUrl: file.downloadUrl,
+                        });
+                        if (outcome === "error") {
+                          setActionError("Could not share this file on this device. Use Download instead.");
+                        }
+                      } catch {
+                        setActionError("Could not share this file on this device. Use Download instead.");
+                      } finally {
+                        setSharingId(null);
+                      }
                     }}
                   >
                     <Share2 className="h-4 w-4" aria-hidden="true" />

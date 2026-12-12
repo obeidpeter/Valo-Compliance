@@ -273,8 +273,8 @@ export async function actOnSourceControls(actor: SourceStaffActor, raw: unknown)
   const hash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
   const { db } = await import("@workspace/db");
   return db.transaction(async (tx) => {
-    await lockSourceState(tx, true);
     const assignment = await requireSourceStaff(tx, actor, area, input.action === "withdraw_version");
+    await lockSourceState(tx, true);
     const prior = (
       await tx.execute(
         sql`select id,actor_id,payload_hash,current from valo_safety_control_audit where request_key=${input.requestKey}::uuid`,
