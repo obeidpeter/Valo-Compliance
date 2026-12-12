@@ -8,7 +8,12 @@ import {
   LIVE_PAYMENTS_APPROVAL,
   type LivePaymentsApproval,
 } from "@workspace/valo-core/live-payments-approval";
-import { allows, LIVE_PAYMENTS_WORD, livePayments } from "../../platform/profile-capabilities";
+import {
+  allows,
+  LIVE_PAYMENTS_WORD,
+  livePayments,
+  profileHasTestOrders,
+} from "../../platform/profile-capabilities";
 
 /** The webhook's signature mode, and for the legacy one the key of the payment mode the event must be in. */
 export type WebhookConfiguration =
@@ -239,7 +244,7 @@ export function paymentsConfigured() {
  * is never used for them (PAY-002).
  */
 export function ordersMode(env: Record<string, string | undefined> = environment()): PaymentsMode {
-  return allows("test-payments", env) ? "test" : "live";
+  return profileHasTestOrders(env) ? "test" : "live";
 }
 /** The refusal of a transaction, refund or dispute of another payment mode than this process's orders. */
 export const OTHER_MODE =

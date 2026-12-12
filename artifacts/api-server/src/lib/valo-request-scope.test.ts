@@ -26,7 +26,7 @@ test("account transport boundaries", async (t) => {
     entry = join(dir, "transport.mjs");
   const bundle = await build({
     stdin: {
-      contents: `export{customFetch}from${JSON.stringify(join(source, "custom-fetch.ts"))};
+      contents: `export{customFetch,setAuthTokenGetter}from${JSON.stringify(join(source, "custom-fetch.ts"))};
     export{installRequestScopeProvider}from${JSON.stringify(join(source, "request-scope.ts"))};`,
       resolveDir: source,
     },
@@ -36,11 +36,111 @@ test("account transport boundaries", async (t) => {
     platform: "node",
   });
   await writeFile(entry, bundle.outputFiles![0]!.contents);
-  const { customFetch, installRequestScopeProvider } = (await import(pathToFileURL(entry).href)) as {
-    customFetch: (input: string, options?: RequestInit) => Promise<unknown>;
+  const { customFetch, setAuthTokenGetter, installRequestScopeProvider } = (await import(
+    pathToFileURL(entry).href
+  )) as {
+    customFetch: (input: string | Request, options?: RequestInit) => Promise<unknown>;
+    setAuthTokenGetter: (getter: (() => string | null) | null) => void;
     installRequestScopeProvider: (provider: () => RequestScope) => () => void;
   };
   try {
+    await t.test(
+      "explicit credentials and anonymous requests cannot acquire a different identity on 401",
+      async () => {
+        const url = "https://example.invalid/profile";
+        const calls: (string | null)[] = [];
+        let lookups = 0;
+        const a = scope();
+        let invalidations = 0;
+        a.scope.onUnauthorized = () => invalidations++;
+        const uninstall = installRequestScopeProvider(() => a.scope);
+        globalThis.fetch = async (_, options) => {
+          calls.push(new Headers(options?.headers).get("authorization"));
+          return Response.json({}, { status: 401 });
+        };
+        try {
+          setAuthTokenGetter(() => (++lookups === 1 ? null : "new-session"));
+          await assert.rejects(customFetch(url, { headers: { Authorization: "Bearer explicit" } }), {
+            status: 401,
+          });
+          await assert.rejects(
+            customFetch(new Request(url, { headers: { authorization: "Bearer embedded" } })),
+            { status: 401 },
+          );
+          assert.equal(lookups, 0);
+          assert.equal(invalidations, 0);
+          await assert.rejects(customFetch(url), { status: 401 });
+          assert.equal(lookups, 1);
+          assert.equal(invalidations, 1);
+          assert.deepEqual(calls, ["Bearer explicit", "Bearer embedded", null]);
+        } finally {
+          setAuthTokenGetter(null);
+          uninstall();
+        }
+      },
+    );
+    await t.test(
+      "a rotated client token retries once, preserving JSON and invalidating only on final 401",
+      async () => {
+        const url = "https://example.invalid/profile";
+        const a = scope();
+        let invalidations = 0;
+        a.scope.onUnauthorized = () => invalidations++;
+        const uninstall = installRequestScopeProvider(() => a.scope);
+        try {
+          for (const outcome of ["success", "denied", "unchanged"]) {
+            const calls: (string | null)[] = [];
+            let lookups = 0;
+            setAuthTokenGetter(() => (++lookups === 1 || outcome === "unchanged" ? "old" : "new"));
+            globalThis.fetch = async (_, options) => {
+              calls.push(new Headers(options?.headers).get("authorization"));
+              assert.equal(options?.body, "{}");
+              return Response.json({}, { status: calls.length === 2 && outcome === "success" ? 200 : 401 });
+            };
+            const result = customFetch(url, { method: "PATCH", body: "{}" });
+            if (outcome === "success") assert.deepEqual(await result, {});
+            else await assert.rejects(result, { status: 401 });
+            assert.equal(lookups, 2);
+            assert.deepEqual(calls, outcome === "unchanged" ? ["Bearer old"] : ["Bearer old", "Bearer new"]);
+            assert.equal(invalidations, outcome === "success" ? 0 : outcome === "denied" ? 1 : 2);
+          }
+        } finally {
+          setAuthTokenGetter(null);
+          uninstall();
+        }
+      },
+    );
+    await t.test("a consumed body, replaced getter or expired scope prevents a retry", async () => {
+      const url = "https://example.invalid/profile";
+      for (const scenario of ["body", "getter", "expired"]) {
+        const a = scope();
+        const uninstall = installRequestScopeProvider(() => a.scope);
+        let sends = 0,
+          lookups = 0;
+        setAuthTokenGetter(() => {
+          if (++lookups === 1) return "old";
+          if (scenario === "expired") a.end();
+          return "new";
+        });
+        globalThis.fetch = async (input) => {
+          sends++;
+          if (input instanceof Request) await input.text();
+          if (scenario === "getter") setAuthTokenGetter(() => "other");
+          return Response.json({}, { status: 401 });
+        };
+        try {
+          const result = customFetch(
+            scenario === "body" ? new Request(url, { method: "POST", body: "{}" }) : url,
+          );
+          await assert.rejects(result, scenario === "expired" ? { name: "AbortError" } : { status: 401 });
+          assert.equal(sends, 1);
+          assert.equal(lookups, scenario === "expired" ? 2 : 1);
+        } finally {
+          setAuthTokenGetter(null);
+          uninstall();
+        }
+      }
+    });
     await t.test("expired scope cannot dispatch a mutation", async () => {
       const a = scope();
       a.end();

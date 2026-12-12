@@ -79,6 +79,17 @@ export const LIVE_PAYMENTS_CAPABILITIES = ["payments"] as const satisfies readon
 /** The word that turns live payments on (VALO_LIVE_PAYMENTS), where the owner has approved them. */
 export const LIVE_PAYMENTS_WORD = "approved-live-payments";
 
+/** The profile determines the mode of stored orders, even when the worker and checkout are paused.
+ * This classification never authorises a provider request. Only allows() grants a capability. */
+export function profileHasTestOrders(env: Record<string, string | undefined> = environment()) {
+  try {
+    return (PROFILE_CAPABILITIES["test-payments"] as readonly RuntimeProfile[]).includes(runtimeProfile(env));
+  } catch {
+    // Invalid profiles get the same generic payment refusal as before.
+    return false;
+  }
+}
+
 /** Whether this process may take live payments: a launched production whose code holds the owner's approval of
  * live payments. Only a test passes an approval; everything else reads the ones in the code. Whether it takes
  * them is also its switch's and its key's to say (modules/commerce, `paymentsMode`). */
