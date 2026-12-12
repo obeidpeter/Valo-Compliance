@@ -160,7 +160,7 @@ export async function preflightEmptyDatabase(url: string) {
       if (!target.empty) gaps.push("EMPTY_DATABASE_REQUIRED");
       if (target.roles.length) gaps.push("RELEASE_ROLES_ALREADY_EXIST");
     }
-    return { ok: !gaps.length, empty: target?.empty ?? false, gaps, existingRoles: target?.roles ?? [] };
+    return { ok: !gaps.length, gaps, existingRoles: target?.roles ?? [] };
   } finally {
     await client.end();
   }

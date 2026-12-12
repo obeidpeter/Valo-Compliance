@@ -567,7 +567,7 @@ async function priceOrder(
     if (await holdsAny(tx, actor, [price.contentVersionId]))
       throw new ValoProblem(
         409,
-        "Your workspace already owns this template edition. Check your purchases. No order was created.",
+        "A payment for this edition is already on record. Check your purchases before paying again.",
       );
     const existing = await openEditionOrder(tx, actor, [price.contentVersionId], {
       priceId: price.id,
