@@ -58,6 +58,8 @@ test(
     };
     try {
       // Task 2: "Find out which requirements may apply to the business on your card."
+      // The signed-out checker posts to /api/checker/preview, which enforces sameOriginMutation.
+      process.env.VALO_TRUSTED_ORIGIN = signedOut.origin;
       {
         const { page, errors, unknown, close } = await signedOut.phone("/checker", through(null));
         try {
