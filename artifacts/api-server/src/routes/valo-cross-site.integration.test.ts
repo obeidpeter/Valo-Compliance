@@ -27,10 +27,7 @@ import { contractOperations } from "../test-support/contract-operations";
 const enabled = process.env.VALO_RUN_DB_TESTS === "synthetic-development-only";
 
 /** Changes another site's page may make, each with the reason it is safe. Each must be in the contract. */
-const EXEMPT: Record<string, string> = {
-  "POST /checker/preview":
-    "The anonymous requirements check: it has no account and saves nothing but the visitor's count.",
-};
+const EXEMPT: Record<string, string> = {};
 
 /** The contract's one change whose body is not plain JSON; its own media type is sent where the site
  * itself would send it, so that only the origin decides. */

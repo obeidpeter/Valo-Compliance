@@ -78,22 +78,26 @@ export function clerkProxy(options: {
     // Take over the response so it can be re-sent with a Content-Length (see
     // proxyRes); the deployment edge rejects chunked proxied responses.
     selfHandleResponse: true,
+    proxyTimeout: 15_000,
+    timeout: 20_000,
   });
+  const STRIPPED_HEADERS = [
+    "expect",
+    "forwarded",
+    "x-real-ip",
+    "x-forwarded-for",
+    "x-forwarded-host",
+    "x-forwarded-proto",
+    "x-forwarded-port",
+  ] as const;
+  const resolvedClientIps = new WeakMap<IncomingMessage, string>();
 
   proxy.on("proxyReq", (proxyReq, req) => {
     proxyReq.setHeader("Clerk-Proxy-Url", `${siteOrigin}${CLERK_PROXY_PATH}`);
     proxyReq.setHeader("Clerk-Secret-Key", secretKey);
 
-    for (const header of [
-      "forwarded",
-      "x-real-ip",
-      "x-forwarded-for",
-      "x-forwarded-host",
-      "x-forwarded-proto",
-      "x-forwarded-port",
-    ])
-      proxyReq.removeHeader(header);
-    const clientIp = clientAddress(req as Request);
+    for (const header of STRIPPED_HEADERS) proxyReq.removeHeader(header);
+    const clientIp = resolvedClientIps.get(req) ?? clientAddress(req as Request);
     if (clientIp !== "unknown-socket") proxyReq.setHeader("X-Forwarded-For", clientIp);
     proxyReq.setHeader("X-Forwarded-Host", configured.host);
     proxyReq.setHeader("X-Forwarded-Proto", configured.protocol.slice(0, -1));
@@ -184,6 +188,10 @@ export function clerkProxy(options: {
     // Express strips the mount path from req.url; strip it here too if the proxy is mounted
     // without one, so only the Frontend API path reaches Clerk.
     if (req.url.startsWith(CLERK_PROXY_PATH)) req.url = req.url.slice(CLERK_PROXY_PATH.length) || "/";
+    // Compute the real client IP before stripping untrusted/expect headers from req.headers so
+    // http-proxy cannot leak them before proxyReq fires.
+    resolvedClientIps.set(req as IncomingMessage, clientAddress(req));
+    for (const header of STRIPPED_HEADERS) delete req.headers[header];
     proxy.web(req as IncomingMessage, res as ServerResponse).catch((error: unknown) => failed(error, res));
   };
 }

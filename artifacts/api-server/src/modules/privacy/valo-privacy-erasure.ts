@@ -18,6 +18,7 @@ import {
 } from "@workspace/db";
 import { ActOnStaffPrivacyCaseBody } from "@workspace/api-zod";
 import { allows, assertCapability } from "../../platform/profile-capabilities";
+import { runtimeEnvironment } from "../../platform/valo-runtime-activation";
 import { deletePrivateFile } from "../../platform/valo-private-storage";
 import { privacyKey, privacySigner } from "../../lib/valo-privacy-keys";
 import { quotaSubjectHash } from "../../lib/valo-quota";
@@ -103,10 +104,13 @@ const isV3Scope = (value: ErasureScope) =>
   value === "production-application-content-erasure-v3";
 const phasesFor = (seal: ErasureSeal) => (isV3Scope(seal.scope) ? phases : legacyPhases);
 const removedMessage = "[Private content removed by verified workspace erasure]";
+const ERASURE_SCOPES = {
+  development: "development-application-content-erasure-v3",
+  staging: "staging-application-content-erasure-v3",
+  production: "production-application-content-erasure-v3",
+} as const satisfies Record<ReturnType<typeof runtimeEnvironment>, ErasureScope>;
 function currentErasureScope(): ErasureScope {
-  return allows("development-tooling")
-    ? "development-application-content-erasure-v3"
-    : "production-application-content-erasure-v3";
+  return ERASURE_SCOPES[runtimeEnvironment()];
 }
 function erasureIdentityEligible(identityId: string): boolean {
   if (allows("development-tooling")) return /^(synthetic-|privacy-fixture-)/.test(identityId);

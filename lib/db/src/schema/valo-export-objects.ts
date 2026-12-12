@@ -22,6 +22,7 @@ export const valoExportObjects = pgTable(
       foreignColumns: [valoExportJobs.id, valoExportJobs.workspaceId],
     }),
     index("valo_export_object_cleanup_idx").on(t.state, t.nextCleanupAt),
+    index("valo_export_objects_workspace_idx").on(t.workspaceId),
     check("valo_export_objects_cleanup_attempts_check", sql`${t.cleanupAttempts} >= 0`),
     check("valo_export_objects_state_check", sql`${t.state} IN ('pending', 'retained', 'cleanup')`),
     workspaceRowPolicy(t.workspaceId),

@@ -17,11 +17,8 @@ import {
   saveAccessSupport,
   customerAccount,
   requestPrivacy,
-  listPrivacyCases,
-  customerPrivacyDetail,
   confirmPrivacyCase,
   listStaffPrivacyCases,
-  respondPrivacyCase,
   staffPrivacyDetail,
   processPrivacyAction,
   privacyPreparedResult,
@@ -131,27 +128,10 @@ customerAccessRouter.use("/workspace/privacy-cases", (_req, res, next) => {
   res.set("Cache-Control", "private, no-store");
   next();
 });
-customerAccessRouter.get("/workspace/privacy-cases", async (_req, res) => {
-  res.json(ListPrivacyCasesResponse.parse(await listPrivacyCases(res.locals.valoActor)));
-});
-customerAccessRouter.get("/workspace/privacy-cases/:id", async (req, res) => {
-  res.json(
-    GetPrivacyCaseResponse.parse(
-      await customerPrivacyDetail(res.locals.valoActor, z.string().uuid().parse(req.params.id)),
-    ),
-  );
-});
 customerAccessRouter.post("/workspace/privacy-cases/:id/verify", sameOriginMutation, async (req, res) => {
   res.json(
     VerifyPrivacyCaseResponse.parse(
       await confirmPrivacyCase(res.locals.valoActor, z.string().uuid().parse(req.params.id), req.body),
-    ),
-  );
-});
-customerAccessRouter.post("/workspace/privacy-cases/:id/respond", sameOriginMutation, async (req, res) => {
-  res.json(
-    GetPrivacyCaseResponse.parse(
-      await respondPrivacyCase(res.locals.valoActor, z.string().uuid().parse(req.params.id), req.body),
     ),
   );
 });
@@ -270,10 +250,11 @@ staffOperationsRouter.post("/admin/refunds/:id/decision", sameOriginMutation, as
   );
 });
 staffOperationsRouter.post("/admin/refunds/:id/reconcile", sameOriginMutation, async (req, res) => {
+  const actor = await financeIdentity(req);
   ReconcileFinanceRefundBody.strict().parse(req.body);
   res.json(
     ReconcileFinanceRefundResponse.parse(
-      await reconcileFinanceRefund(await financeIdentity(req), z.string().uuid().parse(req.params.id)),
+      await reconcileFinanceRefund(actor, z.string().uuid().parse(req.params.id)),
     ),
   );
 });

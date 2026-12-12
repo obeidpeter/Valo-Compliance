@@ -283,19 +283,23 @@ export const valoCorrectionNotices = pgTable(
     serviceRowPolicy(),
   ],
 );
-export const valoSafetyControlAudit = pgTable("valo_safety_control_audit", {
-  id: uuid("id").primaryKey(),
-  requestKey: uuid("request_key").notNull().unique(),
-  actorId: text("actor_id").notNull(),
-  assignmentId: uuid("assignment_id")
-    .notNull()
-    .references(() => valoStaffAssignments.id),
-  area: text("area").notNull(),
-  action: text("action").notNull(),
-  target: text("target").notNull(),
-  reason: text("reason").notNull(),
-  previous: jsonb("previous").notNull(),
-  current: jsonb("current").notNull(),
-  payloadHash: text("payload_hash").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const valoSafetyControlAudit = pgTable(
+  "valo_safety_control_audit",
+  {
+    id: uuid("id").primaryKey(),
+    requestKey: uuid("request_key").notNull().unique(),
+    actorId: text("actor_id").notNull(),
+    assignmentId: uuid("assignment_id")
+      .notNull()
+      .references(() => valoStaffAssignments.id),
+    area: text("area").notNull(),
+    action: text("action").notNull(),
+    target: text("target").notNull(),
+    reason: text("reason").notNull(),
+    previous: jsonb("previous").notNull(),
+    current: jsonb("current").notNull(),
+    payloadHash: text("payload_hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("valo_safety_control_audit_created_idx").on(t.createdAt, t.id)],
+);

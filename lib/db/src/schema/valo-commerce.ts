@@ -272,11 +272,15 @@ export const valoPaymentEvents = pgTable(
     status: text("status").notNull().default("pending"),
     attempts: integer("attempts").notNull().default(0),
     failure: text("failure"),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }),
+    leaseUntil: timestamp("lease_until", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex("valo_payment_event_key_unique").on(t.eventKey),
     index("valo_payment_event_status_idx").on(t.status),
+    index("valo_payment_events_reference_idx").on(t.reference),
+    index("valo_payment_events_pending_idx").on(t.status, t.nextAttemptAt, t.createdAt),
     check("valo_payment_events_attempts_check", sql`${t.attempts} BETWEEN 0 AND 5`),
     check(
       "valo_payment_events_status_check",
@@ -468,6 +472,8 @@ export const valoRefundTransitions = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    index("valo_refund_transitions_created_idx").on(t.createdAt, t.id),
+    index("valo_refund_transitions_workspace_idx").on(t.workspaceId),
     foreignKey({
       name: "valo_refund_audit_order_tenant_fk",
       columns: [t.workspaceId, t.orderId],

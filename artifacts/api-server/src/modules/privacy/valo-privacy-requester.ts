@@ -1,5 +1,11 @@
-import { and, desc, eq } from "drizzle-orm";
-import { db, runInWorkspaceScope, valoPrivacyCases } from "@workspace/db";
+import { and, desc, eq, inArray } from "drizzle-orm";
+import {
+  db,
+  runInWorkspaceScope,
+  valoMemberships,
+  valoPrivacyCases,
+  valoPrivacyTombstones,
+} from "@workspace/db";
 import {
   checkPrivacyAudit,
   privacyCaseRecord,
@@ -30,8 +36,37 @@ export async function requesterPrivacyList(identityId: string) {
       .where(eq(valoPrivacyCases.requesterIdentityId, identityId))
       .orderBy(desc(valoPrivacyCases.createdAt), desc(valoPrivacyCases.id))
       .limit(100);
-    for (const row of rows) await checkPrivacyAudit(tx, row);
-    return rows.map(privacyCaseRecord);
+    const notStartedWorkspaces = [
+      ...new Set(rows.filter((row) => row.erasurePhase === "not_started").map((row) => row.workspaceId)),
+    ];
+    let allowedPreErasure = new Set<string>();
+    if (notStartedWorkspaces.length) {
+      const [activeMemberships, tombstones] = await Promise.all([
+        tx
+          .select({ workspaceId: valoMemberships.workspaceId })
+          .from(valoMemberships)
+          .where(
+            and(
+              eq(valoMemberships.identityId, identityId),
+              eq(valoMemberships.active, "yes"),
+              inArray(valoMemberships.workspaceId, notStartedWorkspaces),
+            ),
+          ),
+        tx
+          .select({ workspaceId: valoPrivacyTombstones.workspaceId })
+          .from(valoPrivacyTombstones)
+          .where(inArray(valoPrivacyTombstones.workspaceId, notStartedWorkspaces)),
+      ]);
+      const deleted = new Set(tombstones.map((t) => t.workspaceId));
+      allowedPreErasure = new Set(
+        activeMemberships.map((m) => m.workspaceId).filter((workspaceId) => !deleted.has(workspaceId)),
+      );
+    }
+    const visible = rows.filter(
+      (row) => row.erasurePhase !== "not_started" || allowedPreErasure.has(row.workspaceId),
+    );
+    for (const row of visible) await checkPrivacyAudit(tx, row);
+    return visible.map(privacyCaseRecord);
   });
 }
 export async function requesterPrivacyDetail(identityId: string, id: string) {
