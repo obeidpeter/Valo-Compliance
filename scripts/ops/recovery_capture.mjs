@@ -434,7 +434,7 @@ try {
         sourceIdentitySha256: expectedIdentity,
         cutoff: boundary.cutoff,
         releaseSha,
-        databaseSha256: hash(dumpBytes),
+        databaseSha256: dumpSha256,
         tables: tables.length,
         physicalFiles: captured.physicalFiles,
         physicalBytes: captured.physicalBytes,

@@ -1242,11 +1242,12 @@ export async function processPaymentEvents(options?: { retryDelayMs?: (attempts:
       const nextDelayMs = Math.max(0, Math.floor(retryDelayMs(event.attempts)));
       const nextAttemptAt = nextDelayMs > 0 ? new Date(Date.now() + nextDelayMs) : null;
       const terminal = error instanceof ValoProblem && error.status === 409;
+      const nextAttemptIso = nextAttemptAt ? nextAttemptAt.toISOString() : null;
       await db.execute(sql`update valo_payment_events set attempts=LEAST(attempts+1,5),
         status=case when attempts>=4 or ${terminal} then 'needs_review' else 'pending' end,
         failure=${paymentEventFinding(error)},
         lease_until=null,
-        next_attempt_at=case when attempts>=4 or ${terminal} then null else ${nextAttemptAt} end
+        next_attempt_at=case when attempts>=4 or ${terminal} then null else ${nextAttemptIso}::timestamptz end
         where id=${event.id} and status='pending'`);
     }
   }
