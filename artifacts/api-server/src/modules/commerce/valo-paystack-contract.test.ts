@@ -566,6 +566,19 @@ test("live payments are taken only in a launched production whose code holds the
     [development, staging, production].map((env) => ordersMode(env)),
     ["test", "test", "live"],
   );
+  // Pausing the worker disables all payments without changing the mode of existing orders.
+  const paused = [development, staging, production].map((env) => ({
+    ...env,
+    VALO_WORKER_TOPOLOGY: "replit-autoscale-web",
+  }));
+  assert.deepEqual(
+    paused.map((env) => ordersMode(env)),
+    ["test", "test", "live"],
+  );
+  for (const env of paused) {
+    assert.equal(paymentsSwitchedOn(env, launch, live), null);
+    assert.equal(paymentsMode(env, launch, live), null);
+  }
   // Payments are switched on in a mode whatever the key, and the webhook takes events in it; a payment is taken in
   // that mode only with its key.
   for (const [why, env, approvals, mode] of [
