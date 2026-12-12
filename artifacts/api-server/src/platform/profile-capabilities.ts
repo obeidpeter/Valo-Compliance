@@ -7,6 +7,21 @@ import { environment } from "./settings";
 import { workerPaused } from "./worker-topology";
 import { assertDevelopmentRuntime, runtimeProfile, type RuntimeProfile } from "./valo-development-runtime";
 
+/** Public copy is descriptive. API permissions always come from the runtime guards. */
+export function publicRuntimeStatus(env: Record<string, string | undefined> = environment()) {
+  const paused = workerPaused(env);
+  const profile = runtimeProfile(env);
+  const notice =
+    profile === "development"
+      ? "Development only. Use fictional data only."
+      : profile === "staging"
+        ? "Staging. Use test accounts and fictional data only."
+        : launchedProduction(env)
+          ? "Valo is available to customers."
+          : "Private production rehearsal. Customer access is closed.";
+  return { notice: paused ? notice + " Background jobs are paused." : notice, backgroundJobsPaused: paused };
+}
+
 export function previewWorker(env: Record<string, string | undefined> = environment()) {
   return env.VALO_WORKER_TOPOLOGY === "replit-workspace-preview" && allows("development-tooling", env);
 }

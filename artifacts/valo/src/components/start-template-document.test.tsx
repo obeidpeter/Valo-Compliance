@@ -50,9 +50,27 @@ test("My Templates keeps every premium download and offers a document action onl
     assert.match(html, /Edition 2/);
     assert.match(html, /Download original template/);
     assert.equal(html.includes("Answer questions to create a new private draft."), t.guided);
+    assert.equal(html.includes("a separate draft from your answers"), t.guided);
+    assert.equal(html.includes("File download only"), !t.guided);
     if (html.includes('data-testid="start-owned-document"')) guided.push(t.id);
   }
   assert.deepEqual(guided, ["TPL-13", "TPL-14", "TPL-15", "TPL-16", "TPL-17"]);
+  for (const templateId of guided) {
+    for (const matchesEdition of [true, false]) {
+      const html = renderToStaticMarkup(
+        <QueryClientProvider client={new QueryClient()}>
+          <StartTemplateDocument
+            templateId={templateId}
+            title="Example"
+            ownedEdition="example"
+            matchesEdition={matchesEdition}
+          />
+        </QueryClientProvider>,
+      );
+      assert.equal(html.includes("The form matches this edition"), matchesEdition);
+      assert.equal(html.includes("This edition has no matching form"), !matchesEdition);
+    }
+  }
 });
 
 test("the page offers to answer the template's questions only for a template that has them, and says whether the document uses the template's own wording", () => {

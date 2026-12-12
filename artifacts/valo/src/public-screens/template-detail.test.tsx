@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { ReleasedTemplate } from "@workspace/api-client-react";
+import { getGetBuildStatusQueryKey, type ReleasedTemplate } from "@workspace/api-client-react";
 import { startPath } from "@/lib/landing-tasks";
 import { basePath } from "@/lib/env";
+import { Library } from "./library";
 import { CustomerActions, TemplateDetail } from "./template-detail";
 
 const slug = "manual-00000000-0000-4000-8000-000000000001";
@@ -28,6 +29,40 @@ const edition = (title: string): ReleasedTemplate => ({
   developmentOnly: true,
   commercialLicenceAccepted: false,
   formats: ["docx"],
+});
+
+test("paused offers preserve the owner return path, sample, price, free alternatives and help", () => {
+  for (const title of ["Offer letter", "Privacy notice"]) {
+    const client = new QueryClient();
+    client.setQueryData(getGetBuildStatusQueryKey(), {
+      livePaymentsEnabled: false,
+      checkoutAvailable: false,
+    });
+    const template = edition(title);
+    const offer = {
+      id: "00000000-0000-4000-8000-000000000003",
+      title,
+      amountKobo: 600000,
+      currency: "NGN" as const,
+      licenceVersion: "1.0",
+      licenceText: "Synthetic licence.",
+      taxTreatment: "Synthetic tax treatment.",
+    };
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <TemplateDetail slug={slug} initial={{ ...template, offer }} />
+      </QueryClientProvider>,
+    );
+    assert.match(html, /Purchases are paused/);
+    assert.match(html, /Already own this edition\? Sign in to download/);
+    assert.ok(html.includes("/sign-in?start=template-" + slug));
+    assert.match(html, /Browse free templates/);
+    assert.match(html, /get help/);
+    assert.match(html, /View price and licence/);
+    assert.match(html, /Word \(\.docx\)/);
+    assert.match(html, title === "Offer letter" ? /Sample questions/ : /Fictional planning example/);
+    assert.doesNotMatch(html, /detail-checkout|detail-download/);
+  }
 });
 
 // DOC-005 and EDT-001: a premium template's page says what its purchase opens, before a press: its
@@ -64,6 +99,9 @@ test("a free staff-library template's page says its preview is the opening of th
     /data-testid="text-preview-part">The opening of the template\. All of it is in the file you download\.</,
   );
   assert.equal(/text-purchase-needed/.test(html), false);
+  assert.ok(html.includes("/sign-in?start=download-" + edition("Invoice").id + "-" + slug));
+  assert.match(html, /Sign in to download Word/);
+  assert.match(html, /make a copy in Valo/);
 });
 
 // DOC-005: a free template is downloaded after the account gate. A visitor not yet signed in who
@@ -154,4 +192,48 @@ test("a library template's page offers saving to a signed-in reader, a copy of a
       `Download the original ${file} to use this edition’s published wording.`,
     );
   }
+});
+
+test("a signed-out invoice search leads with its free Word action and explains weaker results once", () => {
+  const client = new QueryClient();
+  client.setQueryData(getGetBuildStatusQueryKey(), { livePaymentsEnabled: false, checkoutAvailable: false });
+  const item = {
+    id: edition("Invoice").id,
+    title: "Invoice",
+    slug,
+    templateNumber: "TPL-01",
+    type: "template",
+    industry: "All industries",
+    summary: "Prepare a payment request.",
+    access: "free" as const,
+    downloadFormat: "docx" as const,
+    freeDownloadPath: "/api/account/manual-templates/example/download",
+  };
+  const items = [
+    item,
+    {
+      id: "guide",
+      type: "article",
+      title: "Prepare an invoice",
+      slug: "prepare-an-invoice",
+      summary: "An example.",
+      industry: "All industries",
+    },
+    { ...item, id: "other", slug: "other", title: "Receipt", summary: "Record the invoice number." },
+  ];
+  const html = renderToStaticMarkup(
+    <QueryClientProvider client={client}>
+      <Library initialSearch="q=Invoice" initialCatalogue={{ items, total: 3, page: 1, heldTemplates: 0 }} />
+    </QueryClientProvider>,
+  );
+  const first = html.split('data-testid="card-item-')[1]!;
+  assert.match(first, />Template</);
+  assert.match(first, />Free</);
+  assert.match(first, /Word · Start from questions/);
+  assert.match(first, /Sign in to download Word template/);
+  assert.ok(first.includes("/sign-in?start=download-" + item.id + "-" + slug));
+  assert.equal(html.split("Related results").length, 2);
+  assert.ok(html.indexOf("Prepare an invoice") < html.indexOf("Related results"));
+  assert.ok(html.indexOf("Related results") < html.indexOf("Matched by description."));
+  assert.doesNotMatch(html, /card-checkout/);
 });

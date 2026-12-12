@@ -99,6 +99,9 @@ try {
   page.setDefaultTimeout(25000);
   await check("anonymous_progressive_checker_has_real_gaps_and_no_false_exemption", async () => {
     await page!.goto("/checker");
+    const explore = page!.getByTestId("button-explore-questions");
+    await explore.or(page!.getByTestId("text-anonymous")).waitFor();
+    if (await explore.isVisible()) await explore.click();
     await expect(page!.getByTestId("text-anonymous")).toBeVisible();
     await page!.getByTestId("button-step-2").click();
     const states = page!.getByTestId("select-state");
@@ -147,6 +150,9 @@ try {
       ).status,
     ).toBe(200);
     await page!.goto("/checker");
+    const explore = page!.getByTestId("button-explore-questions");
+    await explore.or(page!.getByTestId("button-step-5")).waitFor();
+    if (await explore.isVisible()) await explore.click();
     await page!.getByTestId("button-step-5").click();
     await page!.getByTestId("button-run").click();
     await expect(page!.getByTestId("panel-save")).toBeVisible();

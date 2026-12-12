@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import {
   useGetDocument,
+  getDocument,
   useGetDocumentForm,
   getGetDocumentFormQueryKey,
   useListDocumentRevisions,
@@ -72,16 +73,23 @@ import { GUIDED_SPECS_V2 } from "@workspace/valo-core/guided-specs-v2";
 import { GUIDED_V2_PREFIX, type GuidedDataV2 } from "@workspace/valo-core/guided-v2";
 import { formViewV2, type FormValue } from "@/lib/form-view";
 
-type Snapshot = { title: string; content: CanonicalDocument };
+import { useAccountEpoch } from "@/components/account-epoch-context";
+import {
+  planDocumentSave,
+  afterDocumentSave,
+  checkConflictVersion,
+  snapshotKey as ser,
+  type Snapshot,
+} from "@/lib/document-save";
 /** A question put to the customer before something they entered is discarded: what would be lost,
  * the button that keeps it, the button that goes ahead, and what going ahead does. */
 type Asking = { title: string; body: string; keep: string; confirm: string; run: () => void };
 
 const AUTOSAVE_MS = 1400;
-const ser = (s: Snapshot) => JSON.stringify(s);
 
 export default function DocumentEditor({ id }: { id: string }) {
   const qc = useQueryClient();
+  const currentSession = useAccountEpoch();
   const doc = useGetDocument(id, { query: { enabled: !!id, queryKey: getGetDocumentQueryKey(id) } });
   // Where the template edition this document was made from stands now (docs/architecture/editions.md).
   const editions = useDocumentEditions(!!id);
@@ -211,6 +219,10 @@ export default function DocumentEditor({ id }: { id: string }) {
   stateRef.current = state;
   const [errMsg, setErrMsg] = useState("");
   const [conflictRev, setConflictRev] = useState<number | null>(null);
+  const [conflictMessage, setConflictMessage] = useState("");
+  const [resolving, setResolving] = useState(false);
+  const conflictRead = useRef<AbortController | null>(null);
+  const financialEdits = useRef(0);
   const [history, setHistory] = useState<Snapshot[]>([]);
   const historyRef = useRef<Snapshot[]>([]);
   const [redoStack, setRedoStack] = useState<Snapshot[]>([]);
@@ -273,6 +285,7 @@ export default function DocumentEditor({ id }: { id: string }) {
       setHistory([]);
       setRedoStack([]);
       setConflictRev(null);
+      setConflictMessage("");
       setState("saved");
     },
     [resetFinancial],
@@ -286,39 +299,39 @@ export default function DocumentEditor({ id }: { id: string }) {
   }, [doc.data, id, adopt]);
 
   const doSave = useCallback(() => {
-    const snap = latest.current;
-    if (!snap || inFlight.current) return;
-    // Nothing is saved underneath an open question. The answer starts the autosave again.
-    if (questionOpen.current) return;
-    if (ser(snap) === lastSaved.current) {
+    const plan = planDocumentSave({
+      snapshot: latest.current,
+      lastSaved: lastSaved.current,
+      revision: baseRev.current,
+      currentSession: currentSession(),
+      inFlight: inFlight.current,
+      questionOpen: questionOpen.current,
+      conflict: stateRef.current === "conflict",
+      online: onlineRef.current,
+    });
+    if (plan.action === "wait") return;
+    if (plan.action === "unchanged") {
       setState("saved");
       return;
     }
-    if (!snap.title.trim()) {
-      setState("blocked");
+    if (plan.action !== "send") {
+      setState(plan.action === "blocked" ? "blocked" : "error");
+      setErrMsg(plan.message);
       if (leaveAfterSave.current) {
         leaveAfterSave.current = false;
-        setLeaveError("Add a document title before saving and leaving.");
+        setLeaveError(plan.message);
       }
       return;
     }
-    if (!onlineRef.current) {
-      const msg = "You seem to be offline. Reconnect and try again.";
-      setErrMsg(msg);
-      setState("error");
-      if (leaveAfterSave.current) {
-        leaveAfterSave.current = false;
-        setLeaveError(msg);
-      }
-      return;
-    }
+    const { sent, data } = plan;
     inFlight.current = true;
     setState("saving");
-    const sent = ser(snap);
     mutateRef.current(
-      { id, data: { expectedRevision: baseRev.current, title: snap.title.trim(), content: snap.content } },
+      { id, data },
       {
         onSuccess: (d) => {
+          const outcome = afterDocumentSave(currentSession(), latest.current, sent);
+          if (outcome === "ignore") return;
           inFlight.current = false;
           baseRev.current = d.revision;
           lastSaved.current = sent;
@@ -339,7 +352,7 @@ export default function DocumentEditor({ id }: { id: string }) {
               ...existingList.filter((item) => item.id !== d.id),
             ]);
           }
-          if (latest.current && ser(latest.current) !== sent) {
+          if (outcome === "dirty") {
             setState("dirty");
             timer.current = setTimeout(doSaveRef.current, AUTOSAVE_MS);
           } else {
@@ -353,6 +366,7 @@ export default function DocumentEditor({ id }: { id: string }) {
         },
         onError: (e) => {
           inFlight.current = false;
+          if (!currentSession()) return;
           const wasLeaving = leaveAfterSave.current;
           leaveAfterSave.current = false;
           const de = describeError(e);
@@ -372,7 +386,7 @@ export default function DocumentEditor({ id }: { id: string }) {
         },
       },
     );
-  }, [id, qc]);
+  }, [id, qc, currentSession]);
   const doSaveRef = useRef(doSave);
   doSaveRef.current = doSave;
 
@@ -404,7 +418,12 @@ export default function DocumentEditor({ id }: { id: string }) {
     }
     redoStackRef.current = [];
     setRedoStack([]);
-    if (stateRef.current === "conflict") return;
+    scheduleEdit(next);
+  }
+
+  function scheduleEdit(next: Snapshot) {
+    // The in-flight response schedules exactly one follow-up using the returned revision.
+    if (inFlight.current || stateRef.current === "conflict") return;
     const isSaved = ser(next) === lastSaved.current;
     setState(isSaved ? "saved" : "dirty");
     if (timer.current) clearTimeout(timer.current);
@@ -416,6 +435,7 @@ export default function DocumentEditor({ id }: { id: string }) {
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
+      conflictRead.current?.abort();
     },
     [],
   );
@@ -482,14 +502,7 @@ export default function DocumentEditor({ id }: { id: string }) {
     setContent(prev.content);
     resetFinancial(prev.content);
     lastPush.current = 0;
-    if (stateRef.current !== "conflict") {
-      const isSaved = ser(prev) === lastSaved.current;
-      setState(isSaved ? "saved" : "dirty");
-      if (timer.current) clearTimeout(timer.current);
-      if (!isSaved) {
-        timer.current = setTimeout(() => doSaveRef.current(), AUTOSAVE_MS);
-      }
-    }
+    scheduleEdit(prev);
   }
   function redo() {
     if (inFlight.current || !redoStackRef.current.length) return;
@@ -520,14 +533,7 @@ export default function DocumentEditor({ id }: { id: string }) {
     setContent(next.content);
     resetFinancial(next.content);
     lastPush.current = 0;
-    if (stateRef.current !== "conflict") {
-      const isSaved = ser(next) === lastSaved.current;
-      setState(isSaved ? "saved" : "dirty");
-      if (timer.current) clearTimeout(timer.current);
-      if (!isSaved) {
-        timer.current = setTimeout(() => doSaveRef.current(), AUTOSAVE_MS);
-      }
-    }
+    scheduleEdit(next);
   }
   function applyFinancial() {
     if (!latest.current || !financialValue.current) {
@@ -599,24 +605,63 @@ export default function DocumentEditor({ id }: { id: string }) {
   const redoRef = useRef(redo);
   redoRef.current = redo;
 
-  async function keepMine() {
-    const r = await doc.refetch();
-    if (r.data) baseRev.current = r.data.revision;
-    else if (conflictRev) baseRev.current = conflictRev;
-    void revs.refetch();
-    setConflictRev(null);
-    setState("dirty");
-    doSaveRef.current();
-  }
-  async function takeTheirs() {
-    const r = await doc.refetch();
-    if (r.data) adopt(r.data);
-    void revs.refetch();
+  async function resolveConflict(action: "mine" | "theirs") {
+    if (conflictRead.current || inFlight.current || !currentSession()) return;
+    const controller = new AbortController();
+    conflictRead.current = controller;
+    setResolving(true);
+    setConflictMessage("");
+    const snapshot = latest.current;
+    const amounts = financialEdits.current;
+    try {
+      // A failed query refetch can still contain the previous cached copy. Only a fresh read
+      // can replace local work or establish the revision used for an explicit overwrite.
+      const fresh = await getDocument(id, { signal: controller.signal, cache: "no-store" });
+      if (!currentSession() || controller.signal.aborted || stateRef.current !== "conflict") return;
+      const decision = checkConflictVersion(
+        action,
+        { id, base: baseRev.current, conflict: conflictRev },
+        fresh,
+      );
+      if (decision === "retry") {
+        setConflictMessage("The newest version could not be confirmed. Please try again.");
+        return;
+      }
+      if (decision === "changed") {
+        setConflictRev(fresh.revision);
+        setConflictMessage("This document changed again. Choose which version to keep.");
+        return;
+      }
+      if (action === "theirs" && (latest.current !== snapshot || financialEdits.current !== amounts)) {
+        setConflictMessage(
+          "You edited this draft while the newest version was loading. Please choose again.",
+        );
+        return;
+      }
+      qc.setQueryData(getGetDocumentQueryKey(id), fresh);
+      void revs.refetch();
+      if (action === "theirs") {
+        adopt(fresh);
+        return;
+      }
+      baseRev.current = fresh.revision;
+      lastSaved.current = ser({ title: fresh.title, content: fresh.content });
+      setConflictRev(null);
+      stateRef.current = "dirty";
+      setState("dirty");
+      doSaveRef.current();
+    } catch {
+      if (currentSession() && !controller.signal.aborted)
+        setConflictMessage("The newest version could not be loaded. Check your connection and try again.");
+    } finally {
+      conflictRead.current = null;
+      if (currentSession() && !controller.signal.aborted) setResolving(false);
+    }
   }
 
   function restore(r: BusinessDocument) {
     if (!latest.current) return;
-    if (inFlight.current) return;
+    if (inFlight.current || conflictRead.current) return;
     if (financialDirty.current || ser(latest.current) !== lastSaved.current)
       ask({
         title: `Restore version ${r.revision}?`,
@@ -878,8 +923,18 @@ export default function DocumentEditor({ id }: { id: string }) {
         >
           This document was saved in another tab or on another device after you opened it here. What you typed
           here is still on the screen and has not been lost.
+          {conflictMessage && (
+            <p role="alert" className="mt-2">
+              {conflictMessage}
+            </p>
+          )}
           <div className="mt-3 flex flex-wrap gap-2">
-            <button className="btn btn-primary btn-sm" onClick={keepMine} data-testid="button-keep-mine">
+            <button
+              className="btn btn-primary btn-sm"
+              disabled={resolving}
+              onClick={() => void resolveConflict("mine")}
+              data-testid="button-keep-mine"
+            >
               Save mine as the newest version
             </button>
             <button
@@ -890,9 +945,10 @@ export default function DocumentEditor({ id }: { id: string }) {
                   body: "The newest saved version is loaded in its place. What you typed here is not kept.",
                   keep: "Keep what I typed",
                   confirm: "Discard mine and load the newest",
-                  run: () => void takeTheirs(),
+                  run: () => void resolveConflict("theirs"),
                 })
               }
+              disabled={resolving}
               data-testid="button-load-theirs"
             >
               Discard mine and load the newest
@@ -1334,10 +1390,12 @@ export default function DocumentEditor({ id }: { id: string }) {
                         idPrefix="doc"
                         value={content.financialInput}
                         onChange={(value) => {
+                          financialEdits.current++;
                           financialValue.current = value;
                           setFinDraft(value);
                         }}
                         onDirtyChange={(dirty) => {
+                          financialEdits.current++;
                           financialDirty.current = dirty;
                           setFinDirty(dirty);
                           if (dirty) {

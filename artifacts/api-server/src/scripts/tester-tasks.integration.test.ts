@@ -64,6 +64,9 @@ test(
         const { page, errors, unknown, close } = await signedOut.phone("/checker", through(null));
         try {
           await ready(page);
+          await expect(page.getByTestId("checker-availability")).toContainText("No rules are active");
+          await expect(page.locator("#checker-step")).toHaveCount(0);
+          await page.getByTestId("button-explore-questions").click();
           const choose = (name: string, value: string) =>
             page.locator(`label:has([data-testid="radio-${name}-${value}"])`).click();
           await choose("legalForm", "sole_proprietor");

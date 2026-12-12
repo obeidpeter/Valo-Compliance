@@ -3,6 +3,52 @@ import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { DocumentBlock } from "@workspace/api-client-react";
 import { BlockEditor, withHeadingRow } from "./document-editor-blocks";
+import { blankContent } from "../lib/api";
+import { afterDocumentSave, checkConflictVersion, planDocumentSave } from "../lib/document-save";
+
+test("a slow document save cannot mark later edits saved or continue in an expired session", () => {
+  const draft = { title: "Synthetic title", content: blankContent() };
+  const input = {
+    snapshot: draft,
+    revision: 3,
+    currentSession: true,
+    lastSaved: "",
+    inFlight: false,
+    questionOpen: false,
+    conflict: false,
+    online: true,
+  };
+  assert.equal(planDocumentSave({ ...input, online: false }).action, "offline");
+  const sent = planDocumentSave(input);
+  assert.equal(sent.action, "send");
+  const changed = { ...draft, title: "Later edit" };
+  assert.equal(afterDocumentSave(true, changed, sent.sent), "dirty");
+  assert.equal(afterDocumentSave(false, changed, sent.sent), "ignore");
+  assert.equal(afterDocumentSave(true, draft, sent.sent), "saved");
+  assert.equal(planDocumentSave({ ...input, lastSaved: sent.sent }).action, "unchanged");
+  for (const blocked of [
+    { currentSession: false },
+    { inFlight: true },
+    { questionOpen: true },
+    { conflict: true },
+  ])
+    assert.equal(planDocumentSave({ ...input, ...blocked }).action, "wait");
+  const followUp = planDocumentSave({ ...input, snapshot: changed, revision: 4, lastSaved: sent.sent });
+  assert.equal(followUp.action, "send");
+  assert.equal(followUp.data.expectedRevision, 4);
+  assert.equal(followUp.data.title, changed.title);
+});
+
+test("a conflict requires a current copy of the right document and an explicit choice for an intervening save", () => {
+  const expected = { id: "synthetic", base: 3, conflict: 5 };
+  const copy = (revision: number) => ({ id: expected.id, revision });
+  assert.equal(checkConflictVersion("mine", expected, copy(3)), "retry");
+  assert.equal(checkConflictVersion("theirs", expected, copy(4)), "retry");
+  assert.equal(checkConflictVersion("theirs", expected, { id: "other", revision: 5 }), "retry");
+  assert.equal(checkConflictVersion("mine", expected, copy(5)), "ready");
+  assert.equal(checkConflictVersion("mine", expected, copy(6)), "changed");
+  assert.equal(checkConflictVersion("theirs", expected, copy(6)), "ready");
+});
 
 // EDT-006 (docs/architecture/editor.md, slice 2): a customer's own table can print its first row as a
 // heading row, which the files repeat at the top of each page.

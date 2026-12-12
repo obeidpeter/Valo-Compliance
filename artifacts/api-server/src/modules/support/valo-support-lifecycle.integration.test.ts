@@ -112,6 +112,20 @@ test(
         async () => {
           const detail = await api.customerSupportCase(a, id);
           assert.equal(detail.case.reference, ticket.reference);
+          assert.deepEqual(
+            (await api.customerSupportCases(a, 1, ticket.reference.toLowerCase())).cases.map((c) => c.id),
+            [id],
+          );
+          assert.deepEqual((await api.customerSupportCases(b, 1, ticket.reference)).cases, []);
+          assert.deepEqual((await api.customerSupportCases(a, 1, access.reference)).cases, []);
+          assert.deepEqual((await api.customerSupportCases(a, 1, ticket.reference.slice(0, -1))).cases, []);
+          assert.deepEqual(
+            (await api.staffSupportCases(actor(0), "all", 1, access.reference)).cases.map((c) => c.id),
+            [accessId],
+          );
+          await assert.rejects(() => api.staffSupportCases(actor(1), "all", 1, ticket.reference), {
+            status: 403,
+          });
           assert.equal(detail.case.scope, input.scope);
           assert.equal(detail.case.status, "open");
           assert.equal(detail.case.version, 1);
@@ -270,6 +284,10 @@ test(
           );
           version = result.case.version;
           assert.equal(result.case.status, "awaiting_customer");
+          assert.equal(
+            (await api.customerSupportCases(a, 1, ticket.reference)).cases[0]!.latestStaffReplyId,
+            result.messages.at(-1)!.id,
+          );
           let own = await api.replyToSupportCase(a, id, {
             idempotencyKey: randomUUID(),
             expectedVersion: version,

@@ -37,6 +37,30 @@ const formTextOf = (source: string) => {
 const premiumForms = new Map(
   baselineTemplates.filter((t) => t.guided && t.access === "premium").map((t) => [t.id, t.title]),
 );
+
+/** The same wording check is used for the purchase page and for the final start transaction. */
+export function matchingFormText(spec: GuidedSpecV2, source: string) {
+  const text = formTextOf(source);
+  return text && formFit(spec, text).length === 0 ? text : null;
+}
+
+/** One read of the five registered premium forms in the authorised workspace. The database
+ * already checks ownership, carry rights and holds. Only a lookup for the customer’s own
+ * download is used below, never the text, a private purchase reference or another edition. */
+export async function matchingOwnedForms(tx: Tx) {
+  const matches = new Map<string, string>();
+  if (!premiumForms.size) return matches;
+  const pairs = Array.from(premiumForms, ([id, title]) => sql`(${id}::text, ${title}::text)`);
+  const { rows } = await tx.execute<{ template_id: string; edition: string; form_text: string }>(sql`
+    select requested.template_id, owned.edition, owned.form_text
+      from (values ${sql.join(pairs, sql`, `)}) as requested(template_id, title)
+      cross join lateral public.valo_premium_form_edition(requested.title) as owned`);
+  for (const row of rows) {
+    const spec = GUIDED_SPECS_V2[row.template_id as GuidedTemplateId];
+    if (spec && matchingFormText(spec, row.form_text)) matches.set(row.edition, row.template_id);
+  }
+  return matches;
+}
 /** Whether the scoped workspace holds a verified purchase of a live edition of a premium template;
  * true for a template that is not premium. */
 export async function holdsTemplate(tx: Tx, templateId: string) {
@@ -148,8 +172,8 @@ export async function formEdition(tx: Tx, templateId: string, ownedEdition?: str
       "This template's wording is not released for its form yet. Start its questions-only form instead.",
     );
   }
-  const text = formTextOf(row.form_text);
-  if (!text || formFit(spec, text).length > 0)
+  const text = matchingFormText(spec, row.form_text);
+  if (!text)
     throw new ValoProblem(
       409,
       "This template's released wording does not match its form yet. Start its questions-only form instead.",

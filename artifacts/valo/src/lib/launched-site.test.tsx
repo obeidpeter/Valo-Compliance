@@ -96,6 +96,7 @@ test("the launched site shows no development banner and asks no one for made-up 
   ] as const) {
     const home = renderToStaticMarkup(
       <Home
+        rules={["Synthetic rule"]}
         templates={undefined}
         livePayments={livePayments}
         sections={{ industries: null, checker: null, featured: null, topics: null, pricing: null }}

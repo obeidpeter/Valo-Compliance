@@ -13,6 +13,8 @@ export interface BuildStatus {
   p0Passed: boolean;
   r2Unlocked: boolean;
   livePaymentsEnabled: boolean;
+  /** True for a web-only release without a background processor. */
+  backgroundJobsPaused?: boolean;
   /** Whether hosted checkout is configured in the current environment's permitted payment mode. */
   checkoutAvailable?: boolean;
   notice: string;

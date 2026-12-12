@@ -102,8 +102,14 @@ export function TicketFormInner({
           </div>
         </dl>
         <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
-          Keep the reference if you write again.
+          Keep the reference. You can check for replies in your workspace.
         </p>
+        <Link
+          href={"/workspace/support#request=" + encodeURIComponent(receipt.reference)}
+          className="btn btn-primary btn-sm mt-5"
+        >
+          Open this request
+        </Link>
         <button
           className="btn btn-ghost btn-sm mt-5"
           onClick={() => {

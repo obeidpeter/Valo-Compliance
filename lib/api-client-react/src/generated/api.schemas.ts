@@ -707,6 +707,38 @@ export interface CustomerAIUsage {
   allowanceNotice: string | null;
 }
 
+export type ResourceSummaryKind = typeof ResourceSummaryKind[keyof typeof ResourceSummaryKind];
+
+
+export const ResourceSummaryKind = {
+  guidance: 'guidance',
+  guide: 'guide',
+  industry_introduction: 'industry_introduction',
+  industry_pack: 'industry_pack',
+  location_pack: 'location_pack',
+} as const;
+
+export type ResourceSummaryPublicationMethod = typeof ResourceSummaryPublicationMethod[keyof typeof ResourceSummaryPublicationMethod];
+
+
+export const ResourceSummaryPublicationMethod = {
+  manual: 'manual',
+} as const;
+
+export interface ResourceSummary {
+  id: string;
+  slug: string;
+  title: string;
+  kind: ResourceSummaryKind;
+  publicationMethod?: ResourceSummaryPublicationMethod;
+  industrySlugs: string[];
+  summary: string;
+  reviewedAt: string;
+  /** @minimum 0 */
+  sourceCount: number;
+  introduction?: string;
+}
+
 export type ReleasedResourceKind = typeof ReleasedResourceKind[keyof typeof ReleasedResourceKind];
 
 
@@ -1789,6 +1821,8 @@ export type OwnedCheckoutDownloadGuidedStart = {
   templateId: string;
   /** The released edition accessible to this buyer, including an edition their purchase carries to. */
   edition: string;
+  /** Whether the form currently fills this exact edition. Otherwise it starts a separate draft from answers. Access and form availability are rechecked on creation. */
+  matchesEdition?: boolean;
 };
 
 /**
@@ -4440,6 +4474,8 @@ export interface BuildStatus {
   p0Passed: boolean;
   r2Unlocked: boolean;
   livePaymentsEnabled: boolean;
+  /** True for a web-only release without a background processor. */
+  backgroundJobsPaused?: boolean;
   /** Whether hosted checkout is configured in the current environment's permitted payment mode. */
   checkoutAvailable?: boolean;
   notice: string;
@@ -6006,6 +6042,7 @@ export const CustomerSupportCaseSummarySourceKind = {
 } as const;
 
 export interface CustomerSupportCaseSummary {
+  latestStaffReplyId?: string;
   id: string;
   sourceKind: CustomerSupportCaseSummarySourceKind;
   reference: string;
@@ -6414,11 +6451,23 @@ export interface WorkspaceTask {
   updatedAt: string;
 }
 
+export type TaskPageOpenDeadlines = {
+  /** @minimum 0 */
+  overdue: number;
+  /** @minimum 0 */
+  dueSoon: number;
+  /** @minimum 0 */
+  review: number;
+  /** @minimum 0 */
+  confirmed: number;
+};
+
 export interface TaskPage {
   items: WorkspaceTask[];
   total: number;
   openCount: number;
   filteredTotal: number;
+  openDeadlines?: TaskPageOpenDeadlines;
   page: number;
   pageSize: number;
   hasNext: boolean;
@@ -6731,6 +6780,14 @@ export type GetPublicDiscovery200 = {
   items: GetPublicDiscovery200ItemsItem[];
 };
 
+export type ListResourceSummariesParams = {
+  /**
+   * @maxLength 80
+   * @pattern ^[a-z0-9-]+$
+   */
+  industry?: string;
+};
+
 export type ListPublicCatalogueParams = {
   /** @maxLength 120 */
   q?: string;
@@ -6935,6 +6992,11 @@ export const GetAuditHistoryKind = {
 
 export type ListCustomerSupportCasesParams = {
   /**
+   * @minLength 1
+   * @maxLength 60
+   */
+  reference?: string;
+  /**
    * @minimum 1
    * @maximum 10000
    */
@@ -6950,6 +7012,11 @@ export type GetCustomerSupportCaseParams = {
 };
 
 export type ListStaffSupportCasesParams = {
+  /**
+   * @minLength 1
+   * @maxLength 60
+   */
+  reference?: string;
   status?: ListStaffSupportCasesStatus;
   /**
    * @minimum 1
@@ -7000,6 +7067,7 @@ export type ListTasksPageParams = {
    */
   page?: number;
   filter?: ListTasksPageFilter;
+  sort?: ListTasksPageSort;
 };
 
 export type ListTasksPageFilter = typeof ListTasksPageFilter[keyof typeof ListTasksPageFilter];
@@ -7009,5 +7077,13 @@ export const ListTasksPageFilter = {
   open: 'open',
   done: 'done',
   all: 'all',
+} as const;
+
+export type ListTasksPageSort = typeof ListTasksPageSort[keyof typeof ListTasksPageSort];
+
+
+export const ListTasksPageSort = {
+  default: 'default',
+  due_soonest: 'due_soonest',
 } as const;
 

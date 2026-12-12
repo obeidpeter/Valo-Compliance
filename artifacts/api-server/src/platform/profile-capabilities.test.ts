@@ -8,6 +8,7 @@ import {
   allows,
   assertCapability,
   launchedProduction,
+  publicRuntimeStatus,
   livePayments,
   type Capability,
 } from "./profile-capabilities";
@@ -48,6 +49,26 @@ const productionSettings = settings.filter(
     env.NODE_ENV === "production" &&
     (env.VALO_ENVIRONMENT === undefined || env.VALO_ENVIRONMENT === "production"),
 );
+
+test("the public status describes a profile without granting permissions", () => {
+  for (const [profile, env] of Object.entries(profiles)) {
+    const web = { ...env, VALO_WORKER_TOPOLOGY: "replit-autoscale-web" };
+    const live = publicRuntimeStatus(web);
+    assert.equal(live.backgroundJobsPaused, true);
+    assert.match(live.notice, /Background jobs are paused/);
+    if (profile === "production") {
+      assert.match(
+        live.notice,
+        launchedProduction(web) ? /available to customers/ : /Private production rehearsal/,
+      );
+    } else assert.match(live.notice, profile === "staging" ? /^Staging/ : /^Development/);
+    assert.equal(
+      publicRuntimeStatus({ ...env, VALO_WORKER_TOPOLOGY: "replit-reserved-vm-same-app" })
+        .backgroundJobsPaused,
+      false,
+    );
+  }
+});
 
 test("development keeps every capability, and production has none until the launch change", () => {
   assert.ok(capabilities.length > 0);

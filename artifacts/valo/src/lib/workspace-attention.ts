@@ -1,4 +1,4 @@
-import type { ProfileRecheck, WorkspaceTask } from "@workspace/api-client-react";
+import type { ProfileRecheck, WorkspaceTask, TaskPage } from "@workspace/api-client-react";
 import { dueDateUrgency } from "./date-shortcuts";
 import { lagosToday } from "./format";
 import { recheckHref, recheckWords } from "./recheck";
@@ -21,14 +21,20 @@ export type WorkspaceAttentionItem = {
  */
 export function buildWorkspaceAttention(input: {
   openTasks: readonly Pick<WorkspaceTask, "dueDate" | "state" | "needsReview">[];
+  counts?: TaskPage["openDeadlines"];
   recheck: ProfileRecheck | undefined;
   today?: string;
 }): WorkspaceAttentionItem[] {
   const today = input.today ?? lagosToday();
   const active = input.openTasks.filter((t) => t.state !== "completed_by_user");
-  const overdue = active.filter((t) => dueDateUrgency(t.dueDate, false, today) === "overdue").length;
-  const needsReview = active.filter((t) => t.needsReview || t.state === "needs_review").length;
-  const dueSoon = active.filter((t) => dueDateUrgency(t.dueDate, false, today) === "due_soon").length;
+  const overdue =
+    input.counts?.overdue ??
+    active.filter((t) => dueDateUrgency(t.dueDate, false, today) === "overdue").length;
+  const needsReview =
+    input.counts?.review ?? active.filter((t) => t.needsReview || t.state === "needs_review").length;
+  const dueSoon =
+    input.counts?.dueSoon ??
+    active.filter((t) => dueDateUrgency(t.dueDate, false, today) === "due_soon").length;
 
   const items: WorkspaceAttentionItem[] = [];
   if (overdue > 0) {

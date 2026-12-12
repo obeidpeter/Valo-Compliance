@@ -27,6 +27,7 @@ export type SupportAction = "assign" | "reply" | "resolve" | "reopen" | "escalat
 export type SupportTargetKind = "content" | "rule" | "library";
 export interface SupportCase {
   id: string;
+  latestStaffReplyId?: string;
   reference: string;
   sourceKind?: "workspace" | "access";
   category: string;
@@ -99,10 +100,12 @@ export function listSupportCases(
   page: number,
   status: SupportStatus | "all" = "all",
   signal?: AbortSignal,
+  reference?: string,
 ): Promise<SupportCaseList> {
+  const lookup = reference ? { reference } : {};
   return staff
-    ? listStaffSupportCases({ page, status }, request(signal))
-    : listCustomerSupportCases({ page }, request(signal));
+    ? listStaffSupportCases({ page, status, ...lookup }, request(signal))
+    : listCustomerSupportCases({ page, ...lookup }, request(signal));
 }
 export function getSupportCase(
   staff: boolean,

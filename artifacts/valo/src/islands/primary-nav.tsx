@@ -1,15 +1,15 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { NAV, inSection } from "@/components/site-chrome";
+import { navigationLinks, inSection } from "@/components/site-chrome";
 import { PublicLink } from "@/components/public-link";
 
 /** The header's links, with the section the page belongs to marked as the current one. */
-export function PrimaryNav() {
+export function PrimaryNav({ browseOnly }: { browseOnly: boolean }) {
   const path = usePathname();
   return (
     <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary">
-      {NAV.map((n) => (
+      {navigationLinks(browseOnly).map((n) => (
         <PublicLink
           key={n.id}
           href={n.href}
@@ -25,11 +25,11 @@ export function PrimaryNav() {
 }
 
 /** The same links in the phone's menu. */
-export function MobileNav() {
+export function MobileNav({ browseOnly }: { browseOnly: boolean }) {
   const path = usePathname();
   return (
     <nav className="grid gap-1" aria-label="Mobile">
-      {NAV.map((n) => (
+      {navigationLinks(browseOnly).map((n) => (
         <PublicLink
           key={n.id}
           href={n.href}

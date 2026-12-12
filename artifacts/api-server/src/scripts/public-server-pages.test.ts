@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect } from "@playwright/test";
 import { GetReleasedResourceResponse } from "@workspace/api-zod";
+import { resourceSummaries } from "../modules/catalogue/industry-selection";
 import { paginateReleasedItems, type ReleasedLibraryItem } from "../modules/catalogue/valo-catalogue";
 import { menuProblems, phoneProblems, ready } from "../test-support/app-in-browser";
 import { oldWordsIn } from "../test-support/old-words";
@@ -57,6 +58,9 @@ let industryGuides: ReturnType<typeof GetReleasedResourceResponse.parse>[] | nul
 /** While a test sets it, the web server's read of the catalogue is answered after this many
  * milliseconds, inside the web server's own time limit. */
 let slowCatalogue = 0;
+/** In the byte-for-byte privacy check, keep the layout response behind the page data. Next assigns
+ * stream IDs in completion order, which would otherwise vary with network scheduling. */
+let slowLayout = false;
 const [gone, goneGuidance] = [items[0]!, resources[0]!];
 /** The API paths of a withdrawn entry the browser has read. */
 const browserReadsOfWithdrawn: string[] = [];
@@ -80,6 +84,12 @@ function answerFor(method: string, url: URL, from: "server" | "browser") {
     if (from === "browser") browserReadsOfWithdrawn.push(url.pathname);
     return { status: 404, body: { error: "Not found" } };
   }
+  if (url.pathname === "/api/public/resource-summaries") {
+    const rows = noGuidance
+      ? []
+      : (industryGuides ?? (withdrawn ? resources.filter((r) => r.id !== goneGuidance.id) : resources));
+    return { status: 200, body: resourceSummaries(rows, url.searchParams.get("industry") ?? undefined) };
+  }
   if (noGuidance && url.pathname === "/api/public/resources") return { status: 200, body: [] };
   if (recordedGuide && url.pathname === `/api/public/resources/${recordedGuide.slug}`)
     return { status: 200, body: recordedGuide };
@@ -97,6 +107,8 @@ function answerFor(method: string, url: URL, from: "server" | "browser") {
       }),
     };
   const found = serverAnswer(method, url);
+  if (slowLayout && found && from === "server" && url.pathname === "/api/checker/questions")
+    return { ...found, delayMs: 150 };
   if (slowCatalogue && found && from === "server" && url.pathname === "/api/public/catalogue")
     return { ...found, delayMs: slowCatalogue };
   if (withdrawn && found && url.pathname === "/api/public/discovery") {
@@ -352,8 +364,13 @@ test("the web server renders a page the same for every visitor and reads the API
       .replaceAll(nonce, "response-nonce");
   };
   const before = web.api.requests.length;
-  for (const path of SERVER_PAGES)
-    assert.equal(await page(path, visitor), await page(path), `${path} is the same with a session`);
+  slowLayout = true;
+  try {
+    for (const path of SERVER_PAGES)
+      assert.equal(await page(path, visitor), await page(path), `${path} is the same with a session`);
+  } finally {
+    slowLayout = false;
+  }
   // A released item's metadata is read from the API while the server renders its page.
   const detail = await (await fetch(web.origin + items[0]!.href, { headers: visitor })).text();
   assert.match(detail, new RegExp(`<title>${items[0]!.title} — Valo</title>`));
@@ -368,6 +385,7 @@ test("the web server renders a page the same for every visitor and reads the API
     .map((r) => r.path);
   assert.ok(passedOn.includes("/api/public/status"), "the pricing page's read passed the address on");
   assert.ok(passedOn.includes("/api/public/discovery"), "the item's metadata read passed the address on");
+  assert.ok(passedOn.includes("/api/checker/questions"), "the public rule list passed the address on");
 });
 
 test("every script on a server-rendered page carries its response's own nonce, which no other response shares", async () => {

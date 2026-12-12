@@ -6,6 +6,7 @@ import { useAccountEpoch } from "./account-state-boundary";
 import { ErrorState } from "./states";
 import { StaffSupportCaseDetail } from "./staff-support-case-detail";
 import { SupportDraftGuard } from "./support-cases";
+import { SupportLookup } from "./support-lookup";
 import { formatDateTime } from "@/lib/format";
 import {
   actOnSupportCase,
@@ -26,8 +27,15 @@ import {
 const statuses: (SupportStatus | "all")[] = ["all", "open", "in_progress", "awaiting_customer", "resolved"];
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function StaffSupportCases({ onDirtyChange }: { onDirtyChange?: (dirty: boolean) => void }) {
+export function StaffSupportCases({
+  paused = false,
+  onDirtyChange,
+}: {
+  paused?: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
+}) {
   const [page, setPage] = useState(1);
+  const [reference, setReference] = useState("");
   const [status, setStatus] = useState<SupportStatus | "all">("all");
   const [selected, setSelected] = useState<string | null>(null);
   const [messagesPage, setMessagesPage] = useState(1);
@@ -43,20 +51,21 @@ export function StaffSupportCases({ onDirtyChange }: { onDirtyChange?: (dirty: b
   const accountActive = useAccountEpoch();
   const client = useQueryClient();
   const list = useQuery({
-    queryKey: [...supportCaseKeys.list(true), status, page],
-    queryFn: ({ signal }) => listSupportCases(true, page, status, signal),
+    enabled: !paused,
+    queryKey: [...supportCaseKeys.list(true), status, page, reference],
+    queryFn: ({ signal }) => listSupportCases(true, page, status, signal, reference),
     retry: false,
   });
   const detail = useQuery({
     queryKey: supportCaseKeys.detail(true, selected ?? "", messagesPage),
     queryFn: ({ signal }) => getSupportCase(true, selected!, messagesPage, signal),
-    enabled: !!selected,
+    enabled: !!selected && !paused,
     retry: false,
   });
   const assignees = useQuery({
     queryKey: supportCaseKeys.assignees,
     queryFn: ({ signal }) => listSupportAssignees(signal),
-    enabled: !!selected,
+    enabled: !!selected && !paused,
     retry: false,
   });
   const mutation = useMutation({
@@ -151,6 +160,7 @@ export function StaffSupportCases({ onDirtyChange }: { onDirtyChange?: (dirty: b
     setSaved("");
     mutation.mutate({ id: selected, input: attempt.current.input });
   }
+  if (paused) return <SupportDraftGuard dirty={dirty} onDiscard={discard} />;
   return (
     <section
       className="mt-6 min-w-0"
@@ -195,6 +205,18 @@ export function StaffSupportCases({ onDirtyChange }: { onDirtyChange?: (dirty: b
           Refresh support queue
         </button>
       </div>
+      <SupportLookup
+        reference={reference}
+        disabled={dirty || list.isFetching}
+        search={(value) => {
+          discard();
+          setSelected(null);
+          setMessagesPage(1);
+          setStatus("all");
+          setPage(1);
+          setReference(value);
+        }}
+      />
       {list.isLoading && (
         <p role="status" className="mt-5">
           Loading support cases…
@@ -214,7 +236,11 @@ export function StaffSupportCases({ onDirtyChange }: { onDirtyChange?: (dirty: b
         <>
           <p className="mt-4 rounded-xl bg-secondary p-3 text-sm">{list.data.notice}</p>
           {!list.data.cases.length && (
-            <p className="mt-5 text-sm">No cases match this status on this page.</p>
+            <p className="mt-5 text-sm">
+              {reference
+                ? "No cases match this reference and status."
+                : "No cases match this status on this page."}
+            </p>
           )}
           <ul className="mt-5 grid gap-3 lg:grid-cols-2">
             {list.data.cases.map((item) => (

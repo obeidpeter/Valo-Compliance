@@ -325,6 +325,14 @@ async function detail(tx: Tx, row: Case, staff: boolean, messagesPage = 1, lockS
         : "Replies are available in this private workspace. No email, appointment, professional review or external referral is implied.",
   };
 }
+/** Match only the original ticket ID, inside the caller's existing workspace or staff filter.
+ * An incomplete or unknown reference must never broaden the results. */
+function exactReference(reference?: string) {
+  if (reference === undefined) return undefined;
+  const match = /^VALO-(ACCESS-)?([a-f0-9-]{36})$/i.exec(reference.trim());
+  if (!match || !z.string().uuid().safeParse(match[2]).success) return sql`false`;
+  return eq(match[1] ? valoSupportCases.accessId : valoSupportCases.ticketId, match[2]!);
+}
 async function list(tx: Tx, filter: ReturnType<typeof and>, page: number) {
   const rows = await tx
     .select()
@@ -335,8 +343,33 @@ async function list(tx: Tx, filter: ReturnType<typeof and>, page: number) {
     .offset((page - 1) * 25);
   const pageRows = rows.slice(0, 25);
   const originals = await sourcesFor(tx, pageRows);
+  const latest = pageRows.length
+    ? await tx
+        .selectDistinctOn([valoSupportMessages.caseId], {
+          caseId: valoSupportMessages.caseId,
+          id: valoSupportMessages.id,
+        })
+        .from(valoSupportMessages)
+        .where(
+          and(
+            inArray(
+              valoSupportMessages.caseId,
+              pageRows.map((row) => row.id),
+            ),
+            eq(valoSupportMessages.visibility, "customer"),
+            eq(valoSupportMessages.authorKind, "staff"),
+          ),
+        )
+        .orderBy(
+          valoSupportMessages.caseId,
+          desc(valoSupportMessages.createdAt),
+          desc(valoSupportMessages.id),
+        )
+    : [];
+  const lastReply = new Map(latest.map((r) => [r.caseId, r.id]));
   const cases = pageRows.map((row, index) => ({
     id: row.id,
+    ...(lastReply.has(row.id) && { latestStaffReplyId: lastReply.get(row.id)! }),
     sourceKind: row.sourceKind,
     reference: originals[index]!.reference,
     category: originals[index]!.category,
@@ -353,12 +386,16 @@ async function list(tx: Tx, filter: ReturnType<typeof and>, page: number) {
     notice: "Saved support workflow. Replies and decisions are durable; no external dispatch is enabled.",
   };
 }
-export async function customerSupportCases(actor: WorkspaceActor, rawPage?: unknown) {
+export async function customerSupportCases(actor: WorkspaceActor, rawPage?: unknown, reference?: string) {
   const page = pageValue(rawPage);
   return db.transaction(async (tx) => {
     await privateWorkspace(tx, actor.workspaceId, false);
     await authorizeWorkspaceRead(tx, actor);
-    const result = await list(tx, eq(valoSupportCases.workspaceId, actor.workspaceId), page);
+    const result = await list(
+      tx,
+      and(eq(valoSupportCases.workspaceId, actor.workspaceId), exactReference(reference)),
+      page,
+    );
     return { ...result, cases: result.cases.map(({ assignedTo: _staff, ...c }) => c) };
   });
 }
@@ -517,7 +554,12 @@ export async function replyToSupportCase(actor: WorkspaceActor, id: string, raw:
     return detail(tx, row, false);
   });
 }
-export async function staffSupportCases(actor: SupportStaffActor, rawStatus?: unknown, rawPage?: unknown) {
+export async function staffSupportCases(
+  actor: SupportStaffActor,
+  rawStatus?: unknown,
+  rawPage?: unknown,
+  reference?: string,
+) {
   const status = statuses.default("all").parse(rawStatus),
     page = pageValue(rawPage);
   return db.transaction(async (tx) => {
@@ -526,6 +568,7 @@ export async function staffSupportCases(actor: SupportStaffActor, rawStatus?: un
       tx,
       and(
         status === "all" ? undefined : eq(valoSupportCases.status, status),
+        exactReference(reference),
         sql`NOT EXISTS (SELECT 1 FROM valo_privacy_tombstones p WHERE p.workspace_id=${valoSupportCases.workspaceId})`,
       ),
       page,

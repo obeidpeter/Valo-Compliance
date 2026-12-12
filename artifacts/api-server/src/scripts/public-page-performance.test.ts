@@ -1,4 +1,5 @@
 import test, { before } from "node:test";
+import { resourceSummaries } from "../modules/catalogue/industry-selection";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { appendFileSync } from "node:fs";
@@ -201,6 +202,9 @@ function fixtures() {
 /** The synthetic answer for an API address, the same for the browser and the web server. */
 function answerFor(data: ReturnType<typeof fixtures>, url: URL): unknown {
   const path = url.pathname.replace(/^\/api/, "");
+  if (path === "/checker/questions") return { asOfDate: "2026-11-18", rules: [] };
+  if (path === "/public/resource-summaries")
+    return resourceSummaries(data.resources, url.searchParams.get("industry") ?? undefined);
   return path === "/public/status"
     ? data.status
     : path === "/public/coverage"

@@ -3,6 +3,22 @@ import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PremiumTemplateCardAction } from "./premium-template-card-action";
 
+test("a guest on a paused card can return to the chosen edition after signing in", () => {
+  const html = renderToStaticMarkup(
+    <PremiumTemplateCardAction
+      item={{ id: "1", title: "Example", slug: "manual-example", priceId: "2" }}
+      checkout="closed"
+      owned={new Set()}
+      signedOut
+      paused
+    />,
+  );
+  assert.match(html, /Purchases are paused/);
+  assert.match(html, /Already own this edition\? Sign in to download/);
+  assert.match(html, /sign-in\?start=template-manual-example/);
+  assert.doesNotMatch(html, /card-checkout|card-download/);
+});
+
 test("a premium card uses exact edition ownership independently of its current checkout offer", () => {
   const edition = "00000000-0000-4000-8000-000000000001";
   const otherEdition = "00000000-0000-4000-8000-000000000002";

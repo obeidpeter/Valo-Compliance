@@ -8,6 +8,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Router } from "wouter";
 import { getListTasksPageQueryKey, type TaskPage, type WorkspaceTask } from "@workspace/api-client-react";
 import TasksPage from "./tasks";
+import { completeTasks } from "../lib/complete-tasks";
+import { buildTasksIcs } from "../lib/calendar-export";
 
 const task = (id: string, state: WorkspaceTask["state"]): WorkspaceTask => ({
   id,
@@ -60,6 +62,52 @@ test("a task the user marks done says it was recorded by them, not approved by a
   assert.ok(done.includes("Recorded as done by you. Not regulator approval."), done);
   assert.ok(open.includes("Not started"), open);
   assert.ok(!open.includes("Recorded as done by you"), open);
+});
+
+test("workspace search and calendar include the last page past the old 200-task cutoff, or fail together", async () => {
+  const all = Array.from({ length: 205 }, (_, i) => ({
+    ...task(String(i), "not_started"),
+    dueDate: "2026-11-12",
+    dateConfirmed: true,
+  }));
+  function fixture(page: number): TaskPage {
+    return {
+      page,
+      items: all.slice((page - 1) * 20, page * 20),
+      total: 205,
+      openCount: 205,
+      filteredTotal: 205,
+      pageSize: 20,
+      hasNext: page < 11,
+      openDeadlines: { overdue: 205, dueSoon: 0, review: 0, confirmed: 205 },
+    };
+  }
+  const load = (next: (page: number) => TaskPage) =>
+    completeTasks("open", new AbortController().signal, async (params) => next(params?.page ?? 1));
+  const result = await load(fixture);
+  assert.deepEqual(result.items, all);
+  const calendar = buildTasksIcs(result.items);
+  assert.equal(calendar?.match(/BEGIN:VEVENT/g)?.length, 205);
+  assert.match(calendar!, /SUMMARY:Synthetic task 204/);
+  await assert.rejects(
+    load((page) => {
+      if (page === 11) throw Error("Synthetic timeout");
+      return fixture(page);
+    }),
+    /timeout/,
+  );
+  await assert.rejects(
+    load((page) => (page === 11 ? { ...fixture(page), items: [] } : fixture(page))),
+    /changed/,
+  );
+  await assert.rejects(
+    load((page) => (page === 11 ? { ...fixture(page), items: all.slice(0, 5) } : fixture(page))),
+    /changed/,
+  );
+  await assert.rejects(
+    load((page) => (page === 11 ? { ...fixture(page), filteredTotal: 206 } : fixture(page))),
+    /changed/,
+  );
 });
 
 test("the web app never says a task or result was accepted or approved by a regulator", () => {

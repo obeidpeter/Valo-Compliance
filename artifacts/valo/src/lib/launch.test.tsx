@@ -118,6 +118,7 @@ test("until the launch every page stays out of search engines, and the pages ask
   const { Home } = await import("../public-screens/home");
   const home = renderToStaticMarkup(
     <Home
+      rules={[]}
       templates={undefined}
       livePayments={false}
       sections={{ industries: null, checker: null, featured: null, topics: null, pricing: null }}

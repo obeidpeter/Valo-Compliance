@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { Show, useClerk, useUser } from "@clerk/react";
 import {
+  useListCheckerRulesInUse,
+  getListCheckerRulesInUseQueryKey,
   useListDocuments,
   useListTasks,
   getListDocumentsQueryKey,
@@ -12,7 +14,7 @@ import { AccountMenu } from "@/components/account-menu";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { BOTTOM_BAR, MenuPanel } from "@/components/menu-panel";
 import { Wordmark } from "@/components/brand";
-import { DevBanner, DOCK_BUTTON, NAV, SiteFooter, inSection } from "@/components/site-chrome";
+import { DevBanner, DOCK_BUTTON, navigationLinks, SiteFooter, inSection } from "@/components/site-chrome";
 import { QuickFinderDialog, QuickFinderTrigger } from "@/islands/quick-finder";
 import { ThemeToggle } from "@/islands/theme-toggle";
 import { documentContextSubtitle } from "@/lib/document-list-helpers";
@@ -134,6 +136,11 @@ function UserLinks({ path, onRequestSignOut }: { path: string; onRequestSignOut:
 
 export function SiteShell({ children }: { children: ReactNode }) {
   const [location] = useLocation();
+  // Observe the check's own request without issuing extra reads on workspace pages.
+  const coverage = useListCheckerRulesInUse({
+    query: { enabled: false, queryKey: getListCheckerRulesInUseQueryKey() },
+  });
+  const browseOnly = coverage.isError || !coverage.data?.rules?.length;
   const [open, setOpen] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const { signOut } = useClerk();
@@ -223,7 +230,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
             </nav>
           ) : (
             <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary">
-              {NAV.map((n) => (
+              {navigationLinks(browseOnly).map((n) => (
                 <ShellLink
                   key={n.id}
                   href={n.href}
@@ -276,7 +283,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
                   Help
                 </ShellLink>
               ) : (
-                NAV.map((n) => (
+                navigationLinks(browseOnly).map((n) => (
                   <ShellLink key={n.id} href={n.href} current={inSection(n, location)} className={MENU_LINK}>
                     {n.label}
                   </ShellLink>
@@ -306,7 +313,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
       <main id="main-content" tabIndex={-1} className="flex-1 pb-24 outline-none lg:pb-0">
         {children}
       </main>
-      <SiteFooter LinkTo={ShellLink} wordmark={<Wordmark />} />
+      <SiteFooter LinkTo={ShellLink} wordmark={<Wordmark />} browseOnly={browseOnly} />
       {workspace ? <WorkspaceBar here={here} /> : <MobileDock />}
       <WorkspaceQuickFinder />
     </div>
@@ -372,6 +379,7 @@ function WorkspaceQuickFinder() {
 
 /** The phone's bar: one button for documents and one for requirements, of equal weight (WEB-001). */
 function MobileDock() {
+  const [location] = useLocation();
   return (
     <div
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-3 pb-[calc(env(safe-area-inset-bottom)+0.6rem)] pt-2.5 backdrop-blur lg:hidden"
@@ -397,9 +405,17 @@ function MobileDock() {
             Create a document
           </Link>
         </Show>
-        <Link href="/checker" className={DOCK_BUTTON + " btn-ink"} data-testid="link-dock-compliance">
-          Check requirements
-        </Link>
+        {location === "/checker" ? (
+          <div id="checker-phone-action" className="grid min-w-0" />
+        ) : (
+          <ShellLink
+            href="/compliance"
+            className={DOCK_BUTTON + " btn-ink"}
+            data-testid="link-dock-compliance"
+          >
+            Browse requirements
+          </ShellLink>
+        )}
       </div>
     </div>
   );

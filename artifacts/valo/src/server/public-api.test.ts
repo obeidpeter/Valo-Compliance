@@ -209,6 +209,7 @@ test("only configuration chooses the API's address, and a set but unusable addre
 
 test("only public endpoint paths are read, and any slug from the address makes one", async () => {
   for (const path of [
+    "/checker/questions",
     "/public/status",
     "/public/templates/synthetic-template-1",
     "/public/catalogue?q=a+b&page=2",
@@ -216,6 +217,9 @@ test("only public endpoint paths are read, and any slug from the address makes o
     assert.ok(isPublicPath(path), path);
   for (const path of [
     "/workspace",
+    "/workspace/checker/questions",
+    "/checker/questions?asOfDate=2026-11-18",
+    "/checker/preview",
     "/public",
     "/public/",
     "//evil.example/public/status",

@@ -40,6 +40,7 @@ paths:
       tags: [workspace]
       summary: Saved support cases for the current workspace
       parameters:
+        - { name: reference, in: query, schema: { type: string, minLength: 1, maxLength: 60 } }
         - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 10000, default: 1 } }
       responses:
         "200":
@@ -100,6 +101,7 @@ paths:
       tags: [staff]
       summary: Support case queue
       parameters:
+        - { name: reference, in: query, schema: { type: string, minLength: 1, maxLength: 60 } }
         - { name: status, in: query, schema: { type: string, enum: [all, open, in_progress, awaiting_customer, resolved], default: all } }
         - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 10000, default: 1 } }
       responses:
@@ -260,6 +262,7 @@ schemas:
     type: object
     required: [id, sourceKind, reference, category, status, version, updatedAt]
     properties:
+      latestStaffReplyId: { type: string, format: uuid }
       id: { type: string, format: uuid }
       sourceKind: { type: string, enum: [workspace, access] }
       reference: { type: string }

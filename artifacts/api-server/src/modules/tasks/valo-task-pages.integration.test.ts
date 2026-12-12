@@ -21,6 +21,9 @@ test(
           workspaceId: a.workspaceId,
           actorId: a.identityId,
           title: `Synthetic page task ${i}`,
+          dueDate: [0, 55, 205].includes(i) ? "2020-01-01" : null,
+          dateConfirmed: [0, 55, 205].includes(i),
+          updatedAt: i === 55 ? new Date("2019-01-01T00:00:00Z") : new Date(),
           notes: "Controlled database fixture",
           state: (i < 55 ? "completed_by_user" : "not_started") as "completed_by_user" | "not_started",
           deletedAt: i === 205 ? new Date() : null,
@@ -33,6 +36,8 @@ test(
           actorId: b.identityId,
           notes: "",
           title: "Other synthetic workspace",
+          dueDate: "2020-01-01",
+          dateConfirmed: true,
         })),
       );
       const seen = new Set<string>();
@@ -49,6 +54,11 @@ test(
         }
       }
       assert.equal(seen.size, 205);
+      const attention = await listTasksPage(a, { filter: "open", sort: "due_soonest" });
+      assert.equal(attention.items[0]!.title, "Synthetic page task 55");
+      assert.deepEqual(attention.openDeadlines, { overdue: 1, dueSoon: 0, review: 0, confirmed: 1 });
+      assert.deepEqual((await listTasksPage(a, { page: 1 })).openDeadlines, attention.openDeadlines);
+      await assert.rejects(listTasksPage(a, { sort: "bad" }));
       const empty = await listTasksPage(a, { page: 12, filter: "all" });
       assert.equal(empty.items.length, 0);
       assert.equal(empty.hasNext, false);

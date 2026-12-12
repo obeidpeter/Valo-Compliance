@@ -18,7 +18,7 @@ export default function Support() {
       </PageHeader>
       <TicketForm defaultCategory="support" />
       <Show when="signed-in">
-        <CustomerSupportCases />
+        <CustomerSupportCases withForm />
       </Show>
     </div>
   );
