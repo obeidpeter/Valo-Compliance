@@ -371,16 +371,11 @@ export async function customFetch<T = unknown>(
     headers.set("accept", DEFAULT_JSON_ACCEPT);
   }
 
-  // Attach bearer token when an auth getter is configured and no
-  // Authorization header has been explicitly provided.
-  let attachedToken: string | null = null;
-  if (_authTokenGetter && !headers.has("authorization")) {
-    const token = await _authTokenGetter();
-    if (token) {
-      attachedToken = token;
-      headers.set("authorization", `Bearer ${token}`);
-    }
-  }
+  // A caller's own credentials never opt into session refresh or session invalidation.
+  const explicitAuth = headers.has("authorization");
+  const tokenGetter = explicitAuth ? null : _authTokenGetter;
+  const attachedToken = tokenGetter ? await tokenGetter() : null;
+  if (attachedToken) headers.set("authorization", `Bearer ${attachedToken}`);
 
   const requestInfo = { method, url: resolveUrl(input) };
 
@@ -395,10 +390,21 @@ export async function customFetch<T = unknown>(
     assertRequestScope(accountScope);
     // If a short-lived bearer token rotated mid-session, attempt one token refresh before
     // invalidating the mounted account boundary (which would discard unsaved editor state).
-    if (response.status === 401 && _authTokenGetter) {
-      const refreshed = await _authTokenGetter();
+    // Request bodies and streams can already be consumed. Our generated JSON calls use strings.
+    const replayable =
+      typeof init.body === "string" || (init.body == null && (!isRequest(input) || input.body == null));
+    if (
+      response.status === 401 &&
+      attachedToken &&
+      tokenGetter &&
+      tokenGetter === _authTokenGetter &&
+      replayable
+    ) {
+      cancellation.signal.throwIfAborted();
+      const refreshed = await tokenGetter();
       assertRequestScope(accountScope);
-      if (refreshed && refreshed !== attachedToken) {
+      cancellation.signal.throwIfAborted();
+      if (refreshed && refreshed !== attachedToken && tokenGetter === _authTokenGetter) {
         const retryHeaders = new Headers(headers);
         retryHeaders.set("authorization", `Bearer ${refreshed}`);
         response = await fetch(input, {
@@ -410,7 +416,9 @@ export async function customFetch<T = unknown>(
         assertRequestScope(accountScope);
       }
     }
-    if (response.status === 401) accountScope?.onUnauthorized?.();
+    if (response.status === 401 && !explicitAuth && tokenGetter === _authTokenGetter) {
+      accountScope?.onUnauthorized?.();
+    }
     if (!response.ok) {
       const errorData = await parseErrorBody(response, method);
       assertRequestScope(accountScope);
