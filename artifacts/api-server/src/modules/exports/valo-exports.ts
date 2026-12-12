@@ -53,7 +53,12 @@ async function acquireInlineDocxSlot(): Promise<void> {
     return;
   }
   if (inlineDocxWaiters.length >= INLINE_DOCX_MAX_WAITERS)
-    throw new ValoProblem(503, "Document exports are busy right now. Try again in a moment.", undefined, 15);
+    throw new ValoProblem(
+      503,
+      "Document downloads are busy right now. Try again in a moment.",
+      undefined,
+      15,
+    );
   await new Promise<void>((resolve, reject) => {
     const wake = () => {
       clearTimeout(timer);
@@ -63,7 +68,7 @@ async function acquireInlineDocxSlot(): Promise<void> {
       const idx = inlineDocxWaiters.indexOf(wake);
       if (idx !== -1) inlineDocxWaiters.splice(idx, 1);
       reject(
-        new ValoProblem(503, "Document exports are busy right now. Try again in a moment.", undefined, 15),
+        new ValoProblem(503, "Document downloads are busy right now. Try again in a moment.", undefined, 15),
       );
     }, INLINE_DOCX_WAIT_TIMEOUT_MS);
     timer.unref();

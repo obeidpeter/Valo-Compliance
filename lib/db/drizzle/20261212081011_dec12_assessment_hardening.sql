@@ -58,17 +58,36 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
   )
 $$;--> statement-breakpoint
 -- Bound caller-supplied reservation windows and require a valid scoped credential under valo_workspace_scope.
+-- Verify the credential directly against public.valo_scope_keys so copyDatabaseFunctions can copy this
+-- function into disposable fixture schemas without needing valo_scope_workspace() copied alongside it.
 CREATE OR REPLACE FUNCTION public.valo_customer_ai_reservations(day_start timestamptz, minute_start timestamptz, identity_id text)
 RETURNS TABLE (global_today integer, identity_last_minute integer)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-  WITH bounds AS (
+  WITH cred AS (
+    SELECT current_setting('valo.workspace_credential', true) AS raw
+  ),
+  bounds AS (
     SELECT
       greatest(day_start, now() - interval '2 days') AS safe_day,
       greatest(minute_start, now() - interval '5 minutes') AS safe_minute,
       CASE
         WHEN coalesce(current_setting('role', true) = 'valo_workspace_scope', false)
              OR session_user = 'valo_workspace_login'
-          THEN (SELECT "public".valo_scope_workspace()) IS NOT NULL
+          THEN CASE
+            WHEN (SELECT raw FROM cred) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[0-9a-f]{64}$'
+              THEN EXISTS (
+                SELECT 1
+                  FROM public.valo_scope_keys k, cred
+                 WHERE k.id = split_part(cred.raw, ':', 2)::uuid
+                   AND k.expires_at > now()
+                   AND sha256(sha256(decode(k.outer_pad, 'hex') || sha256(decode(k.inner_pad, 'hex')
+                       || convert_to(split_part(cred.raw, ':', 1)
+                         || ':' || pg_backend_pid() || ':'
+                         || (extract(epoch FROM transaction_timestamp()) * 1000000)::bigint, 'UTF8'))))
+                       = sha256(decode(split_part(cred.raw, ':', 3), 'hex'))
+              )
+            ELSE false
+          END
         ELSE true
       END AS allowed
   )
