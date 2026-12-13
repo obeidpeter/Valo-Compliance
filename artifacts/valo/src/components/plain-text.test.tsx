@@ -3,6 +3,21 @@ import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { estimateReadingMinutes, PlainText, plainTextHeadings } from "./resource-parts";
 
+test("manual guides link only signed citations and keep other portal references readable", () => {
+  const html = renderToStaticMarkup(
+    <PlainText
+      sourceUrls={["https://agency.example/file.pdf"]}
+      text={
+        "See the [Act](https://agency.example/file.pdf) or the [portal](https://agency.example/). [Bad](https://name:pass@agency.example/)"
+      }
+    />,
+  );
+  assert.equal(html.match(/<a /g)?.length, 1);
+  assert.ok(html.includes('href="https://agency.example/file.pdf"'));
+  assert.ok(html.includes("portal (https://agency.example/)"));
+  assert.ok(!html.includes("](") && !html.includes("name:pass"));
+});
+
 test("a guide's text shows each paragraph, and a paragraph of list lines as a list, whether written with • or -", () => {
   const html = renderToStaticMarkup(
     <PlainText
