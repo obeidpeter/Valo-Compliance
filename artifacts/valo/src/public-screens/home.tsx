@@ -21,24 +21,28 @@ const ARROW_LINK =
 const TEMPLATE_LIBRARY = "/library?type=template";
 
 export function Home({
+  rules,
   templates,
   industriesCount,
   livePayments,
+  paused = backgroundJobsPaused(),
   sections,
 }: {
+  rules: string[] | null;
   templates: number | undefined;
   industriesCount?: number | undefined;
   livePayments: boolean | null;
+  paused?: boolean | undefined;
   sections: HomeSections;
 }) {
   return (
     <>
-      <Hero />
+      <Hero rules={rules} />
       <LibrarySearch templates={templates} industriesCount={industriesCount} />
       <Introductions templates={templates} />
       {sections.industries}
       {sections.checker}
-      <HowItWorks />
+      <HowItWorks paused={paused} />
       {sections.featured}
       {sections.topics}
       {sections.pricing}
@@ -47,9 +51,11 @@ export function Home({
   );
 }
 
-function Hero() {
+function Hero({ rules }: { rules: string[] | null }) {
+  const canCheck = !!rules?.length;
+  // Give instant press feedback. On touch WebKit a tap transition can stay running after Back.
   const action =
-    "btn min-h-14 justify-between gap-3 rounded-md px-4 py-3 text-left text-base leading-tight whitespace-normal sm:px-5";
+    "btn min-h-14 justify-between gap-3 rounded-md px-4 py-3 text-left text-base leading-tight whitespace-normal transition-none sm:px-5";
   return (
     <section
       className={
@@ -66,12 +72,12 @@ function Hero() {
         >
           Make your business documents.{" "}
           <em className="block text-balance text-[#416e69] dark:text-[#a3d0c8]">
-            See which rules may apply.
+            {canCheck ? "See which rules may apply." : "Explore business requirements."}
           </em>
         </h1>
         <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted-foreground">
-          Prepare invoices, quotations, receipts and agreements. Check which business requirements may apply
-          and read the official sources behind the guidance.
+          Prepare invoices, quotations, receipts and agreements. Find guidance for your industry and follow
+          the links to official sources.
         </p>
         <div className="mt-7 grid gap-3 sm:grid-cols-2">
           <Link href={TEMPLATE_LIBRARY} className={action + " btn-primary"} data-testid="link-hero-documents">
@@ -80,15 +86,32 @@ function Hero() {
             <ArrowRight className="size-4 shrink-0" aria-hidden />
           </Link>
           <Link
-            href="/checker"
+            href={canCheck ? "/checker" : "/compliance"}
             className={action + " border border-primary bg-card text-primary hover:bg-accent"}
             data-testid="link-hero-compliance"
           >
             <Scale className="size-5 shrink-0" aria-hidden />
-            <span className="grow">Check my requirements</span>
+            <span className="grow">
+              {canCheck ? "Check my requirements" : "Browse business requirements"}
+            </span>
             <ArrowRight className="size-4 shrink-0" aria-hidden />
           </Link>
         </div>
+        {!canCheck && (
+          <p className="mt-4 text-sm text-muted-foreground" data-testid="home-check-availability">
+            {rules === null ? (
+              <>
+                We couldn’t confirm whether personalised checks are available.{" "}
+                <a href={basePath + "/"} className={INLINE}>
+                  Try again
+                </a>
+                .
+              </>
+            ) : (
+              "Personalised checks are being prepared. You can read the guides and official sources now."
+            )}
+          </p>
+        )}
         <p className="mt-4 text-sm text-muted-foreground">
           Ready to write?{" "}
           <Link href={signUpFor(ANY_DOCUMENT)} className={INLINE} data-testid="link-hero-create">
@@ -96,13 +119,24 @@ function Hero() {
           </Link>
           . Sign in to save your draft.
         </p>
+        <nav aria-label="On this page" className="mt-2 flex flex-wrap gap-x-5 text-sm">
+          <a href="#sample-preview" className={INLINE + " py-3"}>
+            Try an invoice
+          </a>
+          <a href="#home-pricing" className={INLINE + " py-3"}>
+            Pricing
+          </a>
+          <a href="#home-questions" className={INLINE + " py-3"}>
+            Questions
+          </a>
+        </nav>
       </div>
-      <Examples />
+      <Examples canCheck={canCheck} />
     </section>
   );
 }
 
-function Examples() {
+function Examples({ canCheck }: { canCheck: boolean }) {
   const { values, tables } = publicSampleInvoiceData();
   const lines = (tables.items ?? []).map((line) => ({
     title: line.description,
@@ -165,10 +199,14 @@ function Examples() {
         </div>
         <div className="relative mt-3 rounded-lg border border-border bg-card p-4 lg:ml-auto lg:-mt-4 lg:w-[78%]">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="eyebrow">Example checker result</p>
-            <span className="pill pill-forest">May apply</span>
+            <p className="eyebrow">{canCheck ? "Example checker result" : "Business guides"}</p>
+            {canCheck && <span className="pill pill-forest">May apply</span>}
           </div>
-          <p className="mt-2 text-sm">Each result explains which of your answers led to it.</p>
+          <p className="mt-2 text-sm">
+            {canCheck
+              ? "Each result explains which of your answers led to it."
+              : "Browse by topic or industry."}
+          </p>
           <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
             <Link2 className="size-3.5 shrink-0" />
             Read the official source and its last check date.
@@ -176,8 +214,7 @@ function Examples() {
         </div>
       </div>
       <figcaption className="mt-3 text-xs leading-relaxed text-muted-foreground lg:text-right">
-        Examples with made-up details. The invoice totals {total}. Each result explains why a requirement may
-        apply and identifies its source.{" "}
+        Examples with made-up details. The invoice totals {total}.{" "}
         <a href="#sample-preview" className={INLINE} data-testid="link-hero-sample-preview">
           Inspect full sample documents
         </a>
@@ -282,8 +319,7 @@ function Introductions({ templates }: { templates: number | undefined }) {
         <div className="min-w-0 py-10 md:py-14 md:pl-10">
           <h2 className={H2}>Requirements you can check.</h2>
           <p className={BODY}>
-            Explore registration, tax, employment and other topics. Follow each guide to its official sources,
-            or answer a few questions about your business. Start without an account.
+            Explore registration, tax, employment and other topics. Start without an account.
           </p>
           <Link href="/compliance" className={ARROW_LINK}>
             Explore requirements <ArrowRight className="size-4" aria-hidden />
@@ -322,28 +358,25 @@ function Introductions({ templates }: { templates: number | undefined }) {
   );
 }
 
-const STEPS = [
-  [
-    "Choose a template or check your business",
-    "Browse templates or answer questions about your business, its location and its work.",
-  ],
+const steps = (paused: boolean) => [
+  ["Choose a template or guide", "Search by topic or browse your industry."],
   [
     "Review the document or guidance",
     "Read the file description or see why a requirement may apply. Follow the source link to the official text.",
   ],
   [
     "Prepare your paperwork",
-    backgroundJobsPaused()
+    paused
       ? "Sign in for a private draft. Download an available template in its listed format, make a Word file for a document you created, or print its preview."
       : "Sign in for a private draft. Download an available template in its listed format, or request a Word or PDF export for a document you created.",
   ],
   [
     "Save and track your next steps",
-    "Save your results, add tasks and tick them off in your workspace. Filings and applications go to the relevant authority.",
+    "Add tasks and tick them off in your workspace. Filings and applications go to the relevant authority.",
   ],
 ];
 
-function HowItWorks() {
+function HowItWorks({ paused }: { paused: boolean }) {
   return (
     <section className={WRAP + " " + SPACE} aria-labelledby="home-how">
       <p className="eyebrow">How it works</p>
@@ -351,7 +384,7 @@ function HowItWorks() {
         From a first question to finished paperwork.
       </h2>
       <ol className="mt-8 divide-y divide-border border-y border-border">
-        {STEPS.map(([title, description], index) => (
+        {steps(paused).map(([title, description], index) => (
           <li
             key={title}
             className="grid items-baseline gap-2 py-5 sm:grid-cols-[4rem_1fr] sm:gap-x-6 lg:grid-cols-[5rem_0.85fr_1.15fr] lg:py-6"
@@ -415,8 +448,8 @@ function Questions({ livePayments }: { livePayments: boolean | null }) {
     [
       "Which parts of Valo are free?",
       <>
-        You can browse published guidance and check your requirements for free. Free templates are labelled
-        Free. Each available paid edition lists its one-time price and licence.{" "}
+        You can browse published guidance for free. Free templates are labelled Free. Each available paid
+        edition lists its one-time price and licence.{" "}
         {livePayments === null
           ? "Check payment availability on"
           : livePayments

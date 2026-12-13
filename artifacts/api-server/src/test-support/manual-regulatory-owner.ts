@@ -7,6 +7,7 @@ import {
   ListOwnerGuidanceResponse,
 } from "@workspace/api-zod";
 import { eq } from "drizzle-orm";
+import { deadlinesSql, reviewWindow, type Deadline } from "../lib/maintenance-report";
 
 type Call = (
   path: string,
@@ -19,6 +20,7 @@ type Call = (
 export async function exerciseManualRegulatoryOwner(call: Call, editor: string) {
   const {
     db,
+    pool,
     valoManualRegulatoryChecks: checks,
     valoStaffAssignments: roles,
     valoStaffRoleChanges: audit,
@@ -172,6 +174,13 @@ export async function exerciseManualRegulatoryOwner(call: Call, editor: string) 
     const publicArticle = GetReleasedResourceResponse.parse(await (await call(page)).json());
     assert.equal(publicArticle.kind, "guidance");
     assert.equal(publicArticle.body, body);
+    const report = async () =>
+      (await pool.query<Deadline>(deadlinesSql)).rows.find((r) => r.slug === "manual-" + id);
+    const current = await report();
+    assert.ok(current);
+    assert.equal(current.candidate, "GUD-01");
+    assert.equal(current.due?.toISOString(), source.validThrough);
+    assert.equal(reviewWindow(current), "within-1-day");
     // The page shows the source with who issued it and when its text took effect, and the record the
     // owner signed (docs/architecture/guidance-record.md, slice 2). Neither related template is released.
     assert.deepEqual(publicArticle.sources, [
@@ -261,6 +270,7 @@ export async function exerciseManualRegulatoryOwner(call: Call, editor: string) 
       409,
     );
     await check(["Synthetic changed source"]);
+    assert.equal((await report())?.changed, true);
     assert.equal((await call(page)).status, 404);
     assert.equal((await decide(decision(null, "withdraw"))).status, 200);
     await assert.rejects(

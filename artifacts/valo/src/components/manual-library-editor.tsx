@@ -215,7 +215,13 @@ function EntryDetailsPreview({ revision }: { revision: ManualLibraryRevision }) 
     </section>
   );
 }
-export function ManualLibraryEditor({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
+export function ManualLibraryEditor({
+  paused = false,
+  onDirtyChange,
+}: {
+  paused?: boolean;
+  onDirtyChange: (dirty: boolean) => void;
+}) {
   const qc = useQueryClient();
   const [page, setPage] = useState(1);
   const [searchFilter, setSearchFilter] = useState("");
@@ -244,9 +250,9 @@ export function ManualLibraryEditor({ onDirtyChange }: { onDirtyChange: (dirty: 
   };
   const hasFilters = Boolean(trimmedSearch || kindFilter || stateFilter || industryFilter || reviewFilter);
   const list = useListManualLibrary(listParams, {
-    query: { retry: false, placeholderData: keepPreviousData },
+    query: { enabled: !paused, retry: false, placeholderData: keepPreviousData },
   });
-  const coverage = useGetPublicCoverage({ query: { retry: false, staleTime: 60000 } });
+  const coverage = useGetPublicCoverage({ query: { enabled: !paused, retry: false, staleTime: 60000 } });
   const [form, setForm] = useState(emptyForm);
   const [snapshot, setSnapshot] = useState<ManualLibraryRevision | null>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -280,7 +286,7 @@ export function ManualLibraryEditor({ onDirtyChange }: { onDirtyChange: (dirty: 
     } else if (dialog.open) {
       dialog.close();
     }
-  }, [nav.blocked]);
+  }, [nav.blocked, paused]);
   useEffect(
     () => () => {
       onDirtyChange(false);
@@ -457,6 +463,19 @@ export function ManualLibraryEditor({ onDirtyChange }: { onDirtyChange: (dirty: 
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+  if (paused)
+    return (
+      <ConfirmDialog
+        open={nav.blocked}
+        title="Leave unsaved draft edits?"
+        keep="Stay and review"
+        confirm="Discard edits and leave"
+        onKeep={nav.stay}
+        onConfirm={nav.proceed}
+      >
+        Your unsaved edits will be lost if you leave.
+      </ConfirmDialog>
+    );
   return (
     <section className="surface mt-8 p-5 sm:p-7" aria-labelledby="manual-library-title">
       <ConfirmDialog
@@ -759,12 +778,13 @@ export function ManualLibraryEditor({ onDirtyChange }: { onDirtyChange: (dirty: 
                     className={inputStyle}
                     type="file"
                     accept=".docx,.pdf"
-                    required
+                    required={!file}
                     onChange={(e) => {
                       setFile(e.target.files?.[0] ?? null);
                       update({});
                     }}
                   />
+                  {file && <span className="block break-all text-sm">Selected file — {file.name}</span>}
                 </label>
               )}
               <label className="text-sm font-medium">

@@ -12,7 +12,7 @@ export type SampleDocumentPreviewItem = {
 };
 
 /** The same made-up entries drive both the homepage illustration and the finished invoice viewer. */
-export function publicSampleInvoiceData() {
+export function publicSampleInvoiceData(cartons = 3) {
   const data = emptyGuidedData("TPL-01");
   data.values.issuerName = "Synthetic Trading Ltd";
   data.values.issuerAddress = "14 Synthetic Way, Ikeja, Lagos";
@@ -29,7 +29,7 @@ export function publicSampleInvoiceData() {
   data.tables.items = [
     {
       description: "Packaged retail cartons (20-pack)",
-      quantity: "3",
+      quantity: String(cartons),
       unit: "each",
       otherUnit: "",
       unitPriceKobo: "2500000",
@@ -94,7 +94,7 @@ function buildSampleReceipt(): CanonicalDocument {
 }
 
 /** Clearly labeled synthetic Nigerian SME samples so visitors can see finished layouts before signing up. */
-export function buildPublicSampleDocuments(): SampleDocumentPreviewItem[] {
+export function buildPublicSampleDocuments(cartons = 3): SampleDocumentPreviewItem[] {
   return [
     {
       id: "TPL-01",
@@ -102,7 +102,7 @@ export function buildPublicSampleDocuments(): SampleDocumentPreviewItem[] {
       label: "Invoice",
       title: "Sample invoice",
       caption: "Itemised charges, automatic totals, and your own payment instructions.",
-      content: compileGuidedContent(publicSampleInvoiceData()) as CanonicalDocument,
+      content: compileGuidedContent(publicSampleInvoiceData(cartons)) as CanonicalDocument,
     },
     {
       id: "TPL-02",

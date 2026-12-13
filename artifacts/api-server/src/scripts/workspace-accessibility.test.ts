@@ -1991,7 +1991,10 @@ test("on a phone, the workspace's bottom bar lists the five sections with every 
       "href",
       "/workspace/documents",
     );
-    await expect(outside.page.getByTestId("link-dock-compliance")).toHaveText("Check requirements");
+    const next = outside.page.getByTestId("button-dock-step");
+    await expect(next).toHaveText("Next step");
+    await next.click();
+    await expect(outside.page.getByTestId("button-step-1")).toHaveAttribute("aria-current", "step");
   } finally {
     await outside.close();
   }
@@ -2026,6 +2029,7 @@ test("the requirements check fills in from the business profile at once while th
     );
     try {
       await ready(page);
+      await page.getByTestId("button-explore-questions").click();
       const fill = page.getByTestId("button-prefill");
       const dialog = page.locator("dialog[open]");
       const status = page.getByTestId("status-filled-in");
@@ -3347,6 +3351,11 @@ test("the saved results, the business profile, the tasks and the check's save pa
         .getByRole("checkbox", { name: "I agree to Valo storing this result privately in my workspace." })
         .check();
       await expect(save).toBeEnabled();
+      await page.getByTestId("button-step-2").click();
+      await page.getByTestId("select-state").selectOption("Oyo");
+      await expect(save).toBeDisabled();
+      await expect(page.getByTestId("button-copy-live-brief")).toBeDisabled();
+      await expect(page.getByTestId("button-print-live-result")).toBeDisabled();
       assert.doesNotMatch(await read(page, '[data-testid="panel-save"]'), OLD_WORKSPACE_WORDS);
     },
     except({
@@ -4231,6 +4240,172 @@ test("a saved request reads 'Enquiry received' with what has not happened, and t
   }
 });
 
+test("workspace deadlines distinguish a failed read from an empty list and retry the due-first overview", async () => {
+  const sorts: (string | null)[] = [];
+  const { page, errors, unknown, close } = await phone("/workspace", async (route, method, path, query) => {
+    if (method !== "GET" || path !== "/workspace/tasks/page") return answer(route, method, path, query);
+    sorts.push(query.get("sort"));
+    if (sorts.length === 1) {
+      await route.fulfill({ status: 422, json: { error: "Synthetic read failure." } });
+      return;
+    }
+    await route.fulfill({
+      json: api.ListTasksPageResponse.parse({
+        page: 1,
+        pageSize: 20,
+        total: 21,
+        filteredTotal: 21,
+        openCount: 21,
+        hasNext: true,
+        items: Array.from({ length: 20 }, (_, i) => ({
+          ...task(1, "not_started"),
+          id: TASK.slice(0, -2) + String(i + 1).padStart(2, "0"),
+          dueDate: "2020-01-01",
+        })),
+        openDeadlines: { overdue: 21, review: 0, dueSoon: 0, confirmed: 21 },
+      }),
+    });
+  });
+  try {
+    await expect(page.getByText("Tasks could not be loaded")).toBeVisible();
+    await expect(page.getByTestId("text-home-open-tasks")).toHaveCount(0);
+    await expect(page.getByText(/No open tasks yet/)).toHaveCount(0);
+    await page.getByTestId("button-retry").click();
+    await expect(page.getByTestId("attention-overdue-tasks")).toContainText("21 overdue tasks");
+    assert.deepEqual(sorts, ["due_soonest", "due_soonest"]);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unknown, []);
+  } finally {
+    await close();
+  }
+});
+
+test("workspace task search includes later pages and a failed calendar read never downloads the visible subset", async () => {
+  const all = Array.from({ length: 21 }, (_, i) => ({
+    ...task(1, "not_started"),
+    id: TASK.slice(0, -2) + String(i + 1).padStart(2, "0"),
+    title: i === 20 ? "Earlier invoice follow-up" : `Synthetic task ${i + 1}`,
+  }));
+  let fail = false;
+  const { page, errors, unknown, close } = await phone(
+    "/workspace/tasks",
+    async (route, method, path, query) => {
+      if (method !== "GET" || path !== "/workspace/tasks/page") return answer(route, method, path, query);
+      const current = Number(query.get("page") ?? 1);
+      if (fail && current === 2) {
+        await route.fulfill({ status: 500, json: { error: "Synthetic failure" } });
+        return;
+      }
+      await route.fulfill({
+        json: api.ListTasksPageResponse.parse({
+          page: current,
+          pageSize: 20,
+          total: 21,
+          filteredTotal: 21,
+          openCount: 21,
+          hasNext: current === 1,
+          items: all.slice((current - 1) * 20, current * 20),
+        }),
+      });
+    },
+  );
+  try {
+    const downloads: string[] = [];
+    page.on("download", (download) => downloads.push(download.suggestedFilename()));
+    await ready(page);
+    const search = page.getByTestId("input-task-search");
+    await search.fill("invoice");
+    await expect(page.getByText("Earlier invoice follow-up", { exact: true })).toBeVisible();
+    assert.equal(new URL(page.url()).search, "");
+    fail = true;
+    await page.getByTestId("button-export-tasks-ics").click();
+    await expect(page.getByText(/Nothing was downloaded/)).toBeVisible();
+    assert.deepEqual(downloads, []);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unknown, []);
+  } finally {
+    await close();
+  }
+});
+
+test("a support reference opens the matching conversation and marks a visible staff reply read for this visit", async () => {
+  const reference = "VALO-" + WORKSPACE;
+  const row = {
+    id: DOCUMENT,
+    reference,
+    sourceKind: "workspace",
+    category: "support",
+    status: "awaiting_customer",
+    version: 2,
+    updatedAt: at(12),
+  };
+  const lookup: string[] = [];
+  const { page, errors, unknown, close } = await phone(
+    "/workspace/support",
+    async (route, method, path, query) => {
+      if (method === "GET" && path === "/workspace/support-cases") {
+        const value = query.get("reference");
+        if (value) lookup.push(value);
+        await route.fulfill({
+          json: api.ListCustomerSupportCasesResponse.parse({
+            cases: value && value !== reference ? [] : [{ ...row, latestStaffReplyId: TASK }],
+            page: 1,
+            pageSize: 25,
+            hasMore: false,
+            notice: "Synthetic list.",
+          }),
+        });
+      } else if (method === "GET" && path === "/workspace/support-cases/" + DOCUMENT) {
+        await route.fulfill({
+          json: api.GetCustomerSupportCaseResponse.parse({
+            case: {
+              ...row,
+              scope: "Synthetic question.",
+              contactEmail: "test@example.test",
+              sharingConsent: false,
+              createdAt: at(11),
+            },
+            messages: [
+              {
+                id: TASK,
+                body: "Synthetic reply.",
+                authorKind: "staff",
+                visibility: "customer",
+                createdAt: at(12),
+              },
+            ],
+            messagesPage: 1,
+            messagePageSize: 25,
+            moreMessages: false,
+            notice: "Synthetic detail.",
+          }),
+        });
+      } else await answer(route, method, path, query);
+    },
+  );
+  try {
+    await ready(page);
+    const requests = page.getByTestId("customer-support-cases");
+    await expect(requests.getByText("Unread this visit")).toBeVisible();
+    await requests.getByLabel("Request reference").fill(reference);
+    await requests.getByRole("button", { name: "Find request" }).click();
+    await expect(requests.getByText("Synthetic reply.")).toBeVisible();
+    await expect(requests.getByText("Unread this visit")).toHaveCount(0);
+    assert.deepEqual(lookup, [reference]);
+    await requests.getByLabel("Request reference").fill("VALO-" + TASK);
+    await requests.getByRole("button", { name: "Find request" }).click();
+    await expect(requests.getByRole("link", { name: "Make a new request" })).toHaveAttribute(
+      "href",
+      "/support",
+    );
+    await expect(requests.getByText("Synthetic reply.")).toHaveCount(0);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unknown, []);
+  } finally {
+    await close();
+  }
+});
+
 // WEB-002: "keyboard, empty, loading, error and mobile states are covered for every primary route."
 // The support page as a signed-in customer has it: the list of their own requests, and the form.
 test("signed in, the support page says its list of requests is loading, says when there are none and offers another try when the list cannot be read; its form says what is missing, keeps what was typed when a save fails and says so, and saves on the next try", async () => {
@@ -4353,6 +4528,10 @@ test("signed in, the support page says its list of requests is loading, says whe
       release();
       await expect(page.getByTestId("ticket-receipt")).toContainText("Enquiry received");
       await expect(page.getByTestId("text-ticket-reference")).toHaveText("VALO-SUP-SYNTHETIC-3");
+      await expect(page.getByRole("link", { name: "Open this request" })).toHaveAttribute(
+        "href",
+        "/workspace/support#request=VALO-SUP-SYNTHETIC-3",
+      );
       await expect(failed).toHaveCount(0);
       assert.deepEqual(
         sent.map((body) => (body as { scope: string }).scope),
@@ -6271,6 +6450,72 @@ function documentServer(titleAt: (version: number) => string = () => "Synthetic 
   return { sent, state, serve };
 }
 
+test("a slow document save sends the edits made while waiting exactly once on the returned revision", async () => {
+  const server = documentServer();
+  let release = () => {};
+  const first = new Promise<void>((done) => (release = done));
+  let attempts = 0;
+  const { page, errors, unknown, close } = await desktop(
+    `/workspace/documents/${DOCUMENT}`,
+    async (route, method, path, query) => {
+      if (method === "PATCH" && ++attempts === 1) await first;
+      await server.serve(route, method, path, query);
+    },
+  );
+  try {
+    await ready(page);
+    const title = page.getByTestId("input-title");
+    await title.fill("Synthetic first edit");
+    await title.press("Control+s");
+    await expect.poll(() => attempts).toBe(1);
+    await title.fill("Synthetic second edit");
+    await title.press("Control+s");
+    await expect(page.getByTestId("status-save")).toHaveText("Saving");
+    release();
+    await expect(page.getByTestId("status-save")).toHaveText("Saved · version 5");
+    assert.deepEqual(
+      server.sent.map(({ expectedRevision, title }) => [expectedRevision, title]),
+      [
+        [3, "Synthetic first edit"],
+        [4, "Synthetic second edit"],
+      ],
+    );
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unknown, []);
+  } finally {
+    release();
+    await close();
+  }
+});
+
+test("an expired document session clears the draft and cannot retry a save", async () => {
+  const server = documentServer();
+  let attempts = 0;
+  const { page, errors, unknown, close } = await desktop(
+    `/workspace/documents/${DOCUMENT}`,
+    async (route, method, path, query) => {
+      if (method === "PATCH") {
+        attempts++;
+        await route.fulfill({ status: 401, json: { error: "Synthetic expired session." } });
+      } else await server.serve(route, method, path, query);
+    },
+  );
+  try {
+    await ready(page);
+    const title = page.getByTestId("input-title");
+    await title.fill("Synthetic private draft");
+    await title.press("Control+s");
+    await expect(page.getByText(/Your session ended or changed/)).toBeVisible();
+    await expect(title).toHaveCount(0);
+    await expect(page.getByTestId("status-save")).toHaveCount(0);
+    assert.equal(attempts, 1);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unknown, []);
+  } finally {
+    await close();
+  }
+});
+
 // EDT-004: "two open tabs cannot silently overwrite each other". The server refuses a save made from
 // an older version. The editor says so with the version now saved, stops saving, keeps what was
 // typed, and saves it as the newest version only when the customer asks.
@@ -6300,6 +6545,13 @@ test("when the document was saved somewhere else, the editor says so with the ve
     await page.waitForTimeout(2200);
     assert.equal(server.sent.length, 1);
     await expect(status).toHaveText("Not saved — changed somewhere else");
+    // A failed read must leave the conflict open. Cached version 3 cannot substitute for version 5.
+    server.state.down = true;
+    await conflict.getByTestId("button-keep-mine").click();
+    await expect(conflict.getByRole("alert")).toContainText("The newest version could not be loaded");
+    await expect(title).toHaveValue("Synthetic invoice, typed here, and more");
+    assert.equal(server.sent.length, 1);
+    server.state.down = false;
     // Asked to, the editor saves what was typed over the newest version, and says so.
     await conflict.getByTestId("button-keep-mine").click();
     await expect(status).toHaveText("Saved · version 6");
@@ -7129,6 +7381,52 @@ test("the message that confirms a save is reached with F8, and its close button 
     await page.keyboard.press("Enter");
     await expect(message).toHaveCount(0);
     assert.deepEqual([...errors, ...unknown], []);
+  } finally {
+    await close();
+  }
+});
+
+test("staff edits stay locked through incomplete MFA, return after verification and clear on permission loss", async () => {
+  let permission = "active";
+  let verified = false;
+  const { page, errors, unknown, close } = await phone("/staff", async (route, method, path, query) => {
+    if (method === "GET" && path === "/admin/operations" && permission !== "active") {
+      const error = permission === "expired" ? "Recent MFA required." : "No permission for this staff area.";
+      await route.fulfill({ status: 403, json: { error } });
+    } else if (method === "GET" && path === "/session/mfa") {
+      if (verified) permission = "active";
+      await route.fulfill({ json: { verified, checkedAt: at(12) } });
+    } else await answer(route, method, path, query);
+  });
+  try {
+    await ready(page);
+    const field = page
+      .locator('section[aria-labelledby="manual-library-title"]')
+      .getByLabel("Title", { exact: true });
+    const refresh = page.getByRole("button", { name: "Refresh staff access" });
+    await field.fill("Synthetic unsaved guide");
+    await expect(page.getByTestId("status-staff-area-locked")).toBeVisible();
+    permission = "expired";
+    await refresh.click();
+    const verify = page.getByRole("button", { name: "Verify MFA" });
+    await expect(verify).toBeVisible();
+    await expect(field).toHaveCount(0);
+    await verify.click();
+    await expect(page.getByText("Verification could not be completed. Try again.")).toBeVisible();
+    await expect(field).toHaveCount(0);
+    verified = true;
+    await verify.click();
+    await expect(field).toHaveValue("Synthetic unsaved guide");
+    permission = "revoked";
+    await refresh.click();
+    await expect(page.getByText("Content permission required")).toBeVisible();
+    await expect(field).toHaveCount(0);
+    await expect(page.getByTestId("tab-staff-support")).toBeEnabled();
+    permission = "active";
+    await refresh.click();
+    await expect(field).toHaveValue("");
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unknown, []);
   } finally {
     await close();
   }

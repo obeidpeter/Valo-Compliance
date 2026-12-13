@@ -5,7 +5,7 @@ paths:
       operationId: getBuildStatus
       responses:
         "200":
-          description: Factual development release status
+          description: Factual release status
           content:
             application/json:
               schema:
@@ -35,6 +35,9 @@ schemas:
       p0Passed: { type: boolean }
       r2Unlocked: { type: boolean }
       livePaymentsEnabled: { type: boolean }
+      backgroundJobsPaused:
+        type: boolean
+        description: True for a web-only release without a background processor.
       checkoutAvailable:
         type: boolean
         description: Whether hosted checkout is configured in the current environment's permitted payment mode.

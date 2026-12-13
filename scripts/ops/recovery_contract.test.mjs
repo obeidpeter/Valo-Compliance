@@ -30,6 +30,17 @@ test("independent key authenticates current controls and rejects tamper, wrong s
       /CURRENT_JOURNAL/,
     );
 });
+test("the expected recovery environment is independently bound, never inferred from a journal", () => {
+  const prod = { ...binding, expectedScope: "production" };
+  const envelope = signJournal({ ...payload, kind: "current-production-privacy-journal" }, key);
+  assert.throws(() => verifyJournal(envelope, key, binding), /SOURCE/);
+  assert.throws(() => verifyJournal(signJournal(payload, key), key, prod), /SOURCE/);
+  assert.throws(() => verifyJournal(envelope, key, prod), /RETENTION/);
+  assert.throws(
+    () => verifyJournal(signJournal(payload, key), key, { ...binding, expectedScope: "other" }),
+    /SOURCE/,
+  );
+});
 test("unexpected or mismatched control tables cannot be accepted as a replay journal", () => {
   assert.throws(
     () => verifyJournal(signJournal({ ...payload, controls: { valo_orders: [] } }, key), key, binding),

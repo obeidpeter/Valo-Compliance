@@ -9,6 +9,7 @@ import {
   formFit,
 } from "@workspace/valo-core/guided-runtime-v2";
 import { formatKobo } from "@workspace/valo-core/money";
+import { matchingFormText } from "../modules/documents/valo-form-documents";
 
 // Forms v2, slice 2 (docs/architecture/forms-v2.md): the form-text grammar and the engine that fills
 // it. The text and the form below are synthetic: no template's wording is used or released here.
@@ -180,6 +181,9 @@ test("form text refuses anything but plain words and its own marks, naming the l
 });
 
 test("a form fits a text only when every question, slot, choice and size fits", () => {
+  assert.deepEqual(matchingFormText(spec, source), text);
+  assert.equal(matchingFormText(spec, "# A different edition\n\n[Different field]{=elsewhere}"), null);
+  assert.equal(matchingFormText(spec, "[Bad field]{="), null);
   assert.deepEqual(formFit(spec, text), []);
   const without = (change: Partial<GuidedSpecV2>) => formFit({ ...spec, ...change }, text);
   const field = (id: string) => spec.fields.find((f) => f.id === id)!;

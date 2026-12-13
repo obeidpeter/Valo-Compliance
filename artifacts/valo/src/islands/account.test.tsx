@@ -3,7 +3,9 @@ import { test } from "node:test";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AccountLinksFor } from "./account";
-import type { Identity } from "./identity-store";
+import { publishIdentity, type Identity } from "./identity-store";
+import { downloadAuthenticatedFile } from "../lib/download-file";
+import { fileSessionSignal } from "../lib/file-session";
 import { accountEpochKey } from "../components/account-epoch-context";
 
 test("the public checker survives guest resolution and resets on every account boundary", () => {
@@ -48,6 +50,62 @@ const signedIn: Identity = {
   initials: "S",
   signOut: async () => undefined,
 };
+
+test("a late download cannot create an object URL after a session switch or sign-out", async (t) => {
+  const create = t.mock.method(URL, "createObjectURL", () => "blob:unexpected");
+  for (const next of [{ ...signedIn, sessionId: "second" }, { status: "signed-out" }] as const) {
+    publishIdentity(signedIn);
+    const before = fileSessionSignal();
+    publishIdentity({ ...signedIn });
+    assert.equal(before.aborted, false);
+    let resume!: () => void;
+    const paused = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    const signals: (AbortSignal | null | undefined)[] = [];
+    const mocked = t.mock.method(
+      globalThis,
+      "fetch",
+      async (_url: RequestInfo | URL, options?: RequestInit) => {
+        const response = new Response("example");
+        response.blob = async () => {
+          signals.push(options?.signal);
+          await paused;
+          return new Blob(["example"]);
+        };
+        return response;
+      },
+    );
+    try {
+      const requests = [
+        downloadAuthenticatedFile(
+          "/api/workspace/manual-premium-templates/example/download",
+          "template.docx",
+          new AbortController().signal,
+        ),
+        downloadAuthenticatedFile("/api/workspace/exports/example/file", "export.docx"),
+        downloadAuthenticatedFile("/api/workspace/privacy/example/result", "privacy.json"),
+      ];
+      await Promise.resolve();
+      assert.equal(signals.length, 3);
+      assert.ok(signals.every((signal) => signal?.aborted === false));
+      publishIdentity(next);
+      assert.ok(signals.every((signal) => signal?.aborted === true));
+      resume();
+      for (const result of await Promise.all(requests)) {
+        assert.ok(!result.ok);
+        assert.match(result.message, /cancelled/i);
+      }
+      assert.equal(before.aborted, true);
+      assert.equal(fileSessionSignal().aborted, false);
+      assert.equal(create.mock.callCount(), 0);
+    } finally {
+      resume();
+      mocked.mock.restore();
+      publishIdentity({ status: "unknown" });
+    }
+  }
+});
 const draw = (identity: Identity, place: "header" | "menu") =>
   renderToStaticMarkup(React.createElement(AccountLinksFor, { identity, place }));
 /** Each link drawn, as its address and its words. */

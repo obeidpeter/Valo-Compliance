@@ -4,12 +4,18 @@ import { useMemo, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { DocPreview } from "@/components/document-preview";
 import { PublicLink as Link } from "@/components/public-link";
-import { buildPublicSampleDocuments } from "@/lib/sample-documents";
+import { formatCount, formatNaira } from "@/lib/format";
+import { buildPublicSampleDocuments, publicSampleInvoiceData } from "@/lib/sample-documents";
 import { signUpFor } from "@/lib/start";
 import { cn } from "@/lib/utils";
 
 export default function SampleDocumentPreviewPanel() {
-  const samples = useMemo(() => buildPublicSampleDocuments(), []);
+  const [cartons, setCartons] = useState(3);
+  const samples = useMemo(() => buildPublicSampleDocuments(cartons), [cartons]);
+  const total = (publicSampleInvoiceData(cartons).tables.items ?? []).reduce(
+    (sum, item) => sum + Number(item.quantity) * Number(item.unitPriceKobo),
+    0,
+  );
   const [activeId, setActiveId] = useState(samples[0]!.id);
   const current = samples.find((item) => item.id === activeId) ?? samples[0]!;
 
@@ -45,6 +51,23 @@ export default function SampleDocumentPreviewPanel() {
         </div>
       </div>
 
+      {current.taskId === "invoice" && (
+        <div className="mt-4 grid items-center gap-x-5 text-sm sm:grid-cols-[auto_1fr_auto]">
+          <label htmlFor="sample-cartons">Try changing the number of cartons</label>
+          <input
+            type="range"
+            id="sample-cartons"
+            className="h-11 w-full min-w-0 accent-primary"
+            min={1}
+            max={10}
+            value={cartons}
+            onChange={(event) => setCartons(event.currentTarget.valueAsNumber)}
+          />
+          <output htmlFor="sample-cartons" className="font-medium tabular-nums" data-testid="sample-total">
+            {formatCount(cartons)} {cartons === 1 ? "carton" : "cartons"} · {formatNaira(total)} with delivery
+          </output>
+        </div>
+      )}
       <div className="mt-5 max-h-[30rem] overflow-y-auto rounded-2xl border border-border bg-sidebar/40 p-3 sm:p-5">
         <DocPreview title={current.title} content={current.content} revision={1} />
       </div>

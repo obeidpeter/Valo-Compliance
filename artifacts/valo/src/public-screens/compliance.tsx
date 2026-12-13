@@ -1,5 +1,6 @@
 "use client";
 
+import { useBrowseOnly } from "@/islands/public-providers";
 import { useState } from "react";
 import { ExternalLink, Scale } from "lucide-react";
 import {
@@ -46,6 +47,7 @@ const sourceId = (url: string) => new URL(url).hostname.replace(/^www\./, "").sp
 /** Released guidance and the official sources, starting from what the server read; the browser
  * reads the guidance itself when the server could not (decision 0011). */
 export function Compliance({ initial }: { initial?: CataloguePage | undefined }) {
+  const browseOnly = useBrowseOnly();
   const [page, setPage] = useState(1);
   const queryParams = { ...guidanceParams, page };
   const guidance = useListPublicCatalogue(queryParams, {
@@ -118,8 +120,8 @@ export function Compliance({ initial }: { initial?: CataloguePage | undefined })
               title="No guidance is published yet"
               action={
                 <>
-                  <Link href="/checker" className="btn btn-primary">
-                    Check my requirements
+                  <Link href={browseOnly ? "#official-sources" : "/checker"} className="btn btn-primary">
+                    {browseOnly ? "Find official sources" : "Check my requirements"}
                   </Link>
                   <Link href="/resources" className="btn btn-ghost">
                     Browse guides
@@ -127,8 +129,7 @@ export function Compliance({ initial }: { initial?: CataloguePage | undefined })
                 </>
               }
             >
-              Nothing has passed its checks yet, so nothing is shown. You can still check your requirements:
-              your answers point you to the official authority to ask.
+              Use the list of authorities below to find official information about your business.
             </EmptyState>
           )}
           <Notice className="mt-4" title="What this means for you">

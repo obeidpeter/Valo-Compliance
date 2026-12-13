@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { TaskPageOpenDeadlines } from './taskPageOpenDeadlines';
 import type { WorkspaceTask } from './workspaceTask';
 
 export interface TaskPage {
@@ -12,6 +13,7 @@ export interface TaskPage {
   total: number;
   openCount: number;
   filteredTotal: number;
+  openDeadlines?: TaskPageOpenDeadlines;
   page: number;
   pageSize: number;
   hasNext: boolean;

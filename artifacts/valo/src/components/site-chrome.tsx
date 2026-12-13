@@ -33,6 +33,14 @@ export const NAV = [
   { id: "help", href: "/help", label: "Help", under: ["/help", "/contact", "/support", "/account-access"] },
 ] as const;
 
+/** An unavailable check should lead to reading, on both the public and signed-in site shells. */
+export const navigationLinks = (browseOnly: boolean) =>
+  NAV.map((link) =>
+    browseOnly && link.id === "checker"
+      ? { ...link, href: "/library?type=guidance", label: "Requirements", under: [] }
+      : link,
+  );
+
 /** Whether the page at this address belongs to the section a header link opens. */
 export const inSection = (section: { under: readonly string[] }, path: string) =>
   section.under.some((start) => path === start || path.startsWith(start + "/"));
@@ -116,7 +124,15 @@ export function DevBanner({ profile = process.env.NEXT_PUBLIC_VALO_ENVIRONMENT }
   );
 }
 
-export function SiteFooter({ LinkTo, wordmark }: { LinkTo: SiteLink; wordmark: ReactNode }) {
+export function SiteFooter({
+  LinkTo,
+  wordmark,
+  browseOnly,
+}: {
+  LinkTo: SiteLink;
+  wordmark: ReactNode;
+  browseOnly?: boolean;
+}) {
   return (
     <footer className="border-t border-border bg-sidebar pb-24 lg:pb-0">
       <div className="mx-auto grid max-w-7xl gap-10 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr_1fr] lg:px-8">
@@ -127,7 +143,12 @@ export function SiteFooter({ LinkTo, wordmark }: { LinkTo: SiteLink; wordmark: R
           </p>
         </div>
         {FOOTER_COLUMNS.map((column) => (
-          <FooterCol key={column.title} LinkTo={LinkTo} {...column} />
+          <FooterCol
+            key={column.title}
+            LinkTo={LinkTo}
+            {...column}
+            links={column.links.filter(([href]) => !browseOnly || href !== "/checker")}
+          />
         ))}
       </div>
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-5 text-xs text-muted-foreground lg:px-8">

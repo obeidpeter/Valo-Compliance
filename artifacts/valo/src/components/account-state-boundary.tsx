@@ -5,6 +5,7 @@ import { installRequestScopeProvider, expiredAccountRequest } from "@workspace/a
 import { AccountEpoch } from "./account-epoch-context";
 import { resetAccountToasts } from "@/hooks/use-toast";
 import { clearCheckerHandoff } from "@/lib/checker-handoff";
+import { cancelFileDownloads } from "@/lib/file-session";
 export { useAccountEpoch } from "./account-epoch-context";
 
 function AccountState({ children, onInvalidated }: { children: ReactNode; onInvalidated: () => void }) {
@@ -65,6 +66,7 @@ function AccountState({ children, onInvalidated }: { children: ReactNode; onInva
     }));
     return () => {
       epoch.active = false;
+      cancelFileDownloads();
       epoch.controller.abort();
       uninstall();
       void client.cancelQueries();

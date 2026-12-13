@@ -26,10 +26,14 @@ export function StartTemplateDocument({
   templateId,
   title,
   ownedEdition,
+  matchesEdition,
+  checkingWording = false,
 }: {
   templateId: string;
   title: string;
   ownedEdition?: string;
+  matchesEdition?: boolean | undefined;
+  checkingWording?: boolean;
 }) {
   const id = guidedTemplateFor(templateId, title);
   const { start, starting, pending, formTemplates, error } = useStartGuided(
@@ -43,7 +47,7 @@ export function StartTemplateDocument({
       <button
         type="button"
         className="btn btn-primary w-full"
-        disabled={pending}
+        disabled={pending || checkingWording}
         onClick={() => start(id)}
         aria-label={ownedEdition ? `Start a document with ${title}` : undefined}
         data-testid={ownedEdition ? "start-owned-document" : "button-answer-questions"}
@@ -56,7 +60,20 @@ export function StartTemplateDocument({
             : "Answer its questions"}
       </button>
       {ownedEdition ? (
-        <p className="text-sm text-muted-foreground">Answer questions to create a new private draft.</p>
+        <p className="text-sm text-muted-foreground">
+          {checkingWording ? (
+            "Checking which wording the draft can use…"
+          ) : (
+            <>
+              Answer questions to create a new private draft.{" "}
+              {matchesEdition === true
+                ? "The form matches this edition and fills its wording from your answers."
+                : matchesEdition === false
+                  ? "This edition has no matching form. Valo creates a separate draft from your answers. Download the file for the exact wording."
+                  : "If this edition cannot be filled directly, Valo builds a separate draft from your answers. Download the file for the exact wording."}
+            </>
+          )}
+        </p>
       ) : (
         <p className="text-sm text-muted-foreground" data-testid="text-start-hint">
           {ownWording

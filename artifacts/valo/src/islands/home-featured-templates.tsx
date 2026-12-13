@@ -9,6 +9,7 @@ import { useIdentity } from "@/islands/identity-store";
 import { downloadAuthenticatedFile } from "@/lib/download-file";
 import { basePath } from "@/lib/env";
 import { formatNaira } from "@/lib/format";
+import { templateMode } from "@/lib/library-filters";
 import { templateDownloadSignInPath } from "@/lib/template-download";
 import { useOwnedTemplateEditions } from "@/lib/use-owned-template-editions";
 import styles from "@/public-screens/home-sections.module.css";
@@ -48,6 +49,14 @@ export function FeaturedTemplateCards({
           </button>
         </p>
       )}
+      {owned.statusFailed && (
+        <p role="alert">
+          Purchase availability could not be checked.{" "}
+          <button type="button" className="btn btn-secondary btn-sm" onClick={owned.retryStatus}>
+            Retry
+          </button>
+        </p>
+      )}
       <ul className={styles.templateGrid}>
         {items.map(({ item, preview, licenceVersion, industryLabel }) => {
           const detail = "/library/" + encodeURIComponent(item.slug);
@@ -81,6 +90,7 @@ export function FeaturedTemplateCards({
               <div className={styles.cardFoot}>
                 <div className={styles.metadata}>
                   {industryLabel && <span>{industryLabel}</span>}
+                  {item.access && <span>{templateMode(item)}</span>}
                   {item.downloadFormat && (
                     <span>
                       <FileText aria-hidden="true" /> {item.downloadFormat.toUpperCase()}
@@ -98,6 +108,10 @@ export function FeaturedTemplateCards({
                 {item.access === "premium" && (
                   <PremiumTemplateCardAction
                     item={item}
+                    signedOut={identity.status === "signed-out"}
+                    paused={
+                      owned.statusReady && !owned.failed && !owned.checking && owned.checkout === "closed"
+                    }
                     owned={owned.editions}
                     checkout={checkout}
                     className="flex flex-wrap"
@@ -146,6 +160,9 @@ export function FeaturedTemplateCards({
                         ? "Downloading…"
                         : "Download"
                       : "Sign in to download"}
+                    {downloadingId !== item.id &&
+                      item.downloadFormat &&
+                      (item.downloadFormat === "docx" ? " Word" : " PDF")}
                     <span className="sr-only"> {item.title}</span>
                   </Link>
                 )}

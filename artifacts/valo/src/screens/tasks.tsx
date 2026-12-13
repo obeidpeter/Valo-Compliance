@@ -1,13 +1,12 @@
 import { useMemo, useState, useRef, useCallback, useEffect } from "react";
 import { Link, useSearch } from "wouter";
-import { useQueryClient } from "@tanstack/react-query";
-import { ArrowUpDown, CalendarPlus, ListTodo, Plus, Search, X } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowUpDown, ListTodo, Plus, Search, X } from "lucide-react";
 import {
-  listTasks,
+  listTasksPage,
   useCreateTask,
   getListTasksQueryKey,
   getListRemindersQueryKey,
-  useListTasksPage,
   getListTasksPageQueryKey,
   type WorkspaceTask,
 } from "@workspace/api-client-react";
@@ -16,7 +15,8 @@ import { TaskForm, emptyDraft, type TaskDraft } from "@/components/task-form";
 import { TaskRow } from "@/components/task-row";
 import { EmptyState, ErrorState, Skel } from "@/components/states";
 import { describeError } from "@/lib/api";
-import { buildTasksIcs, downloadIcsFile } from "@/lib/calendar-export";
+import { TaskCalendar } from "@/components/task-calendar";
+import { completeTasks } from "@/lib/complete-tasks";
 import { live } from "@/lib/checker";
 import {
   TASK_FOCUS_LABELS,
@@ -56,10 +56,6 @@ export default function TasksPage() {
     pinnedRef.current = next;
     setPinned(next);
   }, []);
-  const tasks = useListTasksPage(
-    { page, filter },
-    { query: { queryKey: getListTasksPageQueryKey({ page, filter }), ...live } },
-  );
   const [newOpen, setNewOpen] = useState(false);
   const [newDraft, setNewDraft] = useState<TaskDraft>(emptyDraft());
   const [taskQuery, setTaskQuery] = useState(() => initialParams.get("q")?.trim() ?? "");
@@ -96,6 +92,20 @@ export default function TasksPage() {
   const create = useCreateTask();
   const { toast } = useToast();
 
+  const trimmedTaskQuery = taskQuery.trim().toLowerCase();
+  // Keep private title/notes searches out of URLs and query keys. Only a filtered view
+  // needs the remaining pages. Typing more letters reuses the same loaded result.
+  const complete = focus !== "all" || !!trimmedTaskQuery;
+  const params = {
+    page: complete ? 1 : page,
+    filter,
+    ...(!complete && sortMode === "due_soonest" ? { sort: sortMode } : {}),
+  };
+  const tasks = useQuery({
+    queryKey: complete ? [...getListTasksPageQueryKey(params), "complete"] : getListTasksPageQueryKey(params),
+    queryFn: ({ signal }) => (complete ? completeTasks(filter, signal) : listTasksPage(params, { signal })),
+    ...live,
+  });
   const rows = useMemo(() => {
     const all = [...(tasks.data?.items ?? [])];
     for (const task of Object.values(pinned)) if (!all.some((row) => row.id === task.id)) all.push(task);
@@ -103,14 +113,15 @@ export default function TasksPage() {
   }, [tasks.data, pinned]);
   const focusCounts = useMemo(
     () => ({
-      overdue: rows.filter((t) => matchesTaskFocus(t, "overdue")).length,
-      review: rows.filter((t) => matchesTaskFocus(t, "review")).length,
-      due_soon: rows.filter((t) => matchesTaskFocus(t, "due_soon")).length,
+      overdue:
+        tasks.data?.openDeadlines?.overdue ?? rows.filter((t) => matchesTaskFocus(t, "overdue")).length,
+      review: tasks.data?.openDeadlines?.review ?? rows.filter((t) => matchesTaskFocus(t, "review")).length,
+      due_soon:
+        tasks.data?.openDeadlines?.dueSoon ?? rows.filter((t) => matchesTaskFocus(t, "due_soon")).length,
     }),
-    [rows],
+    [rows, tasks.data?.openDeadlines],
   );
-  const trimmedTaskQuery = taskQuery.trim().toLowerCase();
-  const visibleRows = useMemo(() => {
+  const matchingRows = useMemo(() => {
     const filtered = rows.filter((task) => {
       if (pinned[task.id]) return true;
       if (focus !== "all" && !matchesTaskFocus(task, focus)) return false;
@@ -122,10 +133,17 @@ export default function TasksPage() {
     });
     return sortTasksByDueDate(filtered, sortMode);
   }, [rows, pinned, focus, sortMode, trimmedTaskQuery]);
+  const pageSize = tasks.data?.pageSize ?? 20;
+  const matchingCount = complete ? matchingRows.length : (tasks.data?.filteredTotal ?? 0);
+  const visibleRows = complete
+    ? matchingRows.filter(
+        (task, index) => pinned[task.id] || (index >= (page - 1) * pageSize && index < page * pageSize),
+      )
+    : matchingRows;
   const showFocusBar =
     filter !== "done" &&
     (focus !== "all" || focusCounts.overdue > 0 || focusCounts.review > 0 || focusCounts.due_soon > 0);
-  const showTaskSearch = rows.length > 2 || Boolean(trimmedTaskQuery);
+  const showTaskSearch = (tasks.data?.filteredTotal ?? rows.length) > 2 || Boolean(taskQuery);
   useEffect(() => {
     if (!showTaskSearch) return;
     const onKey = (event: KeyboardEvent) => {
@@ -211,24 +229,12 @@ export default function TasksPage() {
           <h1 className="font-display mt-2 text-4xl">Tasks</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {rows.some((t) => t.dueDate && t.dateConfirmed && t.state !== "completed_by_user") && (
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => {
-                void listTasks()
-                  .catch(() => rows)
-                  .then((allTasks) => {
-                    const ics = buildTasksIcs(allTasks, { alarmDaysBefore: [7, 1, 0] });
-                    if (ics) downloadIcsFile(ics, "valo-tasks.ics");
-                  });
-              }}
-              data-testid="button-export-tasks-ics"
-            >
-              <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-              Export calendar (.ics)
-            </button>
-          )}
+          {tasks.isSuccess &&
+            (tasks.data.openDeadlines
+              ? tasks.data.openDeadlines.confirmed > 0
+              : rows.some((t) => t.dueDate && t.dateConfirmed && t.state !== "completed_by_user")) && (
+              <TaskCalendar />
+            )}
           <button
             type="button"
             className="btn btn-primary"
@@ -318,7 +324,7 @@ export default function TasksPage() {
         <div
           className="mt-3 flex flex-wrap items-center gap-2"
           role="group"
-          aria-label="Focus on urgent tasks on this page"
+          aria-label="Focus on urgent tasks"
           data-testid="bar-task-focus"
         >
           {(["overdue", "review", "due_soon"] as const).map((key) => {
@@ -330,7 +336,10 @@ export default function TasksPage() {
                 key={key}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setFocus(active ? "all" : key)}
+                onClick={() => {
+                  setPage(1);
+                  setFocus(active ? "all" : key);
+                }}
                 className={cn(
                   "rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                   active
@@ -349,10 +358,13 @@ export default function TasksPage() {
             <button
               type="button"
               className="btn btn-ghost btn-sm !min-h-7 !px-2.5 text-xs"
-              onClick={() => setFocus("all")}
+              onClick={() => {
+                setPage(1);
+                setFocus("all");
+              }}
               data-testid="button-clear-task-focus"
             >
-              <X className="h-3.5 w-3.5" aria-hidden="true" /> Show all on page
+              <X className="h-3.5 w-3.5" aria-hidden="true" /> Show all
             </button>
           )}
         </div>
@@ -370,11 +382,14 @@ export default function TasksPage() {
                 ref={searchRef}
                 type="search"
                 className="field !pl-10"
-                aria-label="Filter tasks on this page"
+                aria-label="Filter tasks"
                 aria-keyshortcuts="/"
-                placeholder="Filter tasks on this page (press /)"
+                placeholder="Filter tasks (press /)"
                 value={taskQuery}
-                onChange={(e) => setTaskQuery(e.target.value)}
+                onChange={(e) => {
+                  setPage(1);
+                  setTaskQuery(e.target.value);
+                }}
                 data-testid="input-task-search"
               />
             </div>
@@ -382,7 +397,10 @@ export default function TasksPage() {
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
-                onClick={() => setTaskQuery("")}
+                onClick={() => {
+                  setPage(1);
+                  setTaskQuery("");
+                }}
                 data-testid="button-clear-task-search"
               >
                 <X className="h-4 w-4" aria-hidden="true" /> Clear
@@ -393,12 +411,15 @@ export default function TasksPage() {
           <div />
         )}
         <div className="flex flex-wrap items-center gap-2">
-          {rows.length > 1 && (
+          {(tasks.data?.filteredTotal ?? rows.length) > 1 && (
             <button
               type="button"
               className={cn("btn btn-ghost btn-sm", sortMode === "due_soonest" && "bg-secondary")}
               aria-pressed={sortMode === "due_soonest"}
-              onClick={() => setSortMode((m) => (m === "default" ? "due_soonest" : "default"))}
+              onClick={() => {
+                setPage(1);
+                setSortMode((m) => (m === "default" ? "due_soonest" : "default"));
+              }}
               data-testid="button-sort-due"
             >
               <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
@@ -455,20 +476,21 @@ export default function TasksPage() {
           <div className="surface p-6 text-sm text-muted-foreground" role="status">
             <p>
               {trimmedTaskQuery
-                ? `No tasks on this page match "${taskQuery.trim()}".`
+                ? `No tasks match "${taskQuery.trim()}".`
                 : focus !== "all"
-                  ? `No tasks on this page match "${TASK_FOCUS_LABELS[focus]}".`
-                  : "No tasks on this page match this filter."}
+                  ? `No tasks match "${TASK_FOCUS_LABELS[focus]}".`
+                  : "No tasks match this filter."}
             </p>
             <button
               type="button"
               className="btn btn-ghost btn-sm mt-3"
               onClick={() => {
+                setPage(1);
                 setTaskQuery("");
                 setFocus("all");
               }}
             >
-              Show all tasks on this page
+              Show all tasks
             </button>
           </div>
         ) : (
@@ -497,12 +519,12 @@ export default function TasksPage() {
             Previous
           </button>
           <span className="text-sm" data-testid="text-task-total">
-            Page {page} · {tasks.data.filteredTotal} matching tasks · {tasks.data.total} total
+            Page {page} · {matchingCount} matching tasks · {tasks.data.total} total
           </span>
           <button
             type="button"
             className="btn btn-ghost btn-sm"
-            disabled={!tasks.data.hasNext}
+            disabled={complete ? page * pageSize >= matchingCount : !tasks.data.hasNext}
             onClick={() => changeView(filter, page + 1)}
             data-testid="button-task-next"
           >

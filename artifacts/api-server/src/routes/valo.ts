@@ -9,6 +9,8 @@ import {
   GetPublicCoverageResponse,
   GetPublicDiscoveryResponse,
   ListReleasedResourcesResponse,
+  ListResourceSummariesResponse,
+  ListResourceSummariesQueryParams,
   ListPublicCatalogueResponse,
   ListOperationalRecommendationsResponse,
   GetBuildStatusResponse,
@@ -56,6 +58,7 @@ import {
   publishedTemplateCount,
   releasedResource,
   releasedResources,
+  resourceSummaries,
 } from "../modules/catalogue";
 import { exportMime } from "../lib/valo-render";
 import { GetReleasedTemplateResponse } from "@workspace/api-zod";
@@ -86,7 +89,7 @@ import {
 } from "@workspace/api-zod";
 import { listRuleNotices, markRuleNoticeRead } from "../modules/rules";
 import { publicDiscovery } from "../modules/catalogue";
-import { allows } from "../platform/profile-capabilities";
+import { allows, publicRuntimeStatus } from "../platform/profile-capabilities";
 import { supportCustomerRouter, supportOperationsRouter } from "./valo-support-lifecycle";
 
 import { customerPaymentConcernsRouter, financePaymentConcernsRouter } from "./valo-payment-concerns";
@@ -127,6 +130,11 @@ router.use(financePaymentConcernsRouter);
 // Unhandled operations (verification/cancellation/full exports) still fall
 // through to their existing workspace authority checks.
 router.use("/workspace/privacy-cases", createPrivacyRequesterRouter());
+router.get("/public/resource-summaries", async (req, res) => {
+  const { industry } = ListResourceSummariesQueryParams.strict().parse(req.query);
+  res.set("Cache-Control", "no-store");
+  res.json(ListResourceSummariesResponse.parse(resourceSummaries(await releasedResources(), industry)));
+});
 router.get("/public/resources", async (_req, res) => {
   res.set("Cache-Control", "no-store");
   res.json(ListReleasedResourcesResponse.parse(await releasedResources()));
@@ -181,8 +189,7 @@ router.get("/public/status", async (_req, res) => {
       // Only a launched production takes live payments, once the owner approves them (docs/architecture/live-payments.md).
       livePaymentsEnabled: paymentsMode() === "live",
       checkoutAvailable: paymentsMode() !== null,
-      notice:
-        "Development only. Synthetic data only. R1 gates have not passed; unreviewed content, live payments and public launch remain disabled.",
+      ...publicRuntimeStatus(),
     }),
   );
 });

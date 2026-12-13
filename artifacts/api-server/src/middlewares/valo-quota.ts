@@ -54,7 +54,9 @@ export function makeRequestReadQuota(
     if (
       !["GET", "HEAD"].includes(req.method) ||
       !req.path.startsWith("/api/") ||
-      req.path === "/api/healthz"
+      req.path === "/api/healthz" ||
+      // Readiness has a separate bounded allowance even while the database is unavailable.
+      req.path === "/api/readyz"
     ) {
       next();
       return;

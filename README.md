@@ -76,3 +76,9 @@ The repository is public by owner decision (16 November 2026). It was private fr
 and is public again by the owner's decision of 2 December, so every commit is published: never commit
 secrets, credentials or real customer data. `main` is the release branch and holds only the initial commit;
 `feature/valo-p0-foundation` is the integration branch. Do not force-push, delete history or bypass review.
+
+Keep new premium template wording, editable originals and rendered files in private storage outside
+this checkout. Use short synthetic examples for tests and previews. The eight historical template
+draft files are already public and frozen. Before pushing, inspect the staged files and run
+`pnpm --filter @workspace/scripts test:valo`. The candidate checks catch common draft formats
+and changes to those eight files. A check that fails on GitHub runs after the material is public.

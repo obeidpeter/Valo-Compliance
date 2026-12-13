@@ -314,7 +314,11 @@ try {
   if (mode === "journal") {
     const rawFingerprints = await rows(client, controlTables),
       fingerprints = Object.fromEntries(Object.entries(rawFingerprints).map(([k, v]) => [k.slice(7), v]));
-    const exportRetention = await captureExportRetention(client);
+    const exportRetention = await captureExportRetention(
+      client,
+      scope,
+      process.env.VALO_PRODUCTION_DATABASE_ID,
+    );
     const journal = signJournal(
       {
         version: 1,

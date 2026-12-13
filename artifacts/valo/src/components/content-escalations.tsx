@@ -31,7 +31,13 @@ import {
   type ContentEscalationList,
 } from "@/lib/support-case-api";
 
-export function ContentEscalations({ onDirtyChange }: { onDirtyChange?: (dirty: boolean) => void }) {
+export function ContentEscalations({
+  paused = false,
+  onDirtyChange,
+}: {
+  paused?: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
+}) {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<ContentEscalation | null>(null);
   const [body, setBody] = useState("");
@@ -42,6 +48,7 @@ export function ContentEscalations({ onDirtyChange }: { onDirtyChange?: (dirty: 
   const accountActive = useAccountEpoch();
   const client = useQueryClient();
   const list = useQuery({
+    enabled: !paused,
     queryKey: [...supportCaseKeys.escalations, page],
     queryFn: ({ signal }) => listContentEscalations(page, signal),
     retry: false,
@@ -157,6 +164,7 @@ export function ContentEscalations({ onDirtyChange }: { onDirtyChange?: (dirty: 
     setSaved("");
     mutation.mutate({ id: row.id, input: attempt.current.input });
   }
+  if (paused) return <SupportDraftGuard dirty={dirty} onDiscard={discard} />;
   return (
     <section
       className="mt-6 min-w-0 rounded-2xl border border-border p-5 sm:p-6"

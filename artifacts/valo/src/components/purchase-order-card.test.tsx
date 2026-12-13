@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { CommerceOrder, LiveRefundPolicy, OwnedCheckoutDownload } from "@workspace/api-client-react";
+import { OwnedChoice } from "./purchase-owned-templates";
 import { OrderCard } from "./purchase-order-card";
 
 // docs/architecture/editions.md, slice 2 (delegated decision 3): a purchase whose edition was replaced
@@ -59,6 +60,17 @@ const render = (
     </QueryClientProvider>,
   );
 
+test("My Templates offers no link if a download leaves the site", () => {
+  for (const downloadPath of ["https://example.invalid/test", "//example.invalid/test", "#test"]) {
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <OwnedChoice file={{ ...bought, downloadPath }} />
+      </QueryClientProvider>,
+    );
+    assert.doesNotMatch(html, /href="(?:https:)?\/\/example\.invalid|href="#test"/);
+    assert.match(html, /file link is unavailable/);
+  }
+});
 test("a purchase whose edition was replaced downloads the new edition and says it comes at no further charge", () => {
   const carried = render({
     ...bought,

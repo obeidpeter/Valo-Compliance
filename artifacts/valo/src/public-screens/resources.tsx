@@ -1,16 +1,18 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useBrowseOnly } from "@/islands/public-providers";
 import { useSearchParams } from "next/navigation";
 import { ArrowRight, BookOpen, Clock, ExternalLink, FileX, Printer, Scale, Search, X } from "lucide-react";
 import {
-  useListReleasedResources,
+  useListResourceSummaries,
   useGetReleasedResource,
-  getListReleasedResourcesQueryKey,
+  getListResourceSummariesQueryKey,
   getGetReleasedResourceQueryKey,
   useListPublicCatalogue,
   getListPublicCatalogueQueryKey,
   type ReleasedResource,
+  type ResourceSummary,
   type ReleasedResourceKind,
   type CataloguePage,
 } from "@workspace/api-client-react";
@@ -45,10 +47,11 @@ import { pageHeadings, relatedTemplatesHint, sourceLine } from "@/lib/guidance-r
 const GUIDE_FILTERS = ["industry", "kind"] as const;
 
 /** The released resources, starting from what the server read; the browser reads them itself when
- * the server could not, and every 15 seconds after (decision 0011). */
-export function Resources({ initial }: { initial?: ReleasedResource[] | undefined }) {
-  const q = useListReleasedResources({
-    query: { queryKey: getListReleasedResourcesQueryKey(), ...liveContent, ...fromServer(initial) },
+ * the server could not, and every 60 seconds after (decision 0011). */
+export function Resources({ initial }: { initial?: ResourceSummary[] | undefined }) {
+  const browseOnly = useBrowseOnly();
+  const q = useListResourceSummaries(undefined, {
+    query: { queryKey: getListResourceSummariesQueryKey(), ...liveContent, ...fromServer(initial) },
   });
   const items = q.data ?? [];
   const address = useAddressFilters("/resources", GUIDE_FILTERS);
@@ -61,6 +64,8 @@ export function Resources({ initial }: { initial?: ReleasedResource[] | undefine
     (kind): kind is ReleasedResourceKind => kind in KIND_LABEL,
   );
   const hasGeneral = items.some((r) => r.industrySlugs.length === 0);
+  const filterCount = Number(!!selectedIndustry) + Number(!!selectedKind);
+  const [showFilters, setFiltersOpen] = useState(filterCount > 0);
   const selected = selectedIndustry;
   const missingIndustry =
     selected && !industries.includes(selected) && !(selected === "general" && hasGeneral);
@@ -93,11 +98,10 @@ export function Resources({ initial }: { initial?: ReleasedResource[] | undefine
   }, [items.length]);
   const hasActiveFilter = Boolean(selected || selectedKind || trimmedSearch);
   return (
-    <div className="mx-auto max-w-7xl px-5 py-14 lg:px-8">
+    <div className="mx-auto max-w-7xl px-5 py-7 sm:py-14 lg:px-8">
       <GuidanceTabs current="/resources" />
       <PageHeader eyebrow="Guidance" title="Guides">
-        Find practical steps for everyday business tasks and guidance on regulatory topics. Each guide
-        explains what it covers and links to any official sources it uses.
+        Find steps for everyday business tasks and links to official sources.
       </PageHeader>
       {q.isLoading ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3" aria-busy="true">
@@ -110,7 +114,7 @@ export function Resources({ initial }: { initial?: ReleasedResource[] | undefine
       ) : items.length > 0 ? (
         <>
           <div className="mb-5 flex flex-wrap items-end gap-3">
-            <div className="relative min-w-0 flex-1 sm:max-w-md">
+            <div className="relative min-w-0 w-full sm:flex-1 sm:max-w-md">
               <label htmlFor="guide-search" className="label">
                 Search guides
               </label>
@@ -125,7 +129,7 @@ export function Resources({ initial }: { initial?: ReleasedResource[] | undefine
                   type="search"
                   className="field !pl-10"
                   aria-keyshortcuts="/"
-                  placeholder="Search by topic or keyword (press /)"
+                  placeholder="Search by topic or keyword"
                   value={searchQuery}
                   maxLength={SEARCH_LENGTH}
                   onChange={(e) => address.setDraft(e.target.value)}
@@ -133,54 +137,67 @@ export function Resources({ initial }: { initial?: ReleasedResource[] | undefine
                 />
               </div>
             </div>
-            {(availableKinds.length > 1 || selectedKind) && (
-              <div>
-                <label htmlFor="guide-kind" className="label">
-                  Filter by guide type
-                </label>
-                <select
-                  className="field min-w-[12rem]"
-                  id="guide-kind"
-                  value={selectedKind}
-                  onChange={(e) => address.go({ kind: e.target.value })}
-                  data-testid="select-guide-kind"
-                >
-                  <option value="">All guide types</option>
-                  {missingKind && <option value={selectedKind}>{selectedKind} (no guides)</option>}
-                  {availableKinds.map((kind) => (
-                    <option key={kind} value={kind}>
-                      {KIND_LABEL[kind]}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            {(availableKinds.length > 1 || industries.length > 0 || filterCount > 0) && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm sm:hidden"
+                aria-expanded={showFilters}
+                aria-controls="guide-filters"
+                onClick={() => setFiltersOpen((open) => !open)}
+              >
+                Filters{filterCount > 0 ? ` (${filterCount} active)` : ""}
+              </button>
             )}
-            {(industries.length > 0 || selected) && (
-              <div>
-                <label htmlFor="guide-industry" className="label">
-                  Filter guides by industry
-                </label>
-                <select
-                  className="field min-w-[12rem]"
-                  id="guide-industry"
-                  value={selected}
-                  onChange={(e) => address.go({ industry: e.target.value })}
-                >
-                  <option value="">All industries</option>
-                  {missingIndustry && (
-                    <option value={selected}>
-                      {industryName(selected.replaceAll("-", " "))} (no guides)
-                    </option>
-                  )}
-                  {hasGeneral && <option value="general">General business</option>}
-                  {industries.map((slug) => (
-                    <option key={slug} value={slug}>
-                      {industryName(slug.replaceAll("-", " "))}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
+            <div id="guide-filters" className={`${showFilters ? "grid" : "hidden"} w-full gap-3 sm:contents`}>
+              {(availableKinds.length > 1 || selectedKind) && (
+                <div>
+                  <label htmlFor="guide-kind" className="label">
+                    Filter by guide type
+                  </label>
+                  <select
+                    className="field min-w-0 sm:min-w-[12rem]"
+                    id="guide-kind"
+                    value={selectedKind}
+                    onChange={(e) => address.go({ kind: e.target.value })}
+                    data-testid="select-guide-kind"
+                  >
+                    <option value="">All guide types</option>
+                    {missingKind && <option value={selectedKind}>{selectedKind} (no guides)</option>}
+                    {availableKinds.map((kind) => (
+                      <option key={kind} value={kind}>
+                        {KIND_LABEL[kind]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {(industries.length > 0 || selected) && (
+                <div>
+                  <label htmlFor="guide-industry" className="label">
+                    Filter guides by industry
+                  </label>
+                  <select
+                    className="field min-w-0 sm:min-w-[12rem]"
+                    id="guide-industry"
+                    value={selected}
+                    onChange={(e) => address.go({ industry: e.target.value })}
+                  >
+                    <option value="">All industries</option>
+                    {missingIndustry && (
+                      <option value={selected}>
+                        {industryName(selected.replaceAll("-", " "))} (no guides)
+                      </option>
+                    )}
+                    {hasGeneral && <option value="general">General business</option>}
+                    {industries.map((slug) => (
+                      <option key={slug} value={slug}>
+                        {industryName(slug.replaceAll("-", " "))}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
             {hasActiveFilter && (
               <button
                 type="button"
@@ -226,8 +243,12 @@ export function Resources({ initial }: { initial?: ReleasedResource[] | undefine
             title="No guides are published yet"
             action={
               <>
-                <Link href="/checker" className="btn btn-primary" data-testid="link-empty-checker">
-                  Check my requirements
+                <Link
+                  href={browseOnly ? "/industries" : "/checker"}
+                  className="btn btn-primary"
+                  data-testid="link-empty-checker"
+                >
+                  {browseOnly ? "Browse industries" : "Check my requirements"}
                 </Link>
                 <Link href="/compliance" className="btn btn-ghost">
                   Official sources
@@ -235,9 +256,7 @@ export function Resources({ initial }: { initial?: ReleasedResource[] | undefine
               </>
             }
           >
-            Nothing has passed its checks yet, so nothing is shown here. The requirements check still names
-            the official source for each result, and the overview lists the authorities to check with
-            directly.
+            Find the authority responsible for your topic in the official sources list.
           </EmptyState>
           <Notice title="Need a document instead?">
             Documents are made in your own workspace.{" "}
@@ -318,6 +337,7 @@ export function ResourceDetail({
   initial?: ReleasedResource | "missing" | undefined;
   initialTemplates?: CataloguePage | undefined;
 }) {
+  const browseOnly = useBrowseOnly();
   const q = useGetReleasedResource(slug, {
     query: {
       queryKey: getGetReleasedResourceQueryKey(slug),
@@ -531,7 +551,7 @@ export function ResourceDetail({
                   </ul>
                 </nav>
               )}
-              {r.kind === "guidance" && (
+              {r.kind === "guidance" && !browseOnly && (
                 <div className="surface no-print p-5" data-testid="card-guide-checker">
                   <p className="eyebrow">Personalised check</p>
                   <p className="mt-2 text-sm text-muted-foreground">

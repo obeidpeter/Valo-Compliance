@@ -11,4 +11,6 @@ export type OwnedCheckoutDownloadGuidedStart = {
   templateId: string;
   /** The released edition accessible to this buyer, including an edition their purchase carries to. */
   edition: string;
+  /** Whether the form currently fills this exact edition. Otherwise it starts a separate draft from answers. Access and form availability are rechecked on creation. */
+  matchesEdition?: boolean;
 };

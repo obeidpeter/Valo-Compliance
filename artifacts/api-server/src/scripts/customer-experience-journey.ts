@@ -415,7 +415,9 @@ try {
         sources: [{ url: "https://example.invalid/source", title: "Fixture reference", locator: "Fixture" }],
       };
       let available = true;
-      await page!.route("**/api/public/resources", (r) => r.fulfill({ json: available ? [resource] : [] }));
+      await page!.route("**/api/public/resource-summaries", (r) =>
+        r.fulfill({ json: available ? [{ ...resource, sourceCount: resource.sources.length }] : [] }),
+      );
       await page!.route("**/api/public/resources/synthetic-ui-resource", (r) =>
         r.fulfill({ status: available ? 200 : 404, json: available ? resource : { error: "Unavailable" } }),
       );
@@ -431,7 +433,7 @@ try {
       available = false;
       await page!.reload();
       await expect(page!.locator("main")).toContainText(/unavailable|no longer|withdrawn/i);
-      await page!.unroute("**/api/public/resources");
+      await page!.unroute("**/api/public/resource-summaries");
       await page!.unroute("**/api/public/resources/synthetic-ui-resource");
     },
   );

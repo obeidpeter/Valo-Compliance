@@ -1,4 +1,5 @@
 import { describeError } from "./describe-error";
+import { fileSessionSignal } from "./file-session";
 
 function filenameFromDisposition(header: string | null, fallback: string): string {
   if (!header) return fallback;
@@ -27,8 +28,11 @@ export async function downloadAuthenticatedFile(
   fallbackName = "valo-download",
   signal?: AbortSignal,
 ): Promise<DownloadOutcome> {
+  const session = fileSessionSignal();
+  const request = signal ? AbortSignal.any([session, signal]) : session;
   try {
-    const response = await fetch(url, { credentials: "same-origin", ...(signal ? { signal } : {}) });
+    const response = await fetch(url, { credentials: "same-origin", signal: request });
+    request.throwIfAborted();
     if (!response.ok) {
       let body: unknown = null;
       const contentType = response.headers.get("content-type") ?? "";
@@ -50,6 +54,8 @@ export async function downloadAuthenticatedFile(
       };
     }
     const blob = await response.blob();
+    // A completed or cached response can still resolve after a sign-out.
+    request.throwIfAborted();
     const filename = filenameFromDisposition(response.headers.get("content-disposition"), fallbackName);
     const objectUrl = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -61,6 +67,8 @@ export async function downloadAuthenticatedFile(
     setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
     return { ok: true };
   } catch (error) {
+    if (request.aborted)
+      return { ok: false, message: "Download cancelled. Sign in again if your session changed." };
     return { ok: false, message: describeError(error).message };
   }
 }

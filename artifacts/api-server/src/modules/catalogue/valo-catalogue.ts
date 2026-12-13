@@ -1,8 +1,11 @@
+import { suggestedPosition } from "./industry-selection";
 import {
-  baseWord,
+  begins,
+  read,
+  runAt,
+  matchingTopics,
   filedUnder,
   neededWords,
-  plainText,
   sameAs,
   searchWords,
   wantedWords,
@@ -43,27 +46,6 @@ export type CatalogueQuery = {
   /** Only the templates with these numbers, comma-separated, as the route validated them. */
   templateIds?: string | undefined;
 };
-/** What a search compares of a text: its words as typed, for a word still being typed; its words as a
- * search reads them; and those with every other word for the same thing. */
-function read(text: string) {
-  const words = searchWords(text);
-  return {
-    typed: plainText(text).split(" ").filter(Boolean),
-    words,
-    things: new Set(words.flatMap((word) => [word, ...(sameAs(word) ?? [])])),
-  };
-}
-/** Everyday names for topics when a guide's published heading describes the work.
- * The topic is searchable alongside the original title and never overrides a filter. */
-const guideTopics: readonly (readonly [readonly string[], string])[] = (
-  [
-    ["transaction details", "customer receipts"],
-    ["collecting customer information", "customer privacy notices"],
-    ["organise business records", "document filing"],
-    ["customer data goes outside nigeria", "sharing personal information abroad"],
-  ] as const
-).map(([heading, topic]) => [searchWords(heading), topic] as const);
-
 type TokenizedLibraryItem = {
   title: ReturnType<typeof read>;
   topics: ReturnType<typeof read>;
@@ -76,14 +58,7 @@ function tokenizeItem(item: ReleasedLibraryItem): TokenizedLibraryItem {
   let cached = tokenizedItems.get(key);
   if (cached) return cached;
   const title = read(item.title);
-  const topics = read(
-    item.type === "article" || item.type === "guidance"
-      ? guideTopics
-          .filter(([headingWords]) => runAt(title.words, headingWords) >= 0)
-          .map(([, topic]) => topic)
-          .join(" ")
-      : "",
-  );
+  const topics = matchingTopics(item.type, title);
   const whole = read(
     [
       item.title,
@@ -102,24 +77,10 @@ function tokenizeItem(item: ReleasedLibraryItem): TokenizedLibraryItem {
   tokenizedItems.set(key, cached);
   return cached;
 }
-/** Whether a text has a word that begins with this one, or with the word it comes from. */
-function begins(text: ReturnType<typeof read>, word: string) {
-  const starts = [word, baseWord(word)].filter((start): start is string => start !== null);
-  return starts.some(
-    (start) => text.typed.some((w) => w.startsWith(start)) || text.words.some((w) => w.startsWith(start)),
-  );
-}
 /** A text's words with each written as the one word the lists have for it, and without the small
  * words when it has others: two texts that say the same thing in other words read the same. */
 const said = (words: readonly string[], same = true) =>
   wantedWords(words).flatMap((word) => (same ? (sameAs(word) ?? [word]) : [word]));
-/** Where a title has the words of a search next to each other and in order: 0 at its start, and -1
- * when it does not. Whole words only, so that "hospital" is not found in "hospitality". */
-function runAt(title: readonly string[], run: readonly string[]) {
-  for (let at = 0; at + run.length <= title.length; at++)
-    if (run.every((word, i) => title[at + i] === word)) return at;
-  return -1;
-}
 /**
  * How well an item answers a search (docs/architecture/public-search.md): how many of the words it
  * must have it has and lacks, and a score that is more the more of the wanted words its title has,
@@ -219,7 +180,10 @@ export function paginateReleasedItems(released: ReleasedLibraryItem[], query: Ca
         (Date.parse(b.item.reviewedAt ?? "") || 0) - (Date.parse(a.item.reviewedAt ?? "") || 0) ||
         a.index - b.index
       );
-    return b.score - a.score || a.index - b.index;
+    const first = query.industry
+      ? suggestedPosition(query.industry, b.item) - suggestedPosition(query.industry, a.item)
+      : 0;
+    return b.score - a.score || first || a.index - b.index;
   });
   return {
     items: ranked.slice((page - 1) * 20, page * 20).map((r) => r.item),

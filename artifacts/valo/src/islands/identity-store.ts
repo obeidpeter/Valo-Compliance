@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { cancelFileDownloads } from "../lib/file-session";
 
 /**
  * What a server-rendered public page knows about its visitor, which is nothing until the identity
@@ -22,6 +23,12 @@ const listeners = new Set<() => void>();
 
 /** Called by the identity bridge each time the provider's view of the visitor changes. */
 export function publishIdentity(next: Identity) {
+  if (
+    current.status === "signed-in" &&
+    (next.status !== "signed-in" || current.sessionId !== next.sessionId)
+  ) {
+    cancelFileDownloads();
+  }
   current = next;
   for (const listener of listeners) listener();
 }

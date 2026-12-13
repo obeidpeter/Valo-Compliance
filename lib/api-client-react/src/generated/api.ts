@@ -101,6 +101,7 @@ import type {
   ListManualLibraryParams,
   ListOwnerGuidanceParams,
   ListPublicCatalogueParams,
+  ListResourceSummariesParams,
   ListStaffPrivacyCases200,
   ListStaffPrivacyCasesParams,
   ListStaffSupportCasesParams,
@@ -177,6 +178,7 @@ import type {
   ReminderRecord,
   RequestCommerceRefund201,
   RequirementsRegister,
+  ResourceSummary,
   RetainedDraftLoad,
   RetainedDraftLoadResult,
   RetainedDraftStatus,
@@ -1114,6 +1116,107 @@ export function useGetPublicDiscovery<TData = Awaited<ReturnType<typeof getPubli
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetPublicDiscoveryQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListResourceSummariesUrl = (params?: ListResourceSummariesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/public/resource-summaries?${stringifiedParams}` : `/api/public/resource-summaries`
+}
+
+export const listResourceSummaries = async (params?: ListResourceSummariesParams, options?: Parameters<typeof customFetch>[1]): Promise<ResourceSummary[]> => {
+
+  return customFetch<ResourceSummary[]>(getListResourceSummariesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListResourceSummariesQueryKey = (params?: ListResourceSummariesParams,) => {
+    return [
+    "listResourceSummaries", ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListResourceSummariesQueryOptions = <TData = Awaited<ReturnType<typeof listResourceSummaries>>, TError = ErrorType<QuotaErrorResponse>>(params?: ListResourceSummariesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResourceSummaries>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListResourceSummariesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listResourceSummaries>>> = ({ signal }) => listResourceSummaries(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listResourceSummaries>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListResourceSummariesQueryResult = NonNullable<Awaited<ReturnType<typeof listResourceSummaries>>>
+export type ListResourceSummariesQueryError = ErrorType<QuotaErrorResponse>
+
+
+export function useListResourceSummaries<TData = Awaited<ReturnType<typeof listResourceSummaries>>, TError = ErrorType<QuotaErrorResponse>>(
+ params: undefined |  ListResourceSummariesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResourceSummaries>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listResourceSummaries>>,
+          TError,
+          Awaited<ReturnType<typeof listResourceSummaries>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListResourceSummaries<TData = Awaited<ReturnType<typeof listResourceSummaries>>, TError = ErrorType<QuotaErrorResponse>>(
+ params?: ListResourceSummariesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResourceSummaries>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listResourceSummaries>>,
+          TError,
+          Awaited<ReturnType<typeof listResourceSummaries>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListResourceSummaries<TData = Awaited<ReturnType<typeof listResourceSummaries>>, TError = ErrorType<QuotaErrorResponse>>(
+ params?: ListResourceSummariesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResourceSummaries>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListResourceSummaries<TData = Awaited<ReturnType<typeof listResourceSummaries>>, TError = ErrorType<QuotaErrorResponse>>(
+ params?: ListResourceSummariesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResourceSummaries>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListResourceSummariesQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

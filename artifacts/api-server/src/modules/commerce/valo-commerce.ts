@@ -3,6 +3,7 @@ import { syntheticReceiptBlockers } from "./valo-receipt-provenance";
 import { premiumEditions, type PremiumEdition } from "./premium-editions";
 import { baselineTemplates } from "@workspace/valo-core";
 import { liveLibraryTemplates } from "../manual-library";
+import { matchingOwnedForms } from "../documents";
 import { and, asc, desc, eq, sql, inArray } from "drizzle-orm";
 import {
   db,
@@ -173,7 +174,10 @@ async function presentOrder(tx: Tx, order: typeof valoOrders.$inferSelect) {
  * pooled connections, so call it outside transactions: a caller that holds a transaction's
  * connection while it waits for another lets enough concurrent requests exhaust the pool. */
 type OwnedPrice = { offerId: string; edition: string; title: string; carries: boolean };
-async function commercialCatalogue(ownedPrices: OwnedPrice[] = []) {
+async function commercialCatalogue(
+  ownedPrices: OwnedPrice[] = [],
+  formMatches: ReadonlyMap<string, string> = new Map(),
+) {
   const [released, prices] = await Promise.all([liveOperationalVersions(), activeTemplatePrices()]);
   const reviewedIds = new Set(released.filter((v) => !isFreeBaselineTemplate(v.templateId)).map((v) => v.id));
   const editionVersions = new Map(released.map((v) => [v.id, v.version]));
@@ -252,7 +256,11 @@ async function commercialCatalogue(ownedPrices: OwnedPrice[] = []) {
   const download = (edition: string, manual: boolean) => ({
     downloadVersion: editionVersions.get(edition),
     ...(guidedEditions.has(edition) && {
-      guidedStart: { templateId: guidedEditions.get(edition)!, edition },
+      guidedStart: {
+        templateId: guidedEditions.get(edition)!,
+        edition,
+        matchesEdition: formMatches.get(edition) === guidedEditions.get(edition),
+      },
     }),
     downloadPath: manual
       ? "/api/workspace/manual-premium-templates/" + edition + "/download"
@@ -310,7 +318,7 @@ export async function ownedTemplateEditions(actor: WorkspaceActor) {
   return [...new Set(owned)].sort();
 }
 export async function purchases(actor: WorkspaceActor) {
-  const { ownedPrices, heldEditions, ...listing } = await db.transaction(async (tx) => {
+  const { ownedPrices, heldEditions, formMatches, ...listing } = await db.transaction(async (tx) => {
     await authorizeWorkspaceRead(tx, actor);
     const orderRows = await tx
       .select()
@@ -393,6 +401,7 @@ export async function purchases(actor: WorkspaceActor) {
     const liveRefundPolicy = testOrders() ? null : await refundPolicyWordsInEffect(tx);
     return {
       ownedPrices: ownedPrices.rows,
+      formMatches: ownedPrices.rows.length ? await matchingOwnedForms(tx) : new Map<string, string>(),
       heldEditions: new Set([
         ...ownedPrices.rows.map((row) => row.edition),
         ...carried.map((row) => row.edition),
@@ -421,7 +430,7 @@ export async function purchases(actor: WorkspaceActor) {
     };
   });
   // After the transaction: the catalogue takes its own connections. It holds no tenant data.
-  const catalogue = await commercialCatalogue(ownedPrices);
+  const catalogue = await commercialCatalogue(ownedPrices, formMatches);
   const bundles = (await bundleOffers()).filter(
     (offer) => !offer.templates.some((template) => heldEditions.has(template.edition)),
   );

@@ -1,4 +1,4 @@
-import type { CommerceOrder } from "@workspace/api-client-react";
+import type { BundleOffer, CommerceOrder, TemplateOffer } from "@workspace/api-client-react";
 
 const ACTIVE_ORDER_STATUSES = new Set(["created", "pending"]);
 const TERMINAL_REFUND_STATUSES = new Set(["processed", "rejected", "failed"]);
@@ -17,4 +17,23 @@ export function hasActivePurchaseWork(orders: readonly OrderPollingSnapshot[] | 
     if (order.disputeStatus && !TERMINAL_DISPUTE_STATUSES.has(order.disputeStatus)) return true;
     return false;
   });
+}
+
+// Product prices and bundle versions are immutable. Include everything shown, even if
+// a refresh changes access rights without replacing the price or licence version.
+export function offerTerms(offer: TemplateOffer | BundleOffer, carries: boolean, test: boolean) {
+  return JSON.stringify([
+    "templates" in offer ? "bundle" : "product",
+    "templates" in offer ? offer.bundle : null,
+    offer.id,
+    offer.title,
+    offer.amountKobo,
+    offer.currency,
+    offer.taxTreatment,
+    offer.licenceVersion,
+    offer.licenceText,
+    "templates" in offer ? offer.templates.map(({ edition, title }) => [edition, title]) : null,
+    carries,
+    test,
+  ]);
 }

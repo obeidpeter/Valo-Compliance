@@ -36,10 +36,15 @@ export function useOwnedTemplateEditions(
     checking: !!session && hasPremium && ownership.isLoading,
     failed: !!session && hasPremium && ownership.isError,
     retry: () => void ownership.refetch(),
-    checkout: build.data?.livePaymentsEnabled
-      ? ("live" as const)
-      : build.data?.checkoutAvailable
-        ? ("test" as const)
-        : ("closed" as const),
+    statusFailed: hasPremium && build.isError,
+    statusReady: build.isSuccess,
+    retryStatus: () => void build.refetch(),
+    checkout: !build.isSuccess
+      ? ("closed" as const)
+      : build.data?.livePaymentsEnabled
+        ? ("live" as const)
+        : build.data?.checkoutAvailable
+          ? ("test" as const)
+          : ("closed" as const),
   };
 }

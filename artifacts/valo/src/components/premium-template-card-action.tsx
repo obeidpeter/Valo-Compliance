@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { PublicItem } from "@workspace/api-client-react";
 import { downloadAuthenticatedFile } from "../lib/download-file";
 import { basePath } from "../lib/env";
+import { templateSignInPath } from "../lib/template-return";
 import { templateCheckoutPath } from "../lib/template-checkout";
 import { PublicLink } from "./public-link";
 
@@ -15,11 +16,15 @@ export function PremiumTemplateCardAction({
   owned,
   checkout,
   className = "px-5 pb-5",
+  signedOut = false,
+  paused = false,
 }: {
   item: PremiumCard;
   owned: ReadonlySet<string>;
   checkout: "test" | "live" | "closed";
   className?: string;
+  signedOut?: boolean;
+  paused?: boolean;
 }) {
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
@@ -79,6 +84,17 @@ export function PremiumTemplateCardAction({
           {item.title}
         </span>
       </PublicLink>
+      {!download && paused && (
+        <p className="mt-2 w-full text-sm text-muted-foreground">Purchases are paused.</p>
+      )}
+      {!download && signedOut && (
+        <PublicLink
+          href={templateSignInPath(item.slug)}
+          className="mt-2 block w-full text-sm underline underline-offset-4"
+        >
+          Already own this edition? Sign in to download<span className="sr-only"> {item.title}</span>
+        </PublicLink>
+      )}
       {downloadError && (
         <p role="alert" className="mt-2 w-full text-xs text-destructive">
           {downloadError}

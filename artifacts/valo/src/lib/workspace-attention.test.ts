@@ -2,6 +2,22 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildWorkspaceAttention } from "./workspace-attention";
 
+test("workspace deadline totals cover older tasks outside the current page", () => {
+  const attention = buildWorkspaceAttention({
+    openTasks: Array.from({ length: 20 }, () => ({
+      dueDate: null,
+      state: "not_started" as const,
+      needsReview: false,
+    })),
+    recheck: undefined,
+    counts: { overdue: 2, review: 4, dueSoon: 8, confirmed: 10 },
+  });
+  assert.deepEqual(
+    attention.map((item) => item.title),
+    ["2 overdue tasks", "4 tasks need review", "8 tasks due within 7 days"],
+  );
+});
+
 test("buildWorkspaceAttention returns an empty list for a clean workspace", () => {
   const items = buildWorkspaceAttention({
     openTasks: [{ dueDate: "2026-12-20", state: "not_started", needsReview: false }],

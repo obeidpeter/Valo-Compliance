@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ListTasksPageFilter } from './listTasksPageFilter';
+import type { ListTasksPageSort } from './listTasksPageSort';
 
 export type ListTasksPageParams = {
   /**
@@ -14,4 +15,5 @@ export type ListTasksPageParams = {
    */
   page?: number;
   filter?: ListTasksPageFilter;
+  sort?: ListTasksPageSort;
 };

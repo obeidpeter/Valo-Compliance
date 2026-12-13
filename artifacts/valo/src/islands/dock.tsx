@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BOTTOM_BAR } from "@/components/menu-panel";
 import { DOCK_BUTTON } from "@/components/site-chrome";
@@ -10,10 +10,19 @@ import { useIdentity } from "./identity-store";
 
 /** The phone's bar: one button for documents and one for requirements, of equal weight (WEB-001).
  * Both lead into the browser app, so both are plain links. */
-export function MobileDock() {
+export function MobileDock({ browseOnly }: { browseOnly: boolean }) {
+  const router = useRouter();
   const signedIn = useIdentity().status === "signed-in";
   const home = usePathname() === "/";
   const [pastIntroduction, setPastIntroduction] = useState(false);
+  // Update the server-rendered navigation and homepage together after a suspended tab resumes.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") router.refresh();
+    };
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, [router]);
   useEffect(() => {
     if (!home) {
       setPastIntroduction(false);
@@ -55,11 +64,11 @@ export function MobileDock() {
           {signedIn ? "My documents" : "Create a document"}
         </a>
         <a
-          href={`${basePath}/checker`}
+          href={basePath + (browseOnly ? "/compliance" : "/checker")}
           className={DOCK_BUTTON + " btn-ink"}
           data-testid="link-dock-compliance"
         >
-          Check requirements
+          {browseOnly ? "Browse requirements" : "Check requirements"}
         </a>
       </div>
     </div>

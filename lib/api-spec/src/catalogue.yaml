@@ -22,6 +22,19 @@ paths:
                         title: { type: string }
                         description: { type: string }
                         modifiedAt: { type: [string, "null"] }
+  /public/resource-summaries:
+    get:
+      operationId: listResourceSummaries
+      tags: [public]
+      parameters:
+        - { in: query, name: industry, schema: { type: string, maxLength: 80, pattern: "^[a-z0-9-]+$" } }
+      responses:
+        "200":
+          description: Eligible guide cards. Only a requested industry's introduction includes full text.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ResourceSummary" } }
+        "429": { $ref: "#/components/responses/QuotaError" }
   /public/resources:
     get:
       operationId: listReleasedResources
@@ -163,6 +176,20 @@ paths:
         "404": { $ref: "#/components/responses/AuthError" }
         "401": { $ref: "#/components/responses/AuthError" }
 schemas:
+  ResourceSummary:
+    type: object
+    required: [id, slug, title, kind, industrySlugs, summary, reviewedAt, sourceCount]
+    properties:
+      id: { type: string }
+      slug: { type: string }
+      title: { type: string }
+      kind: { type: string, enum: [guidance, guide, industry_introduction, industry_pack, location_pack] }
+      publicationMethod: { type: string, enum: [manual] }
+      industrySlugs: { type: array, items: { type: string } }
+      summary: { type: string }
+      reviewedAt: { type: string }
+      sourceCount: { type: integer, minimum: 0 }
+      introduction: { type: string }
   ReleasedResource:
     type: object
     required: [id, slug, title, kind, industrySlugs, summary, body, reviewedAt, disclosure, scope, limitations, sources]

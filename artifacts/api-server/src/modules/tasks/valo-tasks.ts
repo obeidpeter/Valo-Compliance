@@ -9,6 +9,7 @@ import {
   GetReminderPreferencesResponse,
   CreateTaskResponse,
   ListRemindersResponse,
+  ListTasksPageQueryParams,
 } from "@workspace/api-zod";
 import { z } from "zod";
 import { limitWorkspaceWrite, type WorkspaceActor } from "../workspaces";
@@ -333,81 +334,14 @@ async function hasIneligibleSourceTasks(
 }
 
 export async function listTasksPage(actor: WorkspaceActor, raw: unknown) {
-  const query = z
-    .object({
-      page: z.coerce.number().int().min(1).max(100000).default(1),
-      filter: z.enum(["open", "done", "all"]).default("open"),
-    })
-    .strict()
-    .parse(raw);
+  const query = ListTasksPageQueryParams.strict().parse(raw);
   const pageSize = 20;
-  const readResult = await workspaceReadTransaction(
-    actor,
-    async (tx) => {
-      const owned = and(eq(valoTasks.workspaceId, actor.workspaceId), isNull(valoTasks.deletedAt));
-      const counts = singleRow(
-        await tx
-          .select({
-            total: sql<number>`count(*)::int`,
-            openCount: sql<number>`count(*) filter (where ${valoTasks.state}<>'completed_by_user')::int`,
-          })
-          .from(valoTasks)
-          .where(owned),
-      );
-      const filteredTotal =
-        query.filter === "all"
-          ? counts.total
-          : query.filter === "open"
-            ? counts.openCount
-            : counts.total - counts.openCount;
-      const rows = await tx
-        .select()
-        .from(valoTasks)
-        .where(
-          and(
-            owned,
-            query.filter === "all"
-              ? undefined
-              : query.filter === "done"
-                ? eq(valoTasks.state, "completed_by_user")
-                : ne(valoTasks.state, "completed_by_user"),
-          ),
-        )
-        .orderBy(desc(valoTasks.updatedAt), desc(valoTasks.id))
-        .limit(pageSize)
-        .offset((query.page - 1) * pageSize);
-      if (await hasIneligibleSourceTasks(tx, rows)) return null;
-      const changes = await taskRuleChanges(tx, actor, rows);
-      return {
-        items: rows.map((row) => taskDto(row, changes.get(`${row.ruleId}@${row.ruleVersion}`))),
-        total: counts.total,
-        openCount: counts.openCount,
-        filteredTotal,
-        page: query.page,
-        pageSize,
-        hasNext: query.page * pageSize < filteredTotal,
-      };
-    },
-    { lockSources: true },
-  );
-  if (readResult) return readResult;
-  return workspaceTransaction(actor, async (tx) => {
-    const owned = and(eq(valoTasks.workspaceId, actor.workspaceId), isNull(valoTasks.deletedAt));
-    const counts = singleRow(
-      await tx
-        .select({
-          total: sql<number>`count(*)::int`,
-          openCount: sql<number>`count(*) filter (where ${valoTasks.state}<>'completed_by_user')::int`,
-        })
-        .from(valoTasks)
-        .where(owned),
-    );
-    const filteredTotal =
-      query.filter === "all"
-        ? counts.total
-        : query.filter === "open"
-          ? counts.openCount
-          : counts.total - counts.openCount;
+  const owned = and(eq(valoTasks.workspaceId, actor.workspaceId), isNull(valoTasks.deletedAt));
+  const open = ne(valoTasks.state, "completed_by_user");
+  const today = sql`(current_timestamp at time zone 'Africa/Lagos')::date`;
+  // The workspace overview must not lose the earliest deadline behind a page of recent edits.
+  // Calculate these totals in the database without transferring every task or its private notes.
+  async function readPage(tx: WorkspaceTx, write: boolean) {
     const rows = await tx
       .select()
       .from(valoTasks)
@@ -418,24 +352,54 @@ export async function listTasksPage(actor: WorkspaceActor, raw: unknown) {
             ? undefined
             : query.filter === "done"
               ? eq(valoTasks.state, "completed_by_user")
-              : ne(valoTasks.state, "completed_by_user"),
+              : open,
         ),
       )
-      .orderBy(desc(valoTasks.updatedAt), desc(valoTasks.id))
+      .orderBy(
+        ...(query.sort === "due_soonest" ? [desc(open), asc(valoTasks.dueDate)] : []),
+        desc(valoTasks.updatedAt),
+        desc(valoTasks.id),
+      )
       .limit(pageSize)
       .offset((query.page - 1) * pageSize);
-    await markIneligibleSourceTasks(tx, actor, rows);
+    if (write) await markIneligibleSourceTasks(tx, actor, rows);
+    else if (await hasIneligibleSourceTasks(tx, rows)) return null;
+    const { total, openCount, ...openDeadlines } = singleRow(
+      await tx
+        .select({
+          total: sql<number>`count(*)::int`,
+          openCount: sql<number>`count(*) filter (where ${open})::int`,
+          overdue: sql<number>`count(*) filter (where ${open} and ${valoTasks.dueDate} < ${today})::int`,
+          dueSoon: sql<number>`count(*) filter (where ${open} and ${valoTasks.dueDate} between ${today} and ${today} + 7)::int`,
+          review: sql<number>`count(*) filter (where ${open} and (${valoTasks.needsReview} or ${valoTasks.state} = 'needs_review'))::int`,
+          confirmed: sql<number>`count(*) filter (where ${open} and ${valoTasks.dateConfirmed} and ${valoTasks.dueDate} is not null)::int`,
+        })
+        .from(valoTasks)
+        .where(owned),
+    );
+    const filteredTotal =
+      query.filter === "all" ? total : query.filter === "open" ? openCount : total - openCount;
     const changes = await taskRuleChanges(tx, actor, rows);
     return {
       items: rows.map((row) => taskDto(row, changes.get(`${row.ruleId}@${row.ruleVersion}`))),
-      total: counts.total,
-      openCount: counts.openCount,
+      total,
+      openCount,
+      openDeadlines,
       filteredTotal,
       page: query.page,
       pageSize,
       hasNext: query.page * pageSize < filteredTotal,
     };
-  });
+  }
+  const result = await workspaceReadTransaction(actor, (tx) => readPage(tx, false), { lockSources: true });
+  return (
+    result ??
+    workspaceTransaction(actor, async (tx) => {
+      const page = await readPage(tx, true);
+      if (!page) throw new ValoProblem(409, "Tasks changed. Refresh your tasks.");
+      return page;
+    })
+  );
 }
 export async function listTasks(actor: WorkspaceActor) {
   const readResult = await workspaceReadTransaction(

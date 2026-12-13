@@ -1,18 +1,29 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PublicLink } from "@/components/public-link";
 import type { SiteLink } from "@/components/site-chrome";
 import { SiteLinkContext } from "@/components/site-link";
 import { keepFocusClearOfBars } from "@/lib/focus-clear";
 
+const BrowseOnly = createContext(true);
+export function useBrowseOnly() {
+  return useContext(BrowseOnly);
+}
+
 /**
  * What the islands of a server-rendered page share: one query client for the reads they make from the
  * browser, which retries a failed read twice unless the API refused it, and the public link for the
  * shared components they render.
  */
-export function PublicProviders({ children }: { children: ReactNode }) {
+export function PublicProviders({
+  children,
+  browseOnly = true,
+}: {
+  children: ReactNode;
+  browseOnly?: boolean;
+}) {
   useEffect(() => {
     keepFocusClearOfBars();
   }, []);
@@ -33,7 +44,9 @@ export function PublicProviders({ children }: { children: ReactNode }) {
   );
   return (
     <QueryClientProvider client={client}>
-      <SiteLinkContext.Provider value={PublicLink as SiteLink}>{children}</SiteLinkContext.Provider>
+      <BrowseOnly.Provider value={browseOnly}>
+        <SiteLinkContext.Provider value={PublicLink as SiteLink}>{children}</SiteLinkContext.Provider>
+      </BrowseOnly.Provider>
     </QueryClientProvider>
   );
 }

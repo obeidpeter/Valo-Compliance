@@ -8,6 +8,11 @@
 import type { ListStaffSupportCasesStatus } from './listStaffSupportCasesStatus';
 
 export type ListStaffSupportCasesParams = {
+  /**
+   * @minLength 1
+   * @maxLength 60
+   */
+  reference?: string;
   status?: ListStaffSupportCasesStatus;
   /**
    * @minimum 1

@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Download, FilePlus2, FileX } from "lucide-react";
 import {
   useGetReleasedTemplate,
+  getCustomerPurchases,
   useCreateTemplateDraft,
   downloadReleasedTemplate,
   downloadManualTemplate,
@@ -26,6 +28,23 @@ import { KIND_LABEL } from "@/components/resource-parts";
 import { useIdentity } from "@/islands/identity-store";
 import { updatedLine } from "@/lib/library-change";
 import { templateSignInPath } from "@/lib/template-return";
+import { fileSessionSignal } from "@/lib/file-session";
+import { launchedSite } from "@/lib/launch";
+import { templateDownloadSignInPath } from "@/lib/template-download";
+import { GUIDED_SPECS_V1 } from "@workspace/valo-core/guided-specs";
+
+/** Examples of what a reader could prepare, never text extracted from a private file. */
+function sampleInputs(title: string) {
+  if (/agreement|contract|partnership|lease|terms/i.test(title))
+    return "Oak Studio and Pine Supplies plan a six-month project. They gather both names, the start date and a list of responsibilities.";
+  if (/privacy|data/i.test(title))
+    return "Oak Studio keeps delivery addresses for orders. The team lists who uses them, why and how long each record is kept.";
+  if (/policy|leave|disciplin|handbook/i.test(title))
+    return "Oak Studio lists the people covered, the manager responsible and how a team member can raise a question.";
+  if (/proposal|statement of work|procurement/i.test(title))
+    return "Oak Studio plans a shop refit. The team gathers the scope, delivery dates, costs and the name of the person who signs off.";
+  return "Oak Studio gathers the date, the person responsible and a short description of the work to record.";
+}
 
 function Unavailable() {
   return (
@@ -96,7 +115,30 @@ function LibraryTemplateNotices({ t }: { t: ReleasedTemplate }) {
 }
 
 /** What a signed-in reader can do with a template; exported for its render test. */
-export function CustomerActions({ t, canUse }: { t: ReleasedTemplate; canUse: boolean }) {
+export function CustomerActions({
+  t,
+  canUse,
+  session,
+}: {
+  t: ReleasedTemplate;
+  canUse: boolean;
+  session?: string;
+}) {
+  // Only an owner looking at a guided edition needs a form check. Keep just the flag,
+  // scoped to this identity, out of the public template response and its shared cache.
+  const wording = useQuery({
+    queryKey: ["owned-template-wording", session, t.id],
+    enabled: !!session && canUse && t.access !== "free" && !!guidedTemplateFor(t.templateId, t.title),
+    queryFn: async ({ signal }) => {
+      const purchases = await getCustomerPurchases({ signal });
+      return (
+        purchases.ownedDownloads?.find((file) => file.guidedStart?.edition === t.id)?.guidedStart
+          ?.matchesEdition ?? null
+      );
+    },
+    gcTime: 0,
+    retry: false,
+  });
   // The new draft opens in the workspace, which is the browser app: a full load (decision 0011).
   const create = useCreateTemplateDraft({
     mutation: {
@@ -112,11 +154,13 @@ export function CustomerActions({ t, canUse }: { t: ReleasedTemplate; canUse: bo
     async (format: "docx" | "pdf") => {
       setBusy(format);
       setDlError(null);
+      const signal = fileSessionSignal();
       try {
         const res: unknown =
           t.publicationMethod === "manual"
-            ? await downloadManualTemplate(t.id)
-            : await downloadReleasedTemplate(t.id, format);
+            ? await downloadManualTemplate(t.id, { signal })
+            : await downloadReleasedTemplate(t.id, format, { signal });
+        if (signal.aborted) return;
         const blob = res instanceof Blob ? res : new Blob([res as BlobPart]);
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
@@ -127,6 +171,7 @@ export function CustomerActions({ t, canUse }: { t: ReleasedTemplate; canUse: bo
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       } catch (e) {
+        if (signal.aborted) return;
         const d = describeError(e);
         setDlError(
           d.kind === "notFound"
@@ -158,11 +203,38 @@ export function CustomerActions({ t, canUse }: { t: ReleasedTemplate; canUse: bo
     originalFormat === "docx" ? "Word file" : originalFormat === "pdf" ? "PDF file" : "file";
   return (
     <div className="grid gap-3 empty:hidden">
+      {t.access === "free" && t.formats.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {t.formats.map((f) => (
+            <button
+              key={f}
+              className="btn btn-primary flex-1"
+              disabled={busy !== null}
+              onClick={() => download(f)}
+              data-testid={"button-download-" + f}
+            >
+              <Download className="h-4 w-4" aria-hidden />
+              {busy === f
+                ? "Preparing…"
+                : `${t.publicationMethod === "manual" ? "Download" : "Blank"} ${f === "docx" ? "Word file" : f.toUpperCase()}`}
+            </button>
+          ))}
+        </div>
+      )}
+      {dlError && (
+        <p role="alert" className="text-sm text-destructive" data-testid="text-download-error">
+          {dlError}
+        </p>
+      )}
       {canUse && (
         <StartTemplateDocument
           templateId={t.templateId}
           title={t.title}
-          {...(t.access !== "free" && { ownedEdition: t.id })}
+          {...(t.access !== "free" && {
+            ownedEdition: t.id,
+            matchesEdition: wording.data ?? undefined,
+            checkingWording: wording.isLoading,
+          })}
         />
       )}
       <SaveTemplateButton releaseId={t.id} templateId={t.templateId} />
@@ -191,29 +263,6 @@ export function CustomerActions({ t, canUse }: { t: ReleasedTemplate; canUse: bo
       {canUse && t.publicationMethod === "manual" && t.access === "premium" && (
         <p className="text-sm text-muted-foreground" data-testid="text-copy-unavailable">
           Download the original {originalFile} to use this edition’s published wording.
-        </p>
-      )}
-      {t.access === "free" && t.formats.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {t.formats.map((f) => (
-            <button
-              key={f}
-              className="btn btn-ghost btn-sm flex-1"
-              disabled={busy !== null}
-              onClick={() => download(f)}
-              data-testid={"button-download-" + f}
-            >
-              <Download className="h-4 w-4" aria-hidden />
-              {busy === f
-                ? "Preparing…"
-                : `${t.publicationMethod === "manual" ? "Download" : "Blank"} ${f === "docx" ? "Word file" : f.toUpperCase()}`}
-            </button>
-          ))}
-        </div>
-      )}
-      {dlError && (
-        <p role="alert" className="text-sm text-destructive" data-testid="text-download-error">
-          {dlError}
         </p>
       )}
     </div>
@@ -250,6 +299,7 @@ export function TemplateDetail({
   // A reviewed edition can omit its access label after its sale offer closes.
   const owned = useOwnedTemplateEditions(identity, !!t && t.access !== "free", initialStatus);
   const ownsEdition = !!t && owned.editions.has(t.id);
+  const guided = t && guidedTemplateFor(t.templateId, t.title);
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-14 lg:px-8">
@@ -286,9 +336,11 @@ export function TemplateDetail({
                 <span className="pill pill-ink" data-testid="text-version">
                   Version {t.version}
                 </span>
-                {t.developmentOnly && (
+                {t.developmentOnly && !launchedSite() && (
                   <span className="pill pill-ink" data-testid="status-development">
-                    Development build only
+                    {process.env.NEXT_PUBLIC_VALO_ENVIRONMENT === "staging"
+                      ? "Staging preview"
+                      : "Development build only"}
                   </span>
                 )}
               </div>
@@ -314,7 +366,7 @@ export function TemplateDetail({
                 </p>
               )}
 
-              <section className="mt-10" aria-labelledby="preview-heading">
+              <section className="mt-10 scroll-mt-24" id="sample" aria-labelledby="preview-heading">
                 <h2 id="preview-heading" className="eyebrow">
                   Preview
                 </h2>
@@ -344,12 +396,55 @@ export function TemplateDetail({
                 ) : (
                   <p className="mt-3 text-sm text-muted-foreground">This template has no preview.</p>
                 )}
+                {guided ? (
+                  <div className="mt-4 text-sm">
+                    <h3 className="font-medium">Sample questions for a Valo draft</h3>
+                    <ul className="mt-2 list-disc space-y-1 pl-5">
+                      {GUIDED_SPECS_V1[guided].fields.slice(0, 4).map((field) => (
+                        <li key={field.id}>{field.label}</li>
+                      ))}
+                    </ul>
+                    <p className="mt-2 text-muted-foreground">
+                      The questions can start a separate draft. Use the download for the original wording.
+                    </p>
+                  </div>
+                ) : (
+                  t.access === "premium" &&
+                  !t.needs?.length && (
+                    <p className="mt-4 text-sm leading-relaxed">
+                      <strong>Fictional planning example. </strong>
+                      {sampleInputs(t.title)}
+                    </p>
+                  )
+                )}
               </section>
             </div>
 
-            <aside className="lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
+            <aside
+              id="use-template"
+              className="scroll-mt-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start"
+            >
               <div className="surface grid gap-4 border-t-2 border-t-primary p-5 sm:p-6">
                 <p className="font-display text-2xl">Use this template</p>
+                <p className="text-sm">
+                  {t.formats.length > 0 && (
+                    <>{t.formats.map((f) => (f === "docx" ? "Word (.docx)" : "PDF")).join(" and ")} · </>
+                  )}
+                  {guided
+                    ? "Start from questions"
+                    : t.publicationMethod === "manual" && t.access === "premium"
+                      ? "File download only"
+                      : "Make a copy in Valo"}
+                  {t.preview.length > 0 && (
+                    <>
+                      {" "}
+                      ·{" "}
+                      <a className="underline underline-offset-4" href="#sample">
+                        View sample
+                      </a>
+                    </>
+                  )}
+                </p>
                 {t.offer && (
                   <>
                     <p className="font-display text-3xl" data-testid="template-price">
@@ -376,33 +471,82 @@ export function TemplateDetail({
                     />
                   )
                 )}
+                {t.offer &&
+                  !ownsEdition &&
+                  !owned.checking &&
+                  !owned.failed &&
+                  (owned.statusFailed ? (
+                    <div role="alert" className="text-sm">
+                      Purchase availability could not be checked.{" "}
+                      <button type="button" className="underline" onClick={owned.retryStatus}>
+                        Retry
+                      </button>
+                    </div>
+                  ) : !owned.statusReady ? (
+                    <p role="status">Checking purchase availability…</p>
+                  ) : (
+                    owned.checkout === "closed" && (
+                      <p className="text-sm font-medium">
+                        Purchases are paused.{" "}
+                        <Link href="/library?type=template&access=free" className="underline">
+                          Browse free templates
+                        </Link>{" "}
+                        or{" "}
+                        <Link href="/help" className="underline">
+                          get help
+                        </Link>
+                        .
+                      </p>
+                    )
+                  ))}
                 {t.access === "premium" && !ownsEdition && !owned.checking && !owned.failed && (
                   <p className="text-sm text-muted-foreground" data-testid="text-purchase-needed">
-                    {guidedTemplateFor(t.templateId, t.title)
+                    {guided
                       ? "Downloading this version, or answering its questions, requires an active purchase in your workspace."
                       : "Downloading this version requires an active purchase in your workspace."}
                   </p>
                 )}
                 {signedIn ? (
-                  <CustomerActions t={t} canUse={t.access === "free" || ownsEdition} />
+                  <CustomerActions
+                    t={t}
+                    canUse={t.access === "free" || ownsEdition}
+                    session={identity.sessionId}
+                  />
                 ) : !t.offer ? (
                   <>
                     <p className="text-sm text-muted-foreground">
                       {t.access === "premium"
                         ? "Sign in to check access to this edition."
                         : t.publicationMethod === "manual"
-                          ? "Sign in to download the template."
+                          ? "Choose the original file or make your own editable copy in Valo."
                           : "Sign in to make your own copy or download the blank file. Your copy is kept in your own workspace."}
                     </p>
+                    {t.access === "free" && t.formats.length === 1 && (
+                      <Link
+                        href={templateDownloadSignInPath(t.id, t.slug)}
+                        className="btn btn-primary w-full"
+                      >
+                        Sign in to download {t.formats[0] === "docx" ? "Word" : "PDF"}
+                      </Link>
+                    )}
+                    {t.access === "free" && <p className="text-sm font-medium">To make a copy in Valo</p>}
                     <Link
                       href={templateSignInPath(t.slug)}
-                      className="btn btn-primary w-full"
+                      className={t.access === "free" ? "btn btn-secondary w-full" : "btn btn-primary w-full"}
                       data-testid="link-sign-in"
                     >
                       Sign in to continue
                     </Link>
                   </>
-                ) : null}
+                ) : (
+                  <Link
+                    href={templateSignInPath(t.slug)}
+                    className="text-sm font-medium underline underline-offset-4"
+                    data-testid="link-owner-sign-in"
+                  >
+                    Already own this edition? Sign in to download
+                  </Link>
+                )}
                 {t.publicationMethod !== "manual" &&
                   !t.commercialLicenceAccepted &&
                   !t.offer &&
@@ -411,8 +555,7 @@ export function TemplateDetail({
                   )}
                 {t.developmentOnly && (
                   <p className="text-xs text-muted-foreground">
-                    Development release. This is an everyday business document, not legal guidance, and it
-                    does not tell you what the law requires of your business.
+                    This template is for everyday business use. Check legal requirements separately.
                   </p>
                 )}
               </div>

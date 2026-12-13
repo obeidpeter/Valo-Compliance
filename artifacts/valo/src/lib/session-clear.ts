@@ -1,10 +1,12 @@
 import { basePath } from "./env";
+import { cancelFileDownloads } from "./file-session";
 
 /**
  * Clears tab storage and requests a same-origin Clear-Site-Data header before Clerk finishes
  * signing out (OWASP ASVS 5.0.0 V14.3.1). Never blocks sign-out on transient failures.
  */
 export async function clearBrowserSessionData(): Promise<void> {
+  cancelFileDownloads();
   try {
     window.sessionStorage.clear();
   } catch {

@@ -5,6 +5,7 @@
  * tests may import the module's files directly.
  */
 export * from "./valo-catalogue";
+export { resourceSummaries } from "./industry-selection";
 export * from "./valo-public-discovery";
 export * from "./valo-released-content";
 export * from "./valo-saved-templates";

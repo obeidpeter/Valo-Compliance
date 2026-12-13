@@ -31,6 +31,8 @@ export function verifyJournal(
     now = Date.now(),
     maxAgeMs = 3_600_000,
     requireExportRetention = false,
+    expectedScope = "development",
+    expectedDatabaseId,
   },
 ) {
   assert.ok(
@@ -56,7 +58,8 @@ export function verifyJournal(
     snapshot = Date.parse(snapshotCutoff);
   assert.ok(
     p.version === 1 &&
-      p.kind === "current-development-privacy-journal" &&
+      ["development", "production"].includes(expectedScope) &&
+      p.kind === `current-${expectedScope}-privacy-journal` &&
       p.sourceIdentitySha256 === sourceIdentitySha256,
     "JOURNAL_SOURCE_MISMATCH",
   );
@@ -82,6 +85,9 @@ export function verifyJournal(
       "JOURNAL_FINGERPRINT_INVALID",
     );
   }
-  if (requireExportRetention || p.exportRetention !== undefined) validateExportRetention(p.exportRetention);
+  if (expectedScope === "production" || requireExportRetention || p.exportRetention !== undefined)
+    validateExportRetention(p.exportRetention, expectedScope);
+  if (expectedScope === "production")
+    assert.equal(p.exportRetention.databaseId, expectedDatabaseId, "RETENTION_DATABASE_MISMATCH");
   return p;
 }

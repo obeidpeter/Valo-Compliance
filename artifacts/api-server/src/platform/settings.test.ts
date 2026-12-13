@@ -10,6 +10,7 @@ const source = fileURLToPath(new URL("../", import.meta.url));
 const shipped = new Set([
   "scripts/production-bootstrap.ts",
   "scripts/production-preflight.ts",
+  "scripts/web-maintenance.ts",
   "scripts/export-retention-inventory.ts",
   "scripts/production-storage-probe.ts",
   "scripts/monitoring-probe.ts",

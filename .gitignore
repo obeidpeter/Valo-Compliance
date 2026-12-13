@@ -62,3 +62,19 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+# Keep new template drafts out of normal staging. Tracked historical candidates stay tracked.
+/docs/content-candidates/**/*template*
+/docs/content-candidates/**/*premium*
+/docs/content-candidates/**/TPL-[0-9]*
+/docs/content-candidates/**/*.doc
+/docs/content-candidates/**/*.doc[xm]
+/docs/content-candidates/**/*.dot
+/docs/content-candidates/**/*.dot[xm]
+/docs/content-candidates/**/*.odt
+/docs/content-candidates/**/*.rtf
+/docs/content-candidates/**/*.xls
+/docs/content-candidates/**/*.xls[xmb]
+/docs/content-candidates/**/*.ods
+/docs/content-candidates/**/*.pdf
+!/docs/content-candidates/source-evidence/**/*.pdf

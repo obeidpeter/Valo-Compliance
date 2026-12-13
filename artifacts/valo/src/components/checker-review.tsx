@@ -112,6 +112,7 @@ export function SavePanel({
   const e = create.error ? describeError(create.error) : null;
 
   function save() {
+    if (stale || create.isPending || !consent) return;
     const data =
       mode === "answers"
         ? { facts, asOfDate: lagosToday(), saveConsent: true as const }
@@ -203,10 +204,9 @@ export function SavePanel({
         />
         <span>I agree to Valo storing this result privately in my workspace.</span>
       </label>
-      {stale && mode === "answers" && (
+      {stale && (
         <p className="hint">
-          You changed answers after this result was worked out. What is saved is worked out again from your
-          answers as they are now.
+          Wait for an up-to-date result before saving. If you changed your answers, check again first.
         </p>
       )}
       {e && (
@@ -219,7 +219,7 @@ export function SavePanel({
       <button
         type="button"
         className="btn btn-primary mt-5"
-        disabled={!consent || create.isPending}
+        disabled={stale || !consent || create.isPending}
         onClick={save}
         data-testid="button-save-assessment"
       >

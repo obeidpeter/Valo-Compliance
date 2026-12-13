@@ -18,10 +18,11 @@ const fields = [
   "sourceFingerprint",
   "downloadable",
 ];
-export function validateExportRetention(value) {
+export function validateExportRetention(value, scope = "development") {
   assert.ok(
     value?.version === 1 &&
-      value.environment === "development" &&
+      ["development", "production"].includes(scope) &&
+      value.environment === scope &&
       value.complete === true &&
       uuid.test(value.databaseId) &&
       Array.isArray(value.entries) &&
@@ -37,7 +38,7 @@ export function validateExportRetention(value) {
     assert.deepEqual(Object.keys(row).sort(), [...fields].sort(), "RETENTION_ENTRY_SHAPE_INVALID");
     assert.ok(
       [row.assetId, row.workspaceId, row.jobId].every((id) => uuid.test(id)) &&
-        new RegExp(`^valo/development/${row.workspaceId}/${row.assetId}\\.(docx|pdf)$`).test(row.objectKey) &&
+        new RegExp(`^valo/${scope}/${row.workspaceId}/${row.assetId}\\.(docx|pdf)$`).test(row.objectKey) &&
         /^[a-f0-9]{64}$/.test(row.checksum) &&
         /^[a-f0-9]{64}$/.test(row.sourceFingerprint) &&
         Number.isSafeInteger(row.bytes) &&
@@ -58,12 +59,16 @@ export function validateExportRetention(value) {
 }
 /** Runs inside the caller's UTC, repeatable-read snapshot. An exceeded bound or
  * malformed row fails the capture; an incomplete inventory is never signed. */
-export async function captureExportRetention(client) {
+export async function captureExportRetention(client, scope = "development", expectedDatabaseId) {
   const identity = (
     await client.query("SELECT instance_id,environment FROM valo_runtime_identity WHERE singleton=true")
   ).rows;
   assert.ok(
-    identity.length === 1 && identity[0].environment === "development",
+    ["development", "production"].includes(scope) &&
+      identity.length === 1 &&
+      identity[0].environment === scope &&
+      (scope === "development" ||
+        (uuid.test(expectedDatabaseId) && expectedDatabaseId === identity[0].instance_id)),
     "RETENTION_SOURCE_IDENTITY_REQUIRED",
   );
   const rows = (
@@ -116,19 +121,22 @@ export async function captureExportRetention(client) {
             : "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
     };
   });
-  return validateExportRetention({
-    version: 1,
-    environment: "development",
-    complete: true,
-    databaseId: identity[0].instance_id,
-    entries,
-  });
+  return validateExportRetention(
+    {
+      version: 1,
+      environment: scope,
+      complete: true,
+      databaseId: identity[0].instance_id,
+      entries,
+    },
+    scope,
+  );
 }
 /** Missing/new generations, unresolved policy and invalid bindings stay held.
  * A newer journal never extends an earlier restored deadline. */
-export function planExportRetention(restored, current) {
-  validateExportRetention(restored);
-  validateExportRetention(current);
+export function planExportRetention(restored, current, scope = "development") {
+  validateExportRetention(restored, scope);
+  validateExportRetention(current, scope);
   assert.equal(restored.databaseId, current.databaseId, "RETENTION_DATABASE_MISMATCH");
   const index = new Map(current.entries.map((row) => [row.assetId, row]));
   return restored.entries.map((row) => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { BookOpen, ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
 import {
@@ -29,6 +29,9 @@ import {
   libraryFilters,
   libraryHref,
   typeName,
+  relatedStart,
+  relatedReason,
+  templateMode,
 } from "@/lib/library-filters";
 import { clippedSearch, SEARCH_LENGTH } from "@/lib/page-filters";
 import { pageTitle } from "@/lib/page-titles";
@@ -129,6 +132,7 @@ export function Library({
     go({ q: clippedSearch(draft) });
   }
   const activeFilterCount =
+    Number(!!filters.guided) +
     Number(type !== "all") +
     Number(Boolean(industry)) +
     Number(Boolean(category)) +
@@ -139,6 +143,7 @@ export function Library({
   const d = cat.data;
   // Catalogue API has a fixed 20-row page, including a short final page.
   const pageSize = 20;
+  const firstRelated = d && sort === "relevance" ? relatedStart(q, d.items) : -1;
   const hasMore = d ? d.page * pageSize < d.total : false;
 
   return (
@@ -276,6 +281,16 @@ export function Library({
             </select>
           </label>
         </div>
+        {(type === "template" || type === "all") && (
+          <label className="mt-3 inline-flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={!!filters.guided}
+              onChange={(event) => go({ type: "template", guided: event.target.checked ? "yes" : "" })}
+            />
+            Only show templates I can start from questions
+          </label>
+        )}
         <div
           className="mt-4 flex flex-wrap items-center gap-2"
           role="group"
@@ -323,6 +338,15 @@ export function Library({
           aria-label="Active filters"
           data-testid="list-active-filters"
         >
+          {filters.guided && (
+            <button
+              type="button"
+              className="pill pill-ink hover:bg-secondary"
+              onClick={() => go({ guided: "" })}
+            >
+              Guided templates <X className="h-3 w-3" aria-hidden />
+            </button>
+          )}
           {type !== "all" && (
             <button
               type="button"
@@ -419,6 +443,14 @@ export function Library({
             </button>
           </p>
         )}
+        {owned.statusFailed && (
+          <p role="alert" className="mb-3 text-sm">
+            Purchase availability could not be checked.{" "}
+            <button type="button" className="btn btn-secondary btn-sm" onClick={owned.retryStatus}>
+              Retry
+            </button>
+          </p>
+        )}
         {d && !cat.isError && (
           <>
             {d.closest && (
@@ -443,100 +475,143 @@ export function Library({
         ) : d && d.items.length > 0 ? (
           <>
             <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {d.items.map((it) => (
-                <li key={it.id} className="surface edition-card" data-testid={"card-item-" + it.id}>
-                  <Link
-                    href={
-                      it.href ??
-                      (["guidance", "article"].includes(it.type) ? "/resources/" : "/library/") +
-                        encodeURIComponent(it.slug)
-                    }
-                    className="flex flex-col rounded-[inherit] p-4 transition-colors hover:bg-secondary/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:p-5"
-                    data-testid={"link-item-" + it.slug}
-                  >
-                    {/* An industry page is listed under the industry's name, which is in lower case. */}
-                    <p className="font-display mb-2 text-[1.65rem] leading-tight sm:mt-4 sm:mb-0">
-                      {industryName(it.title)}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2 sm:order-first">
-                      <span className="eyebrow">{typeName(it.type, it.category)}</span>
-                      {industryLabel(it.industry, industryNames) && (
-                        <span className="pill pill-ink">{industryLabel(it.industry, industryNames)}</span>
+              {d.items.map((it, index) => (
+                <Fragment key={it.id}>
+                  {index === firstRelated && (
+                    <li className="col-span-full mt-2 border-t border-border pt-3">
+                      <h2 className="font-display text-2xl">Related results</h2>
+                      <p className="text-sm text-muted-foreground">
+                        These results match some of your words or use them outside the title.
+                      </p>
+                    </li>
+                  )}
+                  <li key={it.id} className="surface edition-card" data-testid={"card-item-" + it.id}>
+                    <Link
+                      href={
+                        it.href ??
+                        (["guidance", "article"].includes(it.type) ? "/resources/" : "/library/") +
+                          encodeURIComponent(it.slug)
+                      }
+                      className="flex flex-col rounded-[inherit] p-4 transition-colors hover:bg-secondary/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:p-5"
+                      data-testid={"link-item-" + it.slug}
+                    >
+                      {/* An industry page is listed under the industry's name, which is in lower case. */}
+                      <p className="font-display mb-2 text-[1.65rem] leading-tight sm:mt-4 sm:mb-0">
+                        {industryName(it.title)}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 sm:order-first">
+                        <span className="eyebrow">{typeName(it.type, it.category)}</span>
+                        {industryLabel(it.industry, industryNames) && (
+                          <span className="pill pill-ink">{industryLabel(it.industry, industryNames)}</span>
+                        )}
+                        {it.access && (
+                          <span
+                            className={it.access === "premium" ? "pill pill-ochre" : "pill pill-forest"}
+                            data-testid="card-access"
+                          >
+                            {it.access === "premium" ? "Premium" : "Free"}
+                            {it.type === "template" &&
+                              it.access === "premium" &&
+                              it.amountKobo !== undefined &&
+                              ` · ${formatNaira(it.amountKobo)}`}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{it.summary}</p>
+                      {firstRelated >= 0 && index >= firstRelated && (
+                        <p className="mt-3 text-sm text-muted-foreground" data-testid="match-reason">
+                          {relatedReason(q, it)}
+                        </p>
                       )}
-                      {it.access && (
-                        <span
-                          className={it.access === "premium" ? "pill pill-ochre" : "pill pill-forest"}
-                          data-testid="card-access"
-                        >
-                          {it.access === "premium" ? "Premium" : "Free"}
-                          {it.type === "template" &&
-                            it.access === "premium" &&
-                            it.amountKobo !== undefined &&
-                            ` · ${formatNaira(it.amountKobo)}`}
+                      {q && it.type !== "template" && (
+                        <span className="mt-3 text-sm font-medium text-primary underline underline-offset-4">
+                          {it.type === "industry"
+                            ? "Explore industry"
+                            : it.type === "service"
+                              ? "View enquiry options"
+                              : "Read guide"}
                         </span>
                       )}
-                    </div>
-                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{it.summary}</p>
-                  </Link>
-                  {it.type === "template" && it.access === "premium" && (
-                    <PremiumTemplateCardAction
-                      item={it}
-                      owned={owned.editions}
-                      checkout={
-                        owned.checking || owned.failed || identity.status === "unknown"
-                          ? "closed"
-                          : owned.checkout
-                      }
-                    />
-                  )}
-                  {it.type === "template" && it.access === "free" && it.freeDownloadPath && (
-                    <div className="px-5 pb-5">
-                      <Link
-                        href={signedIn ? it.freeDownloadPath : templateDownloadSignInPath(it.id, it.slug)}
-                        className="btn btn-ghost btn-sm"
-                        data-testid="card-download"
-                        onClick={
-                          signedIn
-                            ? async (event) => {
-                                if (
-                                  event.metaKey ||
-                                  event.ctrlKey ||
-                                  event.shiftKey ||
-                                  event.altKey ||
-                                  event.button !== 0
-                                )
-                                  return;
-                                event.preventDefault();
-                                if (downloadingId === it.id) return;
-                                setDownloadError(null);
-                                setDownloadingId(it.id);
-                                try {
-                                  const ext = it.downloadFormat === "pdf" ? "pdf" : "docx";
-                                  const outcome = await downloadAuthenticatedFile(
-                                    basePath + it.freeDownloadPath!,
-                                    `${it.slug || "template"}.${ext}`,
-                                  );
-                                  if (!outcome.ok) setDownloadError(outcome.message);
-                                } finally {
-                                  setDownloadingId(null);
-                                }
-                              }
-                            : undefined
+                      {it.type === "template" && it.access && (
+                        <p className="mt-3 text-sm font-medium text-primary">
+                          {it.downloadFormat && (it.downloadFormat === "docx" ? "Word · " : "PDF · ")}
+                          {templateMode(it)}
+                          {q && !it.freeDownloadPath && !it.priceId && !owned.editions.has(it.id) && (
+                            <span className="mt-2 block underline underline-offset-4">View template</span>
+                          )}
+                        </p>
+                      )}
+                    </Link>
+                    {it.type === "template" && it.access === "premium" && (
+                      <PremiumTemplateCardAction
+                        item={it}
+                        signedOut={!signedIn}
+                        paused={
+                          owned.statusReady && !owned.failed && !owned.checking && owned.checkout === "closed"
                         }
-                      >
-                        {signedIn
-                          ? downloadingId === it.id
-                            ? "Downloading…"
-                            : "Download"
-                          : "Sign in to download"}
-                        {it.downloadFormat &&
-                          downloadingId !== it.id &&
-                          (it.downloadFormat === "docx" ? " Word template" : " PDF template")}
-                        <span className="sr-only"> {it.title}</span>
-                      </Link>
-                    </div>
-                  )}
-                </li>
+                        owned={owned.editions}
+                        checkout={
+                          owned.checking || owned.failed || identity.status === "unknown"
+                            ? "closed"
+                            : owned.checkout
+                        }
+                      />
+                    )}
+                    {it.type === "template" && it.access === "free" && it.freeDownloadPath && (
+                      <div className="flex flex-wrap items-center gap-2 px-5 pb-5">
+                        <Link
+                          href={signedIn ? it.freeDownloadPath : templateDownloadSignInPath(it.id, it.slug)}
+                          className="btn btn-ghost btn-sm"
+                          data-testid="card-download"
+                          onClick={
+                            signedIn
+                              ? async (event) => {
+                                  if (
+                                    event.metaKey ||
+                                    event.ctrlKey ||
+                                    event.shiftKey ||
+                                    event.altKey ||
+                                    event.button !== 0
+                                  )
+                                    return;
+                                  event.preventDefault();
+                                  if (downloadingId === it.id) return;
+                                  setDownloadError(null);
+                                  setDownloadingId(it.id);
+                                  try {
+                                    const ext = it.downloadFormat === "pdf" ? "pdf" : "docx";
+                                    const outcome = await downloadAuthenticatedFile(
+                                      basePath + it.freeDownloadPath!,
+                                      `${it.slug || "template"}.${ext}`,
+                                    );
+                                    if (!outcome.ok) setDownloadError(outcome.message);
+                                  } finally {
+                                    setDownloadingId(null);
+                                  }
+                                }
+                              : undefined
+                          }
+                        >
+                          {signedIn
+                            ? downloadingId === it.id
+                              ? "Downloading…"
+                              : "Download"
+                            : "Sign in to download"}
+                          {it.downloadFormat &&
+                            downloadingId !== it.id &&
+                            (it.downloadFormat === "docx" ? " Word template" : " PDF template")}
+                          <span className="sr-only"> {it.title}</span>
+                        </Link>
+                        <Link
+                          href={"/library/" + encodeURIComponent(it.slug) + "#use-template"}
+                          className="btn btn-secondary btn-sm"
+                        >
+                          Make in Valo<span className="sr-only"> {it.title}</span>
+                        </Link>
+                      </div>
+                    )}
+                  </li>
+                </Fragment>
               ))}
             </ul>
             {downloadError && (

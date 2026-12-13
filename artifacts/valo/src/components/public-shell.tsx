@@ -24,7 +24,15 @@ function HomeLink() {
  * the menu button, the current section in the header, and the account links and dock, which change
  * for a signed-in visitor only once the identity provider has loaded after the page.
  */
-export function PublicShell({ nonce, children }: { nonce?: string | undefined; children: ReactNode }) {
+export function PublicShell({
+  nonce,
+  children,
+  browseOnly,
+}: {
+  nonce?: string | undefined;
+  children: ReactNode;
+  browseOnly: boolean;
+}) {
   return (
     <div className="flex min-h-[100dvh] flex-col">
       <a
@@ -39,7 +47,7 @@ export function PublicShell({ nonce, children }: { nonce?: string | undefined; c
         row={
           <>
             <HomeLink />
-            <PrimaryNav />
+            <PrimaryNav browseOnly={browseOnly} />
             <div className="hidden items-center gap-2 lg:flex">
               <QuickFinderTrigger />
               <AccountLinks place="header" />
@@ -48,7 +56,7 @@ export function PublicShell({ nonce, children }: { nonce?: string | undefined; c
         }
         menu={
           <>
-            <MobileNav />
+            <MobileNav browseOnly={browseOnly} />
             <div className="mt-4 flex flex-wrap gap-2">
               <AccountLinks place="menu" />
             </div>
@@ -62,8 +70,8 @@ export function PublicShell({ nonce, children }: { nonce?: string | undefined; c
       <main id="main-content" tabIndex={-1} className="flex-1 pb-24 outline-none lg:pb-0">
         {children}
       </main>
-      <SiteFooter LinkTo={PublicLink} wordmark={<HomeLink />} />
-      <MobileDock />
+      <SiteFooter LinkTo={PublicLink} wordmark={<HomeLink />} browseOnly={browseOnly} />
+      <MobileDock browseOnly={browseOnly} />
       <QuickFinderDialog mode="public" />
       <IdentityLoader nonce={nonce} />
     </div>

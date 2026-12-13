@@ -82,6 +82,9 @@ export const answers: Record<string, unknown> = {
     page: 1,
     heldTemplates: 0,
   }),
+  "GET /public/resource-summaries": api.ListResourceSummariesResponse.parse(
+    resources.map((r) => ({ ...r, sourceCount: r.sources.length })),
+  ),
   "GET /public/resources": api.ListReleasedResourcesResponse.parse(resources),
   [`GET /public/resources/${resources[0]!.slug}`]: api.GetReleasedResourceResponse.parse(resources[0]),
   [`GET /public/templates/${items[0]!.slug}`]: api.GetReleasedTemplateResponse.parse({

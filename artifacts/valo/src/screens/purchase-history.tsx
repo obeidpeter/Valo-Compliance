@@ -10,6 +10,8 @@ import {
   getListOwnedTemplateEditionsQueryKey,
   getListFormTemplatesQueryKey,
   createCommerceOrder,
+  type BundleOffer,
+  type TemplateOffer,
 } from "@workspace/api-client-react";
 import { DisputeFormsBoundary } from "@/components/dispute-workflows";
 import { PaymentReturn } from "@/components/payment-return";
@@ -20,7 +22,7 @@ import { EmptyState, ErrorState, Notice, Skel } from "@/components/states";
 import { describeError } from "@/lib/api";
 import { formatNaira } from "@/lib/format";
 import { randomUuid } from "@/lib/idempotency";
-import { hasActivePurchaseWork } from "@/lib/purchase-state";
+import { hasActivePurchaseWork, offerTerms } from "@/lib/purchase-state";
 
 export function PurchaseHistoryPage() {
   return (
@@ -52,8 +54,7 @@ function PurchaseHistoryContent() {
       refetchOnWindowFocus: true,
     },
   });
-  const [licences, setLicences] = useState<Record<string, boolean>>({}),
-    [busy, setBusy] = useState(false),
+  const [busy, setBusy] = useState(false),
     [error, setError] = useState<string | null>(null),
     [bundleError, setBundleError] = useState<string | null>(null);
   const [keys] = useState(() => new Map<string, string>());
@@ -230,36 +231,15 @@ function PurchaseHistoryContent() {
                             View your existing order
                           </a>
                         ) : checkoutOpen ? (
-                          <>
-                            <label className="my-3 flex items-start gap-2 text-sm">
-                              <input
-                                type="checkbox"
-                                checked={licences[`${p.id}:${p.licenceVersion}`] ?? false}
-                                onChange={(e) =>
-                                  setLicences((s) => ({
-                                    ...s,
-                                    [`${p.id}:${p.licenceVersion}`]: e.target.checked,
-                                  }))
-                                }
-                              />
-                              I accept this version of the licence for this business.
-                            </label>
-                            <button
-                              type="button"
-                              disabled={busy || !licences[`${p.id}:${p.licenceVersion}`]}
-                              className="btn btn-primary"
-                              onClick={() =>
-                                void saveOrder(
-                                  `${p.id}:${p.licenceVersion}:${carries}`,
-                                  { priceId: p.id },
-                                  p.licenceVersion,
-                                  setError,
-                                )
-                              }
-                            >
-                              {test ? "Save test order" : "Save order"}
-                            </button>
-                          </>
+                          <OfferAcceptance
+                            offer={p}
+                            carries={carries}
+                            test={test}
+                            busy={busy}
+                            save={(terms) =>
+                              void saveOrder(terms, { priceId: p.id }, p.licenceVersion, setError)
+                            }
+                          />
                         ) : (
                           <p className="mt-3 text-sm text-muted-foreground">
                             Checkout is unavailable here. You can read the price and licence above.
@@ -310,36 +290,15 @@ function PurchaseHistoryContent() {
                             View your existing order
                           </a>
                         ) : checkoutOpen ? (
-                          <>
-                            <label className="my-3 flex items-start gap-2 text-sm">
-                              <input
-                                type="checkbox"
-                                checked={licences[`bundle:${b.id}:${b.licenceVersion}`] ?? false}
-                                onChange={(e) =>
-                                  setLicences((s) => ({
-                                    ...s,
-                                    [`bundle:${b.id}:${b.licenceVersion}`]: e.target.checked,
-                                  }))
-                                }
-                              />
-                              I accept this version of the licence for this business.
-                            </label>
-                            <button
-                              type="button"
-                              disabled={busy || !licences[`bundle:${b.id}:${b.licenceVersion}`]}
-                              className="btn btn-primary"
-                              onClick={() =>
-                                void saveOrder(
-                                  `bundle:${b.id}:${b.licenceVersion}:${carries}`,
-                                  { bundleId: b.id },
-                                  b.licenceVersion,
-                                  setBundleError,
-                                )
-                              }
-                            >
-                              {test ? "Save test order" : "Save order"}
-                            </button>
-                          </>
+                          <OfferAcceptance
+                            offer={b}
+                            carries={carries}
+                            test={test}
+                            busy={busy}
+                            save={(terms) =>
+                              void saveOrder(terms, { bundleId: b.id }, b.licenceVersion, setBundleError)
+                            }
+                          />
                         ) : (
                           <p className="mt-3 text-sm text-muted-foreground">
                             Checkout is unavailable here. You can read the price and licence above.
@@ -412,5 +371,54 @@ function PurchaseHistoryContent() {
         </>
       )}
     </div>
+  );
+}
+
+function OfferAcceptance({
+  offer,
+  carries,
+  test,
+  busy,
+  save,
+}: {
+  offer: TemplateOffer | BundleOffer;
+  carries: boolean;
+  test: boolean;
+  busy: boolean;
+  save: (terms: string) => void;
+}) {
+  const terms = offerTerms(offer, carries, test);
+  const [consent, setConsent] = useState({ terms, accepted: false, changed: false });
+  // Reset during render, before the person can submit an updated offer. Returning to
+  // a previous set of terms must not revive the previous checkmark either.
+  if (consent.terms !== terms) {
+    setConsent({ terms, accepted: false, changed: true });
+  }
+  const accepted = consent.terms === terms && consent.accepted;
+  return (
+    <>
+      {consent.changed && (
+        <p role="status" className="mt-3 text-sm font-medium">
+          The offer changed. Check the price, included editions and licence again before accepting.
+        </p>
+      )}
+      <label className="my-3 flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={accepted}
+          disabled={busy}
+          onChange={(e) => setConsent({ terms, accepted: e.target.checked, changed: false })}
+        />
+        I accept this version of the licence for this business.
+      </label>
+      <button
+        type="button"
+        disabled={busy || !accepted}
+        className="btn btn-primary"
+        onClick={() => save(terms)}
+      >
+        {test ? "Save test order" : "Save order"}
+      </button>
+    </>
   );
 }
