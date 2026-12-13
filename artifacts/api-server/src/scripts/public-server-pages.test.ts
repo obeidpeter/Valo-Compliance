@@ -1960,6 +1960,53 @@ test("the invoice example opens below the header with clear click targets and re
   }
 });
 
+test("the phone invoice keeps text in view and only wide tables scroll sideways", async () => {
+  const { page, close, errors } = await web.open("/", {
+    viewport: { width: 390, height: 844 },
+    reducedMotion: "reduce",
+  });
+  try {
+    await ready(page);
+    await page.getByRole("link", { name: "Try an invoice" }).click();
+    const paper = page.getByTestId("preview-doc");
+    await expect(paper).toBeVisible();
+    await page.evaluate("document.fonts.ready.then(() => true)");
+    await atRest(page);
+    for (const width of [390, 320, 768]) {
+      await page.setViewportSize({ width, height: 844 });
+      await atRest(page);
+      const dimensions = await paper.evaluate((doc) => {
+        const paragraphs = [...doc.querySelectorAll("p")];
+        const tables = [...doc.querySelectorAll("table")].map((table) => ({
+          columns: table.rows[0]?.cells.length,
+          fits: table.parentElement!.scrollWidth <= table.parentElement!.clientWidth + 1,
+        }));
+        return {
+          fits: [doc, doc.parentElement!, ...paragraphs].every((el) => el.scrollWidth <= el.clientWidth + 1),
+          paragraphs: paragraphs.length,
+          tables,
+        };
+      });
+      assert.ok(dimensions.fits && dimensions.paragraphs, "The full sheet must fit at " + width);
+      if (width === 390) {
+        assert.ok(dimensions.tables.some((table) => table.columns === 2 && table.fits));
+        assert.ok(dimensions.tables.some((table) => table.columns === 4 && !table.fits));
+        const wide = paper
+          .getByRole("region")
+          .filter({ has: page.locator("tr > :nth-child(4)") })
+          .first();
+        await wide.focus();
+        await wide.press("ArrowRight");
+        await expect.poll(() => wide.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+        assert.equal(await paper.evaluate((doc) => doc.parentElement!.scrollLeft), 0);
+      }
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
 /** Hold only the local browser scripts. The visitor can already edit the search box that arrived
  * in the HTML. The first interactive render must honour that edit, including clearing a shared URL. */
 for (const [path, field, search] of [

@@ -115,7 +115,8 @@ export function DocPreview({
           ))}
         </dl>
       )}
-      <div className="mt-8 grid gap-4 text-[1.05rem] leading-relaxed">
+      {/* Keep a wide table inside its own scroll region so other blocks still wrap to the sheet. */}
+      <div className="mt-8 grid grid-cols-1 gap-4 text-[1.05rem] leading-relaxed">
         {page.blocks.map((b, index) => {
           const cells = places?.[b.id];
           const drawn =
@@ -146,7 +147,12 @@ export function DocPreview({
                 aria-label={"Document table " + (index + 1)}
                 tabIndex={0}
               >
-                <table className="w-full min-w-[30rem] table-fixed border-collapse font-sans text-sm">
+                <table
+                  className={cn(
+                    "w-full table-fixed border-collapse font-sans text-sm",
+                    b.rows[0]?.length === 2 ? "min-w-[13rem]" : "min-w-[30rem]",
+                  )}
+                >
                   {b.headerRows && b.rows.length > 0 && (
                     <thead>
                       <tr>
