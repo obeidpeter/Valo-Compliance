@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useBrowseOnly } from "@/islands/public-providers";
 import { useSearchParams } from "next/navigation";
 import { ArrowRight, BookOpen, Clock, ExternalLink, FileX, Printer, Scale, Search, X } from "lucide-react";
@@ -39,6 +39,7 @@ import { startPath } from "@/lib/landing-tasks";
 import { fromServer } from "@/lib/server-data";
 import { SEARCH_LENGTH, filteredHref, pickedFilter, typedSearch } from "@/lib/page-filters";
 import { useAddressFilters } from "@/lib/use-address-filters";
+import { useSearchInput } from "@/lib/use-search-input";
 import { ANY_DOCUMENT, signUpFor } from "@/lib/start";
 import { updatedLine } from "@/lib/library-change";
 import { pageHeadings, relatedTemplatesHint, sourceLine } from "@/lib/guidance-record";
@@ -58,7 +59,7 @@ export function Resources({ initial }: { initial?: ResourceSummary[] | undefined
   const selectedIndustry = address.filters.industry,
     selectedKind = address.filters.kind,
     searchQuery = address.draft;
-  const searchRef = useRef<HTMLInputElement>(null);
+  const searchRef = useSearchInput(address.setDraft);
   const industries = [...new Set(items.flatMap((r) => r.industrySlugs))].sort();
   const availableKinds = [...new Set(items.map((r) => r.kind))].filter(
     (kind): kind is ReleasedResourceKind => kind in KIND_LABEL,
@@ -95,7 +96,7 @@ export function Resources({ initial }: { initial?: ResourceSummary[] | undefined
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [items.length]);
+  }, [items.length, searchRef]);
   const hasActiveFilter = Boolean(selected || selectedKind || trimmedSearch);
   return (
     <div className="mx-auto max-w-7xl px-5 py-7 sm:py-14 lg:px-8">

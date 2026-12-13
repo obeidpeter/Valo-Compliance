@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Search, X } from "lucide-react";
 import { SEARCH_LENGTH } from "@/lib/page-filters";
 import { useAddressFilters } from "@/lib/use-address-filters";
+import { useSearchInput } from "@/lib/use-search-input";
 
 /**
  * Progressive client-side filter for the server-rendered Help questions. Operates directly on the
@@ -16,7 +17,7 @@ export function HelpFilter({ total }: { total: number }) {
   const query = address.draft;
   const term = query.trim().toLowerCase();
   const [result, setResult] = useState<{ term: string; matches: number } | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useSearchInput(address.setDraft);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -28,7 +29,7 @@ export function HelpFilter({ total }: { total: number }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [inputRef]);
 
   useEffect(() => {
     const groups = document.querySelectorAll<HTMLElement>("[data-help-group]");

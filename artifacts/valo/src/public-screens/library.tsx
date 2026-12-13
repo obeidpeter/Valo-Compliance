@@ -34,6 +34,7 @@ import {
   templateMode,
 } from "@/lib/library-filters";
 import { clippedSearch, SEARCH_LENGTH } from "@/lib/page-filters";
+import { useSearchInput } from "@/lib/use-search-input";
 import { pageTitle } from "@/lib/page-titles";
 import { fromServer } from "@/lib/server-data";
 import { ANY_DOCUMENT, signUpFor } from "@/lib/start";
@@ -72,7 +73,7 @@ export function Library({
   // Any other change to the address's search, such as the Back button's, refills the box. The box's
   // own does not: a space typed at the end of a word stays there for the next word.
   const typed = useRef(q);
-  const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchInputRef = useSearchInput(setDraft);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const identity = useIdentity();
@@ -101,7 +102,7 @@ export function Library({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [searchInputRef]);
 
   const params = catalogueParams(filters);
   const cat = useListPublicCatalogue(params, {
