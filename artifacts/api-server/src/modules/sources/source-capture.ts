@@ -15,6 +15,7 @@ import { extractSource, EXTRACTION_VERSION } from "./source-extract";
 import { storeSourceSnapshot } from "./source-storage";
 import { instrumentIdentity } from "./source-identity";
 import { assertCapability } from "../../platform/profile-capabilities";
+import { manualLabourRetrievalUrl } from "../../platform/manual-labour-source";
 
 /** A trusted operator may retain the two NDPC instruments from their official addresses.
  * The receipt records the original retrieval date. The amendment record supplies the independent,
@@ -61,15 +62,6 @@ export async function readRetainedOfficialPdf(leadId: string, dir: string, pinne
 // NIPC's mobile host stopped presenting a trusted certificate. The original URL remains part
 // of the signed evidence. Accept exactly its reviewed bytes on the Commission's main host and
 // retain the actual retrieval address as well. Never follow a cross-host redirect or relax TLS.
-const labourFile = "https://nipc.gov.ng/assets/resources/labour-act/labour-act.pdf";
-const labourPin = "ee8bf3aa6607d6322327b51cc882f139d3e9a3c5bff9243b360dc122daae3eb6";
-
-export function manualLabourRetrievalUrl(signedUrl: string, pin: string | undefined) {
-  return signedUrl === "https://m.nipc.gov.ng/assets/resources/labour-act/labour-act.pdf" && pin === labourPin
-    ? labourFile
-    : undefined;
-}
-
 export async function readManualLabourFile(pin: string | undefined, send?: SourceTransport) {
   assertCapability("content-tools");
   const exact = manualLabourRetrievalUrl(referenceFor("NIPC-LABOUR-ACT").url, pin);
@@ -77,9 +69,9 @@ export async function readManualLabourFile(pin: string | undefined, send?: Sourc
   const result = await fetchRegisteredSource(exact, send);
   if (
     result.status !== 200 ||
-    result.finalUrl !== labourFile ||
+    result.finalUrl !== exact ||
     result.mime !== "application/pdf" ||
-    createHash("sha256").update(result.bytes).digest("hex") !== labourPin
+    createHash("sha256").update(result.bytes).digest("hex") !== pin
   )
     throw new SourceFailure("SOURCE_NIPC_EDITION_CHANGED");
   return result;

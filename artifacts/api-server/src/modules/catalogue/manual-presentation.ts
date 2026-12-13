@@ -1,6 +1,6 @@
 import { baselineTemplates, libraryTemplateStatement } from "@workspace/valo-core";
 import { isManualTemplate, type releasedManualEntries } from "../manual-library";
-import { manualLabourRetrievalUrl } from "../sources";
+import { manualLabourRetrievalUrl } from "../../platform/manual-labour-source";
 import { templateCategory, type ReleasedLibraryItem } from "./valo-catalogue";
 import { templatePreview } from "./template-preview";
 import { publicSummary } from "./summary";
