@@ -1,5 +1,6 @@
 import { baselineTemplates, libraryTemplateStatement } from "@workspace/valo-core";
 import { isManualTemplate, type releasedManualEntries } from "../manual-library";
+import { manualLabourRetrievalUrl } from "../sources";
 import { templateCategory, type ReleasedLibraryItem } from "./valo-catalogue";
 import { templatePreview } from "./template-preview";
 import { publicSummary } from "./summary";
@@ -59,12 +60,14 @@ function guidanceRecord(row: PublicRevision, released: readonly PublicRevision[]
  * where the source check it was released on kept them. */
 const publicSource = ({
   url,
+  rawSha256,
   title,
   locator,
   issuingBody,
   effectiveFrom,
 }: NonNullable<PublicRevision["regulatorySources"]>[number]) => ({
-  url,
+  // An arbitrary retrieval URL in a receipt is never a link target.
+  url: manualLabourRetrievalUrl(url, rawSha256) ?? url,
   title,
   locator,
   ...(issuingBody ? { issuingBody } : {}),

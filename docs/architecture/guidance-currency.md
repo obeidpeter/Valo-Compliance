@@ -74,6 +74,35 @@ within the five the queue allows a job. It runs in development only, as the owne
 database that already has the worker's schedules gets the new one when the reviewed queue setup
 (`queue:apply-development`) is run again. Until then nothing checks on a schedule, as today.
 
+#### Renewing a manual guide's amendment record
+
+Open the exact version that readers see. Check its claims against each named passage and
+look for changes in the issuing body's publications and the relevant legislative indexes.
+Record the place, URL, retrieval time, response digest, what was found and the limits of the
+search. A draft bill or consultation is insufficient evidence that an amendment took effect.
+For a scanned law, read the printed pages. For a script-loaded index, check the entries and
+the individual files as well as the page that loads them.
+
+The development checker uses `manual-guidance/manual-amendments.ts` for the manual guides.
+A later search applies to one instrument, registered address and file digest together. It
+preserves the commencement dates, section limits and conflicts in the original record. The
+earliest search in a set determines its 30-day limit. The Commission's consumer Gazette also
+requires the exact article digest and page comparison. A receipt from before the comparison
+cannot gain the later expiry. Checker rules and the independently reviewed route keep their
+own records.
+
+For the Labour Act, the signed reference is the Commission's mobile address. The Commission's
+main address may supply only the identical registered PDF. The receipt records the retrieval
+address separately. Readers get that working link only for the known URL and file digest.
+The five passages still require a separate match to the Ministry's copy. A wrong address,
+different bytes or a missing Ministry passage holds the check.
+
+After the monthly review, run `pnpm --filter @workspace/api-server guidance:check-manual-sources --all`
+in development. Inspect holds and compare the results with the signed versions. A passing
+check never signs an article, alters its text, starts a worker or writes to another environment.
+Staging needs a separate approved transfer of the matching receipts. Keep any unresolved item
+out of a transfer and retain the previous history.
+
 ### 2. Every other entry has a review date (EDP-011)
 
 - An entry other than a regulatory guide is due for review 90 days after it was published or last

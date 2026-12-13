@@ -51,6 +51,40 @@ import {
 } from "@workspace/api-zod";
 import { registeredManualGuidance } from "../modules/manual-guidance/regulatory-evidence";
 
+test("the manual NIPC read requires the known pin, exact address and exact PDF", async () => {
+  const { readManualLabourFile } = await import("../modules/sources");
+  const pin = "ee8bf3aa6607d6322327b51cc882f139d3e9a3c5bff9243b360dc122daae3eb6";
+  const expected = "https://nipc.gov.ng/assets/resources/labour-act/labour-act.pdf";
+  const changed = {
+    status: 200,
+    mime: "application/pdf",
+    location: undefined,
+    bytes: Buffer.from("%PDF-changed"),
+  };
+  for (const invalid of [undefined, "c".repeat(64)])
+    await assert.rejects(
+      readManualLabourFile(invalid, () => assert.fail("Unknown edition requested")),
+      /SOURCE_NIPC_EDITION_UNKNOWN/,
+    );
+  await assert.rejects(
+    readManualLabourFile(pin, (url) => {
+      assert.equal(url.href, expected);
+      return Promise.resolve(changed);
+    }),
+    /SOURCE_NIPC_EDITION_CHANGED/,
+  );
+  await assert.rejects(
+    readManualLabourFile(pin, () =>
+      Promise.resolve({
+        ...changed,
+        status: 302,
+        location: "https://other.example.com/act.pdf",
+      }),
+    ),
+    /SOURCE_REDIRECT_NOT_ALLOWLISTED/,
+  );
+});
+
 test("consumer Gazette checks bind the exact reviewed pages and expire when the amendment search expires", async () => {
   const { checkConsumerGazette } = await import("../modules/manual-guidance/consumer-gazette");
   const { readGuidanceIntake } = await import("../modules/publication");
@@ -73,6 +107,15 @@ test("consumer Gazette checks bind the exact reviewed pages and expire when the 
         .length,
     );
     assert.ok(checkConsumerGazette(id, section.body, observed, new Date("2027-01-01")).holds.length);
+    const fresh = { ...observed, checkedAt: "2026-12-13T17:35:00Z" };
+    const renewed = checkConsumerGazette(id, section.body, fresh, new Date(fresh.checkedAt));
+    assert.deepEqual(renewed.holds, []);
+    const expiry = new Date(renewed.sources[0]!.validThrough);
+    assert.equal(expiry.toISOString(), "2027-01-12T17:02:19.020Z");
+    assert.ok(checkConsumerGazette(id, section.body, fresh, expiry).holds.length);
+    assert.ok(
+      checkConsumerGazette(id, section.body + " amendment", fresh, new Date(fresh.checkedAt)).holds.length,
+    );
   }
 });
 

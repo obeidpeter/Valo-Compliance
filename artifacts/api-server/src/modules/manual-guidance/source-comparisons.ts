@@ -3,12 +3,12 @@ import type { ManualRegulatorySource } from "@workspace/db";
 import {
   AMENDMENT_RECORD_DAYS,
   capturedGuidePassages,
-  guideAmendmentRecords,
   guidePassageIds,
   type AmendmentRecord,
   type GuidePassages,
 } from "../publication";
 import type { readManualOfficialSource } from "../sources";
+import { manualGuideAmendmentRecords } from "./manual-amendments";
 
 type Capture = Awaited<ReturnType<typeof readManualOfficialSource>>;
 const jointPageTextSha256 = "976849d7a83b7045ba28d6d8db4a9ccbfcb42c8b7ce6e346d274424d9554359d";
@@ -88,7 +88,7 @@ export function compareManualEmployment(
   passages: GuidePassages,
 ): { records?: readonly AmendmentRecord[]; sources: ManualRegulatorySource[]; holds: string[] } {
   if (!hasMinistryComparison(id)) return { sources: [], holds: [] };
-  const base = guideAmendmentRecords.find((r) => r.instrument === "NIPC-LABOUR-ACT");
+  const base = manualGuideAmendmentRecords.find((r) => r.instrument === "NIPC-LABOUR-ACT");
   const ministry = captures.find((c) => c.leadId === "NELEX-LABOUR-ACT" && c.url === manualMinistryLabourUrl);
   const registered = captures.find((c) => c.leadId === "NIPC-LABOUR-ACT");
   const keys = guidePassageIds(id);
@@ -124,7 +124,7 @@ export function compareManualEmployment(
       },
     ],
     limits:
-      "Only the sections, definition, amendment and published Assembly indexes identified in the 22 November comparison were checked. The guides do not determine individual coverage or interpret union contributions. The Assembly’s damaged amendment file was not used as readable text.",
+      "The December searches cover the passages and amendment in the November comparison. The guides do not determine individual coverage or interpret union contributions. The Assembly’s damaged amendment file was not used as readable text.",
   };
   const validThrough = new Date(
     Math.min(...record.searches.map((s) => Date.parse(s.searchedAt))) + AMENDMENT_RECORD_DAYS * 86_400_000,

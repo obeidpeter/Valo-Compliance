@@ -18,6 +18,8 @@ const bytes = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () =>
 
 export type ManualRegulatorySource = {
   url: string;
+  /** The exact approved alternate address used to retrieve a byte-identical signed file. */
+  retrievalUrl?: string;
   title: string;
   locator: string;
   rawSha256: string;

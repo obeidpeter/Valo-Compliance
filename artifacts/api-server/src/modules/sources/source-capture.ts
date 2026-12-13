@@ -58,10 +58,38 @@ export async function readRetainedOfficialPdf(leadId: string, dir: string, pinne
   };
 }
 
+// NIPC's mobile host stopped presenting a trusted certificate. The original URL remains part
+// of the signed evidence. Accept exactly its reviewed bytes on the Commission's main host and
+// retain the actual retrieval address as well. Never follow a cross-host redirect or relax TLS.
+const labourFile = "https://nipc.gov.ng/assets/resources/labour-act/labour-act.pdf";
+const labourPin = "ee8bf3aa6607d6322327b51cc882f139d3e9a3c5bff9243b360dc122daae3eb6";
+
+export function manualLabourRetrievalUrl(signedUrl: string, pin: string | undefined) {
+  return signedUrl === "https://m.nipc.gov.ng/assets/resources/labour-act/labour-act.pdf" && pin === labourPin
+    ? labourFile
+    : undefined;
+}
+
+export async function readManualLabourFile(pin: string | undefined, send?: SourceTransport) {
+  assertCapability("content-tools");
+  const exact = manualLabourRetrievalUrl(referenceFor("NIPC-LABOUR-ACT").url, pin);
+  if (!exact) throw new SourceFailure("SOURCE_NIPC_EDITION_UNKNOWN");
+  const result = await fetchRegisteredSource(exact, send);
+  if (
+    result.status !== 200 ||
+    result.finalUrl !== labourFile ||
+    result.mime !== "application/pdf" ||
+    createHash("sha256").update(result.bytes).digest("hex") !== labourPin
+  )
+    throw new SourceFailure("SOURCE_NIPC_EDITION_CHANGED");
+  return result;
+}
+
 /** A one-off read for a manual source check. It neither registers a watch nor starts a worker. */
 export async function readManualOfficialSource(leadId: string, pinnedSha256?: string) {
   assertCapability("content-tools");
-  const response = await fetchOfficialSource(leadId);
+  const isLabour = leadId === "NIPC-LABOUR-ACT";
+  const response = isLabour ? await readManualLabourFile(pinnedSha256) : await fetchOfficialSource(leadId);
   const dir = setting("VALO_MANUAL_OFFICIAL_CAPTURE_DIR");
   if (response.status === 403 && pinnedSha256 && dir && ["S04", "S05"].includes(leadId))
     return readRetainedOfficialPdf(leadId, dir, pinnedSha256, new Date());
@@ -70,6 +98,7 @@ export async function readManualOfficialSource(leadId: string, pinnedSha256?: st
   return {
     leadId,
     url: referenceFor(leadId).url,
+    ...(isLabour ? { retrievalUrl: response.finalUrl } : {}),
     checkedAt: response.fetchedAt.toISOString(),
     retrieval: "official_url" as const,
     rawChecksum: createHash("sha256").update(response.bytes).digest("hex"),

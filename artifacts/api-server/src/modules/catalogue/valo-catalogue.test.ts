@@ -393,6 +393,21 @@ test("a regulatory guide's page shows its record, its released related templates
   ]);
   // With no released template among its related ones, it links none.
   assert.equal(manualResource(guide).relatedTemplates, undefined);
+  const signed = {
+    ...source,
+    url: "https://m.nipc.gov.ng/assets/resources/labour-act/labour-act.pdf",
+    rawSha256: "ee8bf3aa6607d6322327b51cc882f139d3e9a3c5bff9243b360dc122daae3eb6",
+    retrievalUrl: "https://untrusted.example/act.pdf",
+  };
+  const linked = manualResource({
+    ...guide,
+    regulatorySources: [signed, { ...signed, rawSha256: "c".repeat(64) }, { ...signed, url: source.url }],
+  });
+  assert.deepEqual(
+    linked.sources.map((s) => s.url),
+    ["https://nipc.gov.ng/assets/resources/labour-act/labour-act.pdf", signed.url, source.url],
+  );
+  assert.ok(linked.sources.every((s) => !("retrievalUrl" in s) && !("rawSha256" in s)));
   // A guide released before its record was kept shows none of it, and keeps its fixed scope.
   const older = manualResource({ ...guide, appliesTo: null, actionEvidence: null, relatedTemplates: null });
   assert.equal(older.appliesTo, undefined);
