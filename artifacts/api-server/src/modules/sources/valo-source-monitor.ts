@@ -21,6 +21,14 @@ export async function registerSourceWatch(tx: SourceTx, id: string) {
      on conflict(source_id) do nothing`,
   );
 }
+async function queueSourceCheck(tx: SourceTx, sourceId: string, now: Date) {
+  await tx.execute(
+    sql`insert into valo_source_check_jobs(id,source_id,day,status) values(${randomUUID()}::uuid,${sourceId},${now.toISOString().slice(0, 10)}::date,'pending') on conflict(source_id,day) do nothing`,
+  );
+  await tx.execute(
+    sql`update valo_source_watches set next_check_at=${new Date(+now + 86400000)} where source_id=${sourceId}`,
+  );
+}
 export async function scheduleSourceChecks(now = new Date()) {
   // The database client loads when a check runs, not with every reader of the source code.
   const { db } = await import("@workspace/db");
@@ -28,14 +36,7 @@ export async function scheduleSourceChecks(now = new Date()) {
     const sources = await tx.execute(
       sql`select source_id from valo_source_watches where next_check_at<=${now} and stopped_at is null order by next_check_at,source_id for update skip locked limit 10`,
     );
-    for (const source of sources.rows) {
-      await tx.execute(
-        sql`insert into valo_source_check_jobs(id,source_id,day,status) values(${randomUUID()}::uuid,${String(source.source_id)},${now.toISOString().slice(0, 10)}::date,'pending') on conflict(source_id,day) do nothing`,
-      );
-      await tx.execute(
-        sql`update valo_source_watches set next_check_at=${new Date(+now + 86400000)} where source_id=${String(source.source_id)}`,
-      );
-    }
+    for (const source of sources.rows) await queueSourceCheck(tx, String(source.source_id), now);
   });
 }
 type Claim = { id: string; source_id: string; token: string };
@@ -207,9 +208,7 @@ export async function completeSourceCheckIn(
 const SOURCE_CAPTURE_TIMEOUT_MS = 180_000;
 const SOURCE_CAPTURE_SUPERSEDE_MS = 360_000;
 let captureInFlight: { promise: Promise<string>; startedAt: number } | null = null;
-export async function reconcileSourceMonitoring() {
-  assertCapability("content-tools");
-  await scheduleSourceChecks();
+async function checkOneSource() {
   if (captureInFlight && Date.now() - captureInFlight.startedAt >= SOURCE_CAPTURE_SUPERSEDE_MS) {
     logger.warn({ event: "source_monitor.capture_superseded" });
     captureInFlight = null;
@@ -246,6 +245,11 @@ export async function reconcileSourceMonitoring() {
     }
     await completeSourceCheck(claim, id);
   }
+}
+export async function reconcileSourceMonitoring() {
+  assertCapability("content-tools");
+  await scheduleSourceChecks();
+  await checkOneSource();
   await queueExpiredSourceReviews();
   for (let n = 0; n < 8; n++) {
     const dependencies = await processSourceDependencyJob(),
