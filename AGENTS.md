@@ -291,7 +291,10 @@ workspace shares, such as a staff pause, is run by a script that runs one file a
 (`--test-concurrency=1`); that inventory fails otherwise. A test that is skipped or a todo in every
 job that runs it fails the evidence job, unless `scripts/src/valo/skipped-tests.ts` records why it
 cannot run in CI. Tests create only
-synthetic records and never call real providers. A green local run is not hosted CI; check the actual
+synthetic records and never call real providers. A test passes on whatever day it is run: one that
+needs amendment records that count that day stands in the repository's own with only their search
+dates moved (`standInCurrentAmendmentRecords` in `artifacts/api-server/src/test-support/`), and never
+changes a record. A green local run is not hosted CI; check the actual
 workflow run for the exact commit before reporting CI status.
 
 ## 6. Database changes
