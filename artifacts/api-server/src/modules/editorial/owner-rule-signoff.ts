@@ -34,7 +34,6 @@ import {
 } from "../sources";
 import {
   capturedGuidePassages,
-  guideAmendmentRecords,
   guidancePolicy,
   type AmendmentRecord,
   type GuidePassages,
@@ -45,6 +44,7 @@ import { ValoProblem } from "../../platform/valo-problem";
 import { planStoredRuleRelease, recordRuleChanges, ruleChangeReason } from "./valo-rule-release";
 import { ownerRuleCandidates, type OwnerRuleCandidate } from "./owner-rule-candidates";
 import { bindRuleSources, unique } from "./rule-sources";
+import { ruleAmendmentRecords } from "./rule-amendments";
 
 /**
  * Requirements-checker rules released on the development owner's sign-off (decision 0020).
@@ -81,7 +81,7 @@ type Options = {
 };
 const evidenceOf = (options: Options): Evidence => ({
   passagesFrom: options.evidence?.passagesFrom ?? ((captures) => capturedGuidePassages(captures)),
-  records: options.evidence?.records ?? guideAmendmentRecords,
+  records: options.evidence?.records ?? ruleAmendmentRecords,
 });
 
 /** What the owner confirms for each of EDP-005's enhanced checks, in the screen's words. */
