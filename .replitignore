@@ -5,3 +5,6 @@
 .local
 /generated-artifacts/
 /artifacts/api-server/generated-artifacts/
+**/private-templates
+**/premium-masters
+**/.valo-private

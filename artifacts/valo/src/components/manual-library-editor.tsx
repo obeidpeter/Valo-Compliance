@@ -254,6 +254,7 @@ export function ManualLibraryEditor({
   });
   const coverage = useGetPublicCoverage({ query: { enabled: !paused, retry: false, staleTime: 60000 } });
   const [form, setForm] = useState(emptyForm);
+  const [pendingKind, setPendingKind] = useState<typeof form.kind | null>(null);
   const [snapshot, setSnapshot] = useState<ManualLibraryRevision | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [fileKey, setFileKey] = useState(0);
@@ -313,8 +314,19 @@ export function ManualLibraryEditor({
     setMessage("");
     setError("");
   }
+  function clearUpload() {
+    setFile(null);
+    setFileKey((n) => n + 1);
+  }
+  function changeAccess(kind: typeof form.kind) {
+    // A free upload may supply its public text. Never carry a file or wording across this boundary.
+    clearUpload();
+    update({ kind, body: "", formText: "", fileMode: kind === "premium_template" ? "upload" : "text" });
+    setPendingKind(null);
+  }
   function load(row: ManualLibraryRevision | null) {
     setSnapshot(row);
+    setPendingKind(null);
     setReviewing(false);
     setHolding(null);
     setForm(
@@ -338,8 +350,7 @@ export function ManualLibraryEditor({
           }
         : emptyForm(),
     );
-    setFile(null);
-    setFileKey((n) => n + 1);
+    clearUpload();
     setRequestId(crypto.randomUUID());
     setWithdrawing(false);
     setReason("");
@@ -478,6 +489,19 @@ export function ManualLibraryEditor({
     );
   return (
     <section className="surface mt-8 p-5 sm:p-7" aria-labelledby="manual-library-title">
+      {pendingKind && (
+        <ConfirmDialog
+          open
+          title="Change template access?"
+          keep="Keep editing"
+          confirm="Change and clear"
+          onKeep={() => setPendingKind(null)}
+          onConfirm={() => changeAccess(pendingKind)}
+        >
+          Changing access clears the selected file, description or body, and fill-in form text. Your title and
+          other public details stay in the draft.
+        </ConfirmDialog>
+      )}
       <ConfirmDialog
         open={pendingLeaveAction !== null}
         title="Discard unsaved edits?"
@@ -707,10 +731,13 @@ export function ManualLibraryEditor({
                     disabled={Boolean(snapshot)}
                     onChange={(e) => {
                       const kind = e.target.value as typeof form.kind;
-                      update({
-                        kind,
-                        ...(kind === "premium_template" ? { fileMode: "upload", body: "" } : {}),
-                      });
+                      if (kind !== "premium_template" && form.kind !== "premium_template") {
+                        update({ kind });
+                      } else if (file || form.body || form.formText) {
+                        setPendingKind(kind);
+                      } else {
+                        changeAccess(kind);
+                      }
                     }}
                   >
                     {Object.entries(kinds).map(([k, label]) => (
@@ -755,6 +782,7 @@ export function ManualLibraryEditor({
                   aria-label="Content source"
                   onChange={(e) => {
                     const mode = e.target.value as typeof form.fileMode;
+                    clearUpload();
                     update({
                       fileMode: mode,
                       ...(mode === "upload" && form.kind !== "premium_template" ? { body: "" } : {}),
@@ -797,15 +825,17 @@ export function ManualLibraryEditor({
                   className={inputStyle}
                   rows={7}
                   maxLength={form.kind === "premium_template" ? 600 : 60000}
+                  aria-describedby={form.kind === "premium_template" ? "premium-description-help" : undefined}
                   required={form.kind === "premium_template" || form.fileMode !== "upload"}
                   value={form.body}
                   onChange={(e) => update({ body: e.target.value })}
                 />
               </label>
               {form.kind === "premium_template" && (
-                <p className="text-sm text-muted-foreground">
-                  Visitors can read the description. Downloading the file requires an active workspace
-                  purchase for this version.
+                <p id="premium-description-help" className="text-sm text-muted-foreground">
+                  Visitors can read the title and description. Keep the paid wording out of both. Upload the
+                  file from a private folder outside the public Git repository. Downloading the file requires
+                  an active workspace purchase for this version.
                 </p>
               )}
               {isTemplate(form.kind) && (
@@ -885,8 +915,9 @@ export function ManualLibraryEditor({
                   </label>
                   <fieldset className="text-sm" data-testid="input-ai-drafted">
                     <legend className="font-medium">How was this text written?</legend>
-                    <label className="mr-4 inline-flex items-center gap-2">
+                    <label className="mr-4 inline-flex min-h-11 items-center gap-2">
                       <input
+                        className="size-6 shrink-0"
                         type="radio"
                         name="ai-drafted"
                         checked={form.aiDrafted === "yes"}
@@ -894,8 +925,9 @@ export function ManualLibraryEditor({
                       />
                       Drafted with AI
                     </label>
-                    <label className="inline-flex items-center gap-2">
+                    <label className="inline-flex min-h-11 items-center gap-2">
                       <input
+                        className="size-6 shrink-0"
                         type="radio"
                         name="ai-drafted"
                         checked={form.aiDrafted === "no"}

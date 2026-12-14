@@ -77,4 +77,19 @@ Thumbs.db
 /docs/content-candidates/**/*.xls[xmb]
 /docs/content-candidates/**/*.ods
 /docs/content-candidates/**/*.pdf
-!/docs/content-candidates/source-evidence/**/*.pdf
+
+# The public checkout is never the home for new masters. The archived evidence PDF stays tracked.
+private-templates/
+premium-masters/
+.valo-private/
+*.[dD][oO][cC]
+*.[dD][oO][cC][xXmM]
+*.[dD][oO][tT]
+*.[dD][oO][tT][xXmM]
+*.[pP][dD][fF]
+*.[oO][dDtT][tTsS]
+*.[rR][tT][fF]
+*.[xX][lL][sStT]
+*.[xX][lL][sStT][xXmMbB]
+*.[pP][aA][gG][eE][sS]
+*.[zZ][iI][pP]

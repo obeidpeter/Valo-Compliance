@@ -7452,6 +7452,74 @@ test("the message that confirms a save is reached with F8, and its close button 
   }
 });
 
+test("a private template file and form wording cannot follow a change to a free item", async () => {
+  const { page, errors, unknown, close } = await phone("/staff", answer);
+  try {
+    await ready(page);
+    const panel = page.locator('section[aria-labelledby="manual-library-title"]');
+    const kind = panel.getByLabel("Content type", { exact: true });
+    const mode = panel.getByLabel("Content source", { exact: true });
+    const upload = panel.locator('input[type="file"]');
+    const wording = panel.getByLabel("Form text for the fill-in form", { exact: false });
+    await kind.selectOption("premium_template");
+    await expect(mode).toHaveValue("upload");
+    await panel.getByLabel("Public description", { exact: true }).fill("Synthetic public description");
+    await upload.setInputFiles({
+      name: "synthetic-private.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("Synthetic file"),
+    });
+    await wording.fill("Synthetic buyer wording");
+    await kind.selectOption("template");
+    const dialog = page.getByRole("dialog", { name: "Change template access?" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Keep editing" }).click();
+    await expect(kind).toHaveValue("premium_template");
+    await expect(wording).toHaveValue("Synthetic buyer wording");
+    await expect(upload).toHaveValue(/synthetic-private\.pdf$/);
+    await kind.selectOption("template");
+    await dialog.getByRole("button", { name: "Change and clear" }).click();
+    await expect(kind).toHaveValue("template");
+    await expect(mode).toHaveValue("text");
+    await expect(wording).toHaveValue("");
+    await expect(panel.getByLabel("Template text or description", { exact: true })).toHaveValue("");
+    await mode.selectOption("upload");
+    await expect(upload).toHaveValue("");
+    await expect(upload).toHaveAttribute("required", "");
+    await expect(panel).not.toContainText("synthetic-private");
+    await kind.selectOption("premium_template");
+    await expect(upload).toHaveValue("");
+    await expect(panel.getByLabel("Public description", { exact: true })).toHaveValue("");
+    await wording.fill("Synthetic private form");
+    await kind.selectOption("practical_guide");
+    await page.keyboard.press("Escape");
+    await expect(wording).toHaveValue("Synthetic private form");
+    await kind.selectOption("practical_guide");
+    await dialog.getByRole("button", { name: "Change and clear" }).click();
+    await expect(mode).toHaveValue("text");
+    await expect(panel.getByLabel("Guide text", { exact: true })).toHaveValue("");
+    await kind.selectOption("template");
+    await expect(wording).toHaveValue("");
+    await mode.selectOption("upload");
+    await upload.setInputFiles({
+      name: "synthetic-free.docx",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from("Synthetic"),
+    });
+    await kind.selectOption("premium_template");
+    await dialog.getByRole("button", { name: "Change and clear" }).click();
+    await expect(upload).toHaveValue("");
+    await expect(panel.getByLabel("Public description", { exact: true })).toHaveAccessibleDescription(
+      /private folder/,
+    );
+    await settled(page);
+    assert.deepEqual(await phoneProblems(page, "private template file selection"), []);
+    assert.deepEqual([...errors, ...unknown], []);
+  } finally {
+    await close();
+  }
+});
+
 test("staff edits stay locked through incomplete MFA, return after verification and clear on permission loss", async () => {
   let permission = "active";
   let verified = false;

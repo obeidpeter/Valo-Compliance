@@ -9,3 +9,6 @@
 .env.*
 !.env.example
 attached_assets
+**/private-templates
+**/premium-masters
+**/.valo-private
