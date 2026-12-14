@@ -109,6 +109,13 @@ export async function exerciseOwnerRuleRoutes(call: Call, editor: string) {
     );
     assert.equal((await watch("synthetic-not-prepared", { watch: "official_sources" }, system)).status, 403);
     assert.equal((await watch("synthetic-not-prepared", { watch: "official_sources" })).status, 404);
+    assert.equal((await watch("synthetic-not-prepared", { watch: "check_now" }, owner, other)).status, 403);
+    assert.equal((await watch("synthetic-not-prepared", { watch: "check_now" }, system)).status, 403);
+    assert.equal((await watch("synthetic-not-prepared", { watch: "check_now" })).status, 404);
+    assert.equal(
+      (await watch("synthetic-not-prepared", { watch: "check_now", url: "https://example.test/" })).status,
+      422,
+    );
     assert.equal((await watch("synthetic-not-prepared", { watch: "everything" })).status, 422);
   } finally {
     for (const identity of [owner, system])

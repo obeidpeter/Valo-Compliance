@@ -19,6 +19,7 @@ import {
 } from "@workspace/valo-core";
 import {
   bindVerifiedSources,
+  checkRuleSourceNow,
   closeSupersededReviewWork,
   closeWithdrawnReviewWork,
   currentSourceCaptures,
@@ -77,6 +78,8 @@ type Options = {
   candidates?: readonly OwnerRuleCandidate[];
   now?: Date;
   readText?: ReadText;
+  /** The capture transport for isolated tests only. Never supplied by the staff route. */
+  capture?: (leadId: string) => Promise<string>;
   evidence?: Partial<Evidence>;
 };
 const evidenceOf = (options: Options): Evidence => ({
@@ -440,9 +443,9 @@ export async function listOwnerRules(actor: StaffActor, options: Options = {}) {
 }
 
 /**
- * Has the daily source check watch each of a rule's official sources. A newly watched source is read
- * at the worker's next run, within a few minutes, and once a day after that. Nothing is fetched here,
- * and only registered official addresses can be watched.
+ * Watching alone fetches nothing. On an explicit check, read at most one due
+ * official source for this candidate after the owner's transaction has committed.
+ * The request cannot choose a URL, snapshot, claim or source id.
  */
 export async function watchOwnerRuleSources(
   actor: StaffActor,
@@ -450,8 +453,8 @@ export async function watchOwnerRuleSources(
   body: unknown,
   options: Options = {},
 ) {
-  WatchOwnerRuleSourcesBody.strict().parse(body);
-  const candidate = await asDevelopmentOwner(
+  const { watch } = WatchOwnerRuleSourcesBody.strict().parse(body);
+  const { candidate, leads } = await asDevelopmentOwner(
     actor,
     async (tx) => {
       const found = candidateFor(options.candidates ?? ownerRuleCandidates, ruleId);
@@ -459,10 +462,15 @@ export async function watchOwnerRuleSources(
         allSourceLeads.some((l) => l.id === id),
       );
       for (const lead of known) await registerSourceWatch(tx, lead);
-      return found;
+      return { candidate: found, leads: known };
     },
     refusal,
   );
+  if (watch === "check_now") {
+    for (const lead of leads) {
+      if (await checkRuleSourceNow(lead, options.capture)) break;
+    }
+  }
   const [item] = await present([candidate], options.now ?? new Date(), options);
   return item!;
 }

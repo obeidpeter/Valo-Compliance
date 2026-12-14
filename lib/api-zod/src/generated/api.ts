@@ -5643,7 +5643,7 @@ export const ListOwnerRulesResponse = zod.object({
 
 
 /**
- * @summary Have the daily source check watch a prepared rule's official sources
+ * @summary Watch a prepared rule's official sources or check a due source now
  */
 export const watchOwnerRuleSourcesPathRuleIdRegExp = new RegExp('^[A-Za-z0-9._-]{1,100}$');
 
@@ -5653,7 +5653,7 @@ export const WatchOwnerRuleSourcesParams = zod.object({
 })
 
 export const WatchOwnerRuleSourcesBody = zod.object({
-  "watch": zod.enum(['official_sources'])
+  "watch": zod.enum(['official_sources', 'check_now'])
 })
 
 

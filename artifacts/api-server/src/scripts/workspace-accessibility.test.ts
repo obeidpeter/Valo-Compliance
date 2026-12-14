@@ -6849,6 +6849,72 @@ test("the owner's panel shows a guide's record with its text, and offers no sign
   }
 });
 
+test("the owner can request a single official source check on a phone without signing a rule", async () => {
+  const shown = api.ListOwnerRulesResponse.parse(answers["GET /admin/owner-rules"]).items[0]!;
+  let current = false;
+  const item = () =>
+    api.WatchOwnerRuleSourcesResponse.parse({
+      ...shown,
+      holds: current ? [] : shown.holds,
+      checks: ["controlling_text", "amendments", "effective_dates", "exceptions", "jurisdiction"].map(
+        (id) => ({ id, label: "Review " + id }),
+      ),
+      sources: [
+        {
+          title: "Synthetic Act",
+          url: "https://example.test/source",
+          locator: "Section 1",
+          quote: "Synthetic source",
+          watched: true,
+          checkedAt: current ? at(1) : null,
+          current,
+          failure: null,
+          passage: current ? "Synthetic source" : null,
+          recordedLocator: null,
+          effectiveFrom: null,
+          amendments: null,
+        },
+      ],
+    });
+  const sent: unknown[] = [];
+  const respond: Api = async (route, method, path, query) => {
+    if (method === "GET" && path === "/admin/owner-rules")
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ items: [item()] }),
+      });
+    else if (method === "POST" && path === "/admin/owner-rules/synthetic-owner-rule/source-watches") {
+      sent.push(route.request().postDataJSON());
+      current = true;
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(item()) });
+    } else await answer(route, method, path, query);
+  };
+  const { page, unknown, errors, close } = await phone("/staff", respond);
+  try {
+    await ready(page);
+    await page.getByTestId("tab-staff-system").click();
+    const panel = page.getByRole("region", { name: "Requirements check: rule sign-off" });
+    await panel.getByLabel("Prepared rule").selectOption("synthetic-owner-rule");
+    const button = panel.getByRole("button", { name: "Check sources now" });
+    await expect(button).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Watch these sources" })).toHaveCount(0);
+    await settled(page);
+    assert.deepEqual(await phoneProblems(page, "the owner's source check before signing"), []);
+    await button.press("Enter");
+    await expect(panel.getByRole("status")).toHaveText(/source copies are current/);
+    await expect(button).toHaveCount(0);
+    await expect(panel.getByRole("checkbox", { name: /Review / })).toHaveCount(5);
+    await expect(panel.getByRole("checkbox", { checked: true })).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: "Sign and release version 1" })).toBeDisabled();
+    assert.deepEqual(sent, [{ watch: "check_now" }]);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unknown, []);
+  } finally {
+    await close();
+  }
+});
+
 // docs/architecture/rule-changes.md, slice 1 (ADM-007, EDP-011): a version that replaces a released
 // one says what changed, and a withdrawal says why, and the reason goes with the owner's decision.
 test("the owner's panel asks what changed before a version replaces a released one, and why before a withdrawal, and sends each reason with the decision", async () => {

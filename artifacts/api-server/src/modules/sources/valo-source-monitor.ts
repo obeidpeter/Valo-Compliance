@@ -21,6 +21,14 @@ export async function registerSourceWatch(tx: SourceTx, id: string) {
      on conflict(source_id) do nothing`,
   );
 }
+async function queueSourceCheck(tx: SourceTx, sourceId: string, now: Date) {
+  await tx.execute(
+    sql`insert into valo_source_check_jobs(id,source_id,day,status) values(${randomUUID()}::uuid,${sourceId},${now.toISOString().slice(0, 10)}::date,'pending') on conflict(source_id,day) do nothing`,
+  );
+  await tx.execute(
+    sql`update valo_source_watches set next_check_at=${new Date(+now + 86400000)} where source_id=${sourceId}`,
+  );
+}
 export async function scheduleSourceChecks(now = new Date()) {
   // The database client loads when a check runs, not with every reader of the source code.
   const { db } = await import("@workspace/db");
@@ -28,14 +36,7 @@ export async function scheduleSourceChecks(now = new Date()) {
     const sources = await tx.execute(
       sql`select source_id from valo_source_watches where next_check_at<=${now} and stopped_at is null order by next_check_at,source_id for update skip locked limit 10`,
     );
-    for (const source of sources.rows) {
-      await tx.execute(
-        sql`insert into valo_source_check_jobs(id,source_id,day,status) values(${randomUUID()}::uuid,${String(source.source_id)},${now.toISOString().slice(0, 10)}::date,'pending') on conflict(source_id,day) do nothing`,
-      );
-      await tx.execute(
-        sql`update valo_source_watches set next_check_at=${new Date(+now + 86400000)} where source_id=${String(source.source_id)}`,
-      );
-    }
+    for (const source of sources.rows) await queueSourceCheck(tx, String(source.source_id), now);
   });
 }
 type Claim = { id: string; source_id: string; token: string };
@@ -74,6 +75,10 @@ export function captureOutcome(
     : "changed";
 }
 export async function claimSourceCheck(now = new Date()): Promise<Claim | null> {
+  return claimNext(now);
+}
+
+async function claimNext(now: Date, requested?: string): Promise<Claim | null> {
   const { db } = await import("@workspace/db");
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(7502602)`);
@@ -85,11 +90,30 @@ export async function claimSourceCheck(now = new Date()): Promise<Claim | null> 
       ).rows.length
     )
       return null;
+    // A manual check may claim only this source's own due work, never the next
+    // unrelated item. Use the same global lease, daily key, retry and stop rules.
+    if (requested !== undefined) {
+      const watch = (
+        await tx.execute(sql`select source_id, next_check_at, checked_at, failure_code
+        from valo_source_watches where source_id=${requested} and stopped_at is null for update skip locked`)
+      ).rows[0];
+      if (
+        !watch ||
+        (watch.checked_at && !watch.failure_code && sourceTime(watch.checked_at) > +now - 86_400_000)
+      )
+        return null;
+      const outstanding = (
+        await tx.execute(sql`select id from valo_source_check_jobs
+        where source_id=${requested} and status in ('pending','running') limit 1`)
+      ).rows.length;
+      if (!outstanding && sourceTime(watch.next_check_at) <= +now) await queueSourceCheck(tx, requested, now);
+    }
     const row = (
       await tx.execute(sql`select j.id,j.source_id,j.attempts,w.stopped_at from valo_source_check_jobs j
    join valo_source_watches w on w.source_id=j.source_id
-   where (j.status='pending' and (j.lease_until is null or j.lease_until<=${now}))
-      or (j.status='running' and j.lease_until<=${now})
+   where ((j.status='pending' and (j.lease_until is null or j.lease_until<=${now}))
+      or (j.status='running' and j.lease_until<=${now}))
+   ${requested === undefined ? sql`` : sql`and j.source_id=${requested}`}
    order by j.created_at,j.id for update of j skip locked limit 1`)
     ).rows[0];
     if (!row) return null;
@@ -207,21 +231,22 @@ export async function completeSourceCheckIn(
 const SOURCE_CAPTURE_TIMEOUT_MS = 180_000;
 const SOURCE_CAPTURE_SUPERSEDE_MS = 360_000;
 let captureInFlight: { promise: Promise<string>; startedAt: number } | null = null;
-export async function reconcileSourceMonitoring() {
-  assertCapability("content-tools");
-  await scheduleSourceChecks();
+type ReadSnapshot = (leadId: string) => Promise<string>;
+const readSnapshot: ReadSnapshot = async (id) =>
+  (await (await import("./source-capture")).captureReference(id)).id;
+
+async function checkOneSource(requested?: string, read: ReadSnapshot = readSnapshot) {
   if (captureInFlight && Date.now() - captureInFlight.startedAt >= SOURCE_CAPTURE_SUPERSEDE_MS) {
     logger.warn({ event: "source_monitor.capture_superseded" });
     captureInFlight = null;
   }
   // One bounded source fetch per wake-up. No provider review or external message
   // is performed; required review work remains explicitly held for authorization.
-  const claim = captureInFlight ? null : await claimSourceCheck();
+  const claim = captureInFlight ? null : await claimNext(new Date(), requested);
   if (claim) {
     let id: string | null = null,
       timer: ReturnType<typeof setTimeout> | undefined;
-    const capture = (async () =>
-      (await (await import("./source-capture")).captureReference(claim.source_id)).id)();
+    const capture = (async () => read(claim.source_id))();
     const tracked = { promise: capture, startedAt: Date.now() };
     captureInFlight = tracked;
     // The race below handles the capture's outcome; this chain only clears the in-flight marker.
@@ -244,8 +269,24 @@ export async function reconcileSourceMonitoring() {
     } finally {
       if (timer) clearTimeout(timer);
     }
+    // A late result can lose its lease. It still consumed this request's one read.
     await completeSourceCheck(claim, id);
+    return true;
   }
+  return false;
+}
+
+/** One manual attempt. The owner service chooses the registered lead after
+ * authorisation. No queue drain, recurring schedule or other worker job. */
+export async function checkRuleSourceNow(leadId: string, read?: ReadSnapshot) {
+  assertCapability("content-tools");
+  if (!leadId) throw new Error("A rule source id is required.");
+  return checkOneSource(leadId, read);
+}
+export async function reconcileSourceMonitoring() {
+  assertCapability("content-tools");
+  await scheduleSourceChecks();
+  await checkOneSource();
   await queueExpiredSourceReviews();
   for (let n = 0; n < 8; n++) {
     const dependencies = await processSourceDependencyJob(),

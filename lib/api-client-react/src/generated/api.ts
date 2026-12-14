@@ -8445,7 +8445,7 @@ export const getWatchOwnerRuleSourcesUrl = (ruleId: string,) => {
 }
 
 /**
- * @summary Have the daily source check watch a prepared rule's official sources
+ * @summary Watch a prepared rule's official sources or check a due source now
  */
 export const watchOwnerRuleSources = async (ruleId: string,
     ownerRuleSourceWatch: OwnerRuleSourceWatch, options?: Parameters<typeof customFetch>[1]): Promise<OwnerRuleItem> => {
@@ -8511,7 +8511,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type WatchOwnerRuleSourcesMutationError = ErrorType<void>
     export type WatchOwnerRuleSourcesMutationVariables = {ruleId: string;data: BodyType<OwnerRuleSourceWatch>}
 
-    /** @summary Have the daily source check watch a prepared rule's official sources */
+    /** @summary Watch a prepared rule's official sources or check a due source now */
 export const useWatchOwnerRuleSources = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof watchOwnerRuleSources>>, TError,WatchOwnerRuleSourcesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
