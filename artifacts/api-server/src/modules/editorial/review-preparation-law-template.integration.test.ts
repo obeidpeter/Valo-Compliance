@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { sql } from "drizzle-orm";
 import { digest, sha256 } from "@workspace/valo-core";
 import type { ArtifactRef } from "../publication/publication-artifacts";
+import { standInCurrentAmendmentRecords } from "../../test-support/current-amendment-records";
 
 /**
  * docs/architecture/reviewed-route.md, part 4, and source-register.md, slice 4 (ADM-003, CMP-007): a
@@ -13,14 +14,15 @@ import type { ArtifactRef } from "../publication/publication-artifacts";
  * for its next candidate, and the worker prepares it with that template's own preparer, from the daily
  * check's captures of its sources.
  *
- * Three things are stood in for, as in the route's own test (law-template-route.integration.test.ts),
+ * Four things are stood in for, as in the route's own test (law-template-route.integration.test.ts),
  * and the test says so where it does it. Private storage is a map in memory. The Data Protection Act's
  * words are not kept in the repository, so TPL-31's passages, and the daily check's captures of its two
- * sources, are stand-ins that carry the identity the repository's own amendment records describe. And
- * the owner has approved no text of the policy for templates that state the law, so the test supposes
- * that approval, under a policy version of its own, only where it says so. The provider's pages are made
- * up from the sentences the permission record looks for: nothing is fetched. Nothing calls a model,
- * spends, sends or publishes.
+ * sources, are stand-ins that carry the identity the repository's own amendment records describe. Those
+ * records are the repository's own with each search dated yesterday, so that the test does not turn on
+ * the day it is run. And the owner has approved no text of the policy for templates that state the law,
+ * so the test supposes that approval, under a policy version of its own, only where it says so. The
+ * provider's pages are made up from the sentences the permission record looks for: nothing is fetched.
+ * Nothing calls a model, spends, sends or publishes.
  *
  * It keeps a held version of TPL-31 and the candidate prepared from it, so it runs last in its group:
  * the law templates' tests before it check that no version of TPL-31 exists.
@@ -74,6 +76,10 @@ test(
           approval.supposed ? withSupposedApproval(options) : real.templateLawPolicy(options),
       },
     });
+
+    // The amendment records: the repository's own, with each search dated yesterday. A record counts
+    // for 30 days from its earliest search, and this test is of what follows a record that counts.
+    await standInCurrentAmendmentRecords(t);
 
     // The captures: only while `captured.today` is set, the daily check holds a capture of each of the
     // template's two sources, read an hour ago, whose words are the stand-in passages. Otherwise both are
