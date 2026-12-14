@@ -195,7 +195,7 @@ paths:
     post:
       operationId: watchOwnerRuleSources
       tags: [staff]
-      summary: Have the daily source check watch a prepared rule's official sources
+      summary: Watch a prepared rule's official sources or check a due source now
       parameters:
         - { name: ruleId, in: path, required: true, schema: { type: string, pattern: "^[A-Za-z0-9._-]{1,100}$" } }
       requestBody:
@@ -205,7 +205,7 @@ paths:
             schema: { $ref: "#/components/schemas/OwnerRuleSourceWatch" }
       responses:
         "200":
-          description: The rule, with its sources watched. Nothing is fetched or released.
+          description: The updated rule and evidence. The watch-only action makes no fetch. A requested check uses only this rule's registered official address and the daily check's lease. Neither action signs or releases a rule.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/OwnerRuleItem" }
@@ -636,7 +636,7 @@ schemas:
     type: object
     required: [watch]
     properties:
-      watch: { type: string, enum: [official_sources] }
+      watch: { type: string, enum: [official_sources, check_now] }
   OwnerRuleDecision:
     type: object
     required: [action, version, manifestHash, confirmedChecks, confirmed]

@@ -143,10 +143,18 @@ export function OwnerCheckerRules() {
       setBusy(false);
     }
   }
-  const watch = (rule: OwnerRuleItem) =>
+  const watch = (rule: OwnerRuleItem, checkNow: boolean) =>
     act(async () => {
-      await watchOwnerRuleSources(rule.ruleId, { watch: "official_sources" });
-      return "The daily source check now watches these sources. It reads a newly watched source within a few minutes; reopen this page then.";
+      const updated = await watchOwnerRuleSources(rule.ruleId, {
+        watch: checkNow ? "check_now" : "official_sources",
+      });
+      if (!checkNow)
+        return "Sources registered. If the worker is paused, use Check sources now to request a fresh copy.";
+      if (updated.sources.some((s) => s.failure))
+        return "The last source check failed. See the source details before trying again.";
+      if (!updated.sources.length || updated.sources.some((s) => !s.current))
+        return "A current copy is still missing. A check may already be running or waiting for a retry. Check the source details before continuing.";
+      return "The source copies are current. Review the evidence and any holds before signing.";
     });
   const sign = (rule: OwnerRuleItem) =>
     act(async () => {
@@ -302,14 +310,32 @@ export function OwnerCheckerRules() {
                     </li>
                   ))}
                 </ul>
-                {item.sources.some((s) => !s.watched) && (
-                  <button
-                    className="btn btn-ghost btn-sm mt-3"
-                    disabled={busy}
-                    onClick={() => void watch(item)}
-                  >
-                    Watch these sources
-                  </button>
+                {item.sources.some((s) => !s.current) && (
+                  <div className="mt-3 space-y-2">
+                    <p className="text-sm text-muted-foreground">
+                      Check one due official source for this rule, even while the worker is paused. A changed
+                      or unavailable source can put existing guidance on hold. You still decide whether to
+                      sign.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        className="btn btn-primary btn-sm"
+                        disabled={busy}
+                        onClick={() => void watch(item, true)}
+                      >
+                        Check sources now
+                      </button>
+                      {item.sources.some((s) => !s.watched) && (
+                        <button
+                          className="btn btn-ghost btn-sm"
+                          disabled={busy}
+                          onClick={() => void watch(item, false)}
+                        >
+                          Watch these sources
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 )}
               </section>
               <section aria-label="Scenarios">

@@ -3351,6 +3351,7 @@ export type OwnerRuleSourceWatchWatch = typeof OwnerRuleSourceWatchWatch[keyof t
 
 export const OwnerRuleSourceWatchWatch = {
   official_sources: 'official_sources',
+  check_now: 'check_now',
 } as const;
 
 export interface OwnerRuleSourceWatch {

@@ -305,14 +305,94 @@ test(
         [[true, null, false]],
       );
 
-      // The daily source check reads the source: a current capture whose text holds the passage.
-      const checkedAt = new Date();
-      await db.execute(sql`insert into valo_source_snapshots(id,source_id,url,attempted_at,fetched_at,status,http_status,mime,raw_checksum,text_checksum,raw_object_key,text_object_key,bytes,extraction_version,metadata)
-        values(${snapshotId}::uuid,${lead.id},${lead.url},${checkedAt},${checkedAt},'retrieved_unreviewed',200,'text/plain',${sha256(raw)},${sha256(text)},
-        ${"synthetic-ci-not-a-retained-file/" + snapshotId + "/raw"},${"synthetic-ci-not-a-retained-file/" + snapshotId + "/text"},${text.length},'controlled-no-extraction','{"synthetic":true}')`);
-      await db.execute(
-        sql`update valo_source_watches set checked_at=${checkedAt},failure_code=null,last_snapshot_id=${snapshotId}::uuid,last_raw_hash=${sha256(raw)} where source_id=${lead.id}`,
+      // Only the owner can request a one-off capture, and the request never chooses a source.
+      const reads: string[] = [];
+      const checking = {
+        ...options,
+        capture: async (id: string) => {
+          reads.push(id);
+          return snapshotId;
+        },
+      };
+      const request = { watch: "check_now" };
+      await assert.rejects(watchOwnerRuleSources(actor(system), ruleId, request, checking), refused(403));
+      await assert.rejects(
+        watchOwnerRuleSources(actor(owner, false), ruleId, request, checking),
+        refused(403),
       );
+      await assert.rejects(
+        watchOwnerRuleSources(actor(owner), "synthetic-not-prepared", request, checking),
+        refused(404),
+      );
+      await assert.rejects(
+        watchOwnerRuleSources(actor(owner), ruleId, { ...request, leadId: "anything" }, checking),
+      );
+      assert.deepEqual(reads, []);
+
+      // Keep another job at the head of the queue. Neither it nor its watch may be touched.
+      const other = allSourceLeads.find((s) => s.id !== lead.id && !watched.includes(s.id))!;
+      const otherJob = randomUUID();
+      await db.execute(
+        sql`insert into valo_source_watches(source_id,url,risk) values(${other.id},${other.url},'high')`,
+      );
+      await db.execute(sql`insert into valo_source_check_jobs(id,source_id,day,status,created_at)
+        values(${otherJob}::uuid,${other.id},current_date,'pending',now()-interval '1 hour')`);
+      const capturedAt = new Date();
+      await db.execute(sql`insert into valo_source_snapshots(id,source_id,url,attempted_at,fetched_at,status,http_status,mime,raw_checksum,text_checksum,raw_object_key,text_object_key,bytes,extraction_version,metadata)
+        values(${snapshotId}::uuid,${lead.id},${lead.url},${capturedAt},${capturedAt},'retrieved_unreviewed',200,'text/plain',${sha256(raw)},${sha256(text)},
+        ${"synthetic-ci-not-a-retained-file/" + snapshotId + "/raw"},${"synthetic-ci-not-a-retained-file/" + snapshotId + "/text"},${text.length},'controlled-no-extraction','{"synthetic":true}')`);
+      // Concurrent submissions reuse the daily lease. A repeat while current makes no fetch.
+      const checkNow = () => watchOwnerRuleSources(actor(owner), ruleId, request, checking);
+      // Neither a stopped watch, an outstanding global lease nor a not-yet-due
+      // source may be made runnable by re-registering it from the owner panel.
+      await db.execute(sql`update valo_source_watches set stopped_at=now() where source_id=${lead.id}`);
+      await checkNow();
+      await db.execute(
+        sql`update valo_source_watches set stopped_at=null,next_check_at=now()+interval '1 hour' where source_id=${lead.id}`,
+      );
+      await checkNow();
+      await db.execute(
+        sql`update valo_source_watches set next_check_at=now()-interval '1 second' where source_id=${lead.id}`,
+      );
+      await db.execute(
+        sql`update valo_source_check_jobs set status='running',lease_token=${randomUUID()}::uuid,lease_until=now()+interval '5 minutes' where id=${otherJob}::uuid`,
+      );
+      await checkNow();
+      assert.deepEqual(reads, []);
+      assert.equal(
+        (await db.execute(sql`select id from valo_source_check_jobs where source_id=${lead.id}`)).rows.length,
+        0,
+      );
+      await db.execute(
+        sql`update valo_source_check_jobs set status='pending',lease_token=null,lease_until=null where id=${otherJob}::uuid`,
+      );
+      await Promise.all([checkNow(), checkNow()]);
+      const refreshed = await checkNow();
+      assert.deepEqual(reads, [lead.id]);
+      assert.equal(refreshed.sources[0]!.current, true);
+      const checkedAt = new Date(refreshed.sources[0]!.checkedAt!);
+      assert.ok(+checkedAt >= +capturedAt);
+      assert.deepEqual(
+        (await db.execute(sql`select status,attempts from valo_source_check_jobs where id=${otherJob}::uuid`))
+          .rows,
+        [{ status: "pending", attempts: 0 }],
+      );
+      assert.deepEqual(
+        (
+          await db.execute(
+            sql`select status,attempts,snapshot_id from valo_source_check_jobs where source_id=${lead.id}`,
+          )
+        ).rows,
+        [{ status: "complete", attempts: 1, snapshot_id: snapshotId }],
+      );
+      assert.equal(
+        (await db.execute(sql`select checked_at from valo_source_watches where source_id=${other.id}`))
+          .rows[0]!.checked_at,
+        null,
+      );
+      // Move the unrelated synthetic job out of the shared queue before the next suite.
+      await db.execute(sql`delete from valo_source_check_jobs where id=${otherJob}::uuid`);
+      await db.execute(sql`delete from valo_source_watches where source_id=${other.id}`);
       [item] = await list();
       assert.deepEqual(item!.holds, []);
       assert.deepEqual(
