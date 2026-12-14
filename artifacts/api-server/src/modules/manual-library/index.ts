@@ -14,6 +14,7 @@ import {
   or,
   sql,
 } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { baselineTemplates, coveragePlan, digest, sha256 } from "@workspace/valo-core";
 import { FormTextError, parseFormText } from "@workspace/valo-core/form-text";
 import { formFit } from "@workspace/valo-core/guided-runtime-v2";
@@ -1073,6 +1074,9 @@ async function releasedManualRows(
     ...withoutRecord
   } = fields;
   const released = and(eq(t.state, "published"), options.slug ? eq(t.slug, options.slug) : undefined);
+  // Keep the references the owner signed. Show the date of the very same check that admits the
+  // guide below. Pick the newest check before testing it so a later failure still hides the guide.
+  const newest = alias(c, "newest");
   try {
     // An entry other than a regulatory guide is shown while its review is not overdue: 90 days after it
     // was published or last reviewed (docs/architecture/guidance-currency.md, slice 2). No entry is shown
@@ -1082,9 +1086,17 @@ async function releasedManualRows(
       <Columns extends typeof withoutRecord>(columns: Columns) =>
       (rules: InUse) =>
         db
-          .select({ ...columns, regulatorySources: c.sources, sourceCheckedAt: c.checkedAt })
+          .select({ ...columns, regulatorySources: c.sources, sourceCheckedAt: newest.checkedAt })
           .from(t)
           .leftJoin(c, eq(c.id, t.regulatoryCheckId))
+          .leftJoin(
+            newest,
+            eq(
+              newest.id,
+              sql`(select r.id from valo_manual_regulatory_checks r
+              where r.candidate_id = ${c.candidateId} order by r.checked_at desc, r.id desc limit 1)`,
+            ),
+          )
           .where(
             and(
               released,
@@ -1096,13 +1108,12 @@ async function releasedManualRows(
                 // read through each row's JSON, so a database the words migration has not reached yet keeps
                 // comparing bytes alone.
                 sql`${regulatoryEnabled} and (
-        select (newest.evidence_sha256 = ${c.evidenceSha256}
+          (newest.evidence_sha256 = ${c.evidenceSha256}
             or to_jsonb(newest)->>'words_sha256' = to_jsonb(${c})->>'words_sha256')
           and cardinality(newest.holds) = 0
           and newest.checked_at between clock_timestamp() - interval '30 days' and clock_timestamp()
           and not exists (select from jsonb_array_elements(newest.sources) ref where coalesce((ref->>'validThrough')::timestamptz,'-infinity') <= clock_timestamp())
-        from valo_manual_regulatory_checks newest where newest.candidate_id = ${c.candidateId}
-        order by newest.checked_at desc, newest.id desc limit 1) is true`,
+        ) is true`,
               ),
             ),
           )

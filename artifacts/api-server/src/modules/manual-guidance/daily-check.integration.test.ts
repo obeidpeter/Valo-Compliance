@@ -27,6 +27,7 @@ test(
     const { dueGuidance } = await import("./daily-check");
     const { regulatoryEvidence } = await import("./regulatory-evidence");
     const { releasedManualEntries } = await import("../manual-library");
+    const { releasedResource } = await import("../catalogue/valo-released-content");
 
     const id = randomUUID();
     const editor = "synthetic-currency-editor-" + id,
@@ -128,7 +129,7 @@ test(
           createdBy: editor,
         })
         .returning();
-      const signed = await record(candidateId, title, body, [page, file]);
+      const signed = await record(candidateId, title, body, [page, file], [], new Date(Date.now() - 60_000));
       await db
         .update(library)
         .set({
@@ -149,10 +150,20 @@ test(
       const second = await release("GUD-30");
       released.push(second);
       assert.ok(await shown(first.slug), "shown on the check it was signed on");
+      assert.equal((await releasedResource(first.slug))?.reviewedAt, first.signed.checkedAt.toISOString());
 
       // The page returned other bytes with the same words: the guide stays shown.
-      await record("GUD-29", first.title, first.body, [{ ...page, rawSha256: "e".repeat(64) }, file]);
-      assert.ok(await shown(first.slug), "shown while the page says the same words");
+      const refreshed = await record("GUD-29", first.title, first.body, [
+        { ...page, rawSha256: "e".repeat(64) },
+        file,
+      ]);
+      const [summary] = await releasedManualEntries({ slug: first.slug, summaryOnly: true });
+      assert.ok(summary, "shown while the page says the same words");
+      assert.equal(summary.sourceCheckedAt?.toISOString(), refreshed.checkedAt.toISOString());
+      assert.ok(!("regulatoryCheckId" in summary));
+      assert.deepEqual(summary.regulatorySources, first.signed.sources);
+      assert.equal((await releasedResource(first.slug))?.reviewedAt, refreshed.checkedAt.toISOString());
+      assert.equal((await releasedResource(second.slug))?.reviewedAt, second.signed.checkedAt.toISOString());
       // The page's words changed: held.
       await record("GUD-29", first.title, first.body, [
         { ...page, rawSha256: "e".repeat(64), textSha256: "f".repeat(64) },
@@ -160,8 +171,8 @@ test(
       ]);
       assert.equal(await shown(first.slug), false, "held when the page's words change");
       // The same evidence again: shown again.
-      await record("GUD-29", first.title, first.body, [page, file]);
-      assert.ok(await shown(first.slug));
+      const recovered = await record("GUD-29", first.title, first.body, [page, file]);
+      assert.equal((await releasedResource(first.slug))?.reviewedAt, recovered.checkedAt.toISOString());
       // The file's bytes changed: held, since a file is compared by its bytes.
       await record("GUD-29", first.title, first.body, [page, { ...file, rawSha256: "e".repeat(64) }]);
       assert.equal(await shown(first.slug), false, "held when the file's bytes change");
