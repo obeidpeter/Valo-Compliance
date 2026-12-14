@@ -526,3 +526,64 @@ test("each rule prepared in the repository could be signed against copies of its
     }
   }
 });
+
+test("the December checker review is confined to four exact editions and preserves the underlying decisions", async () => {
+  const { reviewedRuleEdition, ruleAmendmentRecords } = await import("./rule-amendments");
+  const { guideAmendmentRecords } = await import("../publication");
+  assert.deepEqual(ruleAmendmentRecords.map((r) => r.instrument).sort(), [
+    "CAC-CAMA-2020",
+    "NAFDAC-CAP-F33",
+    "NASS-NTAA-2025",
+    "NDPC-NDPA-2023",
+  ]);
+  for (const edition of ruleAmendmentRecords) {
+    const base = guideAmendmentRecords.find((r) => r.instrument === edition.instrument)!;
+    assert.deepEqual({ ...edition, searches: base.searches, limits: base.limits }, base);
+    assert.ok(edition.limits.startsWith(base.limits));
+    assert.ok(base.searches.every((s) => s.searchedAt < "2026-12-13"));
+    assert.ok(edition.searches.every((s) => /^2026-12-1[34]T/.test(s.searchedAt)));
+    assert.ok(edition.searches.some((s) => s.url === base.url && s.rawSha256 === base.rawSha256));
+    for (const mismatch of [
+      { instrument: "other" },
+      { rawSha256: sha256("different") },
+      { url: base.url + "?changed" },
+    ]) {
+      assert.deepEqual(reviewedRuleEdition({ ...base, ...mismatch }).searches, []);
+    }
+  }
+});
+
+test("December searches still require owner confirmations and stop at the oldest search even after a new capture", async () => {
+  const { ruleAmendmentRecords } = await import("./rule-amendments");
+  const { capturedGuidePassages, guidancePolicy, AMENDMENT_RECORD_DAYS } = await import("../publication");
+  const { ownerRuleTextCopies } = await import("../../test-support/owner-rule-texts");
+  const { captures } = await ownerRuleTextCopies("2026-12-15");
+  const { policy } = await guidancePolicy();
+  for (const candidate of signoff.ownerRuleCandidates) {
+    const edition = ruleAmendmentRecords.find(
+      (r) => r.url === captures.find((c) => c.leadId === candidate.sources[0]!.leadId)?.url,
+    )!;
+    const expires =
+      Math.min(...edition.searches.map((s) => Date.parse(s.searchedAt))) + AMENDMENT_RECORD_DAYS * 86_400_000;
+    const prepare = (at: number) => {
+      const recent = captures.map((c) => ({ ...c, checkedAt: new Date(at - 1000).toISOString() }));
+      return signoff.prepareOwnerRule(candidate, {
+        version: 1,
+        captures: recent,
+        passages: capturedGuidePassages(recent),
+        records: ruleAmendmentRecords,
+        policy,
+        confirmed: [],
+        now: new Date(at),
+      });
+    };
+    const valid = prepare(expires - 1);
+    assert.deepEqual(valid.holds, [], candidate.rule.id);
+    assert.equal(Date.parse(valid.rule.reviewBy), expires);
+    assert.notEqual(evaluateOwnerRuleBundle(valid.bundle, new Date(expires - 1)).decision, "eligible");
+    assert.ok(
+      prepare(expires).holds.some((hold) => hold.includes("search for later amendments")),
+      candidate.rule.id,
+    );
+  }
+});
