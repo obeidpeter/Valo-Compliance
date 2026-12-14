@@ -139,6 +139,9 @@ Slice 1:
   database it has not reached, guides are shown on their evidence in bytes, as before. Recording a
   check needs the migration, so until it is applied the owner's button and the command fail, as the
   runbook says.
+- The guide and its summary use the date of the newest check that keeps it visible for "Sources
+  checked". A later failure hides the guide. The source references and sign-off still belong to the
+  original signed edition.
 - The daily check can record a newer check while the owner has a guide open on their panel. The
   database then refuses the signing, as it does today after any newer check, and the owner reopens
   the guide and signs on the newest check.
