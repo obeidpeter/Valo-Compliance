@@ -13,13 +13,16 @@ function referenceLinks(text: string, urls: readonly string[]) {
   return text.split(/(\[[^\]\n]+\]\(https:\/\/[^\s)]+\))/g).map((part, index) => {
     const link = /^\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)$/.exec(part);
     if (!link) return part;
-    const safeUrl = urls.includes(link[2]!) ? safeExternalHref(link[2]) : undefined;
-    return safeUrl ? (
+    const [, label, address] = link;
+    const safeUrl = safeExternalHref(address);
+    // Navigation references outside the signed citations remain text. Show the address
+    // so readers can distinguish the destination from the author's own label.
+    if (!safeUrl) return label;
+    if (!urls.includes(address!)) return `${label} (${safeUrl})`;
+    return (
       <a key={index} href={safeUrl} target="_blank" rel="noopener noreferrer" className="underline">
-        {link[1]}
+        {label}
       </a>
-    ) : (
-      part
     );
   });
 }

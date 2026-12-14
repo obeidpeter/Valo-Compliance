@@ -5,7 +5,6 @@ import { assertCapability } from "../../platform/profile-capabilities";
 import {
   buildGuideCandidate,
   AMENDMENT_RECORD_DAYS,
-  guideAmendmentRecords,
   guidePassageIds,
   mappedGuideIds,
   passageLead,
@@ -13,6 +12,7 @@ import {
 } from "../publication";
 import { readManualOfficialSource, referenceFor } from "../sources";
 import { consumerGazetteLead, hasConsumerReading, checkConsumerGazette } from "./consumer-gazette";
+import { manualGuideAmendmentRecords } from "./manual-amendments";
 import { compareManualEmployment, hasMinistryComparison, manualCheckedPassages } from "./source-comparisons";
 
 type Capture = Awaited<ReturnType<typeof readManualOfficialSource>>;
@@ -94,7 +94,7 @@ export async function checkManualRegulatorySources(ids: readonly string[]) {
     const group = leads.slice(i, i + 3);
     const reads = await Promise.allSettled(
       group.map((lead) => {
-        const pinned = guideAmendmentRecords.find((r) => r.url === referenceFor(lead).url);
+        const pinned = manualGuideAmendmentRecords.find((r) => r.url === referenceFor(lead).url);
         return readManualOfficialSource(lead, pinned?.rawSha256);
       }),
     );
@@ -129,7 +129,8 @@ export async function checkManualRegulatorySources(ids: readonly string[]) {
         const comparison = compareManualEmployment(id, captures, passages);
         holds.push(...comparison.holds);
         sources.push(...comparison.sources);
-        const proof = await buildGuideCandidate(id, 1, passages, evaluatedAt, comparison.records, "manual");
+        const records = comparison.records ?? manualGuideAmendmentRecords;
+        const proof = await buildGuideCandidate(id, 1, passages, evaluatedAt, records, "manual");
         holds.push(...proof.candidate.missingEvidence);
         for (const ref of proof.sources) {
           const location = proof.claimScope.passages.find((p) => p.id === ref.id);
@@ -138,12 +139,15 @@ export async function checkManualRegulatorySources(ids: readonly string[]) {
             if (!holds.length) holds.push("An official source or its currentness could not be confirmed.");
             continue;
           }
-          const record = guideAmendmentRecords.find((r) => r.instrument === location.instrument.id);
+          const record = records.find((r) => r.instrument === location.instrument.id);
           const lastSearch = record
             ? Math.min(...record.searches.map((s) => Date.parse(s.searchedAt)))
             : Date.parse(capture.checkedAt);
           sources.push({
             url: ref.url,
+            ...("retrievalUrl" in capture && capture.retrievalUrl
+              ? { retrievalUrl: capture.retrievalUrl }
+              : {}),
             title: ref.title,
             locator: location.recordedLocator,
             rawSha256: capture.rawChecksum,

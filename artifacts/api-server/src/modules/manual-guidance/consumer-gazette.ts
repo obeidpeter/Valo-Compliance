@@ -2,9 +2,10 @@ import { sha256 } from "@workspace/valo-core";
 import { AMENDMENT_RECORD_DAYS, guideSourceDecision, type AmendmentRecord } from "../publication";
 import type { ManualRegulatorySource } from "@workspace/db";
 import type { readManualOfficialSource } from "../sources";
+import { reviewedManualEdition } from "./manual-amendments";
 
 export const consumerGazetteLead = "FCCPC-GAZETTE-2018";
-const gazette: AmendmentRecord = {
+const originalGazette: AmendmentRecord = {
   instrument: consumerGazetteLead,
   title: "Federal Competition and Consumer Protection Act 2018, Official Gazette No. 18",
   url: "https://fccpc.gov.ng/wp-content/uploads/2022/07/FCCPA-2018.pdf",
@@ -85,6 +86,11 @@ export function checkConsumerGazette(
       sources: [],
       holds: ["The article or the Official Gazette scan needs a fresh page-by-page comparison."],
     };
+  // A receipt predating the new page comparison cannot receive its later period of validity.
+  const reviewed = reviewedManualEdition(originalGazette);
+  const gazette = reviewed.searches.some((s) => Date.parse(s.searchedAt) > Date.parse(capture.checkedAt))
+    ? originalGazette
+    : reviewed;
   const decision = guideSourceDecision(
     {
       id,

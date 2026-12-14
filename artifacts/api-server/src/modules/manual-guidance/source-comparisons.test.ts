@@ -1,10 +1,65 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
 import { manualJointTaxIdUrl, manualMinistryLabourUrl } from "@workspace/valo-core";
-import { guideSourceDecision, type GuidePassage } from "../publication";
+import {
+  AMENDMENT_RECORD_DAYS,
+  guideAmendmentRecords,
+  guideSourceDecision,
+  type GuidePassage,
+} from "../publication";
 import { compareManualEmployment, manualCheckedPassages } from "./source-comparisons";
+import { manualGuideAmendmentRecords, reviewedManualEdition } from "./manual-amendments";
 
 const at = new Date("2026-11-22T18:00:00Z");
+
+test("the December review is scoped to matching editions and never clears a conflicting passage", () => {
+  const originals = guideAmendmentRecords.filter((r) => r.instrument !== "NAFDAC-CAP-F33");
+  assert.equal(manualGuideAmendmentRecords.length, 13);
+  assert.deepEqual(
+    manualGuideAmendmentRecords.map((e) => e.instrument),
+    originals.map((e) => e.instrument),
+  );
+  for (const record of originals) {
+    const renewed = reviewedManualEdition(record);
+    assert.deepEqual({ ...renewed, searches: record.searches }, record);
+    assert.ok(renewed.searches.length >= record.searches.length);
+    assert.ok(
+      renewed.searches.every(
+        (s) => s.searchedAt.startsWith("2026-12-13T") && /^[a-f0-9]{64}$/.test(s.rawSha256),
+      ),
+    );
+    for (const changed of [
+      { rawSha256: "c".repeat(64) },
+      { url: record.url + "/replacement" },
+      { instrument: "different" },
+    ])
+      assert.equal(reviewedManualEdition({ ...record, ...changed }).searches.length, 0);
+  }
+  const employment = manualGuideAmendmentRecords.find((r) => r.instrument === "NIPC-LABOUR-ACT")!;
+  assert.ok(employment.conflicts.some((issue) => issue.open));
+  assert.ok(employment.notRead.length);
+});
+
+test("a renewed manual search expires at the earliest observation and leaves the other route alone", () => {
+  const record = manualGuideAmendmentRecords.find((r) => r.instrument === "NAFDAC-FSAN-GDL-004-03")!;
+  const sample: GuidePassage = {
+    ...page,
+    instrument: {
+      ...page.instrument,
+      kind: "regulatory_document",
+      id: record.instrument,
+      url: record.url,
+      rawSha256: record.rawSha256,
+      effectiveFrom: record.commencement.effectiveFrom,
+    },
+  };
+  const times = record.searches.map((s) => Date.parse(s.searchedAt));
+  const end = Math.min(...times) + AMENDMENT_RECORD_DAYS * 86400000;
+  assert.equal(guideSourceDecision(sample, new Date(Math.max(...times) - 1), [record]).status, "held");
+  assert.equal(guideSourceDecision(sample, new Date(end - 1), [record]).status, "approved");
+  assert.equal(guideSourceDecision(sample, new Date(end), [record]).status, "held");
+  assert.equal(guideSourceDecision(sample, new Date(end - 1)).status, "held");
+});
 const page: GuidePassage = {
   id: "TAXID-HOW-IT-WORKS",
   text: "Test page",
