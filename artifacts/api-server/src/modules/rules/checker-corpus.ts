@@ -289,25 +289,10 @@ export const corpusDifferences: Record<
     source: "note",
     why: "The research note's own result, which the check repeats. Section 1(1) names sale and distribution; a supplier's registration is a way of meeting the requirement, not a sign it does not apply (oracle v2 proposal).",
   },
-  "CHK-CAND-NAFDAC-009": {
-    live: "Likely relevant",
-    source: "note",
-    why: "The research note's own result, which the check repeats. Supply and repackaging of a processed food are known, and the supplier's registration of the original product does not cover the repackaged one (oracle v2 proposal).",
-  },
-  "CHK-CAND-NAFDAC-012": {
-    live: "Likely relevant",
-    source: "note",
-    why: "The research note's own result, which the check repeats. A cosmetic supplied commercially is within section 1(1); how the questions' \"commercial supply\" meets the section's activities is to be challenged (oracle v2 proposal).",
-  },
   "CHK-CAND-NAFDAC-013": {
     live: "Likely relevant",
     source: "note",
     why: "The research note's own result, which the check repeats. Section 1(1) names importation, which does not depend on making the product in Nigeria (oracle v2 proposal).",
-  },
-  "CHK-CAND-NAFDAC-016": {
-    live: "Likely relevant",
-    source: "note",
-    why: "The research note's own result, which the check repeats. A product with therapeutic claims needs classifying under section 13, but a drug and a cosmetic are both within section 1(1) (oracle v2 proposal).",
   },
   "CHK-CAND-NAFDAC-017": {
     live: "Not indicated by these answers",
@@ -316,18 +301,27 @@ export const corpusDifferences: Record<
   },
 };
 
-/** Older signed privacy manifests retain their original calculation and review explanation. */
+/** Keep differences tied to the calculation in the released manifest, including mixed versions. */
 export function corpusDifferencesFor(rules: readonly ReleasedRule[]): typeof corpusDifferences {
-  if (!rules.some((r) => r.evaluator?.family === "privacy" && r.evaluator.version === "source-family-v1"))
-    return corpusDifferences;
-  return {
-    ...corpusDifferences,
-    "CHK-CAND-NDPA-009": {
+  const differences = { ...corpusDifferences };
+  if (rules.some((r) => r.evaluator?.family === "product" && r.evaluator.version === "source-family-v1")) {
+    for (const [suffix, why] of [
+      ["009", "The previous calculation treated repackaging as evidence of a regulated activity."],
+      ["012", "The previous calculation inferred a listed activity from commercial supply alone."],
+      [
+        "016",
+        "The previous calculation assumed a drug or cosmetic category despite the disputed classification.",
+      ],
+    ] as const)
+      differences["CHK-CAND-NAFDAC-" + suffix] = { live: "Likely relevant", source: "note", why };
+  }
+  if (rules.some((r) => r.evaluator?.family === "privacy" && r.evaluator.version === "source-family-v1"))
+    differences["CHK-CAND-NDPA-009"] = {
       live: "More information needed",
       source: "check",
       why: "The signed v1 calculation treats the household claim as confirmed even when the contacts are reused for promotions.",
-    },
-  };
+    };
+  return differences;
 }
 
 export type CorpusRun = {

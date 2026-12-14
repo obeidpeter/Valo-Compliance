@@ -159,10 +159,15 @@ const context = {
   asOfDate: "2026-11-25",
 };
 function evaluate(family: RuleFamily, answers: Answers) {
-  return evaluateReleasedSourceFamily(
-    { family, version: "source-family-v1", algorithmHash: sourceFamilyAlgorithmHashes[family] },
-    { [family]: answers } as RichCheckerFacts,
-    context,
+  const current = ownerRuleCandidates.find((c) => c.rule.evaluator?.family === family)!.rule.evaluator!;
+  const original = {
+    family,
+    version: "source-family-v1",
+    algorithmHash: sourceFamilyAlgorithmHashes[family],
+  } as const;
+  const bindings = current.version === original.version ? [original] : [original, current];
+  return bindings.map((binding) =>
+    evaluateReleasedSourceFamily(binding, { [family]: answers } as RichCheckerFacts, context),
   );
 }
 /** Everything the rule says that a visitor reads, remembered for answers seen before. */
@@ -171,15 +176,16 @@ function said(family: RuleFamily, answers: Answers): string {
   const key = family + JSON.stringify(answers);
   const known = saidBefore.get(key);
   if (known !== undefined) return known;
-  const result = evaluate(family, answers);
-  const text = JSON.stringify([
-    result.label,
-    result.reason,
-    result.missingAnswerStates,
-    result.sourceReviewHold ?? null,
-    result.nextStep,
-    result.sourceLinkedTaskEligible,
-  ]);
+  const text = JSON.stringify(
+    evaluate(family, answers).map((result) => [
+      result.label,
+      result.reason,
+      result.missingAnswerStates,
+      result.sourceReviewHold ?? null,
+      result.nextStep,
+      result.sourceLinkedTaskEligible,
+    ]),
+  );
   saidBefore.set(key, text);
   return text;
 }
@@ -193,7 +199,8 @@ const sentOf = (family: RuleFamily, answers: Answers): Answers =>
 function unasked(family: RuleFamily, questions: readonly Asked[], answers: Answers): string[] {
   const asked = questions.filter((question) => isAsked(family, question, answers));
   return evaluate(family, answers)
-    .missingAnswerStates.map(({ field }) => field.replace(`rich.${family}.`, ""))
+    .flatMap((r) => r.missingAnswerStates)
+    .map(({ field }) => field.replace(`rich.${family}.`, ""))
     .filter(
       (path) =>
         !asked.some(

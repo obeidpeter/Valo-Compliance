@@ -456,9 +456,11 @@ test("each rule prepared in the repository links its authority's own page, on a 
 });
 
 test("each rule prepared in the repository could be signed against copies of its official texts that hold its passages: its evidence passes and every scenario gives the result it expects", async () => {
-  const { capturedGuidePassages, guideAmendmentRecords, guidancePolicy } = await import("../publication");
+  const { capturedGuidePassages, guidancePolicy } = await import("../publication");
   const { ownerRuleTextCopies } = await import("../../test-support/owner-rule-texts");
-  const { now, captures } = await ownerRuleTextCopies(signoff.ownerRuleCandidates[0]!.scenarios[0]!.asOfDate);
+  const { now, captures, records } = await ownerRuleTextCopies(
+    signoff.ownerRuleCandidates[0]!.scenarios[0]!.asOfDate,
+  );
   const { policy } = await guidancePolicy();
   assert.equal(policy.ownerApproved, true);
   assert.equal(signoff.ownerRuleCandidates.length, 4);
@@ -468,7 +470,7 @@ test("each rule prepared in the repository could be signed against copies of its
       version: 1,
       captures,
       passages: capturedGuidePassages(captures),
-      records: guideAmendmentRecords,
+      records,
       policy,
       confirmed: ownerConfirmedChecks,
       now,
@@ -538,7 +540,25 @@ test("the December checker review is confined to four exact editions and preserv
   ]);
   for (const edition of ruleAmendmentRecords) {
     const base = guideAmendmentRecords.find((r) => r.instrument === edition.instrument)!;
-    assert.deepEqual({ ...edition, searches: base.searches, limits: base.limits }, base);
+    const original = { ...edition, searches: base.searches, limits: base.limits };
+    if (edition.instrument === "NASS-NTAA-2025") {
+      const before = base.comparedSections!["147"]!;
+      const after = edition.comparedSections!["147"]!;
+      assert.equal(after.on, "2026-12-14");
+      assert.ok(after.method.startsWith(before.method));
+      assert.equal(before.only!.length, 3);
+      assert.deepEqual(after.only, [
+        ...before.only!,
+        '"Company" means',
+        "written law and includes any association, whether incorporated in or outside Nigeria",
+      ]);
+      assert.deepEqual(
+        { ...original, comparedSections: { ...edition.comparedSections, "147": before } },
+        base,
+      );
+      assert.ok(edition.conflicts.some((c) => c.open && c.sections.includes("148")));
+      assert.deepEqual(reviewedRuleEdition({ ...base, comparedSections: {} }).searches, []);
+    } else assert.deepEqual(original, base);
     assert.ok(edition.limits.startsWith(base.limits));
     assert.ok(base.searches.every((s) => s.searchedAt < "2026-12-13"));
     assert.ok(edition.searches.every((s) => /^2026-12-1[34]T/.test(s.searchedAt)));

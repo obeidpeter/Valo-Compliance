@@ -13,7 +13,7 @@ import { checkerKeptCases, customerKeptCases, editorialKeptCases, hashedKeptCase
 // repository as the owner's sign-off would release them; nothing is released, stored or reviewed.
 process.env.DATABASE_URL ??= "postgresql://unused@localhost/unused";
 const signoff = await import("../editorial/owner-rule-signoff");
-const { capturedGuidePassages, guideAmendmentRecords, guidancePolicy } = await import("../publication");
+const { capturedGuidePassages, guidancePolicy } = await import("../publication");
 const { ownerRuleTextCopies } = await import("../../test-support/owner-rule-texts");
 
 const root = fileURLToPath(new URL("../../../../../", import.meta.url));
@@ -21,7 +21,9 @@ const read = (path: string) => readFileSync(`${root}${path}`, "utf8");
 
 test("the live check leaves each scenario whose result differs for a reviewer, with both results, why they differ and how the answers were put", async () => {
   const corpus = JSON.parse(read("docs/evaluation-candidates/checker.json")) as { cases: CorpusCase[] };
-  const { now, captures } = await ownerRuleTextCopies(signoff.ownerRuleCandidates[0]!.scenarios[0]!.asOfDate);
+  const { now, captures, records } = await ownerRuleTextCopies(
+    signoff.ownerRuleCandidates[0]!.scenarios[0]!.asOfDate,
+  );
   const { policy } = await guidancePolicy();
   const rules = signoff.ownerRuleCandidates.map(
     (candidate) =>
@@ -29,7 +31,7 @@ test("the live check leaves each scenario whose result differs for a reviewer, w
         version: 1,
         captures,
         passages: capturedGuidePassages(captures),
-        records: guideAmendmentRecords,
+        records,
         policy,
         confirmed: ownerConfirmedChecks,
         now,
@@ -45,7 +47,7 @@ test("the live check leaves each scenario whose result differs for a reviewer, w
     corpusCases("checker", read).map((c) => [c.id, c.hash]),
   );
   const left = kept.filter((k) => k.review);
-  // The nine differences the live check records, and no other case.
+  // All the differences the live check records, and no other case.
   assert.deepEqual(left.map((k) => k.caseId).sort(), Object.keys(corpusDifferences).sort());
   assert.ok(left.every((k) => k.status === "differs"));
   assert.ok(kept.filter((k) => !k.review).every((k) => k.status === "matches_expected" && k.reason === null));

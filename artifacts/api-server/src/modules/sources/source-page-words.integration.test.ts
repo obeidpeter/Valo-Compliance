@@ -5,6 +5,60 @@ import { sql } from "drizzle-orm";
 import { allSourceLeads, sha256 } from "@workspace/valo-core";
 import { heldSourceBundle } from "./valo-source-controls.fixtures";
 
+test(
+  "a retained S04 watch expires at the original retrieval boundary, including an expiry during the check",
+  { skip: process.env.VALO_RUN_DB_TESTS !== "synthetic-development-only", timeout: 60_000 },
+  async () => {
+    assert.equal(process.env.NODE_ENV, "development");
+    assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(new URL(process.env.DATABASE_URL!).hostname));
+    const { db } = await import("@workspace/db");
+    const monitor = await import("./valo-source-monitor");
+    const { currentSourceCaptures } = await import("./source-current-captures");
+    const lead = allSourceLeads.find((s) => s.id === "S04")!;
+    const obtained = new Date("2026-12-14T06:30:00.000Z"),
+      expires = +obtained + 86_400_000;
+    const rollback = randomUUID();
+    for (const time of [+obtained + 5000, expires, +obtained - 1]) {
+      const now = new Date(time);
+      await db
+        .transaction(async (tx) => {
+          const id = randomUUID(),
+            claim = { id: randomUUID(), source_id: lead.id, token: randomUUID() };
+          await monitor.registerSourceWatch(tx, lead.id);
+          await tx.execute(
+            sql`update valo_source_watches set next_check_at=${new Date(expires + 60000)},stopped_at=null where source_id=${lead.id}`,
+          );
+          const metadata = {
+            synthetic: true,
+            retrieval: "retained_official_pdf",
+            retrievedAt: obtained.toISOString(),
+            directStatus: 403,
+          };
+          await tx.execute(sql`insert into valo_source_snapshots(id,source_id,url,final_url,attempted_at,fetched_at,status,http_status,mime,raw_checksum,text_checksum,raw_object_key,text_object_key,bytes,extraction_version,metadata)
+          values(${id}::uuid,${lead.id},${lead.url},${lead.url},${now},${obtained},'retrieved_unreviewed',200,'application/pdf',${sha256(id)},${sha256("synthetic")},
+            ${"synthetic/" + id + "/raw"},${"synthetic/" + id + "/text"},100,'controlled-no-extraction',${JSON.stringify(metadata)}::jsonb)`);
+          await tx.execute(sql`insert into valo_source_check_jobs(id,source_id,day,status,attempts,lease_token,lease_until)
+          values(${claim.id}::uuid,${lead.id},'2041-01-15','running',1,${claim.token}::uuid,${new Date(time + 300_000)})`);
+          assert.equal(await monitor.completeSourceCheckIn(tx, claim, id, now), true);
+          const captures = (at: number) =>
+            currentSourceCaptures([lead.id], new Date(at), { reader: tx, readText: async () => "synthetic" });
+          if (time >= +obtained && time < expires) {
+            const [found] = await captures(expires - 1);
+            assert.equal(found?.snapshotId, id);
+            assert.equal(found?.checkedAt, obtained.toISOString());
+            const watch = (
+              await tx.execute(sql`select next_check_at from valo_source_watches where source_id=${lead.id}`)
+            ).rows[0]!;
+            assert.equal(new Date(String(watch.next_check_at)).getTime(), expires);
+            assert.deepEqual(await captures(expires), []);
+          } else assert.deepEqual(await captures(time), []);
+          throw Error(rollback);
+        })
+        .catch((error: Error) => assert.equal(error.message, rollback));
+    }
+  },
+);
+
 /**
  * The daily check on a real database: a web page counts as changed when the words read from it
  * change, and a file when its bytes change.

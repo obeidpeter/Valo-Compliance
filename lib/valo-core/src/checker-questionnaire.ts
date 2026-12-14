@@ -574,7 +574,10 @@ const REGULATED = ["processed_food", "cosmetic", "water", "drug", "drug_product"
 const SAMPLES: When = {
   all: [
     PRODUCT_IN_SCOPE,
-    { answer: product("activity"), is: ["sample_for_registration", "sample_for_registration_only"] },
+    {
+      answer: product("activity"),
+      is: ["sample_for_registration", "sample_for_registration_only", "import_sample_for_registration"],
+    },
   ],
 };
 
@@ -828,20 +831,21 @@ const privacyQuestions: readonly RuleQuestion[] = [
   {
     key: "controllerDomiciledInNigeria",
     kind: "flag",
-    label: "Is the organisation deciding the use domiciled in Nigeria?",
+    label: "Is the person or organisation deciding how to use the data domiciled in Nigeria?",
+    hint: "Consider their legal home, even if they work elsewhere.",
     askedWhen: connection(3),
   },
   {
     key: "controllerResidentInNigeria",
     kind: "flag",
-    label: "Is that organisation resident in Nigeria?",
+    label: "Is that person or organisation resident in Nigeria?",
     askedWhen: connection(4),
   },
   {
     key: "processorConnectionInNigeria",
     kind: "flag",
     label: "Does a processor involved have a Nigerian connection?",
-    hint: "Consider its domicile, residence, operations, processing, and the people whose information it uses.",
+    hint: "Include anyone who processes this data for you and is domiciled, resident or operating in Nigeria. If you have no processor, choose No.",
     askedWhen: connection(5),
   },
   {
@@ -951,7 +955,8 @@ const productQuestions: readonly RuleQuestion[] = [
   {
     key: "commercialSupplyOfRegulatedProducts",
     kind: "flag",
-    label: "Does the activity supply food, drugs, cosmetics, water, or medical devices?",
+    label: "Does your activity involve food, drugs, cosmetics, water or medical devices in Nigeria?",
+    hint: "Include imports, exports, advertising, sales, distribution and samples. Answer for one product at a time.",
   },
   {
     key: "manufacturesInNigeria",
@@ -1010,13 +1015,20 @@ const productQuestions: readonly RuleQuestion[] = [
   {
     key: "activity",
     kind: "choice",
-    label: "What do you do with this product?",
+    label: "Which activity in Nigeria are you checking for this product?",
+    hint: "Choose a specific activity when you can. Check any commercial activity separately from samples.",
     choices: [
       { value: "manufacture", label: "Manufacture it" },
       { value: "resale_only", label: "Resell it" },
-      { value: "own_brand_repackaging", label: "Repackage or supply it under our own brand" },
+      { value: "sell", label: "Sell it" },
+      { value: "import", label: "Import it" },
+      { value: "export", label: "Export it" },
+      { value: "advertise", label: "Advertise it" },
+      { value: "distribute", label: "Distribute it" },
       { value: "import_and_distribute", label: "Import and distribute it" },
-      { value: "sample_for_registration_only", label: "Use samples only for registration" },
+      { value: "own_brand_repackaging", label: "Repackage it or add our own brand" },
+      { value: "sample_for_registration_only", label: "Manufacture a sample only for registration" },
+      { value: "import_sample_for_registration", label: "Import a sample only for registration" },
       { value: "service_use_only", label: "Use it only while providing a service" },
       { value: "other", label: "Another activity" },
     ],

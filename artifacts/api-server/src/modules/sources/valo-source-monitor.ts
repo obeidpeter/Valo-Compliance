@@ -142,6 +142,31 @@ async function claimNext(now: Date, requested?: string): Promise<Claim | null> {
     return { id: String(row.id), source_id: String(row.source_id), token };
   });
 }
+// Rechecking a retained document never renews its original 24-hour observation window.
+function snapshotCheckTime(snapshot: Record<string, unknown> | null | undefined, now: Date) {
+  const metadata = snapshot?.metadata;
+  if (
+    !metadata ||
+    typeof metadata !== "object" ||
+    !("retrieval" in metadata) ||
+    metadata.retrieval !== "retained_official_pdf"
+  )
+    return now;
+  const obtained = sourceTime(snapshot?.fetched_at);
+  if (
+    snapshot?.source_id !== "S04" ||
+    snapshot.http_status !== 200 ||
+    !("directStatus" in metadata) ||
+    metadata.directStatus !== 403 ||
+    !("retrievedAt" in metadata) ||
+    sourceTime(metadata.retrievedAt) !== obtained ||
+    !Number.isFinite(obtained) ||
+    obtained > +now ||
+    obtained + 86_400_000 <= +now
+  )
+    return null;
+  return new Date(obtained);
+}
 export async function completeSourceCheck(claim: Claim, snapshotId: string | null, now = new Date()) {
   const { db } = await import("@workspace/db");
   return db.transaction((tx) => completeSourceCheckIn(tx, claim, snapshotId, now));
@@ -175,7 +200,9 @@ export async function completeSourceCheckIn(
         )
       ).rows[0]
     : null;
+  const checkedAt = snapshotCheckTime(snapshot, now);
   const okay =
+    !!checkedAt &&
     !!snapshot &&
     snapshot.status === "retrieved_unreviewed" &&
     snapshot.raw_checksum &&
@@ -213,7 +240,9 @@ export async function completeSourceCheckIn(
   const moveToNew = Boolean(okay) && outcome !== "same_words";
   await tx.execute(sql`update valo_source_check_jobs set status='complete',snapshot_id=${snapshot ? String(snapshot.id) : null}::uuid,
    result=${failure ?? (changed ? "SOURCE_CHANGED" : outcome === "same_words" ? "SOURCE_SAME_WORDS" : "SOURCE_CAPTURED")},lease_token=null,lease_until=null where id=${claim.id}::uuid`);
-  await tx.execute(sql`update valo_source_watches set checked_at=${now},failure_code=${failure},
+  const observed = okay && checkedAt ? checkedAt : now;
+  await tx.execute(sql`update valo_source_watches set checked_at=${observed},failure_code=${failure},
+   next_check_at=case when ${observed !== now} then least(next_check_at,${new Date(+observed + 86_400_000)}) else next_check_at end,
    last_snapshot_id=case when ${moveToNew} then ${snapshot ? String(snapshot.id) : null}::uuid else last_snapshot_id end,
    last_raw_hash=case when ${moveToNew} then ${snapshot ? String(snapshot.raw_checksum) : null} else last_raw_hash end where source_id=${claim.source_id}`);
   if (!okay || changed)

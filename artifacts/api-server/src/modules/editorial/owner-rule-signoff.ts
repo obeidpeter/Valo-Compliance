@@ -19,6 +19,7 @@ import {
 } from "@workspace/valo-core";
 import {
   bindVerifiedSources,
+  captureReference,
   checkRuleSourceNow,
   closeSupersededReviewWork,
   closeWithdrawnReviewWork,
@@ -468,7 +469,19 @@ export async function watchOwnerRuleSources(
   );
   if (watch === "check_now") {
     for (const lead of leads) {
-      if (await checkRuleSourceNow(lead, options.capture)) break;
+      // Use only the checker amendment record for the registered Act. No request field can
+      // supply an edition, a receipt, a path or an address. Scheduled checks never use this.
+      const pin =
+        lead === "S04" && candidate.rule.id === "ndpa-27-collection-information"
+          ? ruleAmendmentRecords.find(
+              (r) =>
+                r.instrument === "NDPC-NDPA-2023" && r.url === allSourceLeads.find((s) => s.id === lead)?.url,
+            )?.rawSha256
+          : undefined;
+      const read =
+        options.capture ??
+        (pin ? async (id: string) => (await captureReference(id, undefined, pin)).id : undefined);
+      if (await checkRuleSourceNow(lead, read)) break;
     }
   }
   const [item] = await present([candidate], options.now ?? new Date(), options);
