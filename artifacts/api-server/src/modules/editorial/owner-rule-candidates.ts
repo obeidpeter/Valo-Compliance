@@ -3,6 +3,8 @@ import {
   sha256,
   sourceFamilyAlgorithmHashes,
   privacyV2Hash,
+  productV2Hash,
+  taxV2Hash,
   type OwnerRuleBundle,
   type PublicationBundle,
   type ReleasedRule,
@@ -363,6 +365,18 @@ const controller = {
   operatesInNigeria: true,
   section3Exception: "none",
 } as const;
+const outsideProcessing = {
+  ...controller,
+  collectionMethod: "direct",
+  operatesInNigeria: false,
+  processingOccursInNigeria: false,
+  dataSubjectsInNigeria: false,
+} as const;
+const outsideController = {
+  ...outsideProcessing,
+  controllerDomiciledInNigeria: false,
+  controllerResidentInNigeria: false,
+} as const;
 
 const collectionInformationRule: OwnerRuleCandidate = {
   rule: {
@@ -585,21 +599,24 @@ const collectionInformationRule: OwnerRuleCandidate = {
       "More information needed",
     ),
     scenario(
-      "outside-nigeria-processor-link-unanswered",
-      {
-        privacy: {
-          processesPersonalData: true,
-          controllerRole: "controller",
-          collectionMethod: "direct",
-          operatesInNigeria: false,
-          processingOccursInNigeria: false,
-          dataSubjectsInNigeria: false,
-          controllerDomiciledInNigeria: false,
-          controllerResidentInNigeria: false,
-          section3Exception: "none",
-        },
-      },
+      "outside-processing-controller-and-processor-links-unanswered",
+      { privacy: outsideProcessing },
       "More information needed",
+    ),
+    scenario(
+      "outside-nigeria-processor-link-unanswered",
+      { privacy: outsideController },
+      "More information needed",
+    ),
+    scenario(
+      "all-six-connections-ruled-out",
+      { privacy: { ...outsideController, processorConnectionInNigeria: false } },
+      "Not indicated by these answers",
+    ),
+    scenario(
+      "processor-connected-in-nigeria",
+      { privacy: { ...outsideController, processorConnectionInNigeria: true } },
+      "Likely relevant",
     ),
     scenario("nothing-answered", {}, "More information needed"),
   ],
@@ -611,9 +628,8 @@ const collectionInformationRule: OwnerRuleCandidate = {
 // Act is in force from 1 January 2026, and on 24 November 2026 the development owner decided this rule
 // applies from that day ("yes, prepare the NTAA rule from 1 January 2026"). The amendment record keeps
 // the commencement question open for section 148 alone.
-// Section 147 was compared between the copies only for three definitions, so the rule quotes only
-// the definition of a Nigerian company. The research note is the tax candidate in
-// `checker-source-candidates.ts`.
+// The owner's December checker record also compares the section 147 Company definition.
+// The guide comparison and the original research calculation remain unchanged.
 const ntaa = { leadId: "NASS-NTAA-2025" } as const;
 const nigerianCompany = {
   legalForm: "company",
@@ -646,15 +662,15 @@ const companyReturnRule: OwnerRuleCandidate = {
     officialRoute: { authority: "Nigeria Revenue Service", url: "https://www.nrs.gov.ng/" },
     evaluator: {
       family: "tax",
-      version: "source-family-v1",
-      algorithmHash: sourceFamilyAlgorithmHashes.tax,
+      version: "tax-period-v2",
+      algorithmHash: taxV2Hash,
     },
   },
   risk: "tax",
   scope:
     "Whether a company must file a self-assessment return with the Nigeria Revenue Service under section 11 of the Nigeria Tax Administration Act 2025, read with section 147's meaning of a Nigerian company, which also covers a company whose effective place of management or control is Nigeria, for years of assessment from 1 January 2026.",
   limitations:
-    "It does not work out the tax due, the tax rate, small-company status, withholding treatment, the time for filing (section 11(5)) or a non-resident company's return (section 11(2)). A period that runs across 1 January 2026 needs the evidence for that period, and no earlier law is covered. Section 147's other definitions, including \"Company\", were not compared between the Act's two official copies; the calculation reads them from the National Assembly's copy.",
+    "This check covers the Nigerian company question only. It does not decide tax due, rates, small-company status, withholding, filing dates or non-resident returns. Periods crossing 1 January 2026 need separate review. No earlier law is covered. Both Company and Nigerian Company in section 147 were compared across the two official copies. A partnership label alone cannot settle the classification.",
   assumptions: [
     "The Act is taken to be in force from 1 January 2026. Its official copies give 26 June 2025 and 1 January 2026 at their heads, and the Gazette copy's section 148 gives 1 January 2025; under each it is in force from 1 January 2026. The development owner decided this on 24 November 2026.",
     "The company's legal form, where it was incorporated, where it is managed and its accounting period are taken as the customer gives them; Valo does not verify them.",
@@ -703,6 +719,14 @@ const companyReturnRule: OwnerRuleCandidate = {
       numbers: [],
     },
     {
+      text: "Section 147 includes associations in the meaning of company. Absence of incorporation alone does not settle whether a particular partnership falls within that definition.",
+      kind: "source_statement",
+      sourceId: "ntaa-147",
+      quote: "written law and includes any association, whether incorporated in or outside\nNigeria",
+      locator: 'section 147, "Company"',
+      numbers: [],
+    },
+    {
       text: "A Nigerian company includes any company formed or incorporated under any law in Nigeria.",
       kind: "source_statement",
       sourceId: "ntaa-147",
@@ -711,7 +735,10 @@ const companyReturnRule: OwnerRuleCandidate = {
       numbers: [],
     },
   ],
-  rights: adopted(companyReturnAdoption),
+  rights: adopted(
+    companyReturnAdoption +
+      " On 14 December 2026 the checker wording and scenarios were revised for section 147 and the accounting-period limits. Signing covers these revisions.",
+  ),
   scenarios: [
     scenario("nigerian-company-2026-accounts", { tax: nigerianCompany }, "Likely relevant"),
     scenario(
@@ -730,6 +757,16 @@ const companyReturnRule: OwnerRuleCandidate = {
       "May apply",
     ),
     scenario(
+      "earlier-accounts-need-year-of-assessment",
+      { tax: { ...nigerianCompany, accountingPeriodStart: "2025-01-01", accountingPeriodEnd: "2025-12-31" } },
+      "May apply",
+    ),
+    scenario(
+      "earlier-accounts-end-unknown",
+      { tax: { ...nigerianCompany, accountingPeriodStart: "2025-12-01", accountingPeriodEnd: notKnown } },
+      "May apply",
+    ),
+    scenario(
       "individual-trading-under-a-business-name",
       { tax: { legalForm: "individual_business_name", incorporatedAsCompany: false } },
       "Not indicated by these answers",
@@ -737,6 +774,17 @@ const companyReturnRule: OwnerRuleCandidate = {
     scenario(
       "unincorporated-partnership",
       { tax: { legalForm: "ordinary_unincorporated_partnership", incorporatedAsCompany: false } },
+      "More information needed",
+    ),
+    scenario(
+      "partnership-not-incorporated-and-not-nonresident",
+      {
+        tax: {
+          legalForm: "ordinary_unincorporated_partnership",
+          incorporatedAsCompany: false,
+          nonresident: false,
+        },
+      },
       "More information needed",
     ),
     scenario(
@@ -819,13 +867,13 @@ const productRegistrationRule: OwnerRuleCandidate = {
     officialRoute: { authority: "NAFDAC", url: "https://nafdac.gov.ng/our-services/msme/" },
     evaluator: {
       family: "product",
-      version: "source-family-v1",
-      algorithmHash: sourceFamilyAlgorithmHashes.product,
+      version: "product-activity-v2",
+      algorithmHash: productV2Hash,
     },
   },
   risk: "regulated_sector",
   scope:
-    "Whether a product a business makes, imports, exports, advertises, sells or distributes in Nigeria must be registered under section 1 of the Food, Drugs and Related Products (Registration, etc.) Act, Cap F33, read with section 13's meanings of food and cosmetic.",
+    "Whether registration is relevant for a product made, imported, exported, advertised, sold or distributed in Nigeria under section 1 of Cap F33, read with section 13's definitions of food, cosmetic and drug. A general supply answer alone cannot establish the activity.",
   limitations:
     "It does not say how to register a product, what NAFDAC charges, whether a micro-scale or local-manufacturer route applies, or whether a registration the business already holds covers the product: NAFDAC decides those. Regulations made under the Act, NAFDAC's guidelines and the Act's other sections are not read.",
   assumptions: [
@@ -860,11 +908,19 @@ const productRegistrationRule: OwnerRuleCandidate = {
       numbers: [],
     },
     {
-      text: "NAFDAC may grant a permit to import or manufacture a sample of a drug, drug product, cosmetic or medical device for registration or a clinical trial, on the conditions the permit sets; the subsection does not name processed food.",
+      text: "NAFDAC may permit sample import or manufacture of a drug, drug product, cosmetic or medical device for registration or a clinical trial on its stated conditions. Section 1(2) does not list processed food or water.",
       kind: "source_statement",
       sourceId: "f33-1",
       quote: samplePermitQuote,
       locator: "section 1(2)",
+      numbers: [],
+    },
+    {
+      text: "The definition of a drug includes specified uses in treating or preventing disease. A treatment claim calls for a classification check.",
+      kind: "source_statement",
+      sourceId: "f33-13",
+      quote: "the diagnosis, treatment, mitigation or prevention of any disease,",
+      locator: 'section 13, "drug"',
       numbers: [],
     },
     {
@@ -884,7 +940,10 @@ const productRegistrationRule: OwnerRuleCandidate = {
       numbers: [],
     },
   ],
-  rights: adopted(productRegistrationAdoption),
+  rights: adopted(
+    productRegistrationAdoption +
+      " On 14 December 2026 the activity, classification and permit checks, scope, claims and scenarios were revised. Signing covers these revisions.",
+  ),
   scenarios: [
     scenario(
       "manufactures-processed-food",
@@ -910,10 +969,27 @@ const productRegistrationRule: OwnerRuleCandidate = {
       "Likely relevant",
     ),
     scenario(
-      "bottles-water-under-its-own-brand",
+      "makes-water-under-its-own-brand",
+      {
+        product: { productCategory: "water", activity: "own_brand_repackaging", manufacturesInNigeria: true },
+      },
+      "Likely relevant",
+    ),
+    scenario(
+      "repackaging-without-a-confirmed-activity",
       {
         product: { productCategory: "water", activity: "own_brand_repackaging", ownBrandOrRepackaging: true },
       },
+      "May apply",
+    ),
+    scenario(
+      "general-supply-without-a-confirmed-activity",
+      { product: { productCategory: "cosmetic", commercialSupplyInNigeria: true, activity: notKnown } },
+      "More information needed",
+    ),
+    scenario(
+      "advertises-without-manufacturing",
+      { product: { productCategory: "cosmetic", activity: "advertise", manufacturesInNigeria: false } },
       "Likely relevant",
     ),
     scenario(
@@ -923,9 +999,38 @@ const productRegistrationRule: OwnerRuleCandidate = {
           productCategory: "claimed_cosmetic",
           therapeuticClaims: true,
           commercialSupplyInNigeria: true,
+          activity: "sell",
         },
       },
-      "Likely relevant",
+      "May apply",
+    ),
+    scenario(
+      "medical-device-sample-no-confirmed-activity",
+      {
+        product: {
+          productCategory: "medical_device",
+          activity: "sample_for_registration",
+          specialSamplePermit: "permit_held",
+          permitScopeMatchesActivity: true,
+          permitConditionsSatisfied: true,
+        },
+      },
+      "More information needed",
+    ),
+    scenario(
+      "water-sample-not-listed-in-permit-provision",
+      {
+        product: {
+          productCategory: "water",
+          activity: "sample_for_registration_only",
+          manufacturesInNigeria: true,
+          commercialSupplyInNigeria: false,
+          specialSamplePermit: "permit_held",
+          permitScopeMatchesActivity: true,
+          permitConditionsSatisfied: true,
+        },
+      },
+      "More information needed",
     ),
     scenario(
       "medical-device-sample-under-a-permit",
@@ -933,6 +1038,8 @@ const productRegistrationRule: OwnerRuleCandidate = {
         product: {
           productCategory: "medical_device",
           activity: "sample_for_registration",
+          manufacturesInNigeria: true,
+          commercialSupplyInNigeria: false,
           specialSamplePermit: "permit_held",
           permitScopeMatchesActivity: true,
           permitConditionsSatisfied: true,

@@ -10,7 +10,7 @@ import { ownerConfirmedChecks } from "@workspace/valo-core";
 // would release them. In memory: nothing is stored, released or sent to a model.
 process.env.DATABASE_URL ??= "postgresql://unused@localhost/unused";
 const signoff = await import("../editorial/owner-rule-signoff");
-const { capturedGuidePassages, guideAmendmentRecords, guidancePolicy } = await import("../publication");
+const { capturedGuidePassages, guidancePolicy } = await import("../publication");
 const { ownerRuleTextCopies } = await import("../../test-support/owner-rule-texts");
 const { assertFiniteWorkShape, requestDigest } = await import("../ai");
 const { CHECKER_CORPUS_PATH, checkerChallengeManifest, checkerChallengeVerdictSchema } =
@@ -19,14 +19,16 @@ const { CHECKER_CORPUS_PATH, checkerChallengeManifest, checkerChallengeVerdictSc
 const root = fileURLToPath(new URL("../../../../../", import.meta.url));
 const corpusBytes = readFileSync(`${root}${CHECKER_CORPUS_PATH}`);
 const corpus = JSON.parse(corpusBytes.toString("utf8")) as { cases: Record<string, unknown>[] };
-const { now, captures } = await ownerRuleTextCopies(signoff.ownerRuleCandidates[0]!.scenarios[0]!.asOfDate);
+const { now, captures, records } = await ownerRuleTextCopies(
+  signoff.ownerRuleCandidates[0]!.scenarios[0]!.asOfDate,
+);
 const { policy } = await guidancePolicy();
 const releases = signoff.ownerRuleCandidates.map((candidate) => {
   const prepared = signoff.prepareOwnerRule(candidate, {
     version: 1,
     captures,
     passages: capturedGuidePassages(captures),
-    records: guideAmendmentRecords,
+    records,
     policy,
     confirmed: ownerConfirmedChecks,
     now,

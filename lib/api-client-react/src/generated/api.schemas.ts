@@ -5262,7 +5262,7 @@ export type RichCheckerFactsProductCommercialSupplyOfRegulatedProducts = boolean
   value: null;
 };
 
-export type RichCheckerFactsProductActivity = 'manufacture' | 'resale_only' | 'own_brand_repackaging' | 'import_and_distribute' | 'service_use_only' | 'sample_for_registration' | 'sample_for_registration_only' | 'other' | {
+export type RichCheckerFactsProductActivity = 'manufacture' | 'resale_only' | 'own_brand_repackaging' | 'import_and_distribute' | 'import' | 'export' | 'advertise' | 'sell' | 'distribute' | 'import_sample_for_registration' | 'service_use_only' | 'sample_for_registration' | 'sample_for_registration_only' | 'other' | {
   status: 'unknown' | 'unanswered' | 'not_applicable';
   /** @nullable */
   value: null;

@@ -7884,7 +7884,7 @@ export const PreviewAssessmentBody = zod.object({
   "status": zod.enum(['unknown', 'unanswered', 'not_applicable']),
   "value": zod.null()
 })]).optional(),
-  "activity": zod.union([zod.enum(['manufacture', 'resale_only', 'own_brand_repackaging', 'import_and_distribute', 'service_use_only', 'sample_for_registration', 'sample_for_registration_only', 'other']),zod.object({
+  "activity": zod.union([zod.enum(['manufacture', 'resale_only', 'own_brand_repackaging', 'import_and_distribute', 'import', 'export', 'advertise', 'sell', 'distribute', 'import_sample_for_registration', 'service_use_only', 'sample_for_registration', 'sample_for_registration_only', 'other']),zod.object({
   "status": zod.enum(['unknown', 'unanswered', 'not_applicable']),
   "value": zod.null()
 })]).optional(),
@@ -8359,7 +8359,7 @@ export const PreviewWorkspaceAssessmentBody = zod.object({
   "status": zod.enum(['unknown', 'unanswered', 'not_applicable']),
   "value": zod.null()
 })]).optional(),
-  "activity": zod.union([zod.enum(['manufacture', 'resale_only', 'own_brand_repackaging', 'import_and_distribute', 'service_use_only', 'sample_for_registration', 'sample_for_registration_only', 'other']),zod.object({
+  "activity": zod.union([zod.enum(['manufacture', 'resale_only', 'own_brand_repackaging', 'import_and_distribute', 'import', 'export', 'advertise', 'sell', 'distribute', 'import_sample_for_registration', 'service_use_only', 'sample_for_registration', 'sample_for_registration_only', 'other']),zod.object({
   "status": zod.enum(['unknown', 'unanswered', 'not_applicable']),
   "value": zod.null()
 })]).optional(),
@@ -8823,7 +8823,7 @@ export const ListAssessmentsResponseItem = zod.object({
   "status": zod.enum(['unknown', 'unanswered', 'not_applicable']),
   "value": zod.null()
 })]).optional(),
-  "activity": zod.union([zod.enum(['manufacture', 'resale_only', 'own_brand_repackaging', 'import_and_distribute', 'service_use_only', 'sample_for_registration', 'sample_for_registration_only', 'other']),zod.object({
+  "activity": zod.union([zod.enum(['manufacture', 'resale_only', 'own_brand_repackaging', 'import_and_distribute', 'import', 'export', 'advertise', 'sell', 'distribute', 'import_sample_for_registration', 'service_use_only', 'sample_for_registration', 'sample_for_registration_only', 'other']),zod.object({
   "status": zod.enum(['unknown', 'unanswered', 'not_applicable']),
   "value": zod.null()
 })]).optional(),
@@ -9293,7 +9293,7 @@ export const CreateAssessmentBody = zod.object({
   "status": zod.enum(['unknown', 'unanswered', 'not_applicable']),
   "value": zod.null()
 })]).optional(),
-  "activity": zod.union([zod.enum(['manufacture', 'resale_only', 'own_brand_repackaging', 'import_and_distribute', 'service_use_only', 'sample_for_registration', 'sample_for_registration_only', 'other']),zod.object({
+  "activity": zod.union([zod.enum(['manufacture', 'resale_only', 'own_brand_repackaging', 'import_and_distribute', 'import', 'export', 'advertise', 'sell', 'distribute', 'import_sample_for_registration', 'service_use_only', 'sample_for_registration', 'sample_for_registration_only', 'other']),zod.object({
   "status": zod.enum(['unknown', 'unanswered', 'not_applicable']),
   "value": zod.null()
 })]).optional(),
@@ -9694,7 +9694,7 @@ export const CreateAssessmentResponse = zod.object({
   "status": zod.enum(['unknown', 'unanswered', 'not_applicable']),
   "value": zod.null()
 })]).optional(),
-  "activity": zod.union([zod.enum(['manufacture', 'resale_only', 'own_brand_repackaging', 'import_and_distribute', 'service_use_only', 'sample_for_registration', 'sample_for_registration_only', 'other']),zod.object({
+  "activity": zod.union([zod.enum(['manufacture', 'resale_only', 'own_brand_repackaging', 'import_and_distribute', 'import', 'export', 'advertise', 'sell', 'distribute', 'import_sample_for_registration', 'service_use_only', 'sample_for_registration', 'sample_for_registration_only', 'other']),zod.object({
   "status": zod.enum(['unknown', 'unanswered', 'not_applicable']),
   "value": zod.null()
 })]).optional(),
@@ -10169,7 +10169,7 @@ export const GetAssessmentResponse = zod.object({
   "status": zod.enum(['unknown', 'unanswered', 'not_applicable']),
   "value": zod.null()
 })]).optional(),
-  "activity": zod.union([zod.enum(['manufacture', 'resale_only', 'own_brand_repackaging', 'import_and_distribute', 'service_use_only', 'sample_for_registration', 'sample_for_registration_only', 'other']),zod.object({
+  "activity": zod.union([zod.enum(['manufacture', 'resale_only', 'own_brand_repackaging', 'import_and_distribute', 'import', 'export', 'advertise', 'sell', 'distribute', 'import_sample_for_registration', 'service_use_only', 'sample_for_registration', 'sample_for_registration_only', 'other']),zod.object({
   "status": zod.enum(['unknown', 'unanswered', 'not_applicable']),
   "value": zod.null()
 })]).optional(),

@@ -8,9 +8,19 @@ import {
   ownerConfirmedChecks,
   evaluateReleasedSourceFamily,
   privacyV2Hash,
+  productV2Hash,
+  taxV2Hash,
+  richCheckerFactsSchema,
+  checkerFactsSchema,
   sourceFamilyAlgorithmHashes,
 } from "@workspace/valo-core";
-import { corpusDifferences, mapCorpusCase, runCorpusCase, type CorpusCase } from "./checker-corpus";
+import {
+  corpusDifferences,
+  corpusDifferencesFor,
+  mapCorpusCase,
+  runCorpusCase,
+  type CorpusCase,
+} from "./checker-corpus";
 
 // RUL-008 (docs/architecture/checker-scenarios.md): the frozen corpus of 80 scenarios, put to the live
 // requirements check with the four rules prepared in the repository, as the owner's sign-off would
@@ -18,7 +28,7 @@ import { corpusDifferences, mapCorpusCase, runCorpusCase, type CorpusCase } from
 // is released, stored or reviewed, no model is called, and the corpus is not changed.
 process.env.DATABASE_URL ??= "postgresql://unused@localhost/unused";
 const signoff = await import("../editorial/owner-rule-signoff");
-const { capturedGuidePassages, guideAmendmentRecords, guidancePolicy } = await import("../publication");
+const { capturedGuidePassages, guidancePolicy } = await import("../publication");
 const { ownerRuleTextCopies } = await import("../../test-support/owner-rule-texts");
 
 const root = fileURLToPath(new URL("../../../../../", import.meta.url));
@@ -27,14 +37,16 @@ const corpus = JSON.parse(corpusBytes.toString("utf8")) as {
   prioritySectors: string[];
   cases: (CorpusCase & { facts: { geography: { stateOrFCT: unknown } } })[];
 };
-const { now, captures } = await ownerRuleTextCopies(signoff.ownerRuleCandidates[0]!.scenarios[0]!.asOfDate);
+const { now, captures, records } = await ownerRuleTextCopies(
+  signoff.ownerRuleCandidates[0]!.scenarios[0]!.asOfDate,
+);
 const { policy } = await guidancePolicy();
 const rules = signoff.ownerRuleCandidates.map((candidate) => {
   const prepared = signoff.prepareOwnerRule(candidate, {
     version: 1,
     captures,
     passages: capturedGuidePassages(captures),
-    records: guideAmendmentRecords,
+    records,
     policy,
     confirmed: ownerConfirmedChecks,
     now,
@@ -130,9 +142,10 @@ const allTrue = {
   reviewHoldOffersNoTask: true,
 };
 
-test("the prepared rules give the frozen expectation for 72 cases and the recorded research result for the other eight", () => {
+test("the prepared rules give the frozen expectation for 75 cases and the recorded research result for the other five", () => {
   const differing = runs.filter((r) => !r.matchesExpected);
-  assert.equal(runs.length - differing.length, 72);
+  assert.equal(runs.length - differing.length, 75);
+  assert.deepEqual(corpusDifferencesFor(rules), corpusDifferences);
   assert.deepEqual(
     Object.fromEntries(
       differing.map((r) => [r.caseId, r.live.outcome === "result" ? r.live.label : r.live.outcome]),
@@ -141,11 +154,259 @@ test("the prepared rules give the frozen expectation for 72 cases and the record
   );
 });
 
-test("the mapping keeps the research note's answer for every case that returns a result", () => {
+test("only the three recorded product calculations change the research note's answer", () => {
+  const changed: Record<string, string> = {};
   for (const run of runs) {
-    if (run.live.outcome !== "result") continue;
-    assert.equal(run.live.label, run.noteLabel, run.caseId);
+    if (run.live.outcome !== "result" || run.live.label === run.noteLabel) continue;
+    assert.equal(run.noteLabel, "Likely relevant");
+    assert.equal(run.live.taskOffered, false);
+    changed[run.caseId] = run.live.label;
   }
+  assert.deepEqual(changed, {
+    "CHK-CAND-NAFDAC-009": "May apply",
+    "CHK-CAND-NAFDAC-012": "More information needed",
+    "CHK-CAND-NAFDAC-016": "May apply",
+  });
+});
+
+test("the product adapter binds the reviewed code and keeps the original 72/80 run reproducible", () => {
+  const hash = createHash("sha256");
+  for (const name of ["checker-source-candidates.ts", "checker-product-v2.ts"])
+    hash.update(readFileSync(`${root}lib/valo-core/src/${name}`, "utf8").replaceAll("\r\n", "\n"));
+  assert.equal(hash.digest("hex"), productV2Hash);
+  const v1 = {
+    family: "product",
+    version: "source-family-v1",
+    algorithmHash: sourceFamilyAlgorithmHashes.product,
+  } as const;
+  const candidate = signoff.ownerRuleCandidates.find((c) => c.rule.evaluator?.family === "product")!;
+  const previous = signoff.prepareOwnerRule(
+    { ...candidate, rule: { ...candidate.rule, evaluator: v1 } },
+    {
+      version: 1,
+      captures,
+      passages: capturedGuidePassages(captures),
+      records,
+      policy,
+      confirmed: ownerConfirmedChecks,
+      now,
+    },
+  ).rule;
+  const original = rules.map((r) => (r.id === previous.id ? previous : r));
+  const trusted = new Set(original.map((r) => r.manifestHash));
+  const before = corpus.cases.map((c) => runCorpusCase(c, original, { now, trusted }));
+  assert.equal(before.filter((r) => r.matchesExpected).length, 72);
+  assert.deepEqual(
+    before
+      .filter((r) => !r.matchesExpected)
+      .map((r) => r.caseId)
+      .sort(),
+    Object.keys(corpusDifferencesFor(original)).sort(),
+  );
+  for (const run of before) {
+    assert.deepEqual(run.checks, allTrue, run.caseId);
+    if (run.live.outcome === "result") assert.equal(run.live.label, run.noteLabel, run.caseId);
+  }
+  const context = { ...previous, asOfDate: "2026-11-13" };
+  assert.throws(
+    () => evaluateReleasedSourceFamily({ ...v1, algorithmHash: productV2Hash }, {}, context),
+    /Unsupported/,
+  );
+  assert.throws(
+    () =>
+      evaluateReleasedSourceFamily(
+        { ...v1, version: "product-activity-v2", family: "privacy", algorithmHash: productV2Hash },
+        {},
+        context,
+      ),
+    /Unsupported/,
+  );
+});
+
+const evaluate = (family: "privacy" | "tax" | "product", details: Record<string, unknown>) => {
+  const rule = rules.find((r) => r.evaluator?.family === family)!;
+  return evaluateReleasedSourceFamily(rule.evaluator!, richCheckerFactsSchema.parse({ [family]: details }), {
+    ...rule,
+    asOfDate: "2026-12-14",
+  });
+};
+
+test("a negative territorial result needs six explicit negatives, and every connection matters independently", () => {
+  const keys = [
+    "operatesInNigeria",
+    "processingOccursInNigeria",
+    "dataSubjectsInNigeria",
+    "controllerDomiciledInNigeria",
+    "controllerResidentInNigeria",
+    "processorConnectionInNigeria",
+  ];
+  const facts = {
+    processesPersonalData: true,
+    controllerRole: "controller",
+    collectionMethod: "direct",
+    section3Exception: "none",
+    ...Object.fromEntries(keys.map((k) => [k, false])),
+  };
+  assert.equal(evaluate("privacy", facts).label, "Not indicated by these answers");
+  for (const key of keys) {
+    assert.equal(evaluate("privacy", { ...facts, [key]: true }).label, "Likely relevant");
+    for (const status of ["unanswered", "unknown", "not_applicable"]) {
+      const result = evaluate("privacy", { ...facts, [key]: { status, value: null } });
+      assert.equal(result.label, "More information needed");
+      assert.deepEqual(result.missingAnswerStates, [{ field: "rich.privacy." + key, state: status }]);
+      assert.equal(result.sourceLinkedTaskEligible, false);
+    }
+  }
+});
+
+test("partnerships and earlier assessment periods never create a company filing task", () => {
+  const hash = createHash("sha256");
+  for (const name of ["checker-source-candidates.ts", "checker-tax-v2.ts"])
+    hash.update(readFileSync(`${root}lib/valo-core/src/${name}`, "utf8").replaceAll("\r\n", "\n"));
+  assert.equal(hash.digest("hex"), taxV2Hash);
+  const partnership = evaluate("tax", {
+    legalForm: "ordinary_unincorporated_partnership",
+    incorporatedAsCompany: false,
+    nonresident: false,
+  });
+  assert.equal(partnership.label, "More information needed");
+  assert.match(partnership.sourceReviewHold!, /classification/);
+  assert.equal(partnership.sourceLinkedTaskEligible, false);
+  const company = { legalForm: "company", incorporatedInNigeria: true };
+  const earlier = { ...company, accountingPeriodStart: "2025-01-01", accountingPeriodEnd: "2025-12-31" };
+  const tax = rules.find((r) => r.evaluator?.family === "tax")!;
+  const v1 = {
+    family: "tax",
+    version: "source-family-v1",
+    algorithmHash: sourceFamilyAlgorithmHashes.tax,
+  } as const;
+  const context = { ...tax, asOfDate: "2026-12-14" };
+  assert.throws(
+    () => evaluateReleasedSourceFamily({ ...v1, algorithmHash: taxV2Hash }, {}, context),
+    /Unsupported/,
+  );
+  assert.equal(
+    evaluateReleasedSourceFamily(v1, richCheckerFactsSchema.parse({ tax: earlier }), context).label,
+    "Likely relevant",
+  );
+  for (const period of [
+    earlier,
+    { ...earlier, accountingPeriodEnd: "2026-01-01" },
+    { ...company, accountingPeriodEnd: "2025-10-31" },
+  ]) {
+    const result = evaluate("tax", period);
+    assert.match(result.sourceReviewHold!, /assessment year/);
+    assert.equal(result.sourceLinkedTaskEligible, false);
+  }
+  const input = signoff.ownerRuleCandidates.find((c) => c.rule.evaluator?.family === "tax")!.scenarios[0]!
+    .facts;
+  assert.throws(
+    () =>
+      checkerFactsSchema.parse({
+        ...input,
+        rich: { tax: { ...earlier, accountingPeriodStart: "2026-01-01" } },
+      }),
+    /end must not precede/,
+  );
+  assert.equal(evaluate("tax", { ...company, accountingPeriodStart: "2026-01-01" }).label, "Likely relevant");
+});
+
+test("a named activity is distinct from a registration or an application route", () => {
+  const product = { productCategory: "processed_food", commercialSupplyInNigeria: true };
+  const general = evaluate("product", product);
+  assert.equal(general.label, "More information needed");
+  assert.deepEqual(general.missingFacts, ["rich.product.manufacturesInNigeria", "rich.product.activity"]);
+  assert.equal(general.sourceLinkedTaskEligible, false);
+  for (const activity of [
+    "manufacture",
+    "resale_only",
+    "sell",
+    "distribute",
+    "export",
+    "advertise",
+    "import",
+    "import_and_distribute",
+  ]) {
+    const result = evaluate("product", { ...product, activity });
+    assert.equal(result.label, "Likely relevant", activity);
+    if (["resale_only", "sell", "distribute", "import", "import_and_distribute"].includes(activity))
+      assert.equal(result.sourceLinkedTaskEligible, false, activity);
+    for (const productRegistration of [
+      "supplier_registration_claimed",
+      "current_for_product_and_manufacturer",
+    ])
+      assert.equal(
+        evaluate("product", { ...product, activity, productRegistration }).sourceLinkedTaskEligible,
+        false,
+      );
+  }
+  assert.equal(
+    evaluate("product", { ...product, activity: "manufacture", manufacturesInNigeria: false }).label,
+    "More information needed",
+  );
+  assert.equal(
+    evaluate("product", {
+      ...product,
+      activity: "service_use_only",
+      manufacturesInNigeria: false,
+      ownBrandOrRepackaging: false,
+    }).label,
+    "More information needed",
+  );
+  for (const result of [
+    evaluate("product", { ...product, activity: "own_brand_repackaging" }),
+    evaluate("product", {
+      ...product,
+      productCategory: "claimed_cosmetic",
+      therapeuticClaims: true,
+      activity: "sell",
+    }),
+  ]) {
+    assert.equal(result.label, "May apply");
+    assert.ok(result.sourceReviewHold);
+    assert.equal(result.sourceLinkedTaskEligible, false);
+  }
+});
+
+test("a sample permit is limited to the named classes, stated activity and conditions", () => {
+  const sample = {
+    activity: "sample_for_registration_only",
+    productCategory: "cosmetic",
+    manufacturesInNigeria: true,
+    commercialSupplyInNigeria: false,
+    specialSamplePermit: "permit_held",
+    permitScopeMatchesActivity: true,
+    permitConditionsSatisfied: true,
+  };
+  for (const productCategory of ["cosmetic", "drug", "drug_product", "medical_device"]) {
+    for (const context of [
+      sample,
+      { ...sample, activity: "import_sample_for_registration", manufacturesInNigeria: false },
+    ]) {
+      const result = evaluate("product", { ...context, productCategory });
+      assert.equal(result.label, "Not indicated by these answers");
+      assert.equal(result.sourceLinkedTaskEligible, false);
+      assert.match(result.nextStep, /separately/);
+    }
+  }
+  for (const change of [
+    { productCategory: "water" },
+    { productCategory: "processed_food" },
+    { manufacturesInNigeria: false },
+    { commercialSupplyInNigeria: true },
+    { specialSamplePermit: "none" },
+    { permitScopeMatchesActivity: false },
+    { permitConditionsSatisfied: false },
+  ]) {
+    const held = evaluate("product", { ...sample, ...change });
+    assert.equal(held.label, "More information needed");
+    assert.ok(held.sourceReviewHold);
+    assert.equal(held.sourceLinkedTaskEligible, false);
+  }
+  assert.equal(
+    evaluate("product", { ...sample, activity: "sell", commercialSupplyInNigeria: true }).label,
+    "Likely relevant",
+  );
 });
 
 test("the versioned household calculation keeps signed v1 results and binds the replacement to its own implementation", () => {
@@ -202,8 +463,8 @@ test("the run's report names, for each scenario, the live result, the research n
   };
   assert.deepEqual(report.summary, {
     cases: 80,
-    matchingExpected: 72,
-    differing: 8,
+    matchingExpected: 75,
+    differing: 5,
     checksKept: 80,
     accepted: 0,
   });
