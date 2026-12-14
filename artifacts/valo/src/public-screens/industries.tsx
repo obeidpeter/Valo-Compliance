@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { ArrowRight, BookOpen, FileText, Scale, Search, X } from "lucide-react";
 import {
   useGetPublicCoverage,
@@ -24,6 +24,7 @@ import { industryName } from "@/lib/library-filters";
 import { fromServer } from "@/lib/server-data";
 import { SEARCH_LENGTH } from "@/lib/page-filters";
 import { useAddressFilters } from "@/lib/use-address-filters";
+import { useSearchInput } from "@/lib/use-search-input";
 import { ANY_DOCUMENT, signUpFor } from "@/lib/start";
 
 const JUMP_LINK = "inline-flex min-h-11 items-center rounded-sm underline underline-offset-4";
@@ -44,7 +45,7 @@ export function Industries({ initial }: { initial: IndustryReads }) {
   // WEB-002: the search is kept in the page's address.
   const address = useAddressFilters("/industries");
   const query = address.draft;
-  const searchRef = useRef<HTMLInputElement>(null);
+  const searchRef = useSearchInput(address.setDraft);
   const allIndustries = coverage.data?.industries ?? [];
   const trimmed = query.trim().toLowerCase();
   const visibleIndustries = trimmed
@@ -63,7 +64,7 @@ export function Industries({ initial }: { initial: IndustryReads }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [allIndustries.length]);
+  }, [allIndustries.length, searchRef]);
   return (
     <div className="mx-auto max-w-7xl px-5 py-14 lg:px-8">
       <GuidanceTabs current="/industries" />

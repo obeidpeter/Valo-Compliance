@@ -8,7 +8,7 @@ import { expect } from "@playwright/test";
 import { GetReleasedResourceResponse } from "@workspace/api-zod";
 import { resourceSummaries } from "../modules/catalogue/industry-selection";
 import { paginateReleasedItems, type ReleasedLibraryItem } from "../modules/catalogue/valo-catalogue";
-import { menuProblems, phoneProblems, ready } from "../test-support/app-in-browser";
+import { atRest, menuProblems, phoneProblems, ready, wcagFailures } from "../test-support/app-in-browser";
 import { oldWordsIn } from "../test-support/old-words";
 import { MARK, PROBE, SHORT_MARKUP, type Probe } from "../test-support/hostile-markup";
 import { industries, industry, items, resources, serverAnswer } from "../test-support/public-answers";
@@ -1934,3 +1934,146 @@ test("no file the web app's build serves holds a sentence of any premium templat
   }
   assert.deepEqual(found, []);
 });
+
+test("the invoice example opens below the header with clear click targets and respects reduced motion", async () => {
+  const { page, close, errors } = await web.open("/", {
+    viewport: { width: 1440, height: 960 },
+    reducedMotion: "reduce",
+  });
+  try {
+    await ready(page);
+    await page.getByRole("link", { name: "Try an invoice" }).click();
+    const slider = page.getByRole("slider", { name: "Try changing the number of cartons" });
+    await expect(slider).toBeVisible();
+    await atRest(page);
+    const panel = await page.getByTestId("panel-sample-preview").boundingBox();
+    const header = await page.locator("header.masthead").boundingBox();
+    assert.ok(panel && header && panel.y >= header.y + header.height);
+    await slider.press("ArrowRight");
+    await expect(page.getByTestId("sample-total")).toContainText("₦108,500");
+    await atRest(page);
+    const audit = await wcagFailures(page);
+    assert.deepEqual(audit.failures, []);
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
+test("the phone invoice keeps text in view and only wide tables scroll sideways", async () => {
+  const { page, close, errors } = await web.open("/", {
+    viewport: { width: 390, height: 844 },
+    reducedMotion: "reduce",
+  });
+  try {
+    await ready(page);
+    await page.getByRole("link", { name: "Try an invoice" }).click();
+    const paper = page.getByTestId("preview-doc");
+    await expect(paper).toBeVisible();
+    await page.evaluate("document.fonts.ready.then(() => true)");
+    await atRest(page);
+    for (const width of [390, 320, 768]) {
+      await page.setViewportSize({ width, height: 844 });
+      await atRest(page);
+      const dimensions = await paper.evaluate((doc) => {
+        const paragraphs = [...doc.querySelectorAll("p")];
+        const tables = [...doc.querySelectorAll("table")].map((table) => ({
+          columns: table.rows[0]?.cells.length,
+          fits: table.parentElement!.scrollWidth <= table.parentElement!.clientWidth + 1,
+        }));
+        return {
+          fits: [doc, doc.parentElement!, ...paragraphs].every((el) => el.scrollWidth <= el.clientWidth + 1),
+          paragraphs: paragraphs.length,
+          tables,
+        };
+      });
+      assert.ok(dimensions.fits && dimensions.paragraphs, "The full sheet must fit at " + width);
+      if (width === 390) {
+        assert.ok(dimensions.tables.some((table) => table.columns === 2 && table.fits));
+        assert.ok(dimensions.tables.some((table) => table.columns === 4 && !table.fits));
+        const wide = paper
+          .getByRole("region")
+          .filter({ has: page.locator("tr > :nth-child(4)") })
+          .first();
+        await wide.focus();
+        await wide.press("ArrowRight");
+        await expect.poll(() => wide.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+        assert.equal(await paper.evaluate((doc) => doc.parentElement!.scrollLeft), 0);
+      }
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
+/** Hold only the local browser scripts. The visitor can already edit the search box that arrived
+ * in the HTML. The first interactive render must honour that edit, including clearing a shared URL. */
+for (const [path, field, search] of [
+  ["/resources?kind=guidance", "input-guide-search", "guidance 2"],
+  ["/industries", "input-industry-search", "healthcare"],
+  ["/help", "input-help-search", "reminder"],
+  ["/library", "input-search", "Synthetic"],
+  ["/resources?q=guidance+2", "input-guide-search", ""],
+] as const) {
+  test("a search entered before the controls are ready survives on " + path, async () => {
+    const { page, errors, messages, close } = await web.phone("/terms");
+    let resume!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    try {
+      let held = 0;
+      await page.route(
+        (url) =>
+          url.origin === web.origin &&
+          url.pathname.startsWith("/_next/static/") &&
+          url.pathname.endsWith(".js"),
+        async (route) => {
+          held++;
+          await pending;
+          await route.continue();
+        },
+      );
+      const url = new URL(path, web.origin);
+      await page.goto(url.href, { waitUntil: "commit" });
+      const box = page.getByTestId(field);
+      await expect(box).toHaveValue(url.searchParams.get("q") ?? "");
+      await expect.poll(() => held).toBeGreaterThan(0);
+      await box.fill(search);
+      await expect(box).toHaveValue(search);
+      assert.equal(page.url(), url.href);
+      resume();
+      await page.waitForLoadState("load");
+      await expect(page).toHaveURL((u) => (u.searchParams.get("q") ?? "") === search);
+      await expect(box).toHaveValue(search);
+      assert.equal(new URL(page.url()).searchParams.get("kind"), url.searchParams.get("kind"));
+      if (url.pathname === "/resources") {
+        await expect(page.locator('[data-testid^="card-resource-"]')).toHaveCount(
+          search ? 1 : resources.length,
+        );
+        if (search) await expect(page.getByTestId("card-resource-" + resources[1]!.id)).toBeVisible();
+      }
+      if (url.pathname === "/industries") {
+        await expect(page.locator('[data-testid^="row-industry-"]')).toHaveCount(1);
+        await expect(page.getByTestId("row-industry-healthcare")).toBeVisible();
+      }
+      if (url.pathname === "/help") await expect(page.getByTestId("status-help-matches")).toBeVisible();
+      await page.goBack();
+      await expect(page).toHaveURL(url.href);
+      await expect(box).toHaveValue(url.searchParams.get("q") ?? "");
+      await page.goForward();
+      await expect(page).toHaveURL((u) => (u.searchParams.get("q") ?? "") === search);
+      await expect(box).toHaveValue(search);
+      assert.equal(new URL(page.url()).searchParams.get("kind"), url.searchParams.get("kind"));
+      assert.deepEqual(errors, []);
+      assert.deepEqual(
+        messages.filter((message) => HYDRATION.test(message)),
+        [],
+      );
+    } finally {
+      resume();
+      await close();
+    }
+  });
+}

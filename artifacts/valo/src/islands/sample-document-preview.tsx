@@ -33,7 +33,9 @@ export function SampleDocumentPreview() {
     const syncHash = () => {
       if (window.location.hash === "#sample-preview") {
         setOpen(true);
-        containerRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+        // The page's scroll padding already clears the sticky header. Let the page choose
+        // smooth or instant scrolling according to the visitor's reduced-motion setting.
+        containerRef.current?.scrollIntoView?.({ block: "start" });
       }
     };
     syncHash();
@@ -42,12 +44,7 @@ export function SampleDocumentPreview() {
   }, []);
 
   return (
-    <div
-      id="sample-preview"
-      ref={containerRef}
-      className="mt-6 scroll-mt-24"
-      data-testid="panel-sample-preview"
-    >
+    <div id="sample-preview" ref={containerRef} className="mt-6" data-testid="panel-sample-preview">
       <button
         type="button"
         className="btn btn-ghost btn-sm"
