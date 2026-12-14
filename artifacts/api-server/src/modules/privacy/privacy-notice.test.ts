@@ -70,6 +70,30 @@ test("what a person may choose is off until they turn it on, saying no changes n
   for (const entry of notice.needed.entries) assert.doesNotMatch(entry.purpose, /marketing/i, entry.id);
 });
 
+test("the draft names the staging database and distinguishes paused features and backup policy", () => {
+  const entries = [...notice.needed.entries, ...notice.optional.entries];
+  for (const entry of entries) {
+    assert.ok(
+      entry.services.some((text) => /Neon.*public test site/.test(text)),
+      entry.id,
+    );
+    assert.ok(
+      entry.services.some((text) => /Replit.*private files/.test(text)),
+      entry.id,
+    );
+  }
+  assert.match(notice.services.intro, /may use/);
+  assert.match(notice.services.items.join(" "), /Email reminders are paused on the public test site/);
+  assert.match(notice.services.items.join(" "), /Checkout is closed on the public test site/);
+  assert.match(notice.backups.text, /policy.*35 days/);
+  assert.doesNotMatch(notice.backups.text, /copy of every record/);
+  const rights = notice.rights.items.find((item) => item.link.href === "/workspace/privacy");
+  assert.ok(rights);
+  assert.match(rights.text, /ask for a copy/);
+  assert.match(rights.text, /workspace downloads.*paused/);
+  assert.doesNotMatch(rights.text, /you can download your workspace/);
+});
+
 test("the notice's version is the checksum of every word it shows, and changes when any of them does", () => {
   assert.match(version, /^[0-9a-f]{64}$/);
   assert.equal(version, createHash("sha256").update(JSON.stringify(content)).digest("hex"));

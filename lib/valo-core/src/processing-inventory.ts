@@ -95,6 +95,7 @@ export const DATA_PROTECTION_LEVELS: Readonly<Record<DataProtectionLevel, DataPr
  */
 export type ProcessorName =
   | "Replit"
+  | "Neon"
   | "Clerk"
   | "Resend, through Replit Connectors"
   | "Paystack"
@@ -126,9 +127,9 @@ export type ProcessingActivity = {
   tables: readonly string[];
 };
 
-/** Held for every activity: the encrypted backups and their period, as the owner approved them. */
+/** The approved policy is distinct from evidence that a particular site has working backups. */
 export const BACKUP_RETENTION =
-  "Valo's encrypted backups hold a copy of every record for 35 days (the owner's approval of 20 November 2026).";
+  "Valo's policy is to keep encrypted backups for 35 days. We have yet to verify backup coverage and deletion times for the public test site.";
 
 export const processingInventory: readonly ProcessingActivity[] = [
   {
@@ -146,7 +147,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
     ],
     subjects: ["account holders"],
     staff: null,
-    services: ["Clerk", "Replit"],
+    services: ["Clerk", "Replit", "Neon"],
     retention:
       "Kept while your account is open. A verified deletion request removes your workspace's records at Valo. The sign-in provider keeps its own account record, which Valo's deletion does not yet reach.",
     consent: null,
@@ -169,7 +170,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
     ],
     subjects: ["account holders", "sole traders whose business details are about them"],
     staff: null,
-    services: ["Replit"],
+    services: ["Replit", "Neon"],
     retention:
       "Kept while your account is open, with every earlier version. A verified deletion request removes them.",
     consent: null,
@@ -191,7 +192,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
     ],
     subjects: ["account holders", "people named in their documents"],
     staff: null,
-    services: ["Replit"],
+    services: ["Replit", "Neon"],
     retention:
       "Kept while your account is open, until you delete them. The Word and PDF files Valo makes for you to download are kept at Valo only until their retention date; a copy you have saved stays yours. A verified deletion request removes your documents from Valo.",
     consent: null,
@@ -221,7 +222,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
     ],
     subjects: ["account holders"],
     staff: null,
-    services: ["Replit"],
+    services: ["Replit", "Neon"],
     retention: "Kept while your account is open. A verified deletion request removes them.",
     consent: null,
     tables: ["valo_assessments", "valo_tasks", "valo_rule_notices", "valo_correction_notices"],
@@ -242,9 +243,9 @@ export const processingInventory: readonly ProcessingActivity[] = [
     ],
     subjects: ["account holders"],
     staff: null,
-    services: ["Replit", "Resend, through Replit Connectors"],
+    services: ["Replit", "Neon", "Resend, through Replit Connectors"],
     retention:
-      "Your setting is kept while your account is open. Valo stops emailing an address for 180 days after the last report that an email to it came back for good or was marked as spam. Reminders are not yet sent to real addresses: only test mail goes out, to one test address.",
+      "Your setting is kept while your account is open. Valo stops emailing an address for 180 days after the last report that an email to it came back for good or was marked as spam. Public test accounts can save a preference while email reminders are paused.",
     consent: "Turning reminders on in your workspace.",
     tables: ["valo_reminder_preferences", "valo_reminder_outbox"],
   },
@@ -265,7 +266,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
     ],
     subjects: ["buyers"],
     staff: "Finance staff, for refunds, disputes and reconciliation.",
-    services: ["Paystack", "Replit"],
+    services: ["Paystack", "Replit", "Neon"],
     retention:
       "Kept, including after a deletion request, until the owner decides how long financial records are kept. The owner has not decided. Payments run in test mode only.",
     consent: null,
@@ -304,7 +305,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
     ],
     subjects: ["account holders"],
     staff: null,
-    services: ["Replit"],
+    services: ["Replit", "Neon"],
     retention:
       "Kept while your account is open. A verified deletion request removes them. The email service's own report is kept for 30 days after Valo records what it said. An address's checksum is kept for 180 days after the last report about it; a deletion request does not remove it, because it is about the address and names no account. These messages are not yet sent to real addresses.",
     consent: null,
@@ -331,7 +332,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
     ],
     subjects: ["account holders", "people named in the answers they send"],
     staff: null,
-    services: ["OpenAI, through Replit AI Integrations", "Replit"],
+    services: ["OpenAI, through Replit AI Integrations", "Replit", "Neon"],
     retention:
       "Not decided by the owner. No customer request reaches a model yet: none is approved. The AI provider's own retention has not been assessed.",
     consent: "Your agreement for each drafting request.",
@@ -354,7 +355,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
     ],
     subjects: ["account holders", "people who contact Valo without an account"],
     staff: "Support staff, and content staff for a problem with content.",
-    services: ["Replit"],
+    services: ["Replit", "Neon"],
     retention:
       "Kept while your account is open. A verified deletion request replaces the words of your messages; the case and its record are kept.",
     consent: null,
@@ -385,7 +386,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
     ],
     subjects: ["account holders"],
     staff: "Privacy staff, who handle each request.",
-    services: ["Replit"],
+    services: ["Replit", "Neon"],
     retention:
       "The data download prepared for you is kept at Valo only until its retention date; a copy you have saved stays yours. A minimal record of each erasure is kept to show it happened, until the owner decides how long. A hold on your workspace is kept, with who placed and released it, when and why, until the owner decides how long.",
     consent: null,
@@ -416,7 +417,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
     ],
     subjects: ["account holders", "visitors"],
     staff: "System staff, to investigate a security event.",
-    services: ["Replit"],
+    services: ["Replit", "Neon"],
     retention: "Not decided by the owner. Request counts expire within minutes.",
     consent: null,
     tables: ["valo_events", "valo_rate_buckets", "valo_security_signals", "valo_scope_keys"],
@@ -437,7 +438,7 @@ export const processingInventory: readonly ProcessingActivity[] = [
     ],
     subjects: ["Valo's staff"],
     staff: "System staff, and the owner.",
-    services: ["Clerk", "Replit"],
+    services: ["Clerk", "Replit", "Neon"],
     retention:
       "Kept as the record of Valo's work. It is never changed or removed. The owner has not decided a period.",
     consent: null,

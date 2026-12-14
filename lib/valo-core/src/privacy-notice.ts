@@ -29,14 +29,15 @@ export const BASIS_WORDS: Readonly<Record<LawfulBasis, string>> = {
 
 /** Each outside service that may receive personal data, and what it does, in plain words. */
 export const SERVICE_WORDS: Readonly<Record<ProcessorName, string>> = {
-  Replit: "Replit hosts Valo, its database and its files.",
+  Replit: "Replit runs the app and stores its private files. It also hosts the development database.",
+  Neon: "Neon stores database records for the public test site.",
   Clerk: "Clerk runs sign-in and keeps your sign-in account.",
   "Resend, through Replit Connectors":
-    "Resend, through Replit, sends Valo's email. Only test mail is sent, to one test address.",
-  Paystack: "Paystack takes payments. It runs in test mode only, so no real money moves.",
+    "In development, Resend can send a test reminder through Replit to one test address. Email reminders are paused on the public test site.",
+  Paystack: "Paystack handles payments when enabled. Checkout is closed on the public test site.",
   "OpenAI, through Replit AI Integrations":
     "OpenAI, through Replit, suggests wording when you ask the drafting assistant. No request is sent to it yet: none is approved.",
-  "Backblaze B2": "Backblaze B2 would keep Valo's encrypted backups. It is not set up.",
+  "Backblaze B2": "Valo can use Backblaze B2 to store encrypted backups.",
 };
 
 export type PrivacyNoticeEntry = {
@@ -132,7 +133,7 @@ export function buildPrivacyNotice(
     },
     services: {
       heading: "Outside services",
-      intro: "These services receive data from Valo, only for the work named above:",
+      intro: "Valo may use these services for the activities listed above. Some features are switched off.",
       items: services.map((service) => SERVICE_WORDS[service]),
       unverified:
         "Where each of them keeps data, how long it keeps it, and Valo's contracts with them have not been checked yet.",
@@ -142,7 +143,7 @@ export function buildPrivacyNotice(
       heading: "Your data, your requests",
       items: [
         {
-          text: "In your workspace you can download your workspace's data, correct your business profile, and ask for something to be corrected, for more of your data, or for your workspace to be deleted.",
+          text: "In your workspace, you can correct your business profile, ask for a copy of your data, request a correction or ask us to delete your workspace. Full workspace downloads are unavailable while background jobs are paused.",
           link: { href: "/workspace/privacy", label: "Privacy and data" },
         },
         {
