@@ -6713,6 +6713,11 @@ export interface BusinessPayment {
   reference: string;
   /** @maxLength 160 */
   receipt: string;
+  /**
+     * Invoice balance when the payment was recorded. Later entries do not rewrite the receipt.
+     * @pattern ^(0|[1-9][0-9]{0,17})$
+     */
+  balanceAfterKobo?: string;
   /** @maxLength 300 */
   voidReason?: string;
   documentId?: string;

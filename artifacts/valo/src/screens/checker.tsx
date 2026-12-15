@@ -520,8 +520,23 @@ function RequirementsCheck({
           </div>
         ) : (
           <p className="mt-2 max-w-2xl leading-relaxed text-muted-foreground">
-            Check the topics listed below.
-            {!isSignedIn && " You can start without an account."}
+            {inUse.size > 0 ? (
+              <>
+                Available topics include{" "}
+                {new Intl.ListFormat("en-NG", { type: "conjunction" }).format(
+                  RULE_FAMILIES.filter((family) => inUse.has(family)).map((family) =>
+                    CHECK_TOPICS[family].name.toLowerCase(),
+                  ),
+                )}
+                .
+              </>
+            ) : (
+              "Check the topics listed below."
+            )}
+            {!isSignedIn &&
+              (inUse.has("businessName")
+                ? " Business names need sign-in."
+                : " You can start without an account.")}
           </p>
         )}
         {!rulesInUse.isPending && (!example || (!unavailable && !!rules?.length)) && (

@@ -117,11 +117,11 @@ export function CustomerStatement({
               {rows.map((e) => (
                 <li
                   key={e.id}
-                  className="flex break-inside-avoid flex-wrap items-center gap-x-5 gap-y-1 py-3 text-sm"
+                  className="grid break-inside-avoid grid-cols-[minmax(0,1fr)_fit-content(48%)] items-start gap-x-3 gap-y-1 py-3 text-sm sm:grid-cols-[7rem_minmax(0,1fr)_fit-content(42%)] sm:gap-x-5"
                 >
-                  <span className="min-w-28 text-muted-foreground">{formatDay(e.day)}</span>
-                  <span className="min-w-0 flex-1 basis-36">{e.label}</span>
-                  <span className="tabular-nums">{formatNaira(e.amount)}</span>
+                  <span className="col-span-2 text-muted-foreground sm:col-auto">{formatDay(e.day)}</span>
+                  <span className="min-w-0">{e.label}</span>
+                  <span className="text-right font-medium tabular-nums">{formatNaira(e.amount)}</span>
                 </li>
               ))}
             </ul>

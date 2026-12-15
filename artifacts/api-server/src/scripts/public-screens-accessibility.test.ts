@@ -175,6 +175,7 @@ test("an empty rule list keeps direct example links out of review until a succes
     await expect(page.getByTestId("button-run")).toHaveCount(0);
     await expect(page.getByTestId("list-review")).toHaveCount(0);
     await expect(page.getByTestId("button-dock-step")).toHaveCount(0);
+    await expect(page.getByTestId("checker-topics")).toHaveCount(0);
     await expect(page.locator('a[href^="/checker"]')).toHaveCount(0);
     available = true;
     await page.getByTestId("button-retry-coverage").click();
@@ -188,6 +189,26 @@ test("an empty rule list keeps direct example links out of review until a succes
     await expect(notice).toContainText("No rules are active");
     await expect(page.getByTestId("button-run")).toHaveCount(0);
     assert.deepEqual([...errors, ...unknown, ...active.sent, ...empty.sent], []);
+  } finally {
+    await close();
+  }
+});
+
+test("the topics link to the right questions on a phone without choosing answers or sending details", async () => {
+  const { respond, sent } = checking();
+  const { page, errors, unknown, close } = await app.phone("/checker", respond);
+  try {
+    await ready(page);
+    const topics = page.getByTestId("checker-topics");
+    await topics.locator("summary").click();
+    await expect(topics.getByTestId("topic-businessName")).toContainText("Sign-in needed");
+    await topics.getByTestId("topic-tax").click();
+    await expect(page.locator("#rich-tax-summary")).toBeFocused();
+    await topics.getByTestId("topic-businessName").click();
+    await expect(page.locator("#rule-businessName-sign-in")).toBeFocused();
+    await expect(page.getByTestId("checker-coverage")).toBeVisible();
+    assert.deepEqual(await chosen(page), []);
+    assert.deepEqual([...errors, ...unknown, ...sent], []);
   } finally {
     await close();
   }

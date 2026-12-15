@@ -1500,7 +1500,7 @@ test("everyday sales on a phone link a saved customer and item to a quotation, i
       await page.getByTestId("sales-save").click();
       await expect(form).toHaveCount(0);
     };
-    await click("Products and services");
+    await click("Items");
     await click("New item");
     await form.getByLabel("Item name").fill("Cotton bag");
     await form.getByLabel("Unit price").fill("2,500.50");
@@ -1520,7 +1520,8 @@ test("everyday sales on a phone link a saved customer and item to a quotation, i
     const record = page.getByTestId("sales-record");
     async function action(kind: "Quotation" | "Invoice", operation: string) {
       const row = record.filter({ has: page.locator("summary").filter({ hasText: kind + " · " }) });
-      await row.locator(":scope > summary").click();
+      await expect(row).toHaveJSProperty("open", true);
+      await expect(row.locator(":scope > summary")).toBeFocused();
       await row.getByRole("button", { name: operation, exact: true }).click({ timeout: 5000 });
     }
     await action("Quotation", "Mark as sent");
@@ -1539,6 +1540,9 @@ test("everyday sales on a phone link a saved customer and item to a quotation, i
     await form.getByLabel("Amount received").fill("2000");
     await save();
     await expect(page.getByTestId("sales-totals")).toContainText("₦3,001");
+    await expect(record.locator(":scope > summary").filter({ hasText: "Part paid" })).toContainText(
+      "₦3,001.00 due",
+    );
     await action("Invoice", "Customer statement");
     const statement = page.getByTestId("customer-statement");
     await expect(statement).toContainText("Synthetic bakery");
@@ -1555,6 +1559,7 @@ test("everyday sales on a phone link a saved customer and item to a quotation, i
     await expect(page).toHaveURL(new RegExp("/workspace/documents/" + DOCUMENT + "$"));
     assert.equal(f.draft?.content.fields.documentNumber, f.book.payments[0]!.receipt);
     assert.match(f.draft!.content.blocks[0]!.text, /₦2,000/);
+    assert.match(f.draft!.content.blocks[0]!.text, /when this payment was recorded ₦3,001.00/);
     assert.equal(f.book.payments[0]!.documentId, DOCUMENT);
     assert.deepEqual(f.requests, [
       "save_item",

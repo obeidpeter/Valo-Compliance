@@ -529,9 +529,23 @@ test(
       // Match a reference in both workspaces. A matching reference alone must never grant access.
       const saleDocument = structuredClone(syntheticDocument);
       saleDocument.content.fields.documentNumber = "SYN-001";
+      const stationery = {
+        heading: "Synthetic trading studio",
+        address: "Example address",
+        signatory: "Synthetic author",
+        layout: "band" as const,
+        colour: "navy" as const,
+        logoRgb: Buffer.alloc(72 * 72 * 3, 86).toString("base64"),
+      };
+      saleDocument.content.formatting.stationery = stationery;
       const createdDocument = await call(owner, "POST", "/workspace/documents", saleDocument);
       assert.equal(createdDocument.status, 201, createdDocument.text);
       const document = json(createdDocument) as { id: string; revisionId: string; revision: number };
+      const reopened = await call(owner, "GET", `/workspace/documents/${document.id}`);
+      assert.equal(reopened.status, 200);
+      const saved = json(reopened) as { content: typeof saleDocument.content; contentHash: string };
+      assert.deepEqual(saved.content.formatting.stationery, stationery);
+      assert.equal(saved.contentHash, json(createdDocument).contentHash);
       const createdExport = await call(
         owner,
         "POST",

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { ArrowRight, ChevronDown, FileText, Link2, Scale, Search } from "lucide-react";
 import { PublicLink as Link } from "@/components/public-link";
 import { SampleDocumentPreview } from "@/islands/sample-document-preview";
-import { SampleSale, SampleSaleProvider } from "@/islands/sample-sale";
+import { SampleSale, SampleSaleProvider, InvoiceExampleLink } from "@/islands/sample-sale";
 import { backgroundJobsPaused, basePath } from "@/lib/env";
 import { formatCount } from "@/lib/format";
 import { landingTasks } from "@/lib/landing-tasks";
@@ -130,9 +130,7 @@ function Hero({ rules }: { rules: string[] | null }) {
         <div className="mt-5 border-t border-border pt-4">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3">
             <h2 className="font-display text-2xl sm:text-3xl">What do you need today?</h2>
-            <a href="#sample-preview" className={INLINE + " inline-flex min-h-11 items-center text-sm"}>
-              Try an invoice
-            </a>
+            <InvoiceExampleLink className={INLINE + " inline-flex min-h-11 items-center text-sm"} />
           </div>
           <ul className="grid grid-cols-2 gap-x-4 sm:gap-x-6" data-testid="list-tasks">
             {landingTasks().map((task) => (
@@ -177,7 +175,7 @@ function Examples({ canCheck }: { canCheck: boolean }) {
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border bg-card px-4 py-3 text-sm">
         <Link2 className="size-4 shrink-0 text-primary" aria-hidden />
         <span className="font-medium">
-          {canCheck ? "Each result explains why it appears." : "Explore your industry."}
+          {canCheck ? "Which documents fit your business?" : "Explore your industry."}
         </span>
         <Link href="/industries" className={INLINE}>
           Find your toolkit

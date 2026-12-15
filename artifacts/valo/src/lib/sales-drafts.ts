@@ -41,7 +41,12 @@ export function salesDraft(
           sale.reference +
           ".\nPayment reference " +
           payment.reference +
-          ".",
+          "." +
+          (payment.balanceAfterKobo === undefined
+            ? ""
+            : "\nInvoice balance when this payment was recorded " +
+              formatNaira(payment.balanceAfterKobo) +
+              "."),
       },
     ];
   } else {

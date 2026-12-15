@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import type { BusinessPayment, BusinessSale, SalesBook, SalesChange } from "@workspace/api-client-react";
 import { paymentTotals, saleBalance } from "@workspace/valo-core/sales";
@@ -11,8 +11,8 @@ export type EditSales = (action: SalesChange["operation"], id?: string) => void;
 type Draft = (sale: BusinessSale, payment?: BusinessPayment) => void;
 
 const pageSize = 12;
-function usePages<T>(rows: T[]) {
-  const [index, setIndex] = useState(0);
+function usePages<T>(rows: T[], initialIndex = 0) {
+  const [index, setIndex] = useState(() => Math.floor(Math.max(0, initialIndex) / pageSize));
   const last = Math.max(0, Math.ceil(rows.length / pageSize) - 1);
   const start = Math.min(index, last) * pageSize;
   const end = Math.min(start + pageSize, rows.length);
@@ -67,12 +67,14 @@ export function SalesRecords({
   create,
   statement,
   outstanding,
+  resume,
 }: {
   book: SalesBook;
   edit: EditSales;
   create: Draft;
   statement: (id: string) => void;
   outstanding: boolean;
+  resume: string;
 }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState(outstanding ? "open" : "all");
@@ -111,7 +113,18 @@ export function SalesRecords({
       (a, b) =>
         b.sale.issueDate.localeCompare(a.sale.issueDate) || b.sale.reference.localeCompare(a.sale.reference),
     );
-  const page = usePages(rows);
+  const page = usePages(
+    rows,
+    rows.findIndex((r) => r.sale.id === resume),
+  );
+  const lastRecord = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const current = lastRecord.current;
+    if (!current || !resume) return;
+    current.open = true;
+    current.querySelector("summary")?.focus({ preventScroll: true });
+    current.scrollIntoView({ block: "start" });
+  }, [resume]);
   return (
     <div className="mt-5 min-w-0">
       {book.sales.length > 0 && (
@@ -195,7 +208,8 @@ export function SalesRecords({
           return (
             <details
               key={s.id}
-              className="min-w-0 rounded-md border border-border bg-card [overflow-wrap:anywhere]"
+              ref={s.id === resume ? lastRecord : undefined}
+              className="min-w-0 scroll-mt-24 rounded-md border border-border bg-card [overflow-wrap:anywhere]"
               data-testid="sales-record"
             >
               <summary
@@ -214,7 +228,9 @@ export function SalesRecords({
                     <span className="font-display mt-1 block text-xl">{s.customer}</span>
                   </span>
                   <span className="min-w-0">
-                    <span className="block font-medium tabular-nums">{formatNaira(s.totalKobo)}</span>
+                    <span className="block font-medium tabular-nums">
+                      {moneyDue ? formatNaira(balance) + " due" : formatNaira(s.totalKobo)}
+                    </span>
                     <span className="text-sm text-primary">
                       {label}
                       {overdue ? " · Overdue" : ""}
@@ -233,16 +249,26 @@ export function SalesRecords({
                 )}
                 <ul>
                   {s.lines.map((l, i) => (
-                    <li key={i} className="flex flex-wrap justify-between gap-2 py-1 text-sm">
+                    <li
+                      key={i}
+                      className="grid grid-cols-[minmax(0,1fr)_fit-content(48%)] items-start gap-3 py-2 text-sm"
+                    >
                       <span>
-                        {l.description} · {l.quantity} × {formatNaira(l.unitPriceKobo)}
+                        {l.description}
+                        <span className="block text-muted-foreground sm:inline">
+                          <span className="hidden sm:inline"> · </span>
+                          {l.quantity} × {formatNaira(l.unitPriceKobo)}
+                        </span>
                       </span>
-                      <span>{formatNaira(lineTotal(l.quantity, l.unitPriceKobo))}</span>
+                      <span className="text-right font-medium tabular-nums">
+                        {formatNaira(lineTotal(l.quantity, l.unitPriceKobo))}
+                      </span>
                     </li>
                   ))}
                 </ul>
                 {issued && (
                   <div className="my-3 flex flex-wrap justify-between gap-2 rounded-md bg-secondary p-3 text-sm">
+                    <span>Total {formatNaira(s.totalKobo)}</span>
                     <span>Received {formatNaira(received)}</span>
                     <strong>Outstanding {formatNaira(balance)}</strong>
                   </div>
@@ -346,7 +372,7 @@ export function Directory({
     <div className="mt-5">
       <div className="flex flex-wrap items-end gap-4">
         <label className="min-w-0 flex-1 basis-48">
-          <span className="label">{contacts ? "Search contacts" : "Search items"}</span>
+          <span className="label">{contacts ? "Search contacts" : "Search products and services"}</span>
           <input
             type="search"
             className="field"

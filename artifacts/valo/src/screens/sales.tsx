@@ -31,7 +31,7 @@ import { Directory, SalesRecords, type EditSales } from "@/components/sales-reco
 import { CustomerStatement } from "@/components/customer-statement";
 import { SalesTotals } from "@/components/sales-overview";
 
-const tabs = { sales: "Sales", people: "Contacts", items: "Products and services", statement: "Statements" };
+const tabs = { sales: "Sales", people: "Contacts", items: "Items", statement: "Statements" };
 type View = keyof typeof tabs;
 
 export default function SalesPage() {
@@ -42,6 +42,7 @@ export default function SalesPage() {
   const [outstanding, setOutstanding] = useState(() => search.get("view") === "outstanding");
   const [view, setView] = useState<View>("sales");
   const [customer, setCustomer] = useState("");
+  const [resumeRecord, setResumeRecord] = useState("");
   const today = lagosToday();
   const [month, setMonth] = useState(today.slice(0, 7));
   const [edit, setEdit] = useState<SalesEdit | null>(null);
@@ -87,13 +88,14 @@ export default function SalesPage() {
       area?.scrollIntoView({ block: location === "form" ? "start" : "nearest" });
     });
   }
-  function dismiss() {
+  function dismiss(record = "") {
     setDirty(false);
     setEdit(null);
     askDiscard(false);
     setError("");
     setNotice("");
-    focusArea("messages");
+    setResumeRecord(record);
+    if (!record) focusArea("messages");
   }
   const start: EditSales = (operation, id) => {
     if (!book || busy) return;
@@ -134,10 +136,19 @@ export default function SalesPage() {
         focusArea("form");
         return;
       }
-      dismiss();
+      const created =
+        input.operation === "new_invoice" ||
+        input.operation === "new_quote" ||
+        input.operation === "invoice_quote";
+      const record = created
+        ? next.sales.at(-1)?.id
+        : input.operation === "reverse"
+          ? next.payments.find((p) => p.id === input.id)?.invoiceId
+          : next.sales.find((s) => s.id === input.id)?.id;
+      dismiss(record);
       setNotice(
         input.operation === "payment"
-          ? "Payment recorded. Open the invoice for its receipt."
+          ? "Payment recorded. The receipt is in the invoice’s payment history."
           : input.operation === "save_contact"
             ? "Contact saved. You can use it in a new document."
             : "Saved to your sales records.",
@@ -195,6 +206,7 @@ export default function SalesPage() {
   }
   function statement(id: string) {
     setView("statement");
+    setResumeRecord("");
     setCustomer(id);
     setNotice("");
     focusArea("messages");
@@ -202,7 +214,7 @@ export default function SalesPage() {
   const linked =
     pendingLink && [...book.sales, ...book.payments].some((p) => p.documentId === pendingLink.documentId);
   return (
-    <div className="mx-auto max-w-5xl px-5 py-8 sm:py-12">
+    <div className="mx-auto max-w-5xl px-5 py-4 sm:py-12">
       <UnsavedNavigationDialog
         open={navigation.blocked}
         busy={busy}
@@ -217,7 +229,7 @@ export default function SalesPage() {
         keep="Keep editing"
         confirm="Discard"
         onKeep={() => askDiscard(false)}
-        onConfirm={dismiss}
+        onConfirm={() => dismiss()}
       >
         The changes in this form have not been saved.
       </ConfirmDialog>
@@ -225,8 +237,8 @@ export default function SalesPage() {
         <WorkspaceNav />
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="eyebrow">Your business</p>
-            <h1 className="font-display mt-2 text-4xl sm:text-5xl">Sales and contacts</h1>
+            <p className="eyebrow hidden sm:block">Your business</p>
+            <h1 className="font-display text-3xl sm:mt-2 sm:text-5xl">Sales and contacts</h1>
           </div>
           {!edit && (
             <div className="flex flex-wrap gap-2">
@@ -250,22 +262,50 @@ export default function SalesPage() {
           )}
         </div>
         <p className="mt-3 max-w-2xl text-sm text-muted-foreground">
-          Keep your own records here. Valo doesn’t collect or verify these payments.
-          {!launchedSite() && " Use fictional details on the test site."}
+          Valo doesn’t take or verify these payments.
+          {!launchedSite() && " Use made-up details."}
         </p>
-        {!edit && view === "sales" && (
+        {!edit && (
+          <nav
+            aria-label="Sales views"
+            className="mt-3 flex flex-wrap gap-1 border-b border-border pb-2 sm:mt-5 sm:gap-2 sm:pb-4"
+          >
+            {(Object.keys(tabs) as View[]).map((v) => (
+              <button
+                key={v}
+                type="button"
+                disabled={busy}
+                aria-pressed={v === view}
+                className={
+                  "btn btn-sm min-h-11 px-2 max-sm:grow " + (v === view ? "btn-primary" : "btn-ghost")
+                }
+                onClick={() => {
+                  setView(v);
+                  setResumeRecord("");
+                  setCustomer("");
+                  setNotice("");
+                  setOutstanding(false);
+                }}
+              >
+                {tabs[v]}
+              </button>
+            ))}
+          </nav>
+        )}
+        {!edit && view === "sales" && book.sales.length > 0 && (
           <section
             className="mt-5 rounded-md border border-border bg-card p-4 sm:p-6"
             aria-label="Sales totals"
           >
-            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
               <p className="text-sm text-muted-foreground">
-                Balances across all months · {numbers.openQuotes} open quotations
+                {numbers.openQuotes} open {numbers.openQuotes === 1 ? "quotation" : "quotations"} · Balances
+                cover all months
               </p>
-              <label className="min-w-0 text-sm">
+              <label className="flex w-full min-w-0 flex-wrap items-center justify-between gap-1 text-sm sm:w-auto sm:gap-3">
                 Sales month
                 <input
-                  className="field mt-1"
+                  className="field w-auto min-w-0 max-w-full"
                   type="month"
                   max={today.slice(0, 7)}
                   value={month}
@@ -277,31 +317,9 @@ export default function SalesPage() {
             </div>
             <SalesTotals numbers={numbers} />
             <p className="mt-4 text-xs text-muted-foreground">
-              Invoiced uses issue dates for sent invoices. Received uses payment dates in{" "}
-              {formatDay(month + "-01").slice(2)}. Voids and reversals are excluded.
+              Sent invoices and payments in {formatDay(month + "-01").slice(2)} exclude voids and reversals.
             </p>
           </section>
-        )}
-        {!edit && (
-          <nav aria-label="Sales views" className="mt-5 flex flex-wrap gap-2 border-b border-border pb-4">
-            {(Object.keys(tabs) as View[]).map((v) => (
-              <button
-                key={v}
-                type="button"
-                disabled={busy}
-                aria-pressed={v === view}
-                className={"btn btn-sm " + (v === view ? "btn-primary" : "btn-ghost")}
-                onClick={() => {
-                  setView(v);
-                  setCustomer("");
-                  setNotice("");
-                  setOutstanding(false);
-                }}
-              >
-                {tabs[v]}
-              </button>
-            ))}
-          </nav>
         )}
         <div ref={messages} tabIndex={-1} className="scroll-mt-24 focus:outline-none">
           {notice && (
@@ -371,6 +389,7 @@ export default function SalesPage() {
                 key={outstanding ? "outstanding" : "all"}
                 book={book}
                 outstanding={outstanding}
+                resume={resumeRecord}
                 edit={start}
                 create={(sale, payment) => void draft(sale, payment)}
                 statement={statement}

@@ -268,7 +268,15 @@ export function planSalesChange(book: Book, raw: unknown, today: string, station
     book.sales.some((s) => same(receipt, s.reference)) ||
     book.payments.some((p) => same(receipt, p.receipt))
   );
-  const value = { id: randomUUID(), invoiceId: sale.id, amountKobo, paidOn, reference, receipt };
+  const value = {
+    id: randomUUID(),
+    invoiceId: sale.id,
+    amountKobo,
+    paidOn,
+    reference,
+    receipt,
+    balanceAfterKobo: String(state.balance - BigInt(amountKobo)),
+  };
   return [entry("payment", value)];
 }
 

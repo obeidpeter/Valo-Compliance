@@ -164,6 +164,23 @@ test("an example quotation, part-payment and receipt stay on the phone without s
     await expect(sample).toContainText("₦30,000.00");
     await expect(sample).toContainText("₦78,500.00");
     await expect(page).toHaveURL(web.origin + "/");
+    await expect(page.getByTestId("link-sales-signin")).toHaveAttribute(
+      "href",
+      "/sign-in?returnTo=%2Fworkspace%2Fsales",
+    );
+    await sample.getByTestId("link-hero-sample-preview").tap();
+    await expect(page.getByTestId("tab-sample-receipt")).toHaveAttribute("aria-pressed", "true");
+    const receipt = page.getByTestId("preview-doc");
+    await expect(receipt).toContainText("30,000");
+    await expect(receipt).toContainText("Deposit towards invoice");
+    await expect(receipt).not.toContainText("Full settlement");
+    await page.getByTestId("tab-sample-quotation").tap();
+    await expect(receipt).toContainText("108,500");
+    await expect(receipt).toContainText("Bright Mart");
+    await expect(page.getByTestId("link-start-from-sample")).toHaveAttribute(
+      "href",
+      "/sign-up?start=quotation",
+    );
   }));
 test("try an invoice opens the guided example before registration and updates its total", () =>
   onPhoneHome(async (page) => {

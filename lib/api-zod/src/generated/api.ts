@@ -11606,6 +11606,7 @@ export const getSalesBookResponsePaymentsItemReferenceMax = 160;
 
 export const getSalesBookResponsePaymentsItemReceiptMax = 160;
 
+export const getSalesBookResponsePaymentsItemBalanceAfterKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
 export const getSalesBookResponsePaymentsItemVoidReasonMax = 300;
 
 export const getSalesBookResponseStationeryHeadingMax = 160;
@@ -11662,6 +11663,7 @@ export const GetSalesBookResponse = zod.object({
   "paidOn": zod.string().regex(getSalesBookResponsePaymentsItemPaidOnRegExp),
   "reference": zod.string().max(getSalesBookResponsePaymentsItemReferenceMax),
   "receipt": zod.string().max(getSalesBookResponsePaymentsItemReceiptMax),
+  "balanceAfterKobo": zod.string().regex(getSalesBookResponsePaymentsItemBalanceAfterKoboRegExp).optional().describe('Invoice balance when the payment was recorded. Later entries do not rewrite the receipt.'),
   "voidReason": zod.string().max(getSalesBookResponsePaymentsItemVoidReasonMax).optional(),
   "documentId": zod.uuid().optional()
 })),
@@ -11776,6 +11778,7 @@ export const changeSalesBookResponsePaymentsItemReferenceMax = 160;
 
 export const changeSalesBookResponsePaymentsItemReceiptMax = 160;
 
+export const changeSalesBookResponsePaymentsItemBalanceAfterKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
 export const changeSalesBookResponsePaymentsItemVoidReasonMax = 300;
 
 export const changeSalesBookResponseStationeryHeadingMax = 160;
@@ -11832,6 +11835,7 @@ export const ChangeSalesBookResponse = zod.object({
   "paidOn": zod.string().regex(changeSalesBookResponsePaymentsItemPaidOnRegExp),
   "reference": zod.string().max(changeSalesBookResponsePaymentsItemReferenceMax),
   "receipt": zod.string().max(changeSalesBookResponsePaymentsItemReceiptMax),
+  "balanceAfterKobo": zod.string().regex(changeSalesBookResponsePaymentsItemBalanceAfterKoboRegExp).optional().describe('Invoice balance when the payment was recorded. Later entries do not rewrite the receipt.'),
   "voidReason": zod.string().max(changeSalesBookResponsePaymentsItemVoidReasonMax).optional(),
   "documentId": zod.uuid().optional()
 })),

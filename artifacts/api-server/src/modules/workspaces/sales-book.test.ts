@@ -47,6 +47,15 @@ test("The book uses kobo, applies each date to its own month, and preserves hist
   };
   const [p] = planSalesChange(issued, payment, today);
   const part = GetSalesBookResponse.parse({ ...issued, payments: [p!.details] });
+  assert.equal(part.payments[0]!.balanceAfterKobo, "552");
+  const [last] = planSalesChange(part, { ...payment, amountKobo: "552", reference: "Final transfer" }, today);
+  const complete = GetSalesBookResponse.parse({ ...part, payments: [...part.payments, last!.details] });
+  assert.equal(salesSummary(complete, today).outstandingKobo, "0");
+  assert.deepEqual(
+    complete.payments.map((p) => p.balanceAfterKobo),
+    ["552", "0"],
+  );
+  assert.throws(() => planSalesChange(part, { ...payment, reference: "New", balanceAfterKobo: "0" }, today));
   assert.deepEqual(salesSummary(part, today), {
     month: "2026-02",
     invoicedKobo: "0",
