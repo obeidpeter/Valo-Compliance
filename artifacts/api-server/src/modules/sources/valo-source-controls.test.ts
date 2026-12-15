@@ -13,6 +13,7 @@ import {
 } from "./development-rule-pdfs";
 import { ndpcComparisonUrl, referenceFor, type SourceTransport } from "./source-fetch";
 import { currentCapture } from "./source-release-bindings";
+import { describeRuleCheck, type RuleCheckRow } from "./signed-rule-status";
 
 test("only opted-in development with a paused worker and zero replicas can refresh the four rule PDFs", () => {
   const enabled = {
@@ -52,6 +53,69 @@ const watch: RuleWatch = {
   pending: false,
   retry_at: null,
 };
+test("Staff reports the last confirmed file, the actual retry window and the independent owner deadline", () => {
+  const first = compareAt(watch),
+    expiry = start + 86_400_000;
+  const row: RuleCheckRow = {
+    ...watch,
+    rule_id: "synthetic",
+    title: "Synthetic rule",
+    review_by: new Date(expiry + 86_400_000),
+    stopped: false,
+    eligible: true,
+    failure_code: null,
+    running: false,
+    changed: false,
+    verified_at: watch.checked_at,
+    retained: false,
+    ncc: false,
+  };
+  const describe = (overrides: Partial<RuleCheckRow> = {}, at = first - 1, enabled = true) =>
+    describeRuleCheck({ ...row, ...overrides }, new Date(at), enabled);
+  const fresh = describe();
+  assert.equal(fresh.state, "current");
+  assert.equal(fresh.nextCheckAt, new Date(first).toISOString());
+  assert.equal(fresh.verifiedUrl, referenceFor("SV-010").url);
+  assert.equal(fresh.via, "registered");
+  assert.equal(describe({ ncc: true }).via, "registered", "other official sources have no fallback");
+  assert.equal(describe({}, first).state, "due");
+  assert.equal(describe({}, expiry).state, "overdue");
+  assert.equal(describe({}, first, false).state, "paused");
+  assert.equal(describe({}, expiry, false).nextCheckAt, null);
+  assert.equal(describe({ running: true }, first).state, "checking");
+  assert.equal(describe({ running: true }, first).nextCheckAt, null);
+  const retryAt = new Date(first + 300_000);
+  const retry = describe({ pending: true, retry_at: retryAt }, first);
+  assert.equal(retry.state, "retrying");
+  assert.equal(retry.nextCheckAt, retryAt.toISOString());
+  assert.equal(retry.verifiedAt, fresh.verifiedAt);
+  assert.equal(describe({ review_by: new Date(first) }).nextCheckAt, null);
+  assert.equal(describe({ review_by: new Date(first) }, first).state, "review_due");
+  for (const [partial, expected] of [
+    [{ stopped: true }, "stopped"],
+    [{ eligible: false }, "held"],
+    [{ changed: true }, "changed"],
+    [{ failure_code: "SOURCE_CHANGED" }, "changed"],
+    [{ failure_code: "SOURCE_HTTP_503" }, "unavailable"],
+    [{ checked_at: null, verified_at: null }, "held"],
+  ] as const) {
+    const held = describe(partial);
+    assert.equal(held.state, expected);
+    assert.equal(held.nextCheckAt, null);
+  }
+  assert.equal(describe({ source_id: "S04", retained: true }).via, "retained");
+  const ncc = describe({ source_id: "S04", ncc: true, failure_code: "SOURCE_HTTP_503" });
+  assert.equal(ncc.via, "ncc");
+  assert.equal(ncc.verifiedUrl, ndpcComparisonUrl);
+  assert.equal(ncc.registeredUrl, referenceFor("S04").url);
+  assert.equal(ncc.state, "unavailable");
+  assert.equal(ncc.verifiedAt, fresh.verifiedAt);
+  const unknown = describe({ source_id: "S04", ncc: true, verified_at: null });
+  assert.equal(unknown.via, "unknown");
+  assert.equal(unknown.verifiedUrl, null);
+  assert.equal(unknown.verifiedAt, null);
+});
+
 test("the comparison window leaves time to retry but respects deferrals, leases and a changed binding", () => {
   assert.equal(compareAt(watch), start + 23.5 * 3_600_000);
   assert.equal(compareAt({ ...watch, next_check_at: new Date(start + 90_000_000) }), start + 90_000_000);

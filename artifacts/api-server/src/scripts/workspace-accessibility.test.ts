@@ -7187,6 +7187,22 @@ test("the owner's panel shows a guide's record with its text, and offers no sign
 
 test("the owner can request a single official source check on a phone without signing a rule", async () => {
   const shown = api.ListOwnerRulesResponse.parse(answers["GET /admin/owner-rules"]).items[0]!;
+  const dailyRuleChecks = [
+    {
+      ruleId: "synthetic-released-rule",
+      version: 1,
+      title: "Synthetic rule about collecting customer information",
+      sourceId: "S04",
+      registeredUrl: "https://ndpc.gov.ng/example.pdf",
+      verifiedUrl: "https://www.ncc.gov.ng/media/1084/view",
+      via: "ncc",
+      verifiedAt: "2026-12-16T14:49:21Z",
+      nextCheckAt: "2026-12-17T14:19:21Z",
+      state: "current",
+      reviewBy: "2027-01-13T19:00:00Z",
+    },
+  ];
+  let statusReads = 0;
   let current = false;
   const item = () =>
     api.WatchOwnerRuleSourcesResponse.parse({
@@ -7214,13 +7230,14 @@ test("the owner can request a single official source check on a phone without si
     });
   const sent: unknown[] = [];
   const respond: Api = async (route, method, path, query) => {
-    if (method === "GET" && path === "/admin/owner-rules")
+    if (method === "GET" && path === "/admin/owner-rules") {
+      statusReads++;
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ items: [item()] }),
+        body: JSON.stringify(api.ListOwnerRulesResponse.parse({ items: [item()], dailyRuleChecks })),
       });
-    else if (method === "POST" && path === "/admin/owner-rules/synthetic-owner-rule/source-watches") {
+    } else if (method === "POST" && path === "/admin/owner-rules/synthetic-owner-rule/source-watches") {
       sent.push(route.request().postDataJSON());
       current = true;
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(item()) });
@@ -7231,7 +7248,28 @@ test("the owner can request a single official source check on a phone without si
     await ready(page);
     await page.getByTestId("tab-staff-system").click();
     const panel = page.getByRole("region", { name: "Requirements check: rule sign-off" });
+    const checks = panel.getByRole("region", { name: "Daily source checks" });
+    await expect(checks).toContainText("Synthetic rule about collecting customer information");
+    const details = checks.getByRole("button", { name: "Times and NCC backup for S04" });
+    await expect(details).toHaveAttribute("aria-expanded", "false");
+    await expect(checks.getByRole("link")).toHaveCount(0);
+    await details.press("Enter");
+    await expect(details).toHaveCount(0);
+    await expect(checks.getByRole("button", { name: "Hide details for S04" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    await expect(checks).toContainText("16 Dec 2026, 15:49");
+    await expect(checks.getByRole("link", { name: /www\.ncc\.gov\.ng/ })).toHaveAttribute(
+      "href",
+      "https://www.ncc.gov.ng/media/1084/view",
+    );
+    const beforeRefresh = statusReads;
+    await checks.getByRole("button", { name: "Refresh status" }).press("Enter");
+    await expect.poll(() => statusReads).toBeGreaterThan(beforeRefresh);
+    assert.deepEqual(sent, []);
     await panel.getByLabel("Prepared rule").selectOption("synthetic-owner-rule");
+    await expect(checks.getByRole("button", { name: "Refresh status" })).toHaveCount(0);
     const button = panel.getByRole("button", { name: "Check sources now" });
     await expect(button).toBeVisible();
     await expect(panel.getByRole("button", { name: "Watch these sources" })).toHaveCount(0);

@@ -282,6 +282,11 @@ test(
 
       // Before its source is watched and read, the rule is held for want of a current copy.
       let [item] = await list();
+      assert.deepEqual(
+        (await listOwnerRules(actor(owner), options)).dailyRuleChecks,
+        [],
+        "unrelated fixtures stay out of the four daily checks",
+      );
       assert.equal(item!.version, 1);
       assert.equal(item!.live, null);
       const noCopy = `${lead.title} has no copy of its official source checked within the last day.`;
@@ -763,6 +768,10 @@ test(
       [item] = await list();
       assert.deepEqual(item!.referrals, []);
     } finally {
+      // This test started the previously unused watch. Retire only its own synthetic
+      // capture so a later suite advancing the clock cannot claim this test's job.
+      await db.execute(sql`update valo_source_watches set stopped_at=now()
+        where source_id=${lead.id} and last_snapshot_id=${snapshotId}::uuid`);
       for (const identity of [owner, system, support, content])
         await db
           .update(valoStaffAssignments)

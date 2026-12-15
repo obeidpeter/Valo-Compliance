@@ -31,6 +31,7 @@ import {
   reviewNoteText,
   reviewWorkQueue,
   sourceWatchStates,
+  signedRuleChecks,
   verifyReleasedSources,
   type CurrentSourceCapture,
 } from "../sources";
@@ -437,9 +438,11 @@ async function present(candidates: readonly OwnerRuleCandidate[], now: Date, opt
  * confirmed, so the version and manifest it shows are the ones the owner signs. */
 export async function listOwnerRules(actor: StaffActor, options: Options = {}) {
   // The owner's authority first; storage and the policy file are read outside any transaction.
-  await asDevelopmentOwner(actor, async () => undefined, refusal);
+  const now = options.now ?? new Date();
+  const dailyRuleChecks = await asDevelopmentOwner(actor, (tx) => signedRuleChecks(tx, now), refusal);
   return {
-    items: await present(options.candidates ?? ownerRuleCandidates, options.now ?? new Date(), options),
+    items: await present(options.candidates ?? ownerRuleCandidates, now, options),
+    dailyRuleChecks,
   };
 }
 

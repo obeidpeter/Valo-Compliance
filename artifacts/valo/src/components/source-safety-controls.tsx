@@ -18,6 +18,7 @@ import { describeError } from "@/lib/describe-error";
 import { formatDateTime, formatDay } from "@/lib/format";
 import { safeExternalHref } from "@/lib/safe-href";
 import { EditorialRecordPanel } from "@/components/editorial-record";
+import { DailyRuleChecks } from "@/components/daily-rule-checks";
 /** The safety switch each service's pause sets, what the screen calls the service, and what its pause
  * stops. The drafting assistant has a switch of its own, so it can be stopped while AI review goes on. */
 const SERVICE_SWITCHES = {
@@ -96,6 +97,8 @@ export function SourceSafetyControls({ area }: { area: "content" | "system" }) {
       },
     );
   };
+  const checks = area === "content" && !q.isError ? (q.data?.dailyRuleChecks ?? []) : [];
+  const otherSources = q.data?.sources.filter((s) => !checks.some((c) => c.sourceId === s.sourceId)) ?? [];
   return (
     <section
       className="mt-6 rounded-2xl border p-5"
@@ -121,6 +124,7 @@ export function SourceSafetyControls({ area }: { area: "content" | "system" }) {
             </div>
           )}
           <p className="mt-3 text-sm text-muted-foreground">{q.data.notice}</p>
+          <DailyRuleChecks checks={checks} updatedAt={q.dataUpdatedAt} />
           <label className="mt-5 block text-sm font-medium" htmlFor={`safety-reason-${area}`}>
             Reason for this action (at least 20 characters)
           </label>
@@ -272,30 +276,41 @@ export function SourceSafetyControls({ area }: { area: "content" | "system" }) {
                   Next
                 </button>
               </div>
-              <h3 className="mt-7 font-medium">Daily source checks</h3>
-              <ul className="mt-3 grid gap-3">
-                {q.data.sources.map((s) => (
-                  <li key={s.sourceId} className="rounded-xl border p-3 text-sm">
-                    <a href={safeExternalHref(s.url)} target="_blank" rel="noreferrer" className="underline">
-                      {s.sourceId}
-                    </a>{" "}
-                    ·{" "}
-                    {s.stoppedAt
-                      ? `Stopped ${formatDateTime(s.stoppedAt)}: the source register retired it`
-                      : s.failureCode
-                        ? "Check unavailable"
-                        : s.checkedAt
-                          ? `Checked ${formatDateTime(s.checkedAt)}`
-                          : "First check pending"}
-                    {!s.stoppedAt && (
-                      <p className="mt-1 text-muted-foreground">
-                        Next check: {formatDateTime(s.nextCheckAt)}. Successful retrieval does not approve
-                        legal claims.
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              {(!checks.length || otherSources.length > 0) && (
+                <>
+                  <h3 className="mt-7 font-medium">
+                    {checks.length ? "Other daily source checks" : "Daily source checks"}
+                  </h3>
+                  <ul className="mt-3 grid gap-3">
+                    {otherSources.map((s) => (
+                      <li key={s.sourceId} className="rounded-xl border p-3 text-sm">
+                        <a
+                          href={safeExternalHref(s.url)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="underline"
+                        >
+                          {s.sourceId}
+                        </a>{" "}
+                        ·{" "}
+                        {s.stoppedAt
+                          ? `Stopped ${formatDateTime(s.stoppedAt)}: the source register retired it`
+                          : s.failureCode
+                            ? "Check unavailable"
+                            : s.checkedAt
+                              ? `Checked ${formatDateTime(s.checkedAt)}`
+                              : "First check pending"}
+                        {!s.stoppedAt && (
+                          <p className="mt-1 text-muted-foreground">
+                            Next check: {formatDateTime(s.nextCheckAt)}. Successful retrieval does not approve
+                            legal claims.
+                          </p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </>
           )}
         </>

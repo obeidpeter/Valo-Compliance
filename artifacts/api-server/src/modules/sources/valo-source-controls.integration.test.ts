@@ -92,6 +92,13 @@ test(
     const reason = "Synthetic source correction boundary exercise, not a legal finding.";
     const watch = { action: "watch_source", sourceId: lead.id, requestKey: randomUUID(), reason };
     await t.test("write-time area/MFA and idempotency are enforced before effects", async () => {
+      assert.deepEqual((await controls.sourceControls(fresh(staff), "content")).dailyRuleChecks, []);
+      assert.equal((await controls.sourceControls(fresh(system), "system")).dailyRuleChecks, undefined);
+      await assert.rejects(controls.sourceControls(fresh(system), "content"), /active role/);
+      await assert.rejects(
+        controls.sourceControls({ ...fresh(staff), recentMfa: false }, "content"),
+        /fresh multi-factor verification \(MFA\)/,
+      );
       await assert.rejects(controls.actOnSourceControls(fresh(system), watch), /active role/);
       await assert.rejects(
         controls.actOnSourceControls({ ...fresh(staff), recentMfa: false }, watch),

@@ -2,8 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { getGetSourceControlsQueryKey, type SourceControls } from "@workspace/api-client-react";
+import {
+  getGetSourceControlsQueryKey,
+  type RuleSourceCheck,
+  type SourceControls,
+} from "@workspace/api-client-react";
 import { SourceSafetyControls } from "./source-safety-controls";
+import { DailyRuleChecks } from "./daily-rule-checks";
 
 // AI-009: "a feature kill switch". The system area's safety pauses give the drafting assistant a pause
 // of its own, apart from all AI, so that staff can stop customers' drafts while the AI review of content
@@ -28,13 +33,13 @@ const controls: SourceControls = {
   ],
 };
 
-/** The system area as the browser first draws it, from the controls already in the query cache. */
+/** The selected area as the browser first draws it, from the controls already in the query cache. */
 function render(data: SourceControls) {
   const client = new QueryClient();
-  client.setQueryData(getGetSourceControlsQueryKey({ area: "system", page: 1 }), data);
+  client.setQueryData(getGetSourceControlsQueryKey({ area: data.area, page: 1 }), data);
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
-      <SourceSafetyControls area="system" />
+      <SourceSafetyControls area={data.area} />
     </QueryClientProvider>,
   );
 }
@@ -71,4 +76,75 @@ test("the system area pauses the drafting assistant apart from all AI: each serv
   // No two buttons read alike, so each says which pause it changes.
   const buttons = [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((m) => m[1]);
   assert.equal(new Set(buttons).size, buttons.length, buttons.join(" | "));
+});
+
+const matched: RuleSourceCheck = {
+  ruleId: "synthetic",
+  version: 1,
+  title: "Information to give a customer",
+  sourceId: "S04",
+  registeredUrl: "https://ndpc.gov.ng/example.pdf",
+  verifiedUrl: "https://www.ncc.gov.ng/media/1084/view",
+  via: "ncc",
+  verifiedAt: "2026-12-16T14:49:21Z",
+  nextCheckAt: "2026-12-17T14:19:21Z",
+  reviewBy: "2027-01-13T19:00:00Z",
+  state: "current",
+};
+
+test("Content sees the daily rule once, both official links and Lagos times, apart from other watches", () => {
+  const data = { ...controls, dailyRuleChecks: [matched] };
+  assert.doesNotMatch(render(data), /daily-rule-checks|Information to give a customer/);
+  const watch = {
+    sourceId: "S04",
+    url: matched.registeredUrl,
+    risk: "high",
+    checkedAt: matched.verifiedAt,
+    failureCode: null,
+    nextCheckAt: "2026-12-17T14:49:21Z",
+    stoppedAt: null,
+  };
+  const html = render({
+    ...data,
+    area: "content",
+    sources: [
+      watch,
+      { ...watch, sourceId: "Other", url: "https://example.test/other", nextCheckAt: "2026-12-17T15:00:00Z" },
+    ],
+  });
+  assert.match(html, /Information to give a customer/);
+  assert.equal(html.split("S04 · Version 1").length, 2);
+  assert.match(html, /1 of 1 current/);
+  assert.match(html, /Other daily source checks/);
+  assert.match(html, /17 Dec 2026, 16:00/);
+  assert.match(html, /https:\/\/example\.test\/other/);
+  assert.match(html, /refused access \(403\)/);
+  assert.ok(html.includes(matched.registeredUrl) && html.includes(matched.verifiedUrl!));
+  for (const time of ["16 Dec 2026, 15:49", "17 Dec 2026, 15:19", "13 Jan 2027, 20:00"])
+    assert.ok(html.includes(time));
+  assert.doesNotMatch(html, /17 Dec 2026, 15:49|Refresh status/);
+  assert.doesNotMatch(render({ ...data, area: "content", sources: [watch] }), /Other daily source checks/);
+});
+
+test("a hold explains the next step without scheduling a check or accepting unsafe links", () => {
+  const changed: RuleSourceCheck = {
+    ...matched,
+    state: "changed",
+    via: "unknown",
+    verifiedAt: null,
+    nextCheckAt: null,
+    verifiedUrl: "javascript:alert(1)",
+    registeredUrl: "//example.test/file",
+  };
+  const html = renderToStaticMarkup(<DailyRuleChecks checks={[changed]} updatedAt={0} />);
+  assert.match(html, /Needs review/);
+  assert.match(html, /The file changed/);
+  assert.match(html, /No confirmed match/);
+  assert.match(html, /Not scheduled/);
+  assert.doesNotMatch(html, /href=|403|Refresh status|Current/);
+  assert.match(html, /0 of 1 current/);
+  assert.match(html, /aria-expanded="false"/);
+  assert.equal(html.match(/<button\b/g)?.length, 1, "only the phone detail toggle is available");
+  assert.match(html, /Times and source/);
+  assert.equal(renderToStaticMarkup(<DailyRuleChecks checks={[]} updatedAt={0} />), "");
 });

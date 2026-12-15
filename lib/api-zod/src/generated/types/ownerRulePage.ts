@@ -6,7 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { OwnerRuleItem } from './ownerRuleItem';
+import type { RuleSourceCheck } from './ruleSourceCheck';
 
 export interface OwnerRulePage {
   items: OwnerRuleItem[];
+  dailyRuleChecks?: RuleSourceCheck[];
 }

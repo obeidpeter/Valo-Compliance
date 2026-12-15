@@ -15,6 +15,7 @@ export * from "./listed-page";
 export * from "./source-candidate-bindings";
 export * from "./source-capture";
 export * from "./source-current-captures";
+export { signedRuleChecks } from "./signed-rule-status";
 // Keep the development-only NCC comparison private to the source monitor.
 export {
   MAX_SOURCE_BYTES,
