@@ -5,7 +5,7 @@ import {
   type DisputeActionRecord,
   type FinanceDispute,
 } from "@workspace/api-client-react";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { ActionFacts, useDisputeDirty, wrapButton } from "./dispute-forms-boundary";
 
 export function FinanceAction({

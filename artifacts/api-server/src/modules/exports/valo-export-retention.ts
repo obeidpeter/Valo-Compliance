@@ -119,42 +119,49 @@ export async function expireGeneratedExports(workspaceId?: string) {
   let expired = 0,
     held = 0,
     failed = 0;
-  for (const { object } of candidates)
-    await db.transaction(async (tx) => {
-      await tx.execute(sql`set local lock_timeout='1000ms'`);
-      const authority = await privateCleanupAuthority(tx, object.workspaceId);
-      if (!authority.allowed) {
-        held++;
-        await tx
-          .update(valoExportObjects)
-          .set({ nextCleanupAt: new Date(Date.now() + 3_600_000) })
-          .where(
-            and(eq(valoExportObjects.objectKey, object.objectKey), eq(valoExportObjects.state, "retained")),
-          );
-        return;
-      }
-      const [job] = await tx
-        .select()
-        .from(valoExportJobs)
-        .where(and(eq(valoExportJobs.id, object.jobId), eq(valoExportJobs.workspaceId, object.workspaceId)))
-        .for("update", { skipLocked: true });
-      if (!job || job.status !== "ready") return;
-      const [asset] = await tx
-        .select()
-        .from(valoFileAssets)
-        .where(and(eq(valoFileAssets.jobId, job.id), eq(valoFileAssets.objectKey, object.objectKey)))
-        .for("update");
-      if (!asset || !exportIsExpired(asset)) return;
-      try {
-        if (await retireExpiredExport(tx, job, asset)) expired++;
-      } catch (error) {
-        if (!(error instanceof Error) || error.message !== "EXPORT_RETENTION_BINDING_INVALID") throw error;
-        failed++;
-        await tx
-          .update(valoExportObjects)
-          .set({ nextCleanupAt: new Date(Date.now() + 3_600_000) })
-          .where(eq(valoExportObjects.objectKey, object.objectKey));
-      }
-    });
+  for (const { object } of candidates) {
+    try {
+      await db.transaction(async (tx) => {
+        await tx.execute(sql`set local lock_timeout='1000ms'`);
+        const authority = await privateCleanupAuthority(tx, object.workspaceId);
+        if (!authority.allowed) {
+          held++;
+          await tx
+            .update(valoExportObjects)
+            .set({ nextCleanupAt: new Date(Date.now() + 3_600_000) })
+            .where(
+              and(eq(valoExportObjects.objectKey, object.objectKey), eq(valoExportObjects.state, "retained")),
+            );
+          return;
+        }
+        const [job] = await tx
+          .select()
+          .from(valoExportJobs)
+          .where(and(eq(valoExportJobs.id, object.jobId), eq(valoExportJobs.workspaceId, object.workspaceId)))
+          .for("update", { skipLocked: true });
+        if (!job || job.status !== "ready") return;
+        const [asset] = await tx
+          .select()
+          .from(valoFileAssets)
+          .where(and(eq(valoFileAssets.jobId, job.id), eq(valoFileAssets.objectKey, object.objectKey)))
+          .for("update");
+        if (!asset || !exportIsExpired(asset)) return;
+        try {
+          if (await retireExpiredExport(tx, job, asset)) expired++;
+        } catch (error) {
+          if (!(error instanceof Error) || error.message !== "EXPORT_RETENTION_BINDING_INVALID") throw error;
+          failed++;
+          await tx
+            .update(valoExportObjects)
+            .set({ nextCleanupAt: new Date(Date.now() + 3_600_000) })
+            .where(eq(valoExportObjects.objectKey, object.objectKey));
+        }
+      });
+    } catch (error) {
+      // Skip a single contended row on lock_timeout (55P03) so the rest of the batch still expires.
+      if ((error as { code?: string })?.code === "55P03") continue;
+      throw error;
+    }
+  }
   return { checked: candidates.length, expired, held, failed };
 }

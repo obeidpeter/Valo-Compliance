@@ -39,11 +39,28 @@ export function assertInputBudget(input: unknown) {
     }
   }
 }
-/** The query's names and values, and the path's own text, read for a NUL character. */
+/** The query's names and values (including nested qs objects), and the path's own text, read for a NUL character. */
 function assertNoHiddenCharacter(query: unknown, path: string) {
-  for (const [key, value] of Object.entries((query ?? {}) as Record<string, unknown>))
-    for (const text of [key, ...(Array.isArray(value) ? value : [value])].flat())
-      if (typeof text === "string" && text.includes(NUL)) throw new HiddenCharacterError(["query"]);
+  const stack: { value: unknown; depth: number }[] = [{ value: query ?? {}, depth: 0 }];
+  let nodes = 0;
+  while (stack.length) {
+    const { value, depth } = stack.pop()!;
+    if (++nodes > 1024 || depth > 8)
+      throw new InputComplexityError("Request query exceeds complexity limit.");
+    if (typeof value === "string") {
+      if (value.includes(NUL)) throw new HiddenCharacterError(["query"]);
+      continue;
+    }
+    if (value === null || typeof value !== "object") continue;
+    if (Array.isArray(value)) {
+      for (const item of value) stack.push({ value: item, depth: depth + 1 });
+      continue;
+    }
+    for (const [key, entry] of Object.entries(value)) {
+      if (key.includes(NUL)) throw new HiddenCharacterError(["query"]);
+      stack.push({ value: entry, depth: depth + 1 });
+    }
+  }
   let decoded = path;
   try {
     decoded = decodeURIComponent(path);

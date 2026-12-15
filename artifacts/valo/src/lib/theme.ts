@@ -50,8 +50,10 @@ export function applyThemeClass(mode: ThemeMode, root?: ClassTarget | null): voi
   target.classList.toggle("dark", mode === "dark");
   if (target.style) target.style.colorScheme = mode;
   if (root === undefined && typeof document !== "undefined") {
-    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    if (meta) meta.content = mode === "dark" ? "#131715" : "#214d3b";
+    const color = mode === "dark" ? "#1c1a17" : "#f7f4ee";
+    for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+      meta.content = color;
+    }
   }
 }
 

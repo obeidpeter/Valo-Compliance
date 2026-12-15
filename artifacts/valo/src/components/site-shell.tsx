@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { Show, useClerk, useUser } from "@clerk/react";
 import {
@@ -17,7 +17,7 @@ import { Wordmark } from "@/components/brand";
 import { DevBanner, DOCK_BUTTON, navigationLinks, SiteFooter, inSection } from "@/components/site-chrome";
 import { QuickFinderDialog, QuickFinderTrigger } from "@/islands/quick-finder";
 import { ThemeToggle } from "@/islands/theme-toggle";
-import { documentContextSubtitle } from "@/lib/document-list-helpers";
+import { lightweightDocumentSubtitle } from "@/lib/document-subtitle";
 import type { QuickFinderItem } from "@/lib/quick-finder";
 import {
   ACCOUNT_PAGES,
@@ -143,11 +143,24 @@ export function SiteShell({ children }: { children: ReactNode }) {
   const browseOnly = coverage.isError || !coverage.data?.rules?.length;
   const [open, setOpen] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [routeAnnouncement, setRouteAnnouncement] = useState("");
+  const lastRouteRef = useRef<string | null>(null);
   const { signOut } = useClerk();
   useEffect(() => {
     setOpen(false);
     setConfirmSignOut(false);
     window.scrollTo(0, 0);
+    if (lastRouteRef.current !== null && lastRouteRef.current !== location) {
+      const main = document.getElementById("main-content");
+      main?.focus({ preventScroll: true });
+      const titleTimer = window.setTimeout(() => {
+        if (document.title) setRouteAnnouncement(`Navigated to ${document.title}`);
+      }, 60);
+      lastRouteRef.current = location;
+      return () => window.clearTimeout(titleTimer);
+    }
+    lastRouteRef.current = location;
+    return undefined;
   }, [location]);
   function completeSignOut() {
     void clearBrowserSessionData().finally(() => {
@@ -173,6 +186,9 @@ export function SiteShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-[100dvh] flex-col">
+      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {routeAnnouncement}
+      </span>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg"
@@ -310,7 +326,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
           </MenuPanel>
         )}
       </header>
-      <main id="main-content" tabIndex={-1} className="flex-1 pb-24 outline-none lg:pb-0">
+      <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
         {children}
       </main>
       <SiteFooter LinkTo={ShellLink} wordmark={<Wordmark />} browseOnly={browseOnly} />
@@ -335,7 +351,7 @@ function WorkspaceQuickFinder() {
   const extraItems = useMemo<QuickFinderItem[]>(() => {
     if (!isSignedIn) return [];
     const docItems: QuickFinderItem[] = (docs.data ?? []).slice(0, 15).map((d) => {
-      const subtitle = documentContextSubtitle(d);
+      const subtitle = lightweightDocumentSubtitle(d);
       return {
         id: "doc-" + d.id,
         label: d.title,

@@ -56,11 +56,13 @@ export function QuickFinderTrigger({
  */
 export function QuickFinderDialog({
   mode,
+  browseOnly = false,
   extraItems = [],
   onOpenChange,
   onNavigate,
 }: {
   mode: "public" | "workspace";
+  browseOnly?: boolean;
   extraItems?: readonly QuickFinderItem[];
   onOpenChange?: (open: boolean) => void;
   onNavigate?: (href: string, serverPage?: boolean) => void;
@@ -71,12 +73,14 @@ export function QuickFinderDialog({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   const items = useMemo(() => {
-    const base =
+    const base = (
       mode === "workspace"
         ? [...WORKSPACE_QUICK_ITEMS, ...extraItems, ...PUBLIC_QUICK_ITEMS]
-        : [...PUBLIC_QUICK_ITEMS, ...extraItems];
+        : [...PUBLIC_QUICK_ITEMS, ...extraItems]
+    ).filter((item) => !browseOnly || item.href !== "/checker");
     // Deduplicate by href while keeping workspace entries ahead of public duplicates.
     const seen = new Set<string>();
     return base.filter((item) => {
@@ -84,7 +88,7 @@ export function QuickFinderDialog({
       seen.add(item.href);
       return true;
     });
-  }, [mode, extraItems]);
+  }, [mode, extraItems, browseOnly]);
 
   const results = useMemo(() => filterQuickFinderItems(items, query).slice(0, 12), [items, query]);
 
@@ -132,15 +136,24 @@ export function QuickFinderDialog({
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (open) {
+      previousFocusRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setQuery("");
       if (!dialog.open) dialog.showModal();
-      setTimeout(() => inputRef.current?.focus(), 0);
-    } else if (dialog.open) {
+      const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 0);
+      return () => window.clearTimeout(focusTimer);
+    }
+    if (dialog.open) {
       dialog.close();
     }
+    const prev = previousFocusRef.current;
+    previousFocusRef.current = null;
+    if (prev?.isConnected) prev.focus();
+    return undefined;
   }, [open]);
 
   function choose(item: QuickFinderItem) {
+    previousFocusRef.current = null;
     setOpen(false);
     if (onNavigate) {
       onNavigate(item.href, item.serverPage);
@@ -173,7 +186,7 @@ export function QuickFinderDialog({
           aria-activedescendant={
             results[activeIndex] ? `quick-option-${results[activeIndex]!.id}` : undefined
           }
-          className="w-full bg-transparent py-1 text-sm outline-none placeholder:text-muted-foreground"
+          className="w-full rounded bg-transparent px-1 py-1 text-sm placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           aria-label="Jump to a page, action, document, or task"
           placeholder={
             mode === "workspace"

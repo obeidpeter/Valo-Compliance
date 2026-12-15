@@ -8,7 +8,7 @@ import {
   actOnPaymentConcern,
   type PaymentConcern,
 } from "@workspace/api-client-react";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { formatDateTime } from "@/lib/format";
 import { useDisputeDirty } from "./dispute-workflows";
 

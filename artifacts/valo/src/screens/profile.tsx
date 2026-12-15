@@ -21,7 +21,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { useAccountEpoch } from "@/components/account-state-boundary";
 import { ErrorState, Notice, Skel } from "@/components/states";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { valueLabel } from "@/lib/checker";
 import { profileFromAssessmentFacts } from "@/lib/profile-prefill";
 import { Breadcrumbs } from "@/components/breadcrumbs";
@@ -136,7 +136,7 @@ export default function ProfilePage() {
   function focusField(id: string) {
     const el = document.getElementById(id);
     if (!el) return;
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.scrollIntoView({ block: "center" });
     el.focus();
   }
 
@@ -176,9 +176,7 @@ export default function ProfilePage() {
           } else if (next.recheck) {
             // PRO-003: the save changed an answer the requirements check reads. The offer of a new
             // check is above the form, so it is brought into view.
-            requestAnimationFrame(() =>
-              offer.current?.scrollIntoView({ behavior: "smooth", block: "center" }),
-            );
+            requestAnimationFrame(() => offer.current?.scrollIntoView({ block: "center" }));
           }
         },
         onError: (err) => {
@@ -607,9 +605,13 @@ function Field({
       </label>
       {children}
       {error ? (
-        <p className="hint !text-destructive">{error}</p>
+        <p id={`${id}-error`} role="alert" className="hint !text-destructive">
+          {error}
+        </p>
       ) : hint ? (
-        <p className="hint">{hint}</p>
+        <p id={`${id}-hint`} className="hint">
+          {hint}
+        </p>
       ) : null}
     </div>
   );

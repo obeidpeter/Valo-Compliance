@@ -1,7 +1,8 @@
-import { lazy, Suspense, useState, type ComponentProps, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { ClerkProvider, Show, SignIn, SignUp, useAuth, useUser } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
+import { setAuthTokenGetter } from "@workspace/api-client-react";
 import { AccountStateBoundary } from "@/components/account-state-boundary";
 import { accountEpochKey } from "@/components/account-epoch-context";
 import { Link, Redirect, Route, Switch, useLocation, Router as WouterRouter } from "wouter";
@@ -186,7 +187,7 @@ function AuthFrame({ children, side }: { children: ReactNode; side: "in" | "up" 
           className="pointer-events-none absolute -right-8 top-24 h-64 w-64 rounded-full border border-primary-foreground/10"
         />
       </aside>
-      <div className="valo-auth-panel flex min-w-0 w-full flex-col items-center justify-center gap-6 px-4 py-12">
+      <main className="valo-auth-panel flex min-w-0 w-full flex-col items-center justify-center gap-6 px-4 py-12">
         <div className="lg:hidden">
           <Wordmark />
         </div>
@@ -215,7 +216,7 @@ function AuthFrame({ children, side }: { children: ReactNode; side: "in" | "up" 
           </Link>
           .
         </p>
-      </div>
+      </main>
     </div>
   );
 }
@@ -227,7 +228,7 @@ function AuthFrame({ children, side }: { children: ReactNode; side: "in" | "up" 
  * choice between the sign-in and the sign-up page. Both are empty for a choice the site does not
  * offer, so the provider is never handed an address that came from outside.
  */
-const INTERNAL_RETURN_PATH = /^\/(?:workspace|staff)(?:\/[a-zA-Z0-9_-]+)*(?:\?[a-zA-Z0-9_=&%+-]*)?$/;
+const INTERNAL_RETURN_PATH = /^\/(?:workspace|staff)(?:\/[a-zA-Z0-9_-]+)*(?:\?[a-zA-Z0-9_=&%+.:,-]*)?$/;
 function safeReturnPath(raw: string | null): string | undefined {
   if (!raw || raw.includes("..") || raw.startsWith("//") || !INTERNAL_RETURN_PATH.test(raw)) return undefined;
   return raw;
@@ -308,10 +309,26 @@ function SignUpPage() {
 function ClerkAccountState({ children }: { children: ReactNode }) {
   const auth = useAuth(),
     user = useUser();
+  const { isSignedIn, userId, sessionId, getToken } = auth;
+  useEffect(() => {
+    if (!isSignedIn || !userId || !sessionId || typeof getToken !== "function") {
+      setAuthTokenGetter(null);
+      return;
+    }
+    setAuthTokenGetter((options) =>
+      getToken(options?.skipCache ? { skipCache: true } : undefined).catch(() => {
+        /* Clerk token lookup failures fall back cleanly to normal session handling. */
+        return null;
+      }),
+    );
+    return () => {
+      setAuthTokenGetter(null);
+    };
+  }, [isSignedIn, userId, sessionId, getToken]);
   return (
     <AccountStateBoundary
       identityKey={accountEpochKey(auth, user)}
-      sessionKey={auth.userId && auth.sessionId ? `${auth.userId}/${auth.sessionId}` : null}
+      sessionKey={userId && sessionId ? `${userId}/${sessionId}` : null}
     >
       {children}
     </AccountStateBoundary>

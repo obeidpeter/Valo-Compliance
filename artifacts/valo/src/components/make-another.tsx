@@ -9,7 +9,7 @@ import {
   getListDocumentsQueryKey,
   type BusinessDocument,
 } from "@workspace/api-client-react";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import {
   availableConversions,
   convertGuidedDocument,

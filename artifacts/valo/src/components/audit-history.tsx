@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
 import { useGetAuditHistory, type GetAuditHistoryKind } from "@workspace/api-client-react";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { formatCount, formatDateTime } from "@/lib/format";
 
 /** The histories no other staff screen shows (ADM-009, docs/architecture/audit-trail.md, slice 4). */

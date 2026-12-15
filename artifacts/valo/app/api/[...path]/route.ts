@@ -11,6 +11,7 @@ const notFound = () =>
       headers: {
         "cache-control": "private, no-store",
         "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()",
         "x-frame-options": "DENY",
       },
     },

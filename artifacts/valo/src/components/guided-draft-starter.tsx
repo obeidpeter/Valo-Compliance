@@ -2,7 +2,7 @@ import { useLocation } from "wouter";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { GUIDED_TEMPLATE_IDS, type GuidedTemplateId } from "@workspace/valo-core/guided";
 import { GUIDED_SPECS_V1 } from "@workspace/valo-core/guided-specs";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { DOCUMENT_PURPOSES } from "@/lib/document-kinds";
 import { savedBusinessName } from "@/lib/guided-prefill";
 import type { LandingTask } from "@/lib/landing-tasks";

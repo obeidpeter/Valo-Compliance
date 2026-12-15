@@ -7,7 +7,7 @@ import {
   useCreateDocumentExport,
   useRetryDocumentExport,
 } from "@workspace/api-client-react";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { downloadAuthenticatedFile } from "@/lib/download-file";
 import { backgroundJobsPaused } from "@/lib/env";
 import { FILE_FORMAT_NAMES } from "@/lib/file-formats";

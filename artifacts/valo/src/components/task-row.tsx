@@ -14,7 +14,7 @@ import {
 } from "@workspace/api-client-react";
 import { TaskForm, type TaskDraft } from "@/components/task-form";
 import { Notice } from "@/components/states";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { buildTasksIcs, downloadIcsFile } from "@/lib/calendar-export";
 import { dueDateUrgency } from "@/lib/date-shortcuts";
 import { formatDateTime, formatDay } from "@/lib/format";
@@ -364,7 +364,10 @@ export function TaskRow({
                   className="btn btn-ghost btn-sm"
                   title="Download calendar file (.ics) for Google, Apple, or Outlook Calendar"
                   onClick={() => {
-                    const ics = buildTasksIcs([task], { alarmDaysBefore: [1, 0] });
+                    const ics = buildTasksIcs([task], {
+                      alarmDaysBefore: [1, 0],
+                      includeUnconfirmed: true,
+                    });
                     if (ics) downloadIcsFile(ics, `valo-task-${task.dueDate}.ics`);
                   }}
                   data-testid={"button-ics-" + task.id}

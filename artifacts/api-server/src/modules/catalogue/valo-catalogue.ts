@@ -155,7 +155,7 @@ export function paginateReleasedItems(released: ReleasedLibraryItem[], query: Ca
   const numbers = query.templateIds ? new Set(query.templateIds.split(",")) : undefined;
   const found = q ? searchScore(q) : () => ({ has: 0, lacks: 0, score: 0 });
   const within = released
-    .map((item, index) => ({ item, index, ...found(item) }))
+    .map((item, index) => ({ item, index }))
     .filter(
       ({ item }) =>
         (!query.type || query.type === "all" || item.type === query.type) &&
@@ -165,7 +165,8 @@ export function paginateReleasedItems(released: ReleasedLibraryItem[], query: Ca
         (!query.category || item.category === query.category) &&
         (!query.access || query.access === "all" || item.access === query.access) &&
         (!numbers || (item.templateNumber !== undefined && numbers.has(item.templateNumber))),
-    );
+    )
+    .map(({ item, index }) => ({ item, index, ...found(item) }));
   const every = within.filter((row) => row.lacks === 0);
   // Nothing has every word it must have: the closest items are those that have at least one of them
   // and lack the fewest (docs/architecture/public-search.md).

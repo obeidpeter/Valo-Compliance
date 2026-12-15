@@ -19,7 +19,7 @@ import { OrderCard } from "@/components/purchase-order-card";
 import { MyTemplates, OwnedChoice } from "@/components/purchase-owned-templates";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { EmptyState, ErrorState, Notice, Skel } from "@/components/states";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { formatNaira } from "@/lib/format";
 import { randomUuid } from "@/lib/idempotency";
 import { hasActivePurchaseWork, offerTerms } from "@/lib/purchase-state";

@@ -60,7 +60,8 @@ left join lateral (
  order by checked_at desc,id desc limit 1
 ) latest on true
 left join lateral (
- select case when count(*)=count(ref->>'validThrough') then min((ref->>'validThrough')::timestamptz) end as ends
+ select case when count(*)=count(case when (ref->>'validThrough') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T' then 1 end)
+  then min((ref->>'validThrough')::timestamptz) end as ends
  from jsonb_array_elements(latest.sources) ref
 ) source on true
 where m.state='published' order by due nulls first, m.slug limit 1001`;

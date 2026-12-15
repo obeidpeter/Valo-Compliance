@@ -78,6 +78,7 @@ export const valoPrices = pgTable(
     vatBasisPoints: integer("vat_basis_points").notNull().default(0),
   },
   (t) => [
+    index("valo_prices_content_effective_idx").on(t.contentVersionId, t.effectiveFrom, t.effectiveTo),
     check("valo_prices_amount_kobo_check", sql`${t.amountKobo} > 0`),
     check("valo_prices_approval_reference_check", sql`length(${t.approvalReference}) > 0`),
     check("valo_prices_check", sql`${t.effectiveTo} IS NULL OR ${t.effectiveTo} > ${t.effectiveFrom}`),
@@ -249,6 +250,7 @@ export const valoOrders = pgTable(
     uniqueIndex("valo_order_tenant_id_unique").on(t.workspaceId, t.id),
     uniqueIndex("valo_order_provider_transaction_unique").on(t.providerTransactionId),
     index("valo_orders_workspace_created_idx").on(t.workspaceId, t.createdAt),
+    index("valo_orders_status_created_idx").on(t.status, t.createdAt),
     check("valo_orders_amount_kobo_check", sql`${t.amountKobo} > 0`),
     check("valo_orders_offer_check", sql`num_nonnulls(${t.priceId}, ${t.bundleId}) = 1`),
     check("valo_orders_currency_check", sql`${t.currency} = 'NGN'`),
@@ -583,6 +585,8 @@ export const valoDisputeActions = pgTable(
       .on(t.disputeId, t.kind)
       .where(sql`${t.status} <> 'cancelled'`),
     index("valo_dispute_action_order").on(t.workspaceId, t.orderId),
+    index("valo_dispute_action_status_lease_idx").on(t.status, t.leaseUntil),
+    index("valo_dispute_action_status_updated_idx").on(t.status, t.updatedAt),
     foreignKey({
       name: "valo_dispute_action_order_fk",
       columns: [t.workspaceId, t.orderId],

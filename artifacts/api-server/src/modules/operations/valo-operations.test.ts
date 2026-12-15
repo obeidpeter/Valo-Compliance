@@ -11,6 +11,7 @@ import {
   alertTitle,
   collectOperationalSample,
   ENQUIRY_WAIT_HOURS,
+  pagingAlerts,
   readinessQueries,
   recordOperationalAlerts,
   recordWorkerHeartbeat,
@@ -1002,4 +1003,19 @@ test("money, the drafting assistant's use and whole-workspace copies of every wo
     if (old === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = old;
   }
+});
+
+test("high-severity security alerts stay paging while routine activity notices remain non-paging", () => {
+  assert.deepEqual(
+    pagingAlerts([
+      "NEW_ENQUIRIES_DETECTED",
+      "ROLE_CHANGES_DETECTED",
+      "SIGNATURE_FAILURES_DETECTED",
+      "BULK_EXPORTS_DETECTED",
+      "PAYMENT_ACTIVITY_DETECTED",
+      "AI_ACTIVITY_DETECTED",
+      "DATABASE_UNAVAILABLE",
+    ]),
+    ["ROLE_CHANGES_DETECTED", "SIGNATURE_FAILURES_DETECTED", "DATABASE_UNAVAILABLE"],
+  );
 });

@@ -1,6 +1,7 @@
 type Environment = Record<string, string | undefined>;
 function authenticationOrigin(env: Environment): string | undefined {
-  const key = env.VITE_CLERK_PUBLISHABLE_KEY || env.CLERK_PUBLISHABLE_KEY;
+  const key =
+    env.VITE_CLERK_PUBLISHABLE_KEY || env.CLERK_PUBLISHABLE_KEY || env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
   if (!key) return undefined;
   const encoded = key.match(/^pk_(?:test|live)_([A-Za-z0-9+/=_-]+)$/)?.[1];
   if (!encoded) throw Error("INVALID_PUBLIC_AUTH_CONFIGURATION");
@@ -99,6 +100,7 @@ export function contentSecurityPolicy(nonce: string, env: Environment = process.
       env.VALO_DEVELOPMENT_SITE ?? "",
       env.VITE_CLERK_PUBLISHABLE_KEY ?? "",
       env.CLERK_PUBLISHABLE_KEY ?? "",
+      env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ?? "",
       env.VITE_CLERK_PROXY_URL ?? "",
       env.CLERK_PROXY_URL ?? "",
       env.NEXT_PUBLIC_CLERK_PROXY_URL ?? "",

@@ -193,7 +193,17 @@ export default async function Pricing() {
                       >
                         {item.title}
                       </PublicLink>
-                      <p className="mt-1 text-xs font-medium text-primary">{templateMode(item)}</p>
+                      <p className="mt-1 text-xs font-medium text-primary">
+                        {templateMode(item)}
+                        <span className="text-muted-foreground sm:hidden">
+                          {" · "}
+                          {item.downloadFormat === "docx"
+                            ? "Word (.docx)"
+                            : item.downloadFormat === "pdf"
+                              ? "PDF"
+                              : "Format on page"}
+                        </span>
+                      </p>
                       {item.summary && (
                         <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{item.summary}</p>
                       )}

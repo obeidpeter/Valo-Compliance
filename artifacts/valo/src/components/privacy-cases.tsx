@@ -235,7 +235,7 @@ function PrivacyCaseCard({
           )}
           {detail.isError && <ErrorState error={detail.error} onRetry={() => detail.refetch()} />}
           {detail.isLoading && <p role="status">Loading this request's history…</p>}
-          {detail.data?.steps.length !== 0 && (
+          {!!detail.data?.steps.length && (
             <ul className="grid gap-2 text-sm" aria-label="Steps of this request">
               {detail.data?.steps.map((step) => (
                 <li key={step.system} className="rounded-xl border border-border p-3">

@@ -49,7 +49,15 @@ export function AccessSupportForm({ defaultTopic = "general" }: { defaultTopic?:
   function submit(e: FormEvent) {
     e.preventDefault();
     setTouched(true);
-    if (msgErr || emailErr || mutation.isPending) return;
+    if (emailErr) {
+      document.getElementById("as-email")?.focus();
+      return;
+    }
+    if (msgErr) {
+      document.getElementById("as-msg")?.focus();
+      return;
+    }
+    if (mutation.isPending) return;
     const trimmedEmail = email.trim();
     const slot = resolveIdempotencyKey(keyRef.current, {
       email: trimmedEmail.toLowerCase(),
@@ -178,7 +186,11 @@ export function AccessSupportForm({ defaultTopic = "general" }: { defaultTopic?:
           onChange={(e) => setEmail(e.target.value)}
           data-testid="input-access-email"
         />
-        <p id="as-email-hint" className={"hint " + (touched && emailErr ? "text-destructive" : "")}>
+        <p
+          id="as-email-hint"
+          role={touched && emailErr ? "alert" : undefined}
+          className={"hint " + (touched && emailErr ? "text-destructive" : "")}
+        >
           {touched && emailErr ? emailErr : "Works even if you cannot sign in."}
         </p>
       </div>
@@ -198,7 +210,10 @@ export function AccessSupportForm({ defaultTopic = "general" }: { defaultTopic?:
           data-testid="input-access-message"
         />
         <div id="as-msg-hint" className="hint flex justify-between gap-3">
-          <span className={touched && msgErr ? "text-destructive" : ""}>
+          <span
+            role={touched && msgErr ? "alert" : undefined}
+            className={touched && msgErr ? "text-destructive" : ""}
+          >
             {touched && msgErr ? msgErr : "At least 20 characters."}
           </span>
           <span className="font-mono">{message.length}/2000</span>

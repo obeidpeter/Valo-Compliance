@@ -30,7 +30,8 @@ export function IdentityLoader({ nonce }: { nonce?: string | undefined }) {
       typeof window.requestIdleCallback === "function"
         ? window.requestIdleCallback(load, { timeout: 2000 })
         : undefined;
-    const timer = idle === undefined ? window.setTimeout(load, 0) : undefined;
+    // Safari/WebKit lacks requestIdleCallback: defer past initial hydration/LCP instead of firing at 0ms.
+    const timer = idle === undefined ? window.setTimeout(load, 1500) : undefined;
     return () => {
       cancelled = true;
       if (idle !== undefined) window.cancelIdleCallback(idle);

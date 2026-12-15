@@ -28,9 +28,8 @@ export function keepFocusClearOfBars() {
   document.addEventListener("focusin", (event) => {
     const element = event.target;
     if (!(element instanceof HTMLElement) || element === document.body) return;
-    // What sits in a bar, a dialog or a menu that stays put is already where it belongs.
-    for (let each: HTMLElement | null = element; each; each = each.parentElement)
-      if (["fixed", "sticky"].includes(getComputedStyle(each).position)) return;
+    // Fast selector check avoids forced layout from walking every ancestor with getComputedStyle().
+    if (element.closest("header.masthead, dialog, [data-bottom-bar], .held-actions")) return;
     const page = getComputedStyle(document.documentElement);
     const by = clearance(element.getBoundingClientRect(), {
       height: window.innerHeight,

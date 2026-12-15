@@ -68,7 +68,7 @@ export function createSourceControlsRouter(
   authenticate: (req: Request) => Promise<SourceStaffActor> = verifiedStaffSession,
 ) {
   const router = Router();
-  router.use((_req, res, next) => {
+  router.use("/admin", (_req, res, next) => {
     res.set("Cache-Control", "private, no-store");
     next();
   });

@@ -73,7 +73,7 @@ export function PageHeader({
   children?: ReactNode;
 }) {
   return (
-    <header className="reveal mb-9 border-b border-border pb-7 sm:mb-12 sm:pb-9">
+    <header className="mb-9 border-b border-border pb-7 sm:mb-12 sm:pb-9">
       <p className="eyebrow">{eyebrow}</p>
       <h1 className="font-display mt-3 max-w-4xl text-[clamp(2.5rem,5vw,4.5rem)] leading-[1.05]">{title}</h1>
       {children && (

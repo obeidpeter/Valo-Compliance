@@ -5,7 +5,7 @@ import {
   settleFinancePaymentCheck,
   type PaymentCheck,
 } from "@workspace/api-client-react";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { formatDateTime, formatDay, formatNaira } from "@/lib/format";
 import { orderStatusLabel, siteOrdersInTestMode } from "@/lib/order-status-words";
 import { launchedSite } from "@/lib/launch";

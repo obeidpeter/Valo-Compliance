@@ -779,11 +779,11 @@ async function underAlertFileLock<T>(directory: string, work: () => Promise<T>) 
 /**
  * Routine business-queue or single-caller informational indicators that belong in the staff alert
  * journal but should not mark the external uptime/operations monitor down.
+ * High-severity security signals (`ROLE_CHANGES_DETECTED`, `SIGNATURE_FAILURES_DETECTED`) stay
+ * paging so external monitors surface them promptly.
  */
 export const NON_PAGING_ALERTS = new Set([
   "NEW_ENQUIRIES_DETECTED",
-  "ROLE_CHANGES_DETECTED",
-  "SIGNATURE_FAILURES_DETECTED",
   "BULK_EXPORTS_DETECTED",
   "PAYMENT_ACTIVITY_DETECTED",
   "AI_ACTIVITY_DETECTED",

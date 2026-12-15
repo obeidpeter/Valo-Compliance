@@ -14,7 +14,7 @@ import { WorkspaceNav } from "@/components/workspace-nav";
 import { TaskForm, emptyDraft, type TaskDraft } from "@/components/task-form";
 import { TaskRow } from "@/components/task-row";
 import { EmptyState, ErrorState, Skel } from "@/components/states";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { TaskCalendar } from "@/components/task-calendar";
 import { completeTasks } from "@/lib/complete-tasks";
 import { live } from "@/lib/checker";

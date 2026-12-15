@@ -14,18 +14,16 @@ import {
 import { GUIDED_SPECS_V1 } from "@workspace/valo-core/guided-specs";
 import type { GuidedTemplateId } from "@workspace/valo-core/guided";
 import { emptyFormData, formDocumentContent } from "@workspace/valo-core/guided-runtime-v2";
-import { GUIDED_SPECS_V2 } from "@workspace/valo-core/guided-specs-v2";
 import { StartFormDocumentBody } from "@workspace/api-zod";
 import { ValoProblem } from "../../platform/valo-problem";
 import {
   assertFormAvailable,
   assertOwnedFormEdition,
   assertPlainContent,
-  holdsTemplate,
-  premiumFormIds,
   checkFormContent,
   documentFormText,
   formEdition,
+  listAvailableFormTemplates,
   startingAnswers,
 } from "./valo-form-documents";
 import { singleRow } from "../../platform/rows";
@@ -337,22 +335,7 @@ export async function listFormTemplates(actor: WorkspaceActor) {
   const { db } = await import("@workspace/db");
   return db.transaction(async (tx) => {
     await authorizeWorkspaceRead(tx, actor);
-    const templates: { templateId: string; editionVersion: number }[] = [];
-    for (const templateId of Object.keys(GUIDED_SPECS_V2)) {
-      try {
-        const form = await formEdition(tx, templateId);
-        templates.push({ templateId, editionVersion: form.editionVersion });
-      } catch (error) {
-        // No released edition, one the form does not fit, or a premium template the workspace has
-        // not bought: not startable.
-        if (!(error instanceof ValoProblem) || ![403, 404, 409].includes(error.status)) throw error;
-      }
-    }
-    // The premium forms this workspace must buy before either form starts: the starter says so.
-    const needsPurchase: string[] = [];
-    for (const templateId of premiumFormIds())
-      if (!(await holdsTemplate(tx, templateId))) needsPurchase.push(templateId);
-    return { templates, needsPurchase };
+    return listAvailableFormTemplates(tx);
   });
 }
 /** The form text of the edition a workspace's document was started with, for its editor to fill. */

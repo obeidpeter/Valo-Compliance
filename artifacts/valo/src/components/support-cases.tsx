@@ -136,7 +136,7 @@ export function CustomerSupportCases({ withForm = false }: { withForm?: boolean 
   );
   useEffect(() => {
     if (selected) {
-      detailSectionRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+      detailSectionRef.current?.scrollIntoView?.({ block: "nearest" });
     }
   }, [selected]);
   const accountActive = useAccountEpoch();

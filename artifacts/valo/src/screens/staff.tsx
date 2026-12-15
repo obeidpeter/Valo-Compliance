@@ -271,55 +271,57 @@ export default function StaffPage() {
             )}
             <ErrorBoundary FallbackComponent={StaffPanelError} resetKey={area}>
               <Suspense fallback={<Skel className="mt-6 h-48" />}>
-                {unlocked && area === "finance" && <FinanceRefunds />}
-                {unlocked && area === "system" && <OperationalAlerts />}
-                {unlocked && area === "system" && <StaffRoleAdministration />}
-                {unlocked && area === "system" && <AuditHistory />}
-                {unlocked && area === "content" && <RetainedDrafts />}
                 {area === "content" && (
                   <ManualLibraryEditor paused={!unlocked} onDirtyChange={setManualDirty} />
                 )}
-                {unlocked && (area === "content" || area === "system") && (
-                  <SourceSafetyControls key={area} area={area} />
-                )}
-                {unlocked && area === "content" && <ReviewQueue mode="content" />}
-                {unlocked && area === "content" && <SourceRegister />}
-                {unlocked && area === "system" && <OwnerRegulatoryGuidance />}
-                {unlocked && area === "system" && <OwnerCheckerRules />}
-                {unlocked && area === "system" && <OwnerReviewedGuides />}
-                {unlocked && area === "system" && <OwnerPrices />}
-                {unlocked && area === "system" && <OwnerBundles />}
-                {unlocked && area === "system" && <OwnerSettings />}
-                {unlocked && area === "system" && <OwnerRefundPolicy />}
-                {unlocked && area === "system" && <ReviewQueue mode="owner" />}
                 {area === "content" && (
                   <ContentEscalations paused={!unlocked} onDirtyChange={setContentDirty} />
                 )}
-                {unlocked && area === "content" && (
-                  <details className="mt-6">
-                    <summary className="cursor-pointer">Previously prepared review candidates</summary>
-                    <PreparedCandidates candidates={q.data.preparedCandidates ?? []} />
-                  </details>
-                )}
                 {area === "support" && (
-                  <>
-                    <StaffSupportCases paused={!unlocked} onDirtyChange={setSupportDirty} />
-                    {unlocked && (
-                      <details className="mt-8 border-t border-border pt-5">
-                        <summary className="cursor-pointer text-sm font-medium">
-                          Original saved requests
-                        </summary>
-                        {records.length ? (
-                          <SupportRecords records={records} />
-                        ) : (
-                          <p className="mt-4 text-sm text-muted-foreground">
-                            No original request records in this area.
-                          </p>
-                        )}
-                      </details>
-                    )}
-                  </>
+                  <StaffSupportCases paused={!unlocked} onDirtyChange={setSupportDirty} />
                 )}
+                {/* Keep panels mounted during MFA re-verification (keepEditors === true) so a 15s
+                    background poll never wipes unsaved form work; 401 and non-MFA 403 unmount all. */}
+                <div hidden={!unlocked} aria-hidden={!unlocked || undefined}>
+                  {area === "finance" && <FinanceRefunds />}
+                  {area === "system" && <OperationalAlerts />}
+                  {area === "system" && <StaffRoleAdministration />}
+                  {area === "system" && <AuditHistory />}
+                  {area === "content" && <RetainedDrafts />}
+                  {(area === "content" || area === "system") && (
+                    <SourceSafetyControls key={area} area={area} />
+                  )}
+                  {area === "content" && <ReviewQueue mode="content" />}
+                  {area === "content" && <SourceRegister />}
+                  {area === "system" && <OwnerRegulatoryGuidance />}
+                  {area === "system" && <OwnerCheckerRules />}
+                  {area === "system" && <OwnerReviewedGuides />}
+                  {area === "system" && <OwnerPrices />}
+                  {area === "system" && <OwnerBundles />}
+                  {area === "system" && <OwnerSettings />}
+                  {area === "system" && <OwnerRefundPolicy />}
+                  {area === "system" && <ReviewQueue mode="owner" />}
+                  {area === "content" && (
+                    <details className="mt-6">
+                      <summary className="cursor-pointer">Previously prepared review candidates</summary>
+                      <PreparedCandidates candidates={q.data.preparedCandidates ?? []} />
+                    </details>
+                  )}
+                  {area === "support" && (
+                    <details className="mt-8 border-t border-border pt-5">
+                      <summary className="cursor-pointer text-sm font-medium">
+                        Original saved requests
+                      </summary>
+                      {records.length ? (
+                        <SupportRecords records={records} />
+                      ) : (
+                        <p className="mt-4 text-sm text-muted-foreground">
+                          No original request records in this area.
+                        </p>
+                      )}
+                    </details>
+                  )}
+                </div>
               </Suspense>
             </ErrorBoundary>
             {!unlocked || area === "support" ? null : records.length === 0 ? (

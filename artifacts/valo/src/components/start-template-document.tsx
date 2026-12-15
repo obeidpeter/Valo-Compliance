@@ -1,7 +1,7 @@
 import { ClipboardList } from "lucide-react";
 import { GUIDED_TEMPLATE_IDS, type GuidedTemplateId } from "@workspace/valo-core/guided";
 import { GUIDED_SPECS_V1 } from "@workspace/valo-core/guided-specs";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { basePath } from "@/lib/env";
 import { useStartGuided } from "@/hooks/use-start-guided";
 

@@ -2,9 +2,11 @@ import type { RequestHandler } from "express";
 import { requestCounts, type RequestCounts } from "../modules/operations";
 import { CLERK_PROXY_PATH } from "./clerkProxyMiddleware";
 
-/** One of the API's own requests: not the health check, and not the identity provider's proxy. */
+/** One of the API's own requests: not health/readiness probes, and not the identity provider's proxy. */
 const counted = (url: string) =>
-  url.startsWith("/api/") && !url.startsWith(CLERK_PROXY_PATH) && !/^\/api\/healthz(?:[/?]|$)/.test(url);
+  url.startsWith("/api/") &&
+  !url.startsWith(CLERK_PROXY_PATH) &&
+  !/^\/api\/(?:healthz|readyz)(?:[/?]|$)/.test(url);
 
 /**
  * NFR-003 (docs/architecture/alerts.md, part 3): counts each of the API's requests once its answer is

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useGetFinanceDispute, prepareFinanceDispute, holdFinanceDispute } from "@workspace/api-client-react";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { formatDateTime, formatNaira } from "@/lib/format";
 import { InformationFacts, text, useDisputeDirty, wrapButton } from "./dispute-forms-boundary";
 import { FinanceAction } from "./finance-dispute-action";
