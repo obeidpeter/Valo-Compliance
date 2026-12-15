@@ -11,7 +11,7 @@ const statuses = {
   retrying: ["Retry pending", "The last attempt failed. Valo will try again while the preview is awake."],
   overdue: [
     "Overdue",
-    "The last match expired. The checker leaves this rule out until the file is confirmed.",
+    "The last match expired. Valo leaves this rule out of results until the file is confirmed.",
   ],
   changed: [
     "Needs review",
