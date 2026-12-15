@@ -1426,13 +1426,6 @@ export default function DocumentEditor({ id }: { id: string }) {
                         }}
                         onDirtyChange={(dirty) => {
                           financialEdits.current++;
-                          if (
-                            dirty &&
-                            financialValue.current &&
-                            JSON.stringify(financialValue.current) === savedFinJson
-                          ) {
-                            return;
-                          }
                           financialDirty.current = dirty;
                           setFinDirty(dirty);
                         }}
