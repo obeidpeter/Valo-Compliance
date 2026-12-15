@@ -311,7 +311,7 @@ function ClerkAccountState({ children }: { children: ReactNode }) {
     user = useUser();
   const { isSignedIn, userId, sessionId, getToken } = auth;
   useEffect(() => {
-    if (!isSignedIn || !userId || !sessionId) {
+    if (!isSignedIn || !userId || !sessionId || typeof getToken !== "function") {
       setAuthTokenGetter(null);
       return;
     }

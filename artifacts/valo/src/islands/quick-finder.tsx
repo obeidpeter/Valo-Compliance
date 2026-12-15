@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { ArrowRight, Search, X } from "lucide-react";
 import { basePath } from "@/lib/env";
 import {
@@ -68,7 +67,6 @@ export function QuickFinderDialog({
   onOpenChange?: (open: boolean) => void;
   onNavigate?: (href: string, serverPage?: boolean) => void;
 }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -159,8 +157,6 @@ export function QuickFinderDialog({
     setOpen(false);
     if (onNavigate) {
       onNavigate(item.href, item.serverPage);
-    } else if (mode === "public" && item.serverPage) {
-      router.push(item.href);
     } else {
       window.location.assign(basePath + item.href);
     }

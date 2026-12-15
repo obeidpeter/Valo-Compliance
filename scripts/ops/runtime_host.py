@@ -244,8 +244,9 @@ def _pump_child_logs(name, pipe, log_file, forward):
                 pass
             if forward:
                 try:
-                    sys.stdout.buffer.write(f'[{name}] '.encode('utf-8') + chunk)
-                    sys.stdout.buffer.flush()
+                    # Forward child output to stderr so stdout stays strictly JSON lifecycle events.
+                    sys.stderr.buffer.write(f'[{name}] '.encode('utf-8') + chunk)
+                    sys.stderr.buffer.flush()
                 except Exception:
                     pass
     finally:

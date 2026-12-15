@@ -4,7 +4,8 @@ import { MobileDock } from "@/islands/dock";
 import { IdentityLoader } from "@/islands/identity";
 import { HeaderWithMenu } from "@/islands/menu";
 import { MobileNav, PrimaryNav } from "@/islands/primary-nav";
-import { QuickFinderDialog, QuickFinderTrigger } from "@/islands/quick-finder";
+import { PublicQuickFinderDialog } from "@/islands/public-quick-finder";
+import { QuickFinderTrigger } from "@/islands/quick-finder";
 import { ThemeToggle } from "@/islands/theme-toggle";
 import { PublicLink } from "./public-link";
 import { DevBanner, SiteFooter } from "./site-chrome";
@@ -72,7 +73,7 @@ export function PublicShell({
       </main>
       <SiteFooter LinkTo={PublicLink} wordmark={<HomeLink />} browseOnly={browseOnly} />
       <MobileDock browseOnly={browseOnly} />
-      <QuickFinderDialog mode="public" browseOnly={browseOnly} />
+      <PublicQuickFinderDialog browseOnly={browseOnly} />
       <IdentityLoader nonce={nonce} />
     </div>
   );
