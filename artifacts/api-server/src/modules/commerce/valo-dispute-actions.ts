@@ -1,5 +1,5 @@
 import { randomUUID, createHash } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import {
   db,
   valoOrders,
@@ -592,8 +592,9 @@ export async function reconcileDisputeActions(provider: DisputeTransport = dispu
     .select()
     .from(valoDisputeActions)
     .where(
-      sql`${valoDisputeActions.status}='dispatching' AND COALESCE(${valoDisputeActions.leaseUntil},${valoDisputeActions.updatedAt}+interval '2 minutes')<=now() OR ${valoDisputeActions.status}='unknown' AND ${valoDisputeActions.updatedAt}<now()-interval '1 hour'`,
+      sql`(${valoDisputeActions.status}='dispatching' AND COALESCE(${valoDisputeActions.leaseUntil},${valoDisputeActions.updatedAt}+interval '2 minutes')<=now()) OR (${valoDisputeActions.status}='unknown' AND ${valoDisputeActions.kind}='merchant_decision' AND ${valoDisputeActions.updatedAt}<now()-interval '1 hour')`,
     )
+    .orderBy(asc(valoDisputeActions.updatedAt), asc(valoDisputeActions.id))
     .limit(10);
   for (const item of rows) {
     const saved = await db.transaction(async (tx) => {

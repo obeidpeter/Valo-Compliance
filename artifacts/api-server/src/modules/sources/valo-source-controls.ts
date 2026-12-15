@@ -356,12 +356,12 @@ export async function actOnSourceControls(actor: SourceStaffActor, raw: unknown)
 }
 export async function correctionNotices(actor: WorkspaceActor, page = 1) {
   // The workspaces module loads here, not with every reader of the sources module's index.
-  const [{ db }, { authorizeWorkspaceWrite }] = await Promise.all([
+  const [{ db }, { authorizeWorkspaceRead }] = await Promise.all([
     import("@workspace/db"),
     import("../workspaces"),
   ]);
   return db.transaction(async (tx) => {
-    await authorizeWorkspaceWrite(tx, actor);
+    await authorizeWorkspaceRead(tx, actor);
     const rows = (
       await tx.execute(sql`select id,entity_kind,entity_id,message,created_at from valo_correction_notices
    where workspace_id=${actor.workspaceId}::uuid order by created_at desc,id limit 51 offset ${(page - 1) * 50}`)

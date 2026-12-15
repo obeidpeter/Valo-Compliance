@@ -27,13 +27,36 @@ async function retainedPdfBytes(leadId: string, dir: string, pinnedSha256: strin
     throw new SourceFailure("SOURCE_RETAINED_UNSUPPORTED");
   const file = join(dir, leadId + ".pdf"),
     note = join(dir, leadId + ".json");
-  const [pdf, receipt] = await Promise.all([lstat(file), lstat(note)]);
+  let pdf, receipt;
+  try {
+    [pdf, receipt] = await Promise.all([lstat(file), lstat(note)]);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === "ENOENT")
+      throw new SourceFailure("SOURCE_RETAINED_MISSING");
+    throw new SourceFailure("SOURCE_RETAINED_UNREADABLE");
+  }
   if (!pdf.isFile() || pdf.size > sourceBodyLimit(leadId) || !receipt.isFile() || receipt.size > 4096)
     throw new SourceFailure("SOURCE_RETAINED_LIMIT");
-  const [bytes, raw] = await Promise.all([readFile(file), readFile(note, "utf8")]);
-  const doc = JSON.parse(raw),
-    url = referenceFor(leadId).url,
-    checked = Date.parse(doc.retrievedAt);
+  let bytes: Buffer, raw: string;
+  try {
+    [bytes, raw] = await Promise.all([readFile(file), readFile(note, "utf8")]);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === "ENOENT")
+      throw new SourceFailure("SOURCE_RETAINED_MISSING");
+    throw new SourceFailure("SOURCE_RETAINED_UNREADABLE");
+  }
+  let doc: Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+      throw new SourceFailure("SOURCE_RETAINED_METADATA_INVALID");
+    doc = parsed as Record<string, unknown>;
+  } catch (error) {
+    if (error instanceof SourceFailure) throw error;
+    throw new SourceFailure("SOURCE_RETAINED_METADATA_INVALID");
+  }
+  const url = referenceFor(leadId).url,
+    checked = typeof doc.retrievedAt === "string" ? Date.parse(doc.retrievedAt) : Number.NaN;
   const rawChecksum = createHash("sha256").update(bytes).digest("hex");
   if (
     doc.leadId !== leadId ||
@@ -75,8 +98,14 @@ export async function retainedOwnerSource(
   now: Date,
 ) {
   if (!pin || !dir || id !== "S04" || live.status !== 403 || live.finalUrl !== referenceFor(id).url) return;
-  const { bytes, url, checked } = await retainedPdfBytes(id, dir, pin, now);
-  return { status: 200, bytes, mime: "application/pdf", finalUrl: url, fetchedAt: new Date(checked) };
+  try {
+    const { bytes, url, checked } = await retainedPdfBytes(id, dir, pin, now);
+    return { status: 200, bytes, mime: "application/pdf", finalUrl: url, fetchedAt: new Date(checked) };
+  } catch (error) {
+    // No retained copy on disk: fall back cleanly to recording the direct HTTP 403 response.
+    if (error instanceof SourceFailure && error.code === "SOURCE_RETAINED_MISSING") return undefined;
+    throw error;
+  }
 }
 
 // NIPC's mobile host stopped presenting a trusted certificate. The original URL remains part

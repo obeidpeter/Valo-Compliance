@@ -51,7 +51,13 @@ export function searchWords(text: string): string[] {
   const words = plainText(text).split(" ").filter(Boolean).map(singular);
   if (!words.length) return [];
   let line = ` ${words.join(" ")} `;
-  for (const [from, to] of SAME_PHRASES) line = line.replaceAll(` ${from} `, ` ${to} `);
+  for (const [from, to] of SAME_PHRASES) {
+    let next = line.replaceAll(` ${from} `, ` ${to} `);
+    while (next !== line) {
+      line = next;
+      next = line.replaceAll(` ${from} `, ` ${to} `);
+    }
+  }
   return line.trim().split(" ");
 }
 
@@ -130,14 +136,30 @@ const FILED_UNDER = table({
   incorporate: "registration",
   incorporation: "registration",
   cac: "registration",
+  cama: "registration",
+  ltd: "company registration",
+  llc: "company registration",
   firs: "tax",
   nrs: "tax",
   vat: "tax",
   paye: "tax",
+  wht: "tax",
+  cit: "tax",
+  pit: "tax",
   ndpa: "privacy",
   ndpr: "privacy",
   ndpc: "privacy",
   gdpr: "privacy",
+  nafdac: "product registration",
+  fccpc: "consumer protection",
+  son: "product standard",
+  pencom: "pension",
+  pension: "payroll",
+  itf: "training fund",
+  nsitf: "employee compensation",
+  scuml: "anti money laundering",
+  trademark: "intellectual property",
+  customs: "import export",
   // Kinds of business, by the industry the site lists them under.
   shop: "retail",
   store: "retail",
@@ -310,6 +332,7 @@ export function begins(text: ReturnType<typeof read>, word: string) {
 /** Where a title has the words of a search next to each other and in order: 0 at its start, and -1
  * when it does not. Whole words only, so that "hospital" is not found in "hospitality". */
 export function runAt(title: readonly string[], run: readonly string[]) {
+  if (run.length === 0) return -1;
   for (let at = 0; at + run.length <= title.length; at++)
     if (run.every((word, i) => title[at + i] === word)) return at;
   return -1;

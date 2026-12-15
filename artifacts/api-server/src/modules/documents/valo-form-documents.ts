@@ -74,6 +74,64 @@ export async function holdsTemplate(tx: Tx, templateId: string) {
 /** The premium forms (TPL-13 to TPL-17), by template id. */
 export const premiumFormIds = () => [...premiumForms.keys()];
 
+/** Batched read of every v2 guided form a workspace can start, plus unowned premium forms (2 queries total). */
+export async function listAvailableFormTemplates(tx: Tx) {
+  const freeSpecs: { id: GuidedTemplateId; title: string }[] = [];
+  const premiumSpecs: { id: GuidedTemplateId; title: string }[] = [];
+  for (const templateId of Object.keys(GUIDED_SPECS_V2) as GuidedTemplateId[]) {
+    const template = baselineTemplates.find((entry) => entry.id === templateId);
+    if (!template) continue;
+    if (template.access === "premium") premiumSpecs.push({ id: templateId, title: template.title });
+    else freeSpecs.push({ id: templateId, title: template.title });
+  }
+  const templates: { templateId: string; editionVersion: number }[] = [];
+  if (freeSpecs.length) {
+    const pairs = freeSpecs.map(({ id, title }) => sql`(${id}::text, ${title}::text)`);
+    const { rows } = await tx.execute<{ template_id: string; version: number; form_text: string }>(sql`
+      select requested.template_id, edition.version, edition.form_text
+        from (values ${sql.join(pairs, sql`, `)}) as requested(template_id, title)
+        cross join lateral public.valo_free_form_edition(requested.title) as edition`);
+    const seen = new Set<string>();
+    for (const row of rows) {
+      if (seen.has(row.template_id)) continue;
+      const spec = GUIDED_SPECS_V2[row.template_id as GuidedTemplateId];
+      if (spec && matchingFormText(spec, row.form_text)) {
+        seen.add(row.template_id);
+        templates.push({ templateId: row.template_id, editionVersion: row.version });
+      }
+    }
+  }
+  const needsPurchase: string[] = [];
+  if (premiumSpecs.length) {
+    const pairs = premiumSpecs.map(({ id, title }) => sql`(${id}::text, ${title}::text)`);
+    const [editionsRes, heldRes] = await Promise.all([
+      tx.execute<{ template_id: string; version: number; form_text: string }>(sql`
+        select requested.template_id, edition.version, edition.form_text
+          from (values ${sql.join(pairs, sql`, `)}) as requested(template_id, title)
+          cross join lateral public.valo_premium_form_edition(requested.title) as edition`),
+      tx.execute<{ template_id: string; held: boolean }>(sql`
+        select requested.template_id, public.valo_workspace_holds_template(requested.template_id, requested.title) as held
+          from (values ${sql.join(pairs, sql`, `)}) as requested(template_id, title)`),
+    ]);
+    const seen = new Set<string>();
+    for (const row of editionsRes.rows) {
+      if (seen.has(row.template_id)) continue;
+      const spec = GUIDED_SPECS_V2[row.template_id as GuidedTemplateId];
+      if (spec && matchingFormText(spec, row.form_text)) {
+        seen.add(row.template_id);
+        templates.push({ templateId: row.template_id, editionVersion: row.version });
+      }
+    }
+    const heldSet = new Set(heldRes.rows.filter((r) => r.held === true).map((r) => r.template_id));
+    for (const templateId of premiumFormIds()) {
+      if (!heldSet.has(templateId)) needsPurchase.push(templateId);
+    }
+  }
+  const order = new Map(Object.keys(GUIDED_SPECS_V2).map((id, i) => [id, i]));
+  templates.sort((a, b) => (order.get(a.templateId) ?? 999) - (order.get(b.templateId) ?? 999));
+  return { templates, needsPurchase };
+}
+
 /** Authorize the edition named by the card inside the write transaction. Library titles are the
  * registered keys for manual releases; reviewed versions have their own canonical template IDs. */
 export async function assertOwnedFormEdition(

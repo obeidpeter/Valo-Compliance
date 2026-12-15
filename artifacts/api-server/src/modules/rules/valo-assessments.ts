@@ -108,42 +108,42 @@ type StoredRuleRelease = Pick<
 /** The guidance policy as it stands now: an owner-signed rule counts only while the policy it was
  * signed under is still the current one and the owner's approval of it stands (decision 0020). */
 type CurrentGuidance = { hash: string; ownerApproved: boolean };
-/** A rule version released on the development owner's sign-off (decision 0020). Its sign-off was
- * required by the database when it was stored; here its bundle must still describe it exactly, its
- * evidence must still pass, and the policy it was signed under must still be the approved one. */
-function parseOwnerSignedRule(
-  row: StoredRuleRelease,
-  rule: z.infer<typeof ruleSchema>,
-  now: Date,
-  guidance: CurrentGuidance | undefined,
-) {
-  const bundle = ownerRuleBundleSchema.safeParse(row.publicationBundle);
-  if (!bundle.success || !guidance) return null;
-  const admissible =
-    rule.id === row.ruleId &&
-    rule.version === row.version &&
-    rule.manifestHash === row.manifestHash &&
-    (!rule.evaluator || sourceFamilyBindingMatches(rule.evaluator)) &&
-    ownerRuleMatchesBundle(rule, bundle.data) &&
-    evaluateOwnerRuleBundle(bundle.data, now).decision === "eligible" &&
-    guidance.ownerApproved &&
-    bundle.data.policy.hash === guidance.hash;
-  return admissible ? rule : null;
-}
-function parseEligibleRuleRelease(
-  row: StoredRuleRelease,
-  now: Date,
-  guidance?: CurrentGuidance,
-): z.infer<typeof ruleSchema> | null {
+type ParsedRuleCacheEntry =
+  | { kind: "invalid" }
+  | {
+      kind: "owner";
+      rule: z.infer<typeof ruleSchema>;
+      bundle: z.infer<typeof ownerRuleBundleSchema>;
+    }
+  | {
+      kind: "editorial";
+      rule: z.infer<typeof ruleSchema>;
+      bundle: z.infer<typeof publicationSchema>;
+    };
+// Cache immutable parsed/verified rule bundles per (id, manifestHash) while keeping time-dependent
+// freshness and guidance-policy checks live on every evaluation.
+const parsedRuleBundleCache = new Map<string, ParsedRuleCacheEntry>();
+
+function parseAndVerifyStaticRule(row: StoredRuleRelease): ParsedRuleCacheEntry {
   const rule = ruleSchema.safeParse(row.rule);
-  if (!rule.success || row.status !== "published") return null;
-  if (rule.data.provenance === "owner_signoff") return parseOwnerSignedRule(row, rule.data, now, guidance);
+  if (!rule.success || row.status !== "published") return { kind: "invalid" };
+  const r = rule.data;
+  if (r.provenance === "owner_signoff") {
+    const bundle = ownerRuleBundleSchema.safeParse(row.publicationBundle);
+    if (!bundle.success) return { kind: "invalid" };
+    const staticOk =
+      r.id === row.ruleId &&
+      r.version === row.version &&
+      r.manifestHash === row.manifestHash &&
+      (!r.evaluator || sourceFamilyBindingMatches(r.evaluator)) &&
+      ownerRuleMatchesBundle(r, bundle.data);
+    return staticOk ? { kind: "owner", rule: r, bundle: bundle.data } : { kind: "invalid" };
+  }
   const bundle = publicationSchema.safeParse(row.publicationBundle);
-  if (!bundle.success) return null;
-  const r = rule.data,
-    b = bundle.data,
+  if (!bundle.success) return { kind: "invalid" };
+  const b = bundle.data,
     { manifestHash: _, ...reviewedRule } = r;
-  const admissible =
+  const staticOk =
     r.id === row.ruleId &&
     r.version === row.version &&
     b.candidate.version === r.version &&
@@ -155,7 +155,6 @@ function parseEligibleRuleRelease(
     b.candidate.body === canonical(reviewedRule) &&
     r.manifestHash === row.manifestHash &&
     row.manifestHash === digest(b.manifest) &&
-    evaluatePublication(b, now).decision === "eligible" &&
     routeOnOfficialHost(r, b.policy.officialHosts) &&
     r.sources.every(
       (s) =>
@@ -165,7 +164,42 @@ function parseEligibleRuleRelease(
         ) &&
         b.candidate.claims.some((c) => c.sourceId === s.id && c.locator === s.locator && c.quote === s.quote),
     );
-  return admissible ? r : null;
+  return staticOk ? { kind: "editorial", rule: r, bundle: b } : { kind: "invalid" };
+}
+
+function parseEligibleRuleRelease(
+  row: StoredRuleRelease & { id?: string },
+  now: Date,
+  guidance?: CurrentGuidance,
+): z.infer<typeof ruleSchema> | null {
+  if (row.status !== "published") return null;
+  let parsed: ParsedRuleCacheEntry;
+  if (row.id) {
+    const key = `${row.id}\0${row.manifestHash}`;
+    const hit = parsedRuleBundleCache.get(key);
+    if (hit) {
+      parsed = hit;
+    } else {
+      parsed = parseAndVerifyStaticRule(row);
+      if (parsedRuleBundleCache.size >= 512) {
+        const oldest = parsedRuleBundleCache.keys().next().value;
+        if (oldest !== undefined) parsedRuleBundleCache.delete(oldest);
+      }
+      parsedRuleBundleCache.set(key, parsed);
+    }
+  } else {
+    parsed = parseAndVerifyStaticRule(row);
+  }
+  if (parsed.kind === "invalid") return null;
+  if (parsed.kind === "owner") {
+    return guidance &&
+      guidance.ownerApproved &&
+      parsed.bundle.policy.hash === guidance.hash &&
+      evaluateOwnerRuleBundle(parsed.bundle, now).decision === "eligible"
+      ? parsed.rule
+      : null;
+  }
+  return evaluatePublication(parsed.bundle, now).decision === "eligible" ? parsed.rule : null;
 }
 /** Whether the registry admits one stored rule release, apart from its sources' current state
  * (sourceTargetAllowed, which needs the database). */

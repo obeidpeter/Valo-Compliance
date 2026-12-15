@@ -61,6 +61,16 @@ const boundSentences = [
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ");
 
+let cachedDefaultGuidancePolicy:
+  | {
+      key: string;
+      value: {
+        policy: PublicationBundle["policy"];
+        authority: { path: string; hash: string; text: string }[];
+      };
+    }
+  | undefined;
+
 /**
  * The policy a guide is prepared and released under. `approvedHash` and `read` are for tests of the
  * gates beyond approval; the publisher always uses the recorded approval and the real file.
@@ -68,14 +78,37 @@ const oneLine = (text: string) => text.replace(/\s+/g, " ");
 export async function guidancePolicy(
   options: { approvedHash?: string | null; read?: (path: string) => Promise<string> } = {},
 ) {
-  const read =
-    options.read ??
-    ((path: string) => readCachedPolicyFile(resolve(publicationWorkspaceRoot(), path)).then((f) => f.text));
   const approvedHash =
     options.approvedHash === undefined ? guidancePolicyApprovedHash() : options.approvedHash;
-  const text = await read(GUIDANCE_POLICY_PATH),
-    fileHash = sha256(text),
-    flat = oneLine(text);
+  let text: string;
+  let fileHash: string;
+  let restrictionText: string | undefined;
+  let restrictionHash = "";
+  if (!options.read) {
+    const policyFile = await readCachedPolicyFile(resolve(publicationWorkspaceRoot(), GUIDANCE_POLICY_PATH));
+    text = policyFile.text;
+    fileHash = policyFile.hash;
+    try {
+      const restrictionFile = await readCachedPolicyFile(
+        resolve(publicationWorkspaceRoot(), RESTRICTIONS_PATH),
+      );
+      restrictionText = restrictionFile.text;
+      restrictionHash = restrictionFile.hash;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+    const cacheKey = `${fileHash}\0${restrictionHash}\0${approvedHash ?? ""}`;
+    if (cachedDefaultGuidancePolicy?.key === cacheKey) return cachedDefaultGuidancePolicy.value;
+  } else {
+    text = await options.read(GUIDANCE_POLICY_PATH);
+    fileHash = sha256(text);
+    try {
+      restrictionText = await options.read(RESTRICTIONS_PATH);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+  }
+  const flat = oneLine(text);
   for (const sentence of boundSentences)
     if (!flat.includes(sentence)) throw Error("GUIDANCE_POLICY_EXCERPT_MISSING");
   for (const host of guidanceOfficialHosts)
@@ -111,12 +144,6 @@ export async function guidancePolicy(
   // The owner's restriction file stops guides as it stops templates: a suspension, or an exclusion
   // of the guides' class or of Nigeria, takes that permission out of this policy too.
   let restricted: typeof body = body;
-  let restrictionText: string | undefined;
-  try {
-    restrictionText = await read(RESTRICTIONS_PATH);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-  }
   if (restrictionText !== undefined) {
     const restrictions = operationalRestrictionsSchema.parse(JSON.parse(restrictionText));
     restricted = {
@@ -133,7 +160,14 @@ export async function guidancePolicy(
     };
   }
   const policy: PublicationBundle["policy"] = { ...restricted, hash: digest(restricted) };
-  return { policy, authority: [{ path: GUIDANCE_POLICY_PATH, hash: fileHash, text }] };
+  const result = { policy, authority: [{ path: GUIDANCE_POLICY_PATH, hash: fileHash, text }] };
+  if (!options.read) {
+    cachedDefaultGuidancePolicy = {
+      key: `${fileHash}\0${restrictionHash}\0${approvedHash ?? ""}`,
+      value: result,
+    };
+  }
+  return result;
 }
 
 /** Whether a policy's recorded excerpts are still sentences of the policy file given. */

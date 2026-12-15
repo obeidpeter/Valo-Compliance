@@ -289,7 +289,8 @@ export function allowedPaystackRequest(method: "GET" | "POST" | "PUT", path: str
 /** Whether every `domain` Paystack names in an answer, at any depth, is the mode's own: an answer about another
  * mode's transactions, refunds or disputes is never used (PAY-002). */
 export function answerInMode(value: unknown, mode: PaymentsMode, depth = 0): boolean {
-  if (depth > 8 || value === null || typeof value !== "object") return true;
+  if (depth > 8) return false;
+  if (value === null || typeof value !== "object") return true;
   if (Array.isArray(value)) return value.every((item) => answerInMode(item, mode, depth + 1));
   return Object.entries(value).every(([name, inner]) =>
     name === "domain" ? inner === mode : answerInMode(inner, mode, depth + 1),
@@ -334,7 +335,19 @@ export async function paystackAnswer(
   }
   if (!response.ok)
     throw new ValoProblem(503, "Paystack could not complete this request. No successful payment is assumed.");
-  const result = (await response.json()) as { status?: unknown; data?: unknown; meta?: unknown };
+  let result: { status?: unknown; data?: unknown; meta?: unknown };
+  try {
+    const parsed: unknown = await response.json();
+    if (!parsed || typeof parsed !== "object")
+      throw new ValoProblem(
+        503,
+        "Paystack returned an unreadable response. No successful payment is assumed.",
+      );
+    result = parsed as { status?: unknown; data?: unknown; meta?: unknown };
+  } catch (error) {
+    if (error instanceof ValoProblem) throw error;
+    throw new ValoProblem(503, "Paystack returned an unreadable response. No successful payment is assumed.");
+  }
   if (result.status !== true) throw new ValoProblem(503, "Paystack has not confirmed this request.");
   if (!answerInMode(result.data, mode)) throw new ValoProblem(503, OTHER_MODE);
   return { status: true, data: result.data, meta: result.meta };

@@ -112,11 +112,16 @@ export function listOwnerGuidance(actor: StaffActor, page: number) {
       : [];
     // The holds Content editors placed on the published guides, which only the owner lifts
     // (docs/architecture/library-holds.md, slice 2).
-    const { holdRecord, holdsReady, openHold } = await import("../manual-library");
+    const { holdRecord, holdsReady, openHolds } = await import("../manual-library");
     const libraryHolds = new Map<string, ReturnType<typeof holdRecord>>();
-    if (live.length && (await holdsReady(tx)))
+    if (live.length && (await holdsReady(tx))) {
+      const holdsByEdition = await openHolds(
+        tx,
+        live.map((released) => released.id),
+      );
       for (const released of live)
-        libraryHolds.set(released.itemId, holdRecord(await openHold(tx, released.id)));
+        libraryHolds.set(released.itemId, holdRecord(holdsByEdition.get(released.id) ?? null));
+    }
     return {
       hasMore: rows.length > 50,
       items: entries.map((row) => {

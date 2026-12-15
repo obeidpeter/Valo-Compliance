@@ -22,12 +22,22 @@ export async function registerSourceWatch(tx: SourceTx, id: string) {
   );
 }
 async function queueSourceCheck(tx: SourceTx, sourceId: string, now: Date) {
-  await tx.execute(
-    sql`insert into valo_source_check_jobs(id,source_id,day,status) values(${randomUUID()}::uuid,${sourceId},${now.toISOString().slice(0, 10)}::date,'pending') on conflict(source_id,day) do nothing`,
+  // Re-arm a completed same-day slot when next_check_at is due again (for example after a retained
+  // official PDF's 24h observation window expires on the same UTC date or an owner re-checks).
+  // Never disturb an active pending/running job, and never advance next_check_at if nothing queued.
+  const queued = await tx.execute(
+    sql`insert into valo_source_check_jobs(id,source_id,day,status)
+        values(${randomUUID()}::uuid,${sourceId},${now.toISOString().slice(0, 10)}::date,'pending')
+        on conflict(source_id,day) do update
+          set status='pending',attempts=0,result=null,snapshot_id=null,lease_token=null,lease_until=null
+          where valo_source_check_jobs.status='complete'
+        returning id`,
   );
-  await tx.execute(
-    sql`update valo_source_watches set next_check_at=${new Date(+now + 86400000)} where source_id=${sourceId}`,
-  );
+  if (queued.rows.length) {
+    await tx.execute(
+      sql`update valo_source_watches set next_check_at=${new Date(+now + 86400000)} where source_id=${sourceId}`,
+    );
+  }
 }
 export async function scheduleSourceChecks(now = new Date()) {
   // The database client loads when a check runs, not with every reader of the source code.
@@ -258,13 +268,18 @@ export async function completeSourceCheckIn(
   return true;
 }
 const SOURCE_CAPTURE_TIMEOUT_MS = 180_000;
+const ON_DEMAND_SOURCE_CAPTURE_TIMEOUT_MS = 25_000;
 const SOURCE_CAPTURE_SUPERSEDE_MS = 360_000;
 let captureInFlight: { promise: Promise<string>; startedAt: number } | null = null;
 type ReadSnapshot = (leadId: string) => Promise<string>;
 const readSnapshot: ReadSnapshot = async (id) =>
   (await (await import("./source-capture")).captureReference(id)).id;
 
-async function checkOneSource(requested?: string, read: ReadSnapshot = readSnapshot) {
+async function checkOneSource(
+  requested?: string,
+  read: ReadSnapshot = readSnapshot,
+  timeoutMs = SOURCE_CAPTURE_TIMEOUT_MS,
+) {
   if (captureInFlight && Date.now() - captureInFlight.startedAt >= SOURCE_CAPTURE_SUPERSEDE_MS) {
     logger.warn({ event: "source_monitor.capture_superseded" });
     captureInFlight = null;
@@ -288,7 +303,7 @@ async function checkOneSource(requested?: string, read: ReadSnapshot = readSnaps
       id = await Promise.race([
         capture,
         new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(Error("SOURCE_CAPTURE_TIMEOUT")), SOURCE_CAPTURE_TIMEOUT_MS);
+          timer = setTimeout(() => reject(Error("SOURCE_CAPTURE_TIMEOUT")), timeoutMs);
         }),
       ]);
     } catch (error) {
@@ -310,7 +325,7 @@ async function checkOneSource(requested?: string, read: ReadSnapshot = readSnaps
 export async function checkRuleSourceNow(leadId: string, read?: ReadSnapshot) {
   assertCapability("content-tools");
   if (!leadId) throw new Error("A rule source id is required.");
-  return checkOneSource(leadId, read);
+  return checkOneSource(leadId, read, ON_DEMAND_SOURCE_CAPTURE_TIMEOUT_MS);
 }
 export async function reconcileSourceMonitoring() {
   assertCapability("content-tools");

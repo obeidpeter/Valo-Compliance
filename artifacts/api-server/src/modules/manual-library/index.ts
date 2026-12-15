@@ -181,6 +181,37 @@ export async function openHold(tx: Pick<Tx, "select">, edition: string) {
     .limit(1);
   return hold ?? null;
 }
+/** Batched open-hold lookup for multiple published library editions in a single query. */
+export async function openHolds(tx: Pick<Tx, "select">, editions: readonly string[]) {
+  const byEdition = new Map<string, Awaited<ReturnType<typeof openHold>>>();
+  if (!editions.length) return byEdition;
+  const { valoManualHolds: h, valoManualHoldLifts: l } = await import("@workspace/db");
+  const rows = await tx
+    .select({
+      edition: h.edition,
+      id: h.id,
+      reason: h.reason,
+      placedBy: h.placedBy,
+      placedAt: h.placedAt,
+      workspaces: h.workspaces,
+    })
+    .from(h)
+    .where(
+      and(inArray(h.edition, [...editions]), sql`not exists (select from ${l} where ${l.hold} = ${h.id})`),
+    );
+  for (const row of rows) {
+    if (!byEdition.has(row.edition)) {
+      byEdition.set(row.edition, {
+        id: row.id,
+        reason: row.reason,
+        placedBy: row.placedBy,
+        placedAt: row.placedAt,
+        workspaces: row.workspaces,
+      });
+    }
+  }
+  return byEdition;
+}
 /**
  * The published library versions a support referral can point at, whose titles contain the words
  * (docs/architecture/library-holds.md, slice 3): up to 20, by title, each with only its title, kind and

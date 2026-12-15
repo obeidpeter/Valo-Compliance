@@ -241,6 +241,19 @@ export async function releasedResources() {
     ...manual.filter((row) => !isManualTemplate(row.kind)).map((row) => manualResource(row, manual)),
   ];
 }
+/** Lightweight resource list omitting full manual article/template bodies for summary endpoints. */
+export async function releasedResourceSummaries() {
+  const [existing, manual] = await Promise.all([
+    liveReleasedVersions(),
+    releasedManualEntries({ summaryOnly: true }),
+  ]);
+  return [
+    ...existing
+      .filter((r) => parsedBundleOf(r).candidate.contentClass !== "general_template")
+      .map(projectReleasedResource),
+    ...manual.filter((row) => !isManualTemplate(row.kind)).map((row) => manualResource(row, manual)),
+  ];
+}
 export async function releasedResource(slug: string) {
   if (slug.startsWith("manual-")) {
     const [row] = await releasedManualEntries(slug);

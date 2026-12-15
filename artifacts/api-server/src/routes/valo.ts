@@ -58,6 +58,7 @@ import {
   publishedTemplateCount,
   releasedResource,
   releasedResources,
+  releasedResourceSummaries,
   resourceSummaries,
 } from "../modules/catalogue";
 import { exportMime } from "../lib/valo-render";
@@ -133,7 +134,9 @@ router.use("/workspace/privacy-cases", createPrivacyRequesterRouter());
 router.get("/public/resource-summaries", async (req, res) => {
   const { industry } = ListResourceSummariesQueryParams.strict().parse(req.query);
   res.set("Cache-Control", "no-store");
-  res.json(ListResourceSummariesResponse.parse(resourceSummaries(await releasedResources(), industry)));
+  res.json(
+    ListResourceSummariesResponse.parse(resourceSummaries(await releasedResourceSummaries(), industry)),
+  );
 });
 router.get("/public/resources", async (_req, res) => {
   res.set("Cache-Control", "no-store");

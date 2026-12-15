@@ -527,10 +527,13 @@ export async function retryExport(actor: WorkspaceActor, id: string) {
           ? "This file cannot be made again for now, as Valo is keeping this workspace's files as they are. Your saved document is safe."
           : "This file cannot be made again while a privacy request is being reviewed. Your saved document is safe.",
       );
-    if (job.status === "ready" && asset && exportIsExpired(asset)) await retireExpiredExport(tx, job, asset);
+    let retiredExpired = false;
+    if (job.status === "ready" && asset && exportIsExpired(asset)) {
+      retiredExpired = await retireExpiredExport(tx, job, asset);
+    }
     const recoverInlineDocx = workerPaused() && job.format === "docx" && job.status === "queued";
     if (job.status !== "failed" && !regenerate && !recoverInlineDocx) return null;
-    if (recoverInlineDocx) return job.queueId;
+    if (recoverInlineDocx) return { queueId: job.queueId, retiredExpired };
     if (!regenerate && job.retryCycles >= 3)
       throw new ValoProblem(
         409,
@@ -557,12 +560,19 @@ export async function retryExport(actor: WorkspaceActor, id: string) {
       entityId: id,
       revision: job.revision,
     });
-    return job.format === "docx" ? queueId : null;
+    return { queueId: job.format === "docx" ? queueId : null, retiredExpired };
   });
-  if (workerPaused() && nextQueueId) {
+  if (workerPaused() && nextQueueId?.retiredExpired) {
+    try {
+      await exitWorkspaceScopeForServiceWork(() => reconcileExportOrphans(id));
+    } catch {
+      // Best-effort cleanup of the retired expired object; web-maintenance sweeps any remaining cleanup rows.
+    }
+  }
+  if (workerPaused() && nextQueueId?.queueId) {
     try {
       await withInlineDocxSlot(() =>
-        exitWorkspaceScopeForServiceWork(() => executeExport(id, actor.workspaceId, nextQueueId)),
+        exitWorkspaceScopeForServiceWork(() => executeExport(id, actor.workspaceId, nextQueueId.queueId!)),
       );
     } catch {
       // executeExport already recorded the terminal failure code on valo_export_jobs; surface it cleanly below.
