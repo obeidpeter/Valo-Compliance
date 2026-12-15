@@ -90,7 +90,7 @@ export function QuickFinderDialog({
       seen.add(item.href);
       return true;
     });
-  }, [mode, extraItems]);
+  }, [mode, extraItems, browseOnly]);
 
   const results = useMemo(() => filterQuickFinderItems(items, query).slice(0, 12), [items, query]);
 

@@ -231,9 +231,10 @@ export default function DocumentEditor({ id }: { id: string }) {
   const [finDraft, setFinDraft] = useState<FinancialInput | null>(null);
   const [finKey, setFinKey] = useState(0);
   const [finDirty, setFinDirty] = useState(false);
+  const savedFinancialInput = content?.financialInput ?? null;
   const savedFinJson = useMemo(
-    () => (content?.financialInput ? JSON.stringify(content.financialInput) : null),
-    [content?.financialInput],
+    () => (savedFinancialInput ? JSON.stringify(savedFinancialInput) : null),
+    [savedFinancialInput],
   );
   const finDraftJson = useMemo(() => (finDraft ? JSON.stringify(finDraft) : null), [finDraft]);
   const financialDirty = useRef(false),

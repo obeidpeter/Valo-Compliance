@@ -41,6 +41,7 @@ export function WorkspaceExportJobs({ pollMs = 2000 }: { pollMs?: number }) {
   const creatingKey = useRef<string | null>(null);
   const operation = useRef<string | null>(null);
   const listing = useRef(false);
+  const loadedOnce = useRef(false);
   const polling = useRef(false);
 
   useLayoutEffect(() => {
@@ -58,6 +59,7 @@ export function WorkspaceExportJobs({ pollMs = 2000 }: { pollMs?: number }) {
   const report = useCallback((failure: unknown) => {
     const problem = workspaceExportError(failure);
     if (problem.status === 401 || problem.status === 403) {
+      loadedOnce.current = false;
       setJobs([]);
       setCursor(null);
       setAccessDenied(true);
@@ -77,7 +79,9 @@ export function WorkspaceExportJobs({ pollMs = 2000 }: { pollMs?: number }) {
         setJobs((previous) => mergeWorkspaceExports(previous, page.items));
         // Only update the pagination cursor when paginating forward or on initial page load,
         // so a top-page refresh never discards the cursor for older pages already loaded.
-        setCursor((previous) => (nextCursor !== undefined || !loaded ? page.nextCursor : previous));
+        const isInitialLoad = !loadedOnce.current;
+        setCursor((previous) => (nextCursor !== undefined || isInitialLoad ? page.nextCursor : previous));
+        loadedOnce.current = true;
         setLoaded(true);
         setAccessDenied(false);
         setError(null);
