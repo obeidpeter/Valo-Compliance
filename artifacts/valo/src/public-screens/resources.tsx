@@ -31,6 +31,7 @@ import {
   liveContent,
 } from "@/components/resource-parts";
 import { describeError } from "@/lib/describe-error";
+import { matchesClientSearch } from "@/lib/client-search";
 import { formatCount, formatDay } from "@/lib/format";
 import { industryName } from "@/lib/library-filters";
 import { useIdentity } from "@/islands/identity-store";
@@ -80,8 +81,8 @@ export function Resources({ initial }: { initial?: ResourceSummary[] | undefined
     }
     if (selectedKind && r.kind !== selectedKind) return false;
     if (trimmedSearch) {
-      const haystack = `${r.title} ${r.summary} ${r.industrySlugs.join(" ")}`.toLowerCase();
-      if (!haystack.includes(trimmedSearch)) return false;
+      const haystack = `${r.title} ${r.summary} ${r.industrySlugs.join(" ").replaceAll("-", " ")} ${KIND_LABEL[r.kind] ?? r.kind}`;
+      if (!matchesClientSearch(haystack, trimmedSearch)) return false;
     }
     return true;
   });

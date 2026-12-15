@@ -13,7 +13,7 @@ import {
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { ErrorState, Notice, Skel } from "@/components/states";
 import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { formatDateTime } from "@/lib/format";
 import { resolveIdempotencyKey, type IdempotencySlot } from "@/lib/idempotency";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
@@ -120,13 +120,13 @@ export function PrivacyPage() {
     setTouched(true);
     if (msgErr) {
       const el = document.getElementById("pr-msg");
-      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.scrollIntoView({ block: "center" });
       el?.focus();
       return;
     }
     if (!ack) {
       const el = document.getElementById("pr-ack");
-      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.scrollIntoView({ block: "center" });
       el?.focus();
       return;
     }
@@ -253,10 +253,15 @@ export function PrivacyPage() {
                   maxLength={1500}
                   value={message}
                   aria-invalid={touched && !!msgErr}
+                  aria-describedby="pr-msg-hint"
                   onChange={(e) => setMessage(e.target.value)}
                   data-testid="input-privacy-message"
                 />
-                <p className={"hint " + (touched && msgErr ? "text-destructive" : "")}>
+                <p
+                  id="pr-msg-hint"
+                  role={touched && msgErr ? "alert" : undefined}
+                  className={"hint " + (touched && msgErr ? "text-destructive" : "")}
+                >
                   {touched && msgErr ? msgErr : "No passwords, ID numbers or payment details."}
                 </p>
               </div>
@@ -265,6 +270,8 @@ export function PrivacyPage() {
                   id="pr-ack"
                   type="checkbox"
                   checked={ack}
+                  aria-invalid={touched && !ack}
+                  aria-describedby={touched && !ack ? "pr-ack-error" : undefined}
                   onChange={(e) => setAckChecked(e.target.checked)}
                   className="mt-1 h-4 w-4 accent-primary"
                   data-testid="checkbox-privacy-ack"
@@ -274,7 +281,11 @@ export function PrivacyPage() {
                   anything.
                 </span>
               </label>
-              {touched && !ack && <p className="text-sm text-destructive">Please confirm to continue.</p>}
+              {touched && !ack && (
+                <p id="pr-ack-error" role="alert" className="text-sm text-destructive">
+                  Please confirm to continue.
+                </p>
+              )}
               {err && (
                 <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
                   {err.message}

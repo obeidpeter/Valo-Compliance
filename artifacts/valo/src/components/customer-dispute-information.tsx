@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useGetOrderDisputeInformation, saveOrderDisputeInformation } from "@workspace/api-client-react";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { InformationFacts, text, useDisputeDirty, wrapButton } from "./dispute-forms-boundary";
 
 export function CustomerDisputeInformation({ orderId }: { orderId: string }) {

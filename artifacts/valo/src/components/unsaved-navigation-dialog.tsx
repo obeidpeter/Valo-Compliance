@@ -21,9 +21,17 @@ export function UnsavedNavigationDialog({
   description?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    if (open && !dialog.current?.open) dialog.current?.showModal();
-    else if (!open && dialog.current?.open) dialog.current.close();
+    if (open && !dialog.current?.open) {
+      previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      dialog.current?.showModal();
+    } else if (!open && dialog.current?.open) {
+      dialog.current.close();
+      const prev = previousFocus.current;
+      previousFocus.current = null;
+      if (prev?.isConnected) prev.focus();
+    }
   }, [open]);
   return (
     <dialog

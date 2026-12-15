@@ -11,7 +11,7 @@ import {
   type RefundRecord,
 } from "@workspace/api-client-react";
 import { ErrorState, Skel } from "@/components/states";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { formatDateTime, formatNaira } from "@/lib/format";
 import { launchedSite } from "@/lib/launch";
 import { siteOrdersInTestMode } from "@/lib/order-status-words";

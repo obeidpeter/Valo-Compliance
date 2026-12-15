@@ -38,7 +38,7 @@ import { AssessmentResultView } from "@/components/assessment-result";
 import { TaskForm, emptyDraft, type TaskDraft } from "@/components/task-form";
 import { EmptyState, ErrorState, Notice, Skel } from "@/components/states";
 import { RecheckOffer } from "@/components/recheck-offer";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import {
   filterSavedAssessments,
   trackedRuleIdsForAssessment,
@@ -688,7 +688,7 @@ function TaskFromItem({
   const { toast } = useToast();
   const panelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    panelRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+    panelRef.current?.scrollIntoView?.({ block: "nearest" });
   }, []);
   const [draft, setDraft] = useState<TaskDraft>(() => ({
     ...emptyDraft(item.title.slice(0, 200)),

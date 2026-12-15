@@ -78,7 +78,7 @@ export function PlainText({
         return lines.every((line) => /^(?:• |- )/.test(line)) ? (
           <ul key={i} className="list-disc space-y-1 pl-5">
             {lines.map((line, j) => (
-              <li key={j}>{line.slice(2)}</li>
+              <li key={j}>{sourceUrls ? referenceLinks(line.slice(2), sourceUrls) : line.slice(2)}</li>
             ))}
           </ul>
         ) : (

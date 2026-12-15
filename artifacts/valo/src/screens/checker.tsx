@@ -44,7 +44,7 @@ import { richQuestionTarget, type RichCheckerFacts } from "@/lib/rich-checker";
 import { Notice } from "@/components/states";
 import { DOCK_BUTTON } from "@/components/site-chrome";
 import { basePath } from "@/lib/env";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { clearCheckerHandoff, readCheckerHandoff, stashCheckerHandoff } from "@/lib/checker-handoff";
 import { CheckerAccountActions } from "@/components/checker-account-actions";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
@@ -378,7 +378,7 @@ function RequirementsCheck({
     const nextStep = (field ? richQuestionTarget(field)?.step : undefined) ?? n;
     if (step === TURNOVER && nextStep > TURNOVER && amountText && amountError) {
       const amountInput = document.getElementById("amount");
-      amountInput?.scrollIntoView({ behavior: "smooth", block: "center" });
+      amountInput?.scrollIntoView({ block: "center" });
       amountInput?.focus();
       return;
     }

@@ -21,6 +21,7 @@ import { PlainText, ResourceCard, liveContent } from "@/components/resource-part
 import { industryTemplatesParams } from "@/lib/catalogue-requests";
 import { formatCount, formatNaira } from "@/lib/format";
 import { industryName } from "@/lib/library-filters";
+import { matchesClientSearch } from "@/lib/client-search";
 import { fromServer } from "@/lib/server-data";
 import { SEARCH_LENGTH } from "@/lib/page-filters";
 import { useAddressFilters } from "@/lib/use-address-filters";
@@ -50,7 +51,7 @@ export function Industries({ initial }: { initial: IndustryReads }) {
   const trimmed = query.trim().toLowerCase();
   const visibleIndustries = trimmed
     ? allIndustries.filter((ind) =>
-        `${industryName(ind.title)} ${ind.slug.replaceAll("-", " ")}`.toLowerCase().includes(trimmed),
+        matchesClientSearch(`${industryName(ind.title)} ${ind.slug.replaceAll("-", " ")}`, trimmed),
       )
     : allIndustries;
   useEffect(() => {

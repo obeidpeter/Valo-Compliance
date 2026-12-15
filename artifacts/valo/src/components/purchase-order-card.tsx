@@ -12,7 +12,7 @@ import {
 } from "@workspace/api-client-react";
 import { PaymentConcerns } from "@/components/payment-concerns";
 import { CustomerDisputeInformation, useDisputeDirty } from "@/components/dispute-workflows";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { downloadAuthenticatedFile } from "@/lib/download-file";
 import { formatDateTime, formatNaira, formatPercent } from "@/lib/format";
 import { basePath } from "@/lib/env";

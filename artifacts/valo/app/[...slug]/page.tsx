@@ -12,7 +12,14 @@ export async function generateMetadata({
   params: Promise<{ slug?: string[] }>;
 }): Promise<Metadata> {
   const { slug = [] } = await params;
-  return fixedPageMetadata("/" + slug.map(encodeURIComponent).join("/"));
+  const path = "/" + slug.map(encodeURIComponent).join("/");
+  if (slug[0] === "sign-in") {
+    return { title: "Sign in — Valo", robots: { index: false, follow: false } };
+  }
+  if (slug[0] === "sign-up") {
+    return { title: "Create account — Valo", robots: { index: false, follow: false } };
+  }
+  return fixedPageMetadata(path);
 }
 
 export default async function Page() {

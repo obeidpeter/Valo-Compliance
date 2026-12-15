@@ -78,25 +78,29 @@ async function featuredTemplates() {
 /** The anonymous page and its public data sections render on the server. Signed-in visitors resume
  * their workspace after the identity provider is ready. Each section has its own browse fallback. */
 export default async function HomePage() {
-  const [status, coverage, firstTopics, freeTemplates, featured, rules] = await Promise.all([
+  const [status, coverage, topicsBundle, freeTemplates, featured, rules] = await Promise.all([
     readForPage<BuildStatus>("/public/status", GetBuildStatusResponse),
     readForPage<PublicCoverage>("/public/coverage", GetPublicCoverageResponse),
-    // Read page 1 first; only request page 2 when there are more than 20 regulatory editions.
+    // Read page 1 and immediately chain page 2 concurrently with featuredTemplates() so the page
+    // never adds a 3rd sequential hop when >20 regulatory editions are published.
     readForPage<CataloguePage>(
       "/public/catalogue?type=guidance&category=Regulatory+guidance&page=1",
       ListPublicCatalogueResponse,
-    ),
+    ).then(async (first) => {
+      const next =
+        first.ok && first.data.total > first.data.items.length
+          ? await readForPage<CataloguePage>(
+              "/public/catalogue?type=guidance&category=Regulatory+guidance&page=2",
+              ListPublicCatalogueResponse,
+            )
+          : ({ ok: false, reason: "not-found" } as const);
+      return { first, next };
+    }),
     readForPage<CataloguePage>("/public/catalogue?type=template&access=free", ListPublicCatalogueResponse),
     featuredTemplates(),
     checkerAvailability(),
   ]);
-  const nextTopics =
-    firstTopics.ok && firstTopics.data.total > firstTopics.data.items.length
-      ? await readForPage<CataloguePage>(
-          "/public/catalogue?type=guidance&category=Regulatory+guidance&page=2",
-          ListPublicCatalogueResponse,
-        )
-      : { ok: false as const, reason: "not-found" as const };
+  const { first: firstTopics, next: nextTopics } = topicsBundle;
   const industries = new Map(coverage.ok ? coverage.data.industries.map((i) => [i.slug, i.title]) : []);
   const origin = metadataOrigin();
   const nonce = (await headers()).get("x-valo-nonce") ?? undefined;

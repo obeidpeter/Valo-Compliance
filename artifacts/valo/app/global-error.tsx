@@ -2,7 +2,7 @@
 
 export default function GlobalError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
-    <html lang="en">
+    <html lang="en-NG">
       <body style={{ fontFamily: "system-ui, sans-serif", margin: 0, padding: "2rem" }}>
         <main style={{ maxWidth: "36rem", margin: "4rem auto" }}>
           <h1>Something went wrong</h1>

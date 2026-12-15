@@ -7,7 +7,7 @@ import {
   getGetWorkspaceQueryKey,
   getListAssessmentsQueryKey,
 } from "@workspace/api-client-react";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { checkerQuestion, type AskedQuestion } from "@workspace/valo-core/checker-questionnaire";
 import { displayFact, factLabel, isMarker } from "@/lib/checker";
 import { lagosToday } from "@/lib/format";

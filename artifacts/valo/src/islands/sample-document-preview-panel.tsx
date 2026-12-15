@@ -20,7 +20,7 @@ export default function SampleDocumentPreviewPanel() {
   const current = samples.find((item) => item.id === activeId) ?? samples[0]!;
 
   return (
-    <div className="surface mt-4 p-5 sm:p-7">
+    <div className="surface mt-4 p-3 sm:p-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="eyebrow">Sample output · Made-up details</p>
@@ -68,7 +68,7 @@ export default function SampleDocumentPreviewPanel() {
           </output>
         </div>
       )}
-      <div className="mt-5 max-h-[30rem] overflow-y-auto rounded-2xl border border-border bg-sidebar/40 p-3 sm:p-5">
+      <div className="mt-5 max-h-[30rem] overflow-y-auto rounded-2xl border border-border bg-sidebar/40 p-2 sm:p-5">
         <DocPreview title={current.title} content={current.content} revision={1} />
       </div>
 

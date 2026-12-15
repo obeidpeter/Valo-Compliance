@@ -8,7 +8,7 @@ import {
   getListSavedTemplatesQueryKey,
 } from "@workspace/api-client-react";
 import { ErrorState, EmptyState, Skel } from "@/components/states";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 
 export function SaveTemplateButton({ releaseId, templateId }: { releaseId: string; templateId: string }) {
   const cache = useQueryClient(),

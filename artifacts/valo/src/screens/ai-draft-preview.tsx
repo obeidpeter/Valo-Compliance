@@ -28,7 +28,7 @@ import { DocPreview } from "@/components/document-preview";
 import { FinancialFields, FINANCIAL_BLOCK_IDS } from "@/components/financial-fields";
 import { ErrorState, Notice, Skel } from "@/components/states";
 import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { followUpQuestions } from "@/lib/draft-follow-up";
 import { live } from "@/lib/checker";
 import { formatDocumentPlainText } from "@/lib/guided-prefill";

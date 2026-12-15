@@ -14,7 +14,7 @@ import {
   type SourceControlAction,
 } from "@workspace/api-client-react";
 import { ErrorState, Skel } from "@/components/states";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { formatDateTime, formatDay } from "@/lib/format";
 import { safeExternalHref } from "@/lib/safe-href";
 import { EditorialRecordPanel } from "@/components/editorial-record";

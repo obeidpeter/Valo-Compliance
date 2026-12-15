@@ -3,7 +3,7 @@ import { ArrowRight, BookOpen, FilePlus2, Loader2, Sparkles } from "lucide-react
 import { GuidedDraftStarter } from "@/components/guided-draft-starter";
 import { Notice } from "@/components/states";
 import { WorkspaceNav } from "@/components/workspace-nav";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { basePath } from "@/lib/env";
 import { launchedSite } from "@/lib/launch";
 import { landingTask } from "@/lib/landing-tasks";

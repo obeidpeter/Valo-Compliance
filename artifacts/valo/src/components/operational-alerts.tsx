@@ -1,5 +1,5 @@
 import { useGetOperationalAlerts, type OperationalAlert } from "@workspace/api-client-react";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { formatCount, formatDateTime } from "@/lib/format";
 
 /** What the alert's reading found against its limit, where it has a limit. */

@@ -93,14 +93,14 @@ export function GuidedFields({ spec, value, onChange, disabled, onValidityChange
     const el =
       root.current?.querySelector<HTMLElement>(selector) ?? document.querySelector<HTMLElement>(selector);
     if (!el) return;
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.scrollIntoView({ block: "center" });
     el.focus();
   }
 
   function jumpToDomId(domId: string) {
     const el = document.getElementById(domId);
     if (!el) return;
-    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    el.scrollIntoView({ block: "start" });
     const firstInput = el.querySelector<HTMLElement>("input, textarea, select, button");
     firstInput?.focus({ preventScroll: true });
   }

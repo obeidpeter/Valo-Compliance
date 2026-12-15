@@ -8,7 +8,7 @@ import {
   type RuleNotice,
 } from "@workspace/api-client-react";
 import { ErrorState } from "@/components/states";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { formatCount, formatDay } from "@/lib/format";
 
 const checkAgain = "Check again to see what applies now.";

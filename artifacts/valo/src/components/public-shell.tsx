@@ -67,12 +67,12 @@ export function PublicShell({
           </>
         }
       />
-      <main id="main-content" tabIndex={-1} className="flex-1 pb-24 outline-none lg:pb-0">
+      <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
         {children}
       </main>
       <SiteFooter LinkTo={PublicLink} wordmark={<HomeLink />} browseOnly={browseOnly} />
       <MobileDock browseOnly={browseOnly} />
-      <QuickFinderDialog mode="public" />
+      <QuickFinderDialog mode="public" browseOnly={browseOnly} />
       <IdentityLoader nonce={nonce} />
     </div>
   );
