@@ -2,6 +2,155 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { digest, evaluatePublication } from "@workspace/valo-core";
 import { heldSourceBundle } from "./valo-source-controls.fixtures";
+import { createHash } from "node:crypto";
+import {
+  compareAt,
+  compareRulePdf,
+  developmentChecksEnabled,
+  sameWatch,
+  signedRulePdfs,
+  type RuleWatch,
+} from "./development-rule-pdfs";
+import { ndpcComparisonUrl, referenceFor, type SourceTransport } from "./source-fetch";
+import { currentCapture } from "./source-release-bindings";
+
+test("only opted-in development with a paused worker and zero replicas can refresh the four rule PDFs", () => {
+  const enabled = {
+    NODE_ENV: "development",
+    VALO_DEVELOPMENT_RULE_CHECKS: "signed-v1",
+    VALO_WORKER_TOPOLOGY: "replit-autoscale-web",
+    VALO_WORKER_REPLICAS: "0",
+  };
+  assert.ok(developmentChecksEnabled(enabled));
+  for (const other of [
+    { VALO_DEVELOPMENT_RULE_CHECKS: "" },
+    { VALO_DEVELOPMENT_RULE_CHECKS: "true" },
+    { VALO_ENVIRONMENT: "staging" },
+    { NODE_ENV: "production" },
+    { NODE_ENV: "production", VALO_ENVIRONMENT: "staging" },
+    { REPLIT_DEPLOYMENT_ID: "present" },
+    { VALO_WORKER_REPLICAS: "1" },
+    { VALO_WORKER_REPLICAS: "" },
+    { VALO_WORKER_TOPOLOGY: "replit-workspace-preview" },
+  ])
+    assert.equal(developmentChecksEnabled({ ...enabled, ...other }), false);
+  assert.deepEqual(
+    signedRulePdfs.map(([id]) => id),
+    ["SV-010", "S04", "NASS-NTAA-2025", "NAFDAC-CAP-F33"],
+  );
+});
+
+const start = Date.parse("2026-12-15T15:19:00Z");
+const pdf = Buffer.from("%PDF-1.7 synthetic test only");
+const watch: RuleWatch = {
+  source_id: "SV-010",
+  target_id: "synthetic-rule",
+  last_snapshot_id: "synthetic-capture",
+  last_raw_hash: createHash("sha256").update(pdf).digest("hex"),
+  checked_at: new Date(start),
+  next_check_at: new Date(start + 86_400_000),
+  pending: false,
+  retry_at: null,
+};
+test("the comparison window leaves time to retry but respects deferrals, leases and a changed binding", () => {
+  assert.equal(compareAt(watch), start + 23.5 * 3_600_000);
+  assert.equal(compareAt({ ...watch, next_check_at: new Date(start + 90_000_000) }), start + 90_000_000);
+  assert.equal(
+    compareAt({ ...watch, pending: true, retry_at: new Date(start + 87_000_000) }),
+    start + 87_000_000,
+  );
+  assert.equal(compareAt({ ...watch, pending: true }), compareAt(watch));
+  assert.equal(sameWatch(watch, { ...watch, checked_at: new Date(start).toISOString() }), true);
+  for (const key of ["source_id", "target_id", "last_snapshot_id", "last_raw_hash", "checked_at"]) {
+    assert.equal(sameWatch(watch, { ...watch, [key]: "different" }), false);
+  }
+});
+test("a new full body is required and only an NDPC 403 allows the approved, byte-pinned NCC comparison", async () => {
+  const s04 = {
+    ...watch,
+    source_id: "S04",
+    last_raw_hash: "5bfb22cf7b344e92ecca9b80decf73db694a0d1000c4f42188f46e047d8df075",
+  };
+  const calls: string[] = [];
+  let status = 200;
+  const send: SourceTransport = async (url, _limit, refresh) => {
+    calls.push(url.href);
+    assert.equal(refresh, true);
+    return {
+      status: url.href === ndpcComparisonUrl ? 200 : status,
+      mime: "application/pdf",
+      bytes: pdf,
+      location: undefined,
+    };
+  };
+  assert.equal((await compareRulePdf(watch, send)).failure, null);
+  assert.equal(
+    (await compareRulePdf({ ...watch, last_raw_hash: "f".repeat(64) }, send)).failure,
+    "SOURCE_CHANGED",
+  );
+  assert.equal(
+    (
+      await compareRulePdf(watch, async () => ({
+        status: 200,
+        mime: "text/html",
+        bytes: pdf,
+        location: undefined,
+      }))
+    ).failure,
+    "SOURCE_INVALID_PDF",
+  );
+  const primary = referenceFor("S04").url;
+  for (status of [200, 301, 304, 404, 429, 500]) {
+    calls.length = 0;
+    assert.ok((await compareRulePdf(s04, send)).failure);
+    assert.deepEqual(calls, [primary]);
+  }
+  calls.length = 0;
+  status = 403;
+  assert.equal((await compareRulePdf(watch, send)).failure, "SOURCE_HTTP_403");
+  assert.deepEqual(calls, [referenceFor(watch.source_id).url]);
+  calls.length = 0;
+  const changed = await compareRulePdf(s04, send);
+  assert.deepEqual(calls, [primary, "https://www.ncc.gov.ng/media/1084/view"]);
+  assert.equal(changed.backup, true);
+  assert.equal(changed.failure, "SOURCE_CHANGED");
+  const unavailable = await compareRulePdf(s04, async (url) => {
+    if (url.href === ndpcComparisonUrl) throw Error("synthetic");
+    return { status: 403, mime: "text/html", bytes: Buffer.alloc(0), location: undefined };
+  });
+  assert.equal(unavailable.failure, "SOURCE_TRANSPORT_FAILED");
+  assert.equal(unavailable.backup, true);
+  await assert.rejects(
+    compareRulePdf({ ...s04, last_raw_hash: watch.last_raw_hash }, send),
+    /NOT_ALLOWLISTED/,
+  );
+  await assert.rejects(compareRulePdf({ ...watch, source_id: "S05" }, send), /NOT_ALLOWLISTED/);
+  assert.equal(
+    (
+      await compareRulePdf(s04, async () => {
+        throw Error("synthetic");
+      })
+    ).failure,
+    "SOURCE_TRANSPORT_FAILED",
+  );
+  assert.equal(calls.length, 2);
+});
+test("a later privacy comparison never re-dates the full NDPC capture for a new sign-off", () => {
+  const url = referenceFor("S04").url;
+  const captured = {
+    source_id: "S04",
+    url,
+    status: "retrieved_unreviewed",
+    raw_checksum: "raw",
+    last_raw_hash: "raw",
+    fetched_at: new Date(start),
+    checked_at: new Date(start + 86_399_999),
+    raw_object_key: "raw",
+    text_object_key: "text",
+  };
+  assert.ok(currentCapture(captured, url, new Date(start + 86_399_999)));
+  assert.equal(currentCapture(captured, url, new Date(start + 86_400_000)), false);
+});
 test("source safety adds freshness, binding and sticky-hold checks without manufacturing eligibility", async () => {
   process.env.DATABASE_URL ??= "postgresql://unused@localhost/unused";
   const { sourceTargetAllowed } = await import("./valo-source-state");

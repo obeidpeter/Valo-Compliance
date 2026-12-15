@@ -33,11 +33,14 @@ test(
         ["localhost", "127.0.0.1", "[::1]"].includes(new URL(process.env.DATABASE_URL).hostname),
     );
     const { db, pool } = await import("@workspace/db");
+    const { signedRuleWatches } = await import("./development-rule-pdfs");
     const { draftSynthetic } = await import("../../test-support/drafted-content");
     const controls = await import("./valo-source-controls"),
       monitor = await import("./valo-source-monitor");
     const state = await import("./valo-source-state"),
       corrections = await import("./valo-source-corrections");
+    // A normal queue, with no matching owner-signed release, is outside the API comparison.
+    assert.deepEqual(await signedRuleWatches(db, new Date()), []);
     const now = new Date(),
       prefix = `synthetic-source-${randomUUID()}`,
       contentId = randomUUID(),

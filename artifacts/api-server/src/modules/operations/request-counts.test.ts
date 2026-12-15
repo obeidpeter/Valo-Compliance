@@ -225,7 +225,10 @@ test("the writer writes the finished minutes once a minute, logs a failing write
   const settle = async () => {
     for (let n = 0; n < 10; n++) await new Promise((resolve) => setImmediate(resolve));
   };
-  const stop = startRequestCountWriter(log, counts, query);
+  let maintenance = 0;
+  const stop = startRequestCountWriter(log, counts, query, () => {
+    maintenance++;
+  });
   counts.count(Date.now(), 20, false);
   // A minute on, the first minute is finished but the database refuses it, twice: logged once.
   t.mock.timers.tick(MINUTE);
@@ -252,6 +255,9 @@ test("the writer writes the finished minutes once a minute, logs a failing write
   // As the process stops, the minute under way is written too.
   counts.count(Date.now(), 20, false);
   await stop();
+  assert.equal(maintenance, 3, "normal minutes only, never the shutdown flush");
+  t.mock.timers.tick(MINUTE);
+  assert.equal(maintenance, 3);
   assert.deepEqual(sent, ["DELETE", "INSERT", "INSERT"]);
   assert.equal(counts.waiting, 0);
 });

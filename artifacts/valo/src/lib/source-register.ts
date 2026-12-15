@@ -35,6 +35,8 @@ export function watchLine(
   if (!watch) return "Not watched by the daily check";
   if (watch.stoppedAt)
     return `The daily check stopped ${formatDateTime(watch.stoppedAt)}, when the source was retired`;
+  if (watch.failureCode === "SOURCE_CHANGED")
+    return "The official PDF changed. Review it before using the rule again.";
   const last = watch.failureCode
     ? `The daily check could not read it (${watch.failureCode})`
     : watch.checkedAt
