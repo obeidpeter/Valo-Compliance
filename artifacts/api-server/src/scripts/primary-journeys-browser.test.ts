@@ -54,6 +54,36 @@ async function tapOpens(page: Page, link: Locator, address: string) {
   await expect(page).toHaveTitle((TITLES[address] ?? TITLES[address.split("?")[0]!])!);
 }
 
+for (const failures of [1, 2]) {
+  test(`a phone opening sign-up recovers from ${failures === 1 ? "one interrupted download" : "two interrupted downloads"} without an unhandled error`, () =>
+    onPhoneHome(async (page) => {
+      // Interrupt only a dynamically loaded application chunk, never a bootstrap
+      // script, API call, browser navigation or identity provider request.
+      let interrupted = "";
+      let attempts = 0;
+      await page.route(/\/_next\/static\/chunks\/\d+\.[a-f0-9]+\.js$/, async (route) => {
+        const request = route.request();
+        if (
+          new URL(request.frame().url()).pathname === "/sign-up" &&
+          (!interrupted || request.url() === interrupted)
+        ) {
+          interrupted = request.url();
+          if (++attempts <= failures) return route.abort();
+        }
+        return route.continue();
+      });
+      await tapOpens(page, page.getByTestId("link-hero-create"), "/sign-up?start=document");
+      if (failures === 2) {
+        await expect(page.getByRole("heading", { name: "Valo couldn’t finish loading" })).toBeVisible();
+        assert.equal(attempts, 2);
+        await page.getByRole("button", { name: "Reload this page" }).tap();
+      }
+      await expect(page.getByTestId("link-auth-privacy")).toBeVisible();
+      await expect(page).toHaveURL(web.origin + "/sign-up?start=document");
+      assert.equal(attempts, failures + 1);
+    }));
+}
+
 test("on a phone, the home page's hero links to both journeys, and one tap on either opens it", () =>
   onPhoneHome(async (page) => {
     const documents = page.getByTestId("link-hero-documents");

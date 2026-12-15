@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useState, type ComponentProps, type ReactNode } from "react";
+import { lazyScreen } from "@/lib/screen-download";
+import { Suspense, useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { ClerkProvider, Show, SignIn, SignUp, useAuth, useUser } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
@@ -29,39 +30,43 @@ keepFocusClearOfBars();
 
 // Each screen is its own chunk, so a page downloads only the screens it shows, not the whole
 // workspace and staff app (NFR-002).
-const AccountAccess = lazy(() => import("@/screens/contact").then((m) => ({ default: m.AccountAccess })));
-const AccountPage = lazy(() => import("@/screens/account").then((m) => ({ default: m.AccountPage })));
-const PrivacyPage = lazy(() => import("@/screens/account").then((m) => ({ default: m.PrivacyPage })));
-const PurchasesPage = lazy(() =>
+const AccountAccess = lazyScreen(() =>
+  import("@/screens/contact").then((m) => ({ default: m.AccountAccess })),
+);
+const AccountPage = lazyScreen(() => import("@/screens/account").then((m) => ({ default: m.AccountPage })));
+const PrivacyPage = lazyScreen(() => import("@/screens/account").then((m) => ({ default: m.PrivacyPage })));
+const PurchasesPage = lazyScreen(() =>
   import("@/screens/purchase-history").then((m) => ({ default: m.PurchaseHistoryPage })),
 );
-const StaffPage = lazy(() => import("@/screens/staff"));
-const PrivacyOperations = lazy(() => import("@/screens/privacy-operations"));
-const AcceptanceReview = lazy(() => import("@/screens/acceptance-review"));
-const Support = lazy(() => import("@/screens/support"));
-const Unsubscribe = lazy(() => import("@/screens/unsubscribe"));
-const WorkspaceSupportPage = lazy(() =>
+const StaffPage = lazyScreen(() => import("@/screens/staff"));
+const PrivacyOperations = lazyScreen(() => import("@/screens/privacy-operations"));
+const AcceptanceReview = lazyScreen(() => import("@/screens/acceptance-review"));
+const Support = lazyScreen(() => import("@/screens/support"));
+const Unsubscribe = lazyScreen(() => import("@/screens/unsubscribe"));
+const WorkspaceSupportPage = lazyScreen(() =>
   import("@/screens/support").then((m) => ({ default: m.WorkspaceSupportPage })),
 );
-const Development = lazy(() => import("@/screens/development"));
-const WorkspaceHome = lazy(() => import("@/screens/workspace"));
-const DocumentsPage = lazy(() => import("@/screens/documents"));
-const NewDocumentPage = lazy(() => import("@/screens/new-document"));
-const ProfilePage = lazy(() => import("@/screens/profile"));
-const DocumentEditor = lazy(() => import("@/screens/document-editor"));
-const Checker = lazy(() => import("@/screens/checker"));
-const AssessmentsList = lazy(() =>
+const Development = lazyScreen(() => import("@/screens/development"));
+const WorkspaceHome = lazyScreen(() => import("@/screens/workspace"));
+const DocumentsPage = lazyScreen(() => import("@/screens/documents"));
+const NewDocumentPage = lazyScreen(() => import("@/screens/new-document"));
+const ProfilePage = lazyScreen(() => import("@/screens/profile"));
+const DocumentEditor = lazyScreen(() => import("@/screens/document-editor"));
+const Checker = lazyScreen(() => import("@/screens/checker"));
+const AssessmentsList = lazyScreen(() =>
   import("@/screens/assessments").then((m) => ({ default: m.AssessmentsList })),
 );
-const AssessmentDetail = lazy(() =>
+const AssessmentDetail = lazyScreen(() =>
   import("@/screens/assessments").then((m) => ({ default: m.AssessmentDetail })),
 );
-const SalesPage = lazy(() => import("@/screens/sales"));
-const TasksPage = lazy(() => import("@/screens/tasks"));
-const RemindersPage = lazy(() => import("@/screens/reminders"));
-const MessagesPage = lazy(() => import("@/screens/messages"));
-const AIDraftCompose = lazy(() => import("@/screens/ai-drafts").then((m) => ({ default: m.AIDraftCompose })));
-const AIDraftPreview = lazy(() =>
+const SalesPage = lazyScreen(() => import("@/screens/sales"));
+const TasksPage = lazyScreen(() => import("@/screens/tasks"));
+const RemindersPage = lazyScreen(() => import("@/screens/reminders"));
+const MessagesPage = lazyScreen(() => import("@/screens/messages"));
+const AIDraftCompose = lazyScreen(() =>
+  import("@/screens/ai-drafts").then((m) => ({ default: m.AIDraftCompose })),
+);
+const AIDraftPreview = lazyScreen(() =>
   import("@/screens/ai-draft-preview").then((m) => ({ default: m.AIDraftPreview })),
 );
 
@@ -82,25 +87,25 @@ function stripBase(path: string): string {
 // mounting protected components before RequireAuth / AccountStateBoundary confirms identity.
 (function preloadInitialRouteChunk() {
   const path = stripBase(window.location.pathname);
-  if (path === "/workspace" || path === "/workspace/") void import("@/screens/workspace");
-  else if (path === "/workspace/documents") void import("@/screens/documents");
-  else if (path === "/workspace/documents/new") void import("@/screens/new-document");
-  else if (path.startsWith("/workspace/documents/")) void import("@/screens/document-editor");
-  else if (path === "/workspace/profile") void import("@/screens/profile");
-  else if (path === "/workspace/purchases") void import("@/screens/purchase-history");
+  if (path === "/workspace" || path === "/workspace/") WorkspaceHome.preload();
+  else if (path === "/workspace/documents") DocumentsPage.preload();
+  else if (path === "/workspace/documents/new") NewDocumentPage.preload();
+  else if (path.startsWith("/workspace/documents/")) DocumentEditor.preload();
+  else if (path === "/workspace/profile") ProfilePage.preload();
+  else if (path === "/workspace/purchases") PurchasesPage.preload();
   else if (path === "/workspace/assessments" || path.startsWith("/workspace/assessments/"))
-    void import("@/screens/assessments");
-  else if (path === "/workspace/sales") void import("@/screens/sales");
-  else if (path === "/workspace/tasks") void import("@/screens/tasks");
-  else if (path === "/workspace/reminders") void import("@/screens/reminders");
-  else if (path === "/workspace/messages") void import("@/screens/messages");
+    (path === "/workspace/assessments" ? AssessmentsList : AssessmentDetail).preload();
+  else if (path === "/workspace/sales") SalesPage.preload();
+  else if (path === "/workspace/tasks") TasksPage.preload();
+  else if (path === "/workspace/reminders") RemindersPage.preload();
+  else if (path === "/workspace/messages") MessagesPage.preload();
   else if (path === "/workspace/ai" || path.startsWith("/workspace/ai/")) {
-    void import("@/screens/ai-drafts");
-    if (path.startsWith("/workspace/ai/")) void import("@/screens/ai-draft-preview");
-  } else if (path === "/checker" || path === "/workspace/checker") void import("@/screens/checker");
-  else if (path === "/staff/privacy") void import("@/screens/privacy-operations");
-  else if (path === "/staff/acceptance") void import("@/screens/acceptance-review");
-  else if (path === "/staff") void import("@/screens/staff");
+    AIDraftCompose.preload();
+    if (path.startsWith("/workspace/ai/")) AIDraftPreview.preload();
+  } else if (path === "/checker" || path === "/workspace/checker") Checker.preload();
+  else if (path === "/staff/privacy") PrivacyOperations.preload();
+  else if (path === "/staff/acceptance") AcceptanceReview.preload();
+  else if (path === "/staff") StaffPage.preload();
 })();
 
 /** The theme type @clerk/react accepts, which @clerk/themes' own type does not match exactly. */

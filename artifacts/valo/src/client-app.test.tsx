@@ -3,6 +3,36 @@ import { test } from "node:test";
 import * as React from "react";
 import { renderToString } from "react-dom/server";
 import ClientApp from "./client-app";
+import { screenDownload } from "./lib/screen-download";
+
+test("a preload interrupted before mounting retries only once on demand, even with two readers", async () => {
+  const component = { default: () => null };
+  let calls = 0;
+  const download = screenDownload(async () => {
+    if (++calls === 1) throw Object.assign(new Error("interrupted"), { name: "ChunkLoadError" });
+    return component;
+  });
+  download.preload();
+  download.preload();
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(calls, 1);
+  const [first, second] = await Promise.all([download.open(), download.open()]);
+  assert.equal(first, component);
+  assert.equal(second, component);
+  assert.equal(calls, 2);
+});
+
+test("a programming error still reaches the error boundary without a download retry", async () => {
+  const bug = new TypeError("unexpected data");
+  let calls = 0;
+  const download = screenDownload(async () => {
+    calls++;
+    throw bug;
+  });
+  download.preload();
+  await assert.rejects(download.open(), (error) => error === bug);
+  assert.equal(calls, 1);
+});
 
 test("browser-only app server-renders a deterministic accessible loading shell", () => {
   const html = renderToString(React.createElement(ClientApp));
