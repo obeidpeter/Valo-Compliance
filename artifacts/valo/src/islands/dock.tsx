@@ -15,20 +15,13 @@ export function MobileDock({ browseOnly }: { browseOnly: boolean }) {
   const signedIn = useIdentity().status === "signed-in";
   const home = usePathname() === "/";
   const [pastIntroduction, setPastIntroduction] = useState(false);
-  // Refresh server-rendered status only after a tab has been hidden for at least 5 minutes,
-  // avoiding redundant RSC refreshes on quick tab switches or colliding with React Query focus refetch.
+  // Update the server-rendered navigation and homepage together after a suspended tab resumes.
   useEffect(() => {
-    let hiddenAt = 0;
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") {
-        hiddenAt = Date.now();
-      } else if (document.visibilityState === "visible" && hiddenAt > 0 && Date.now() - hiddenAt >= 300_000) {
-        hiddenAt = 0;
-        router.refresh();
-      }
+    const refresh = () => {
+      if (document.visibilityState === "visible") router.refresh();
     };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
   }, [router]);
   useEffect(() => {
     if (!home) {
