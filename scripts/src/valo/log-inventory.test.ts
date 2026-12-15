@@ -75,8 +75,8 @@ test("the API's one logger writes only to its process's output, and every table 
   const calls = (pattern: RegExp) =>
     files.filter((file) => pattern.test(readFileSync(join(repositoryRoot, file), "utf8")));
   // One logger, made in one place; the request logger is given it.
-  assert.deepEqual(calls(/\bpino\(/), [`${API}/platform/logger.ts`]);
-  assert.deepEqual(calls(/\bpinoHttp\(/), [`${API}/platform/http-logging.ts`]);
+  assert.deepEqual(calls(/\bpino\(/), [join(API, "platform/logger.ts")]);
+  assert.deepEqual(calls(/\bpinoHttp\(/), [join(API, "platform/http-logging.ts")]);
   const logger = readFileSync(join(repositoryRoot, API, "platform/logger.ts"), "utf8");
   // In development alone it can print the same output more readably; no other target is named.
   assert.deepEqual(
