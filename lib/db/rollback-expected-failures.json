@@ -152,7 +152,8 @@
         "20261202204000_catalogue_promotion",
         "20261202222000_regulatory_refresh",
         "20261210104058_assessment_hardening",
-        "20261212081011_dec12_assessment_hardening"
+        "20261212081011_dec12_assessment_hardening",
+        "20261215075933_dec15_dispute_policy_and_hotpath_indexes"
       ],
       "file": "artifacts/api-server/src/lib/valo-release-record.integration.test.ts",
       "tests": [
