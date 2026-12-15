@@ -69,8 +69,12 @@ def capture(mode, directory, config, env):
     # Only database/storage identity and signing context enter capture; no B2 or monitor credentials.
     scope = config.get('scope', 'development')
     storage_key = 'VALO_PRODUCTION_PRIVATE_OBJECT_DIR' if scope == 'production' else 'PRIVATE_OBJECT_DIR'
-    child = {k: v for k, v in env.items() if k in ('PATH', 'LANG', 'LC_ALL', 'TMP', 'TEMP', 'LD_LIBRARY_PATH',
-             'DATABASE_URL', 'SESSION_SECRET', 'VALO_PRIVACY_KEYRING', storage_key)}
+    allowed_keys = {'PATH', 'LANG', 'LC_ALL', 'TMP', 'TEMP', 'LD_LIBRARY_PATH',
+                    'DATABASE_URL', 'VALO_CUSTOMER_DATABASE_URL', 'SESSION_SECRET',
+                    'VALO_PRIVACY_KEYRING', storage_key}
+    if scope == 'production':
+        allowed_keys.add('VALO_PRODUCTION_DATABASE_ID')
+    child = {k: v for k, v in env.items() if k in allowed_keys}
     # The installed native SDK obtains its credentials from the loopback sidecar.
     child.update(NODE_ENV=scope, VALO_RECOVERY_SCOPE=scope, VALO_RECOVERY_SOURCE_ROOT=config['sourceRoot'])
     command = ['node', str(Path(__file__).with_name('recovery_capture.mjs')), mode, str(directory),

@@ -6,6 +6,7 @@ import {
   recordIdentityKeys,
   scheduleLivePayments,
   syncOperationalSchedules,
+  syncStagingOperationalSchedules,
   unscheduleLivePayments,
   type OperationsInstall,
 } from "../lib/valo-production-bootstrap";
@@ -44,6 +45,7 @@ const OPTIONS = {
   "--schedule-live-payments": ["production", "schedule-payments"],
   "--unschedule-live-payments": ["production", "unschedule-payments"],
   "--sync-operational-schedules": ["production", "sync-operations"],
+  "--sync-staging-schedules": ["staging", "sync-operations"],
 } as const;
 const option = process.argv.slice(2).join(" ");
 const [profile, operation] = Object.hasOwn(OPTIONS, option) ? OPTIONS[option as keyof typeof OPTIONS] : [];
@@ -100,7 +102,10 @@ try {
       removeOperationsSchedules(q, PAYMENT_DOMAINS),
     );
   else if (operation === "sync-operations")
-    result = await syncOperationalSchedules(query, environment(), (q) => syncOperationsQueue(q, domains));
+    result =
+      profile === "staging"
+        ? await syncStagingOperationalSchedules(query, environment(), (q) => syncOperationsQueue(q, domains))
+        : await syncOperationalSchedules(query, environment(), (q) => syncOperationsQueue(q, domains));
   else {
     const construction = await readFile(
       join(releaseMigrationsFolder(import.meta.dirname), "pg-boss-development.sql"),

@@ -55,6 +55,21 @@ class ReplitPublishSetupTest(unittest.TestCase):
         self.assertEqual(staging['VALO_TRUSTED_ORIGIN'], 'https://valo-preview.replit.app')
         self.assertEqual(staging['VALO_WORKER_TOPOLOGY'], 'replit-autoscale-web')
         self.assertEqual(staging['VALO_WORKER_REPLICAS'], '0')
+        with_ring = setup.deployment_secrets_manifest(
+            profile='staging',
+            release_sha='a' * 40,
+            release_source_sha256='b' * 64,
+            database_id='33333333-3333-4333-8333-333333333333',
+            trusted_origin='https://valo-preview.replit.app/',
+            trusted_proxy_cidrs=setup.DEFAULT_REPLIT_PROXY_CIDRS,
+            service_dsn=service,
+            customer_dsn=customer,
+            development_object_dir='/synthetic-bucket/development',
+            target_object_dir='/synthetic-bucket/staging',
+            session_secret=session,
+            env={'VALO_PRIVACY_KEYRING': 'v1:' + 'x' * 64},
+        )
+        self.assertEqual(with_ring['VALO_PRIVACY_KEYRING'], 'v1:' + 'x' * 64)
         for forbidden in ('VALO_RUNTIME_ACTIVATION', 'VALO_PRODUCTION_DATABASE_ID',
                           'VALO_PRODUCTION_PRIVATE_OBJECT_DIR', 'VALO_LIVE_PAYMENTS',
                           'VALO_WORKER_HEALTH_PORT', 'VALO_EXTERNAL_MONITORING'):

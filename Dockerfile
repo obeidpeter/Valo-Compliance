@@ -71,23 +71,38 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
 CMD ["node", "--enable-source-maps", "dist/index.mjs"]
 
 FROM build AS web-build
-# The publishable key is public: Clerk sends it to every browser. BuildKit warns about any
-# build argument whose name ends in KEY; never pass the secret key here.
+# Public build-time values only; never pass any secret key here.
 ARG CLERK_PUBLISHABLE_KEY=""
+ARG CLERK_PROXY_URL=""
 ARG BASE_PATH="/"
-RUN CLERK_PUBLISHABLE_KEY="$CLERK_PUBLISHABLE_KEY" BASE_PATH="$BASE_PATH" pnpm --filter @workspace/valo run build
+ARG VALO_ENVIRONMENT=""
+ARG VALO_WORKER_TOPOLOGY=""
+RUN CLERK_PUBLISHABLE_KEY="$CLERK_PUBLISHABLE_KEY" \
+    CLERK_PROXY_URL="$CLERK_PROXY_URL" \
+    BASE_PATH="$BASE_PATH" \
+    VALO_ENVIRONMENT="$VALO_ENVIRONMENT" \
+    VALO_WORKER_TOPOLOGY="$VALO_WORKER_TOPOLOGY" \
+    pnpm --filter @workspace/valo run build \
+ && rm -rf artifacts/valo/.next/cache \
+ && find . -name node_modules -type d -prune -exec rm -rf {} + \
+ && pnpm install --frozen-lockfile --offline --prod --filter @workspace/valo
 
-# React and the UI libraries are dev dependencies of the web app, so the web image keeps
-# the full install. Next.js starts directly; pnpm is not needed at runtime.
+# Only the compiled web app, workspace libs, and production dependencies enter the runtime image.
 FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS web
 ARG VALO_RELEASE_SHA=unknown
 LABEL org.opencontainers.image.revision="$VALO_RELEASE_SHA"
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000
-COPY --from=web-build /repo /repo
-RUN chown -R node:node /repo/artifacts/valo/.next
 WORKDIR /repo/artifacts/valo
+COPY --from=web-build /repo/node_modules /repo/node_modules
+COPY --from=web-build /repo/lib /repo/lib
+COPY --from=web-build /repo/artifacts/valo/package.json ./
+COPY --from=web-build /repo/artifacts/valo/next.config.mjs ./
+COPY --from=web-build /repo/artifacts/valo/node_modules ./node_modules
+COPY --from=web-build /repo/artifacts/valo/public ./public
+COPY --from=web-build /repo/artifacts/valo/.next ./.next
+RUN chown -R node:node /repo/artifacts/valo/.next
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+  CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 CMD ["sh", "-c", "exec node node_modules/next/dist/bin/next start --hostname 0.0.0.0 --port \"${PORT}\""]

@@ -1,4 +1,3 @@
-import { pool } from "@workspace/db";
 import {
   collectOperationalSample,
   copyAlertChanges,
@@ -6,6 +5,10 @@ import {
   recordOperationalAlerts,
 } from "../modules/operations";
 import { logger } from "../platform/logger";
+import { initializeApplicationRuntime } from "../platform/valo-runtime-activation";
+
+await initializeApplicationRuntime();
+const { pool } = await import("@workspace/db");
 try {
   const sample = await collectOperationalSample((text) => {
     const config = { text, query_timeout: 1500 };
