@@ -5,66 +5,53 @@ import type {
   DocumentStationery,
   DocumentInput,
 } from "@workspace/api-client-react";
-import { financialBlocks } from "@workspace/valo-core/money";
-import { blankContent } from "./api";
-import { formatDay, formatNaira } from "./format";
+import { compileGuidedContent, emptyGuidedData } from "@workspace/valo-core/guided-runtime";
+import { formatNaira } from "./format";
 
-/** Copy once. Later edits to a document never become a new balance or a receipt. */
+/**
+ * A snapshot of one sale, using the same questions as a document conversion. These
+ * questions can be completed without importing an edition's wording. The server
+ * still checks the workspace's right to start the form and its completeness on export.
+ */
 export function salesDraft(
   sale: BusinessSale,
   payment: BusinessPayment | undefined,
   issuer: string,
   style?: DocumentStationery,
 ): DocumentInput {
-  const content: CanonicalDocument = blankContent(issuer);
   const reference = payment?.receipt ?? sale.reference;
   const type = payment ? "Payment receipt" : sale.kind === "invoice" ? "Invoice" : "Quotation";
-  content.fields.recipientName = sale.customer;
-  content.fields.issueDate = payment?.paidOn ?? sale.issueDate;
-  content.fields.documentNumber = reference;
-  // Always require the author to opt in to including a signatory for this exact document.
-  if (style) content.formatting.stationery = { ...style, signatory: "" };
+  const data = emptyGuidedData(payment ? "TPL-03" : sale.kind === "invoice" ? "TPL-01" : "TPL-02");
+  const v = data.values;
+  v.issuerName = issuer;
+  v.recipientName = sale.customer;
+  v.documentNumber = reference;
   if (payment) {
-    content.blocks = [
-      {
-        id: "payment",
-        type: "paragraph",
-        rows: [],
-        text:
-          "Received " +
-          formatNaira(payment.amountKobo) +
-          " from " +
-          sale.customer +
-          " on " +
-          formatDay(payment.paidOn) +
-          " towards invoice " +
-          sale.reference +
-          ".\nPayment reference " +
-          payment.reference +
-          "." +
-          (payment.balanceAfterKobo === undefined
-            ? ""
-            : "\nInvoice balance when this payment was recorded " +
-              formatNaira(payment.balanceAfterKobo) +
-              "."),
-      },
-    ];
+    // The date of a payment need not be the date its receipt is issued. Let the
+    // author choose that date and the method, and acknowledge this exact payment.
+    v.paymentDate = payment.paidOn;
+    v.receivedKobo = payment.amountKobo;
+    v.paymentReference = payment.reference;
+    v.purpose = "Payment towards invoice " + sale.reference + ".";
+    if (payment.balanceAfterKobo !== undefined)
+      v.notes =
+        "Invoice balance when this payment was recorded " + formatNaira(payment.balanceAfterKobo) + ".";
   } else {
-    content.fields.dueDate = sale.dueDate;
-    const input = {
-      kind: sale.kind,
-      lines: sale.lines.map(({ description, quantity, unitPriceKobo }) => ({
-        description,
-        quantity,
-        unitPriceKobo,
-      })),
-      taxAmountKobo: null,
-      discountKobo: null,
-      taxLabel: "",
-      amountDueKobo: null,
-    };
-    content.financialInput = input;
-    content.blocks = financialBlocks(input);
+    v.issueDate = sale.issueDate;
+    if (sale.kind === "quotation") v.validUntil = sale.dueDate;
+    else v.dueDate = sale.dueDate;
+    // Sales record final prices per described item, with no separate adjustments.
+    v.taxMode = "none";
+    v.discountMode = "none";
+    data.tables.items = sale.lines.map(({ description, quantity, unitPriceKobo }) => ({
+      description,
+      quantity,
+      unitPriceKobo,
+      unit: "each",
+      otherUnit: "",
+    }));
   }
+  const content = compileGuidedContent(data) as CanonicalDocument;
+  if (style) content.formatting.stationery = { ...style, signatory: "" };
   return { title: type + " — " + reference, content };
 }

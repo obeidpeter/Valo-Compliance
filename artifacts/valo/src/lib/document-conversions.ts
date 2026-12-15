@@ -1,3 +1,4 @@
+import { withoutSignatory } from "./document-copy";
 import type { CanonicalDocument } from "@workspace/api-client-react";
 import { GUIDED_TEMPLATE_IDS, type GuidedData, type GuidedTemplateId } from "@workspace/valo-core/guided";
 import { GUIDED_SPECS_V1 } from "@workspace/valo-core/guided-specs";
@@ -42,6 +43,7 @@ function readGuided(content: CanonicalDocument): Pick<GuidedData, "templateId" |
  * and its formatting. Any other document passes its own text through, as before.
  */
 function keptFrom(content: CanonicalDocument): CanonicalDocument {
+  content = withoutSignatory(content);
   if (!content.formAnswers) return content;
   const { formAnswers: _answers, ...rest } = content;
   return { ...rest, blocks: [], selectedClauses: [] };

@@ -33,7 +33,7 @@ function answered(id: (typeof GUIDED_TEMPLATE_IDS)[number]) {
 }
 
 // EDT-005's acceptance: "never invent legal names, addresses or signatures".
-test("a document made like another keeps every answer except its reference and its dates, which are left blank, and invents nothing", () => {
+test("a copy keeps reusable answers and leaves references, dates and receipt transaction details blank", () => {
   for (const id of GUIDED_TEMPLATE_IDS) {
     const { spec, data, content } = answered(id);
     const copy = anotherLike(content);
@@ -43,7 +43,18 @@ test("a document made like another keeps every answer except its reference and i
     const answers = guidedDataFromBlocks(copy.blocks)!;
     let blank = 0;
     for (const field of spec.fields) {
-      const fresh = field.type === "date" || field.id === "documentNumber";
+      const fresh =
+        field.type === "date" ||
+        field.id === "documentNumber" ||
+        (id === "TPL-03" &&
+          [
+            "paymentReference",
+            "receivedKobo",
+            "paymentMethod",
+            "purpose",
+            "acknowledgement",
+            "notes",
+          ].includes(field.id));
       assert.equal(answers.values[field.id], fresh ? "" : data.values[field.id], `${id} ${field.id}`);
       if (fresh) blank += 1;
     }
@@ -118,4 +129,29 @@ test("an invoice started from its form is made like another through its form: ev
     anotherFormLike({ ...content, formAnswers: { ...answers, templateId: "TPL-99" } } as CanonicalDocument),
     null,
   );
+});
+
+test("a receipt copied through its released form also needs a new payment and acknowledgement", () => {
+  const answers = emptyFormData(GUIDED_SPECS_V2["TPL-03"]!);
+  Object.assign(answers.values, {
+    issuerName: "Synthetic issuer",
+    recipientName: "Synthetic buyer",
+    relatedReference: "INV-1",
+    documentNumber: "RCT-1",
+    paymentMethod: "cash",
+    purpose: "Previous invoice",
+    receivedKobo: "12345",
+    paymentReference: "Previous cash event",
+    acknowledgement: "yes",
+    recordedBy: "Test operator",
+    notes: "Prior balance",
+  });
+  const copy = anotherFormLike({ ...blankContent(), formAnswers: answers } as CanonicalDocument);
+  assert.ok(copy);
+  assert.deepEqual(copy.values, {
+    ...emptyFormData(GUIDED_SPECS_V2["TPL-03"]!).values,
+    issuerName: "Synthetic issuer",
+    recipientName: "Synthetic buyer",
+  });
+  assert.equal(answers.values.acknowledgement, "yes");
 });

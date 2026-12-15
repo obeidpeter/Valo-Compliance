@@ -348,8 +348,8 @@ export function SalesForm({
               </output>
             </div>
             <p className="text-sm text-muted-foreground">
-              Use final prices in naira. No tax or fees are added automatically. A saved draft only counts
-              towards sales when you mark it as sent.
+              Describe one unit, such as a 5 kg bag, and give the final price for each in naira. No tax or
+              fees are added automatically. Only sent invoices count towards sales.
             </p>
           </>
         )}

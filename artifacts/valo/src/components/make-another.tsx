@@ -16,7 +16,7 @@ import {
   type ConversionTargetId,
 } from "@/lib/document-conversions";
 import type { GuidedDataV2 } from "@workspace/valo-core/guided-v2";
-import { anotherFormLike, anotherLike } from "@/lib/document-copy";
+import { anotherFormLike, anotherLike, anotherTitle } from "@/lib/document-copy";
 
 /**
  * Starts a new document from the saved one in view: the same details, with its reference and its
@@ -70,7 +70,10 @@ export function MakeAnother({ saved, unsaved }: { saved: BusinessDocument; unsav
       </h2>
       <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
         Start a new document with these details. Its reference and its dates are left blank for you to fill
-        in. This one is not changed.
+        in. This one is not changed. Choose a typed sign-off separately for each document.
+        {(saved.content.formAnswers?.templateId === "TPL-03" ||
+          saved.content.blocks.some((b) => b.id === "valo-guided-v1:TPL-03:form")) &&
+          " Enter the payment again for a new receipt."}
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
         <button
@@ -78,8 +81,8 @@ export function MakeAnother({ saved, unsaved }: { saved: BusinessDocument; unsav
           className="btn btn-ghost btn-sm"
           disabled={unsaved || pending}
           onClick={() => {
-            if (formStart) launchForm(saved.title, formStart);
-            else if (start) launch("copy", saved.title, start);
+            if (formStart) launchForm(anotherTitle(saved), formStart);
+            else if (start) launch("copy", anotherTitle(saved), start);
           }}
           data-testid="button-make-another"
         >

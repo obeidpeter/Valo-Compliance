@@ -8,7 +8,7 @@ import { GUIDED_PREFIX } from "@workspace/valo-core/guided-runtime";
 import { compileForm, type FormPiece } from "@workspace/valo-core/guided-runtime-v2";
 import { GUIDED_SPECS_V2 } from "@workspace/valo-core/guided-specs-v2";
 import type { GuidedDataV2 } from "@workspace/valo-core/guided-v2";
-import { printedPage, type PrintedBlock } from "@workspace/valo-core/printed-page";
+import { letterheadAnswer, printedPage, type PrintedBlock } from "@workspace/valo-core/printed-page";
 import { finishedFileState } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -106,7 +106,12 @@ export function DocPreview({
         {page.savedLine}
       </p>
       {page.fields.length > 0 && (
-        <dl className="mt-6 grid gap-x-8 gap-y-2 font-sans text-sm sm:grid-cols-2">
+        <dl
+          className={cn(
+            "mt-6 grid gap-x-8 gap-y-2 font-sans text-sm",
+            page.fields.length > 1 && "sm:grid-cols-2",
+          )}
+        >
           {page.fields.map((field) => (
             <div
               key={field.name}
@@ -126,9 +131,15 @@ export function DocPreview({
         </dl>
       )}
       {/* Keep a wide table inside its own scroll region so other blocks still wrap to the sheet. */}
-      <div className="mt-8 grid grid-cols-1 gap-4 text-[1.05rem] leading-relaxed">
+      <div
+        className={cn(
+          "mt-8 grid grid-cols-1 text-[1.05rem] leading-relaxed",
+          page.stationery ? "gap-2.5" : "gap-4",
+        )}
+      >
         {page.blocks.map((b, index) => {
           const cells = places?.[b.id];
+          const answer = letterheadAnswer(b, Boolean(page.stationery));
           const drawn =
             b.type === "heading" ? (
               // The document's title is this page's second-level heading, so a form's own headings
@@ -191,6 +202,13 @@ export function DocPreview({
                   </tbody>
                 </table>
               </div>
+            ) : answer ? (
+              <p className="whitespace-pre-wrap">
+                <strong className="mr-1 text-[0.96em]" style={{ color: accent }}>
+                  {answer.name}
+                </strong>
+                {answer.rest}
+              </p>
             ) : (
               // An empty paragraph prints nothing, as in the files; it keeps its line.
               <p className="min-h-[1.5em] whitespace-pre-wrap">

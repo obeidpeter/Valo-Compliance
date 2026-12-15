@@ -305,9 +305,10 @@ export function SalesRecords({
                     </button>
                   )}
                 </div>
-                {s.documentId && (
+                {available && (
                   <p className="mt-3 text-xs text-muted-foreground">
-                    Changes in the document editor leave these amounts unchanged.
+                    Complete the remaining questions in the editor. Changes there leave this sale and its
+                    payments unchanged.
                   </p>
                 )}
                 {moneyDue && <ReviewMessage key={note} text={note} label="Prepare payment reminder" />}

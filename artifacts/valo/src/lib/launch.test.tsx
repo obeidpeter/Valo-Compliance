@@ -229,5 +229,6 @@ test("every development notice in the web app's own words is kept from the launc
     "src/components/site-chrome.tsx",
     "src/public-screens/home.tsx",
     "src/screens/new-document.tsx",
+    "src/screens/sales.tsx",
   ]);
 });

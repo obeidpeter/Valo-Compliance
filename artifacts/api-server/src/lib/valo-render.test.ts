@@ -57,6 +57,43 @@ test("a customer’s chosen header, pixels and typed sign-off survive Word and p
   assert.throws(() => controlledHtml(input, 3));
 });
 
+test("a finished branded sale presents the details and total without the editor prompts, preserving the draft notice until complete", async () => {
+  const form = completeGuidedTestData("TPL-01");
+  form.values.recipientName = "Shop <B>";
+  form.values.billingBasis = "Line 1\nLine 2";
+  const content = compileGuidedContent(form);
+  const input = {
+    title: "Test invoice",
+    content: {
+      ...content,
+      formatting: {
+        ...content.formatting,
+        stationery: {
+          colour: "forest",
+          layout: "band",
+          heading: "Synthetic supplier",
+          address: "",
+          logoRgb: "",
+          signatory: "",
+        },
+      },
+    },
+  };
+  const before = structuredClone(input);
+  assert.ok(controlledHtml(input, 3).includes(DRAFT_NOTICE));
+  const html = controlledHtml(input, 3, "business_finished");
+  assert.ok(html.includes("<strong>Customer</strong> Shop &lt;B&gt;"));
+  assert.ok(html.includes("<strong>Billing basis</strong> Line 1\nLine 2"));
+  assert.ok(html.includes("<td>Total</td>"));
+  assert.doesNotMatch(html, /Draft total|Draft made|INCOMPLETE DRAFT|<B>/);
+  const file = await renderDocument(input, "docx", 3, "business_finished");
+  const xml = strFromU8(unzipSync(file)["word/document.xml"]!);
+  assert.match(xml, /Shop &lt;B&gt;/);
+  assert.ok(xml.includes("Billing basis") && xml.includes("Line 1") && xml.includes("Line 2"));
+  assert.doesNotMatch(xml, /Draft total|Draft made|INCOMPLETE DRAFT/);
+  assert.deepEqual(input, before);
+});
+
 test("reader comparison tolerates extraction spacing, never changed parties, currency or money", () => {
   assert.equal(readerContainsText("Fictional BusinessA", "Fictional Business A"), true);
   assert.equal(readerContainsText("Fictional BusinessB", "Fictional Business A"), false);

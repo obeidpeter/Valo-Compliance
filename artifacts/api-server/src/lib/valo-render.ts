@@ -25,6 +25,7 @@ import {
   PURCHASE_NOTICE,
   TEMPLATE_NOTICE,
   guidePart,
+  letterheadAnswer,
   printedPage,
   usesFormLayout,
   type PrintedBlock,
@@ -70,7 +71,11 @@ export function escapeHtml(text: string) {
  * Every other cell may break anywhere, as before, so that no long word overflows the page.
  */
 export const printsWhole = (cell: string) => cell.length <= 32 && /^₦?\d[\d,]*(\.\d+)?$/.test(cell);
-export function blocksHtml(blocks: readonly PrintedBlock[], mode: RenderMode = "business_draft") {
+export function blocksHtml(
+  blocks: readonly PrintedBlock[],
+  mode: RenderMode = "business_draft",
+  branded = false,
+) {
   const e = escapeHtml;
   const cells = (row: string[], tag: "td" | "th") =>
     row.map((cell) => `<${tag}${printsWhole(cell) ? ' class="whole"' : ""}>${e(cell)}</${tag}>`).join("");
@@ -92,7 +97,7 @@ export function blocksHtml(blocks: readonly PrintedBlock[], mode: RenderMode = "
                 .join("")}</ul>`
             : ((part) =>
                 part ? `<p><strong>${e(part.name)}</strong>${e(part.rest)}</p>` : `<p>${e(block.text)}</p>`)(
-                guidePart(mode, block),
+                letterheadAnswer(block, branded) ?? guidePart(mode, block),
               ),
     )
     .join("");
@@ -142,10 +147,13 @@ function buildControlledHtml(
       e(brand.signatory) +
       "</p>"
     : "";
-  const blocks = blocksHtml(printed, mode);
+  const blocks = blocksHtml(printed, mode, Boolean(brand));
   const layout =
     (usesFormLayout(printed) ? FORM_LAYOUT_STYLE : "") +
-    (blocks.includes(' class="whole"') ? WHOLE_CELL_STYLE : "");
+    (blocks.includes(' class="whole"') ? WHOLE_CELL_STYLE : "") +
+    (brand
+      ? `p{margin:4pt 0}h1{margin:12pt 0 6pt}table{margin:10pt 0}td,th{padding:5pt}th{color:${colour}}p strong{color:${colour};font-size:10pt}`
+      : "");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; ${brand?.logoRgb ? "img-src data:; " : ""}style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>${e(title)}</title><style>
   @page{size:A4;margin:25mm 18mm}body{font:11pt/1.25 ${font};color:#292724;overflow-wrap:anywhere}h1{color:${colour};font-size:23pt}p,li,td{white-space:pre-wrap}table{width:100%;border-collapse:collapse;margin:14pt 0}td{border:1px solid #aaa;padding:7pt;vertical-align:top}tr{break-inside:avoid}.notice{border:1px solid #b6ac94;padding:10pt;color:#675c3b;font-size:9pt}.field{margin:5pt 0}thead{display:table-header-group}${layout}</style></head><body>
   <div class="notice">${e(notice)}</div>${presentation}<h1>${e(title)}</h1><p>${e(savedLine)}</p>
@@ -229,7 +237,7 @@ export async function renderDocument(
           }),
       ),
     ];
-    children.push(...docxBlocks(blocks, mode));
+    children.push(...docxBlocks(blocks, mode, Boolean(page.stationery)));
     if (page.stationery?.signatory)
       children.push(
         new Paragraph({
@@ -310,7 +318,11 @@ function multilineRuns(text: string) {
     .map((line, i) => new TextRun({ text: line, break: i ? 1 : 0 }));
 }
 
-export function docxBlocks(blocks: readonly PrintedBlock[], mode: RenderMode = "business_draft") {
+export function docxBlocks(
+  blocks: readonly PrintedBlock[],
+  mode: RenderMode = "business_draft",
+  branded = false,
+) {
   const children: (Paragraph | Table)[] = [];
   for (const block of blocks) {
     if (block.type === "table") {
@@ -348,7 +360,8 @@ export function docxBlocks(blocks: readonly PrintedBlock[], mode: RenderMode = "
       );
     else {
       const safe = xmlSafeText(block.text);
-      const part = guidePart(mode, { ...block, text: safe });
+      const safeBlock = { ...block, text: safe };
+      const part = letterheadAnswer(safeBlock, branded) ?? guidePart(mode, safeBlock);
       children.push(
         new Paragraph({
           children: part

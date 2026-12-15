@@ -1494,6 +1494,9 @@ test("everyday sales on a phone link a saved customer and item to a quotation, i
   const { page, unknown, errors, close } = await phone("/workspace/sales", f.respond);
   try {
     await ready(page);
+    await expect(
+      page.getByText(/Valo doesn’t take or verify these payments\. Use made-up details\./),
+    ).toBeVisible();
     const click = (name: string) => page.getByRole("button", { name, exact: true }).click({ timeout: 5000 });
     const form = page.getByTestId("sales-form");
     const save = async () => {
@@ -1558,8 +1561,12 @@ test("everyday sales on a phone link a saved customer and item to a quotation, i
     await record.getByRole("button", { name: "Create editable receipt" }).click();
     await expect(page).toHaveURL(new RegExp("/workspace/documents/" + DOCUMENT + "$"));
     assert.equal(f.draft?.content.fields.documentNumber, f.book.payments[0]!.receipt);
-    assert.match(f.draft!.content.blocks[0]!.text, /₦2,000/);
-    assert.match(f.draft!.content.blocks[0]!.text, /when this payment was recorded ₦3,001.00/);
+    const receipt = guidedDataFromBlocks(f.draft!.content.blocks);
+    assert.equal(receipt?.templateId, "TPL-03");
+    assert.equal(receipt?.values.receivedKobo, "200000");
+    assert.equal(receipt?.values.paymentMethod, "");
+    assert.equal(receipt?.values.acknowledgement, "");
+    assert.match(receipt!.values.notes!, /when this payment was recorded ₦3,001.00/);
     assert.equal(f.book.payments[0]!.documentId, DOCUMENT);
     assert.deepEqual(f.requests, [
       "save_item",
