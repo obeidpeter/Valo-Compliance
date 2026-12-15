@@ -28,7 +28,7 @@ import { EmptyState, ErrorState, Skel } from "@/components/states";
 import { editionMark, useDocumentEditions } from "@/components/document-edition";
 import { describeError, missingFields } from "@/lib/api";
 import { downloadAuthenticatedFile } from "@/lib/download-file";
-import { anotherFormLike, anotherLike } from "@/lib/document-copy";
+import { anotherFormLike, anotherLike, anotherTitle } from "@/lib/document-copy";
 import {
   availableConversions,
   convertGuidedDocument,
@@ -178,12 +178,12 @@ export function DocumentList({
     if (formStart) {
       setBusyAction("copy:" + d.id);
       startFormCopy.mutate(
-        { data: { templateId: formStart.templateId, title: d.title, formAnswers: formStart } },
+        { data: { templateId: formStart.templateId, title: anotherTitle(d), formAnswers: formStart } },
         opened,
       );
     } else if (start) {
       setBusyAction("copy:" + d.id);
-      createCopy.mutate({ data: { title: d.title, content: start } }, opened);
+      createCopy.mutate({ data: { title: anotherTitle(d), content: start } }, opened);
     }
   }
 

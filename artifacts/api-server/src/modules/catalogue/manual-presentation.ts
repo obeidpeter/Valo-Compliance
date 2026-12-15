@@ -3,6 +3,7 @@ import { isManualTemplate, type releasedManualEntries } from "../manual-library"
 import { manualLabourRetrievalUrl } from "../../platform/manual-labour-source";
 import { templateCategory, type ReleasedLibraryItem } from "./valo-catalogue";
 import { templatePreview } from "./template-preview";
+import { suggestedFileNumbers } from "./industry-selection";
 import { publicSummary } from "./summary";
 
 type PublicRevision = Awaited<ReturnType<typeof releasedManualEntries>>[number];
@@ -75,6 +76,25 @@ const publicSource = ({
 });
 export function manualResource(row: PublicRevision, released: readonly PublicRevision[] = []) {
   const regulatory = row.kind === "regulatory_article";
+  const suggestedFiles = regulatory
+    ? []
+    : suggestedFileNumbers(row.industry, row.title)
+        .flatMap((number) => {
+          const match = released.find(
+            (item) => isManualTemplate(item.kind) && registeredTemplate(item.title)?.id === number,
+          );
+          return match
+            ? [
+                {
+                  number,
+                  title: match.title,
+                  slug: match.slug,
+                  access: match.kind === "premium_template" ? ("premium" as const) : ("free" as const),
+                },
+              ]
+            : [];
+        })
+        .slice(0, 3);
   return {
     id: row.id,
     slug: row.slug,
@@ -100,6 +120,7 @@ export function manualResource(row: PublicRevision, released: readonly PublicRev
     sources: (row.regulatorySources ?? []).map(publicSource),
     ...change(row),
     ...guidanceRecord(row, released),
+    ...(suggestedFiles.length ? { suggestedFiles } : {}),
   };
 }
 export function manualCatalogue(row: CatalogueRow): ReleasedLibraryItem {

@@ -1,5 +1,48 @@
 # The signed-in workspace and its business profile.
 paths:
+  /workspace/sales:
+    get:
+      operationId: getSalesBook
+      responses:
+        "200":
+          description: Private bookkeeping for the signed-in business
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesBook" }
+        "401": { $ref: "#/components/responses/AuthError" }
+        "403": { $ref: "#/components/responses/AuthError" }
+        "429": { $ref: "#/components/responses/QuotaError" }
+    post:
+      operationId: changeSalesBook
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SalesChange" }
+      responses:
+        "200":
+          description: Private bookkeeping for the signed-in business
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesBook" }
+        "401": { $ref: "#/components/responses/AuthError" }
+        "403": { $ref: "#/components/responses/AuthError" }
+        "400": { $ref: "#/components/responses/AuthError" }
+        "404": { $ref: "#/components/responses/AuthError" }
+        "409": { $ref: "#/components/responses/AuthError" }
+        "429": { $ref: "#/components/responses/WriteLimit" }
+  /workspace/sales/summary:
+    get:
+      operationId: getSalesSummary
+      responses:
+        "200":
+          description: Private bookkeeping for the signed-in business
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SalesSummary" }
+        "401": { $ref: "#/components/responses/AuthError" }
+        "403": { $ref: "#/components/responses/AuthError" }
+        "429": { $ref: "#/components/responses/QuotaError" }
   /workspace:
     get:
       operationId: getWorkspace
@@ -35,6 +78,116 @@ paths:
         "409": { $ref: "#/components/responses/AuthError" }
         "429": { $ref: "#/components/responses/WriteLimit" }
 schemas:
+  BusinessLine:
+    type: object
+    additionalProperties: false
+    required: [description, quantity, unitPriceKobo]
+    properties:
+      description: { type: string, maxLength: 160 }
+      quantity: { type: string, pattern: '^(0|[1-9][0-9]{0,6})(\.[0-9]{1,3})?$' }
+      unitPriceKobo: { type: string, pattern: '^(0|[1-9][0-9]{0,17})$' }
+      itemId: { type: string, format: uuid }
+  BusinessContact:
+    type: object
+    additionalProperties: false
+    required: [id, name, contactType, address, contact, archived]
+    properties:
+      id: { type: string, format: uuid }
+      name: { type: string, maxLength: 160 }
+      contactType: { type: string, enum: [customer, supplier, both] }
+      address: { type: string, maxLength: 300 }
+      contact: { type: string, maxLength: 160 }
+      archived: { type: boolean }
+  BusinessItem:
+    type: object
+    additionalProperties: false
+    required: [id, name, itemType, unitPriceKobo, archived]
+    properties:
+      id: { type: string, format: uuid }
+      name: { type: string, maxLength: 160 }
+      itemType: { type: string, enum: [product, service] }
+      unitPriceKobo: { type: string, pattern: '^(0|[1-9][0-9]{0,17})$' }
+      archived: { type: boolean }
+  BusinessSale:
+    type: object
+    additionalProperties: false
+    required: [id, kind, reference, contactId, customer, issueDate, dueDate, lines, totalKobo, status]
+    properties:
+      id: { type: string, format: uuid }
+      kind: { type: string, enum: [quotation, invoice] }
+      reference: { type: string, maxLength: 160 }
+      contactId: { type: string, format: uuid }
+      customer: { type: string, maxLength: 160 }
+      issueDate: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }
+      dueDate: { type: string }
+      lines: { type: array, minItems: 1, maxItems: 25, items: { $ref: "#/components/schemas/BusinessLine" } }
+      totalKobo: { type: string, pattern: '^(0|[1-9][0-9]{0,17})$' }
+      status: { type: string, enum: [draft, sent, accepted, declined, converted, void] }
+      quoteId: { type: string, format: uuid }
+      voidReason: { type: string, maxLength: 300 }
+      documentId: { type: string, format: uuid }
+  BusinessPayment:
+    type: object
+    additionalProperties: false
+    required: [id, invoiceId, amountKobo, paidOn, reference, receipt]
+    properties:
+      id: { type: string, format: uuid }
+      invoiceId: { type: string, format: uuid }
+      amountKobo: { type: string, pattern: '^(0|[1-9][0-9]{0,17})$' }
+      paidOn: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }
+      reference: { type: string, maxLength: 160 }
+      receipt: { type: string, maxLength: 160 }
+      balanceAfterKobo: { type: string, pattern: '^(0|[1-9][0-9]{0,17})$', description: "Invoice balance when the payment was recorded. Later entries do not rewrite the receipt." }
+      voidReason: { type: string, maxLength: 300 }
+      documentId: { type: string, format: uuid }
+  SalesBook:
+    type: object
+    additionalProperties: false
+    required: [revision, contacts, items, sales, payments]
+    properties:
+      revision: { type: integer, minimum: 0, maximum: 2147483646 }
+      contacts: { type: array, items: { $ref: "#/components/schemas/BusinessContact" } }
+      items: { type: array, items: { $ref: "#/components/schemas/BusinessItem" } }
+      sales: { type: array, items: { $ref: "#/components/schemas/BusinessSale" } }
+      payments: { type: array, items: { $ref: "#/components/schemas/BusinessPayment" } }
+      stationery: { $ref: "#/components/schemas/DocumentStationery" }
+  SalesChange:
+    type: object
+    additionalProperties: false
+    required: [operation, expectedRevision]
+    properties:
+      operation: { type: string, enum: [save_contact, save_item, archive, restore, new_quote, new_invoice, mark_sent, accept, decline, invoice_quote, payment, reverse, void_sale, stationery, link_document] }
+      expectedRevision: { type: integer, minimum: 0, maximum: 2147483646 }
+      id: { type: string, format: uuid }
+      contactId: { type: string, format: uuid }
+      name: { type: string, maxLength: 160 }
+      contact: { type: string, maxLength: 160 }
+      address: { type: string, maxLength: 300 }
+      contactType: { type: string, enum: [customer, supplier, both] }
+      itemType: { type: string, enum: [product, service] }
+      unitPriceKobo: { type: string, pattern: '^(0|[1-9][0-9]{0,17})$' }
+      issueDate: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }
+      dueDate: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }
+      reference: { type: string, maxLength: 80 }
+      lines: { type: array, minItems: 1, maxItems: 25, items: { $ref: "#/components/schemas/BusinessLine" } }
+      amountKobo: { type: string, pattern: '^(0|[1-9][0-9]{0,17})$' }
+      paidOn: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }
+      reason: { type: string, maxLength: 300 }
+      stationery: { $ref: "#/components/schemas/DocumentStationery" }
+      documentId: { type: string, format: uuid }
+  SalesSummary:
+    type: object
+    additionalProperties: false
+    required: [month, outstandingKobo, overdueKobo, invoicedKobo, receivedKobo, unpaid, overdue, openQuotes]
+    properties:
+      month: { type: string }
+      outstandingKobo: { type: string }
+      overdueKobo: { type: string }
+      invoicedKobo: { type: string }
+      receivedKobo: { type: string }
+      unpaid: { type: integer }
+      overdue: { type: integer }
+      openQuotes: { type: integer }
   Profile:
     type: object
     additionalProperties: false
@@ -76,6 +229,7 @@ schemas:
           - { $ref: "#/components/schemas/Profile" }
           - { type: "null" }
       documentCount: { type: integer }
+      hasBusinessRecords: { type: boolean }
       recheck:
         description: Present when a new requirements check is offered (PRO-003). The business profile has changed an answer the check reads since the latest saved result, and that result was not worked out from the new answer. A change to the business name or the marketing choice alone offers nothing.
         $ref: "#/components/schemas/ProfileRecheck"

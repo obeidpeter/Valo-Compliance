@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import * as React from "react";
+import { screenDownload } from "@/lib/screen-download";
 import { ErrorBoundary } from "@/components/error-boundary";
 
 function LoadingApp() {
@@ -12,18 +13,14 @@ function LoadingApp() {
   );
 }
 
-// App reads window.location at module scope. Keep that module browser-only, and start
-// downloading its chunk immediately in the browser instead of waiting for hydration useEffect.
-if (typeof window !== "undefined") {
-  void import("./App");
-}
+// App reads window.location at module scope. Preload only in a browser.
+type ClientProps = { nonce?: string | undefined };
+const entry = screenDownload<ClientProps>(() => import("./App"));
+if (typeof window !== "undefined") entry.preload();
 
-const App = dynamic(() => import("./App"), {
-  ssr: false,
-  loading: LoadingApp,
-});
+const App = dynamic(() => entry.open(), { ssr: false, loading: LoadingApp });
 
-export default function ClientApp({ nonce }: { nonce?: string | undefined }) {
+export default function ClientApp({ nonce }: ClientProps) {
   const [mounted, setMounted] = React.useState(false);
   React.useEffect(() => {
     setMounted(true);

@@ -4,6 +4,7 @@ import {
   Paragraph,
   TextRun,
   Table,
+  ImageRun,
   TableRow,
   TableCell,
   Header,
@@ -11,6 +12,8 @@ import {
   PageNumber,
   WidthType,
 } from "docx";
+import { STATIONERY_COLOURS, type Stationery } from "@workspace/valo-core/sales";
+import { logoPng } from "./stationery-logo";
 import { chromium, type Browser, type BrowserContext } from "playwright";
 import { documentInput } from "./valo-validation";
 import {
@@ -22,6 +25,7 @@ import {
   PURCHASE_NOTICE,
   TEMPLATE_NOTICE,
   guidePart,
+  letterheadAnswer,
   printedPage,
   usesFormLayout,
   type PrintedBlock,
@@ -67,7 +71,11 @@ export function escapeHtml(text: string) {
  * Every other cell may break anywhere, as before, so that no long word overflows the page.
  */
 export const printsWhole = (cell: string) => cell.length <= 32 && /^₦?\d[\d,]*(\.\d+)?$/.test(cell);
-export function blocksHtml(blocks: readonly PrintedBlock[], mode: RenderMode = "business_draft") {
+export function blocksHtml(
+  blocks: readonly PrintedBlock[],
+  mode: RenderMode = "business_draft",
+  branded = false,
+) {
   const e = escapeHtml;
   const cells = (row: string[], tag: "td" | "th") =>
     row.map((cell) => `<${tag}${printsWhole(cell) ? ' class="whole"' : ""}>${e(cell)}</${tag}>`).join("");
@@ -89,7 +97,7 @@ export function blocksHtml(blocks: readonly PrintedBlock[], mode: RenderMode = "
                 .join("")}</ul>`
             : ((part) =>
                 part ? `<p><strong>${e(part.name)}</strong>${e(part.rest)}</p>` : `<p>${e(block.text)}</p>`)(
-                guidePart(mode, block),
+                letterheadAnswer(block, branded) ?? guidePart(mode, block),
               ),
     )
     .join("");
@@ -107,20 +115,86 @@ function buildControlledHtml(
   const { notice, title, savedLine, fields, blocks: printed } = page;
   const e = escapeHtml;
   const font = content.formatting.font === "serif" ? "Georgia, serif" : "Arial, sans-serif";
-  const colour = content.formatting.accent === "forest" ? "#214d3b" : "#292724";
-  const blocks = blocksHtml(printed, mode);
+  const brand = page.stationery;
+  const colour = brand
+    ? "#" + STATIONERY_COLOURS[brand.colour]
+    : content.formatting.accent === "forest"
+      ? "#214d3b"
+      : "#292724";
+  const presentation = brand
+    ? '<div style="margin-top:18pt;break-inside:avoid;text-align:' +
+      (brand.layout === "letterhead" ? "center" : "left") +
+      ";padding:8pt;color:" +
+      (brand.layout === "band"
+        ? "white;background:" + colour
+        : colour + ";border-bottom:2pt solid " + colour) +
+      '">' +
+      (brand.logoRgb
+        ? '<img width="56" height="56" alt="" src="data:image/png;base64,' +
+          logoPng(brand.logoRgb).toString("base64") +
+          '"><br>'
+        : "") +
+      '<strong style="font-size:16pt">' +
+      e(brand.heading) +
+      "</strong>" +
+      (brand.address ? "<br>" + e(brand.address) : "") +
+      "</div>"
+    : "";
+  const signatory = brand?.signatory
+    ? '<p style="margin-top:22pt;border-top:1pt solid ' +
+      colour +
+      ';padding-top:6pt">Prepared by ' +
+      e(brand.signatory) +
+      "</p>"
+    : "";
+  const blocks = blocksHtml(printed, mode, Boolean(brand));
   const layout =
     (usesFormLayout(printed) ? FORM_LAYOUT_STYLE : "") +
-    (blocks.includes(' class="whole"') ? WHOLE_CELL_STYLE : "");
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>${e(title)}</title><style>
+    (blocks.includes(' class="whole"') ? WHOLE_CELL_STYLE : "") +
+    (brand
+      ? `p{margin:4pt 0}h1{margin:12pt 0 6pt}table{margin:10pt 0}td,th{padding:5pt}th{color:${colour}}p strong{color:${colour};font-size:10pt}`
+      : "");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; ${brand?.logoRgb ? "img-src data:; " : ""}style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>${e(title)}</title><style>
   @page{size:A4;margin:25mm 18mm}body{font:11pt/1.25 ${font};color:#292724;overflow-wrap:anywhere}h1{color:${colour};font-size:23pt}p,li,td{white-space:pre-wrap}table{width:100%;border-collapse:collapse;margin:14pt 0}td{border:1px solid #aaa;padding:7pt;vertical-align:top}tr{break-inside:avoid}.notice{border:1px solid #b6ac94;padding:10pt;color:#675c3b;font-size:9pt}.field{margin:5pt 0}thead{display:table-header-group}${layout}</style></head><body>
-  <div class="notice">${e(notice)}</div><h1>${e(title)}</h1><p>${e(savedLine)}</p>
+  <div class="notice">${e(notice)}</div>${presentation}<h1>${e(title)}</h1><p>${e(savedLine)}</p>
   ${fields.map(({ name, value }) => `<div class="field"><strong>${e(name)}:</strong> ${e(value)}</div>`).join("")}
-  ${blocks}</body></html>`;
+  ${blocks}${signatory}</body></html>`;
 }
 export function controlledHtml(raw: unknown, revision: number, mode: RenderMode = "business_draft") {
   const document = documentInput.parse(raw);
   return buildControlledHtml(document.content, printedPage(document, revision, mode), mode);
+}
+function wordLetterhead(brand: Stationery) {
+  const colour = STATIONERY_COLOURS[brand.colour];
+  const colourText = brand.layout === "band" ? "FFFFFF" : colour;
+  return new Paragraph({
+    ...(brand.layout === "band"
+      ? { shading: { fill: colour } }
+      : { border: { bottom: { style: "single", size: 10, color: colour } } }),
+    alignment: brand.layout === "letterhead" ? "center" : "left",
+    spacing: { before: 240, after: 200 },
+    children: [
+      ...(brand.logoRgb
+        ? [
+            new ImageRun({
+              type: "png",
+              data: logoPng(brand.logoRgb),
+              transformation: { width: 56, height: 56 },
+            }),
+          ]
+        : []),
+      new TextRun({
+        text: xmlSafeText(brand.heading),
+        bold: true,
+        size: 32,
+        color: colourText,
+        ...(brand.logoRgb ? { break: 1 } : {}),
+      }),
+      ...(brand.address
+        ? [new TextRun({ text: xmlSafeText(brand.address), break: 1, color: colourText })]
+        : []),
+    ],
+  });
 }
 export async function renderDocument(
   raw: unknown,
@@ -138,12 +212,17 @@ export async function renderDocument(
     const safeSavedLine = xmlSafeText(savedLine);
     const children: (Paragraph | Table)[] = [
       new Paragraph({ text: safeNotice }),
+      ...(page.stationery ? [wordLetterhead(page.stationery)] : []),
       new Paragraph({
         heading: "Title",
         children: [
           new TextRun({
             text: safeTitle,
-            color: content.formatting.accent === "forest" ? "214d3b" : "292724",
+            color: page.stationery
+              ? STATIONERY_COLOURS[page.stationery.colour]
+              : content.formatting.accent === "forest"
+                ? "214d3b"
+                : "292724",
           }),
         ],
       }),
@@ -158,7 +237,15 @@ export async function renderDocument(
           }),
       ),
     ];
-    children.push(...docxBlocks(blocks, mode));
+    children.push(...docxBlocks(blocks, mode, Boolean(page.stationery)));
+    if (page.stationery?.signatory)
+      children.push(
+        new Paragraph({
+          spacing: { before: 360 },
+          border: { top: { style: "single", size: 6, color: STATIONERY_COLOURS[page.stationery.colour] } },
+          text: xmlSafeText("Prepared by " + page.stationery.signatory),
+        }),
+      );
     return Packer.toBuffer(
       new Document({
         creator: "Valo",
@@ -231,7 +318,11 @@ function multilineRuns(text: string) {
     .map((line, i) => new TextRun({ text: line, break: i ? 1 : 0 }));
 }
 
-export function docxBlocks(blocks: readonly PrintedBlock[], mode: RenderMode = "business_draft") {
+export function docxBlocks(
+  blocks: readonly PrintedBlock[],
+  mode: RenderMode = "business_draft",
+  branded = false,
+) {
   const children: (Paragraph | Table)[] = [];
   for (const block of blocks) {
     if (block.type === "table") {
@@ -269,7 +360,8 @@ export function docxBlocks(blocks: readonly PrintedBlock[], mode: RenderMode = "
       );
     else {
       const safe = xmlSafeText(block.text);
-      const part = guidePart(mode, { ...block, text: safe });
+      const safeBlock = { ...block, text: safe };
+      const part = letterheadAnswer(safeBlock, branded) ?? guidePart(mode, safeBlock);
       children.push(
         new Paragraph({
           children: part

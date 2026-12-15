@@ -64,6 +64,7 @@ export async function startRealApi(t: TestContext, accounts: readonly string[]) 
   const { default: app } = await import("../app");
   const { pool } = await import("@workspace/db");
   const { resolveWorkspace } = await import("../modules/workspaces");
+  const { workerPaused } = await import("../platform/worker-topology");
   const { executeExport, getExport } = await import("../modules/exports");
   const server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
@@ -91,6 +92,7 @@ export async function startRealApi(t: TestContext, accounts: readonly string[]) 
         // function, after the page has its answer, so the page shows it waiting and then ready.
         if (
           account &&
+          !workerPaused() &&
           method === "POST" &&
           /^\/v1\/documents\/[^/]+\/exports$/.test(path) &&
           reply.status() === 202

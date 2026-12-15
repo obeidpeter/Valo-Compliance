@@ -13,8 +13,12 @@ const WORKS = [
       : "Make invoices, quotations, receipts and payment reminders in a private editor that keeps every earlier version. Download your own documents as PDF or Word files.",
   ],
   [
+    "Sales records",
+    "Keep customers and items together, record each payment against an invoice and see who still owes you. These are records you keep yourself. No money is transferred.",
+  ],
+  [
     "Requirements check",
-    "Answer questions about your business. Each result says why it may apply and what is missing, and links to the official source.",
+    "See which topics are available before you answer any questions. Each result explains why it may apply, lists what is missing and links to its source.",
   ],
   [
     "Tasks and reminders",
@@ -24,7 +28,7 @@ const WORKS = [
   ],
   [
     "Drafting assistant",
-    "Optional help from AI in writing a first version from your own details. It runs only when you ask for it and agree. You review everything before it becomes a document.",
+    "The assistant screen tells you whether drafting help is available. It takes a request only with your agreement, and you can always write a document yourself.",
   ],
 ];
 const NOT = [
@@ -57,6 +61,25 @@ export default function About() {
           </ul>
         </section>
         <section>
+          <h2 className="eyebrow">Who is responsible?</h2>
+          <p className="mt-4 leading-relaxed">
+            Valo is independent. Its editors prepare practical guides and its owner checks the sources for
+            each regulatory article published by hand. Read the note on each guide to see how that version was
+            checked.
+          </p>
+          <p className="mt-3 leading-relaxed">
+            If a source changes, send the page and the official link to the team. Staff can hold an item for
+            review. A guide explains a topic, while a personalised result uses only the rules currently
+            available for your answers.
+          </p>
+          <div className="mb-8 mt-3 flex flex-wrap gap-x-5 text-sm font-medium text-primary underline underline-offset-4">
+            <PublicLink href="/updates" className="py-3">
+              Updates and review process
+            </PublicLink>
+            <PublicLink href="/contact?topic=content_issue" className="py-3">
+              Suggest a correction
+            </PublicLink>
+          </div>
           <h2 className="eyebrow">What Valo is not</h2>
           <ul className="mt-4 grid gap-3">
             {NOT.map((n) => (

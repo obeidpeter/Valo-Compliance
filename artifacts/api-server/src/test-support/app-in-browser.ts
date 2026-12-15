@@ -99,7 +99,7 @@ const library: Record<string, string> = {
 export type Api = (route: Route, method: string, path: string, query: URLSearchParams) => Promise<void>;
 
 /** Serves the app with the stand-in identity, and opens its pages on an emulated phone. */
-export async function startApp(account: keyof typeof identities) {
+export async function startApp(account: keyof typeof identities, settings: { workerPaused?: boolean } = {}) {
   const modules: Record<string, string> = { ...library, "@clerk/react": identities[account] };
   const bundle = await build({
     stdin: { contents: fixture, loader: "tsx", resolveDir: front },
@@ -110,7 +110,11 @@ export async function startApp(account: keyof typeof identities) {
     format: "iife",
     jsx: "automatic",
     alias: { "@": resolve(front, "src") },
-    define: { "process.env": "{}" },
+    define: {
+      "process.env": settings.workerPaused
+        ? JSON.stringify({ NEXT_PUBLIC_VALO_WORKER_PAUSED: "true" })
+        : "{}",
+    },
     logLevel: "silent",
     plugins: [
       {

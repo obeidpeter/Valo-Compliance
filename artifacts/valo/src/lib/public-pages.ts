@@ -25,6 +25,41 @@ export const publicPages: Record<string, { title: string; description: string }>
     description:
       "Ask Valo staff about registration, tax, accounting, employment, legal, privacy or sector approvals. An enquiry does not book an appointment or pass you to a provider.",
   },
+  "/glossary": {
+    title: "Business terms in plain English — Valo",
+    description:
+      "Look up everyday business words and Nigerian agency names. See an example and find the next step for each term.",
+  },
+  "/updates": {
+    title: "Guide updates and corrections — Valo",
+    description:
+      "See the latest dated changes to published guides, how Valo checks sources and how to flag an error.",
+  },
+  "/free-invoice-template-nigeria": {
+    title: "Free invoice template for Nigeria — Valo",
+    description:
+      "Try an itemised invoice in naira, learn where the balance comes from and start your own invoice.",
+  },
+  "/quotation-template-nigeria": {
+    title: "Quotation template for Nigeria — Valo",
+    description:
+      "Price a job, show what is included and follow an accepted quotation through to a customer invoice.",
+  },
+  "/employment-contract-nigeria": {
+    title: "Preparing an employment contract in Nigeria — Valo",
+    description:
+      "Compare an offer letter with an employment contract and collect the details to review with a qualified adviser.",
+  },
+  "/business-registration-nigeria": {
+    title: "Business registration in Nigeria — Valo",
+    description:
+      "Organise the details of your business, find guidance on business names and check the official source before you act.",
+  },
+  "/nafdac-preparation": {
+    title: "Preparing for a NAFDAC enquiry — Valo",
+    description:
+      "Organise your product information and find relevant guides and sources before contacting NAFDAC.",
+  },
   "/about": {
     title: "About Valo",
     description: "What Valo does for small businesses in Nigeria, and what it is not.",

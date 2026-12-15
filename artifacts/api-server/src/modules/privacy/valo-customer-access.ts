@@ -20,6 +20,7 @@ import {
   valoFileAssets,
   valoEvents,
   valoSavedTemplates,
+  valoBusinessRecords,
   valoSupportCases,
   valoSupportMessages,
   valoConsentChanges,
@@ -242,6 +243,7 @@ async function snapshotExport(
       if (sink) await sink(JSON.stringify(header).slice(0, -1) + ',"data":{');
       const tables = {
         savedTemplates: valoSavedTemplates,
+        businessRecords: valoBusinessRecords,
         profileVersions: valoProfileVersions,
         documents: valoDocuments,
         documentRevisions: valoDocumentRevisions,

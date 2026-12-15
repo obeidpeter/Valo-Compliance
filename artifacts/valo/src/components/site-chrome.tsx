@@ -30,7 +30,12 @@ export const NAV = [
     under: ["/compliance", "/resources", "/industries"],
   },
   { id: "pricing", href: "/pricing", label: "Pricing", under: ["/pricing"] },
-  { id: "help", href: "/help", label: "Help", under: ["/help", "/contact", "/support", "/account-access"] },
+  {
+    id: "help",
+    href: "/help",
+    label: "Help",
+    under: ["/help", "/glossary", "/updates", "/contact", "/support", "/account-access"],
+  },
 ] as const;
 
 /** An unavailable check should lead to reading, on both the public and signed-in site shells. */
@@ -66,6 +71,8 @@ export const FOOTER_COLUMNS = [
     title: "Help",
     links: [
       ["/help", "Help centre"],
+      ["/glossary", "Business glossary"],
+      ["/updates", "Guide updates"],
       ["/contact", "Contact us"],
       ["/account-access", "Trouble signing in"],
     ],

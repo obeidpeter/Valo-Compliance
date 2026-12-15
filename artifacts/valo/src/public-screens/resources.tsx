@@ -25,6 +25,7 @@ import {
   KIND_LABEL,
   PlainText,
   ResourceCard,
+  citationLabel,
   estimateReadingMinutes,
   plainTextHeadings,
   resourceCheckLabel,
@@ -275,6 +276,16 @@ export function Resources({ initial }: { initial?: ResourceSummary[] | undefined
 
 /** A released resource, starting from what the server read. When the server found none, the page says
  * so at once while the browser checks again. */
+function groupedSources(rows: ReleasedResource["sources"]) {
+  const groups = new Map<string, { s: ReleasedResource["sources"][number]; i: number }[]>();
+  rows.forEach((s, i) => {
+    const url = s.url.split("#")[0] ?? s.url;
+    const group = groups.get(url) ?? [];
+    group.push({ s, i });
+    groups.set(url, group);
+  });
+  return [...groups.values()];
+}
 function PracticalGuideActions({
   guide,
   initial,
@@ -466,6 +477,43 @@ export function ResourceDetail({
                 className="mt-10 grid max-w-[68ch] gap-5 border-t border-border pt-7 text-[1.05rem] leading-[1.75]"
               />
               {practicalStart && <PracticalGuideActions guide={practicalStart} initial={initialTemplates} />}
+              {!practicalStart && r.kind !== "guidance" && !!r.suggestedFiles?.length && (
+                <section className="surface mt-7 p-5" aria-labelledby="guide-tools">
+                  <h2 id="guide-tools" className="font-display text-2xl">
+                    Put this guide to work
+                  </h2>
+                  <ul className="mt-3 divide-y divide-border">
+                    {r.suggestedFiles.map((file) => (
+                      <li key={file.number}>
+                        <Link
+                          href={"/library/" + encodeURIComponent(file.slug)}
+                          className="flex min-h-12 flex-wrap items-center justify-between gap-2 py-2 text-sm font-medium text-primary hover:underline"
+                        >
+                          <span>{file.title}</span>
+                          <span className="flex items-center gap-2">
+                            {file.access === "free" ? "Free" : "View price and licence"}{" "}
+                            <ArrowRight aria-hidden className="size-4" />
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {r.kind === "guidance" && !r.relatedTemplates?.length && (
+                <div className="mt-6 border-t border-border pt-5">
+                  <h2 className="font-display text-2xl">Keep a record</h2>
+                  <p className="mt-2 text-sm">
+                    Keep the source, its date and any questions for the authority together.
+                  </p>
+                  <Link
+                    className="mt-2 inline-flex min-h-11 items-center text-primary underline"
+                    href="/library?type=template&q=Compliance%20evidence%20checklist"
+                  >
+                    Find an evidence checklist
+                  </Link>
+                </div>
+              )}
               {r.industrySlugs.length > 0 && (
                 <nav aria-label="Related industries" className="mt-5 flex flex-wrap gap-3">
                   {r.industrySlugs.map((industry) => (
@@ -569,38 +617,51 @@ export function ResourceDetail({
               {(r.sources.length > 0 || (r.publicationMethod !== "manual" && r.kind !== "guide")) && (
                 <div id="resource-sources" className="surface scroll-mt-24 p-5">
                   <p className="eyebrow">Sources</p>
+                  {r.sources.length > 0 && (
+                    <p className="mt-2 text-sm font-medium">
+                      {citationLabel(r.sources.length, groupedSources(r.sources).length)}
+                    </p>
+                  )}
                   {r.sources.length ? (
                     <ul className="mt-3 divide-y divide-border">
-                      {r.sources.map((s, i) => (
-                        <li key={i} className="py-3">
-                          <a
-                            href={safeExternalHref(s.url)}
-                            target="_blank"
-                            rel="noopener noreferrer nofollow"
-                            className="group flex items-start justify-between gap-3"
-                            data-testid={"link-resource-source-" + i}
-                          >
-                            <span>
-                              <span className="block text-sm font-medium group-hover:underline">
-                                {s.title}
-                              </span>
-                              <span className="block text-xs text-muted-foreground">{s.locator}</span>
-                              {sourceLine(s) && (
-                                <span
-                                  className="block text-xs text-muted-foreground"
-                                  data-testid={"text-resource-source-issuer-" + i}
-                                >
-                                  {sourceLine(s)}
+                      {groupedSources(r.sources).flatMap((group) =>
+                        group.map(({ s, i }, index) => (
+                          <li key={i} className="py-3">
+                            <a
+                              href={safeExternalHref(s.url)}
+                              target="_blank"
+                              rel="noopener noreferrer nofollow"
+                              className="group flex items-start justify-between gap-3"
+                              data-testid={"link-resource-source-" + i}
+                            >
+                              <span>
+                                <span className="block text-sm font-medium group-hover:underline">
+                                  {index > 0 ? (
+                                    <>
+                                      <span className="sr-only">{s.title} · </span>Same document
+                                    </>
+                                  ) : (
+                                    s.title
+                                  )}
                                 </span>
-                              )}
-                            </span>
-                            <ExternalLink
-                              className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
-                              aria-hidden
-                            />
-                          </a>
-                        </li>
-                      ))}
+                                <span className="block text-xs text-muted-foreground">{s.locator}</span>
+                                {sourceLine(s) && (
+                                  <span
+                                    className="block text-xs text-muted-foreground"
+                                    data-testid={"text-resource-source-issuer-" + i}
+                                  >
+                                    {sourceLine(s)}
+                                  </span>
+                                )}
+                              </span>
+                              <ExternalLink
+                                className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                                aria-hidden
+                              />
+                            </a>
+                          </li>
+                        )),
+                      )}
                     </ul>
                   ) : (
                     <p className="mt-2 text-sm text-muted-foreground">This guide lists no sources.</p>
@@ -616,6 +677,24 @@ export function ResourceDetail({
               >
                 <p className="whitespace-pre-line">{r.disclosure}</p>
               </Notice>
+              <nav
+                className="no-print grid gap-2 border-t border-border pt-4 text-sm font-medium text-primary underline underline-offset-4"
+                aria-label="Check this guide"
+              >
+                <Link className="py-2" href="/updates">
+                  Guide updates and corrections
+                </Link>
+                <Link
+                  className="py-2"
+                  data-testid="link-report-guide"
+                  href={"/contact?topic=content_issue&article=" + encodeURIComponent(r.slug)}
+                >
+                  Report an error in this guide
+                </Link>
+                <Link className="py-2" href="/glossary">
+                  Look up a business term
+                </Link>
+              </nav>
             </aside>
           </article>
         ) : null}

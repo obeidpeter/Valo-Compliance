@@ -1,3 +1,5 @@
+import { Letterhead } from "./letterhead";
+import { STATIONERY_COLOURS } from "@workspace/valo-core/sales";
 import { Fragment } from "react";
 import type { CanonicalDocument } from "@workspace/api-client-react";
 import type { FormText } from "@workspace/valo-core/form-text";
@@ -6,8 +8,8 @@ import { GUIDED_PREFIX } from "@workspace/valo-core/guided-runtime";
 import { compileForm, type FormPiece } from "@workspace/valo-core/guided-runtime-v2";
 import { GUIDED_SPECS_V2 } from "@workspace/valo-core/guided-specs-v2";
 import type { GuidedDataV2 } from "@workspace/valo-core/guided-v2";
-import { printedPage, type PrintedBlock } from "@workspace/valo-core/printed-page";
-import { finishedFileState } from "@/lib/api";
+import { letterheadAnswer, type PrintedBlock } from "@workspace/valo-core/printed-page";
+import { previewPage } from "@/lib/guided-prefill";
 import { cn } from "@/lib/utils";
 
 /**
@@ -48,7 +50,7 @@ const fromAnswers = (block: PrintedBlock | undefined) => Boolean(block?.id.start
 /**
  * The editor's preview: the document's printed page, drawn from the same description as its Word
  * file and its PDF (docs/architecture/editor.md, EDT-002). It shows what the file would print now:
- * the finished notice when the document is complete, the draft notice otherwise.
+ * the finished notice when the document is saved and complete, the draft notice otherwise.
  */
 export function DocPreview({
   title,
@@ -58,13 +60,16 @@ export function DocPreview({
 }: {
   title: string;
   content: CanonicalDocument;
-  revision: number;
+  revision: number | null;
   /** A form document's released wording, which says whether every slot is filled. */
   formText?: FormText | null;
 }) {
-  const accent = content.formatting.accent === "forest" ? "hsl(var(--primary))" : "hsl(var(--foreground))";
-  const finished = finishedFileState(content, formText) === "complete";
-  const page = printedPage({ title, content }, revision, finished ? "business_finished" : "business_draft");
+  const accent = content.formatting.stationery
+    ? "#" + STATIONERY_COLOURS[content.formatting.stationery.colour]
+    : content.formatting.accent === "forest"
+      ? "hsl(var(--primary))"
+      : "hsl(var(--foreground))";
+  const page = previewPage(title, content, revision, formText);
   const places = answerPlaces(content, formText);
   return (
     <article
@@ -75,12 +80,14 @@ export function DocPreview({
       style={{ overflowWrap: "anywhere" }}
       data-testid="preview-doc"
     >
-      <p
-        className="rounded-xl border border-border px-4 py-3 font-sans text-xs leading-relaxed text-muted-foreground"
-        data-testid="preview-notice"
-      >
-        {page.notice}
-      </p>
+      <div className="preview-notice-row">
+        <p
+          className="rounded-xl border border-border px-4 py-3 font-sans text-xs leading-relaxed text-muted-foreground"
+          data-testid="preview-notice"
+        >
+          {page.notice}
+        </p>
+      </div>
       <p
         className="mt-1.5 font-sans text-[0.7rem] text-muted-foreground"
         data-preview-mark
@@ -88,7 +95,11 @@ export function DocPreview({
       >
         Added by Valo to every page of the file. It cannot be removed.
       </p>
-      <div className="mt-6 h-1 w-16 rounded-full" style={{ background: accent }} />
+      {page.stationery ? (
+        <Letterhead style={page.stationery} />
+      ) : (
+        <div className="mt-6 h-1 w-16 rounded-full" style={{ background: accent }} />
+      )}
       <h2 className="mt-6 text-3xl leading-tight" style={{ color: accent }}>
         {page.title}
       </h2>
@@ -96,7 +107,12 @@ export function DocPreview({
         {page.savedLine}
       </p>
       {page.fields.length > 0 && (
-        <dl className="mt-6 grid gap-x-8 gap-y-2 font-sans text-sm sm:grid-cols-2">
+        <dl
+          className={cn(
+            "mt-6 grid gap-x-8 gap-y-2 font-sans text-sm",
+            page.fields.length > 1 && "sm:grid-cols-2",
+          )}
+        >
           {page.fields.map((field) => (
             <div
               key={field.name}
@@ -116,9 +132,15 @@ export function DocPreview({
         </dl>
       )}
       {/* Keep a wide table inside its own scroll region so other blocks still wrap to the sheet. */}
-      <div className="mt-8 grid grid-cols-1 gap-4 text-[1.05rem] leading-relaxed">
+      <div
+        className={cn(
+          "preview-blocks mt-8 grid grid-cols-1 text-[1.05rem] leading-relaxed",
+          page.stationery ? "gap-2.5" : "gap-4",
+        )}
+      >
         {page.blocks.map((b, index) => {
           const cells = places?.[b.id];
+          const answer = letterheadAnswer(b, Boolean(page.stationery));
           const drawn =
             b.type === "heading" ? (
               // The document's title is this page's second-level heading, so a form's own headings
@@ -181,6 +203,13 @@ export function DocPreview({
                   </tbody>
                 </table>
               </div>
+            ) : answer ? (
+              <p className="whitespace-pre-wrap">
+                <strong className="mr-1 text-[0.96em]" style={{ color: accent }}>
+                  {answer.name}
+                </strong>
+                {answer.rest}
+              </p>
             ) : (
               // An empty paragraph prints nothing, as in the files; it keeps its line.
               <p className="min-h-[1.5em] whitespace-pre-wrap">
@@ -211,6 +240,11 @@ export function DocPreview({
           );
         })}
       </div>
+      {page.stationery?.signatory && (
+        <p className="preview-sign-off mt-6 border-t pt-3 text-sm" style={{ borderColor: accent }}>
+          Prepared by {page.stationery.signatory}
+        </p>
+      )}
     </article>
   );
 }

@@ -1,23 +1,26 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { ArrowRight } from "lucide-react";
 import { DocPreview } from "@/components/document-preview";
 import { PublicLink as Link } from "@/components/public-link";
 import { formatCount, formatNaira } from "@/lib/format";
 import { buildPublicSampleDocuments, publicSampleInvoiceData } from "@/lib/sample-documents";
 import { signUpFor } from "@/lib/start";
+import { useSampleSale } from "./sample-sale";
 import { cn } from "@/lib/utils";
 
 export default function SampleDocumentPreviewPanel() {
-  const [cartons, setCartons] = useState(3);
-  const samples = useMemo(() => buildPublicSampleDocuments(cartons), [cartons]);
+  const { cartons, setCartons, linked, preview, show, payment } = useSampleSale();
+  const samples = useMemo(
+    () => buildPublicSampleDocuments(cartons, linked ? payment : undefined),
+    [cartons, linked, payment],
+  );
   const total = (publicSampleInvoiceData(cartons).tables.items ?? []).reduce(
     (sum, item) => sum + Number(item.quantity) * Number(item.unitPriceKobo),
     0,
   );
-  const [activeId, setActiveId] = useState(samples[0]!.id);
-  const current = samples.find((item) => item.id === activeId) ?? samples[0]!;
+  const current = samples.find((item) => item.taskId === preview) ?? samples[0]!;
 
   return (
     <div className="surface mt-4 p-3 sm:p-7">
@@ -37,12 +40,12 @@ export default function SampleDocumentPreviewPanel() {
               type="button"
               aria-pressed={sample.id === current.id}
               className={cn(
-                "rounded-full px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                "min-h-11 rounded-full px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                 sample.id === current.id
                   ? "bg-foreground text-background"
                   : "text-muted-foreground hover:text-foreground",
               )}
-              onClick={() => setActiveId(sample.id)}
+              onClick={() => show(sample.taskId)}
               data-testid={"tab-sample-" + sample.taskId}
             >
               {sample.label}
@@ -51,7 +54,7 @@ export default function SampleDocumentPreviewPanel() {
         </div>
       </div>
 
-      {current.taskId === "invoice" && (
+      {(current.taskId === "invoice" || (current.taskId === "quotation" && linked)) && (
         <div className="mt-4 grid items-center gap-x-5 text-sm sm:grid-cols-[auto_1fr_auto]">
           <label htmlFor="sample-cartons">Try changing the number of cartons</label>
           <input
@@ -68,7 +71,7 @@ export default function SampleDocumentPreviewPanel() {
           </output>
         </div>
       )}
-      <div className="mt-5 max-h-[30rem] overflow-y-auto rounded-2xl border border-border bg-sidebar/40 p-2 sm:p-5">
+      <div className="mt-5 md:max-h-[30rem] md:overflow-y-auto rounded-2xl border border-border bg-sidebar/40 p-2 sm:p-5">
         <DocPreview title={current.title} content={current.content} revision={1} />
       </div>
 

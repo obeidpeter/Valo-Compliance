@@ -356,7 +356,7 @@ export function NameQuestionsNeedSignIn({
       data-testid="rule-questions-businessName-sign-in"
     >
       <p className="eyebrow">{titles.length > 1 ? "For these requirements" : "For one requirement"}</p>
-      <h3 id="rule-businessName-sign-in" className="-mt-2 font-medium">
+      <h3 tabIndex={-1} id="rule-businessName-sign-in" className="-mt-2 font-medium">
         {titles.join("; ")}
       </h3>
       <p className="text-sm leading-relaxed text-muted-foreground">

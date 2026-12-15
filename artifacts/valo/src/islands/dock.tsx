@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { listCheckerRulesInUse } from "@workspace/api-client-react";
 import { BOTTOM_BAR } from "@/components/menu-panel";
 import { DOCK_BUTTON } from "@/components/site-chrome";
 import { basePath } from "@/lib/env";
@@ -10,19 +11,51 @@ import { useIdentity } from "./identity-store";
 
 /** The phone's bar: one button for documents and one for requirements, of equal weight (WEB-001).
  * Both lead into the browser app, so both are plain links. */
-export function MobileDock({ browseOnly }: { browseOnly: boolean }) {
+export function MobileDock({ browseOnly, topics }: { browseOnly: boolean; topics: string[] | null }) {
   const router = useRouter();
   const signedIn = useIdentity().status === "signed-in";
   const home = usePathname() === "/";
   const [pastIntroduction, setPastIntroduction] = useState(false);
-  // Update the server-rendered navigation and homepage together after a suspended tab resumes.
+  // A short absence needs just the small public list. Refresh the server-rendered
+  // page only on a coverage change, reconnection after a failure, or a long absence.
   useEffect(() => {
-    const refresh = () => {
-      if (document.visibilityState === "visible") router.refresh();
+    let hiddenAt = 0;
+    let check: AbortController | undefined;
+    function onVisibility() {
+      check?.abort();
+      if (document.visibilityState !== "visible" || navigator.onLine === false) {
+        hiddenAt = Date.now();
+        return;
+      }
+      const longAbsence = hiddenAt > 0 && Date.now() - hiddenAt >= 300_000;
+      hiddenAt = 0;
+      if (longAbsence) {
+        router.refresh();
+        return;
+      }
+      const active = new AbortController();
+      check = active;
+      void listCheckerRulesInUse({ signal: active.signal, credentials: "omit", cache: "no-store" }).then(
+        (reply) => {
+          if (
+            !active.signal.aborted &&
+            JSON.stringify(reply.rules?.map((r) => r.title)) !== JSON.stringify(topics)
+          )
+            router.refresh();
+        },
+        () => {
+          if (!active.signal.aborted && topics !== null && navigator.onLine !== false) router.refresh();
+        },
+      );
+    }
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("online", onVisibility);
+    return () => {
+      check?.abort();
+      window.removeEventListener("online", onVisibility);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
-    document.addEventListener("visibilitychange", refresh);
-    return () => document.removeEventListener("visibilitychange", refresh);
-  }, [router]);
+  }, [router, topics]);
   useEffect(() => {
     if (!home) {
       setPastIntroduction(false);

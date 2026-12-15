@@ -259,7 +259,10 @@ export async function releasedResource(slug: string) {
     const [row] = await releasedManualEntries(slug);
     if (!row || isManualTemplate(row.kind)) return null;
     // Its related templates are shown only while they are released (docs/architecture/guidance-record.md).
-    const released = row.relatedTemplates?.length ? await releasedManualEntries({ summaryOnly: true }) : [];
+    const released =
+      row.relatedTemplates?.length || row.kind !== "regulatory_article"
+        ? await releasedManualEntries({ summaryOnly: true })
+        : [];
     return manualResource(row, released);
   }
   const row = (await liveReleasedVersions()).find(

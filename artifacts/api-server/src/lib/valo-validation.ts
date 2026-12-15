@@ -5,6 +5,7 @@ import {
   CreateSupportTicketBody,
 } from "@workspace/api-zod";
 import { synchronizeFinancialBlocks } from "@workspace/valo-core/money";
+import { validLogoPixels } from "@workspace/valo-core/sales";
 import { guidedContentConsistent } from "@workspace/valo-core/guided-runtime";
 
 export const nigerianStates = [
@@ -75,12 +76,14 @@ export function calendarDate(value: string) {
 function contentValid(input: {
   content: {
     fields: { issueDate: string; dueDate: string };
+    formatting: { stationery?: { logoRgb: string } | undefined };
     blocks: { id: string }[];
     financialInput?: { kind: string } | undefined;
   };
 }) {
   const { issueDate, dueDate } = input.content.fields;
   return (
+    validLogoPixels(input.content.formatting.stationery?.logoRgb ?? "") &&
     (!issueDate || calendarDate(issueDate)) &&
     (!dueDate || calendarDate(dueDate)) &&
     (!issueDate ||

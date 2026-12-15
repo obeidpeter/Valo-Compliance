@@ -19,6 +19,9 @@ import {
   SaveReleasedTemplateResponse,
   UnsaveTemplateResponse,
   GetWorkspaceResponse,
+  GetSalesBookResponse,
+  GetSalesSummaryResponse,
+  ChangeSalesBookResponse,
   SaveBusinessProfileResponse,
   ListDocumentsResponse,
   CreateDocumentResponse,
@@ -46,7 +49,13 @@ import {
   saveDocument,
   startFormDocument,
 } from "../modules/documents";
-import { getWorkspace, saveProfile } from "../modules/workspaces";
+import {
+  getWorkspace,
+  saveProfile,
+  getSalesBook,
+  changeSalesBook,
+  getSalesSummary,
+} from "../modules/workspaces";
 import requirementsRouter from "./valo-requirements";
 import customerAIRouter from "./valo-customer-ai";
 import {
@@ -268,6 +277,18 @@ router.delete("/workspace/saved-templates/by-template/:templateId", async (req, 
 router.use(customerPaymentConcernsRouter);
 router.get("/workspace", async (_req, res) => {
   res.json(GetWorkspaceResponse.parse(await getWorkspace(res.locals.valoActor)));
+});
+router.get("/workspace/sales", async (_req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  res.json(GetSalesBookResponse.parse(await getSalesBook(res.locals.valoActor)));
+});
+router.get("/workspace/sales/summary", async (_req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  res.json(GetSalesSummaryResponse.parse(await getSalesSummary(res.locals.valoActor)));
+});
+router.post("/workspace/sales", async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  res.json(ChangeSalesBookResponse.parse(await changeSalesBook(res.locals.valoActor, req.body)));
 });
 router.put("/workspace/profile", async (req, res) => {
   res.json(SaveBusinessProfileResponse.parse(await saveProfile(res.locals.valoActor, req.body)));

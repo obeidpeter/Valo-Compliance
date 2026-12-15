@@ -7,4 +7,5 @@
  * `module-boundary`); tests may import the module's files directly.
  */
 export * from "./valo-workspaces";
+export { getSalesBook, changeSalesBook, getSalesSummary } from "./sales-book";
 export { verifiedEditions } from "./verified-editions";

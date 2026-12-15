@@ -14,6 +14,7 @@ import {
 } from "@workspace/api-client-react";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { useBrowseOnly } from "@/islands/public-providers";
+import { IndustryToolkit } from "@/components/industry-toolkit";
 import { GuidanceTabs } from "@/components/guidance-tabs";
 import { PublicLink as Link } from "@/components/public-link";
 import { EmptyState, ErrorState, Notice, PageHeader, Skel } from "@/components/states";
@@ -253,6 +254,14 @@ export function IndustryDetail({
         )}
       </div>
 
+      {ind && !res.isError && !tpl.isError && (
+        <IndustryToolkit
+          slug={slug}
+          guides={guides}
+          templates={templates}
+          reading={[...regulations, ...reading]}
+        />
+      )}
       {intro && !res.isError && (
         <section
           className="mb-10 max-w-3xl border-l-2 border-primary/40 pl-5 sm:pl-7"

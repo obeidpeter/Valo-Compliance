@@ -2,8 +2,9 @@ import type { ReactNode } from "react";
 import { ArrowRight, ChevronDown, FileText, Link2, Scale, Search } from "lucide-react";
 import { PublicLink as Link } from "@/components/public-link";
 import { SampleDocumentPreview } from "@/islands/sample-document-preview";
+import { SampleSale, SampleSaleProvider, InvoiceExampleLink } from "@/islands/sample-sale";
 import { backgroundJobsPaused, basePath } from "@/lib/env";
-import { formatCount, formatDay, formatNaira } from "@/lib/format";
+import { formatCount } from "@/lib/format";
 import { landingTasks } from "@/lib/landing-tasks";
 import { launchedSite } from "@/lib/launch";
 import { publicSampleInvoiceData } from "@/lib/sample-documents";
@@ -13,7 +14,7 @@ import type { HomeSections } from "./home-sections";
 const WRAP = "mx-auto w-full max-w-[80rem] px-[clamp(1.25rem,3vw,2rem)]";
 const SPACE = "py-10 sm:py-14 lg:py-16";
 const H2 = "font-display text-4xl leading-[1.06] sm:text-5xl";
-const BODY = "mt-4 max-w-prose leading-relaxed text-muted-foreground";
+
 const INLINE =
   "font-medium text-primary underline decoration-primary/45 underline-offset-4 hover:decoration-primary";
 const ARROW_LINK =
@@ -37,9 +38,24 @@ export function Home({
 }) {
   return (
     <>
-      <Hero rules={rules} />
+      <SampleSaleProvider>
+        <Hero rules={rules} />
+        <div className={WRAP + " pb-5"}>
+          <SampleDocumentPreview />
+          <nav aria-label="On this page" className="mt-2 flex flex-wrap gap-x-5 text-sm">
+            <a href="#home-how" className={INLINE + " py-3"}>
+              How it works
+            </a>
+            <a href="#home-pricing" className={INLINE + " py-3"}>
+              Pricing
+            </a>
+            <a href="#home-questions" className={INLINE + " py-3"}>
+              Questions
+            </a>
+          </nav>
+        </div>
+      </SampleSaleProvider>
       <LibrarySearch templates={templates} industriesCount={industriesCount} />
-      <Introductions templates={templates} />
       {sections.industries}
       {sections.checker}
       <HowItWorks paused={paused} />
@@ -59,7 +75,7 @@ function Hero({ rules }: { rules: string[] | null }) {
   return (
     <section
       className={
-        WRAP + " grid items-center gap-8 py-8 sm:py-14 lg:grid-cols-[1.05fr_0.95fr] lg:gap-9 lg:py-16"
+        WRAP + " grid items-center gap-5 pt-6 sm:pt-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10 lg:pt-12"
       }
       aria-labelledby="home-title"
     >
@@ -67,7 +83,7 @@ function Hero({ rules }: { rules: string[] | null }) {
         <p className="eyebrow">For Nigerian small businesses</p>
         <h1
           id="home-title"
-          className="font-display mt-5 text-[clamp(2.5rem,4.9vw,4.125rem)] leading-[1.03] tracking-[-0.035em]"
+          className="font-display mt-3 text-[clamp(2.05rem,4.5vw,3.8rem)] leading-[1.03] tracking-[-0.035em]"
           data-testid="text-headline"
         >
           Make your business documents.{" "}
@@ -75,11 +91,10 @@ function Hero({ rules }: { rules: string[] | null }) {
             {canCheck ? "See which rules may apply." : "Explore business requirements."}
           </em>
         </h1>
-        <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted-foreground">
-          Prepare invoices, quotations, receipts and agreements. Find guidance for your industry and follow
-          the links to official sources.
+        <p className="mt-3 max-w-xl text-base leading-relaxed text-muted-foreground">
+          Start without an account. Try an example or read guidance with links to official sources.
         </p>
-        <div className="mt-7 grid gap-3 sm:grid-cols-2">
+        <div className="mt-5 grid auto-rows-fr gap-2 sm:grid-cols-2">
           <Link href={TEMPLATE_LIBRARY} className={action + " btn-primary"} data-testid="link-hero-documents">
             <FileText className="size-5 shrink-0" aria-hidden />
             <span className="grow">Browse templates</span>
@@ -98,7 +113,7 @@ function Hero({ rules }: { rules: string[] | null }) {
           </Link>
         </div>
         {!canCheck && (
-          <p className="mt-4 text-sm text-muted-foreground" data-testid="home-check-availability">
+          <p className="mt-3 text-sm text-muted-foreground" data-testid="home-check-availability">
             {rules === null ? (
               <>
                 We couldn’t confirm whether personalised checks are available.{" "}
@@ -108,28 +123,39 @@ function Hero({ rules }: { rules: string[] | null }) {
                 .
               </>
             ) : (
-              "Personalised checks are being prepared. You can read the guides and official sources now."
+              "Personalised checks are being prepared. You can browse the guides now."
             )}
           </p>
         )}
-        <p className="mt-4 text-sm text-muted-foreground">
-          Ready to write?{" "}
-          <Link href={signUpFor(ANY_DOCUMENT)} className={INLINE} data-testid="link-hero-create">
-            Create a document
-          </Link>
-          . Sign in to save your draft.
-        </p>
-        <nav aria-label="On this page" className="mt-2 flex flex-wrap gap-x-5 text-sm">
-          <a href="#sample-preview" className={INLINE + " py-3"}>
-            Try an invoice
-          </a>
-          <a href="#home-pricing" className={INLINE + " py-3"}>
-            Pricing
-          </a>
-          <a href="#home-questions" className={INLINE + " py-3"}>
-            Questions
-          </a>
-        </nav>
+        <div className="mt-5 border-t border-border pt-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <h2 className="font-display text-2xl sm:text-3xl">What do you need today?</h2>
+            <InvoiceExampleLink className={INLINE + " inline-flex min-h-11 items-center text-sm"} />
+          </div>
+          <ul className="grid grid-cols-2 gap-x-4 sm:gap-x-6" data-testid="list-tasks">
+            {landingTasks().map((task) => (
+              <li key={task.id} className="flex border-t border-border">
+                <Link
+                  href={signUpFor(task.id)}
+                  className="group flex min-h-11 w-full items-center justify-between gap-1 py-2 text-sm font-medium text-primary hover:underline"
+                  data-testid={"link-task-" + task.id}
+                >
+                  <span>
+                    {task.task}
+                    <span className="sr-only"> · {task.with}</span>
+                  </span>
+                  <ArrowRight className="size-4 shrink-0" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-sm text-muted-foreground">
+            <Link href={signUpFor(ANY_DOCUMENT)} className={INLINE} data-testid="link-hero-create">
+              Create a document
+            </Link>{" "}
+            or choose a task above. Sign in to save your draft.
+          </p>
+        </div>
       </div>
       <Examples canCheck={canCheck} />
     </section>
@@ -138,89 +164,24 @@ function Hero({ rules }: { rules: string[] | null }) {
 
 function Examples({ canCheck }: { canCheck: boolean }) {
   const { values, tables } = publicSampleInvoiceData();
-  const lines = (tables.items ?? []).map((line) => ({
-    title: line.description,
-    quantity: Number(line.quantity),
-    amount: Number(line.quantity) * Number(line.unitPriceKobo),
-  }));
-  const total = formatNaira(lines.reduce((sum, line) => sum + line.amount, 0));
-  const fields = [
-    ["Business name", values.issuerName],
-    ["Customer", values.recipientName],
-    ["Invoice number", values.documentNumber],
-    ["Due date", formatDay(values.dueDate!)],
-  ];
   return (
-    <figure className="mx-auto w-full min-w-0 max-w-2xl lg:max-w-none" data-testid="figure-examples">
-      <div aria-hidden="true">
-        <div className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--shadow-xl)] lg:mr-3">
-          <div className="flex items-center gap-3 border-b border-border px-4 py-3 font-mono text-xs text-muted-foreground">
-            <span className="flex gap-1">
-              {[1, 2, 3].map((dot) => (
-                <span className="size-1.5 rounded-full bg-input" key={dot} />
-              ))}
-            </span>
-            Document editor / Invoice
-          </div>
-          <div className="grid sm:grid-cols-[.85fr_1.15fr]">
-            <dl className="grid grid-cols-2 gap-3 border-b border-border p-3 sm:grid-cols-1 sm:border-r sm:border-b-0 sm:p-4">
-              {fields.map(([label, value]) => (
-                <div key={label} className="min-w-0">
-                  <dt className="text-xs text-muted-foreground">{label}</dt>
-                  <dd className="mt-1 rounded border border-border bg-background px-2 py-1.5 text-xs leading-snug">
-                    {value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            <div className="m-3 min-w-0 border border-border bg-background p-4 sm:m-3 lg:mb-6">
-              <p className="font-display text-2xl">Invoice</p>
-              <p className="mt-1 text-xs text-muted-foreground">{values.issuerName} · Ikeja</p>
-              <dl className="mt-4 text-xs leading-relaxed">
-                {lines.map((line) => (
-                  <div
-                    key={line.title}
-                    className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 border-b border-border py-2"
-                  >
-                    <dt>
-                      {line.title}
-                      {line.quantity > 1 && ` × ${line.quantity}`}
-                    </dt>
-                    <dd className="text-right tabular-nums">{formatNaira(line.amount)}</dd>
-                  </div>
-                ))}
-                <div className="flex justify-between gap-3 pt-3 font-semibold">
-                  <dt>Total</dt>
-                  <dd>{total}</dd>
-                </div>
-              </dl>
-            </div>
-          </div>
-        </div>
-        <div className="relative mt-3 rounded-lg border border-border bg-card p-4 lg:ml-auto lg:-mt-4 lg:w-[78%]">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="eyebrow">{canCheck ? "Example checker result" : "Business guides"}</p>
-            {canCheck && <span className="pill pill-forest">May apply</span>}
-          </div>
-          <p className="mt-2 text-sm">
-            {canCheck
-              ? "Each result explains which of your answers led to it."
-              : "Browse by topic or industry."}
-          </p>
-          <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-            <Link2 className="size-3.5 shrink-0" />
-            Read the official source and its last check date.
-          </p>
-        </div>
+    <SampleSale
+      issuer={values.issuerName!}
+      recipient={values.recipientName!}
+      product={tables.items![0]!.description!}
+      unit={Number(tables.items![0]!.unitPriceKobo)}
+      delivery={Number(tables.items![1]!.unitPriceKobo)}
+    >
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border bg-card px-4 py-3 text-sm">
+        <Link2 className="size-4 shrink-0 text-primary" aria-hidden />
+        <span className="font-medium">
+          {canCheck ? "Which documents fit your business?" : "Explore your industry."}
+        </span>
+        <Link href="/industries" className={INLINE}>
+          Find your toolkit
+        </Link>
       </div>
-      <figcaption className="mt-3 text-xs leading-relaxed text-muted-foreground lg:text-right">
-        Examples with made-up details. The invoice totals {total}.{" "}
-        <a href="#sample-preview" className={INLINE} data-testid="link-hero-sample-preview">
-          Inspect full sample documents
-        </a>
-        .
-      </figcaption>
-    </figure>
+    </SampleSale>
   );
 }
 
@@ -255,7 +216,7 @@ function LibrarySearch({
         method="get"
         role="search"
         aria-label="Search templates and guidance"
-        className="mx-auto max-w-3xl px-5 py-9 sm:px-8 lg:py-12"
+        className="mx-auto max-w-3xl px-5 py-6 sm:px-8 lg:py-10"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <label id="home-search-label" htmlFor="landing-search" className="eyebrow">
@@ -263,7 +224,9 @@ function LibrarySearch({
           </label>
           {scopeParts.length > 0 && (
             <p className="text-xs text-muted-foreground" data-testid="text-home-scope">
-              {scopeParts.join(" · ")}
+              <span data-testid={templates !== undefined ? "text-template-count" : undefined}>
+                {scopeParts.join(" · ")}
+              </span>
             </p>
           )}
         </div>
@@ -293,67 +256,6 @@ function LibrarySearch({
           ))}
         </ul>
       </form>
-    </section>
-  );
-}
-
-function Introductions({ templates }: { templates: number | undefined }) {
-  return (
-    <section aria-label="Documents and requirements" className="border-b border-border">
-      <div className={WRAP + " grid md:grid-cols-2"}>
-        <div className="min-w-0 border-b border-border py-10 md:border-r md:border-b-0 md:py-14 md:pr-10">
-          <h2 className={H2}>Documents for everyday business.</h2>
-          <p className={BODY}>
-            Choose a ready-made file or start a guided draft. Enter your own details, check the result and
-            save it in your workspace.
-          </p>
-          {templates !== undefined && (
-            <p className="mt-2 text-sm text-muted-foreground" data-testid="text-template-count">
-              {formatCount(templates)} published {templates === 1 ? "template" : "templates"}
-            </p>
-          )}
-          <Link href={TEMPLATE_LIBRARY} className={ARROW_LINK}>
-            Browse all templates <ArrowRight className="size-4" aria-hidden />
-          </Link>
-        </div>
-        <div className="min-w-0 py-10 md:py-14 md:pl-10">
-          <h2 className={H2}>Requirements you can check.</h2>
-          <p className={BODY}>
-            Explore registration, tax, employment and other topics. Start without an account.
-          </p>
-          <Link href="/compliance" className={ARROW_LINK}>
-            Explore requirements <ArrowRight className="size-4" aria-hidden />
-          </Link>
-        </div>
-      </div>
-      <div className="border-t border-border bg-card">
-        <div className={WRAP + " py-8 sm:py-10"}>
-          <h2 className="font-display text-3xl">Start a document</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Choose your task. After you sign in, Valo opens the document starter for it.
-          </p>
-          <ul className="mt-4 grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-4" data-testid="list-tasks">
-            {landingTasks().map((task) => (
-              <li key={task.id}>
-                <Link
-                  href={signUpFor(task.id)}
-                  className="group grid min-h-14 grid-cols-[1fr_auto] items-center gap-2 border-t border-border py-3"
-                  data-testid={"link-task-" + task.id}
-                >
-                  <span>
-                    <span className="block font-semibold text-primary group-hover:underline">
-                      {task.task}
-                    </span>
-                    <span className="text-sm text-muted-foreground">{task.with}</span>
-                  </span>
-                  <ArrowRight className="size-4 text-primary" aria-hidden />
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <SampleDocumentPreview />
-        </div>
-      </div>
     </section>
   );
 }
