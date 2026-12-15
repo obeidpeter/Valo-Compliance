@@ -237,6 +237,13 @@
     pointer-events: none;
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    .animate-pulse,
+    .animate-spin {
+      animation: none !important;
+    }
+  }
+
   @media print {
     header,
     footer,
@@ -280,7 +287,6 @@ html { scroll-behavior: smooth; }
 body { font-feature-settings: 'ss01', 'cv11'; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .animate-pulse, .animate-spin { animation: none !important; }
 }
 /* A server-rendered page on its way after a click (islands/link-pending.tsx): a bar runs along the
    top of the screen at once, and the page being left fades a little if the new one takes longer than
