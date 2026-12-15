@@ -49,6 +49,8 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { DocumentEditionNotice, useDocumentEditions } from "@/components/document-edition";
 import { DocumentExports } from "@/components/document-exports";
 import { BlockEditor, SaveIndicator, type SaveState } from "@/components/document-editor-blocks";
+import { DocumentTools } from "@/components/document-tools";
+import { ReviewMessage } from "@/components/review-message";
 import { DocPreview } from "@/components/document-preview";
 import { DocumentRevisionsCard } from "@/components/document-revisions-card";
 import { MakeAnother } from "@/components/make-another";
@@ -744,8 +746,11 @@ export default function DocumentEditor({ id }: { id: string }) {
     requestAnimationFrame(() => {
       const target = document.querySelector<HTMLElement>(selector);
       if (!target) return;
-      target.scrollIntoView({ block: "center" });
-      target.focus();
+      target.dispatchEvent(new Event("valo-reveal-answer", { bubbles: true }));
+      requestAnimationFrame(() => {
+        target.scrollIntoView({ block: "center" });
+        target.focus();
+      });
     });
   }
   function removeBlock(block: DocumentBlock) {
@@ -1217,6 +1222,13 @@ export default function DocumentEditor({ id }: { id: string }) {
                   )}
                 </p>
               )}
+              <div className="no-print mb-4">
+                <ReviewMessage
+                  key={id + "-" + baseRev.current}
+                  label="Review a WhatsApp or email message"
+                  text={formatDocumentShareSummary(title || saved.title, content, baseRev.current, formText)}
+                />
+              </div>
               <DocPreview
                 title={title || saved.title}
                 content={content}
@@ -1248,6 +1260,25 @@ export default function DocumentEditor({ id }: { id: string }) {
                     <p role="alert" className="mb-5 text-sm text-destructive">
                       {guidedError}
                     </p>
+                  )}
+                  {!guidedError && (!formAnswers || !!answering) && (
+                    <DocumentTools
+                      content={content}
+                      id={id}
+                      form={
+                        answering
+                          ? {
+                              value: answering,
+                              view:
+                                answering.schemaVersion === 2
+                                  ? formView!
+                                  : GUIDED_SPECS_V1[answering.templateId],
+                            }
+                          : null
+                      }
+                      update={(next) => update({ title, content: next })}
+                      answer={fillAnswers}
+                    />
                   )}
                   {(reusableSources.length > 0 || reusableCustomers.length > 0) && !guidedError && (
                     <div
@@ -1574,6 +1605,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                       </label>
                       <select
                         id="fmt-accent"
+                        disabled={!!content.formatting.stationery}
                         className="field"
                         value={content.formatting.accent}
                         onChange={(e) =>
@@ -1593,6 +1625,9 @@ export default function DocumentEditor({ id }: { id: string }) {
                         <option value="forest">Green</option>
                         <option value="charcoal">Dark grey</option>
                       </select>
+                      {content.formatting.stationery && (
+                        <p className="hint">Choose the colour under Letterhead above.</p>
+                      )}
                     </div>
                   </div>
                 </div>

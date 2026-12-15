@@ -56,6 +56,7 @@ const AssessmentsList = lazy(() =>
 const AssessmentDetail = lazy(() =>
   import("@/screens/assessments").then((m) => ({ default: m.AssessmentDetail })),
 );
+const SalesPage = lazy(() => import("@/screens/sales"));
 const TasksPage = lazy(() => import("@/screens/tasks"));
 const RemindersPage = lazy(() => import("@/screens/reminders"));
 const MessagesPage = lazy(() => import("@/screens/messages"));
@@ -89,6 +90,7 @@ function stripBase(path: string): string {
   else if (path === "/workspace/purchases") void import("@/screens/purchase-history");
   else if (path === "/workspace/assessments" || path.startsWith("/workspace/assessments/"))
     void import("@/screens/assessments");
+  else if (path === "/workspace/sales") void import("@/screens/sales");
   else if (path === "/workspace/tasks") void import("@/screens/tasks");
   else if (path === "/workspace/reminders") void import("@/screens/reminders");
   else if (path === "/workspace/messages") void import("@/screens/messages");
@@ -406,6 +408,13 @@ function ShellRoutes() {
           {(p) => (
             <RequireAuth title="Draft preview">
               <AIDraftPreview key={p.id} id={p.id} />
+            </RequireAuth>
+          )}
+        </Route>
+        <Route path="/workspace/sales">
+          {() => (
+            <RequireAuth title="Sales and contacts">
+              <SalesPage />
             </RequireAuth>
           )}
         </Route>

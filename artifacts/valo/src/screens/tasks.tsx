@@ -15,6 +15,7 @@ import { TaskForm, emptyDraft, type TaskDraft } from "@/components/task-form";
 import { TaskRow } from "@/components/task-row";
 import { EmptyState, ErrorState, Skel } from "@/components/states";
 import { describeError } from "@/lib/describe-error";
+import { DeadlineMonth } from "@/components/deadline-month";
 import { TaskCalendar } from "@/components/task-calendar";
 import { completeTasks } from "@/lib/complete-tasks";
 import { live } from "@/lib/checker";
@@ -37,6 +38,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 type Filter = TaskListFilter;
 
 export default function TasksPage() {
+  const [monthOpen, setMonthOpen] = useState(false);
   const qc = useQueryClient();
   const search = useSearch();
   const initialParams = useMemo(() => new URLSearchParams(search), [search]);
@@ -251,6 +253,16 @@ export default function TasksPage() {
         Your own to-do list. Marking a task done records your progress only; it is not approval or
         confirmation from any regulator.
       </p>
+      <button
+        type="button"
+        data-testid="toggle-month"
+        aria-expanded={monthOpen}
+        className="mt-1 min-h-11 text-sm font-medium text-primary underline underline-offset-4"
+        onClick={() => setMonthOpen((v) => !v)}
+      >
+        {monthOpen ? "Close calendar" : "View confirmed dates by month"}
+      </button>
+      {monthOpen && <DeadlineMonth />}
 
       {newOpen && (
         <div className="surface reveal mt-6 p-5 sm:p-6" data-testid="panel-new-task">

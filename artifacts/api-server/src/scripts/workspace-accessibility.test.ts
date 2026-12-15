@@ -31,6 +31,8 @@ import { proposedFormText } from "../modules/manual-library/form-text-maps";
 import { oldWordsIn } from "../test-support/old-words";
 import { answers as publicAnswers } from "../test-support/public-answers";
 import { everyAnswer } from "../test-support/complete-answers";
+import { planSalesChange } from "../modules/workspaces/sales-book";
+import { documentInput, documentUpdate } from "../lib/valo-validation";
 
 /**
  * NFR-006: "WCAG 2.2 AA target across critical flows; keyboard, visible focus, screen-reader labels,
@@ -433,6 +435,13 @@ const unmatchedPaymentEvent = {
   reason: null,
 };
 const answers: Record<string, unknown> = {
+  "GET /workspace/sales": api.GetSalesBookResponse.parse({
+    revision: 0,
+    contacts: [],
+    items: [],
+    sales: [],
+    payments: [],
+  }),
   // The workspace's support requests page (WRK-001) lists the customer's own requests.
   "GET /workspace/support-cases": api.ListCustomerSupportCasesResponse.parse({
     cases: [],
@@ -1373,6 +1382,319 @@ const phone = (path: string, api: Api = answer) => app.phone(path, api);
 /** The same on a desktop-sized page. */
 const desktop = (path: string, api: Api = answer) => app.desktop(path, api);
 
+/** Drive the real sales planner from the browser, with a fresh in-memory store per test. */
+function salesFixture(fallback: Api = answer) {
+  let book = api.GetSalesBookResponse.parse({
+    revision: 0,
+    contacts: [],
+    items: [],
+    sales: [],
+    payments: [],
+  });
+  const requests: string[] = [];
+  let draft: ReturnType<typeof documentInput.parse> | undefined;
+  const respond: Api = async (route, method, path, query) => {
+    if (method === "POST" && path === "/workspace/documents") {
+      draft = documentInput.parse(route.request().postDataJSON());
+      await route.fulfill({
+        status: 201,
+        json: api.CreateDocumentResponse.parse({ ...document(1), ...draft }),
+      });
+      return;
+    }
+    if (path !== "/workspace/sales") return fallback(route, method, path, query);
+    if (method === "POST") {
+      const command = api.ChangeSalesBookBody.parse(route.request().postDataJSON());
+      requests.push(command.operation);
+      for (const write of planSalesChange(book, command, "2099-01-01")) {
+        const bucket =
+          write.kind === "stationery"
+            ? null
+            : ({ contact: "contacts", item: "items", sale: "sales", payment: "payments" } as const)[
+                write.kind
+              ];
+        const updated = bucket
+          ? { [bucket]: [...book[bucket].filter((x) => x.id !== write.id), write.details] }
+          : { stationery: write.details };
+        book = api.GetSalesBookResponse.parse({ ...book, ...updated, revision: book.revision + 1 });
+      }
+    }
+    await route.fulfill({ json: book });
+  };
+  return {
+    respond,
+    requests,
+    get book() {
+      return book;
+    },
+    get draft() {
+      return draft;
+    },
+  };
+}
+
+test("sales and contact searches on a phone include records beyond the current page and reset the page", async () => {
+  const contacts = Array.from({ length: 16 }, (_, n) => ({
+    id: crypto.randomUUID(),
+    name: "Example " + String(n).padStart(2, "0"),
+    contactType: "customer",
+    contact: "",
+    address: "",
+    archived: false,
+  }));
+  const records = api.GetSalesBookResponse.parse({
+    revision: 32,
+    contacts,
+    items: [],
+    payments: [],
+    sales: contacts.map((contact, i) => ({
+      id: crypto.randomUUID(),
+      kind: "invoice",
+      status: "sent",
+      reference: "ORDER-" + String(i).padStart(2, "0"),
+      issueDate: "2025-11-01",
+      dueDate: "",
+      contactId: contact.id,
+      customer: contact.name,
+      lines: [{ quantity: "1", description: "Synthetic service", unitPriceKobo: "50000" }],
+      totalKobo: "50000",
+    })),
+  });
+  const { page, close, errors, unknown } = await phone(
+    "/workspace/sales",
+    async (route, method, path, query) => {
+      if (method === "GET" && path === "/workspace/sales") await route.fulfill({ json: records });
+      else await answer(route, method, path, query);
+    },
+  );
+  try {
+    await ready(page);
+    const row = page.getByTestId("sales-record");
+    const pages = page.getByRole("navigation", { name: "Result pages" });
+    await expect(row).toHaveCount(12);
+    await pages.getByText("Next").click();
+    await expect(row).toHaveCount(4);
+    await page.getByLabel("Search sales").fill("ORDER-15");
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText("Example 15");
+    await expect(pages).toHaveCount(0);
+    await page.getByRole("button", { name: "Contacts", exact: true }).click();
+    await expect(pages).toBeVisible();
+    await expect(page.getByText("Example 15", { exact: true })).toHaveCount(0);
+    await page.getByLabel("Search contacts").fill("Example 15");
+    await expect(page.getByText("Example 15", { exact: true })).toBeVisible();
+    assert.deepEqual([...unknown, ...errors], []);
+  } finally {
+    await close();
+  }
+});
+
+test("everyday sales on a phone link a saved customer and item to a quotation, invoice, part-payment, statement and editable receipt", async () => {
+  const f = salesFixture();
+  const { page, unknown, errors, close } = await phone("/workspace/sales", f.respond);
+  try {
+    await ready(page);
+    const click = (name: string) => page.getByRole("button", { name, exact: true }).click({ timeout: 5000 });
+    const form = page.getByTestId("sales-form");
+    const save = async () => {
+      await page.getByTestId("sales-save").click();
+      await expect(form).toHaveCount(0);
+    };
+    await click("Products and services");
+    await click("New item");
+    await form.getByLabel("Item name").fill("Cotton bag");
+    await form.getByLabel("Unit price").fill("2,500.50");
+    await save();
+    await click("New quotation");
+    await form.getByLabel("Name", { exact: true }).fill("Synthetic bakery");
+    await page.getByTestId("sales-save").click();
+    const chosen = form.locator("select[name=customer]");
+    await expect(chosen).toBeVisible();
+    await expect(chosen).toHaveValue(f.book.contacts[0]!.id);
+    await form.getByLabel("Saved item 1").selectOption({ index: 1 });
+    await expect(form.getByLabel("Description")).toHaveValue("Cotton bag");
+    await form.getByLabel("Quantity").fill("2");
+    await expect(form).toContainText("₦5,001");
+    assert.deepEqual((await wcagFailures(page)).failures, []);
+    await save();
+    const record = page.getByTestId("sales-record");
+    async function action(kind: "Quotation" | "Invoice", operation: string) {
+      const row = record.filter({ has: page.locator("summary").filter({ hasText: kind + " · " }) });
+      await row.locator(":scope > summary").click();
+      await row.getByRole("button", { name: operation, exact: true }).click({ timeout: 5000 });
+    }
+    await action("Quotation", "Mark as sent");
+    await save();
+    await action("Quotation", "Mark accepted");
+    await save();
+    await action("Quotation", "Create invoice");
+    await save();
+    await action("Invoice", "Mark as sent");
+    await save();
+    await action("Invoice", "Record payment");
+    await form.getByLabel("Amount received").fill("5002");
+    await form.getByLabel("Payment reference").fill("Example deposit");
+    await page.getByTestId("sales-save").click();
+    await expect(form.getByRole("alert")).toContainText("up to the outstanding balance");
+    await form.getByLabel("Amount received").fill("2000");
+    await save();
+    await expect(page.getByTestId("sales-totals")).toContainText("₦3,001");
+    await action("Invoice", "Customer statement");
+    const statement = page.getByTestId("customer-statement");
+    await expect(statement).toContainText("Synthetic bakery");
+    await expect(statement).toContainText("Receipt RCT-");
+    await expect(statement).toContainText("₦3,001");
+    assert.deepEqual((await wcagFailures(page)).failures, []);
+    await click("Sales");
+    await page.getByLabel("Search sales").fill(f.book.payments[0]!.receipt);
+    await expect(record).toHaveCount(1);
+    await record.locator(":scope > summary").click();
+    await record.getByText("Prepare payment reminder").click();
+    await expect(record.getByLabel("Review before sharing")).toHaveValue(/₦3,001/);
+    await record.getByRole("button", { name: "Create editable receipt" }).click();
+    await expect(page).toHaveURL(new RegExp("/workspace/documents/" + DOCUMENT + "$"));
+    assert.equal(f.draft?.content.fields.documentNumber, f.book.payments[0]!.receipt);
+    assert.match(f.draft!.content.blocks[0]!.text, /₦2,000/);
+    assert.equal(f.book.payments[0]!.documentId, DOCUMENT);
+    assert.deepEqual(f.requests, [
+      "save_item",
+      "save_contact",
+      "new_quote",
+      "mark_sent",
+      "accept",
+      "invoice_quote",
+      "mark_sent",
+      "payment",
+      "link_document",
+    ]);
+    assert.deepEqual([...errors, ...unknown], []);
+  } finally {
+    await close();
+  }
+});
+
+test("the monthly view shows confirmed open dates alone and supports paging between months", async () => {
+  const { page, unknown, errors, close } = await phone(
+    "/workspace/tasks",
+    async (route, method, path, query) => {
+      if (method !== "GET" || path !== "/workspace/tasks/page") return answer(route, method, path, query);
+      const month = new Date(Date.now() + 3600000).toISOString().slice(0, 7);
+      const items = [task(1, "not_started"), task(2, "in_progress"), task(3, "completed_by_user")].map(
+        (t) => ({ ...t, dueDate: month + "-10" }),
+      );
+      await route.fulfill({
+        json: api.ListTasksPageResponse.parse({
+          page: 1,
+          pageSize: 20,
+          total: 3,
+          filteredTotal: 3,
+          openCount: 2,
+          hasNext: false,
+          items,
+          openDeadlines: { overdue: 0, review: 0, dueSoon: 1, confirmed: 1 },
+        }),
+      });
+    },
+  );
+  try {
+    await ready(page);
+    await page.getByTestId("toggle-month").click();
+    const view = page.getByTestId("deadline-month");
+    await expect(view).toContainText("Synthetic task 1");
+    await expect(view).not.toContainText(/Synthetic task [23]/);
+    await view.getByRole("button", { name: /, 1 due/ }).click();
+    await expect(view.getByRole("button", { name: /, 1 due/ })).toHaveAttribute("aria-pressed", "true");
+    await view.getByRole("button", { name: "Next month" }).click();
+    await expect(view).not.toContainText("Synthetic task 1");
+    await view.getByRole("button", { name: "Previous month" }).click();
+    await expect(view).toContainText("Synthetic task 1");
+    assert.deepEqual([...errors, ...unknown], []);
+  } finally {
+    await close();
+  }
+});
+
+test("document tools copy saved details, prepare a small logo, keep branding across answers and require an explicit sign-off", async () => {
+  const revisions: ReturnType<typeof documentUpdate.parse>[] = [];
+  const f = salesFixture(async (route, method, path, query) => {
+    if (method === "PATCH" && path === "/workspace/documents/" + DOCUMENT) {
+      const next = documentUpdate.parse(route.request().postDataJSON());
+      revisions.push(next);
+      await route.fulfill({
+        json: api.SaveDocumentResponse.parse({
+          ...document(next.expectedRevision + 1),
+          title: next.title,
+          content: next.content,
+        }),
+      });
+      return;
+    }
+    return unanswered(route, method, path, query);
+  });
+  f.book.contacts.push({
+    id: "00000000-0000-4000-8000-000000000007",
+    name: "Sample buyer",
+    contactType: "customer",
+    address: "Sample address",
+    contact: "",
+    archived: false,
+  });
+  f.book.items.push({
+    id: "00000000-0000-4000-8000-000000000008",
+    name: "Sample carton",
+    unitPriceKobo: "7010",
+    itemType: "product",
+    archived: false,
+  });
+  const { page, unknown, errors, close } = await phone("/workspace/documents/" + DOCUMENT, f.respond);
+  try {
+    await ready(page);
+    await page.setViewportSize({ width: 320, height: 820 });
+    const tools = page.getByTestId("document-tools");
+    await tools.click();
+    const section = tools.locator("..");
+    await section.getByRole("combobox", { name: "Layout" }).selectOption("band", { timeout: 5000 });
+    await section.getByLabel("Business heading").fill("Synthetic Traders");
+    await section.getByLabel("Typed sign-off").fill("Sample owner");
+    const logo = await tools.screenshot({ type: "png" });
+    await page
+      .getByTestId("upload-logo")
+      .setInputFiles({ name: "test-logo.png", mimeType: "image/png", buffer: logo });
+    await expect(section.getByRole("img", { name: "Business logo" })).toBeVisible();
+    await section.getByRole("button", { name: "Save for reuse" }).click();
+    await expect(section).toContainText("Saved for reuse");
+    assert.equal(f.book.stationery?.logoRgb.length, 20736);
+    await section.getByRole("button", { name: "Use saved letterhead" }).click();
+    await expect(section.getByLabel("Typed sign-off")).toHaveValue("");
+    await section.getByRole("button", { name: "Include my saved sign-off here" }).click();
+    await section.getByRole("button", { name: "Add automatic reference" }).click();
+    await section.getByLabel("Fill recipient from a saved contact").selectOption({ index: 1 });
+    await section.getByLabel("Add a saved product or service").selectOption({ index: 1 });
+    await expect(page.getByTestId("input-g-recipientName")).toHaveValue("Sample buyer");
+    await expect(page.getByTestId("table-items").locator('input[value="Sample carton"]')).toHaveCount(1);
+    await expect(section.getByTestId("letterhead-preview")).toContainText("Synthetic Traders");
+    assert.equal(await page.evaluate("document.documentElement.scrollWidth"), 320);
+    assert.deepEqual((await wcagFailures(page)).failures, []);
+    await tools.click();
+    await page.getByTestId("toggle-guided-step").click();
+    await expect(page.getByTestId("nav-guided-sections")).toHaveCount(0);
+    await page.getByRole("button", { name: "Next section", exact: true }).click();
+    await expect(page.getByTestId("guided-fields")).toContainText("Section 2 of");
+    await page.getByTestId("toggle-guided-step").click();
+    await expect(page.getByTestId("nav-guided-sections")).toBeVisible();
+    await expect
+      .poll(() => revisions.at(-1)?.content.fields.recipientName, { timeout: 9000 })
+      .toBe("Sample buyer");
+    const saved = revisions.at(-1)!.content;
+    assert.match(saved.fields.documentNumber, /^INV-/);
+    assert.equal(saved.formatting.stationery?.signatory, "Sample owner");
+    assert.equal(saved.formatting.stationery?.layout, "band");
+    assert.deepEqual([...errors, ...unknown], []);
+  } finally {
+    await close();
+  }
+});
+
 test("the workspace home link has one accessible brand name and a visible, loaded logo on a phone", async () => {
   const { page, close } = await phone("/workspace");
   try {
@@ -1546,6 +1868,7 @@ test("account security fits a two-column profile and an authenticator square at 
 const SIGNED_IN: { path: string; title: string; area?: string }[] = [
   { path: "/workspace", title: "Your workspace" },
   { path: "/workspace/documents", title: "My documents" },
+  { path: "/workspace/sales", title: "Sales and contacts" },
   { path: "/workspace/documents/new", title: "New document" },
   { path: `/workspace/documents/${DOCUMENT}`, title: "Document editor" },
   { path: "/workspace/checker", title: "Check your requirements" },
@@ -1750,9 +2073,10 @@ const SECTIONS: {
     label: "My documents",
     bar: "My documents",
     href: "/workspace/documents",
-    tabs: ["My documents", "Drafting assistant"],
+    tabs: ["My documents", "Sales and contacts", "Drafting assistant"],
     screens: [
       ["/workspace/documents", "My documents"],
+      ["/workspace/sales", "Sales and contacts"],
       // The page where a document starts is a page of the documents.
       ["/workspace/documents/new", "My documents"],
       ["/workspace/ai", "Drafting assistant"],

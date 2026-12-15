@@ -14,6 +14,7 @@ import {
   getListTasksPageQueryKey,
   getListWorkspaceExportsQueryKey,
 } from "@workspace/api-client-react";
+import { SalesOverview } from "@/components/sales-overview";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { ErrorState, Skel } from "@/components/states";
 import { CorrectionNotices } from "@/components/correction-notices";
@@ -41,7 +42,7 @@ export default function WorkspaceHome() {
   const ws = useGetWorkspace({ query: { enabled: true, queryKey: getGetWorkspaceQueryKey() } });
   // Every section's read starts with the workspace's, not after it; a section still shows only once
   // the workspace has loaded. The documents list reads the same query when it appears.
-  useListDocuments({ query: { enabled: true, queryKey: getListDocumentsQueryKey() } });
+  const documentsQuery = useListDocuments({ query: { enabled: true, queryKey: getListDocumentsQueryKey() } });
   const assessments = useListAssessments({
     query: { enabled: true, queryKey: getListAssessmentsQueryKey() },
   });
@@ -127,6 +128,13 @@ export default function WorkspaceHome() {
       {ws.isSuccess && <CorrectionNotices />}
       {ws.isSuccess && <EditionNotices />}
       {ws.isSuccess && <RuleNotices />}
+      {ws.isSuccess && (
+        <SalesOverview
+          active={!!ws.data.hasBusinessRecords}
+          recent={documentsQuery.data?.[0]}
+          deadline={datedOpenTasks[0]}
+        />
+      )}
 
       {attentionItems.length > 0 && (
         <section

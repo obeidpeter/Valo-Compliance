@@ -28,6 +28,7 @@ export const WORKSPACE_SECTIONS: readonly WorkspaceSection[] = [
     short: "My documents",
     pages: [
       { href: "/workspace/documents", label: "My documents" },
+      { href: "/workspace/sales", label: "Sales and contacts" },
       { href: "/workspace/ai", label: "Drafting assistant" },
     ],
   },

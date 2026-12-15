@@ -321,6 +321,11 @@ async function eraseSection(
       (SELECT ctid FROM valo_saved_templates WHERE workspace_id=${workspaceId}::uuid LIMIT 100)`);
     let used = saved.rowCount ?? 0;
     if (used < 100) {
+      const business = await tx.execute(sql`DELETE FROM valo_business_records WHERE ctid IN
+        (SELECT ctid FROM valo_business_records WHERE workspace_id=${workspaceId}::uuid LIMIT ${100 - used})`);
+      used += business.rowCount ?? 0;
+    }
+    if (used < 100) {
       const removedAttempts = await tx.execute(sql`DELETE FROM valo_workspace_export_attempts WHERE ctid IN
       (SELECT ctid FROM valo_workspace_export_attempts WHERE workspace_id=${workspaceId}::uuid LIMIT ${100 - used})`);
       used += removedAttempts.rowCount ?? 0;

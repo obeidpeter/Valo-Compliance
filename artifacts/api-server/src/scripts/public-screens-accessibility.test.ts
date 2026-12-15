@@ -361,6 +361,8 @@ test("the requirements check chooses no answer for a visitor: every question sta
     await ready(page);
     const step = page.locator("#checker-step");
     await expect(page.getByTestId("checker-availability")).toContainText("No rules are active");
+    await expect(page.getByTestId("checker-coverage").getByRole("link")).toHaveCount(4);
+    await expect(page.getByTestId("checker-coverage").getByRole("button")).toHaveCount(0);
     await expect(step).toHaveCount(0);
     await expect(page.getByTestId("link-dock-compliance")).toHaveAttribute("href", "/compliance");
     await page.getByTestId("button-explore-questions").click();

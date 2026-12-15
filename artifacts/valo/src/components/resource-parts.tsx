@@ -1,7 +1,7 @@
 import { SiteLinkTo as Link } from "./site-link";
 import { Fragment } from "react";
 import type { ReleasedResource, ResourceSummary } from "@workspace/api-client-react";
-import { formatDay } from "@/lib/format";
+import { formatCount, formatDay } from "@/lib/format";
 import { KIND_LABEL } from "@/lib/resource-kind";
 import { safeExternalHref } from "@/lib/safe-href";
 
@@ -105,6 +105,17 @@ export function resourceCheckLabel(r: ReleasedResource | ResourceSummary) {
     : "Sources checked";
 }
 
+export function citationLabel(citations: number, documents?: number) {
+  if (documents === undefined || !documents || documents >= citations)
+    return formatCount(citations) + (citations === 1 ? " source" : " sources");
+  return (
+    formatCount(documents) +
+    (documents === 1 ? " source document" : " source documents") +
+    " · " +
+    formatCount(citations) +
+    " citations"
+  );
+}
 export function ResourceCard({ r, context = "" }: { r: ResourceSummary; context?: string }) {
   return (
     <Link
@@ -115,9 +126,7 @@ export function ResourceCard({ r, context = "" }: { r: ResourceSummary; context?
       <div className="flex flex-wrap items-center gap-2">
         <span className="pill pill-forest">{KIND_LABEL[r.kind] ?? r.kind}</span>
         {r.sourceCount > 0 && (
-          <span className="pill pill-ink">
-            {r.sourceCount} source{r.sourceCount === 1 ? "" : "s"}
-          </span>
+          <span className="pill pill-ink">{citationLabel(r.sourceCount, r.sourceDocumentCount)}</span>
         )}
       </div>
       <p className="font-display mt-4 text-[1.65rem] leading-tight">{r.title}</p>

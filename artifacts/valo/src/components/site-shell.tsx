@@ -1,3 +1,4 @@
+import { ConnectionNotice } from "@/islands/connection-notice";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { Show, useClerk, useUser } from "@clerk/react";
@@ -326,6 +327,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
           </MenuPanel>
         )}
       </header>
+      <ConnectionNotice />
       <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
         {children}
       </main>

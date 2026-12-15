@@ -607,7 +607,7 @@
       "requirement": "WEB-001",
       "job": "web-performance",
       "file": "artifacts/api-server/src/scripts/public-server-pages.test.ts",
-      "test": "every server-rendered page has the same five header links and marks its own section, the guidance tabs join their three pages, and the footer has eleven links in three groups",
+      "test": "every server-rendered page has the same five header links and marks its own section, the guidance tabs join their three pages, and the footer has thirteen links in three groups",
       "proves": "On the compiled web server, every server-rendered public page's header lists Documents, “Check requirements”, Guidance, Pricing and Help in that order, and the footer's Product group lists Documents, “Check requirements”, Guidance and Pricing."
     },
     {
@@ -4828,7 +4828,7 @@
       "requirement": "WEB-002",
       "job": "web-performance",
       "file": "artifacts/api-server/src/scripts/public-server-pages.test.ts",
-      "test": "every server-rendered page has the same five header links and marks its own section, the guidance tabs join their three pages, and the footer has eleven links in three groups",
+      "test": "every server-rendered page has the same five header links and marks its own section, the guidance tabs join their three pages, and the footer has thirteen links in three groups",
       "proves": "On the compiled web server, the library, compliance, industries, resources, services, pricing, support, privacy and terms pages are each one link from the header, the footer, the guidance tabs or the help page, and each server-rendered page marks the header section it belongs to."
     },
     {

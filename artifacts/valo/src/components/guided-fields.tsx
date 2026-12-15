@@ -54,6 +54,19 @@ export function GuidedFields({ spec, value, onChange, disabled, onValidityChange
     cb.current?.(issues);
   }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
   const root = useRef<HTMLDivElement>(null);
+  const [only, setOnly] = useState("");
+  useEffect(() => {
+    const element = root.current;
+    function reveal(e: Event) {
+      const section =
+        e.target instanceof Element
+          ? e.target.closest<HTMLElement>('[id^="guided-sec-"],[id^="guided-tbl-"]')
+          : null;
+      if (section) setOnly((active) => (active ? section.id : active));
+    }
+    element?.addEventListener("valo-reveal-answer", reveal);
+    return () => element?.removeEventListener("valo-reveal-answer", reveal);
+  }, []);
   const pendingFocus = useRef<string | null>(null);
   useEffect(() => {
     if (!pendingFocus.current) return;
@@ -85,6 +98,16 @@ export function GuidedFields({ spec, value, onChange, disabled, onValidityChange
   const loose = spec.fields.filter((f) => !placed.has(f.id));
   const total = Object.keys(issues).length;
   const progress = computeGuidedProgress(spec, value, issues);
+  const steps = progress.navItems;
+  const index = Math.max(
+    0,
+    steps.findIndex((i) => i.domId === only),
+  );
+  const current = only && steps.length > 1 ? steps[index] : undefined;
+  function openStep(domId: string) {
+    setOnly(domId);
+    requestAnimationFrame(() => jumpToDomId(domId));
+  }
   const hiddenWithValues = spec.fields.filter(
     (f) => !isVisible(f, value.values) && (value.values[f.id] ?? "").trim(),
   );
@@ -93,8 +116,11 @@ export function GuidedFields({ spec, value, onChange, disabled, onValidityChange
     const el =
       root.current?.querySelector<HTMLElement>(selector) ?? document.querySelector<HTMLElement>(selector);
     if (!el) return;
-    el.scrollIntoView({ block: "center" });
-    el.focus();
+    el.dispatchEvent(new Event("valo-reveal-answer", { bubbles: true }));
+    requestAnimationFrame(() => {
+      el.scrollIntoView({ block: "center" });
+      el.focus();
+    });
   }
 
   function jumpToDomId(domId: string) {
@@ -177,6 +203,24 @@ export function GuidedFields({ spec, value, onChange, disabled, onValidityChange
           </div>
         )}
         {progress.navItems.length > 1 && (
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              data-testid="toggle-guided-step"
+              aria-pressed={!!current}
+              className="btn btn-ghost btn-sm"
+              onClick={() => setOnly(current ? "" : steps[0]!.domId)}
+            >
+              {current ? "Show all sections" : "One section at a time"}
+            </button>
+            {current && (
+              <span role="status" className="text-sm">
+                Section {index + 1} of {steps.length} · {current.label}
+              </span>
+            )}
+          </div>
+        )}
+        {progress.navItems.length > 1 && !current && (
           <nav
             aria-label="Jump to section"
             className="mt-2 flex flex-wrap gap-2"
@@ -235,6 +279,7 @@ export function GuidedFields({ spec, value, onChange, disabled, onValidityChange
         return (
           <fieldset
             key={s.id}
+            hidden={!!current && current.domId !== "guided-sec-" + s.id}
             id={"guided-sec-" + s.id}
             disabled={disabled}
             className="min-w-0 border-t border-border pt-6"
@@ -248,7 +293,12 @@ export function GuidedFields({ spec, value, onChange, disabled, onValidityChange
       })}
 
       {loose.some((f) => isVisible(f, value.values)) && (
-        <fieldset id="guided-sec-other" disabled={disabled} className="min-w-0 border-t border-border pt-6">
+        <fieldset
+          hidden={!!current && current.domId !== "guided-sec-other"}
+          id="guided-sec-other"
+          disabled={disabled}
+          className="min-w-0 border-t border-border pt-6"
+        >
           <legend className="font-display float-left mb-4 w-full text-xl">Other details</legend>
           <div className="clear-both">{renderFields(loose)}</div>
         </fieldset>
@@ -257,19 +307,52 @@ export function GuidedFields({ spec, value, onChange, disabled, onValidityChange
       {spec.tables
         .filter((t) => isVisible(t, value.values))
         .map((t) => (
-          <TableEditor
-            key={t.id}
-            table={t}
-            rows={value.tables[t.id] ?? []}
-            values={value.values}
-            issues={issues}
-            disabled={disabled}
-            onRows={(rows, focus) => {
-              pendingFocus.current = focus;
-              setRows(t.id, rows);
-            }}
-          />
+          <div key={t.id} hidden={!!current && current.domId !== "guided-tbl-" + t.id} className="min-w-0">
+            <TableEditor
+              table={t}
+              rows={value.tables[t.id] ?? []}
+              values={value.values}
+              issues={issues}
+              disabled={disabled}
+              onRows={(rows, focus) => {
+                pendingFocus.current = focus;
+                setRows(t.id, rows);
+              }}
+            />
+          </div>
         ))}
+      {current && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={index === 0}
+            onClick={() => openStep(steps[index - 1]!.domId)}
+          >
+            Previous section
+          </button>
+          {index + 1 < steps.length ? (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => openStep(steps[index + 1]!.domId)}
+            >
+              Next section
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setOnly("");
+                root.current?.scrollIntoView({ block: "start" });
+              }}
+            >
+              Review all answers
+            </button>
+          )}
+        </div>
+      )}
 
       {hiddenWithValues.length > 0 && (
         <p

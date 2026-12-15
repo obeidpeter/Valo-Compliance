@@ -8,12 +8,17 @@ import type { GuidedDataV2 } from "@workspace/valo-core/guided-v2";
 /**
  * The content a new document starts with when it is made "like" a saved one: everything the saved
  * one holds, except its own reference and its dates, which are left blank so that the customer gives
- * the new document its own. Nothing else is changed, and nothing is filled in. Null when the saved
+ * the new document its own. Typed sign-offs must also be chosen anew. Null when the saved
  * document's questions cannot be read, since a copy of it could not be trusted.
  */
 export function anotherLike(content: CanonicalDocument): CanonicalDocument | null {
   // A form document (forms v2) is made like another through its form: see `anotherFormLike`.
   if (content.formAnswers) return null;
+  if (content.formatting.stationery?.signatory)
+    content = {
+      ...content,
+      formatting: { ...content.formatting, stationery: { ...content.formatting.stationery, signatory: "" } },
+    };
   let answers: ReturnType<typeof guidedDataFromBlocks>;
   try {
     answers = guidedDataFromBlocks(content.blocks);

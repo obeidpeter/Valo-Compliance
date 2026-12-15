@@ -203,6 +203,47 @@ export default function Help() {
           I cannot download my template
         </PublicLink>
       </nav>
+      <section className="mb-8 border-y border-border py-5" aria-label="Practical starting points">
+        <h2 className="font-display text-2xl">Plan your next task</h2>
+        <div className="mt-2 grid gap-x-5 text-sm sm:grid-cols-2">
+          <PublicLink
+            className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
+            href="/free-invoice-template-nigeria"
+          >
+            Free invoice template for Nigeria
+          </PublicLink>
+          <PublicLink
+            className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
+            href="/quotation-template-nigeria"
+          >
+            Quotation template for Nigeria
+          </PublicLink>
+          <PublicLink
+            className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
+            href="/employment-contract-nigeria"
+          >
+            Preparing an employment contract in Nigeria
+          </PublicLink>
+          <PublicLink
+            className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
+            href="/business-registration-nigeria"
+          >
+            Business registration in Nigeria
+          </PublicLink>
+          <PublicLink
+            className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
+            href="/nafdac-preparation"
+          >
+            Preparing for a NAFDAC enquiry
+          </PublicLink>
+          <PublicLink
+            className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
+            href="/glossary"
+          >
+            Look up a business term
+          </PublicLink>
+        </div>
+      </section>
       <HelpFilter total={GROUPS.reduce((sum, group) => sum + group.questions.length, 0)} />
       <div className="grid gap-10">
         {NUMBERED.map((group) => (

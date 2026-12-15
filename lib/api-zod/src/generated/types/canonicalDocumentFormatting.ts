@@ -7,8 +7,10 @@
  */
 import type { CanonicalDocumentFormattingAccent } from './canonicalDocumentFormattingAccent';
 import type { CanonicalDocumentFormattingFont } from './canonicalDocumentFormattingFont';
+import type { DocumentStationery } from './documentStationery';
 
 export type CanonicalDocumentFormatting = {
   font: CanonicalDocumentFormattingFont;
   accent: CanonicalDocumentFormattingAccent;
+  stationery?: DocumentStationery;
 };

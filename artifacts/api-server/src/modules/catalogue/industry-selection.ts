@@ -58,6 +58,36 @@ export function suggestedPosition(
   return slot < 0 ? 0 : 5 - slot;
 }
 
+// Task suggestions never classify a file or infer a legal obligation. Re-use the
+// sector ranking for a sector guide, with the batch register first for food.
+const practicalFiles = new Map<string, number[]>([
+  ["Follow up an unpaid invoice with a useful reminder", [12, 1, 3]],
+  ["Keep an inventory register people can maintain", [7, 4, 5]],
+  ["Prepare an expense claim with a clear record", [6, 3]],
+  ["Connect purchase orders, deliveries and invoices", [4, 5, 1]],
+  ["Turn meeting notes into clear actions", [8]],
+  ["Record a customer complaint and its resolution", [9]],
+  ["Write a simple operating procedure people can follow", [35, 38]],
+  ["Manage document versions without losing the history", [40, 8]],
+  ["Hand over work without sharing passwords or losing context", [11, 35]],
+  ["Organise business records so you can find the answer", [40, 7]],
+  ["Trace a packaged-food batch from materials to dispatch", [7, 5, 36]],
+]);
+export function suggestedFileNumbers(industry: string | null, title: string) {
+  return (practicalFiles.get(title) ?? (industry ? forIndustry(industry)?.templates : undefined) ?? []).map(
+    (n) => "TPL-" + String(n).padStart(2, "0"),
+  );
+}
+
+export function documentCount(sources: readonly unknown[]) {
+  return new Set(
+    sources.map((s, i) =>
+      s && typeof s === "object" && "url" in s && typeof s.url === "string" && s.url
+        ? s.url.split("#")[0]
+        : i,
+    ),
+  ).size;
+}
 type CardInput = {
   id: string;
   slug: string;
@@ -68,6 +98,7 @@ type CardInput = {
   summary: string;
   reviewedAt: string;
   sources: readonly unknown[];
+  change?: { on: string | Date; note: string } | undefined;
   body: string;
 };
 /** Project only already released rows. The full article still uses its own eligibility check. */
@@ -81,7 +112,19 @@ export function resourceSummaries(released: readonly CardInput[], industry?: str
         (row.kind === "guidance" && row.industrySlugs.length === 0 && selection?.reading.includes(row.title)),
     )
     .map(
-      ({ id, slug, title, kind, publicationMethod, industrySlugs, summary, reviewedAt, sources, body }) => ({
+      ({
+        id,
+        slug,
+        title,
+        kind,
+        publicationMethod,
+        industrySlugs,
+        summary,
+        reviewedAt,
+        sources,
+        body,
+        change,
+      }) => ({
         id,
         slug,
         title,
@@ -89,7 +132,16 @@ export function resourceSummaries(released: readonly CardInput[], industry?: str
         industrySlugs,
         summary,
         reviewedAt,
+        ...(change
+          ? {
+              change: {
+                on: change.on instanceof Date ? change.on.toISOString() : change.on,
+                note: change.note,
+              },
+            }
+          : {}),
         sourceCount: sources.length,
+        sourceDocumentCount: documentCount(sources),
         ...(publicationMethod ? { publicationMethod } : {}),
         ...(industry && kind === "industry_introduction" ? { introduction: body } : {}),
       }),

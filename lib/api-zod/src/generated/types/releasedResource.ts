@@ -10,6 +10,7 @@ import type { ReleaseChange } from './releaseChange';
 import type { ReleasedResourceKind } from './releasedResourceKind';
 import type { ReleasedResourcePublicationMethod } from './releasedResourcePublicationMethod';
 import type { ReleasedResourceRelatedTemplatesItem } from './releasedResourceRelatedTemplatesItem';
+import type { ReleasedResourceSuggestedFilesItem } from './releasedResourceSuggestedFilesItem';
 
 export interface ReleasedResource {
   id: string;
@@ -35,6 +36,8 @@ export interface ReleasedResource {
   appliesTo?: string;
   /** For such a guide, where its record says it: what a business does, and the records it keeps to show it. */
   actionEvidence?: string;
+  /** Optional tools for a practical guide. Suggestions only, separate from any signed regulatory record. */
+  suggestedFiles?: ReleasedResourceSuggestedFilesItem[];
   /** For such a guide: the templates its record names that are released now, each linked to its page. Absent where none is. */
   relatedTemplates?: ReleasedResourceRelatedTemplatesItem[];
 }

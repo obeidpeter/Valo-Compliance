@@ -150,6 +150,21 @@ test("empty and failed coverage replace the homepage, menu and dock actions with
   }
 });
 
+test("an example quotation, part-payment and receipt stay on the phone without sign-in", () =>
+  onPhoneHome(async (page) => {
+    const sample = page.getByTestId("figure-examples");
+    await sample.getByRole("button", { name: "Quotation", exact: true }).tap();
+    await sample.getByRole("button", { name: "Add a carton" }).tap();
+    await sample.getByRole("button", { name: "Turn into a sample invoice" }).tap();
+    await expect(sample).toContainText("₦108,500.00");
+    await sample.getByLabel("Sample payment").selectOption("deposit");
+    await expect(sample).toContainText("₦78,500.00");
+    await sample.getByRole("button", { name: "Preview sample receipt" }).tap();
+    await expect(sample).toContainText("Amount received");
+    await expect(sample).toContainText("₦30,000.00");
+    await expect(sample).toContainText("₦78,500.00");
+    await expect(page).toHaveURL(web.origin + "/");
+  }));
 test("try an invoice opens the guided example before registration and updates its total", () =>
   onPhoneHome(async (page) => {
     await page.getByRole("link", { name: "Try an invoice" }).tap();

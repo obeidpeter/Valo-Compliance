@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AccountLinks } from "@/islands/account";
+import { ConnectionNotice } from "@/islands/connection-notice";
 import { MobileDock } from "@/islands/dock";
 import { IdentityLoader } from "@/islands/identity";
 import { HeaderWithMenu } from "@/islands/menu";
@@ -29,10 +30,12 @@ export function PublicShell({
   nonce,
   children,
   browseOnly,
+  topics,
 }: {
   nonce?: string | undefined;
   children: ReactNode;
   browseOnly: boolean;
+  topics: string[] | null;
 }) {
   return (
     <div className="flex min-h-[100dvh] flex-col">
@@ -68,11 +71,12 @@ export function PublicShell({
           </>
         }
       />
+      <ConnectionNotice />
       <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
         {children}
       </main>
       <SiteFooter LinkTo={PublicLink} wordmark={<HomeLink />} browseOnly={browseOnly} />
-      <MobileDock browseOnly={browseOnly} />
+      <MobileDock browseOnly={browseOnly} topics={topics} />
       <PublicQuickFinderDialog browseOnly={browseOnly} />
       <IdentityLoader nonce={nonce} />
     </div>

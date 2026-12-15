@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resourceSummaries, suggestedPosition } from "./industry-selection";
+import {
+  resourceSummaries,
+  suggestedPosition,
+  documentCount,
+  suggestedFileNumbers,
+} from "./industry-selection";
 import { coveragePlan } from "@workspace/valo-core";
 import { ListResourceSummariesResponse } from "@workspace/api-zod";
 import { paginateReleasedItems } from "./valo-catalogue";
@@ -8,6 +13,30 @@ import { manualCatalogue, manualResource, manualTemplate } from "./manual-presen
 import { releasedDocumentText, sampleFieldsPreview, templatePreview } from "./template-preview";
 import { escapeLikePattern } from "../manual-library";
 import { verifiedRightsApplicability } from "../publication/rights-applicability";
+test("industry toolkits use the selected documents and count one source with several citations once", () => {
+  for (const { slug } of coveragePlan().industries)
+    assert.equal(new Set(suggestedFileNumbers(slug, "Synthetic introduction")).size, 4, slug);
+  assert.deepEqual(
+    suggestedFileNumbers(
+      "packaged-food-manufacturing",
+      "Trace a packaged-food batch from materials to dispatch",
+    ),
+    ["TPL-07", "TPL-05", "TPL-36"],
+  );
+  assert.deepEqual(suggestedFileNumbers("constructor", "Unrelated"), []);
+  assert.equal(
+    documentCount([
+      { url: "https://example.test/source.pdf#1" },
+      { url: "https://example.test/source.pdf#2" },
+      { url: "https://example.test/source.pdf" },
+    ]),
+    1,
+  );
+  assert.equal(
+    documentCount([{ url: "https://example.test/?v=1" }, { url: "https://example.test/?v=2" }]),
+    2,
+  );
+});
 test("all sectors prioritise four useful documents and exclude held versions before ranking", () => {
   const items = Array.from({ length: 40 }, (_, i) => ({
     id: "test-" + i,

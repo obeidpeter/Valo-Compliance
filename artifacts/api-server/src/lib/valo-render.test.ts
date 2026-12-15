@@ -16,9 +16,46 @@ import { syntheticDocument } from "./valo-test-fixtures";
 import { completeGuidedTestData } from "./valo-guided-test-fixtures";
 import { readerContainsText } from "./valo-reader-checks";
 import { createHash } from "node:crypto";
+import { assertWordFileOpens } from "./word-file-check";
+import { serializeRevision } from "../modules/documents/valo-revision-codec";
 import { Document, Packer } from "docx";
 import { GUIDED_TEMPLATE_IDS } from "@workspace/valo-core/guided";
 import { GUIDED_SPECS_V1 } from "@workspace/valo-core/guided-specs";
+
+test("a customer’s chosen header, pixels and typed sign-off survive Word and print without changing public templates", async () => {
+  const stationery = {
+    heading: "Synthetic <Studio>",
+    address: "Example address",
+    signatory: "Test preparer",
+    layout: "band" as const,
+    colour: "navy" as const,
+    logoRgb: Buffer.alloc(72 * 72 * 3, 86).toString("base64"),
+  };
+  const input = {
+    ...syntheticDocument,
+    content: {
+      ...syntheticDocument.content,
+      formatting: { ...syntheticDocument.content.formatting, stationery },
+    },
+  };
+  const html = controlledHtml(input, 3);
+  assert.ok(html.includes("Synthetic &lt;Studio&gt;"));
+  assert.ok(html.includes("Prepared by Test preparer"));
+  assert.ok(html.includes("data:image/png;base64,"));
+  assert.ok(html.includes("#19345A"));
+  assert.ok(!controlledHtml(input, 3, "template_sample").includes("Test preparer"));
+  const bytes = await renderDocument(input, "docx", 3);
+  assertWordFileOpens(bytes);
+  const files = unzipSync(bytes);
+  assert.ok(Object.keys(files).some((file) => file.startsWith("word/media/") && file.endsWith(".png")));
+  assert.ok(strFromU8(files["word/document.xml"]!).includes("Prepared by Test preparer"));
+  const before = serializeRevision(input);
+  assert.ok(before.startsWith("valo-document-revision-v3"));
+  stationery.signatory = "Another preparer";
+  assert.notEqual(serializeRevision(input), before);
+  stationery.logoRgb = "https://example.invalid/icon.png";
+  assert.throws(() => controlledHtml(input, 3));
+});
 
 test("reader comparison tolerates extraction spacing, never changed parties, currency or money", () => {
   assert.equal(readerContainsText("Fictional BusinessA", "Fictional Business A"), true);

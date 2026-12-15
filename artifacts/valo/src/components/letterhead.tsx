@@ -1,0 +1,79 @@
+import { useEffect, useRef } from "react";
+import { STATIONERY_COLOURS, validLogoPixels, type Stationery } from "@workspace/valo-core/sales";
+
+export async function readLogo(file: File): Promise<string> {
+  if (file.size > 2 * 1024 * 1024 || !["image/png", "image/jpeg", "image/webp"].includes(file.type))
+    throw Error("INVALID_LOGO");
+  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  if (!(
+    (head[0] === 137 && head[1] === 80 && head[2] === 78 && head[3] === 71) ||
+    (head[0] === 255 && head[1] === 216 && head[2] === 255) ||
+    (String.fromCharCode(...head.slice(0, 4)) === "RIFF" &&
+      String.fromCharCode(...head.slice(8, 12)) === "WEBP")
+  ))
+    throw Error("INVALID_LOGO");
+  const image = await createImageBitmap(file);
+  try {
+    if (!image.width || !image.height || image.width > 4096 || image.height > 4096)
+      throw Error("INVALID_LOGO_SIZE");
+    const canvas = document.createElement("canvas");
+    canvas.width = 72;
+    canvas.height = 72;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw Error("LOGO_CANVAS_UNAVAILABLE");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, 72, 72);
+    const scale = 72 / Math.max(image.width, image.height);
+    const w = image.width * scale,
+      h = image.height * scale;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(image, (72 - w) / 2, (72 - h) / 2, w, h);
+    const data = ctx.getImageData(0, 0, 72, 72).data;
+    let raw = "";
+    for (let i = 0; i < data.length; i += 4) raw += String.fromCharCode(data[i]!, data[i + 1]!, data[i + 2]!);
+    return btoa(raw);
+  } finally {
+    image.close();
+  }
+}
+function Logo({ pixels }: { pixels: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const ctx = ref.current?.getContext("2d");
+    if (!ctx || !validLogoPixels(pixels)) return;
+    const image = ctx.createImageData(72, 72),
+      raw = atob(pixels);
+    for (let i = 0, j = 0; i < raw.length; i += 3, j += 4) {
+      image.data[j] = raw.charCodeAt(i);
+      image.data[j + 1] = raw.charCodeAt(i + 1);
+      image.data[j + 2] = raw.charCodeAt(i + 2);
+      image.data[j + 3] = 255;
+    }
+    ctx.putImageData(image, 0, 0);
+  }, [pixels]);
+  return (
+    <canvas width={72} height={72} ref={ref} className="h-14 w-14" role="img" aria-label="Business logo" />
+  );
+}
+export function Letterhead({ style }: { style: Stationery }) {
+  const ink = "#" + STATIONERY_COLOURS[style.colour];
+  return (
+    <div
+      data-testid="letterhead-preview"
+      style={{
+        borderColor: ink,
+        ...(style.layout === "band"
+          ? { color: "white", background: ink, printColorAdjust: "exact" }
+          : { color: ink }),
+      }}
+      className={
+        "mt-5 flex break-inside-avoid flex-col gap-2 border-b-2 p-3 [overflow-wrap:anywhere] " +
+        (style.layout === "letterhead" ? "items-center text-center" : "items-start")
+      }
+    >
+      {style.logoRgb && <Logo pixels={style.logoRgb} />}
+      {style.heading && <p className="font-display text-2xl leading-snug">{style.heading}</p>}
+      {style.address && <p className="text-sm">{style.address}</p>}
+    </div>
+  );
+}

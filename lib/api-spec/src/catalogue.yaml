@@ -188,7 +188,9 @@ schemas:
       industrySlugs: { type: array, items: { type: string } }
       summary: { type: string }
       reviewedAt: { type: string }
-      sourceCount: { type: integer, minimum: 0 }
+      change: { $ref: "#/components/schemas/ReleaseChange" }
+      sourceCount: { type: integer, minimum: 0, description: "Number of cited passages, including separate sections of the same document." }
+      sourceDocumentCount: { type: integer, minimum: 0, description: "Distinct source addresses, ignoring section fragments." }
       introduction: { type: string }
   ReleasedResource:
     type: object
@@ -211,6 +213,17 @@ schemas:
       change: { $ref: "#/components/schemas/ReleaseChange" }
       appliesTo: { type: string, description: "For a staff-library regulatory guide released with its record: whom and when it applies to, as the owner signed it (docs/architecture/guidance-record.md, slice 2). Absent for a guide released before its record was kept." }
       actionEvidence: { type: string, description: "For such a guide, where its record says it: what a business does, and the records it keeps to show it." }
+      suggestedFiles:
+        type: array
+        description: "Optional tools for a practical guide. Suggestions only, separate from any signed regulatory record."
+        items:
+          type: object
+          required: [number, title, slug, access]
+          properties:
+            number: { type: string }
+            title: { type: string }
+            slug: { type: string }
+            access: { type: string, enum: [free, premium] }
       relatedTemplates:
         type: array
         description: "For such a guide: the templates its record names that are released now, each linked to its page. Absent where none is."

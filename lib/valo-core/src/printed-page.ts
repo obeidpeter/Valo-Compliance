@@ -180,6 +180,7 @@ export function printedPage(
     return lines.length ? [{ ...block, text: lines.join("\n") }] : [];
   });
   return {
+    ...(customer(mode) && content.formatting.stationery ? { stationery: content.formatting.stationery } : {}),
     notice: noticeFor(mode),
     title,
     savedLine: savedLine(mode, revision),
@@ -201,7 +202,14 @@ export type PrintedPage = ReturnType<typeof printedPage>;
  * by " | ". "Copy text" copies this, and the tests compare the preview's and the files' words with it.
  */
 export function printedPageText(page: PrintedPage) {
-  const lines = [page.notice, "", page.title, page.savedLine, ""];
+  const lines = [
+    page.notice,
+    "",
+    ...[page.stationery?.heading, page.stationery?.address].filter(Boolean),
+    page.title,
+    page.savedLine,
+    "",
+  ];
   for (const field of page.fields) lines.push(`${field.name}: ${field.value}`);
   lines.push("");
   for (const block of page.blocks) {
@@ -210,6 +218,7 @@ export function printedPageText(page: PrintedPage) {
     else lines.push(block.text);
     lines.push("");
   }
+  if (page.stationery?.signatory) lines.push("Prepared by " + page.stationery.signatory);
   return lines
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
@@ -220,10 +229,12 @@ export function printedPageText(page: PrintedPage) {
 export function printedPageWords(page: PrintedPage) {
   return [
     page.notice,
+    ...(page.stationery ? [page.stationery.heading, page.stationery.address] : []),
     page.title,
     page.savedLine,
     ...page.fields.flatMap((field) => [field.name, field.value]),
     ...page.blocks.flatMap((block) => (block.type === "table" ? block.rows.flat() : [block.text])),
+    ...(page.stationery?.signatory ? ["Prepared by " + page.stationery.signatory] : []),
   ]
     .flatMap((text) => text.split(/\s+/))
     .filter(Boolean);

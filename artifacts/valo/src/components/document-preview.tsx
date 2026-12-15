@@ -1,3 +1,5 @@
+import { Letterhead } from "./letterhead";
+import { STATIONERY_COLOURS } from "@workspace/valo-core/sales";
 import { Fragment } from "react";
 import type { CanonicalDocument } from "@workspace/api-client-react";
 import type { FormText } from "@workspace/valo-core/form-text";
@@ -62,7 +64,11 @@ export function DocPreview({
   /** A form document's released wording, which says whether every slot is filled. */
   formText?: FormText | null;
 }) {
-  const accent = content.formatting.accent === "forest" ? "hsl(var(--primary))" : "hsl(var(--foreground))";
+  const accent = content.formatting.stationery
+    ? "#" + STATIONERY_COLOURS[content.formatting.stationery.colour]
+    : content.formatting.accent === "forest"
+      ? "hsl(var(--primary))"
+      : "hsl(var(--foreground))";
   const finished = finishedFileState(content, formText) === "complete";
   const page = printedPage({ title, content }, revision, finished ? "business_finished" : "business_draft");
   const places = answerPlaces(content, formText);
@@ -88,7 +94,11 @@ export function DocPreview({
       >
         Added by Valo to every page of the file. It cannot be removed.
       </p>
-      <div className="mt-6 h-1 w-16 rounded-full" style={{ background: accent }} />
+      {page.stationery ? (
+        <Letterhead style={page.stationery} />
+      ) : (
+        <div className="mt-6 h-1 w-16 rounded-full" style={{ background: accent }} />
+      )}
       <h2 className="mt-6 text-3xl leading-tight" style={{ color: accent }}>
         {page.title}
       </h2>
@@ -211,6 +221,11 @@ export function DocPreview({
           );
         })}
       </div>
+      {page.stationery?.signatory && (
+        <p className="mt-6 border-t pt-3 text-sm" style={{ borderColor: accent }}>
+          Prepared by {page.stationery.signatory}
+        </p>
+      )}
     </article>
   );
 }

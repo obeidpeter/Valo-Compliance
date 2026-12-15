@@ -12,6 +12,7 @@ import {
   type BuildStatus,
   type ReleasedTemplate,
 } from "@workspace/api-client-react";
+import { EditionSample } from "@/components/edition-sample";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PublicLink as Link } from "@/components/public-link";
 import { PremiumTemplateDetailAction } from "@/components/premium-template-detail-action";
@@ -370,6 +371,7 @@ export function TemplateDetail({
                 <h2 id="preview-heading" className="eyebrow">
                   Preview
                 </h2>
+                {t.access === "premium" && <EditionSample edition={t} guided={!!guided} />}
                 {t.preview.length > 0 ? (
                   <div
                     className="surface relative mt-3 overflow-hidden border-l-4 border-l-primary/50 p-6 sm:p-8"
@@ -584,6 +586,12 @@ export function TemplateDetail({
                   />
                 )
               )}
+              <Link
+                className="mt-4 inline-flex min-h-11 items-center text-sm text-primary underline"
+                href={"/contact?topic=content_issue&template=" + encodeURIComponent(t.slug)}
+              >
+                Report an issue with this template
+              </Link>
             </div>
           </article>
         ) : (

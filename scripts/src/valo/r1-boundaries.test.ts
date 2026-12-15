@@ -135,19 +135,35 @@ test("R1 customer workspaces have no evidence upload and only the Content staff 
     );
   }
 
-  // The staff component is the only document picker, and only the staff screen imports it.
+  // Only staff can upload a document. The customer picker converts one small logo to a fixed
+  // grid of RGB pixels locally. The original file must never go to the server.
   const web = [
     ...sourceFiles("artifacts/valo/src", /\.tsx?$/),
     ...sourceFiles("artifacts/valo/app", /\.tsx?$/),
   ];
   assert.ok(web.length > 50, "the web app source was read");
+  const logoPicker = "artifacts/valo/src/components/document-tools.tsx";
+  const logoReader = read("artifacts/valo/src/components/letterhead.tsx");
+  const picker = read(logoPicker);
+  assert.equal(picker.match(/type="file"/g)?.length, 1);
+  assert.match(picker, /type="file"\s+accept="image\/png,image\/jpeg,image\/webp"/);
+  assert.match(picker, /await readLogo\(file\)/);
+  assert.doesNotMatch(
+    picker + logoReader,
+    /\b(?:FormData|FileReader|DataTransfer|fetch|XMLHttpRequest|showOpenFilePicker|useDropzone)\b|onDrop=/,
+  );
+  assert.match(logoReader, /getImageData\(0, 0, 72, 72\)/);
+  assert.equal(
+    (spec.components.schemas.DocumentStationery!.properties!.logoRgb as Schema).maxLength,
+    72 * 72 * 4,
+  );
   assert.deepEqual(
     web.filter((file) =>
       /type=\{?["'`]file["'`]\}?|useDropzone|onDrop=|new FileReader|DataTransfer|showOpenFilePicker/.test(
         read(file),
       ),
     ),
-    ["artifacts/valo/src/components/manual-library-editor.tsx"],
+    [logoPicker, "artifacts/valo/src/components/manual-library-editor.tsx"],
   );
   assert.deepEqual(
     web.filter((file) => read(file).includes('from "@/components/manual-library-editor"')),

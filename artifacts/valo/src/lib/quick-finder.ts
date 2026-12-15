@@ -127,6 +127,14 @@ export const WORKSPACE_QUICK_ITEMS: readonly QuickFinderItem[] = [
     keywords: "saved files pdf word invoices receipts",
   },
   {
+    id: "ws-sales",
+    label: "Sales and contacts",
+    description: "Keep quotations, invoices, receipts, customer statements and prices together.",
+    href: "/workspace/sales",
+    group: "Pages",
+    keywords: "customers supplier balance payments part paid overdue products services sales",
+  },
+  {
     id: "ws-templates",
     label: "My templates",
     description: "Find a template edition you own and download its original file.",
