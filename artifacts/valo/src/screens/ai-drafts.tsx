@@ -25,7 +25,7 @@ import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog"
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { FinancialFields, emptyFinancial } from "@/components/financial-fields";
 import { Notice } from "@/components/states";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { firstFollowUpTarget, followUpQuestions, reopenedRequest } from "@/lib/draft-follow-up";
 import { live } from "@/lib/checker";
 import { addCalendarDays } from "@/lib/date-shortcuts";
@@ -66,6 +66,7 @@ export function AIDraftCompose() {
   const [lines, setLines] = useState<{ text: string; send: boolean }[]>([{ text: "", send: true }]);
   const [fin, setFin] = useState<FinancialInput | null>(emptyFinancial("invoice"));
   const [finStart, setFinStart] = useState<FinancialInput>(emptyFinancial("invoice"));
+  const [finDirty, setFinDirty] = useState(false);
   const [finKey, setFinKey] = useState(0);
   const [consent, setConsent] = useState(false);
   const [draftingInstruction, setDraftingInstruction] = useState("");
@@ -103,6 +104,7 @@ export function AIDraftCompose() {
     const financial = start.financial ?? emptyFinancial(start.task);
     setFinStart(financial);
     setFin(financial);
+    setFinDirty(false);
     setFinKey((k) => k + 1);
     keyRef.current = null;
     setFollowUps(followUpQuestions(p.missingFields));
@@ -112,12 +114,11 @@ export function AIDraftCompose() {
       const field = el?.matches("input, select, textarea")
         ? el
         : el?.querySelector<HTMLElement>("input, select, textarea");
-      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.scrollIntoView({ block: "center" });
       field?.focus();
     });
   }, [reopened.data]);
 
-  const emptyFinJson = useMemo(() => JSON.stringify(emptyFinancial(task)), [task]);
   const hasUnsavedWork =
     create.isPending ||
     manual.isPending ||
@@ -130,8 +131,7 @@ export function AIDraftCompose() {
       draftingInstruction.trim() ||
       lines.some((line) => line.text.trim()),
     ) ||
-    !fin ||
-    JSON.stringify(fin) !== emptyFinJson;
+    finDirty;
   const navigation = useUnsavedNavigation(() => !leavingRef.current && hasUnsavedWork);
 
   function pickTask(t: CustomerAITask) {
@@ -139,6 +139,7 @@ export function AIDraftCompose() {
     setTask(t);
     setFin(emptyFinancial(t));
     setFinStart(emptyFinancial(t));
+    setFinDirty(false);
     setFinKey((k) => k + 1);
     keyRef.current = null;
   }
@@ -169,19 +170,19 @@ export function AIDraftCompose() {
     if (lineTooLong) {
       const idx = lines.findIndex((l) => l.text.length > 1000);
       const el = document.querySelector<HTMLElement>(`[data-testid="input-note-${idx >= 0 ? idx : 0}"]`);
-      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.scrollIntoView({ block: "center" });
       el?.focus();
       return true;
     }
     if (!fin) {
       const el = document.querySelector<HTMLElement>('[data-testid="section-ai-financial"]');
-      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.scrollIntoView({ block: "center" });
       el?.querySelector<HTMLElement>("input, select, textarea")?.focus();
       return true;
     }
     if (requireConsent && !consent) {
       const el = document.querySelector<HTMLElement>('[data-testid="checkbox-ai-consent"]');
-      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.scrollIntoView({ block: "center" });
       el?.focus();
       return true;
     }
@@ -521,7 +522,13 @@ export function AIDraftCompose() {
               title="Financial details"
               hint="Worked out by Valo to the exact kobo, never by the AI provider."
             >
-              <FinancialFields key={task + finKey} idPrefix="ai" value={finStart} onChange={setFin} />
+              <FinancialFields
+                key={task + finKey}
+                idPrefix="ai"
+                value={finStart}
+                onChange={setFin}
+                onDirtyChange={setFinDirty}
+              />
             </Section>
           </div>
 

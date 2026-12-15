@@ -43,7 +43,8 @@ function chosenValue(value: RichValue | undefined): string {
 function ruleValue(question: RuleQuestion, next: unknown, chosen?: boolean): RichValue | undefined {
   if (isText(next) && (NOT_ANSWERED as readonly string[]).includes(next))
     return next === "unanswered" && chosen === false ? undefined : { status: next as Marker, value: null };
-  if (Array.isArray(next)) return next.some((entry) => String(entry).trim() !== "") ? next : undefined;
+  if (Array.isArray(next))
+    return next.length > 1 || next.some((entry) => String(entry).trim() !== "") ? next : undefined;
   if (question.kind === "flag") return next === "true";
   return isText(next) && next !== "" ? next : undefined;
 }

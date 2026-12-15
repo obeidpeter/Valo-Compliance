@@ -121,16 +121,18 @@ export function OwnerCheckerRules() {
     setNotice("");
     setError("");
   }
-  async function act(run: () => Promise<string>) {
+  async function act(run: () => Promise<string>, { clearInputs = true }: { clearInputs?: boolean } = {}) {
     setBusy(true);
     setNotice("");
     setError("");
     try {
       const done = await run();
-      setChecks([]);
-      setApproval("");
-      setChangeReason("");
-      setWithdrawReason("");
+      if (clearInputs) {
+        setChecks([]);
+        setApproval("");
+        setChangeReason("");
+        setWithdrawReason("");
+      }
       await result.refetch();
       void qc.invalidateQueries({ queryKey: getGetSourceControlsQueryKey() });
       void qc.invalidateQueries({ queryKey: getListSourceRegisterQueryKey() });
@@ -144,18 +146,21 @@ export function OwnerCheckerRules() {
     }
   }
   const watch = (rule: OwnerRuleItem, checkNow: boolean) =>
-    act(async () => {
-      const updated = await watchOwnerRuleSources(rule.ruleId, {
-        watch: checkNow ? "check_now" : "official_sources",
-      });
-      if (!checkNow)
-        return "Sources registered. If the worker is paused, use Check sources now to request a fresh copy.";
-      if (updated.sources.some((s) => s.failure))
-        return "The last source check failed. See the source details before trying again.";
-      if (!updated.sources.length || updated.sources.some((s) => !s.current))
-        return "A current copy is still missing. A check may already be running or waiting for a retry. Check the source details before continuing.";
-      return "The source copies are current. Review the evidence and any holds before signing.";
-    });
+    act(
+      async () => {
+        const updated = await watchOwnerRuleSources(rule.ruleId, {
+          watch: checkNow ? "check_now" : "official_sources",
+        });
+        if (!checkNow)
+          return "Sources registered. If the worker is paused, use Check sources now to request a fresh copy.";
+        if (updated.sources.some((s) => s.failure))
+          return "The last source check failed. See the source details before trying again.";
+        if (!updated.sources.length || updated.sources.some((s) => !s.current))
+          return "A current copy is still missing. A check may already be running or waiting for a retry. Check the source details before continuing.";
+        return "The source copies are current. Review the evidence and any holds before signing.";
+      },
+      { clearInputs: false },
+    );
   const sign = (rule: OwnerRuleItem) =>
     act(async () => {
       const saved = await decideOwnerRule(rule.ruleId, {

@@ -231,6 +231,11 @@ export default function DocumentEditor({ id }: { id: string }) {
   const [finDraft, setFinDraft] = useState<FinancialInput | null>(null);
   const [finKey, setFinKey] = useState(0);
   const [finDirty, setFinDirty] = useState(false);
+  const savedFinJson = useMemo(
+    () => (content?.financialInput ? JSON.stringify(content.financialInput) : null),
+    [content?.financialInput],
+  );
+  const finDraftJson = useMemo(() => (finDraft ? JSON.stringify(finDraft) : null), [finDraft]);
   const financialDirty = useRef(false),
     financialValue = useRef<FinancialInput | null>(null);
   const leaveAfterSave = useRef(false);
@@ -738,7 +743,7 @@ export default function DocumentEditor({ id }: { id: string }) {
     requestAnimationFrame(() => {
       const target = document.querySelector<HTMLElement>(selector);
       if (!target) return;
-      target.scrollIntoView({ behavior: "smooth", block: "center" });
+      target.scrollIntoView({ block: "center" });
       target.focus();
     });
   }
@@ -895,12 +900,22 @@ export default function DocumentEditor({ id }: { id: string }) {
         onChange={(e) => update({ title: e.target.value, content })}
         placeholder="Title of this document"
         aria-invalid={!title.trim()}
+        aria-describedby={!title.trim() ? "doc-title-error" : undefined}
         className="document-title no-print font-display mt-3 w-full rounded-md bg-transparent text-4xl leading-tight placeholder:text-muted-foreground/60 sm:text-5xl"
         data-testid="input-title"
       />
       {!title.trim() && (
-        <p className="hint no-print !text-destructive">Give the document a title so that it can be saved.</p>
+        <p id="doc-title-error" role="alert" className="hint no-print !text-destructive">
+          Give the document a title so that it can be saved.
+        </p>
       )}
+      <span className="sr-only" role="status" aria-live="polite">
+        {copiedPreview
+          ? "Document text copied to clipboard."
+          : copiedSummary
+            ? "Summary copied to clipboard."
+            : ""}
+      </span>
       {titleSuggestion && (
         <div className="no-print mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <span>Make this easier to spot in your list:</span>
@@ -967,6 +982,15 @@ export default function DocumentEditor({ id }: { id: string }) {
           {errMsg} What you typed is still here.
         </p>
       )}
+      {leaveError && !navigation.blocked && (
+        <p
+          role="alert"
+          className="mt-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          data-testid="alert-editor-action-error"
+        >
+          {leaveError}
+        </p>
+      )}
       {finDirty && content.financialInput && (
         <div
           role="status"
@@ -975,7 +999,7 @@ export default function DocumentEditor({ id }: { id: string }) {
         >
           <p>Financial details have unapplied changes that are not saved yet.</p>
           <div className="flex flex-wrap gap-2">
-            {finDraft && JSON.stringify(finDraft) !== JSON.stringify(content.financialInput) ? (
+            {finDraft && finDraftJson !== savedFinJson ? (
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
@@ -1393,15 +1417,23 @@ export default function DocumentEditor({ id }: { id: string }) {
                           financialEdits.current++;
                           financialValue.current = value;
                           setFinDraft(value);
+                          if (value) setLeaveError("");
+                          if (value && JSON.stringify(value) === savedFinJson) {
+                            financialDirty.current = false;
+                            setFinDirty(false);
+                          }
                         }}
                         onDirtyChange={(dirty) => {
                           financialEdits.current++;
+                          if (
+                            dirty &&
+                            financialValue.current &&
+                            JSON.stringify(financialValue.current) === savedFinJson
+                          ) {
+                            return;
+                          }
                           financialDirty.current = dirty;
                           setFinDirty(dirty);
-                          if (dirty) {
-                            financialValue.current = null;
-                            setFinDraft(null);
-                          }
                         }}
                       />
                       {finDirty && (
@@ -1418,11 +1450,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                         <button
                           type="button"
                           className="btn btn-primary btn-sm"
-                          disabled={
-                            !finDirty ||
-                            !finDraft ||
-                            JSON.stringify(finDraft) === JSON.stringify(content.financialInput)
-                          }
+                          disabled={!finDirty || !finDraft || finDraftJson === savedFinJson}
                           onClick={applyFinancial}
                           data-testid="button-apply-financial"
                         >
@@ -1666,9 +1694,7 @@ export default function DocumentEditor({ id }: { id: string }) {
             }}
             onJumpToFinancial={() => focusEditorTarget('[data-testid="panel-financial"]')}
             onJumpToMissing={() => {
-              document
-                .getElementById("still-needed-card")
-                ?.scrollIntoView({ behavior: "smooth", block: "center" });
+              document.getElementById("still-needed-card")?.scrollIntoView({ block: "center" });
             }}
           />
           <MakeAnother saved={doc.data} unsaved={finDirty || !["idle", "saved"].includes(state)} />

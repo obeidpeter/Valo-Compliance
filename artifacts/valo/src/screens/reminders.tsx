@@ -18,7 +18,7 @@ import { WorkspaceNav } from "@/components/workspace-nav";
 import { useAccountEpoch } from "@/components/account-state-boundary";
 import { EmptyState, ErrorState, Notice, Skel } from "@/components/states";
 import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { buildTasksIcs, downloadIcsFile } from "@/lib/calendar-export";
 import { formatDateTime } from "@/lib/format";
 import { live } from "@/lib/checker";
@@ -222,6 +222,7 @@ export default function RemindersPage() {
                     onClick={() => {
                       const ics = buildTasksIcs(tasks.data ?? [], {
                         alarmDaysBefore: offsets.length ? offsets : [7, 1, 0],
+                        includeUnconfirmed: true,
                       });
                       if (ics) downloadIcsFile(ics, "valo-deadlines.ics");
                     }}
