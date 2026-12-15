@@ -8,8 +8,8 @@ import { GUIDED_PREFIX } from "@workspace/valo-core/guided-runtime";
 import { compileForm, type FormPiece } from "@workspace/valo-core/guided-runtime-v2";
 import { GUIDED_SPECS_V2 } from "@workspace/valo-core/guided-specs-v2";
 import type { GuidedDataV2 } from "@workspace/valo-core/guided-v2";
-import { letterheadAnswer, printedPage, type PrintedBlock } from "@workspace/valo-core/printed-page";
-import { finishedFileState } from "@/lib/api";
+import { letterheadAnswer, type PrintedBlock } from "@workspace/valo-core/printed-page";
+import { previewPage } from "@/lib/guided-prefill";
 import { cn } from "@/lib/utils";
 
 /**
@@ -50,7 +50,7 @@ const fromAnswers = (block: PrintedBlock | undefined) => Boolean(block?.id.start
 /**
  * The editor's preview: the document's printed page, drawn from the same description as its Word
  * file and its PDF (docs/architecture/editor.md, EDT-002). It shows what the file would print now:
- * the finished notice when the document is complete, the draft notice otherwise.
+ * the finished notice when the document is saved and complete, the draft notice otherwise.
  */
 export function DocPreview({
   title,
@@ -60,7 +60,7 @@ export function DocPreview({
 }: {
   title: string;
   content: CanonicalDocument;
-  revision: number;
+  revision: number | null;
   /** A form document's released wording, which says whether every slot is filled. */
   formText?: FormText | null;
 }) {
@@ -69,8 +69,7 @@ export function DocPreview({
     : content.formatting.accent === "forest"
       ? "hsl(var(--primary))"
       : "hsl(var(--foreground))";
-  const finished = finishedFileState(content, formText) === "complete";
-  const page = printedPage({ title, content }, revision, finished ? "business_finished" : "business_draft");
+  const page = previewPage(title, content, revision, formText);
   const places = answerPlaces(content, formText);
   return (
     <article
@@ -81,12 +80,14 @@ export function DocPreview({
       style={{ overflowWrap: "anywhere" }}
       data-testid="preview-doc"
     >
-      <p
-        className="rounded-xl border border-border px-4 py-3 font-sans text-xs leading-relaxed text-muted-foreground"
-        data-testid="preview-notice"
-      >
-        {page.notice}
-      </p>
+      <div className="preview-notice-row">
+        <p
+          className="rounded-xl border border-border px-4 py-3 font-sans text-xs leading-relaxed text-muted-foreground"
+          data-testid="preview-notice"
+        >
+          {page.notice}
+        </p>
+      </div>
       <p
         className="mt-1.5 font-sans text-[0.7rem] text-muted-foreground"
         data-preview-mark
@@ -133,7 +134,7 @@ export function DocPreview({
       {/* Keep a wide table inside its own scroll region so other blocks still wrap to the sheet. */}
       <div
         className={cn(
-          "mt-8 grid grid-cols-1 text-[1.05rem] leading-relaxed",
+          "preview-blocks mt-8 grid grid-cols-1 text-[1.05rem] leading-relaxed",
           page.stationery ? "gap-2.5" : "gap-4",
         )}
       >
@@ -240,7 +241,7 @@ export function DocPreview({
         })}
       </div>
       {page.stationery?.signatory && (
-        <p className="mt-6 border-t pt-3 text-sm" style={{ borderColor: accent }}>
+        <p className="preview-sign-off mt-6 border-t pt-3 text-sm" style={{ borderColor: accent }}>
           Prepared by {page.stationery.signatory}
         </p>
       )}

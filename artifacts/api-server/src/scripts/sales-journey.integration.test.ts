@@ -1,12 +1,23 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 import { assertWordFileOpens } from "../lib/word-file-check";
 import { ready, startApp } from "../test-support/app-in-browser";
 import { startRealApi } from "../test-support/real-api-in-browser";
+
+// Print the active view in Chromium without the PDF worker or a native system dialog.
+async function browserPrint(page: Page) {
+  await page.evaluate("document.fonts.ready.then(() => true)");
+  const pdf = await page.pdf({
+    format: "A4",
+    margin: { top: "10mm", right: "10mm", bottom: "10mm", left: "10mm" },
+  });
+  return execFileSync("pdftotext", ["-layout", "-", "-"], { input: pdf, encoding: "utf8" }).trim();
+}
 
 // Two separate browser contexts. Only the synthetic identity and the server-side records are shared.
 // No checkout, payment service, export queue or external delivery is involved.
@@ -62,6 +73,7 @@ test(
         await expect(answer("notes")).toHaveValue(/₦45,001.50/);
         await expect(answer("paymentMethod")).toHaveValue("");
         await expect(answer("acknowledgement")).not.toBeChecked();
+        assert.match(await browserPrint(page), /INCOMPLETE DRAFT/);
         await answer("issuerName").fill("Synthetic producers");
         await answer("issuerAddress").fill("Example street");
         await answer("issueDate").fill(await answer("paymentDate").inputValue());
@@ -121,6 +133,15 @@ test(
         const bytes = await readFile(path);
         assertWordFileOpens(bytes);
         const xml = strFromU8(unzipSync(bytes)["word/document.xml"]!);
+        await page.evaluate(
+          "window.print = () => { document.documentElement.dataset.printRequested = 'yes' }",
+        );
+        await files.getByTestId("button-print-preview").click();
+        await expect(page.locator("html")).toHaveAttribute("data-print-requested", "yes");
+        const printed = await browserPrint(page);
+        assert.equal(printed.split("\f").length, 1, "The sign-off fits on the same page");
+        assert.match(printed, /Prepared with Valo/);
+        assert.doesNotMatch(printed, /\bdraft\b|Your own document|From your answers|Added by Valo/i);
         for (const term of [
           "₦30,000.00",
           "₦45,001.50",
@@ -129,6 +150,7 @@ test(
           "Prepared by Example author",
         ]) {
           assert.ok(xml.includes(term), term);
+          assert.ok(printed.replace(/\s+/g, "").includes(term.replace(/\s+/g, "")), term);
         }
         assert.ok(!xml.includes("INCOMPLETE DRAFT"));
         assert.deepEqual([...desktop.errors, ...desktop.unknown, ...api.refused()], []);

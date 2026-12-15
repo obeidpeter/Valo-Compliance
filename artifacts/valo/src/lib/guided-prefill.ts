@@ -183,6 +183,22 @@ export function uniqueSavedCustomerNames(docs: readonly Pick<BusinessDocument, "
   return names;
 }
 
+/** Pending edits have no saved version. A printout or copy of them stays marked as a draft. */
+export function previewPage(
+  title: string,
+  content: CanonicalDocument,
+  revision: number | null,
+  formText?: FormText | null,
+) {
+  const finished = revision !== null && finishedFileState(content, formText) === "complete";
+  const page = printedPage(
+    { title, content },
+    revision ?? 0,
+    finished ? "business_finished" : "business_draft",
+  );
+  return revision === null ? { ...page, savedLine: "Valo · Unsaved preview" } : page;
+}
+
 /**
  * "Copy text": the document's printed page as plain text, for quick copy-paste into WhatsApp or email.
  * It says what the preview and the files say, word for word, from the same description
@@ -192,13 +208,10 @@ export function uniqueSavedCustomerNames(docs: readonly Pick<BusinessDocument, "
 export function formatDocumentPlainText(
   title: string,
   content: CanonicalDocument,
-  revision: number,
+  revision: number | null,
   formText?: FormText | null,
 ): string {
-  const finished = finishedFileState(content, formText) === "complete";
-  return printedPageText(
-    printedPage({ title, content }, revision, finished ? "business_finished" : "business_draft"),
-  );
+  return printedPageText(previewPage(title, content, revision, formText));
 }
 
 /**
@@ -208,12 +221,14 @@ export function formatDocumentPlainText(
 export function formatDocumentShareSummary(
   title: string,
   content: CanonicalDocument,
-  revision: number,
+  revision: number | null,
   formText?: FormText | null,
 ): string {
-  const finished = finishedFileState(content, formText) === "complete";
+  const finished = revision !== null && finishedFileState(content, formText) === "complete";
   const heading = title.trim() || "Untitled document";
-  const lines: string[] = [`${heading} (${finished ? "Completed draft" : "Draft"}, version ${revision})`];
+  const status =
+    revision === null ? "Unsaved preview" : `${finished ? "Completed draft" : "Draft"}, version ${revision}`;
+  const lines: string[] = [`${heading} (${status})`];
 
   const { issuerName, recipientName, documentNumber, issueDate, dueDate, notes } = content.fields;
   if (issuerName.trim()) lines.push(`From: ${issuerName.trim()}`);

@@ -5724,8 +5724,8 @@
       "requirement": "EDT-005",
       "job": "foundation",
       "file": "artifacts/valo/src/lib/document-copy.test.ts",
-      "test": "a document made like another keeps every answer except its reference and its dates, which are left blank, and invents nothing",
-      "proves": "For each of the twelve kinds of document that start from questions, the content a copy starts with holds every answer of the original except its reference and its date answers, which are blank, keeps its tables, notes and formatting, and passes the check that a document's content was made from its own answers."
+      "test": "a copy keeps reusable answers and leaves references, dates and receipt transaction details blank",
+      "proves": "Across the twelve guided document types a copy keeps reusable answers and tables, clears the reference and dates, clears transaction details and the acknowledgement for a receipt, and passes the check that its content follows its answers."
     },
     {
       "requirement": "WEB-001",

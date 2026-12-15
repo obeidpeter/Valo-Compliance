@@ -811,6 +811,7 @@ export default function DocumentEditor({ id }: { id: string }) {
       true,
     );
   const saved = doc.data;
+  const previewRevision = finDirty || !["idle", "saved"].includes(state) ? null : baseRev.current;
   const titleSuggestion = suggestedDocumentTitle(title, content);
   // The answers this document's form holds, of either version; a form document's only once its
   // wording is loaded, since they cannot change before.
@@ -848,7 +849,7 @@ export default function DocumentEditor({ id }: { id: string }) {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-5 py-8 lg:px-8">
+    <div className="document-editor mx-auto max-w-7xl px-5 py-8 lg:px-8">
       <UnsavedNavigationDialog
         open={navigation.blocked}
         busy={state === "saving"}
@@ -889,7 +890,7 @@ export default function DocumentEditor({ id }: { id: string }) {
         />
       </div>
 
-      <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+      <p className="no-print mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
         <span className="pill pill-ink" data-testid="status-doc">
           Draft
         </span>
@@ -939,7 +940,7 @@ export default function DocumentEditor({ id }: { id: string }) {
       <DocumentEditionNotice edition={editions.get(id)} />
       {state === "conflict" && (
         <Notice
-          className="mt-5"
+          className="no-print mt-5"
           title={"Changed somewhere else" + (conflictRev ? " — now at version " + conflictRev : "")}
         >
           This document was saved in another tab or on another device after you opened it here. What you typed
@@ -984,14 +985,17 @@ export default function DocumentEditor({ id }: { id: string }) {
         </Notice>
       )}
       {state === "error" && (
-        <p role="alert" className="mt-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <p
+          role="alert"
+          className="no-print mt-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
+        >
           {errMsg} What you typed is still here.
         </p>
       )}
       {leaveError && !navigation.blocked && (
         <p
           role="alert"
-          className="mt-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          className="no-print mt-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
           data-testid="alert-editor-action-error"
         >
           {leaveError}
@@ -1004,7 +1008,7 @@ export default function DocumentEditor({ id }: { id: string }) {
           data-testid="banner-financial-pending"
         >
           <p>Financial details have unapplied changes that are not saved yet.</p>
-          <div className="flex flex-wrap gap-2">
+          <div className="no-print flex flex-wrap gap-2">
             {finDraft && finDraftJson !== savedFinJson ? (
               <button
                 type="button"
@@ -1027,7 +1031,7 @@ export default function DocumentEditor({ id }: { id: string }) {
         </div>
       )}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="document-paper mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0">
           <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-3 border-y border-border py-3">
             <div
@@ -1123,7 +1127,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                       const plain = formatDocumentPlainText(
                         title || saved.title,
                         content,
-                        baseRev.current,
+                        previewRevision,
                         formText,
                       );
                       try {
@@ -1160,7 +1164,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                   const summary = formatDocumentShareSummary(
                     title || saved.title,
                     content,
-                    baseRev.current,
+                    previewRevision,
                     formText,
                   );
                   try {
@@ -1226,13 +1230,13 @@ export default function DocumentEditor({ id }: { id: string }) {
                 <ReviewMessage
                   key={id + "-" + baseRev.current}
                   label="Review a WhatsApp or email message"
-                  text={formatDocumentShareSummary(title || saved.title, content, baseRev.current, formText)}
+                  text={formatDocumentShareSummary(title || saved.title, content, previewRevision, formText)}
                 />
               </div>
               <DocPreview
                 title={title || saved.title}
                 content={content}
-                revision={baseRev.current}
+                revision={previewRevision}
                 formText={formText}
               />
             </div>
@@ -1242,7 +1246,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                 <DocPreview
                   title={title || saved.title}
                   content={content}
-                  revision={baseRev.current}
+                  revision={previewRevision}
                   formText={formText}
                 />
               </div>
@@ -1637,7 +1641,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                     <DocPreview
                       title={title || saved.title}
                       content={deferredContent ?? content}
-                      revision={baseRev.current}
+                      revision={previewRevision}
                       formText={formText}
                     />
                   </div>
