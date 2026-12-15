@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile, writeFile, unlink, realpath, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { mock } from "node:test";
 assert.equal(process.env.NODE_ENV, "development");
 assert.equal(process.env.VALO_RUN_DB_TESTS, "synthetic-development-only");
@@ -14,7 +14,7 @@ assert.ok(
 );
 assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(new URL(process.env.DATABASE_URL!).hostname));
 const root = await realpath(process.env.VALO_TEST_PRIVATE_FILE_DIR!);
-assert.match(root, /\/valo-portable-private-[^/]+$/);
+assert.match(root.split(sep).join("/"), /\/valo-portable-private-[^/]+$/);
 const checksum = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 const target = (key: string) => {
   assert.match(key, /^valo\/development\/[a-f0-9-]{36}\/[a-f0-9-]{36}\.(docx|pdf|json)$/);

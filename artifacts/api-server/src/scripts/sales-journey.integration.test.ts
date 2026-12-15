@@ -1,7 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { expect } from "@playwright/test";
+import { strFromU8, unzipSync } from "fflate";
+import { assertWordFileOpens } from "../lib/word-file-check";
 import { ready, startApp } from "../test-support/app-in-browser";
 import { startRealApi } from "../test-support/real-api-in-browser";
 
@@ -11,10 +14,11 @@ test(
   "a recorded deposit and its editable receipt can be reopened on another device from the same private sales book",
   { skip: process.env.VALO_RUN_DB_TESTS !== "synthetic-development-only", timeout: 120_000 },
   async (t) => {
+    assert.equal(process.env.VALO_WORKER_TOPOLOGY, "replit-autoscale-web");
     const identity = "synthetic-sales-phone-" + randomUUID();
     const api = await startRealApi(t, [identity]);
     t.after(() => api.close());
-    const app = await startApp("signed-in");
+    const app = await startApp("signed-in", { workerPaused: true });
     const previous = process.env.VALO_TRUSTED_ORIGIN;
     process.env.VALO_TRUSTED_ORIGIN = app.origin;
     try {
@@ -104,6 +108,29 @@ test(
         await tools.click();
         await expect(page.getByLabel("Business heading")).toHaveValue("Synthetic producers");
         await expect(page.getByLabel("Typed sign-off")).toHaveValue("Example author");
+        const files = page.getByTestId("private-exports");
+        await expect(files).toContainText("Making new PDF files in the background is paused.");
+        await expect(files.getByTestId("button-finished-pdf")).toHaveCount(0);
+        await expect(files.getByTestId("button-print-preview")).toBeVisible();
+        await files.getByTestId("button-finished-docx").click();
+        const word = files.getByRole("link", { name: "Download the Word file" });
+        await expect(word).toBeVisible({ timeout: 20000 });
+        const [download] = await Promise.all([page.waitForEvent("download"), word.click()]);
+        const path = await download.path();
+        assert.ok(path);
+        const bytes = await readFile(path);
+        assertWordFileOpens(bytes);
+        const xml = strFromU8(unzipSync(bytes)["word/document.xml"]!);
+        for (const term of [
+          "₦30,000.00",
+          "₦45,001.50",
+          "Test deposit",
+          "Synthetic producers",
+          "Prepared by Example author",
+        ]) {
+          assert.ok(xml.includes(term), term);
+        }
+        assert.ok(!xml.includes("INCOMPLETE DRAFT"));
         assert.deepEqual([...desktop.errors, ...desktop.unknown, ...api.refused()], []);
         assert.equal(api.made.length, 0);
       } finally {
