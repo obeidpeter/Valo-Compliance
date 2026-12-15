@@ -265,47 +265,45 @@
       box-shadow: none !important;
       padding: 0 !important;
     }
-  }
-}
 
-/* Keep the customer's paperwork separate from editor controls in the browser's
-   Print preview. A table header repeats the document's own notice on long pages. */
-@media print {
-  .document-editor,
-  .document-paper {
-    display: block;
-    max-width: none;
-    padding: 0;
-    margin: 0;
+    /* Keep the customer's paperwork separate from editor controls in the browser's
+       Print preview. A table header repeats the document's own notice on long pages. */
+    .document-editor,
+    .document-paper {
+      display: block;
+      max-width: none;
+      padding: 0;
+      margin: 0;
+    }
+    .document-editor [data-preview-mark] { display: none; }
+    .document-paper [data-testid="preview-doc"] {
+      display: table;
+      table-layout: fixed;
+      width: 100%;
+      color: #202925;
+      background: white;
+    }
+    .document-paper .preview-notice-row { display: table-header-group; break-inside: avoid; }
+    .document-paper [data-testid="preview-notice"] {
+      padding: 0 0 6pt;
+      margin-bottom: 8pt;
+      border: 0;
+      border-bottom: 1px solid #bcc6bf;
+      border-radius: 0;
+      font-size: 9pt;
+      line-height: 1.35;
+    }
+    .document-paper [data-testid="letterhead-preview"] { margin-top: 4pt; gap: 2pt; padding: 8pt; }
+    .document-paper [data-testid="preview-doc"] h2 { margin-top: 10pt; font-size: 19pt; break-after: avoid; }
+    .document-paper .preview-blocks { display: block; margin-top: 12pt; font-size: 11pt; line-height: 1.4; }
+    .document-paper .preview-blocks > * + * { margin-top: 5pt; }
+    .document-paper .preview-table { overflow: visible; }
+    .document-paper .preview-table table { min-width: 0; font-size: 10pt; }
+    .document-paper .preview-table tr { break-inside: avoid; }
+    .document-paper .preview-table thead { display: table-header-group; break-inside: avoid; }
+    .document-paper .preview-blocks p { orphans: 2; widows: 2; }
+    .document-paper .preview-sign-off { margin-top: 10pt; break-before: avoid; break-inside: avoid; }
   }
-  .document-editor [data-preview-mark] { display: none; }
-  .document-paper [data-testid="preview-doc"] {
-    display: table;
-    table-layout: fixed;
-    width: 100%;
-    color: #202925;
-    background: white;
-  }
-  .document-paper .preview-notice-row { display: table-header-group; break-inside: avoid; }
-  .document-paper [data-testid="preview-notice"] {
-    padding: 0 0 6pt;
-    margin-bottom: 8pt;
-    border: 0;
-    border-bottom: 1px solid #bcc6bf;
-    border-radius: 0;
-    font-size: 9pt;
-    line-height: 1.35;
-  }
-  .document-paper [data-testid="letterhead-preview"] { margin-top: 4pt; gap: 2pt; padding: 8pt; }
-  .document-paper [data-testid="preview-doc"] h2 { margin-top: 10pt; font-size: 19pt; break-after: avoid; }
-  .document-paper .preview-blocks { display: block; margin-top: 12pt; font-size: 11pt; line-height: 1.4; }
-  .document-paper .preview-blocks > * + * { margin-top: 5pt; }
-  .document-paper .preview-table { overflow: visible; }
-  .document-paper .preview-table table { min-width: 0; font-size: 10pt; }
-  .document-paper .preview-table tr { break-inside: avoid; }
-  .document-paper .preview-table thead { display: table-header-group; break-inside: avoid; }
-  .document-paper .preview-blocks p { orphans: 2; widows: 2; }
-  .document-paper .preview-sign-off { margin-top: 10pt; break-before: avoid; break-inside: avoid; }
 }
 
 /* ---------- Valo system ---------- */
