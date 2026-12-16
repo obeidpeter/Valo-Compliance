@@ -68,8 +68,9 @@ The checks:
    owner's sign-in on the host after launch.
 5. **`providers`.** For each provider the configuration names, one request without a credential to its
    API's host: Paystack when `PAYSTACK_SECRET_KEY` is set, the sign-in provider's backend when
-   `CLERK_SECRET_KEY` is, and the monitoring service's ping host (never a check's own address, which
-   would count as a ping) when the monitor addresses are. It passes on any HTTP answer below 500 within
+   `CLERK_SECRET_KEY` is, the email provider when `RESEND_API_KEY` is (since 16 December 2026, after the
+   Resend sender of the owner's pull request 386), and the monitoring service's ping host (never a check's
+   own address, which would count as a ping) when the monitor addresses are. It passes on any HTTP answer below 500 within
    ten seconds: the host resolves, its certificate is valid, and the host's network lets the call out.
    Nothing is charged, sent or recorded at a provider by an unauthenticated request.
 
@@ -133,6 +134,8 @@ command's refusals and its failed check; and the two drills.
   (PAY-010); the providers check loads the commerce module only when a Paystack key is set, and the R1
   boundary test now also requires that only the contract, the probe and the test stand-ins read the
   address. The sign-in provider's two addresses are `platform/signin-hosts.ts`, which the proxy uses too.
+  The email provider's is the Resend sender's (`RESEND_API`), and the check loads the messages module only
+  when its key is set.
 - **Errors** are reported by their code: their own, their cause's, as a failed fetch carries one
   (`ENOTFOUND`, `ECONNREFUSED`, `CERT_HAS_EXPIRED`), or a message that is itself a code, as the codebase's
   own checks throw; otherwise by their kind, such as `TimeoutError`. Never another message.
