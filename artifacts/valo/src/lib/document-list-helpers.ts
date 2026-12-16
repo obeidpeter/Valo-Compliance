@@ -1,5 +1,7 @@
 import type { BusinessDocument, CanonicalDocument } from "@workspace/api-client-react";
+import { documentGaps } from "@workspace/valo-core/document-completeness";
 import { GUIDED_SPECS_V1 } from "@workspace/valo-core/guided-specs";
+import { GUIDED_SPECS_V2 } from "@workspace/valo-core/guided-specs-v2";
 import { missingFields } from "./api";
 import { documentAnswers } from "./form-view";
 
@@ -76,6 +78,16 @@ export function documentKindOptions(docs: readonly Pick<BusinessDocument, "conte
   return [...kinds].sort((a, b) => a.localeCompare(b));
 }
 
+/** Count missing details for list views, excluding declared hand-completed blanks on completed v2 forms. */
+export function listMissingCount(content: CanonicalDocument): number {
+  const gaps = documentGaps(content);
+  if (gaps.kind === "form" && Object.keys(gaps.issues).length === 0) {
+    const declaredBlanks = GUIDED_SPECS_V2[gaps.templateId]?.blanks.length ?? 0;
+    return Math.max(0, gaps.blanks.length - declaredBlanks);
+  }
+  return missingFields(content).length;
+}
+
 /** Filter saved documents by title/context query, completeness status, hidden set, and optional type label. */
 export function filterDocuments(
   docs: readonly BusinessDocument[],
@@ -99,7 +111,7 @@ export function filterDocuments(
       if (!haystack.includes(trimmed)) return false;
     }
     if (status === "all" || status === "hidden") return true;
-    const miss = missingFields(doc.content).length;
+    const miss = listMissingCount(doc.content);
     return status === "incomplete" ? miss > 0 : miss === 0;
   });
 }

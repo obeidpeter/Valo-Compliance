@@ -54,16 +54,30 @@ export default function PrivacyOperations() {
   const [holdDraft, setHoldDraft] = useState<HoldDraft>(emptyHoldDraft);
   const dirty = !!reason.trim() || !!profileVersionId.trim() || ack;
   const nav = useUnsavedNavigation(() => dirty || holdDraftDirty(holdDraft)),
-    dialog = useRef<HTMLDialogElement>(null);
+    dialog = useRef<HTMLDialogElement>(null),
+    previousFocus = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const el = dialog.current;
     if (!el) return;
     if (nav.blocked) {
-      if (!el.open) el.showModal();
+      if (!el.open) {
+        previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        el.showModal();
+      }
     } else if (el.open) {
       el.close();
+      const prev = previousFocus.current;
+      previousFocus.current = null;
+      if (prev?.isConnected) prev.focus();
     }
   }, [nav.blocked]);
+  useEffect(() => {
+    return () => {
+      const prev = previousFocus.current;
+      previousFocus.current = null;
+      if (prev?.isConnected && document.activeElement === document.body) prev.focus();
+    };
+  }, []);
   const q = useListStaffPrivacyCases({ page }, { query: { retry: false, refetchOnWindowFocus: !dirty } });
   const qStatus = (q.error as { status?: number } | null)?.status;
   const qErrData = (q.error as { data?: { error?: string; code?: string } } | null)?.data;

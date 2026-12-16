@@ -278,16 +278,31 @@ export function ManualLibraryEditor({
   const [changeNote, setChangeNote] = useState("");
   const nav = useUnsavedNavigation(() => dirty);
   const leaveDialogRef = useRef<HTMLDialogElement>(null);
+  const leavePrevFocusRef = useRef<HTMLElement | null>(null);
   const leaveHeadingId = useId();
   useEffect(() => {
     const dialog = leaveDialogRef.current;
     if (!dialog) return;
     if (nav.blocked) {
-      if (!dialog.open) dialog.showModal();
+      if (!dialog.open) {
+        leavePrevFocusRef.current =
+          document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        dialog.showModal();
+      }
     } else if (dialog.open) {
       dialog.close();
+      const prev = leavePrevFocusRef.current;
+      leavePrevFocusRef.current = null;
+      if (prev?.isConnected) prev.focus();
     }
   }, [nav.blocked, paused]);
+  useEffect(() => {
+    return () => {
+      const prev = leavePrevFocusRef.current;
+      leavePrevFocusRef.current = null;
+      if (prev?.isConnected && document.activeElement === document.body) prev.focus();
+    };
+  }, []);
   useEffect(
     () => () => {
       onDirtyChange(false);

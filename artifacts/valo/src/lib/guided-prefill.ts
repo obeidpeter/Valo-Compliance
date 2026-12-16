@@ -3,6 +3,8 @@ import type { GuidedData, GuidedTemplateId } from "@workspace/valo-core/guided";
 import { GUIDED_SPECS_V1 } from "@workspace/valo-core/guided-specs";
 import { GUIDED_SPECS_V2 } from "@workspace/valo-core/guided-specs-v2";
 import { emptyGuidedData, guidedDataFromBlocks, guidedFieldIssue } from "@workspace/valo-core/guided-runtime";
+import type { GuidedDataV2 } from "@workspace/valo-core/guided-v2";
+import { formatKobo } from "@workspace/valo-core/money";
 import type { FormText } from "@workspace/valo-core/form-text";
 import { printedPage, printedPageText } from "@workspace/valo-core/printed-page";
 import { finishedFileState } from "./api";
@@ -237,13 +239,40 @@ export function formatDocumentShareSummary(
   if (issueDate.trim()) lines.push(`Date: ${formatDay(issueDate.trim())}`);
   if (dueDate.trim()) lines.push(`Due date: ${formatDay(dueDate.trim())}`);
 
-  const itemsBlock = content.blocks.find((b) => b.id === "financial-items-v1" && b.type === "table");
-  const itemCount = itemsBlock ? Math.max(0, itemsBlock.rows.length - 1) : 0;
+  const itemsBlock = content.blocks.find(
+    (b) =>
+      b.type === "table" &&
+      (b.id === "financial-items-v1" || b.id.endsWith(":calc:financial-items-v1")),
+  );
+  const v2Answers = content.formAnswers as GuidedDataV2 | undefined;
+  const v2Spec = v2Answers ? GUIDED_SPECS_V2[v2Answers.templateId as GuidedTemplateId] : undefined;
+  const v1Answers = (() => {
+    try {
+      return guidedDataFromBlocks(content.blocks);
+    } catch {
+      return null;
+    }
+  })();
+
+  let itemCount = itemsBlock ? Math.max(0, itemsBlock.rows.length - 1) : 0;
+  if (itemCount === 0) {
+    const answerRows = v2Answers?.tables?.items ?? v1Answers?.tables?.items;
+    if (answerRows) {
+      itemCount = answerRows.filter((row) =>
+        Object.values(row).some((value) => value.trim().length > 0),
+      ).length;
+    }
+  }
   if (itemCount > 0) {
     lines.push(`Items: ${formatCount(itemCount)}`);
   }
 
-  const summaryBlock = content.blocks.find((b) => b.id === "financial-summary-v1" && b.type === "table");
+  const summaryBlock = content.blocks.find(
+    (b) =>
+      b.type === "table" &&
+      (b.id === "financial-summary-v1" || b.id.endsWith(":calc:financial-summary-v1")),
+  );
+  let hasFinancialSummary = false;
   if (summaryBlock && summaryBlock.rows.length > 1) {
     const dataRows = summaryBlock.rows.slice(1).filter((row) => row.length >= 2 && row[0] && row[1]);
     const keyRows =
@@ -254,8 +283,45 @@ export function formatDocumentShareSummary(
           );
     for (const [label, value] of keyRows.length ? keyRows : dataRows.slice(-2)) {
       lines.push(`${label!.trim()}: ${value!.trim()}`);
+      hasFinancialSummary = true;
     }
-  } else if (notes.trim()) {
+  } else if (v2Answers && v2Spec) {
+    const calc = v2Spec.calculated;
+    const subtotal = calc?.["calc.subtotal"]?.(v2Answers);
+    const discount = calc?.["calc.discount"]?.(v2Answers);
+    const total = calc?.["calc.total"]?.(v2Answers);
+    if (subtotal) {
+      lines.push(`Subtotal: ${subtotal}`);
+      hasFinancialSummary = true;
+    }
+    if (discount) {
+      lines.push(`Discount: ${discount}`);
+      hasFinancialSummary = true;
+    }
+    const taxKobo = v2Answers.values.taxAmountKobo?.trim();
+    if (v2Answers.values.taxMode === "supplied" && taxKobo && /^(0|[1-9]\d{0,23})$/.test(taxKobo)) {
+      const taxLabel = v2Answers.values.taxLabel?.trim() || "Tax";
+      lines.push(`${taxLabel}: ${formatKobo(taxKobo)}`);
+      hasFinancialSummary = true;
+    }
+    if (total) {
+      lines.push(`Total: ${total}`);
+      hasFinancialSummary = true;
+    }
+    const receivedKobo = v2Answers.values.receivedKobo?.trim();
+    if (receivedKobo && /^(0|[1-9]\d{0,23})$/.test(receivedKobo)) {
+      lines.push(`Amount received: ${formatKobo(receivedKobo)}`);
+      hasFinancialSummary = true;
+    }
+  } else if (v1Answers?.values?.receivedKobo) {
+    const receivedKobo = v1Answers.values.receivedKobo.trim();
+    if (/^(0|[1-9]\d{0,23})$/.test(receivedKobo)) {
+      lines.push(`Amount received: ${formatKobo(receivedKobo)}`);
+      hasFinancialSummary = true;
+    }
+  }
+
+  if (!hasFinancialSummary && notes.trim()) {
     const compact = notes.trim().replace(/\s+/g, " ");
     lines.push(`Notes: ${compact.length > 180 ? `${compact.slice(0, 177).trimEnd()}…` : compact}`);
   }

@@ -248,6 +248,7 @@ export default function DocumentEditor({ id }: { id: string }) {
   const [reuseNotice, setReuseNotice] = useState("");
   const [copiedPreview, setCopiedPreview] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
+  const [copyError, setCopyError] = useState("");
   const [asking, setAsking] = useState<Asking | null>(null);
   const online = useOnlineStatus();
   const onlineRef = useRef(online);
@@ -674,15 +675,16 @@ export default function DocumentEditor({ id }: { id: string }) {
   function restore(r: BusinessDocument) {
     if (!latest.current) return;
     if (inFlight.current || conflictRead.current) return;
-    if (financialDirty.current || ser(latest.current) !== lastSaved.current)
-      ask({
-        title: `Restore version ${r.revision}?`,
-        body: `You have changes that are not saved, including any amounts you have not applied. Restoring version ${r.revision} replaces them.`,
-        keep: "Keep my changes",
-        confirm: `Replace them with version ${r.revision}`,
-        run: () => restoreNow(r),
-      });
-    else restoreNow(r);
+    const hasUnsaved = financialDirty.current || ser(latest.current) !== lastSaved.current;
+    ask({
+      title: `Restore version ${r.revision}?`,
+      body: hasUnsaved
+        ? `You have changes that are not saved, including any amounts you have not applied. Restoring version ${r.revision} replaces them.`
+        : `This saves version ${r.revision} as the newest version and clears Undo history. Your current version stays in Versions.`,
+      keep: hasUnsaved ? "Keep my changes" : "Keep current version",
+      confirm: hasUnsaved ? `Replace them with version ${r.revision}` : `Restore version ${r.revision}`,
+      run: () => restoreNow(r),
+    });
   }
   function restoreNow(r: BusinessDocument) {
     if (!latest.current) return;
@@ -898,6 +900,11 @@ export default function DocumentEditor({ id }: { id: string }) {
         <span className="pill pill-ink" data-testid="status-doc">
           Draft
         </span>
+        {memoizedFinishedFile === "complete" && (
+          <span className="pill pill-forest" data-testid="status-doc-ready">
+            Ready for finished file
+          </span>
+        )}
         <span data-testid="text-doc-standing">Your own document: not a Valo template, and not reviewed.</span>
       </p>
       <label className="sr-only" htmlFor="doc-title">
@@ -1095,7 +1102,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                 type="button"
                 className="btn btn-ghost btn-sm"
                 onClick={undo}
-                disabled={!history.length}
+                disabled={!history.length || state === "saving"}
                 title="Undo (Ctrl+Z)"
                 data-testid="button-undo"
               >
@@ -1105,7 +1112,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                 type="button"
                 className="btn btn-ghost btn-sm"
                 onClick={redo}
-                disabled={!redoStack.length}
+                disabled={!redoStack.length || state === "saving"}
                 title="Redo (Ctrl+Shift+Z)"
                 data-testid="button-redo"
               >
@@ -1128,6 +1135,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                     type="button"
                     className="btn btn-ghost btn-sm"
                     onClick={async () => {
+                      setCopyError("");
                       const plain = formatDocumentPlainText(
                         title || saved.title,
                         content,
@@ -1139,7 +1147,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                         setCopiedPreview(true);
                         setTimeout(() => setCopiedPreview(false), 2500);
                       } catch {
-                        // Clipboard access may be blocked in restricted contexts.
+                        setCopyError("Could not copy automatically on this browser. Select the text to copy it.");
                       }
                     }}
                     data-testid="button-copy-preview-text"
@@ -1154,10 +1162,16 @@ export default function DocumentEditor({ id }: { id: string }) {
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
+                    disabled={finDirty || !["idle", "saved"].includes(state)}
+                    title={
+                      finDirty || !["idle", "saved"].includes(state)
+                        ? "Apply and save changes before printing"
+                        : "Print or save as PDF"
+                    }
                     onClick={() => window.print()}
                     data-testid="button-toolbar-print"
                   >
-                    <Printer className="h-4 w-4" aria-hidden="true" /> Print
+                    <Printer className="h-4 w-4" aria-hidden="true" /> Print / PDF
                   </button>
                 </>
               )}
@@ -1165,6 +1179,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                 type="button"
                 className="btn btn-ghost btn-sm"
                 onClick={async () => {
+                  setCopyError("");
                   const summary = formatDocumentShareSummary(
                     title || saved.title,
                     content,
@@ -1176,7 +1191,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                     setCopiedSummary(true);
                     setTimeout(() => setCopiedSummary(false), 2500);
                   } catch {
-                    // Clipboard access may be blocked in restricted contexts.
+                    setCopyError("Could not copy summary automatically. Use Review a WhatsApp or email message below.");
                   }
                 }}
                 data-testid="button-copy-summary"
@@ -1202,6 +1217,11 @@ export default function DocumentEditor({ id }: { id: string }) {
               </a>
             </div>
           </div>
+          {copyError && (
+            <p role="alert" className="no-print mb-4 rounded-xl bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
+              {copyError}
+            </p>
+          )}
 
           <div
             hidden
@@ -1710,6 +1730,7 @@ export default function DocumentEditor({ id }: { id: string }) {
             onRetry={() => void revs.refetch()}
             currentRevision={baseRev.current}
             currentDoc={{ title, content }}
+            formText={formText}
             restoring={restoring}
             saving={state === "saving"}
             onRestore={restore}
@@ -1746,7 +1767,7 @@ export default function DocumentEditor({ id }: { id: string }) {
         </aside>
       </div>
       <div
-        className="held-actions sticky bottom-20 z-20 mt-6 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2.5 shadow-[var(--shadow-md)] lg:hidden"
+        className="held-actions sticky bottom-[calc(env(safe-area-inset-bottom)+4.25rem)] z-20 mt-6 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2.5 shadow-[var(--shadow-md)] lg:hidden"
         aria-label="Quick document actions"
         data-testid="bar-mobile-editor"
       >

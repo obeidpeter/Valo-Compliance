@@ -312,12 +312,14 @@
       color: #202925 !important;
     }
 
-    header,
+    header.masthead,
     footer,
     [data-testid="text-dev-banner"],
     [data-testid="mobile-dock"],
     [data-testid="workspace-bar"],
     [data-testid="bar-mobile-editor"],
+    .held-actions,
+    [data-testid="toast"],
     .no-print {
       display: none !important;
     }
@@ -351,6 +353,17 @@
       margin: 0;
     }
     .document-editor [data-preview-mark] { display: none; }
+    [data-testid="preview-answer"] {
+      background: transparent !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      padding: 0 !important;
+      color: inherit !important;
+    }
+    [data-testid="preview-from-answers"] {
+      border-left: 0 !important;
+      padding-left: 0 !important;
+    }
     .document-paper [data-testid="preview-doc"] {
       display: table;
       table-layout: fixed;

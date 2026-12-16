@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccountEpoch } from "./account-state-boundary";
+import { ConfirmDialog } from "./confirm-dialog";
 import { ErrorState } from "./states";
 import { Link } from "wouter";
 import { SupportLookup, isSupportReference } from "./support-lookup";
@@ -23,45 +24,24 @@ import {
 
 export function SupportDraftGuard({ dirty, onDiscard }: { dirty: boolean; onDiscard: () => void }) {
   const nav = useUnsavedNavigation(() => dirty);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const heading = useId();
-  useEffect(() => {
-    if (nav.blocked && !dialog.current?.open) dialog.current?.showModal();
-    else if (!nav.blocked) dialog.current?.close();
-  }, [nav.blocked]);
   return (
-    <dialog
-      ref={dialog}
-      className="max-w-md rounded-2xl border border-border bg-background p-6 text-foreground shadow-xl backdrop:bg-black/40"
-      aria-labelledby={heading}
-      onCancel={(e) => {
-        e.preventDefault();
-        nav.stay();
+    <ConfirmDialog
+      open={nav.blocked}
+      testId="dialog-support-unsaved"
+      title="Leave unsaved support details?"
+      keep="Stay and review"
+      confirm="Discard draft and leave"
+      onKeep={nav.stay}
+      onConfirm={() => {
+        onDiscard();
+        nav.proceed();
       }}
     >
-      <h2 id={heading} className="font-display text-2xl">
-        Leave unsaved support details?
-      </h2>
-      <p className="mt-3 text-sm">
+      <p>
         Your draft is kept in this tab. Stay to review it, or discard it before leaving. Leaving does not
         cancel a request already being saved.
       </p>
-      <div className="mt-5 flex flex-wrap gap-3">
-        <button type="button" className="btn btn-primary btn-sm" autoFocus onClick={nav.stay}>
-          Stay and review
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          onClick={() => {
-            onDiscard();
-            nav.proceed();
-          }}
-        >
-          Discard draft and leave
-        </button>
-      </div>
-    </dialog>
+    </ConfirmDialog>
   );
 }
 

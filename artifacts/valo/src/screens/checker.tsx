@@ -341,7 +341,14 @@ function RequirementsCheck({
       {
         onSuccess: (r) => {
           // Capture the submitted answers, even if the visitor edits them before the response.
-          if (currentAccount()) setResult({ r, sig, facts: body.facts });
+          if (currentAccount()) {
+            setResult({ r, sig, facts: body.facts });
+            requestAnimationFrame(() => {
+              const target = document.getElementById("checker-results");
+              target?.scrollIntoView({ behavior: "smooth", block: "start" });
+              target?.focus({ preventScroll: true });
+            });
+          }
         },
       },
     );
@@ -852,16 +859,28 @@ function RequirementsCheck({
               Back
             </button>
             {step < REVIEW ? (
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => go(step + 1)}
-                disabled={nextDisabled}
-                data-testid="button-next"
-              >
-                Continue
-                <ArrowRight className="h-4 w-4" />
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {result && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => go(REVIEW)}
+                    data-testid="button-back-to-review"
+                  >
+                    Back to review
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => go(step + 1)}
+                  disabled={nextDisabled}
+                  data-testid="button-next"
+                >
+                  Continue
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
             ) : (
               <button
                 type="button"
@@ -897,7 +916,13 @@ function RequirementsCheck({
           )}
 
           {result && (
-            <section className={cn("mt-10", blocked && "no-print")} aria-live="polite" aria-label="Results">
+            <section
+              id="checker-results"
+              tabIndex={-1}
+              className={cn("mt-10 scroll-mt-24 outline-none", blocked && "no-print")}
+              aria-live="polite"
+              aria-label="Results"
+            >
               <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-3">
                   <h2 className="font-display text-3xl">{example ? "Example results" : "Results"}</h2>

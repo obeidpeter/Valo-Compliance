@@ -141,7 +141,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
   const coverage = useListCheckerRulesInUse({
     query: { enabled: false, queryKey: getListCheckerRulesInUseQueryKey() },
   });
-  const browseOnly = coverage.isError || !coverage.data?.rules?.length;
+  const browseOnly = coverage.isError || (coverage.isFetched && !coverage.data?.rules?.length);
   const [open, setOpen] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [routeAnnouncement, setRouteAnnouncement] = useState("");

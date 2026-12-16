@@ -27,6 +27,7 @@ import {
 import { EmptyState, ErrorState, Skel } from "@/components/states";
 import { editionMark, useDocumentEditions } from "@/components/document-edition";
 import { describeError, missingFields } from "@/lib/api";
+import { exportFileName } from "@/lib/share-file";
 import { downloadAuthenticatedFile } from "@/lib/download-file";
 import { anotherFormLike, anotherLike, anotherTitle } from "@/lib/document-copy";
 import {
@@ -39,6 +40,7 @@ import {
   documentKindLabel,
   documentKindOptions,
   filterDocuments,
+  listMissingCount,
   readHiddenDocumentIds,
   writeHiddenDocumentIds,
   type DocumentStatusFilter,
@@ -102,7 +104,7 @@ export function DocumentList({
     >();
     for (const d of all) {
       map.set(d.id, {
-        miss: missingFields(d.content).length,
+        miss: listMissingCount(d.content),
         kind: documentKindLabel(d),
         subtitle: documentContextSubtitle(d),
         canCopy:
@@ -118,12 +120,15 @@ export function DocumentList({
     [all, hiddenIds, searchable],
   );
   const readyExportByDoc = useMemo(() => {
+    const revById = new Map(all.map((doc) => [doc.id, doc.revision]));
     const map = new Map<string, NonNullable<typeof exportsList.data>[number]>();
     for (const file of exportsList.data ?? []) {
+      const currentRev = revById.get(file.documentId);
+      if (currentRev === undefined || file.revision !== currentRev) continue;
       if (!map.has(file.documentId)) map.set(file.documentId, file);
     }
     return map;
-  }, [exportsList.data]);
+  }, [all, exportsList.data]);
   const trimmed = query.trim();
   const shown = useMemo(() => {
     const filtered = searchable ? filterDocuments(all, query, status, hiddenIds, kindFilter) : all;
@@ -388,14 +393,14 @@ export function DocumentList({
                               setDownloadError(null);
                               void downloadAuthenticatedFile(
                                 readyExport.downloadUrl,
-                                `valo-document.${readyExport.format}`,
+                                exportFileName(d.title, readyExport.format),
                               ).then((outcome) => {
                                 if (!outcome.ok) setDownloadError(outcome.message);
                               });
                             }}
                           >
                             <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                            Download {FILE_FORMAT_NAMES[readyExport.format]}
+                            Download {FILE_FORMAT_NAMES[readyExport.format]} (v{readyExport.revision})
                           </a>
                         )}
                         {canCopy && (
