@@ -177,9 +177,9 @@ node artifacts/api-server/dist/host-compatibility.mjs
 It changes nothing. It prints one JSON line per check and then the count, and exits with 1 when a
 check failed ([host compatibility](../architecture/host-compatibility.md)):
 
-- `browser` prints a synthetic page to PDF with the export renderer, which the worker uses and the API
-  too where the worker is paused, and which needs no browser; it names the Chromium the source reader
-  would launch on that host;
+- `browser` prints a synthetic page to PDF with the export renderer, which the worker uses, and the API
+  for purchase receipts and, where the worker is paused, for exports too; it needs no browser, and it
+  names the Chromium the source reader would launch on that host;
 - `database` compares the database's connection limit, less its reserved slots, with every connection
   the API, the worker and the operator's commands may open;
 - `domain` asks the site's own origin (`VALO_TRUSTED_ORIGIN`, over https) for its health answer and

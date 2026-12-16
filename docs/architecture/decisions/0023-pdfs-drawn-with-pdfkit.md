@@ -1,10 +1,11 @@
 # 0023 — PDFs are drawn in Node with PDFKit, not printed by Chromium
 
-Date: 2026-12-16. Status: **accepted**, as the record of a change already made. The product owner
-made it in pull request 384 ("pure-Node AST PDF renderer and inline Autoscale PDFs"), merged on
-16 December 2026, without a record of its own. On 16 December 2026 the owner asked for what had gone
-stale to be put right ("Go ahead, rectify all that needs rectifying"). This record is that correction
-and decides nothing new.
+Date: 2026-12-16. Status: **accepted**, in two parts. The first records a change already made: the
+product owner made it in pull request 384 ("pure-Node AST PDF renderer and inline Autoscale PDFs"),
+merged on 16 December 2026, without a record of its own. The second puts right what that change left,
+as the owner asked the same day ("Go ahead, rectify all that needs rectifying"). It is made by the
+pull request that adds this record, and holds from that pull request's merge. Neither part decides
+anything beyond the change and its consequences.
 
 ## Context
 
@@ -16,10 +17,14 @@ content revision, two tested formats; no arbitrary uploaded HTML." `replit.md` k
 
 Until pull request 384 the export renderer built controlled HTML from the document's saved revision,
 in which every text was escaped, and printed it in one shared Chromium, with scripts off and every
-request the page made refused, five PDFs at most at once. Only the worker printed PDFs, so a release
-whose worker is paused (`VALO_WORKER_TOPOLOGY=replit-autoscale-web`) made only Word files.
+request the page made refused, five PDFs at most at once. The API printed purchase receipts on it
+wherever it ran, and the operator's commands printed their samples, but only the worker printed
+document exports' PDFs. So a release whose worker is paused (`VALO_WORKER_TOPOLOGY=replit-autoscale-web`)
+exported documents only as Word files.
 
 ## Decision
+
+Made in pull request 384:
 
 - **The PDF is drawn in Node** (`artifacts/api-server/src/lib/pdf-ast-renderer.ts`) by PDFKit 0.21.0,
   from the page's description (`PrintedPage`), the same one the Word file is made from, with the
@@ -27,9 +32,19 @@ whose worker is paused (`VALO_WORKER_TOPOLOGY=replit-autoscale-web`) made only W
   No browser runs and no HTML is read.
 - **Five at most at once**, as before (`MAX_PARALLEL_PDF` in `lib/valo-render.ts`).
 - **Where the worker is paused, the API makes a PDF itself**, as it already made a Word file.
+
+Made with this record, to put right what pull request 384 left:
+
 - **The render version changes** to `manual-draft-9`, since every saved version's PDF prints
   differently. An export is reused only under its own version, so no PDF Chromium printed is handed
   out as the current one.
+- **What each of the twelve question forms' PDFs draws is pinned** in `valo-render.test.ts`, with the
+  render version. Before, only their HTML was.
+- **An export the API was making itself when its process ended fails at once** where the worker is
+  paused, for a PDF as for a Word file, so its retry is offered. Pull request 384 left three recovery
+  checks naming only the Word file, and such a PDF stayed "being made".
+- **The host check's `browser` part runs where the worker is paused too**, since the API makes PDFs
+  there, and **the container check draws a PDF** with the image's own PDFKit and fonts.
 
 ## Consequences
 
@@ -39,16 +54,11 @@ whose worker is paused (`VALO_WORKER_TOPOLOGY=replit-autoscale-web`) made only W
 - The PDF no longer rests on Chromium's sandbox, its scripts being off and its requests being refused:
   it reads no markup and makes no request. The repository rule `raw-html` now reviews no place.
 - Every PDF looks different from before: its fonts, lines and page breaks are PDFKit's and DejaVu's.
-  What each of the twelve question forms' PDFs draws is pinned in `valo-render.test.ts`, with the
-  render version.
 - The controlled HTML is still built, for the tests only (`controlledHtml`); no file is printed from
   it. The evidence that cites its tests says so.
 - Chromium stays in the API image, for reading an official source's page served as HTML and for the
-  browser tests. The host check's `browser` part now checks the renderer, which needs no browser, and
-  names the Chromium the host would launch; it runs where the worker is paused too. The container
-  check draws a PDF with the image's own PDFKit and fonts.
-- An export the API was making itself when its process ended fails at once where the worker is
-  paused, for a PDF as for a Word file, so its retry is offered.
+  browser tests. The host check's `browser` part checks the renderer, which since pull request 384
+  needs no browser, and names the Chromium the host would launch.
 
 ## Implementation
 

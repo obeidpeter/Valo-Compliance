@@ -51,12 +51,17 @@
       "control": "Output is encoded where it is used: React escapes each text as it draws it, the API writes its answers as JSON, the database driver binds every value, and the PDF renderer draws each text as text, reading none of it as markup.",
       "code": [
         "artifacts/api-server/src/lib/valo-render.ts",
+        "artifacts/api-server/src/lib/pdf-ast-renderer.ts",
         "lib/db/src/index.ts"
       ],
       "tests": [
         {
           "file": "artifacts/api-server/src/scripts/stored-markup.integration.test.ts",
           "test": "markup saved through the API is drawn as text on the customer's and staff's screens, and none of it runs"
+        },
+        {
+          "file": "artifacts/api-server/src/lib/valo-render.test.ts",
+          "test": "document text that tries to fetch a URL, read a local file or run script does none of it in the PDF or DOCX"
         },
         {
           "file": "artifacts/api-server/src/lib/valo-render.test.ts",
@@ -78,6 +83,7 @@
       "control": "The web app draws every text through React, which encodes it for HTML text and attributes. The API answers only in JSON. The PDF renderer draws each text as text, reading none of it as markup, and Word files are written through the docx library or, for a staff library entry made from text, with each text escaped. A header Valo writes, such as a download's file name, is made from its own identifiers.",
       "code": [
         "artifacts/api-server/src/lib/valo-render.ts",
+        "artifacts/api-server/src/lib/pdf-ast-renderer.ts",
         "artifacts/api-server/src/platform/security-headers.ts#securityHeaders"
       ],
       "tests": [
@@ -92,6 +98,10 @@
         {
           "file": "artifacts/api-server/src/routes/valo-reflection.integration.test.ts",
           "test": "hostile text sent to every operation in the contract comes back only inside JSON with the security headers, fails no route, and stays text in the database and its searches"
+        },
+        {
+          "file": "artifacts/api-server/src/lib/valo-render.test.ts",
+          "test": "document text that tries to fetch a URL, read a local file or run script does none of it in the PDF or DOCX"
         },
         {
           "file": "artifacts/api-server/src/lib/valo-render.test.ts",
