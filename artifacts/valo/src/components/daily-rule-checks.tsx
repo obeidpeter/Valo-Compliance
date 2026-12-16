@@ -11,7 +11,7 @@ const statuses = {
   retrying: ["Retry pending", "The last attempt failed. Valo will try again while the preview is awake."],
   overdue: [
     "Overdue",
-    "The last match expired. Valo leaves this rule out of results until the file is confirmed.",
+    "Valo hides this rule until the file matches again. If the check stays overdue, make sure the preview is awake and daily checks are on.",
   ],
   changed: [
     "Needs review",
@@ -47,6 +47,15 @@ function sourceLink(address: string | null) {
   );
 }
 
+function nextCheckLabel(check: RuleSourceCheck) {
+  if (check.nextCheckAt) return formatDateTime(check.nextCheckAt);
+  if (check.state === "checking") return "In progress";
+  if (check.state === "due") return "Due now";
+  if (check.state === "overdue") return "Awaiting confirmation";
+  if (check.state === "current") return "Owner review first";
+  return "Not scheduled";
+}
+
 function RuleCheck({ check }: { check: RuleSourceCheck }) {
   const detailsId = useId();
   const [expanded, setExpanded] = useState(false);
@@ -57,6 +66,9 @@ function RuleCheck({ check }: { check: RuleSourceCheck }) {
   const registered = sourceLink(check.registeredUrl);
   const source = check.via === "unknown" ? null : sourceLink(check.verifiedUrl);
   const backup = check.via === "ncc";
+  const earlierMatch =
+    !!check.verifiedAt &&
+    (check.state === "changed" || check.state === "unavailable" || check.state === "retrying");
   return (
     <li className="min-w-0 rounded-xl border border-border bg-background p-4 text-sm [overflow-wrap:anywhere]">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -86,24 +98,14 @@ function RuleCheck({ check }: { check: RuleSourceCheck }) {
       <div id={detailsId} className={expanded ? "" : "hidden md:block"}>
         <dl className="mt-3 grid gap-2 border-t pt-3">
           <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
-            <dt className="text-muted-foreground">Last match</dt>
+            <dt className="text-muted-foreground">{earlierMatch ? "Earlier match" : "Last match"}</dt>
             <dd>{check.verifiedAt ? formatDateTime(check.verifiedAt) : "No confirmed match"}</dd>
           </div>
           <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
             <dt className="text-muted-foreground">
               {check.state === "retrying" ? "Retry due" : "Next check"}
             </dt>
-            <dd>
-              {check.nextCheckAt
-                ? formatDateTime(check.nextCheckAt)
-                : check.state === "checking"
-                  ? "In progress"
-                  : check.state === "due"
-                    ? "Due now"
-                    : ready
-                      ? "Owner review first"
-                      : "Not scheduled"}
-            </dd>
+            <dd>{nextCheckLabel(check)}</dd>
           </div>
           <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
             <dt className="text-muted-foreground">Owner review by</dt>
@@ -120,6 +122,7 @@ function RuleCheck({ check }: { check: RuleSourceCheck }) {
         </dl>
         {backup && (
           <p className="mt-2 rounded-lg bg-muted p-3 leading-relaxed">
+            {earlierMatch && <strong>This match was from an earlier check. </strong>}
             {registered ?? "The registered source"} refused access (403). The Nigerian Communications
             Commission copy matched the signed PDF byte for byte.
           </p>

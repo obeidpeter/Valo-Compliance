@@ -115,6 +115,8 @@ test("Content sees the daily rule once, both official links and Lagos times, apa
   assert.match(html, /Information to give a customer/);
   assert.equal(html.split("S04 · Version 1").length, 2);
   assert.match(html, /1 of 1 current/);
+  assert.match(html, /Last match/);
+  assert.doesNotMatch(html, /Earlier match|This match was from an earlier check/);
   assert.match(html, /Other daily source checks/);
   assert.match(html, /17 Dec 2026, 16:00/);
   assert.match(html, /https:\/\/example\.test\/other/);
@@ -145,6 +147,33 @@ test("a backup receipt checks both links independently and never renders embedde
       else assert.match(html, /The registered source refused access \(403\)/);
     }
   }
+});
+
+test("a failed or retrying check distinguishes an earlier NCC match from the latest attempt", () => {
+  for (const state of ["changed", "unavailable", "retrying"] as const) {
+    const check = { ...matched, state, nextCheckAt: state === "retrying" ? matched.nextCheckAt : null };
+    const html = renderToStaticMarkup(<DailyRuleChecks checks={[check]} updatedAt={0} />);
+    assert.match(html, /Earlier match/);
+    assert.match(html, /16 Dec 2026, 15:49/);
+    assert.match(html, /This match was from an earlier check/);
+    assert.match(html, /refused access \(403\)/);
+    assert.ok(html.includes(matched.registeredUrl) && html.includes(matched.verifiedUrl!));
+    assert.match(html, state === "retrying" ? /Retry due/ : /Needs review/);
+    assert.doesNotMatch(html, /Last match|1 of 1 current/);
+  }
+});
+
+test("an overdue check can catch up without claiming a scheduled time or a stopped watch", () => {
+  const check = { ...matched, state: "overdue" as const, nextCheckAt: null };
+  const html = renderToStaticMarkup(<DailyRuleChecks checks={[check]} updatedAt={0} />);
+  assert.match(html, /Overdue/);
+  assert.match(html, /Awaiting confirmation/);
+  assert.doesNotMatch(html, /Not scheduled|17 Dec 2026, 15:19/);
+  const later = renderToStaticMarkup(
+    <DailyRuleChecks checks={[{ ...matched, state: "overdue" }]} updatedAt={0} />,
+  );
+  assert.match(later, /17 Dec 2026, 15:19/);
+  assert.doesNotMatch(later, /Awaiting confirmation/);
 });
 
 test("a hold explains the next step without scheduling a check or accepting unsafe links", () => {
