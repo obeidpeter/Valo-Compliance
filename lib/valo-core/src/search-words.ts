@@ -130,7 +130,7 @@ const FILED_UNDER = table({
   solicitor: "legal",
   attorney: "legal",
   consultant: "consultancy",
-  // Registration, tax and data protection, by the names and short names people use.
+  // Registration, tax, data protection and other rules, by the names and short names people use.
   register: "registration",
   registering: "registration",
   incorporate: "registration",
