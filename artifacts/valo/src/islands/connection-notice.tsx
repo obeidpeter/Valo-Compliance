@@ -33,7 +33,12 @@ export function ConnectionNotice() {
           reconnect.
         </div>
       ) : reconnected ? (
-        <span className="sr-only">Connection restored. Check what has saved before retrying.</span>
+        <div
+          className="no-print border-b border-[hsl(var(--forest-border))] bg-accent px-5 py-2.5 text-center text-sm text-accent-foreground"
+          data-testid="connection-restored"
+        >
+          Connection restored. Check what has saved before retrying.
+        </div>
       ) : null}
     </div>
   );

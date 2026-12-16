@@ -386,6 +386,8 @@ export default function RemindersPage() {
                         >
                           {taskTitle.get(r.taskId)}
                         </Link>
+                      ) : tasks.isLoading ? (
+                        "Loading task…"
                       ) : (
                         "A task no longer in your list"
                       )}

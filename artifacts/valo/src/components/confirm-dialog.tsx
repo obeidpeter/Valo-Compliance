@@ -38,12 +38,14 @@ export function ConfirmDialog({
       previousFocus.current = null;
       if (prev?.isConnected) prev.focus();
     }
+  }, [open]);
+  useEffect(() => {
     return () => {
       const prev = previousFocus.current;
       previousFocus.current = null;
       if (prev?.isConnected && document.activeElement === document.body) prev.focus();
     };
-  }, [open]);
+  }, []);
   return (
     <dialog
       ref={dialog}

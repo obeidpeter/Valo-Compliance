@@ -39,6 +39,15 @@ export function describeError(err: unknown): DescribedError {
       ? data.requestId
       : undefined;
   if (status === undefined) {
+    const isAbort =
+      err instanceof Error &&
+      (err.name === "AbortError" || err.name === "TimeoutError" || /timed?\s*out/i.test(err.message));
+    if (isAbort) {
+      return {
+        kind: "server",
+        message: "The request timed out before Valo responded. Check what has saved and try again.",
+      };
+    }
     return {
       kind: "offline",
       message: "Valo could not be reached. Check your connection and try again.",
@@ -60,7 +69,11 @@ export function describeError(err: unknown): DescribedError {
     };
   }
   if (status === 404)
-    return { kind: "notFound", status, message: serverText ?? "We could not find that in your workspace." };
+    return {
+      kind: "notFound",
+      status,
+      message: serverText ?? "We could not find that in your workspace.",
+    };
   if (status === 409)
     return {
       kind: "conflict",

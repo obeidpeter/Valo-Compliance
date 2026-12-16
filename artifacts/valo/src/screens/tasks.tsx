@@ -354,12 +354,12 @@ export default function TasksPage() {
                   setFocus(active ? "all" : key);
                 }}
                 className={cn(
-                  "rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                  "min-h-9 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                   active
                     ? "border-foreground bg-foreground text-background"
                     : key === "overdue"
-                      ? "border-destructive/35 bg-destructive/5 text-destructive hover:bg-destructive/10"
-                      : "border-border bg-card text-muted-foreground hover:text-foreground",
+                      ? "border-destructive/40 bg-destructive/5 text-destructive hover:bg-destructive/10"
+                      : "border-input bg-card text-muted-foreground hover:text-foreground",
                 )}
                 data-testid={"filter-task-focus-" + key}
               >
@@ -370,7 +370,7 @@ export default function TasksPage() {
           {focus !== "all" && (
             <button
               type="button"
-              className="btn btn-ghost btn-sm !min-h-7 !px-2.5 text-xs"
+              className="btn btn-ghost btn-sm !px-3 text-xs"
               onClick={() => {
                 setPage(1);
                 setFocus("all");

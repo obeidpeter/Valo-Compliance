@@ -100,7 +100,13 @@ export function StaffSupportCases({
   });
   const uncertain = uncertainSupportResult(mutation.error);
   const conflict = supportErrorStatus(mutation.error) === 409;
-  const dirty = !!body.trim() || !!assignee || !!targetId.trim() || mutation.isPending || uncertain;
+  const hasDraft =
+    action === "assign"
+      ? !!assignee
+      : action === "escalate_content"
+        ? !!body.trim() || !!targetId.trim()
+        : !!body.trim();
+  const dirty = hasDraft || mutation.isPending || uncertain;
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
@@ -306,6 +312,7 @@ export function StaffSupportCases({
       )}
       {!denied && selected && (
         <StaffSupportCaseDetail
+          selectedId={selected}
           detail={detail}
           detailDenied={detailDenied}
           assignees={assignees}

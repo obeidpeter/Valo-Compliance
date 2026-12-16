@@ -12,7 +12,7 @@ import { downloadAuthenticatedFile } from "@/lib/download-file";
 import { backgroundJobsPaused } from "@/lib/env";
 import { FILE_FORMAT_NAMES } from "@/lib/file-formats";
 import { formatDateTime, formatFileSize } from "@/lib/format";
-import { canUseWebShare, shareExportFile } from "@/lib/share-file";
+import { canUseWebShare, exportFileName, shareExportFile } from "@/lib/share-file";
 import { ErrorState } from "./states";
 import { cn } from "@/lib/utils";
 
@@ -73,7 +73,7 @@ function ExportButton({
       >
         <Download className="h-4 w-4" aria-hidden="true" />
         {create.isPending
-          ? "Asking…"
+          ? "Preparing file…"
           : finished
             ? `Make the finished ${FILE_FORMAT_NAMES[format]} file`
             : `Make a ${FILE_FORMAT_NAMES[format]} file`}
@@ -183,23 +183,58 @@ export function DocumentExports({
   const printPreview = onPrintPreview && (
     <button
       type="button"
-      className="btn btn-ghost btn-sm"
+      className={paused ? "btn btn-secondary btn-sm" : "btn btn-ghost btn-sm"}
+      disabled={disabled}
+      title={disabled ? "Apply and save changes before printing" : undefined}
       onClick={onPrintPreview}
       data-testid="button-print-preview"
     >
-      <Printer className="h-4 w-4" aria-hidden="true" /> Print preview
+      <Printer className="h-4 w-4" aria-hidden="true" /> Print / Save as PDF
     </button>
+  );
+  const draftControls = (
+    <>
+      <label htmlFor={checkbox} className="my-4 flex min-h-11 items-start gap-3 text-sm">
+        <input
+          id={checkbox}
+          type="checkbox"
+          checked={acknowledged}
+          onChange={(e) => setAcknowledged(e.target.checked)}
+          className="mt-1 h-4 w-4 shrink-0"
+        />
+        I want a draft copy: marked as a draft on every page, with any missing details left as they are.
+      </label>
+      <p className="mb-3 text-sm">Saved version {revisionNumber}</p>
+      <div className="flex flex-wrap gap-3">
+        {formats.map((format) => (
+          <ExportButton
+            key={`${revisionId}-${format}`}
+            documentId={documentId}
+            revisionId={revisionId}
+            format={format}
+            disabled={disabled || !acknowledged}
+            onCreated={refreshExports}
+          />
+        ))}
+        {!(paused && finishedFile === "complete") && printPreview}
+      </div>
+    </>
   );
   const preparation = (
     <>
       <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
         {paused
-          ? "Make a Word file from your saved version below, or use Print preview to save a PDF. Making new PDF files in the background is paused. "
+          ? "Make a Word file from your saved version below, or use Print / Save as PDF. Making new PDF files in the background is paused. "
           : "A Word file and a PDF are made from the same saved version. "}
         A finished file is made once nothing is missing from the details Valo checks; a draft copy says on
         every page that it is a draft. The file is your own document. It is not a Valo template, proof of
         payment or a government tax invoice, and no professional has reviewed it.
       </p>
+      {paused && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Tip: in your browser&apos;s print menu, choose &ldquo;Save as PDF&rdquo;.
+        </p>
+      )}
       <div
         role="group"
         className="mt-4 grid gap-2 rounded-md border border-border bg-secondary/50 p-3 text-xs"
@@ -275,6 +310,7 @@ export function DocumentExports({
                   onCreated={refreshExports}
                 />
               ))}
+              {paused && printPreview}
             </div>
           </>
         ) : (
@@ -285,20 +321,10 @@ export function DocumentExports({
           </p>
         )}
       </div>
-      <label htmlFor={checkbox} className="my-4 flex items-start gap-3 text-sm">
-        <input
-          id={checkbox}
-          type="checkbox"
-          checked={acknowledged}
-          onChange={(e) => setAcknowledged(e.target.checked)}
-          className="mt-1"
-        />
-        I want a draft copy: marked as a draft on every page, with any missing details left as they are.
-      </label>
       {finDirty && (
         <div
           role="status"
-          className="mb-3 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive"
+          className="mt-3 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive"
           data-testid="status-export-financial-pending"
         >
           <p>Apply your financial changes before making a file.</p>
@@ -314,13 +340,13 @@ export function DocumentExports({
         </div>
       )}
       {!finDirty && disabled && (
-        <p role="status" className="mb-3 text-sm">
-          Save your changes before you make a file.
+        <p role="status" className="mt-3 text-sm">
+          Save your changes before you make a file or print.
         </p>
       )}
       {missingCount > 0 && (
         <p
-          className="mb-3 rounded-xl border border-[hsl(var(--ochre-border))] bg-[hsl(var(--ochre-soft))] px-3 py-2 text-xs leading-relaxed text-[hsl(var(--ochre-foreground))]"
+          className="mt-3 rounded-xl border border-[hsl(var(--ochre-border))] bg-[hsl(var(--ochre-soft))] px-3 py-2 text-xs leading-relaxed text-[hsl(var(--ochre-foreground))]"
           data-testid="status-export-missing-cue"
         >
           {missingCount === 1
@@ -337,20 +363,16 @@ export function DocumentExports({
           )}
         </p>
       )}
-      <p className="mb-3 text-sm">Saved version {revisionNumber}</p>
-      <div className="flex flex-wrap gap-3">
-        {formats.map((format) => (
-          <ExportButton
-            key={`${revisionId}-${format}`}
-            documentId={documentId}
-            revisionId={revisionId}
-            format={format}
-            disabled={disabled || !acknowledged}
-            onCreated={refreshExports}
-          />
-        ))}
-        {printPreview}
-      </div>
+      {finishedFile === "complete" ? (
+        <div className="mt-4 rounded-md border border-border/70 bg-secondary/20 px-4 py-3">
+          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            Optional marked draft copy
+          </p>
+          {draftControls}
+        </div>
+      ) : (
+        draftControls
+      )}
     </>
   );
   return (
@@ -361,7 +383,7 @@ export function DocumentExports({
       data-testid="private-exports"
     >
       <h2 id="export-heading" className="font-display text-2xl">
-        {paused ? "Document files" : "Download this document"}
+        {paused ? "Download or print this document" : "Download this document"}
       </h2>
       {preparation}
       {jobs.isLoading && (
@@ -436,7 +458,7 @@ export function DocumentExports({
                     setDownloadError(null);
                     void downloadAuthenticatedFile(
                       job.downloadUrl!,
-                      `valo-document-r${job.revision}.${job.format}`,
+                      exportFileName(`${documentTitle}-v${job.revision}`, job.format),
                     ).then((outcome) => {
                       if (!outcome.ok) setDownloadError(outcome.message);
                     });

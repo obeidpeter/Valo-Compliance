@@ -28,7 +28,7 @@ export function ErrorState({
       data-testid="status-error"
     >
       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-secondary text-foreground">
-        <Icon className="h-5 w-5" />
+        <Icon className="h-5 w-5" aria-hidden="true" />
       </span>
       <div className="flex-1">
         <p className="font-medium">
@@ -59,8 +59,13 @@ export function ErrorState({
         )}
         <div className="mt-4 flex flex-wrap gap-2">
           {onRetry && (
-            <button className="btn btn-ghost btn-sm" onClick={onRetry} data-testid="button-retry">
-              <RefreshCw className="h-4 w-4" /> Try again
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={onRetry}
+              data-testid="button-retry"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" /> Try again
             </button>
           )}
           {d.kind === "unauthenticated" && (

@@ -1,4 +1,5 @@
 import type {
+  BusinessContact,
   BusinessSale,
   BusinessPayment,
   CanonicalDocument,
@@ -18,6 +19,7 @@ export function salesDraft(
   payment: BusinessPayment | undefined,
   issuer: string,
   style?: DocumentStationery,
+  contact?: Pick<BusinessContact, "contact" | "address">,
 ): DocumentInput {
   const reference = payment?.receipt ?? sale.reference;
   const type = payment ? "Payment receipt" : sale.kind === "invoice" ? "Invoice" : "Quotation";
@@ -26,6 +28,8 @@ export function salesDraft(
   v.issuerName = issuer.trim() || style?.heading?.trim() || "";
   if (style?.address?.trim()) v.issuerAddress = style.address.trim();
   v.recipientName = sale.customer;
+  const recipientDetails = [contact?.address?.trim(), contact?.contact?.trim()].filter(Boolean).join("\n");
+  if (recipientDetails) v.recipientAddress = recipientDetails;
   v.documentNumber = reference;
   if (payment) {
     // The date of a payment need not be the date its receipt is issued. Let the

@@ -27,6 +27,7 @@ import {
 import { EmptyState, ErrorState, Skel } from "@/components/states";
 import { editionMark, useDocumentEditions } from "@/components/document-edition";
 import { describeError, missingFields } from "@/lib/api";
+import { exportFileName } from "@/lib/share-file";
 import { downloadAuthenticatedFile } from "@/lib/download-file";
 import { anotherFormLike, anotherLike, anotherTitle } from "@/lib/document-copy";
 import {
@@ -39,6 +40,7 @@ import {
   documentKindLabel,
   documentKindOptions,
   filterDocuments,
+  listMissingCount,
   readHiddenDocumentIds,
   writeHiddenDocumentIds,
   type DocumentStatusFilter,
@@ -84,6 +86,7 @@ export function DocumentList({
   const [status, setStatus] = useState<DocumentStatusFilter>("all");
   const [kindFilter, setKindFilter] = useState("all");
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(() => new Set());
+  const [lastHidden, setLastHidden] = useState<{ id: string; title: string } | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (searchable) setHiddenIds(readHiddenDocumentIds());
@@ -102,7 +105,7 @@ export function DocumentList({
     >();
     for (const d of all) {
       map.set(d.id, {
-        miss: missingFields(d.content).length,
+        miss: listMissingCount(d.content),
         kind: documentKindLabel(d),
         subtitle: documentContextSubtitle(d),
         canCopy:
@@ -118,12 +121,15 @@ export function DocumentList({
     [all, hiddenIds, searchable],
   );
   const readyExportByDoc = useMemo(() => {
+    const revById = new Map(all.map((doc) => [doc.id, doc.revision]));
     const map = new Map<string, NonNullable<typeof exportsList.data>[number]>();
     for (const file of exportsList.data ?? []) {
+      const currentRev = revById.get(file.documentId);
+      if (currentRev === undefined || file.revision !== currentRev) continue;
       if (!map.has(file.documentId)) map.set(file.documentId, file);
     }
     return map;
-  }, [exportsList.data]);
+  }, [all, exportsList.data]);
   const trimmed = query.trim();
   const shown = useMemo(() => {
     const filtered = searchable ? filterDocuments(all, query, status, hiddenIds, kindFilter) : all;
@@ -152,11 +158,16 @@ export function DocumentList({
       : []),
   ];
 
-  function toggleHidden(docId: string) {
+  function toggleHidden(docId: string, docTitle?: string) {
     setHiddenIds((prev) => {
       const next = new Set(prev);
-      if (next.has(docId)) next.delete(docId);
-      else next.add(docId);
+      if (next.has(docId)) {
+        next.delete(docId);
+        setLastHidden((cur) => (cur?.id === docId ? null : cur));
+      } else {
+        next.add(docId);
+        if (docTitle) setLastHidden({ id: docId, title: docTitle });
+      }
       writeHiddenDocumentIds(next);
       return next;
     });
@@ -227,7 +238,7 @@ export function DocumentList({
               <div
                 role="group"
                 aria-label="Filter documents by completeness"
-                className="inline-flex rounded-full border border-border bg-card p-1"
+                className="inline-flex flex-wrap gap-1 rounded-2xl border border-input bg-card p-1"
               >
                 {STATUS_FILTERS.map((f) => (
                   <button
@@ -236,7 +247,7 @@ export function DocumentList({
                     aria-pressed={status === f.id}
                     onClick={() => setStatus(f.id)}
                     className={cn(
-                      "rounded-full px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      "min-h-9 rounded-full px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                       status === f.id
                         ? "bg-foreground text-background"
                         : "text-muted-foreground hover:text-foreground",
@@ -308,6 +319,26 @@ export function DocumentList({
             <p role="alert" className="mb-4 text-sm text-destructive">
               {downloadError}
             </p>
+          )}
+          {lastHidden && (
+            <div
+              role="status"
+              className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-secondary/50 px-4 py-2.5 text-sm"
+              data-testid="status-document-hidden"
+            >
+              <span>
+                Hidden &ldquo;{lastHidden.title}&rdquo; in this browser only. Your saved document was not
+                deleted.
+              </span>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => toggleHidden(lastHidden.id)}
+                data-testid="button-undo-hide"
+              >
+                Undo
+              </button>
+            </div>
           )}
           {shown.length > 0 ? (
             <ul className="grid divide-y divide-border rounded-md border border-border bg-card">
@@ -381,27 +412,27 @@ export function DocumentList({
                         {readyExport && (
                           <a
                             href={readyExport.downloadUrl}
-                            className="btn btn-ghost btn-sm !min-h-8 !px-3 text-xs"
+                            className="btn btn-ghost btn-sm !px-3 text-xs"
                             data-testid={"link-quick-download-" + d.id}
                             onClick={(e) => {
                               e.preventDefault();
                               setDownloadError(null);
                               void downloadAuthenticatedFile(
                                 readyExport.downloadUrl,
-                                `valo-document.${readyExport.format}`,
+                                exportFileName(d.title, readyExport.format),
                               ).then((outcome) => {
                                 if (!outcome.ok) setDownloadError(outcome.message);
                               });
                             }}
                           >
                             <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                            Download {FILE_FORMAT_NAMES[readyExport.format]}
+                            Download {FILE_FORMAT_NAMES[readyExport.format]} (v{readyExport.revision})
                           </a>
                         )}
                         {canCopy && (
                           <button
                             type="button"
-                            className="btn btn-ghost btn-sm !min-h-8 !px-3 text-xs"
+                            className="btn btn-ghost btn-sm !px-3 text-xs"
                             disabled={copying}
                             onClick={() => makeAnotherFromList(d)}
                             data-testid={"button-quick-copy-" + d.id}
@@ -418,7 +449,7 @@ export function DocumentList({
                           <button
                             key={opt.targetId}
                             type="button"
-                            className="btn btn-ghost btn-sm !min-h-8 !px-3 text-xs"
+                            className="btn btn-ghost btn-sm !px-3 text-xs"
                             disabled={copying}
                             onClick={() => convertFromList(d, opt.targetId)}
                             data-testid={`button-quick-convert-${d.id}-${opt.targetId}`}
@@ -434,8 +465,8 @@ export function DocumentList({
                         {searchable && (
                           <button
                             type="button"
-                            className="btn btn-ghost btn-sm ml-auto !min-h-8 !px-3 text-xs text-muted-foreground"
-                            onClick={() => toggleHidden(d.id)}
+                            className="btn btn-ghost btn-sm ml-auto !px-3 text-xs text-muted-foreground"
+                            onClick={() => toggleHidden(d.id, d.title)}
                             data-testid={"button-toggle-hide-" + d.id}
                           >
                             {isHidden ? (

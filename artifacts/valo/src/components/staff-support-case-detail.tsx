@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { formatDateTime } from "@/lib/format";
 import { targetKindNames } from "@/lib/library-referrals";
 import type { SupportAction, SupportCaseDetail, SupportTargetKind } from "@/lib/support-case-api";
@@ -32,6 +33,7 @@ type AssigneesQueryState = {
 };
 
 export function StaffSupportCaseDetail({
+  selectedId,
   detail,
   detailDenied,
   assignees,
@@ -62,6 +64,7 @@ export function StaffSupportCaseDetail({
   onDiscard,
   onRetryUncertain,
 }: {
+  selectedId?: string | undefined;
   detail: DetailQueryState;
   detailDenied: boolean;
   assignees: AssigneesQueryState;
@@ -98,11 +101,28 @@ export function StaffSupportCaseDetail({
   // Only a request from someone who could not sign in, while replies by email are switched on
   // (docs/architecture/messages.md, part 6).
   const mayEmail = row?.sourceKind === "access" && !!detail.data?.replyByEmail;
+  const sectionRef = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const activeId = selectedId ?? row?.id;
+  useEffect(() => {
+    if (!activeId) return;
+    sectionRef.current?.scrollIntoView?.({ block: "nearest" });
+    headingRef.current?.focus();
+  }, [activeId]);
 
   return (
-    <section className="surface mt-7 min-w-0 p-5 sm:p-7" aria-labelledby="staff-support-detail-heading">
+    <section
+      ref={sectionRef}
+      className="surface mt-7 min-w-0 p-5 sm:p-7"
+      aria-labelledby="staff-support-detail-heading"
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h3 id="staff-support-detail-heading" className="font-display break-all text-2xl">
+        <h3
+          ref={headingRef}
+          tabIndex={-1}
+          id="staff-support-detail-heading"
+          className="font-display break-all text-2xl focus:outline-none"
+        >
           {!detailDenied && row ? row.reference : "Support case"}
         </h3>
         <button
@@ -153,7 +173,7 @@ export function StaffSupportCaseDetail({
             </p>
           </div>
           <p className="rounded-xl bg-secondary p-3 text-sm">{detail.data.notice}</p>
-          <SupportMessages messages={detail.data.messages} staff />
+          <SupportMessages messages={detail.data.messages} staff headingLevel={4} />
           <div
             className="flex flex-wrap items-center gap-3"
             role="group"
@@ -394,6 +414,7 @@ export function StaffSupportCaseDetail({
             )}
             <div className="flex flex-wrap gap-3">
               <button
+                type="submit"
                 className="btn btn-primary btn-sm"
                 disabled={operationLocked || !actionAllowed || !validInput}
               >
@@ -449,11 +470,9 @@ export function StaffSupportCaseDetail({
           </button>
         </div>
       )}
-      {saved && (
-        <p className="mt-4 text-sm" role="status">
-          {saved}
-        </p>
-      )}
+      <p className={saved ? "mt-4 text-sm" : "sr-only"} role="status" aria-live="polite">
+        {saved}
+      </p>
     </section>
   );
 }

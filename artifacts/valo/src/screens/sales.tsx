@@ -207,9 +207,14 @@ export default function SalesPage() {
       if (!current()) return;
       sync(next);
       if (payload.operation === "save_contact" && edit?.resume && payload.contactType !== "supplier") {
+        const addedContactId = next.contacts.at(-1)?.id;
         setDirty(false);
         setNotice("Customer saved. Add the items for this sale.");
-        setEdit({ operation: edit.resume, revision: next.revision });
+        setEdit({
+          operation: edit.resume,
+          revision: next.revision,
+          ...(addedContactId ? { defaultCustomerId: addedContactId } : {}),
+        });
         focusArea("form");
         return;
       }
@@ -230,7 +235,6 @@ export default function SalesPage() {
             ? "Contact saved. You can use it in a new document."
             : "Saved to your sales records.",
       );
-      clearOutstandingQuery();
       if (payload.operation === "save_item") setView("items");
       else if (
         payload.operation !== "archive" &&
@@ -270,7 +274,10 @@ export default function SalesPage() {
     }
     setError("");
     try {
-      const result = await doc.mutateAsync({ data: salesDraft(sale, payment, issuer, book.stationery) });
+      const contact = book.contacts.find((c) => c.id === sale.contactId);
+      const result = await doc.mutateAsync({
+        data: salesDraft(sale, payment, issuer, book.stationery, contact),
+      });
       if (!current()) return;
       void qc.invalidateQueries({ queryKey: getListDocumentsQueryKey() });
       void qc.invalidateQueries({ queryKey: getGetWorkspaceQueryKey() });
@@ -497,10 +504,10 @@ export default function SalesPage() {
             </p>
           )}
         </div>
-        {edit ? (
+        {edit && (
           <div ref={formRef} tabIndex={-1} className="no-print scroll-mt-24 focus:outline-none">
             <SalesForm
-              key={edit.operation}
+              key={`${edit.operation}:${edit.id ?? ""}:${edit.defaultCustomerId ?? ""}`}
               book={book}
               edit={edit}
               busy={busy}
@@ -508,38 +515,51 @@ export default function SalesPage() {
               submit={(input) => void write(input)}
               cancel={() => (dirty ? askDiscard(true) : dismiss())}
               changed={() => setDirty(true)}
+              onAddCustomer={
+                edit.operation === "new_invoice" || edit.operation === "new_quote"
+                  ? () => {
+                      setDirty(false);
+                      setEdit({
+                        operation: "save_contact",
+                        revision: book.revision,
+                        resume: edit.operation as "new_invoice" | "new_quote",
+                      });
+                      focusArea("form");
+                    }
+                  : undefined
+              }
             />
           </div>
-        ) : (
-          <fieldset disabled={busy} className="min-w-0">
-            {busy && (
-              <p className="no-print" role="status">
-                Saving your draft…
-              </p>
-            )}
-            {view === "sales" && (
-              <SalesRecords
-                key={outstanding ? "outstanding" : "all"}
-                book={book}
-                issuer={issuer}
-                outstanding={outstanding}
-                resume={resumeRecord}
-                edit={start}
-                create={(sale, payment) => void draft(sale, payment)}
-                statement={statement}
-              />
-            )}
-            {(view === "people" || view === "items") && (
-              <Directory
-                key={view}
-                book={book}
-                contacts={view === "people"}
-                edit={start}
-                statement={statement}
-              />
-            )}
-          </fieldset>
         )}
+        <fieldset disabled={busy} hidden={Boolean(edit)} className="min-w-0">
+          {busy && (
+            <p className="no-print" role="status">
+              Saving your draft…
+            </p>
+          )}
+          {view === "sales" && (
+            <SalesRecords
+              key={outstanding ? "outstanding" : "all"}
+              book={book}
+              issuer={issuer}
+              outstanding={outstanding}
+              resume={resumeRecord}
+              visible={!edit && !busy}
+              edit={start}
+              create={(sale, payment) => void draft(sale, payment)}
+              statement={statement}
+            />
+          )}
+          {(view === "people" || view === "items") && (
+            <Directory
+              key={view}
+              book={book}
+              contacts={view === "people"}
+              edit={start}
+              statement={statement}
+            />
+          )}
+        </fieldset>
       </div>
       {!edit && view === "statement" && <CustomerStatement book={book} issuer={issuer} initial={customer} />}
     </div>

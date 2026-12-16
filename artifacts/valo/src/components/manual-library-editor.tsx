@@ -92,7 +92,7 @@ function fitSummary(fit: NonNullable<ManualLibraryRevision["formFit"]>) {
       return "No registered template has this title, so no fill-in form uses this text.";
   }
 }
-const inputStyle = "mt-1 block w-full rounded-lg border border-border bg-background p-2 text-base";
+const inputStyle = "field mt-1";
 const emptyForm = () => ({
   itemId: crypto.randomUUID() as string,
   title: "",
@@ -278,16 +278,31 @@ export function ManualLibraryEditor({
   const [changeNote, setChangeNote] = useState("");
   const nav = useUnsavedNavigation(() => dirty);
   const leaveDialogRef = useRef<HTMLDialogElement>(null);
+  const leavePrevFocusRef = useRef<HTMLElement | null>(null);
   const leaveHeadingId = useId();
   useEffect(() => {
     const dialog = leaveDialogRef.current;
     if (!dialog) return;
     if (nav.blocked) {
-      if (!dialog.open) dialog.showModal();
+      if (!dialog.open) {
+        leavePrevFocusRef.current =
+          document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        dialog.showModal();
+      }
     } else if (dialog.open) {
       dialog.close();
+      const prev = leavePrevFocusRef.current;
+      leavePrevFocusRef.current = null;
+      if (prev?.isConnected) prev.focus();
     }
   }, [nav.blocked, paused]);
+  useEffect(() => {
+    return () => {
+      const prev = leavePrevFocusRef.current;
+      leavePrevFocusRef.current = null;
+      if (prev?.isConnected && document.activeElement === document.body) prev.focus();
+    };
+  }, []);
   useEffect(
     () => () => {
       onDirtyChange(false);
@@ -523,7 +538,7 @@ export function ManualLibraryEditor({
         Save a private draft, preview it, then publish when you’re ready.
       </p>
       <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(14rem,1fr)_2fr]">
-        <div>
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
@@ -542,7 +557,7 @@ export function ManualLibraryEditor({
             {hasFilters && (
               <button
                 type="button"
-                className="text-xs text-muted-foreground underline underline-offset-2"
+                className="inline-flex min-h-9 items-center rounded-md px-2 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
                 onClick={() => {
                   setSearchFilter("");
                   setKindFilter("");
@@ -627,9 +642,10 @@ export function ManualLibraryEditor({
                 ))}
               </select>
             </label>
-            <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-medium text-muted-foreground">
               <input
                 type="checkbox"
+                className="h-4 w-4 shrink-0"
                 checked={reviewFilter}
                 onChange={(e) => {
                   setReviewFilter(e.target.checked);
@@ -647,46 +663,54 @@ export function ManualLibraryEditor({
             </p>
           ) : (
             <ul className="mt-3 divide-y divide-border">
-              {list.data?.items.map((row) => (
-                <li key={row.itemId}>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    className="w-full px-1 py-3 text-left text-sm hover:underline"
-                    onClick={() => {
-                      confirmLeave(
-                        () => void work(async () => load(await getManualLibraryRevision(row.itemId))),
-                      );
-                    }}
-                  >
-                    <span className="block font-medium">{row.title}</span>
-                    {kinds[row.kind]} · {row.state} · v{row.version}
-                    {row.held && (
-                      <span
-                        className="block text-xs font-medium text-destructive"
-                        data-testid="text-list-held"
-                      >
-                        {heldMark}
-                      </span>
-                    )}
-                    {row.review && (
-                      <span
-                        className={
-                          "block text-xs " +
-                          (isOverdue(row.review) ? "font-medium text-destructive" : "text-muted-foreground")
-                        }
-                      >
-                        {reviewLine(row.review)}
-                      </span>
-                    )}
-                  </button>
-                </li>
-              ))}
+              {list.data?.items.map((row) => {
+                const active = snapshot?.itemId === row.itemId;
+                return (
+                  <li key={row.itemId}>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-current={active ? "true" : undefined}
+                      className={
+                        "w-full rounded-lg px-2 py-3 text-left text-sm transition-colors hover:underline " +
+                        (active ? "bg-secondary" : "")
+                      }
+                      onClick={() => {
+                        confirmLeave(
+                          () => void work(async () => load(await getManualLibraryRevision(row.itemId))),
+                        );
+                      }}
+                    >
+                      <span className="block font-medium">{row.title}</span>
+                      {kinds[row.kind]} · {row.state} · v{row.version}
+                      {row.held && (
+                        <span
+                          className="block text-xs font-medium text-destructive"
+                          data-testid="text-list-held"
+                        >
+                          {heldMark}
+                        </span>
+                      )}
+                      {row.review && (
+                        <span
+                          className={
+                            "block text-xs " +
+                            (isOverdue(row.review) ? "font-medium text-destructive" : "text-muted-foreground")
+                          }
+                        >
+                          {reviewLine(row.review)}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
           {(page > 1 || list.data?.hasMore) && (
             <div className="mt-3 flex gap-2">
               <button
+                type="button"
                 className="btn btn-ghost btn-sm"
                 disabled={busy || page === 1}
                 onClick={() => setPage(page - 1)}
@@ -694,6 +718,7 @@ export function ManualLibraryEditor({
                 Previous
               </button>
               <button
+                type="button"
                 className="btn btn-ghost btn-sm"
                 disabled={busy || !list.data?.hasMore}
                 onClick={() => setPage(page + 1)}
@@ -703,7 +728,7 @@ export function ManualLibraryEditor({
             </div>
           )}
         </div>
-        <div>
+        <div className="min-w-0">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -1025,11 +1050,9 @@ export function ManualLibraryEditor({
               {error}
             </p>
           )}
-          {message && (
-            <p className="mt-3 text-sm" role="status">
-              {message}
-            </p>
-          )}
+          <p className={message ? "mt-3 text-sm" : "sr-only"} role="status" aria-live="polite">
+            {message}
+          </p>
           {snapshot && (
             <section className="mt-6 border-t border-border pt-5" aria-label="Saved preview">
               <p className="eyebrow">
@@ -1127,7 +1150,7 @@ export function ManualLibraryEditor({
                     {changeLabel}
                   </label>
                   <p id="manual-change-note-help" className="text-sm text-muted-foreground">
-                    {changeHint(snapshot.previousRelease)}
+                    {changeHint(snapshot.previousRelease)} ({changeNote.trim().length}/20 min)
                   </p>
                   <textarea
                     id="manual-change-note"
@@ -1187,7 +1210,7 @@ export function ManualLibraryEditor({
                     {reviewNoteLabel}
                   </label>
                   <p id="manual-review-note-help" className="text-sm text-muted-foreground">
-                    {reviewNoteHint}
+                    {reviewNoteHint} ({reviewNote.trim().length}/20 min)
                   </p>
                   <textarea
                     id="manual-review-note"
@@ -1267,7 +1290,7 @@ export function ManualLibraryEditor({
                     {holding === "hold" ? holdLabel : liftLabel}
                   </label>
                   <p id="manual-hold-reason-help" className="text-sm text-muted-foreground">
-                    {holding === "hold" ? holdHint : liftHint}
+                    {holding === "hold" ? holdHint : liftHint} ({holdReason.trim().length}/20 min)
                   </p>
                   <textarea
                     id="manual-hold-reason"
@@ -1311,7 +1334,8 @@ export function ManualLibraryEditor({
                     Why is it withdrawn?
                   </label>
                   <p id="manual-withdraw-reason-help" className="text-sm text-muted-foreground">
-                    {withdrawalHelp(snapshot.live.version, isTemplate(snapshot.kind), snapshot.reach)}
+                    {withdrawalHelp(snapshot.live.version, isTemplate(snapshot.kind), snapshot.reach)} (
+                    {reason.trim().length}/20 min)
                   </p>
                   <textarea
                     id="manual-withdraw-reason"

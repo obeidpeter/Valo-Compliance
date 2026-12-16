@@ -19,6 +19,52 @@ import { cn } from "@/lib/utils";
 
 const KOBO = /^(0|[1-9]\d{0,23})$/;
 
+const PAST_EVENT_DATES = new Set(["paymentDate", "originalInvoiceDate", "meetingDate", "incidentDate"]);
+const ISSUE_ANCHORED_DATES = new Set(["dueDate", "validUntil", "acceptanceDeadline"]);
+
+function liveItemsSummary(
+  rows: readonly Record<string, string>[],
+  values: Record<string, string>,
+): { rows: [string, string][]; hasTotal: boolean } | null {
+  let subtotal = 0n;
+  let validRows = 0;
+  for (const r of rows) {
+    if (!r.quantity || !r.unitPriceKobo) continue;
+    const sub = lineSubtotalKobo(r.quantity, r.unitPriceKobo);
+    if (sub === null) continue;
+    subtotal += BigInt(sub);
+    validRows++;
+  }
+  if (validRows === 0) return null;
+  const summaryRows: [string, string][] = [["Subtotal from entered lines", formatNaira(String(subtotal))]];
+  let total = subtotal;
+  let canComputeTotal = true;
+
+  if (values.discountMode === "supplied") {
+    const disc = values.discountKobo?.trim() ?? "";
+    if (KOBO.test(disc) && BigInt(disc) <= subtotal) {
+      summaryRows.push(["Agreed discount", `−${formatNaira(disc)}`]);
+      total -= BigInt(disc);
+    } else if (disc) {
+      canComputeTotal = false;
+    }
+  }
+  if (values.taxMode === "supplied") {
+    const tax = values.taxAmountKobo?.trim() ?? "";
+    if (KOBO.test(tax)) {
+      const label = values.taxLabel?.trim() || "User-supplied tax";
+      summaryRows.push([label, formatNaira(tax)]);
+      total += BigInt(tax);
+    } else if (tax) {
+      canComputeTotal = false;
+    }
+  }
+  if (canComputeTotal) {
+    summaryRows.push(["Total from supplied amounts", formatNaira(String(total))]);
+  }
+  return { rows: summaryRows, hasTotal: canComputeTotal };
+}
+
 export function koboToNgnDisplay(k: string): string | null {
   return KOBO.test(k) ? formatNaira(k) : null;
 }
@@ -142,6 +188,7 @@ export function GuidedFields({ spec, value, onChange, disabled, onValidityChange
             field={f}
             id={"g-" + f.id}
             value={value.values[f.id] ?? ""}
+            anchorDate={ISSUE_ANCHORED_DATES.has(f.id) ? value.values.issueDate : undefined}
             error={issues[f.id]}
             disabled={disabled}
             onChange={(v) => setValue(f.id, v)}
@@ -149,6 +196,49 @@ export function GuidedFields({ spec, value, onChange, disabled, onValidityChange
         ))}
     </div>
   );
+
+  const sectionById = new Map(spec.sections.map((s) => [s.id, s]));
+  const tableById = new Map(spec.tables.map((t) => [t.id, t]));
+  const renderSection = (s: FormView["sections"][number]) => {
+    const fs = s.fieldIds.map((id) => fieldById.get(id)).filter((f): f is GuidedField => !!f);
+    if (!fs.some((f) => isVisible(f, value.values))) return null;
+    return (
+      <fieldset
+        key={"sec-" + s.id}
+        hidden={!!current && current.domId !== "guided-sec-" + s.id}
+        id={"guided-sec-" + s.id}
+        disabled={disabled}
+        className="min-w-0 border-t border-border pt-6"
+        data-testid={"section-" + s.id}
+      >
+        <legend className="font-display float-left mb-1 w-full text-xl">{s.label}</legend>
+        {s.help && <p className="hint clear-both mb-4 !mt-0 max-w-prose">{s.help}</p>}
+        <div className="clear-both">{renderFields(fs)}</div>
+      </fieldset>
+    );
+  };
+  const renderTable = (t: FormView["tables"][number]) => {
+    if (!isVisible(t, value.values)) return null;
+    return (
+      <div
+        key={"tbl-" + t.id}
+        hidden={!!current && current.domId !== "guided-tbl-" + t.id}
+        className="min-w-0"
+      >
+        <TableEditor
+          table={t}
+          rows={value.tables[t.id] ?? []}
+          values={value.values}
+          issues={issues}
+          disabled={disabled}
+          onRows={(rows, focus) => {
+            pendingFocus.current = focus;
+            setRows(t.id, rows);
+          }}
+        />
+      </div>
+    );
+  };
 
   return (
     <div ref={root} className="grid gap-8" data-testid="guided-fields">
@@ -233,10 +323,10 @@ export function GuidedFields({ spec, value, onChange, disabled, onValidityChange
                 key={item.id}
                 type="button"
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                  "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                   item.done
                     ? "border-[hsl(var(--forest-border))] bg-accent/60 text-accent-foreground"
-                    : "border-border bg-card text-foreground",
+                    : "border-input bg-card text-foreground",
                 )}
                 onClick={() => jumpToDomId(item.domId)}
               >
@@ -275,54 +365,47 @@ export function GuidedFields({ spec, value, onChange, disabled, onValidityChange
         </ul>
       )}
 
-      {spec.sections.map((s) => {
-        const fs = s.fieldIds.map((id) => fieldById.get(id)).filter((f): f is GuidedField => !!f);
-        if (!fs.some((f) => isVisible(f, value.values))) return null;
-        return (
-          <fieldset
-            key={s.id}
-            hidden={!!current && current.domId !== "guided-sec-" + s.id}
-            id={"guided-sec-" + s.id}
-            disabled={disabled}
-            className="min-w-0 border-t border-border pt-6"
-            data-testid={"section-" + s.id}
-          >
-            <legend className="font-display float-left mb-1 w-full text-xl">{s.label}</legend>
-            {s.help && <p className="hint clear-both mb-4 !mt-0 max-w-prose">{s.help}</p>}
-            <div className="clear-both">{renderFields(fs)}</div>
-          </fieldset>
-        );
-      })}
-
-      {loose.some((f) => isVisible(f, value.values)) && (
-        <fieldset
-          hidden={!!current && current.domId !== "guided-sec-other"}
-          id="guided-sec-other"
-          disabled={disabled}
-          className="min-w-0 border-t border-border pt-6"
-        >
-          <legend className="font-display float-left mb-4 w-full text-xl">Other details</legend>
-          <div className="clear-both">{renderFields(loose)}</div>
-        </fieldset>
-      )}
-
-      {spec.tables
-        .filter((t) => isVisible(t, value.values))
-        .map((t) => (
-          <div key={t.id} hidden={!!current && current.domId !== "guided-tbl-" + t.id} className="min-w-0">
-            <TableEditor
-              table={t}
-              rows={value.tables[t.id] ?? []}
-              values={value.values}
-              issues={issues}
+      {spec.itemOrder && spec.itemOrder.length > 0 ? (
+        <>
+          {spec.itemOrder.map((item) => {
+            if (item.kind === "section") {
+              const s = sectionById.get(item.id);
+              return s ? renderSection(s) : null;
+            }
+            const t = tableById.get(item.id);
+            return t ? renderTable(t) : null;
+          })}
+          {loose.some((f) => isVisible(f, value.values)) && (
+            <fieldset
+              hidden={!!current && current.domId !== "guided-sec-other"}
+              id="guided-sec-other"
               disabled={disabled}
-              onRows={(rows, focus) => {
-                pendingFocus.current = focus;
-                setRows(t.id, rows);
-              }}
-            />
-          </div>
-        ))}
+              className="min-w-0 border-t border-border pt-6"
+            >
+              <legend className="font-display float-left mb-4 w-full text-xl">Other details</legend>
+              <div className="clear-both">{renderFields(loose)}</div>
+            </fieldset>
+          )}
+        </>
+      ) : (
+        <>
+          {spec.sections.map((s) => renderSection(s))}
+
+          {loose.some((f) => isVisible(f, value.values)) && (
+            <fieldset
+              hidden={!!current && current.domId !== "guided-sec-other"}
+              id="guided-sec-other"
+              disabled={disabled}
+              className="min-w-0 border-t border-border pt-6"
+            >
+              <legend className="font-display float-left mb-4 w-full text-xl">Other details</legend>
+              <div className="clear-both">{renderFields(loose)}</div>
+            </fieldset>
+          )}
+
+          {spec.tables.map((t) => renderTable(t))}
+        </>
+      )}
       {current && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
@@ -375,6 +458,7 @@ function FieldInput({
   field: f,
   id,
   value,
+  anchorDate,
   error,
   disabled,
   onChange,
@@ -384,6 +468,7 @@ function FieldInput({
   field: GuidedField & { example?: string | undefined };
   id: string;
   value: string;
+  anchorDate?: string | undefined;
   error?: string | undefined;
   disabled?: boolean | undefined;
   onChange: (v: string) => void;
@@ -516,16 +601,22 @@ function FieldInput({
         />
         {!disabled && (
           <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {DATE_QUICK_OFFSETS.map((opt) => (
-              <button
-                key={opt.days}
-                type="button"
-                className="rounded-full border border-border bg-card px-2.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                onClick={() => onChange(addCalendarDays(lagosToday(), opt.days))}
-              >
-                {opt.label}
-              </button>
-            ))}
+            {(PAST_EVENT_DATES.has(f.id) ? DATE_QUICK_OFFSETS.slice(0, 1) : DATE_QUICK_OFFSETS).map((opt) => {
+              const baseDay =
+                opt.days > 0 && anchorDate && /^\d{4}-\d{2}-\d{2}$/.test(anchorDate)
+                  ? anchorDate
+                  : lagosToday();
+              return (
+                <button
+                  key={opt.days}
+                  type="button"
+                  className="min-h-8 rounded-full border border-input bg-card px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  onClick={() => onChange(addCalendarDays(baseDay, opt.days))}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
@@ -640,18 +731,26 @@ function TableEditor({
 }) {
   const base = "gt-" + t.id;
   const canAdd = !disabled && rows.length < t.maxRows;
-  const add = () =>
+  const nextKeyRef = useRef(1);
+  const rowKeysRef = useRef<number[]>([]);
+  while (rowKeysRef.current.length < rows.length) rowKeysRef.current.push(nextKeyRef.current++);
+  if (rowKeysRef.current.length > rows.length) rowKeysRef.current.length = rows.length;
+  const add = () => {
+    rowKeysRef.current.push(nextKeyRef.current++);
     onRows(
       [...rows, Object.fromEntries(t.columns.map((c) => [c.id, ""]))],
       `#${base}-${rows.length}-${t.columns[0]?.id}`,
     );
+  };
   const remove = (i: number) => {
+    rowKeysRef.current.splice(i, 1);
     const next = rows.filter((_, j) => j !== i);
     const target = next.length === 0 ? `#${base}-add` : `#${base}-remove-${Math.min(i, next.length - 1)}`;
     onRows(next, target);
   };
   const duplicate = (i: number) => {
     if (!canAdd) return;
+    rowKeysRef.current.splice(i + 1, 0, nextKeyRef.current++);
     const copy = { ...rows[i] };
     const next = [...rows.slice(0, i + 1), copy, ...rows.slice(i + 1)];
     onRows(next, `#${base}-${i + 1}-${t.columns[0]?.id}`);
@@ -686,7 +785,7 @@ function TableEditor({
             const rowSubtotal =
               r.quantity && r.unitPriceKobo ? lineSubtotalKobo(r.quantity, r.unitPriceKobo) : null;
             return (
-              <li key={i} className="rounded-2xl border border-border bg-sidebar/50 p-4">
+              <li key={rowKeysRef.current[i]} className="rounded-2xl border border-border bg-sidebar/50 p-4">
                 <fieldset className="min-w-0">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-3">
@@ -705,7 +804,7 @@ function TableEditor({
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        className="btn btn-ghost btn-sm !min-h-8 !px-3 text-xs"
+                        className="btn btn-ghost btn-sm !px-3 text-xs"
                         disabled={!canAdd}
                         aria-label={`Duplicate ${t.label} row ${i + 1}`}
                         onClick={() => duplicate(i)}
@@ -717,7 +816,7 @@ function TableEditor({
                       <button
                         type="button"
                         id={`${base}-remove-${i}`}
-                        className="btn btn-ghost btn-sm !min-h-8 !px-3 text-xs"
+                        className="btn btn-ghost btn-sm !px-3 text-xs"
                         disabled={disabled || rows.length <= t.minRows}
                         aria-label={`Remove ${t.label} row ${i + 1}`}
                         onClick={() => remove(i)}
@@ -767,6 +866,35 @@ function TableEditor({
         Add a row
       </button>
       {rows.length >= t.maxRows && <p className="hint">This table takes no more than {t.maxRows} rows.</p>}
+      {t.id === "items" &&
+        (() => {
+          const summary = liveItemsSummary(rows, values);
+          if (!summary) return null;
+          return (
+            <dl
+              className="mt-4 grid gap-1 rounded-xl border border-border bg-card p-4 text-sm"
+              aria-live="polite"
+              data-testid="guided-items-summary"
+            >
+              {summary.rows.map(([label, amount], idx) => (
+                <div
+                  key={label}
+                  className={cn(
+                    "flex justify-between gap-4",
+                    idx === summary.rows.length - 1 &&
+                      summary.hasTotal &&
+                      "border-t border-border pt-2 font-medium",
+                  )}
+                >
+                  <dt className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">{label}</dt>
+                  <dd className="min-w-0 text-right font-mono tabular-nums [overflow-wrap:anywhere]">
+                    {amount}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          );
+        })()}
     </fieldset>
   );
 }

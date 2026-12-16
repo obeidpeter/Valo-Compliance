@@ -28,6 +28,15 @@ export function QuickFinderTrigger({
   compact?: boolean;
   testId?: string;
 }) {
+  const [shortcut, setShortcut] = useState("Ctrl+K");
+  useEffect(() => {
+    if (
+      typeof navigator !== "undefined" &&
+      /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)
+    ) {
+      setShortcut("⌘K");
+    }
+  }, []);
   return (
     <button
       type="button"
@@ -43,7 +52,7 @@ export function QuickFinderTrigger({
           aria-hidden="true"
           className="hidden rounded border border-border bg-secondary px-1.5 py-0.5 font-mono text-[0.68rem] text-muted-foreground xl:inline"
         >
-          Ctrl+K
+          {shortcut}
         </kbd>
       )}
     </button>
@@ -90,7 +99,16 @@ export function QuickFinderDialog({
     });
   }, [mode, extraItems, browseOnly]);
 
-  const results = useMemo(() => filterQuickFinderItems(items, query).slice(0, 12), [items, query]);
+  const [shortcutLabel, setShortcutLabel] = useState("Ctrl+K");
+  useEffect(() => {
+    if (
+      typeof navigator !== "undefined" &&
+      /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)
+    ) {
+      setShortcutLabel("⌘K");
+    }
+  }, []);
+  const results = useMemo(() => filterQuickFinderItems(items, query).slice(0, 20), [items, query]);
 
   useEffect(() => {
     setActiveIndex(0);
@@ -148,7 +166,14 @@ export function QuickFinderDialog({
     }
     const prev = previousFocusRef.current;
     previousFocusRef.current = null;
-    if (prev?.isConnected) prev.focus();
+    if (prev?.isConnected) {
+      prev.focus();
+    } else {
+      const fallback =
+        document.querySelector<HTMLElement>('[data-testid="button-menu"]') ??
+        document.getElementById("main-content");
+      fallback?.focus({ preventScroll: true });
+    }
     return undefined;
   }, [open]);
 
@@ -166,7 +191,7 @@ export function QuickFinderDialog({
     <dialog
       ref={dialogRef}
       aria-label="Quick jump"
-      className="surface w-[calc(100%-2rem)] max-w-xl overflow-hidden p-0 text-foreground backdrop:bg-foreground/35 backdrop:backdrop-blur-[2px]"
+      className="surface mt-4 mb-auto w-full max-w-xl overflow-hidden p-0 text-foreground backdrop:bg-foreground/35 backdrop:backdrop-blur-[2px] sm:my-auto"
       onCancel={(event) => {
         event.preventDefault();
         setOpen(false);
@@ -211,14 +236,21 @@ export function QuickFinderDialog({
         />
         <button
           type="button"
-          className="btn btn-ghost btn-sm !px-2"
+          className="btn btn-ghost btn-sm min-h-11 min-w-11 !px-2"
           aria-label="Close quick jump"
           onClick={() => setOpen(false)}
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
-      <div className="max-h-[60dvh] overflow-y-auto p-2">
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {open
+          ? results.length === 0
+            ? `No destinations match ${query.trim()}.`
+            : `${results.length} ${results.length === 1 ? "destination" : "destinations"} available.`
+          : ""}
+      </p>
+      <div className="max-h-[55dvh] overflow-y-auto p-2 sm:max-h-[60dvh]">
         {results.length === 0 ? (
           <p className="px-3 py-6 text-center text-sm text-muted-foreground" role="status">
             No destinations match &ldquo;{query.trim()}&rdquo;.
@@ -267,9 +299,9 @@ export function QuickFinderDialog({
           </div>
         )}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-sidebar/50 px-4 py-2 text-[0.72rem] text-muted-foreground">
+      <div className="hidden flex-wrap items-center justify-between gap-2 border-t border-border bg-sidebar/50 px-4 py-2 text-[0.72rem] text-muted-foreground sm:flex">
         <span>Use ↑ ↓ to move, Enter to open, Esc to close.</span>
-        <span>Shortcut: Ctrl+K</span>
+        <span>Shortcut: {shortcutLabel}</span>
       </div>
     </dialog>
   );

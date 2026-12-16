@@ -47,7 +47,7 @@ function invalidateSourceDependents(client: ReturnType<typeof useQueryClient>) {
   void client.invalidateQueries({ queryKey: getGetAuditHistoryQueryKey() });
 }
 
-const inputStyle = "mt-1 block w-full rounded-lg border border-border bg-background p-2 text-base";
+const inputStyle = "field mt-1";
 
 type Instrument = "" | NonNullable<SourceRegisterEntry["instrument"]>;
 /** The fields every version of an entry gives, as typed into a form. */
@@ -174,7 +174,7 @@ function ReasonField({
         onChange={(e) => onChange(e.target.value)}
       />
       <span id={id("reason-help")} className="mt-1 block font-normal text-muted-foreground">
-        {reasonHint}
+        {reasonHint} ({value.trim().length}/20 min)
       </span>
     </label>
   );
@@ -238,18 +238,20 @@ function EntryForm({
       <VersionFields prefix={prefix} value={fields} onChange={setFields} jurisdictions={jurisdictions} />
       <fieldset className="text-sm" aria-describedby={retiring ? id("retiring") : undefined}>
         <legend className="font-medium">Status</legend>
-        <label className="mr-4 inline-flex items-center gap-2">
+        <label className="mr-4 inline-flex min-h-11 cursor-pointer items-center gap-2">
           <input
             type="radio"
+            className="h-4 w-4 shrink-0"
             name={id("status")}
             checked={status === "active"}
             onChange={() => setStatus("active")}
           />
           Active
         </label>
-        <label className="inline-flex items-center gap-2">
+        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2">
           <input
             type="radio"
+            className="h-4 w-4 shrink-0"
             name={id("status")}
             checked={status === "retired"}
             onChange={() => setStatus("retired")}
@@ -369,8 +371,13 @@ function AddSourceForm({
         jurisdictions={register.jurisdictions}
       />
       <ReasonField prefix={prefix} value={reason} onChange={setReason} />
-      <label className="inline-flex items-center gap-2 text-sm font-medium">
-        <input type="checkbox" checked={watch} onChange={(e) => setWatch(e.target.checked)} />
+      <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
+        <input
+          type="checkbox"
+          className="h-4 w-4 shrink-0"
+          checked={watch}
+          onChange={(e) => setWatch(e.target.checked)}
+        />
         {watchNowLabel}
       </label>
       <button

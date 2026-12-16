@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, type ReactNode } from "react";
 import type { DisputeActionRecord } from "@workspace/api-client-react";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
 import { formatDateTime, formatNaira } from "@/lib/format";
 
@@ -15,41 +16,26 @@ export function useDisputeDirty(dirty: boolean) {
 }
 
 export function DisputeFormsBoundary({ children }: { children: ReactNode }) {
-  const flags = useRef(new Map<string, boolean>()),
-    title = useId();
+  const flags = useRef(new Map<string, boolean>());
   const register = useCallback((id: string, dirty: boolean) => {
     if (dirty) flags.current.set(id, true);
     else flags.current.delete(id);
   }, []);
-  const nav = useUnsavedNavigation(() => [...flags.current.values()].some(Boolean)),
-    ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (nav.blocked && !ref.current?.open) ref.current?.showModal();
-    else if (!nav.blocked) ref.current?.close();
-  }, [nav.blocked]);
+  const nav = useUnsavedNavigation(() => [...flags.current.values()].some(Boolean));
   return (
     <DirtyContext.Provider value={register}>
       {children}
-      <dialog
-        ref={ref}
-        className="max-w-md rounded-2xl border bg-background p-6 text-foreground"
-        onCancel={(e) => {
-          e.preventDefault();
-          nav.stay();
-        }}
-        aria-labelledby={title}
+      <ConfirmDialog
+        open={nav.blocked}
+        testId="dialog-dispute-unsaved"
+        title="Unsaved dispute information"
+        keep="Keep editing"
+        confirm="Discard and leave"
+        onKeep={() => nav.stay()}
+        onConfirm={() => nav.proceed()}
       >
-        <h3 id={title} className="font-display text-xl">
-          Unsaved dispute information
-        </h3>
-        <p className="my-3">Keep editing to save first, or deliberately discard these entries.</p>
-        <button autoFocus className="btn btn-primary mr-2" onClick={() => nav.stay()}>
-          Keep editing
-        </button>
-        <button className="btn btn-secondary" onClick={() => nav.proceed()}>
-          Discard and leave
-        </button>
-      </dialog>
+        <p>Keep editing to save first, or deliberately discard these entries.</p>
+      </ConfirmDialog>
     </DirtyContext.Provider>
   );
 }

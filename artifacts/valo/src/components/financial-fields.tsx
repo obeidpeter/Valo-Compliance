@@ -209,14 +209,27 @@ export function emptyFinancial(kind: FinancialInput["kind"]): FinancialInput {
  * Typed financial editor. Emits a valid FinancialInput (or null with errors) on every change.
  * Remount with a new `key` to reset from a different source value.
  */
+const finRowKeys = new WeakMap<object, number>();
+let nextFinRowKey = 1;
+function finKeyFor(row: object): number {
+  let id = finRowKeys.get(row);
+  if (!id) {
+    id = nextFinRowKey++;
+    finRowKeys.set(row, id);
+  }
+  return id;
+}
+
 export function FinancialFields({
   value,
   idPrefix,
+  forceShowErrors = false,
   onChange,
   onDirtyChange,
 }: {
   value: FinancialInput;
   idPrefix: string;
+  forceShowErrors?: boolean;
   onChange: (v: FinancialInput | null) => void;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
@@ -230,7 +243,8 @@ export function FinancialFields({
       x.lines = x.lines.map((l) => ({ ...l, price: "" }));
     return x;
   });
-  const [touched, setTouched] = useState(false);
+  const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set());
+  const markVisited = (k: string) => setVisited((prev) => (prev.has(k) ? prev : new Set(prev).add(k)));
   const originalText = useRef(JSON.stringify(t)),
     dirtyCallback = useRef(onDirtyChange);
   dirtyCallback.current = onDirtyChange;
@@ -249,77 +263,21 @@ export function FinancialFields({
   const kind = value.kind;
   const usesLines = kind !== "payment_reminder";
   const showDue = kind === "payment_reminder" || (kind === "business_proposal" && t.lines.length === 0);
-  const e = (k: string) => (touched ? r.errors[k] : undefined);
+  const e = (k: string) => (forceShowErrors || visited.has(k) ? r.errors[k] : undefined);
   const up = (patch: Partial<Text>) => {
     dirtyCallback.current?.(true);
-    setTouched(true);
     setT((o) => ({ ...o, ...patch }));
   };
   const upLine = (i: number, patch: Partial<LineText>) =>
     up({ lines: t.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
 
+  const nairaEcho = (raw: string) => {
+    const k = money(raw);
+    return k ? `Reads as ${formatNaira(k)}` : null;
+  };
+
   return (
     <div className="grid gap-5" data-testid={idPrefix + "-financial"}>
-      <details className="rounded-xl border border-border p-3">
-        <summary className="cursor-pointer font-medium focus-visible:outline focus-visible:outline-2">
-          Agreed adjustments and reconciliation
-        </summary>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Use only agreed figures. Percentages do not determine applicable tax. Optional items remain separate
-          unless selected.
-        </p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {(usesLines
-            ? [
-                ["delivery", "Agreed delivery (₦)"],
-                ["discountPercent", "Agreed discount (%)"],
-                ["taxPercent", "User-specified tax (%)"],
-                ["taxBase", "User-specified taxable base (₦)"],
-              ]
-            : [["disputed", "Disputed portion (₦)"]]
-          ).map(([key, label]) => (
-            <Cell key={key} id={`${idPrefix}-${key}`} label={label!} err={e(key!)}>
-              <input
-                id={`${idPrefix}-${key}`}
-                className="field"
-                inputMode="decimal"
-                value={t[key as "delivery" | "discountPercent" | "taxPercent" | "taxBase" | "disputed"]}
-                onChange={(ev) => up({ [key!]: ev.target.value })}
-              />
-            </Cell>
-          ))}
-        </div>
-        {kind === "payment_reminder" && (
-          <label className="mt-3 flex gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={t.duplicatesConfirmed}
-              onChange={(ev) => up({ duplicatesConfirmed: ev.target.checked })}
-            />
-            I confirmed identical repeated references and amounts are copies of the same payment, not separate
-            payments.
-          </label>
-        )}
-        {t.preserved.optionalLines?.map((line, i) => (
-          <label key={i} className="mt-3 flex gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={line.selected}
-              onChange={(ev) =>
-                up({
-                  preserved: {
-                    ...t.preserved,
-                    optionalLines: t.preserved.optionalLines!.map((x, n) =>
-                      n === i ? { ...x, selected: ev.target.checked } : x,
-                    ),
-                  },
-                })
-              }
-            />
-            Include optional item: {line.description}
-          </label>
-        ))}
-      </details>
       {usesLines && (
         <div>
           <p className="label">
@@ -334,8 +292,8 @@ export function FinancialFields({
               const rowTotal = priceKobo ? lineSubtotalKobo(l.quantity, priceKobo) : null;
               return (
                 <li
-                  key={i}
-                  className="grid gap-2 rounded-xl border border-border bg-sidebar/60 p-3 sm:grid-cols-[1fr_6rem_9rem_auto] sm:items-start"
+                  key={finKeyFor(l)}
+                  className="grid gap-2 rounded-xl border border-border bg-sidebar/60 p-3 sm:grid-cols-[1fr_6rem_9.5rem_auto] sm:items-start"
                 >
                   <Cell id={`${idPrefix}-desc-${i}`} label="Description" err={e("d" + i)}>
                     <input
@@ -343,6 +301,7 @@ export function FinancialFields({
                       className="field"
                       maxLength={200}
                       value={l.description}
+                      onBlur={() => markVisited("d" + i)}
                       onChange={(ev) => upLine(i, { description: ev.target.value })}
                       data-testid={`input-${idPrefix}-desc-${i}`}
                     />
@@ -351,22 +310,37 @@ export function FinancialFields({
                     <input
                       id={`${idPrefix}-qty-${i}`}
                       inputMode="decimal"
-                      className="field"
+                      className="field tabular-nums"
                       value={l.quantity}
+                      onBlur={() => markVisited("q" + i)}
                       onChange={(ev) => upLine(i, { quantity: ev.target.value })}
                       data-testid={`input-${idPrefix}-qty-${i}`}
                     />
                   </Cell>
-                  <Cell id={`${idPrefix}-price-${i}`} label="Unit price (₦)" err={e("p" + i)}>
-                    <input
-                      id={`${idPrefix}-price-${i}`}
-                      inputMode="decimal"
-                      className="field"
-                      value={l.price}
-                      placeholder="0.00"
-                      onChange={(ev) => upLine(i, { price: ev.target.value })}
-                      data-testid={`input-${idPrefix}-price-${i}`}
-                    />
+                  <Cell
+                    id={`${idPrefix}-price-${i}`}
+                    label="Unit price (₦)"
+                    err={e("p" + i)}
+                    hint={nairaEcho(l.price)}
+                  >
+                    <div className="relative">
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-sm text-muted-foreground"
+                      >
+                        ₦
+                      </span>
+                      <input
+                        id={`${idPrefix}-price-${i}`}
+                        inputMode="decimal"
+                        className="field pl-7 tabular-nums"
+                        value={l.price}
+                        placeholder="0.00"
+                        onBlur={() => markVisited("p" + i)}
+                        onChange={(ev) => upLine(i, { price: ev.target.value })}
+                        data-testid={`input-${idPrefix}-price-${i}`}
+                      />
+                    </div>
                   </Cell>
                   <div className="flex items-center gap-1.5 sm:mt-6">
                     <button
@@ -392,7 +366,7 @@ export function FinancialFields({
                       onClick={() => up({ lines: t.lines.filter((_, j) => j !== i) })}
                       data-testid={`button-${idPrefix}-remove-line-${i}`}
                     >
-                      <X className="h-4 w-4" />
+                      <X className="h-4 w-4" aria-hidden="true" />
                     </button>
                   </div>
                   {rowTotal && (
@@ -411,7 +385,7 @@ export function FinancialFields({
               onClick={() => up({ lines: [...t.lines, { description: "", quantity: "1", price: "" }] })}
               data-testid={`button-${idPrefix}-add-line`}
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4" aria-hidden="true" />
               Add line
             </button>
           )}
@@ -419,15 +393,29 @@ export function FinancialFields({
       )}
       {usesLines && t.lines.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-3">
-          <Cell id={`${idPrefix}-discount`} label="Discount (₦, optional)" err={e("discount")}>
-            <input
-              id={`${idPrefix}-discount`}
-              inputMode="decimal"
-              className="field"
-              value={t.discount}
-              onChange={(ev) => up({ discount: ev.target.value })}
-              data-testid={`input-${idPrefix}-discount`}
-            />
+          <Cell
+            id={`${idPrefix}-discount`}
+            label="Discount (₦, optional)"
+            err={e("discount")}
+            hint={nairaEcho(t.discount)}
+          >
+            <div className="relative">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-sm text-muted-foreground"
+              >
+                ₦
+              </span>
+              <input
+                id={`${idPrefix}-discount`}
+                inputMode="decimal"
+                className="field pl-7 tabular-nums"
+                value={t.discount}
+                onBlur={() => markVisited("discount")}
+                onChange={(ev) => up({ discount: ev.target.value })}
+                data-testid={`input-${idPrefix}-discount`}
+              />
+            </div>
           </Cell>
           <Cell id={`${idPrefix}-taxlabel`} label="Additional amount label">
             <input
@@ -440,15 +428,24 @@ export function FinancialFields({
               data-testid={`input-${idPrefix}-taxlabel`}
             />
           </Cell>
-          <Cell id={`${idPrefix}-tax`} label="Amount (₦, optional)" err={e("tax")}>
-            <input
-              id={`${idPrefix}-tax`}
-              inputMode="decimal"
-              className="field"
-              value={t.tax}
-              onChange={(ev) => up({ tax: ev.target.value })}
-              data-testid={`input-${idPrefix}-tax`}
-            />
+          <Cell id={`${idPrefix}-tax`} label="Amount (₦, optional)" err={e("tax")} hint={nairaEcho(t.tax)}>
+            <div className="relative">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-sm text-muted-foreground"
+              >
+                ₦
+              </span>
+              <input
+                id={`${idPrefix}-tax`}
+                inputMode="decimal"
+                className="field pl-7 tabular-nums"
+                value={t.tax}
+                onBlur={() => markVisited("tax")}
+                onChange={(ev) => up({ tax: ev.target.value })}
+                data-testid={`input-${idPrefix}-tax`}
+              />
+            </div>
           </Cell>
           <p className="hint !mt-0 sm:col-span-3">
             Valo does not work out tax rates or whether tax applies. Enter only an amount you have determined
@@ -459,10 +456,10 @@ export function FinancialFields({
       {kind === "payment_reminder" && (
         <fieldset className="grid min-w-0 gap-3 rounded-xl border border-border p-4">
           <legend className="px-1 text-sm font-medium">Your payment records</legend>
-          <label className="flex items-start gap-2 text-sm">
+          <label className="flex min-h-11 items-start gap-2 text-sm">
             <input
               type="checkbox"
-              className="mt-1 accent-primary"
+              className="mt-1 h-4 w-4 shrink-0 accent-primary"
               checked={t.recorded}
               onChange={(ev) =>
                 up({
@@ -480,20 +477,26 @@ export function FinancialFields({
           </p>
           {t.recorded && (
             <>
-              <Cell id={`${idPrefix}-invoice-amount`} label="Original invoice amount (₦)" err={e("invoice")}>
+              <Cell
+                id={`${idPrefix}-invoice-amount`}
+                label="Original invoice amount (₦)"
+                err={e("invoice")}
+                hint={nairaEcho(t.invoice)}
+              >
                 <input
                   id={`${idPrefix}-invoice-amount`}
                   inputMode="decimal"
-                  className="field"
+                  className="field tabular-nums"
                   value={t.invoice}
                   aria-invalid={!!e("invoice")}
                   aria-describedby={e("invoice") ? `${idPrefix}-invoice-amount-error` : undefined}
+                  onBlur={() => markVisited("invoice")}
                   onChange={(ev) => up({ invoice: ev.target.value })}
                   data-testid={`input-${idPrefix}-invoice-amount`}
                 />
               </Cell>
               {t.payments.map((p, i) => (
-                <fieldset key={i} className="grid min-w-0 gap-2 border-t border-border pt-3">
+                <fieldset key={finKeyFor(p)} className="grid min-w-0 gap-2 border-t border-border pt-3">
                   <legend className="text-sm">Payment record {i + 1}</legend>
                   <Cell
                     id={`${idPrefix}-payment-reference-${i}`}
@@ -509,6 +512,7 @@ export function FinancialFields({
                       aria-describedby={
                         e("reference" + i) ? `${idPrefix}-payment-reference-${i}-error` : undefined
                       }
+                      onBlur={() => markVisited("reference" + i)}
                       onChange={(ev) =>
                         up({
                           payments: t.payments.map((v, j) =>
@@ -523,14 +527,16 @@ export function FinancialFields({
                     id={`${idPrefix}-payment-amount-${i}`}
                     label={`Recorded amount ${i + 1} (₦)`}
                     err={e("paid" + i)}
+                    hint={nairaEcho(p.amount)}
                   >
                     <input
                       id={`${idPrefix}-payment-amount-${i}`}
-                      className="field"
+                      className="field tabular-nums"
                       inputMode="decimal"
                       value={p.amount}
                       aria-invalid={!!e("paid" + i)}
                       aria-describedby={e("paid" + i) ? `${idPrefix}-payment-amount-${i}-error` : undefined}
+                      onBlur={() => markVisited("paid" + i)}
                       onChange={(ev) =>
                         up({
                           payments: t.payments.map((v, j) =>
@@ -558,7 +564,7 @@ export function FinancialFields({
                   onClick={() => up({ payments: [...t.payments, { reference: "", amount: "" }] })}
                   data-testid={`button-${idPrefix}-add-payment`}
                 >
-                  <Plus className="h-4 w-4" />
+                  <Plus className="h-4 w-4" aria-hidden="true" />
                   Add recorded payment
                 </button>
               )}
@@ -573,17 +579,90 @@ export function FinancialFields({
             kind === "payment_reminder" ? "Amount you recorded as due (₦)" : "Proposed budget (₦, optional)"
           }
           err={e("due")}
+          hint={nairaEcho(t.due)}
         >
-          <input
-            id={`${idPrefix}-due`}
-            inputMode="decimal"
-            className="field sm:max-w-xs"
-            value={t.due}
-            onChange={(ev) => up({ due: ev.target.value })}
-            data-testid={`input-${idPrefix}-due`}
-          />
+          <div className="relative sm:max-w-xs">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-sm text-muted-foreground"
+            >
+              ₦
+            </span>
+            <input
+              id={`${idPrefix}-due`}
+              inputMode="decimal"
+              className="field pl-7 tabular-nums"
+              value={t.due}
+              onBlur={() => markVisited("due")}
+              onChange={(ev) => up({ due: ev.target.value })}
+              data-testid={`input-${idPrefix}-due`}
+            />
+          </div>
         </Cell>
       )}
+      <details className="rounded-xl border border-border p-3">
+        <summary className="min-h-10 cursor-pointer py-1.5 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          Agreed adjustments and reconciliation
+        </summary>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Use only agreed figures. Percentages do not determine applicable tax. Optional items remain separate
+          unless selected.
+        </p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {(usesLines
+            ? [
+                ["delivery", "Agreed delivery (₦)"],
+                ["discountPercent", "Agreed discount (%)"],
+                ["taxPercent", "User-specified tax (%)"],
+                ["taxBase", "User-specified taxable base (₦)"],
+              ]
+            : [["disputed", "Disputed portion (₦)"]]
+          ).map(([key, label]) => (
+            <Cell key={key} id={`${idPrefix}-${key}`} label={label!} err={e(key!)}>
+              <input
+                id={`${idPrefix}-${key}`}
+                className="field tabular-nums"
+                inputMode="decimal"
+                value={t[key as "delivery" | "discountPercent" | "taxPercent" | "taxBase" | "disputed"]}
+                onBlur={() => markVisited(key!)}
+                onChange={(ev) => up({ [key!]: ev.target.value })}
+              />
+            </Cell>
+          ))}
+        </div>
+        {kind === "payment_reminder" && (
+          <label className="mt-3 flex min-h-11 items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1 h-4 w-4 shrink-0"
+              checked={t.duplicatesConfirmed}
+              onChange={(ev) => up({ duplicatesConfirmed: ev.target.checked })}
+            />
+            I confirmed identical repeated references and amounts are copies of the same payment, not separate
+            payments.
+          </label>
+        )}
+        {t.preserved.optionalLines?.map((line, i) => (
+          <label key={i} className="mt-3 flex min-h-11 items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1 h-4 w-4 shrink-0"
+              checked={line.selected}
+              onChange={(ev) =>
+                up({
+                  preserved: {
+                    ...t.preserved,
+                    optionalLines: t.preserved.optionalLines!.map((x, n) =>
+                      n === i ? { ...x, selected: ev.target.checked } : x,
+                    ),
+                  },
+                })
+              }
+            />
+            Include optional item: {line.description}
+          </label>
+        ))}
+      </details>
       {e("form") && (
         <p role="alert" className="text-sm text-destructive">
           {e("form")}
@@ -615,7 +694,7 @@ export function FinancialFields({
           ))}
         </dl>
       )}
-      {!r.value && Object.keys(r.errors).length > 0 && !touched && (
+      {!r.value && Object.keys(r.errors).length > 0 && !forceShowErrors && visited.size === 0 && (
         <p className="hint">Complete the amounts above.</p>
       )}
     </div>
@@ -626,11 +705,13 @@ function Cell({
   id,
   label,
   err,
+  hint,
   children,
 }: {
   id: string;
   label: string;
   err?: string | undefined;
+  hint?: string | null | undefined;
   children: ReactNode;
 }) {
   return (
@@ -639,6 +720,7 @@ function Cell({
         {label}
       </label>
       {children}
+      {!err && hint && <p className="hint tabular-nums">{hint}</p>}
       {err && (
         <p id={id + "-error"} className="hint !text-destructive">
           {err}

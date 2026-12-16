@@ -200,17 +200,29 @@ export function CustomerActions({
   }, [download, t.id, t.access, t.formats]);
 
   const createErr = create.isError ? describeError(create.error) : null;
+  const hasGuided = Boolean(guidedTemplateFor(t.templateId, t.title));
   const originalFormat = t.formats.length === 1 ? t.formats[0] : undefined;
   const originalFile =
     originalFormat === "docx" ? "Word file" : originalFormat === "pdf" ? "PDF file" : "file";
   return (
     <div className="grid gap-3 empty:hidden">
+      {canUse && (
+        <StartTemplateDocument
+          templateId={t.templateId}
+          title={t.title}
+          {...(t.access !== "free" && {
+            ownedEdition: t.id,
+            matchesEdition: wording.data ?? undefined,
+            checkingWording: wording.isLoading,
+          })}
+        />
+      )}
       {t.access === "free" && t.formats.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {t.formats.map((f) => (
             <button
               key={f}
-              className="btn btn-primary flex-1"
+              className={hasGuided && canUse ? "btn btn-secondary flex-1" : "btn btn-primary flex-1"}
               disabled={busy !== null}
               onClick={() => download(f)}
               data-testid={"button-download-" + f}
@@ -228,24 +240,13 @@ export function CustomerActions({
           {dlError}
         </p>
       )}
-      {canUse && (
-        <StartTemplateDocument
-          templateId={t.templateId}
-          title={t.title}
-          {...(t.access !== "free" && {
-            ownedEdition: t.id,
-            matchesEdition: wording.data ?? undefined,
-            checkingWording: wording.isLoading,
-          })}
-        />
-      )}
       <SaveTemplateButton releaseId={t.id} templateId={t.templateId} />
       {/* A staff-library template is copied from its released text, which only a free one keeps here
           (docs/architecture/library-entries.md, slice 3). */}
       {canUse && (t.publicationMethod !== "manual" || t.access === "free") && (
         <>
           <button
-            className="btn btn-primary w-full"
+            className={hasGuided ? "btn btn-ghost w-full" : "btn btn-secondary w-full"}
             disabled={create.isPending}
             onClick={() => create.mutate({ id: t.id })}
             data-testid="button-create-draft"
@@ -253,6 +254,11 @@ export function CustomerActions({
             <FilePlus2 className="h-4 w-4" aria-hidden />
             {create.isPending ? "Making your copy…" : "Make my own copy"}
           </button>
+          <p className="text-xs text-muted-foreground">
+            {hasGuided
+              ? "Editable freeform copy in Valo (always exports as a marked draft). Use Answer its questions above for a clean finished file."
+              : "Opens an editable copy in your workspace (exports as a marked draft)."}
+          </p>
           {createErr && (
             <p role="alert" className="text-sm text-destructive" data-testid="text-draft-error">
               {createErr.kind === "notFound"
@@ -367,6 +373,16 @@ export function TemplateDetail({
                   {updatedLine(t.change)}
                 </p>
               )}
+              <div className="mt-5 flex flex-wrap items-center gap-2 lg:hidden">
+                <a href="#use-template" className="btn btn-primary btn-sm">
+                  {t.access === "premium" && !ownsEdition
+                    ? "View price and use template"
+                    : "Use or download template"}
+                </a>
+                <a href="#sample" className="btn btn-ghost btn-sm">
+                  Jump to preview
+                </a>
+              </div>
 
               <section className="mt-10 scroll-mt-24" id="sample" aria-labelledby="preview-heading">
                 <h2 id="preview-heading" className="eyebrow">

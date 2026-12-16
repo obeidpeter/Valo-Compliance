@@ -9,6 +9,7 @@ export type SalesEdit = {
   operation: SalesChange["operation"];
   id?: string;
   resume?: "new_quote" | "new_invoice";
+  defaultCustomerId?: string;
   revision: number;
 };
 export const verbs: Record<SalesChange["operation"], string> = {
@@ -75,6 +76,7 @@ export function SalesForm({
   submit,
   cancel,
   changed,
+  onAddCustomer,
 }: {
   book: SalesBook;
   edit: SalesEdit;
@@ -83,29 +85,50 @@ export function SalesForm({
   submit: (change: SalesChange) => void;
   cancel: () => void;
   changed: () => void;
+  onAddCustomer?: (() => void) | undefined;
 }) {
   const today = lagosToday();
-  const [lines, setLines] = useState<Line[]>([blank(1)]);
+  const { operation: op, id } = edit;
+  const sale = book.sales.find((s) => s.id === id);
+  const newSale = op === "new_invoice" || op === "new_quote";
+  const [lines, setLines] = useState<Line[]>(() =>
+    newSale && sale && sale.lines.length > 0
+      ? sale.lines.map((l, idx) => ({
+          key: idx + 1,
+          description: l.description,
+          quantity: l.quantity,
+          price: koboToNaira(l.unitPriceKobo),
+          itemId: l.itemId ?? "",
+        }))
+      : [blank(1)],
+  );
   const [issueDate, setIssueDate] = useState(today);
   const [amount, setAmount] = useState("");
   const [error, setError] = useState("");
   const errorRef = useRef<HTMLParagraphElement>(null);
   const descriptionRefs = useRef(new Map<number, HTMLInputElement | null>());
-  const { operation: op, id } = edit;
-  const sale = book.sales.find((s) => s.id === id);
   const contact = book.contacts.find((c) => c.id === id);
   const item = book.items.find((x) => x.id === id);
   const payment = book.payments.find((p) => p.id === id);
   const state = sale && saleBalance(sale, paymentTotals(book.payments), today);
-  const newSale = op === "new_invoice" || op === "new_quote";
-  const customers = book.contacts.filter((c) => c.contactType !== "supplier" && !c.archived);
-  const stock = book.items.filter((i) => !i.archived);
+  const customers = book.contacts
+    .filter((c) => c.contactType !== "supplier" && !c.archived)
+    .slice()
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const stock = book.items
+    .filter((i) => !i.archived)
+    .slice()
+    .sort((a, b) => a.name.localeCompare(b.name));
   const values = collect(lines);
   const title =
     op === "new_quote"
-      ? "New quotation"
+      ? sale
+        ? "Repeat quotation"
+        : "New quotation"
       : op === "new_invoice"
-        ? "New invoice"
+        ? sale
+          ? "Repeat invoice"
+          : "New invoice"
         : op === "save_item"
           ? id
             ? "Edit item"
@@ -239,11 +262,34 @@ export function SalesForm({
           </div>
         )}
         {newSale && (
-          <Field label="Customer">
+          <div className="grid gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="label !mb-0" htmlFor="sales-customer-select">
+                Customer
+              </label>
+              {onAddCustomer && (
+                <button
+                  type="button"
+                  className="text-xs font-medium text-primary underline underline-offset-4"
+                  onClick={onAddCustomer}
+                  data-testid="button-sales-inline-add-customer"
+                >
+                  + Add new customer
+                </button>
+              )}
+            </div>
             <select
+              id="sales-customer-select"
               className="field"
               name="customer"
-              defaultValue={customers.length === 1 ? customers[0]?.id : ""}
+              defaultValue={
+                edit.defaultCustomerId ??
+                (sale && customers.some((c) => c.id === sale.contactId)
+                  ? sale.contactId
+                  : customers.length === 1
+                    ? customers[0]?.id
+                    : "")
+              }
               required
             >
               <option value="">Choose a customer</option>
@@ -254,7 +300,7 @@ export function SalesForm({
                 </option>
               ))}
             </select>
-          </Field>
+          </div>
         )}
         {(newSale || op === "invoice_quote") && (
           <div className="grid min-w-0 gap-4 sm:grid-cols-3">
@@ -284,94 +330,112 @@ export function SalesForm({
         )}
         {newSale && (
           <>
-            {lines.map((line, i) => (
-              <div
-                key={line.key}
-                className="min-w-0 rounded-md border border-border bg-background p-3 sm:p-4"
-              >
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <p className="eyebrow">Item {i + 1}</p>
-                  {stock.length > 0 && (
-                    <select
-                      className="field min-w-0 max-w-full sm:max-w-xs"
-                      aria-label={"Saved item " + (i + 1)}
-                      value={line.itemId}
-                      onChange={(e) => {
-                        const s = stock.find((v) => v.id === e.target.value);
-                        update(
-                          line.key,
-                          s
-                            ? { itemId: s.id, description: s.name, price: koboToNaira(s.unitPriceKobo) }
-                            : { itemId: "" },
-                        );
-                      }}
-                    >
-                      <option value="">Enter details or use a saved item</option>
-                      {stock.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name} · {formatNaira(s.unitPriceKobo)}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  {lines.length > 1 && (
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      aria-label={"Remove item " + (i + 1)}
-                      onClick={() => {
-                        changed();
-                        const next = lines.filter((l) => l.key !== line.key);
-                        const focusTarget = next[Math.max(0, i - 1)]?.key;
-                        setLines(next);
-                        if (focusTarget !== undefined) {
-                          requestAnimationFrame(() => descriptionRefs.current.get(focusTarget)?.focus());
-                        }
-                      }}
-                    >
-                      Remove
-                    </button>
-                  )}
-                </div>
-                <div className="grid min-w-0 grid-cols-2 gap-3 md:grid-cols-[2fr_1fr_1fr]">
-                  <div className="col-span-2 min-w-0 md:col-span-1">
-                    <Field label="Description">
-                      <input
-                        ref={(el) => {
-                          if (el) descriptionRefs.current.set(line.key, el);
-                          else descriptionRefs.current.delete(line.key);
+            {lines.map((line, i) => {
+              const unitKobo = price(line.price);
+              let rowSub: bigint | null = null;
+              if (unitKobo && line.quantity.trim()) {
+                try {
+                  rowSub = lineTotal(line.quantity.trim(), unitKobo);
+                } catch {
+                  rowSub = null;
+                }
+              }
+              return (
+                <div
+                  key={line.key}
+                  className="min-w-0 rounded-md border border-border bg-background p-3 sm:p-4"
+                >
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="eyebrow">Item {i + 1}</p>
+                      {rowSub !== null && (
+                        <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-medium tabular-nums text-accent-foreground">
+                          Line total: {formatNaira(rowSub)}
+                        </span>
+                      )}
+                    </div>
+                    {stock.length > 0 && (
+                      <select
+                        className="field min-w-0 max-w-full sm:max-w-xs"
+                        aria-label={"Saved item " + (i + 1)}
+                        value={line.itemId}
+                        onChange={(e) => {
+                          const s = stock.find((v) => v.id === e.target.value);
+                          update(
+                            line.key,
+                            s
+                              ? { itemId: s.id, description: s.name, price: koboToNaira(s.unitPriceKobo) }
+                              : { itemId: "" },
+                          );
                         }}
+                      >
+                        <option value="">Enter details or use a saved item</option>
+                        {stock.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name} · {formatNaira(s.unitPriceKobo)}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    {lines.length > 1 && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        aria-label={"Remove item " + (i + 1)}
+                        onClick={() => {
+                          changed();
+                          const next = lines.filter((l) => l.key !== line.key);
+                          const focusTarget = next[Math.max(0, i - 1)]?.key;
+                          setLines(next);
+                          if (focusTarget !== undefined) {
+                            requestAnimationFrame(() => descriptionRefs.current.get(focusTarget)?.focus());
+                          }
+                        }}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid min-w-0 grid-cols-2 gap-3 md:grid-cols-[2fr_1fr_1fr]">
+                    <div className="col-span-2 min-w-0 md:col-span-1">
+                      <Field label="Description">
+                        <input
+                          ref={(el) => {
+                            if (el) descriptionRefs.current.set(line.key, el);
+                            else descriptionRefs.current.delete(line.key);
+                          }}
+                          className="field"
+                          value={line.description}
+                          required
+                          maxLength={160}
+                          onChange={(e) => update(line.key, { description: e.target.value, itemId: "" })}
+                        />
+                      </Field>
+                    </div>
+                    <Field label="Quantity">
+                      <input
                         className="field"
-                        value={line.description}
+                        inputMode="decimal"
+                        value={line.quantity}
                         required
-                        maxLength={160}
-                        onChange={(e) => update(line.key, { description: e.target.value, itemId: "" })}
+                        maxLength={11}
+                        onChange={(e) => update(line.key, { quantity: e.target.value })}
+                      />
+                    </Field>
+                    <Field label="Unit price (₦)">
+                      <input
+                        className="field"
+                        inputMode="decimal"
+                        value={line.price}
+                        required
+                        maxLength={26}
+                        onChange={(e) => update(line.key, { price: e.target.value, itemId: "" })}
                       />
                     </Field>
                   </div>
-                  <Field label="Quantity">
-                    <input
-                      className="field"
-                      inputMode="decimal"
-                      value={line.quantity}
-                      required
-                      maxLength={11}
-                      onChange={(e) => update(line.key, { quantity: e.target.value })}
-                    />
-                  </Field>
-                  <Field label="Unit price (₦)">
-                    <input
-                      className="field"
-                      inputMode="decimal"
-                      value={line.price}
-                      required
-                      maxLength={26}
-                      onChange={(e) => update(line.key, { price: e.target.value })}
-                    />
-                  </Field>
                 </div>
-              </div>
-            ))}
+              );
+            })}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <button
                 className="btn btn-ghost btn-sm"

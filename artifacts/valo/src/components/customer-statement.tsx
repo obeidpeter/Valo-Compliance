@@ -30,7 +30,10 @@ export function CustomerStatement({
     setCustomer(initial);
   }, [initial]);
   const previousCustomers = new Set(book.sales.map((s) => s.contactId));
-  const people = book.contacts.filter((c) => c.contactType !== "supplier" || previousCustomers.has(c.id));
+  const people = book.contacts
+    .filter((c) => c.contactType !== "supplier" || previousCustomers.has(c.id))
+    .slice()
+    .sort((a, b) => a.name.localeCompare(b.name));
   const selected = people.find((c) => c.id === customer);
   const name = selected?.name;
   const invoices = new Map(

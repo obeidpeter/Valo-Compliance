@@ -177,7 +177,10 @@ export function AIDraftCompose() {
     if (!fin) {
       const el = document.querySelector<HTMLElement>('[data-testid="section-ai-financial"]');
       el?.scrollIntoView({ block: "center" });
-      el?.querySelector<HTMLElement>("input, select, textarea")?.focus();
+      const firstVisible = [...(el?.querySelectorAll<HTMLElement>("input, select, textarea") ?? [])].find(
+        (node) => !node.closest("details:not([open])"),
+      );
+      firstVisible?.focus();
       return true;
     }
     if (requireConsent && !consent) {
@@ -256,6 +259,30 @@ export function AIDraftCompose() {
           are placed exactly as you typed them, and totals are worked out to the exact kobo.
         </p>
       </header>
+
+      {usage.data &&
+        (() => {
+          const remaining = Math.max(0, usage.data.workspaceDailyLimit - usage.data.workspaceUsed);
+          const paused = !usage.data.enabled || !usage.data.globalAvailable;
+          if (!paused && remaining > 2) return null;
+          return (
+            <Notice
+              className="mt-6 lg:hidden"
+              tone={paused || remaining <= 0 ? "ochre" : "ink"}
+              title={
+                paused
+                  ? "AI drafting is paused right now"
+                  : remaining <= 0
+                    ? "Daily AI drafting limit reached"
+                    : `${remaining} AI ${remaining === 1 ? "draft" : "drafts"} left today`
+              }
+            >
+              {paused || remaining <= 0
+                ? "You can still fill in your details below and use Build manually, no AI — or start a guided form."
+                : "Your notes and amounts can always be turned into a manual draft without using AI."}
+            </Notice>
+          );
+        })()}
 
       {followUps.length > 0 && (
         <Notice className="mt-8" title="Still needed before you ask again">
@@ -384,7 +411,7 @@ export function AIDraftCompose() {
                 v={fields.documentNumber}
                 on={(v) => setFields({ ...fields, documentNumber: v })}
               />
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <Text
                     id="issueDate"
@@ -467,7 +494,17 @@ export function AIDraftCompose() {
                     aria-label={"Note " + (i + 1)}
                     aria-invalid={l.text.length > 1000}
                     value={l.text}
-                    placeholder={i === 0 ? "e.g. Delivered 40 cartons on 3 March" : ""}
+                    placeholder={
+                      i === 0
+                        ? task === "business_proposal"
+                          ? "e.g. Proposed scope, timeline, and deliverables for Q3"
+                          : task === "payment_reminder"
+                            ? "e.g. Invoice INV-104 was due on 10 March; kindly confirm payment status"
+                            : task === "quotation"
+                              ? "e.g. Supply and installation valid for 14 days; 50% deposit on approval"
+                              : "e.g. Delivered 40 cartons on 3 March"
+                        : ""
+                    }
                     onChange={(e) =>
                       setLines(lines.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))
                     }
@@ -526,6 +563,7 @@ export function AIDraftCompose() {
                 key={task + finKey}
                 idPrefix="ai"
                 value={finStart}
+                forceShowErrors={touched}
                 onChange={setFin}
                 onDirtyChange={setFinDirty}
               />

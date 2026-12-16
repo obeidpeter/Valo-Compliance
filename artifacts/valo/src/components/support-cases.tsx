@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccountEpoch } from "./account-state-boundary";
+import { ConfirmDialog } from "./confirm-dialog";
 import { ErrorState } from "./states";
 import { Link } from "wouter";
 import { SupportLookup, isSupportReference } from "./support-lookup";
@@ -23,61 +24,43 @@ import {
 
 export function SupportDraftGuard({ dirty, onDiscard }: { dirty: boolean; onDiscard: () => void }) {
   const nav = useUnsavedNavigation(() => dirty);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const heading = useId();
-  useEffect(() => {
-    if (nav.blocked && !dialog.current?.open) dialog.current?.showModal();
-    else if (!nav.blocked) dialog.current?.close();
-  }, [nav.blocked]);
   return (
-    <dialog
-      ref={dialog}
-      className="max-w-md rounded-2xl border border-border bg-background p-6 text-foreground shadow-xl backdrop:bg-black/40"
-      aria-labelledby={heading}
-      onCancel={(e) => {
-        e.preventDefault();
-        nav.stay();
+    <ConfirmDialog
+      open={nav.blocked}
+      testId="dialog-support-unsaved"
+      title="Leave unsaved support details?"
+      keep="Stay and review"
+      confirm="Discard draft and leave"
+      onKeep={nav.stay}
+      onConfirm={() => {
+        onDiscard();
+        nav.proceed();
       }}
     >
-      <h2 id={heading} className="font-display text-2xl">
-        Leave unsaved support details?
-      </h2>
-      <p className="mt-3 text-sm">
+      <p>
         Your draft is kept in this tab. Stay to review it, or discard it before leaving. Leaving does not
         cancel a request already being saved.
       </p>
-      <div className="mt-5 flex flex-wrap gap-3">
-        <button type="button" className="btn btn-primary btn-sm" autoFocus onClick={nav.stay}>
-          Stay and review
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          onClick={() => {
-            onDiscard();
-            nav.proceed();
-          }}
-        >
-          Discard draft and leave
-        </button>
-      </div>
-    </dialog>
+    </ConfirmDialog>
   );
 }
 
 export function SupportMessages({
   messages,
   staff = false,
+  headingLevel = 3,
 }: {
   messages: SupportMessage[];
   staff?: boolean;
+  headingLevel?: 3 | 4;
 }) {
   // The customer endpoint excludes internal messages; this also prevents an
   // unexpected internal message from being rendered by the customer component.
   const visible = staff ? messages : messages.filter((message) => message.visibility === "customer");
+  const Heading = headingLevel === 4 ? "h4" : "h3";
   return (
     <section aria-label={staff ? "Case conversation and saved notes" : "Case conversation"}>
-      <h3 className="text-sm font-semibold">Conversation</h3>
+      <Heading className="text-sm font-semibold">Conversation</Heading>
       {!visible.length ? (
         <p className="mt-2 text-sm text-muted-foreground">
           {staff ? "No replies have been saved yet." : "No replies yet."}
@@ -378,7 +361,7 @@ export function CustomerSupportCases({ withForm = false }: { withForm?: boolean 
                 A reply here is not an appointment or a professional review. Nothing is emailed, and your
                 request is not passed to anyone outside Valo.
               </p>
-              <SupportMessages messages={detail.data.messages} />
+              <SupportMessages messages={detail.data.messages} headingLevel={4} />
               <div
                 className="flex flex-wrap items-center gap-3"
                 role="group"
@@ -435,7 +418,11 @@ export function CustomerSupportCases({ withForm = false }: { withForm?: boolean 
                   {row.status === "resolved" && " Adding information opens this resolved request again."}
                 </p>
                 <div className="flex flex-wrap gap-3">
-                  <button className="btn btn-primary btn-sm" disabled={locked || body.trim().length < 8}>
+                  <button
+                    type="submit"
+                    className="btn btn-primary btn-sm"
+                    disabled={locked || body.trim().length < 8}
+                  >
                     {mutation.isPending ? "Saving reply…" : "Save reply"}
                   </button>
                   <button

@@ -25,12 +25,12 @@ export function BreadcrumbsView({
         {items.map((item, index) => {
           const isLast = index === items.length - 1;
           return (
-            <li key={`${item.label}-${index}`} className="flex min-w-0 items-center gap-1.5">
+            <li key={`${item.label}-${index}`} className="flex max-w-full min-w-0 items-center gap-1.5">
               {index > 0 && <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />}
               {item.href && !isLast ? (
                 <Link
                   href={item.href}
-                  className="inline-flex items-center rounded-sm hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="inline-flex min-h-9 items-center rounded-sm hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   {...(item.testId ? { "data-testid": item.testId } : {})}
                 >
                   {item.label}
@@ -38,7 +38,7 @@ export function BreadcrumbsView({
               ) : (
                 <span
                   className={cn(
-                    "block max-w-[18rem] truncate sm:max-w-md",
+                    "block max-w-full truncate sm:max-w-md",
                     isLast && "font-medium text-foreground",
                   )}
                   aria-current={isLast ? "page" : undefined}

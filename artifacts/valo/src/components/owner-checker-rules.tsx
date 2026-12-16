@@ -213,7 +213,7 @@ export function OwnerCheckerRules() {
           <label className="mt-4 block text-sm font-medium">
             Prepared rule
             <select
-              className="mt-1 block w-full rounded-lg border border-border bg-background p-2"
+              className="field mt-1"
               value={selected}
               onChange={(e) => {
                 setSelected(e.target.value);
@@ -317,7 +317,14 @@ export function OwnerCheckerRules() {
                       )}{" "}
                       · {s.locator}
                       <blockquote className="mt-1 border-l-2 border-border pl-3">{s.quote}</blockquote>
-                      <p className="text-sm">{sourceState(s)}</p>
+                      <p className="mt-1 text-sm">
+                        {s.failure && (
+                          <span className="pill pill-ochre mr-2" data-testid={`pill-source-failure-${i}`}>
+                            Attention needed
+                          </span>
+                        )}
+                        {sourceState(s)}
+                      </p>
                     </li>
                   ))}
                 </ul>
@@ -330,6 +337,7 @@ export function OwnerCheckerRules() {
                     </p>
                     <div className="flex flex-wrap gap-2">
                       <button
+                        type="button"
                         className="btn btn-primary btn-sm"
                         disabled={busy}
                         onClick={() => void watch(item, true)}
@@ -338,6 +346,7 @@ export function OwnerCheckerRules() {
                       </button>
                       {item.sources.some((s) => !s.watched) && (
                         <button
+                          type="button"
                           className="btn btn-ghost btn-sm"
                           disabled={busy}
                           onClick={() => void watch(item, false)}
@@ -395,9 +404,15 @@ export function OwnerCheckerRules() {
                 </section>
               )}
               {item.holds.length > 0 && (
-                <section aria-label="What holds this rule">
-                  <h4 className="font-semibold">What holds this rule</h4>
-                  <ul className="list-disc pl-5">
+                <section
+                  aria-label="What holds this rule"
+                  className="rounded-xl border border-[hsl(var(--ochre-border))] bg-[hsl(var(--ochre-soft))] p-4 text-sm text-[hsl(var(--ochre-foreground))]"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h4 className="font-semibold">What holds this rule</h4>
+                    <span className="pill pill-ochre">On hold</span>
+                  </div>
+                  <ul className="mt-2 list-disc space-y-1 pl-5">
                     {item.holds.map((h) => (
                       <li key={h}>{h}</li>
                     ))}
@@ -409,9 +424,10 @@ export function OwnerCheckerRules() {
                 {item.checks.map((c) => (
                   <div key={c.id}>
                     {signable ? (
-                      <label className="flex items-start gap-2">
+                      <label className="flex min-h-11 cursor-pointer items-start gap-2.5 py-2">
                         <input
                           type="checkbox"
+                          className="mt-1 h-4 w-4 shrink-0"
                           disabled={busy}
                           checked={checks.includes(c.id)}
                           onChange={(e) =>
@@ -436,7 +452,7 @@ export function OwnerCheckerRules() {
                         <p id="owner-rule-change-reason-help" className="text-sm text-muted-foreground">
                           Version {item.version} replaces released version {item.live.version}. The businesses
                           that saved a result or made a task under it are told what you write, so write it for
-                          them, in 20 to 1,000 characters.
+                          them, in 20 to 1,000 characters ({changeReason.trim().length}/20 min).
                         </p>
                         <textarea
                           id="owner-rule-change-reason"
@@ -451,9 +467,10 @@ export function OwnerCheckerRules() {
                         />
                       </div>
                     )}
-                    <label className="flex items-start gap-2">
+                    <label className="flex min-h-11 cursor-pointer items-start gap-2.5 py-2">
                       <input
                         type="checkbox"
+                        className="mt-1 h-4 w-4 shrink-0"
                         disabled={busy || !allChecked}
                         checked={approval === key}
                         onChange={(e) => setApproval(e.target.checked ? key : "")}
@@ -462,6 +479,7 @@ export function OwnerCheckerRules() {
                       scenarios, and I sign it for release.
                     </label>
                     <button
+                      type="button"
                       className="btn btn-primary"
                       disabled={
                         busy ||
@@ -478,9 +496,10 @@ export function OwnerCheckerRules() {
               </fieldset>
               {item.live && (
                 <div className="space-y-2">
-                  <label className="flex items-start gap-2">
+                  <label className="flex min-h-11 cursor-pointer items-start gap-2.5 py-2">
                     <input
                       type="checkbox"
+                      className="mt-1 h-4 w-4 shrink-0"
                       disabled={busy}
                       checked={approval === "withdraw/" + key}
                       onChange={(e) => setApproval(e.target.checked ? "withdraw/" + key : "")}
@@ -496,7 +515,7 @@ export function OwnerCheckerRules() {
                       <p id="owner-rule-withdraw-reason-help" className="text-sm text-muted-foreground">
                         The requirements check stops using version {item.live.version} at once. The businesses
                         that saved a result or made a task under it are told what you write, so write it for
-                        them, in 20 to 1,000 characters.
+                        them, in 20 to 1,000 characters ({withdrawReason.trim().length}/20 min).
                       </p>
                       <textarea
                         id="owner-rule-withdraw-reason"
@@ -512,6 +531,7 @@ export function OwnerCheckerRules() {
                     </div>
                   )}
                   <button
+                    type="button"
                     className="btn btn-ghost"
                     disabled={busy || approval !== "withdraw/" + key || !reasoned(withdrawReason)}
                     onClick={() => void withdraw(item)}
@@ -535,13 +555,11 @@ export function OwnerCheckerRules() {
           />
         </>
       )}
-      {notice && (
-        <p className="mt-3" role="status">
-          {notice}
-        </p>
-      )}
+      <p className={notice ? "mt-3 text-sm" : "sr-only"} role="status" aria-live="polite">
+        {notice}
+      </p>
       {error && (
-        <p className="mt-3" role="alert">
+        <p className="mt-3 text-sm text-destructive" role="alert">
           {error}
         </p>
       )}

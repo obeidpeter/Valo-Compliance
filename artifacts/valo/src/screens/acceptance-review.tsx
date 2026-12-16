@@ -8,6 +8,7 @@ import {
   useListAcceptanceCases,
   type AcceptanceCase,
 } from "@workspace/api-client-react";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { EmptyState, ErrorState, Skel } from "@/components/states";
 import { MfaVerification } from "@/components/mfa-verification";
 import { AcceptanceKeptRun } from "@/components/acceptance-kept-run";
@@ -46,8 +47,8 @@ import {
 
 const toggle = (pressed: boolean) =>
   cn(
-    "rounded-full border px-4 py-1.5 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
-    pressed ? "border-foreground bg-foreground text-background" : "border-border hover:bg-secondary",
+    "inline-flex min-h-11 items-center rounded-full border px-4 py-2 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+    pressed ? "border-foreground bg-foreground text-background" : "border-input hover:bg-secondary",
   );
 
 type Answer = "confirmed" | "rejected";
@@ -177,9 +178,7 @@ export default function AcceptanceReview() {
   const shown = q.data?.cases.filter((item) => shownUnder(filter, item.decision)) ?? [];
   return (
     <div className="mx-auto max-w-5xl px-5 py-10 lg:px-8">
-      <Link href="/staff" className="text-sm underline underline-offset-4">
-        All staff operations
-      </Link>
+      <Breadcrumbs items={[{ label: "Staff operations", href: "/staff" }, { label: "Acceptance review" }]} />
       <p className="eyebrow mt-6">Acceptance review</p>
       <h1 className="font-display mt-2 text-4xl">{pageHeading}</h1>
       <p className="mt-3 max-w-3xl text-sm text-muted-foreground">{pageIntro}</p>
@@ -235,7 +234,8 @@ export default function AcceptanceReview() {
           <Skel className="h-48" />
         ) : failed === 401 ? (
           <EmptyState
-            mark={<Lock className="h-5 w-5 text-muted-foreground" />}
+            mark={<Lock className="h-5 w-5 text-muted-foreground" aria-hidden="true" />}
+            headingLevel={2}
             title="Sign in required"
             action={
               <Link href="/sign-in" className="btn btn-primary">
@@ -247,7 +247,8 @@ export default function AcceptanceReview() {
           </EmptyState>
         ) : mfa ? (
           <EmptyState
-            mark={<KeyRound className="h-5 w-5 text-muted-foreground" />}
+            mark={<KeyRound className="h-5 w-5 text-muted-foreground" aria-hidden="true" />}
+            headingLevel={2}
             title="Recent verification needed"
             action={<MfaVerification onVerified={() => void q.refetch()} />}
           >
@@ -255,7 +256,8 @@ export default function AcceptanceReview() {
           </EmptyState>
         ) : failed === 403 ? (
           <EmptyState
-            mark={<ShieldAlert className="h-5 w-5 text-muted-foreground" />}
+            mark={<ShieldAlert className="h-5 w-5 text-muted-foreground" aria-hidden="true" />}
+            headingLevel={2}
             title="Not an acceptance reviewer"
             action={
               <Link href="/staff" className="btn btn-ghost">
@@ -336,12 +338,15 @@ export default function AcceptanceReview() {
                                   ["rejected", rejectLabel],
                                 ] as const
                               ).map(([value, label]) => (
-                                <label key={value} className="flex items-start gap-2">
+                                <label
+                                  key={value}
+                                  className="flex min-h-11 cursor-pointer items-start gap-2.5 py-2"
+                                >
                                   <input
                                     type="radio"
                                     name={"answer-" + item.id}
                                     value={value}
-                                    className="mt-1"
+                                    className="mt-1 h-4 w-4 shrink-0"
                                     checked={answer === value}
                                     onChange={() => setAnswer(value)}
                                   />
@@ -354,7 +359,7 @@ export default function AcceptanceReview() {
                             </label>
                             <textarea
                               id={"reason-" + item.id}
-                              className="block w-full rounded-lg border border-border bg-background p-2 text-base"
+                              className="field min-h-28"
                               rows={4}
                               minLength={20}
                               maxLength={2000}
@@ -363,7 +368,7 @@ export default function AcceptanceReview() {
                               onChange={(e) => setReason(e.target.value)}
                             />
                             <p id={"reason-hint-" + item.id} className="text-muted-foreground">
-                              {reasonHint}
+                              {reasonHint} ({reason.trim().length}/20 min)
                             </p>
                             <div className="flex flex-wrap gap-2">
                               <button

@@ -35,7 +35,7 @@ import {
 } from "@/lib/source-review";
 import { ErrorState } from "./states";
 
-const inputStyle = "mt-1 block w-full rounded-lg border border-border bg-background p-2 text-base";
+const inputStyle = "field mt-1";
 
 /** What was checked on one open row, recorded by its accountable person. */
 function NoteForm({
@@ -93,7 +93,7 @@ function NoteForm({
           onChange={(e) => setNote(e.target.value)}
         />
         <span id={id("note-help")} className="mt-1 block font-normal text-muted-foreground">
-          {noteHint}
+          {noteHint} ({note.trim().length}/20 min)
         </span>
       </label>
       <button
@@ -156,7 +156,7 @@ function Preparation({
           disabled={busy}
           onClick={() => void ask()}
         >
-          {busy ? "Asking…" : latest ? prepareAgainButton : prepareButton}
+          {busy ? "Requesting…" : latest ? prepareAgainButton : prepareButton}
         </button>
       )}
       {error && (

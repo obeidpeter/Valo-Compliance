@@ -10,6 +10,7 @@ import {
   type PrivacyStaffActionOutcome,
   type PrivacyStaffActionSystem,
 } from "@workspace/api-client-react";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ErrorState, Skel } from "@/components/states";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
@@ -54,16 +55,30 @@ export default function PrivacyOperations() {
   const [holdDraft, setHoldDraft] = useState<HoldDraft>(emptyHoldDraft);
   const dirty = !!reason.trim() || !!profileVersionId.trim() || ack;
   const nav = useUnsavedNavigation(() => dirty || holdDraftDirty(holdDraft)),
-    dialog = useRef<HTMLDialogElement>(null);
+    dialog = useRef<HTMLDialogElement>(null),
+    previousFocus = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const el = dialog.current;
     if (!el) return;
     if (nav.blocked) {
-      if (!el.open) el.showModal();
+      if (!el.open) {
+        previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        el.showModal();
+      }
     } else if (el.open) {
       el.close();
+      const prev = previousFocus.current;
+      previousFocus.current = null;
+      if (prev?.isConnected) prev.focus();
     }
   }, [nav.blocked]);
+  useEffect(() => {
+    return () => {
+      const prev = previousFocus.current;
+      previousFocus.current = null;
+      if (prev?.isConnected && document.activeElement === document.body) prev.focus();
+    };
+  }, []);
   const q = useListStaffPrivacyCases({ page }, { query: { retry: false, refetchOnWindowFocus: !dirty } });
   const qStatus = (q.error as { status?: number } | null)?.status;
   const qErrData = (q.error as { data?: { error?: string; code?: string } } | null)?.data;
@@ -153,9 +168,7 @@ export default function PrivacyOperations() {
       >
         You have unsent privacy operation details. Opening another request discards them.
       </ConfirmDialog>
-      <Link href="/staff" className="text-sm underline underline-offset-4">
-        All staff operations
-      </Link>
+      <Breadcrumbs items={[{ label: "Staff operations", href: "/staff" }, { label: "Privacy operations" }]} />
       <p className="eyebrow mt-6">Privacy operations</p>
       <h1 className="font-display mt-2 text-4xl">Requests, processing and results</h1>
       <p className="mt-3 max-w-3xl text-sm text-muted-foreground">
@@ -190,38 +203,54 @@ export default function PrivacyOperations() {
       )}
       {q.data && (
         <>
-          <p className="mt-6 text-sm">
-            {q.data.total} requests · page {q.data.page} · {q.data.pageSize} per page
-          </p>
+          <div className="mt-6 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-display text-2xl">Privacy request queue</h2>
+            <p className="text-sm text-muted-foreground">
+              {q.data.total} requests · page {q.data.page} · {q.data.pageSize} per page
+            </p>
+          </div>
           {q.data.items.length === 0 && <p className="mt-4">No requests on this page.</p>}
           <ul className="mt-4 grid gap-3">
-            {q.data.items.map((row) => (
-              <li key={row.id} className="surface min-w-0 p-5">
-                <h2 className="break-words font-medium">{row.reference}</h2>
-                <p className="mt-1 text-sm">
-                  {row.kind} · {row.status.replaceAll("_", " ")} · version {row.version} ·{" "}
-                  {formatDateTime(row.createdAt)}
-                </p>
-                {row.aimBy && (
-                  <p className="mt-1 text-sm" data-testid="text-privacy-aim">
-                    {Date.parse(row.aimBy) < Date.now()
-                      ? `Open past ${formatDay(row.aimBy)}, the date Valo aimed to finish it by.`
-                      : `Valo aims to finish it by ${formatDay(row.aimBy)}.`}{" "}
-                    That is Valo's own aim, not a time limit set by law.
+            {q.data.items.map((row) => {
+              const pastAim = Boolean(row.aimBy && Date.parse(row.aimBy) < Date.now());
+              return (
+                <li key={row.id} className="surface min-w-0 p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="break-words font-medium">{row.reference}</h3>
+                    {pastAim && <span className="pill pill-ochre">Past aim date</span>}
+                  </div>
+                  <p className="mt-1 text-sm">
+                    {row.kind} · {row.status.replaceAll("_", " ")} · version {row.version} ·{" "}
+                    {formatDateTime(row.createdAt)}
                   </p>
-                )}
-                <p className="mt-3 whitespace-pre-wrap break-words text-sm">{row.message}</p>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm mt-3"
-                  aria-pressed={selected?.id === row.id}
-                  onClick={() => choose(row)}
-                  disabled={mutation.isPending}
-                >
-                  Open operations
-                </button>
-              </li>
-            ))}
+                  {row.aimBy && (
+                    <p
+                      className={
+                        pastAim
+                          ? "mt-1 text-sm font-medium text-[hsl(var(--ochre-foreground))]"
+                          : "mt-1 text-sm"
+                      }
+                      data-testid="text-privacy-aim"
+                    >
+                      {pastAim
+                        ? `Open past ${formatDay(row.aimBy)}, the date Valo aimed to finish it by.`
+                        : `Valo aims to finish it by ${formatDay(row.aimBy)}.`}{" "}
+                      That is Valo's own aim, not a time limit set by law.
+                    </p>
+                  )}
+                  <p className="mt-3 whitespace-pre-wrap break-words text-sm">{row.message}</p>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm mt-3"
+                    aria-pressed={selected?.id === row.id}
+                    onClick={() => choose(row)}
+                    disabled={mutation.isPending}
+                  >
+                    Open operations
+                  </button>
+                </li>
+              );
+            })}
           </ul>
           <div className="mt-4 flex flex-wrap gap-3" role="group" aria-label="Privacy queue pages">
             <button
@@ -377,9 +406,16 @@ export default function PrivacyOperations() {
             </p>
           )}
           <label className="grid gap-2 text-sm">
-            {activeAction === "record_step"
-              ? "What was done, where and when"
-              : "Reason, scope and observed evidence"}
+            <span className="flex flex-wrap items-baseline justify-between gap-2">
+              <span>
+                {activeAction === "record_step"
+                  ? "What was done, where and when"
+                  : "Reason, scope and observed evidence"}
+              </span>
+              <span className="font-mono text-xs text-muted-foreground">
+                At least 10 characters · {reason.trim().length}/10 min
+              </span>
+            </span>
             <textarea
               className="field min-h-28"
               value={reason}
@@ -391,9 +427,10 @@ export default function PrivacyOperations() {
             />
           </label>
           {(activeAction === "start_erasure" || activeAction === "resume_erasure") && (
-            <label className="flex items-start gap-3 text-sm">
+            <label className="flex min-h-11 items-start gap-3 text-sm">
               <input
                 type="checkbox"
+                className="mt-1 h-4 w-4 shrink-0"
                 checked={ack}
                 onChange={(e) => setAck(e.target.checked)}
                 disabled={mutation.isPending}
@@ -418,9 +455,10 @@ export default function PrivacyOperations() {
                   autoComplete="off"
                 />
               </label>
-              <label className="flex items-start gap-3 text-sm">
+              <label className="flex min-h-11 items-start gap-3 text-sm">
                 <input
                   type="checkbox"
+                  className="mt-1 h-4 w-4 shrink-0"
                   checked={ack}
                   onChange={(e) => setAck(e.target.checked)}
                   disabled={mutation.isPending}
@@ -437,9 +475,10 @@ export default function PrivacyOperations() {
             bounded batch and records actual system outcomes. A partial result is not complete account
             deletion. Production deletion and external-provider handling remain disabled.
           </p>
-          {mutation.isError && <ErrorState error={mutation.error} />}
+          {mutation.isError && <ErrorState title="Action could not be saved" error={mutation.error} />}
           <div className="flex flex-wrap gap-3">
             <button
+              type="button"
               className="btn btn-primary btn-sm"
               onClick={submit}
               disabled={
@@ -454,7 +493,12 @@ export default function PrivacyOperations() {
             >
               {mutation.isPending ? "Processing…" : "Apply recorded operation"}
             </button>
-            <button className="btn btn-ghost btn-sm" disabled={mutation.isPending} onClick={clear}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={mutation.isPending}
+              onClick={clear}
+            >
               Discard unsent details
             </button>
           </div>
@@ -467,7 +511,7 @@ export default function PrivacyOperations() {
                 {detail.steps.map((s) => (
                   <li key={s.system}>
                     <strong>
-                      {s.system}: {s.status.replaceAll("_", " ")}
+                      {privacyStepWords(s.system)}: {s.status.replaceAll("_", " ")}
                     </strong>
                     <p className="whitespace-pre-wrap break-words">{s.detail}</p>
                   </li>

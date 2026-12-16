@@ -206,6 +206,22 @@ export const WORKSPACE_QUICK_ITEMS: readonly QuickFinderItem[] = [
     keywords: "owned bought purchased downloads original editions",
   },
   {
+    id: "ws-purchases",
+    label: "Purchases and receipts",
+    description: "View orders, payment status, receipts, and refund requests.",
+    href: "/workspace/purchases",
+    group: "Account",
+    keywords: "billing orders paystack payment receipts refunds",
+  },
+  {
+    id: "ws-messages",
+    label: "Messages",
+    description: "Receipts, task reminders, and account notices sent by Valo.",
+    href: "/workspace/messages",
+    group: "Account",
+    keywords: "inbox email notifications notices alerts receipts",
+  },
+  {
     id: "ws-results",
     label: "Saved results",
     description: "Review and compare earlier requirements checks.",

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -97,8 +97,17 @@ export function BlockEditor({
   onMove: (d: -1 | 1) => void;
   onDelete: () => void;
 }) {
+  const [confirmTrim, setConfirmTrim] = useState<"row" | "column" | null>(null);
   const Icon = block.type === "list" ? List : block.type === "table" ? Table2 : Pilcrow;
   const locked = FINANCIAL_BLOCK_IDS.includes(block.id);
+  const lastRowHasText =
+    block.type === "table" &&
+    block.rows.length > 1 &&
+    (block.rows[block.rows.length - 1]?.some((c) => c.trim().length > 0) ?? false);
+  const lastColHasText =
+    block.type === "table" &&
+    (block.rows[0]?.length ?? 0) > 1 &&
+    block.rows.some((r) => (r[r.length - 1]?.trim().length ?? 0) > 0);
   if (locked) {
     return (
       <li className="rounded-xl border border-dashed border-border p-3" data-testid={"block-" + index}>
@@ -156,10 +165,10 @@ export function BlockEditor({
               {block.rows.map((row, ri) => (
                 <tr key={ri} className={ri === 0 && block.headerRows === 1 ? "font-medium" : undefined}>
                   {row.map((cell, ci) => (
-                    <td key={ci} className="border border-border p-0">
+                    <td key={ci} className="min-w-[8rem] border border-border p-0">
                       <input
                         aria-label={"Row " + (ri + 1) + " column " + (ci + 1)}
-                        className="w-full bg-transparent px-2.5 py-2 outline-none focus:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                        className="w-full min-w-[8rem] bg-transparent px-2.5 py-2 outline-none focus:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                         maxLength={1000}
                         value={cell}
                         onChange={(e) =>
@@ -177,45 +186,72 @@ export function BlockEditor({
               ))}
             </tbody>
           </table>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="button"
-              className="min-h-6 px-1.5 py-0.5 text-xs text-muted-foreground underline-offset-2 hover:underline disabled:opacity-40"
+              className="btn btn-ghost btn-sm !px-3 text-xs"
               disabled={block.rows.length >= 100}
-              onClick={() =>
-                onChange({ ...block, rows: [...block.rows, block.rows[0]?.map(() => "") ?? [""]] })
-              }
+              onClick={() => {
+                setConfirmTrim(null);
+                onChange({ ...block, rows: [...block.rows, block.rows[0]?.map(() => "") ?? [""]] });
+              }}
             >
-              <Plus className="mr-0.5 inline h-3 w-3" aria-hidden="true" />
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Add a row
             </button>
             <button
               type="button"
-              className="min-h-6 px-1.5 py-0.5 text-xs text-muted-foreground underline-offset-2 hover:underline disabled:opacity-40"
+              className="btn btn-ghost btn-sm !px-3 text-xs"
               disabled={block.rows.length <= 1}
-              onClick={() => onChange({ ...block, rows: block.rows.slice(0, -1) })}
+              onClick={() => {
+                if (lastRowHasText && confirmTrim !== "row") {
+                  setConfirmTrim("row");
+                  return;
+                }
+                setConfirmTrim(null);
+                onChange({ ...block, rows: block.rows.slice(0, -1) });
+              }}
             >
-              <Trash2 className="mr-0.5 inline h-3 w-3" aria-hidden="true" />
-              Remove row
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              {confirmTrim === "row" ? "Confirm remove last row" : "Remove row"}
             </button>
             <button
               type="button"
-              className="min-h-6 px-1.5 py-0.5 text-xs text-muted-foreground underline-offset-2 hover:underline disabled:opacity-40"
+              className="btn btn-ghost btn-sm !px-3 text-xs"
               disabled={(block.rows[0]?.length ?? 0) >= 10}
-              onClick={() => onChange({ ...block, rows: block.rows.map((r) => [...r, ""]) })}
+              onClick={() => {
+                setConfirmTrim(null);
+                onChange({ ...block, rows: block.rows.map((r) => [...r, ""]) });
+              }}
             >
-              <Plus className="mr-0.5 inline h-3 w-3" aria-hidden="true" />
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Add a column
             </button>
             <button
               type="button"
-              className="min-h-6 px-1.5 py-0.5 text-xs text-muted-foreground underline-offset-2 hover:underline disabled:opacity-40"
+              className="btn btn-ghost btn-sm !px-3 text-xs"
               disabled={(block.rows[0]?.length ?? 0) <= 1}
-              onClick={() => onChange({ ...block, rows: block.rows.map((r) => r.slice(0, -1)) })}
+              onClick={() => {
+                if (lastColHasText && confirmTrim !== "column") {
+                  setConfirmTrim("column");
+                  return;
+                }
+                setConfirmTrim(null);
+                onChange({ ...block, rows: block.rows.map((r) => r.slice(0, -1)) });
+              }}
             >
-              <Trash2 className="mr-0.5 inline h-3 w-3" aria-hidden="true" />
-              Remove column
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              {confirmTrim === "column" ? "Confirm remove last column" : "Remove column"}
             </button>
+            {confirmTrim && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm !px-3 text-xs"
+                onClick={() => setConfirmTrim(null)}
+              >
+                Cancel
+              </button>
+            )}
           </div>
           <label className="mt-2 flex w-fit cursor-pointer items-center gap-2 text-xs text-muted-foreground">
             <input

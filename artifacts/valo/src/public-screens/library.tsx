@@ -127,6 +127,9 @@ export function Library({
 
   function go(next: Record<string, string | number | undefined>) {
     setLocation(libraryHref(filters, next));
+    if (next.page !== undefined && typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   }
   function submit(e: FormEvent) {
     e.preventDefault();

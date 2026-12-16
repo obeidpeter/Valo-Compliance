@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Eye, History, Loader2, RotateCcw, X } from "lucide-react";
 import type { BusinessDocument, CanonicalDocument } from "@workspace/api-client-react";
+import type { FormText } from "@workspace/valo-core/form-text";
 import { DocPreview } from "@/components/document-preview";
 import { ErrorState, Skel } from "@/components/states";
 import { summarizeDocumentDiff } from "@/lib/document-diff";
@@ -15,6 +16,7 @@ export function DocumentRevisionsCard({
   onRetry,
   currentRevision,
   currentDoc,
+  formText,
   restoring,
   saving,
   onRestore,
@@ -26,20 +28,37 @@ export function DocumentRevisionsCard({
   onRetry: () => void;
   currentRevision: number;
   currentDoc?: { title: string; content: CanonicalDocument } | undefined;
+  formText?: FormText | null;
   restoring: number | null;
   saving: boolean;
   onRestore: (revision: BusinessDocument) => void;
 }) {
   const [inspecting, setInspecting] = useState<BusinessDocument | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
   const dialogTitleId = useId();
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    if (inspecting && !dialog.open) dialog.showModal();
-    else if (!inspecting && dialog.open) dialog.close();
+    if (inspecting && !dialog.open) {
+      previousFocusRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      dialog.showModal();
+    } else if (!inspecting && dialog.open) {
+      dialog.close();
+      const prev = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (prev?.isConnected) prev.focus();
+    }
   }, [inspecting]);
+  useEffect(() => {
+    return () => {
+      const prev = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (prev?.isConnected && document.activeElement === document.body) prev.focus();
+    };
+  }, []);
 
   const diff = useMemo(
     () => (inspecting && currentDoc ? summarizeDocumentDiff(currentDoc, inspecting) : []),
@@ -83,24 +102,24 @@ export function DocumentRevisionsCard({
                       {currentDoc && (
                         <button
                           type="button"
-                          className="btn btn-ghost btn-sm !min-h-7 !px-2 text-xs"
+                          className="btn btn-ghost btn-sm !px-2.5 text-xs"
                           onClick={() => setInspecting(r)}
                           data-testid={"button-compare-" + r.revision}
                         >
-                          <Eye className="h-3 w-3" aria-hidden="true" /> Compare
+                          <Eye className="h-3.5 w-3.5" aria-hidden="true" /> Compare
                         </button>
                       )}
                       <button
                         type="button"
-                        className="btn btn-ghost btn-sm !min-h-7 !px-2.5 text-xs"
+                        className="btn btn-ghost btn-sm !px-2.5 text-xs"
                         disabled={restoring !== null || saving}
                         onClick={() => onRestore(r)}
                         data-testid={"button-restore-" + r.revision}
                       >
                         {restoring === r.revision ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                         ) : (
-                          <RotateCcw className="h-3 w-3" />
+                          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                         )}{" "}
                         Restore
                       </button>
@@ -140,7 +159,7 @@ export function DocumentRevisionsCard({
               </div>
               <button
                 type="button"
-                className="btn btn-ghost btn-sm !min-h-8 !px-2"
+                className="btn btn-ghost btn-sm min-h-11 min-w-11 !px-2"
                 aria-label="Close comparison"
                 onClick={() => setInspecting(null)}
               >
@@ -181,6 +200,7 @@ export function DocumentRevisionsCard({
                     title={inspecting.title}
                     content={inspecting.content}
                     revision={inspecting.revision}
+                    formText={formText ?? null}
                   />
                 </div>
               </section>

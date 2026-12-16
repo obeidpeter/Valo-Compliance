@@ -58,16 +58,11 @@ export function computeGuidedProgress(
     });
   };
 
-  for (const section of spec.sections) {
-    const fields = section.fieldIds
-      .map((id) => fieldById.get(id))
-      .filter((f): f is GuidedField => Boolean(f));
-    scanFields(fields, section.id, `guided-sec-${section.id}`, section.label);
-  }
-  scanFields(loose, "other", "guided-sec-other", "Other details");
+  const sectionById = new Map(spec.sections.map((s) => [s.id, s]));
+  const tableById = new Map(spec.tables.map((t) => [t.id, t]));
 
-  for (const table of spec.tables) {
-    if (!guidedVisible(table, data.values)) continue;
+  const scanTable = (table: (typeof spec.tables)[number]) => {
+    if (!guidedVisible(table, data.values)) return;
     const rows = data.tables[table.id] ?? [];
     let tableIssues = 0;
     if (rows.length < table.minRows) {
@@ -106,6 +101,35 @@ export function computeGuidedProgress(
       issueCount: tableIssues,
       done: tableIssues === 0,
     });
+  };
+
+  if (spec.itemOrder && spec.itemOrder.length > 0) {
+    for (const item of spec.itemOrder) {
+      if (item.kind === "section") {
+        const section = sectionById.get(item.id);
+        if (!section) continue;
+        const fields = section.fieldIds
+          .map((id) => fieldById.get(id))
+          .filter((f): f is GuidedField => Boolean(f));
+        scanFields(fields, section.id, `guided-sec-${section.id}`, section.label);
+      } else {
+        const table = tableById.get(item.id);
+        if (table) scanTable(table);
+      }
+    }
+    scanFields(loose, "other", "guided-sec-other", "Other details");
+  } else {
+    for (const section of spec.sections) {
+      const fields = section.fieldIds
+        .map((id) => fieldById.get(id))
+        .filter((f): f is GuidedField => Boolean(f));
+      scanFields(fields, section.id, `guided-sec-${section.id}`, section.label);
+    }
+    scanFields(loose, "other", "guided-sec-other", "Other details");
+
+    for (const table of spec.tables) {
+      scanTable(table);
+    }
   }
 
   const requiredDone = Math.max(0, requiredTotal - requiredMissing);

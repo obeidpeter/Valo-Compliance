@@ -82,6 +82,7 @@ export function SalesRecords({
   statement,
   outstanding,
   resume,
+  visible = true,
 }: {
   book: SalesBook;
   issuer: string;
@@ -90,6 +91,7 @@ export function SalesRecords({
   statement: (id: string) => void;
   outstanding: boolean;
   resume: string;
+  visible?: boolean;
 }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState(outstanding ? "open" : "all");
@@ -150,11 +152,11 @@ export function SalesRecords({
   const lastRecord = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const current = lastRecord.current;
-    if (!current || !resume) return;
+    if (!visible || !current || !resume) return;
     current.open = true;
     current.querySelector("summary")?.focus({ preventScroll: true });
     current.scrollIntoView({ block: "start" });
-  }, [resume]);
+  }, [resume, visible]);
   return (
     <div className="mt-5 min-w-0">
       {book.sales.length > 0 && (
@@ -265,15 +267,27 @@ export function SalesRecords({
                     <span className="block text-xs text-muted-foreground">
                       {s.kind === "quotation" ? "Quotation" : "Invoice"} · {s.reference} ·{" "}
                       {formatDay(s.issueDate)}
+                      {s.dueDate &&
+                        ` · ${s.kind === "invoice" ? "Due" : "Valid until"} ${formatDay(s.dueDate)}`}
                     </span>
                     <span className="font-display mt-1 block text-xl">{s.customer}</span>
                   </span>
-                  <span className="min-w-0">
+                  <span className="min-w-0 text-right">
                     <span className="block font-medium tabular-nums">
                       {moneyDue ? formatNaira(balance) + " due" : formatNaira(s.totalKobo)}
                     </span>
                     <span
-                      className={overdue ? "text-sm font-medium text-destructive" : "text-sm text-primary"}
+                      className={
+                        overdue
+                          ? "text-sm font-medium text-destructive"
+                          : s.status === "void" || s.status === "declined"
+                            ? "text-sm text-muted-foreground"
+                            : s.status === "draft"
+                              ? "text-sm font-medium text-[hsl(var(--ochre-foreground))]"
+                              : s.status === "sent" && moneyDue
+                                ? "text-sm font-medium text-foreground"
+                                : "text-sm font-medium text-primary"
+                      }
                     >
                       {label}
                       {overdue ? " · Overdue" : ""}
@@ -329,6 +343,15 @@ export function SalesRecords({
                     </button>
                   ))}
                   {available && <DraftAction kind={s.kind} id={s.documentId} create={() => create(s)} />}
+                  {available && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => edit(s.kind === "quotation" ? "new_quote" : "new_invoice", s.id)}
+                    >
+                      Repeat {s.kind === "quotation" ? "quotation" : "invoice"}
+                    </button>
+                  )}
                   {issued && (
                     <button
                       type="button"
