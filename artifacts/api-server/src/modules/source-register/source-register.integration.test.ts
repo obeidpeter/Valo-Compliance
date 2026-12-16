@@ -363,6 +363,14 @@ test(
       const choices = (await controls.sourceControls(fresh(staff), "content")).sourceChoices.map((c) => c.id);
       assert.ok(choices.includes("S01") && !choices.includes("S10") && !choices.includes(sourceId));
       // Bringing it back restarts the check at once, and what was held stays held.
+      // The trigger sets next_check_at with PostgreSQL's clock. Bound it by the same
+      // clock on both sides of the change, including on a host whose JS clock lags.
+      const databaseTime = async () =>
+        Number(
+          (await db.execute(sql`select floor(extract(epoch from clock_timestamp()) * 1000) as ms`)).rows[0]!
+            .ms,
+        );
+      const beforeRestart = await databaseTime();
       const returned = await entry(
         register.reviseSourceEntry(fresh(staff), sourceId, {
           ...fields,
@@ -372,7 +380,8 @@ test(
         }),
       );
       assert.equal(returned.watch?.stoppedAt, null);
-      assert.ok(Date.parse(returned.watch!.nextCheckAt!) <= Date.now());
+      const restartedAt = Date.parse(returned.watch!.nextCheckAt!);
+      assert.ok(restartedAt >= beforeRestart && restartedAt <= (await databaseTime()));
       assert.equal(await state.sourceTargetAllowed(db, "content", contentId, b, now), false);
       // Retired again, so no step after this one checks a synthetic address.
       const left = await entry(

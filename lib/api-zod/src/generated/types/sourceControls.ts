@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { RuleSourceCheck } from './ruleSourceCheck';
 import type { SourceControlChoice } from './sourceControlChoice';
 import type { SourceControlReview } from './sourceControlReview';
 import type { SourceControlsArea } from './sourceControlsArea';
@@ -13,6 +14,7 @@ import type { SourceControlVersion } from './sourceControlVersion';
 import type { SourceControlWatch } from './sourceControlWatch';
 
 export interface SourceControls {
+  dailyRuleChecks?: RuleSourceCheck[];
   area: SourceControlsArea;
   page: number;
   hasMore: boolean;

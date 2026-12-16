@@ -5,6 +5,7 @@ import { allSourceLeads } from "@workspace/valo-core";
 import { lockSourceState, sourceTime, type SourceReader, type SourceTx } from "./valo-source-state";
 import { closeWithdrawnReviewWork, recordSourceImpact } from "./valo-source-corrections";
 import { registerSourceWatch } from "./valo-source-monitor";
+import { signedRuleChecks } from "./signed-rule-status";
 import { ValoProblem } from "../../platform/valo-problem";
 import { assertCapability } from "../../platform/profile-capabilities";
 import type { StaffActor } from "../staff";
@@ -162,6 +163,7 @@ export async function sourceControls(actor: SourceStaffActor, area: "content" | 
       area,
       page,
       hasMore: versions.length > 50,
+      ...(area === "content" && { dailyRuleChecks: await signedRuleChecks(tx) }),
       versions: versions.slice(0, 50).map((v) => ({
         kind: String(v.kind),
         id: String(v.id),

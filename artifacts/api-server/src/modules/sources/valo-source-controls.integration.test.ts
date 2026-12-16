@@ -92,6 +92,13 @@ test(
     const reason = "Synthetic source correction boundary exercise, not a legal finding.";
     const watch = { action: "watch_source", sourceId: lead.id, requestKey: randomUUID(), reason };
     await t.test("write-time area/MFA and idempotency are enforced before effects", async () => {
+      assert.deepEqual((await controls.sourceControls(fresh(staff), "content")).dailyRuleChecks, []);
+      assert.equal((await controls.sourceControls(fresh(system), "system")).dailyRuleChecks, undefined);
+      await assert.rejects(controls.sourceControls(fresh(system), "content"), /active role/);
+      await assert.rejects(
+        controls.sourceControls({ ...fresh(staff), recentMfa: false }, "content"),
+        /fresh multi-factor verification \(MFA\)/,
+      );
       await assert.rejects(controls.actOnSourceControls(fresh(system), watch), /active role/);
       await assert.rejects(
         controls.actOnSourceControls({ ...fresh(staff), recentMfa: false }, watch),
@@ -901,10 +908,16 @@ test(
             );
             // JS Date truncates PostgreSQL's microsecond `now()`; step 1s forward so `o.signed_at <= now`.
             const queryNow = new Date(+dbNow + 1_000);
+            const { signedRuleChecks } = await import("./signed-rule-status");
             const eligible = await signedRuleWatches(tx, queryNow);
             const found = eligible.find((w) => w.source_id === "SV-010");
             assert.ok(found, "non-published guide binding must not disqualify SV-010");
             assert.equal(found.target_id, ruleRelId);
+            const beforeChecks = await signedRuleChecks(tx, queryNow);
+            const beforeSv010 = beforeChecks.find((c) => c.sourceId === "SV-010");
+            assert.ok(beforeSv010, "signedRuleChecks must list SV-010");
+            assert.equal(beforeSv010.state, "current");
+            assert.ok(beforeSv010.verifiedAt, "healthy watch reports confirmed match time");
             // A terminal SOURCE_CHANGED failure must immediately record a sticky impact & review work.
             const jobId = randomUUID();
             const token = randomUUID();
@@ -934,6 +947,16 @@ test(
               later,
             );
             assert.equal(result, "SOURCE_CHANGED");
+            const afterChecks = await signedRuleChecks(tx, new Date(+later + 1_000));
+            const afterSv010 = afterChecks.find((c) => c.sourceId === "SV-010");
+            assert.ok(afterSv010);
+            assert.equal(afterSv010.state, "changed");
+            assert.equal(afterSv010.nextCheckAt, null);
+            assert.notEqual(
+              afterSv010.verifiedAt,
+              later.toISOString(),
+              "failed check timestamp must never be reported as verifiedAt",
+            );
             const impacts = (
               await tx.execute(
                 sql`select id, phase from valo_source_impacts where target_kind='rule' and target_id=${ruleRelId}::uuid`,

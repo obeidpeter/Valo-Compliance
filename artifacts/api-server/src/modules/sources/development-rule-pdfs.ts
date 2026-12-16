@@ -46,17 +46,21 @@ export type RuleWatch = {
   retry_at: Date | string | null;
 };
 
-/** The existing watch has to name a full capture of the edition the owner signed. Never
- * renew another release which has since started to share that source, nor a stopped/held watch.
- * The owner's 30-day review date is independent of the rolling daily comparison. */
-export async function signedRuleWatches(reader: SourceReader, now: Date) {
+export function signedRuleLeads() {
   const expected = signedRulePdfs.map(
     ([source, rule]) => sql`(${source}::text, ${rule}::text, ${referenceFor(source).url}::text)`,
   );
-  const rows = await reader.execute<RuleWatch>(sql`
+  return sql`(values ${sql.join(expected, sql`,`)})`;
+}
+
+/** The existing watch has to name a full capture of the edition the owner signed. Never
+ * renew another release which has since started to share that source, nor a stopped/held watch.
+ * The owner's 30-day review date is independent of the rolling daily comparison. */
+export function signedRuleWatchQuery(now: Date) {
+  return sql`
     select w.source_id,r.id::text as target_id,w.last_snapshot_id::text,w.last_raw_hash,
            w.checked_at,w.next_check_at,j.id is not null as pending,j.lease_until as retry_at
-    from (values ${sql.join(expected, sql`,`)}) as wanted(source_id,rule_id,url)
+    from ${signedRuleLeads()} as wanted(source_id,rule_id,url)
     join valo_source_watches w on w.source_id=wanted.source_id and w.url=wanted.url
     join valo_rule_releases r on r.rule_id=wanted.rule_id and r.version=1 and r.status='published'
     join valo_rule_owner_signoffs o on o.rule_id=r.rule_id and o.version=r.version and o.manifest_hash=r.manifest_hash
@@ -91,13 +95,23 @@ export async function signedRuleWatches(reader: SourceReader, now: Date) {
           )
       )
       and not exists (select from valo_source_impacts i where i.target_kind='rule' and i.target_id=r.id)
-    order by w.checked_at,w.source_id`);
+    order by w.checked_at,w.source_id`;
+}
+
+export async function signedRuleWatches(reader: SourceReader, now: Date) {
+  const rows = await reader.execute<RuleWatch>(signedRuleWatchQuery(now));
   return rows.rows;
 }
 
 // Leave time for the monitor's five- and ten-minute retries. Do not bring forward
 // an operator's later date or an outstanding job's retry.
-export function compareAt(watch: RuleWatch) {
+export type RuleSchedule = {
+  checked_at: RuleWatch["checked_at"] | null;
+  next_check_at: RuleWatch["next_check_at"] | null;
+  pending: boolean;
+  retry_at: RuleWatch["retry_at"];
+};
+export function compareAt(watch: RuleSchedule) {
   const expires = sourceTime(watch.checked_at) + day;
   if (watch.pending) return Math.max(expires - retryWindow, watch.retry_at ? sourceTime(watch.retry_at) : 0);
   const scheduled = sourceTime(watch.next_check_at);
