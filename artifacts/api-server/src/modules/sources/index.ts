@@ -15,7 +15,21 @@ export * from "./listed-page";
 export * from "./source-candidate-bindings";
 export * from "./source-capture";
 export * from "./source-current-captures";
-export * from "./source-fetch";
+// Keep the development-only NCC comparison private to the source monitor.
+export {
+  MAX_SOURCE_BYTES,
+  MAX_INSTRUMENT_BYTES,
+  sourceBodyLimit,
+  SourceFailure,
+  assertPublicAddress,
+  referenceFor,
+  assertSourceUrl,
+  fetchOfficialSource,
+  fetchListedPage,
+  type SourceTransport,
+  assertOfficialAddress,
+  fetchRegisteredSource,
+} from "./source-fetch";
 export * from "./source-identity";
 export * from "./source-reference";
 export * from "./source-review";

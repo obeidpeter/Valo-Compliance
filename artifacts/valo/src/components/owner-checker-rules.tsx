@@ -22,9 +22,14 @@ import { ErrorState } from "./states";
 function sourceState(source: OwnerRuleSource) {
   if (!source.watched) return "Not watched by the daily source check yet.";
   if (!source.checkedAt) return "Watched. Waiting for its first check.";
-  if (source.failure)
-    return `The last check, ${formatDateTime(source.checkedAt)}, could not read it (${source.failure}).`;
+  if (source.failure === "SOURCE_CHANGED")
+    return "The official PDF changed. The rule is on hold until the new file has been reviewed.";
+  if (source.failure === "SOURCE_NCC_MISMATCH")
+    return "The Nigerian Communications Commission copy did not match the signed NDPC PDF. The rule is on hold until reviewed.";
+  if (source.failure) return `The latest check could not confirm this source (${source.failure}).`;
   if (source.current) return `Checked ${formatDateTime(source.checkedAt)}.`;
+  if (source.url === "https://ndpc.gov.ng/wp-content/uploads/2024/03/Nigeria_Data_Protection_Act_2023.pdf")
+    return `Last checked ${formatDateTime(source.checkedAt)}. A matching copy from the Nigerian Communications Commission can keep the signed privacy rule current. A new sign-off needs a fresh copy from the Nigeria Data Protection Commission.`;
   return `Last checked ${formatDateTime(source.checkedAt)}. No copy checked within the last day holds its passage.`;
 }
 

@@ -71,7 +71,7 @@ async function publicAddress(hostname: string) {
     if (timer) clearTimeout(timer);
   }
 }
-async function request(url: URL, maximumBytes: number) {
+async function request(url: URL, maximumBytes: number, revalidate = false) {
   const address = await publicAddress(url.hostname);
   return new Promise<{ status: number; mime: string; location: string | undefined; bytes: Buffer }>(
     (resolve, reject) => {
@@ -87,12 +87,14 @@ async function request(url: URL, maximumBytes: number) {
             "user-agent": "Valo-development-source-check/1.0",
             accept: "text/html,application/pdf,text/plain;q=0.9",
             "accept-encoding": "identity",
+            ...(revalidate && { "cache-control": "no-cache", pragma: "no-cache" }),
           },
         },
         (res) => {
           const status = res.statusCode ?? 0,
             mime = String(res.headers["content-type"] ?? "")
               .split(";")[0]!
+              .trim()
               .toLowerCase();
           if (status >= 300 && status < 400) {
             res.destroy();
@@ -172,6 +174,26 @@ export async function fetchListedPage(
 /** The transport a listed page or a registered source is fetched through; tests replace it so that
  * nothing is sent. */
 export type SourceTransport = NonNullable<Parameters<typeof fetchListedPage>[2]>;
+
+/** No redirects, configurable hosts, cookies or cached receipts. The NCC comparison is confined
+ * to the signed development rule and its exact, registered NDPC 403 in development-rule-pdfs. */
+export const ndpcComparisonUrl = "https://www.ncc.gov.ng/media/1084/view";
+const ndpcPrimaryUrl = "https://ndpc.gov.ng/wp-content/uploads/2024/03/Nigeria_Data_Protection_Act_2023.pdf";
+export async function readRulePdf(id: string, send: SourceTransport = request) {
+  const registered = referenceFor(id).url;
+  const direct = await send(assertSourceUrl(registered, registered), sourceBodyLimit(id), true);
+  if (id === "S04" && registered === ndpcPrimaryUrl && direct.status === 403) {
+    try {
+      return { response: await send(new URL(ndpcComparisonUrl), sourceBodyLimit(id), true), backup: true };
+    } catch (error) {
+      return {
+        failure: error instanceof SourceFailure ? error.code : "SOURCE_TRANSPORT_FAILED",
+        backup: true,
+      };
+    }
+  }
+  return { response: direct, backup: false };
+}
 
 /**
  * An address a Content editor gives the source register (docs/architecture/source-register.md, slice 2):

@@ -32,6 +32,24 @@ test("the source register names each source's jurisdiction, instrument, version 
   );
   assert.equal(watchLine(null), "Not watched by the daily check");
   assert.equal(
+    watchLine({
+      checkedAt: "2026-12-15T15:31:00Z",
+      failureCode: "SOURCE_CHANGED",
+      nextCheckAt: "2026-12-16T15:31:00Z",
+      stoppedAt: null,
+    }),
+    "The official PDF changed. Review it before using the rule again.",
+  );
+  assert.equal(
+    watchLine({
+      checkedAt: "2026-12-15T15:31:00Z",
+      failureCode: "SOURCE_NCC_MISMATCH",
+      nextCheckAt: "2026-12-16T15:31:00Z",
+      stoppedAt: null,
+    }),
+    "The NCC backup copy did not match the signed NDPC PDF. Review the rule before using it again.",
+  );
+  assert.equal(
     watchLine({ checkedAt: null, failureCode: null, nextCheckAt: null, stoppedAt: null }),
     "Watched; waiting for its first check",
   );

@@ -55,6 +55,10 @@ export function currentCapture(snapshot: Record<string, unknown> | undefined, ur
     !!snapshot.raw_object_key &&
     !!snapshot.text_object_key &&
     snapshot.raw_checksum === snapshot.last_raw_hash &&
+    // The development NCC comparison can only keep the already signed privacy rule in use.
+    // A new release still requires a current full capture from the registered NDPC address.
+    (snapshot.source_id !== "S04" ||
+      (sourceTime(snapshot.fetched_at) <= +now && sourceTime(snapshot.fetched_at) + 86_400_000 > +now)) &&
     // A source the register retired is no longer watched (source-register.md, slice 2).
     !snapshot.stopped_at &&
     !!snapshot.checked_at &&
