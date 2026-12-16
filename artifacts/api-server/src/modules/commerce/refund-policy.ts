@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import type { db } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
+import { assertTermsStart, oneLine } from "../commercial-settings";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -21,9 +22,6 @@ const LABEL = /^[a-z0-9][a-z0-9.-]{1,62}$/;
 const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/;
 
 const policyLock = sql`hashtextextended(${"sale-policy:" + REFUND_POLICY}, 0)`;
-
-const oneLine = (value: string, min: number, max: number) =>
-  value.length >= min && value.length <= max && !/[\r\n\t]/.test(value);
 
 export type RefundPolicyTerms = {
   /** The version's label, such as refunds-2026-12. */
@@ -59,17 +57,7 @@ export function refundPolicyTerms(input: {
       "Write the refund policy's words in 20 to 20,000 characters, with no control characters but line breaks and tabs.",
     );
   const from = input.from ?? "now";
-  if (
-    from !== "now" &&
-    !(
-      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(from) &&
-      Number.isFinite(Date.parse(from))
-    )
-  )
-    throw new ValoProblem(
-      422,
-      "Give the start as now, or as a time with its offset, such as 2026-12-01T00:00:00+01:00.",
-    );
+  assertTermsStart(from);
   return { version, words, from };
 }
 

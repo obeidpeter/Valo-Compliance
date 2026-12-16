@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { and, asc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import type { db } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
+import { assertTermsStart, oneLine } from "../commercial-settings";
 import { nairaToKobo } from "./premium-prices";
 import { vatBasisPoints } from "./sale-vat";
 
@@ -96,8 +97,6 @@ export type BundleTerms = {
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const oneLine = (value: string, min: number, max: number) =>
-  value.length >= min && value.length <= max && !/[\r\n\t]/.test(value);
 
 /** The terms as the owner gave them, checked. Nothing is read or written. */
 export function bundleTerms(input: {
@@ -139,17 +138,7 @@ export function bundleTerms(input: {
   if (!oneLine(taxTreatment, 3, 300))
     throw new ValoProblem(422, "Give the tax treatment on one line, in 3 to 300 characters.");
   const from = input.from ?? "now";
-  if (
-    from !== "now" &&
-    !(
-      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(from) &&
-      Number.isFinite(Date.parse(from))
-    )
-  )
-    throw new ValoProblem(
-      422,
-      "Give the start as now, or as a time with its offset, such as 2026-12-01T00:00:00+01:00.",
-    );
+  assertTermsStart(from);
   return {
     bundle,
     title,

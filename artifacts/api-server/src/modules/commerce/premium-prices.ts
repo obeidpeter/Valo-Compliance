@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { and, asc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import type { db } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
+import { assertTermsStart, oneLine } from "../commercial-settings";
 import { premiumEditions, type PremiumEdition } from "./premium-editions";
 import { vatBasisPoints } from "./sale-vat";
 
@@ -46,9 +47,6 @@ export type PremiumPriceTerms = {
   carries: boolean;
 };
 
-const oneLine = (value: string, min: number, max: number) =>
-  value.length >= min && value.length <= max && !/[\r\n\t]/.test(value);
-
 /** An amount in naira, as the owner writes it ("1500" or "1500.00"), in kobo. */
 export function nairaToKobo(text: string): number {
   if (!/^\d{1,8}(?:\.\d{2})?$/.test(text))
@@ -89,17 +87,7 @@ export function premiumPriceTerms(input: {
   if (!oneLine(taxTreatment, 3, 300))
     throw new ValoProblem(422, "Give the tax treatment on one line, in 3 to 300 characters.");
   const from = input.from ?? "now";
-  if (
-    from !== "now" &&
-    !(
-      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(from) &&
-      Number.isFinite(Date.parse(from))
-    )
-  )
-    throw new ValoProblem(
-      422,
-      "Give the start as now, or as a time with its offset, such as 2026-12-01T00:00:00+01:00.",
-    );
+  assertTermsStart(from);
   const carries = input.carries ?? false;
   if (![true, false, "yes", "no"].includes(carries))
     throw new ValoProblem(422, "Say whether the price carries to the template's later editions: yes or no.");
