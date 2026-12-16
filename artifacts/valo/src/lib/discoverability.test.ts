@@ -52,12 +52,42 @@ async function withDiscovery<T>(run: (requested: string[]) => Promise<T>) {
   const saved = process.env.VALO_TRUSTED_ORIGIN;
   const requested: string[] = [];
   globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
-    requested.push(String(url));
+    const href = String(url);
+    requested.push(href);
     // As an anonymous visitor: no cookie, no Authorization, and the forwarded address passed on.
     const headers = new Headers(init?.headers);
     assert.equal(headers.get("cookie"), null);
     assert.equal(headers.get("authorization"), null);
     assert.equal(headers.get("x-forwarded-for"), forwardedFor);
+    const pathname = new URL(href).pathname;
+    if (pathname === "/api/public/templates/synthetic-invoice") {
+      return new Response(
+        JSON.stringify({
+          id: "00000000-0000-4000-8000-000000000001",
+          templateId: "TPL-01",
+          slug: "synthetic-invoice",
+          title: "Synthetic invoice",
+          summary: "A released synthetic template.",
+          version: 1,
+          reviewedAt: "2026-11-02T00:00:00.000Z",
+          reviewBy: null,
+          disclosure: "Synthetic test fixture.",
+          scope: "Synthetic scope.",
+          limitations: "Synthetic limitations.",
+          preview: ["Synthetic preview."],
+          developmentOnly: true,
+          commercialLicenceAccepted: false,
+          formats: ["docx", "pdf"],
+        }),
+        { headers: { "content-type": "application/json" } },
+      );
+    }
+    if (pathname.startsWith("/api/public/templates/")) {
+      return new Response(JSON.stringify({ error: "Not found" }), {
+        status: 404,
+        headers: { "content-type": "application/json" },
+      });
+    }
     const items = [...released, ...privatePaths.map((path) => ({ ...released[0]!, path }))];
     return new Response(JSON.stringify({ items }), { headers: { "content-type": "application/json" } });
   }) as typeof globalThis.fetch;
