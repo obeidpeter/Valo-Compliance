@@ -138,7 +138,7 @@ export function LibraryExports() {
       ) : (
         <p className="text-sm text-muted-foreground">
           {backgroundJobsPaused()
-            ? "No files yet. Open a saved document to make a Word file or print its preview."
+            ? "No files yet. Open a saved document to make a Word file or a PDF from it, or print its preview."
             : "No files yet. Open a document to make a Word file or a PDF from it."}
         </p>
       )}
