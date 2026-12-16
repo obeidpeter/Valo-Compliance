@@ -466,6 +466,25 @@ export function ResourceDetail({
                   {updatedLine(r.change)}
                 </p>
               )}
+              {tocItems.length >= 2 && (
+                <details className="surface no-print mt-6 p-4 lg:hidden">
+                  <summary className="cursor-pointer py-1 text-sm font-medium text-primary">
+                    On this page ({tocItems.length} sections)
+                  </summary>
+                  <ul className="mt-3 grid gap-2 text-sm">
+                    {tocItems.map((entry) => (
+                      <li key={entry.id}>
+                        <a
+                          href={`#${entry.id}`}
+                          className="inline-flex min-h-9 items-center text-muted-foreground hover:text-foreground hover:underline underline-offset-4"
+                        >
+                          {entry.label}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
               <PlainText
                 text={r.body}
                 sections={practicalStart?.sections}

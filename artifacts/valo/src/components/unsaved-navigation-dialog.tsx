@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 export function UnsavedNavigationDialog({
   open,
   busy,
@@ -22,6 +22,7 @@ export function UnsavedNavigationDialog({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
+  const titleId = useId();
   useEffect(() => {
     if (open && !dialog.current?.open) {
       previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -37,13 +38,13 @@ export function UnsavedNavigationDialog({
     <dialog
       ref={dialog}
       className="max-w-md rounded-2xl border border-border bg-background p-6 text-foreground shadow-xl backdrop:bg-black/40"
-      aria-labelledby="unsaved-navigation-title"
+      aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
         if (!busy) onStay();
       }}
     >
-      <h2 id="unsaved-navigation-title" className="font-display text-2xl">
+      <h2 id={titleId} className="font-display text-2xl">
         {title ?? (onSave ? "Save before leaving?" : "Leave without saving?")}
       </h2>
       <p className="mt-3 text-sm">

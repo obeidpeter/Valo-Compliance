@@ -425,9 +425,19 @@ body { font-feature-settings: 'ss01', 'cv11'; }
   }
   html[data-opening] #main-content { opacity: .6; transition: opacity .2s ease .15s; }
   @keyframes page-opening { from { transform: scaleX(.08); } to { transform: scaleX(.9); } }
+  /* Global keyboard focus outline for links, summaries, and native form controls (WCAG 2.4.7). */
+  a:focus-visible,
+  summary:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
   @media (prefers-reduced-motion: reduce) {
     html[data-opening] body::after { animation: none; transform: none; }
     html[data-opening] #main-content { transition: none; }
+    [data-testid="toast"] { animation: none !important; transition: none !important; }
   }
 }
 
@@ -457,7 +467,7 @@ body { font-feature-settings: 'ss01', 'cv11'; }
   .btn:disabled, .btn[aria-disabled='true'] { opacity: .5; cursor: not-allowed; }
   .btn-primary { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
   .btn-primary:hover:not(:disabled) { background: hsl(var(--primary-hover)); }
-  .btn-secondary { border: 1px solid hsl(var(--border)); background: hsl(var(--secondary)); color: hsl(var(--secondary-foreground)); }
+  .btn-secondary { border: 1px solid hsl(var(--input)); background: hsl(var(--secondary)); color: hsl(var(--secondary-foreground)); }
   .btn-secondary:hover:not(:disabled) { border-color: hsl(var(--muted-foreground)); }
   .btn-ink { background: hsl(var(--foreground)); color: hsl(var(--background)); }
   .btn-ink:hover:not(:disabled) { background: hsl(var(--ink-hover)); }

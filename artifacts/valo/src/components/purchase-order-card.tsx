@@ -476,9 +476,10 @@ export function OrderCard({
               </div>
             </>
           )}
-          <label className="my-3 flex items-start gap-2 text-sm">
+          <label className="my-3 flex min-h-11 items-start gap-2.5 text-sm">
             <input
               type="checkbox"
+              className="mt-1 h-4 w-4 shrink-0"
               required
               checked={policyAccepted}
               onChange={(e) => setAcceptedVersion(e.target.checked ? refundTerms.version : null)}

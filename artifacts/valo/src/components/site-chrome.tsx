@@ -104,7 +104,7 @@ export const FOOTER_COLUMNS = [
  * workspace's sections use the same tabs. */
 export const sectionTab = (current: boolean) =>
   "inline-flex min-h-11 items-center rounded-full border px-4 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring " +
-  (current ? "border-foreground bg-foreground text-background" : "border-border hover:bg-secondary");
+  (current ? "border-foreground bg-foreground text-background" : "border-input hover:bg-secondary");
 
 /** A button of the phone's bar. Its words may wrap, so the two buttons fit side by side on the
  * narrowest phone. */

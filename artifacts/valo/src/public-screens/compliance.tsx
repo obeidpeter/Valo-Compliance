@@ -1,7 +1,7 @@
 "use client";
 
 import { useBrowseOnly } from "@/islands/public-providers";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ExternalLink, Scale } from "lucide-react";
 import {
   useListPublicCatalogue,
@@ -49,6 +49,26 @@ const sourceId = (url: string) => new URL(url).hostname.replace(/^www\./, "").sp
 export function Compliance({ initial }: { initial?: CataloguePage | undefined }) {
   const browseOnly = useBrowseOnly();
   const [page, setPage] = useState(1);
+  useEffect(() => {
+    const syncFromUrl = () => {
+      const raw = Number.parseInt(new URLSearchParams(window.location.search).get("page") ?? "1", 10);
+      setPage(Number.isFinite(raw) && raw > 0 ? raw : 1);
+    };
+    syncFromUrl();
+    window.addEventListener("popstate", syncFromUrl);
+    return () => window.removeEventListener("popstate", syncFromUrl);
+  }, []);
+  const goToPage = (nextPage: number) => {
+    setPage(nextPage);
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (nextPage <= 1) params.delete("page");
+      else params.set("page", String(nextPage));
+      const qs = params.toString();
+      window.history.pushState(null, "", qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
+      document.getElementById("compliance-guidance-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
   const queryParams = { ...guidanceParams, page };
   const guidance = useListPublicCatalogue(queryParams, {
     query: {
@@ -70,7 +90,7 @@ export function Compliance({ initial }: { initial?: CataloguePage | undefined })
       </PageHeader>
 
       <div className="grid items-start gap-8 lg:grid-cols-[1.35fr_1fr] lg:gap-12">
-        <section>
+        <section id="compliance-guidance-list" className="scroll-mt-24">
           {guidance.isLoading ? (
             <Skel className="h-56" />
           ) : guidance.isError ? (
@@ -96,7 +116,7 @@ export function Compliance({ initial }: { initial?: CataloguePage | undefined })
                     type="button"
                     className="btn btn-ghost btn-sm"
                     disabled={page <= 1}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    onClick={() => goToPage(Math.max(1, page - 1))}
                   >
                     Previous
                   </button>
@@ -107,7 +127,7 @@ export function Compliance({ initial }: { initial?: CataloguePage | undefined })
                     type="button"
                     className="btn btn-ghost btn-sm"
                     disabled={page >= totalPages}
-                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    onClick={() => goToPage(Math.min(totalPages, page + 1))}
                   >
                     Next
                   </button>

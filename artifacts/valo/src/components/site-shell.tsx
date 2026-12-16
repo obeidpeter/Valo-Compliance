@@ -280,13 +280,14 @@ export function SiteShell({ children }: { children: ReactNode }) {
             </Show>
           </div>
           <button
-            className="btn btn-ghost btn-sm !px-2.5 lg:hidden"
+            type="button"
+            className="btn btn-ghost btn-sm min-h-11 min-w-11 !px-2.5 lg:hidden"
             aria-expanded={open}
             aria-label={open ? "Close menu" : "Open menu"}
             onClick={() => setOpen((o) => !o)}
             data-testid="button-menu"
           >
-            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {open ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
           </button>
         </div>
         {open && (
@@ -332,7 +333,11 @@ export function SiteShell({ children }: { children: ReactNode }) {
         {children}
       </main>
       <SiteFooter LinkTo={ShellLink} wordmark={<Wordmark />} browseOnly={browseOnly} />
-      {workspace ? <WorkspaceBar here={here} /> : <MobileDock />}
+      {workspace ? (
+        <WorkspaceBar here={here} />
+      ) : !location.startsWith("/staff") ? (
+        <MobileDock />
+      ) : null}
       <WorkspaceQuickFinder />
     </div>
   );
@@ -461,12 +466,12 @@ function WorkspaceBar({ here }: { here: WorkspaceSection | undefined }) {
         {WORKSPACE_SECTIONS.map((section) => {
           const Icon = SECTION_ICONS[section.id];
           return (
-            <li key={section.id}>
+            <li key={section.id} className="min-w-0">
               <ShellLink
                 href={section.href}
                 current={here?.id === section.id}
                 className={cn(
-                  "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1 text-[0.68rem] leading-tight focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                  "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1 text-center text-[0.68rem] leading-tight focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                   here?.id === section.id ? "font-medium text-primary" : "text-muted-foreground",
                 )}
                 data-testid={"link-bar-" + section.id}

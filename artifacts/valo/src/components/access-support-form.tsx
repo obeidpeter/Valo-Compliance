@@ -179,7 +179,7 @@ export function AccessSupportForm({
       </fieldset>
       <div>
         <label className="label" htmlFor="as-email">
-          Reply email
+          Your email address
         </label>
         <input
           id="as-email"

@@ -12,6 +12,8 @@ type Guard = {
   moved: () => void;
   /** Mark this screen as explicitly permitted to leave (e.g. after confirming sign-out). */
   allowExit: () => void;
+  /** Re-arm the guard if navigation did not unmount this screen. */
+  resetExit?: () => void;
 };
 const guards = new Set<Guard>();
 let watching = false;
@@ -149,6 +151,9 @@ export function useUnsavedNavigation(dirty: () => boolean) {
       allowExit: () => {
         bypass.current = true;
       },
+      resetExit: () => {
+        bypass.current = false;
+      },
     };
     const unload = (event: BeforeUnloadEvent) => {
       if (!bypass.current && dirtyRef.current()) {
@@ -178,7 +183,7 @@ export function useUnsavedNavigation(dirty: () => boolean) {
       setBlocked(false);
       operation?.();
       queueMicrotask(() => {
-        bypass.current = false;
+        for (const each of guards) each.resetExit?.();
       });
     },
   };

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Mail } from "lucide-react";
 import { Link } from "wouter";
 import {
@@ -87,6 +87,14 @@ export default function MessagesPage() {
       ].sort((a, b) => b.at - a.at || a.id.localeCompare(b.id)),
     [messages.data, reminders.data],
   );
+  const [filter, setFilter] = useState<"all" | "messages" | "reminders">("all");
+  const visibleEntries = useMemo(
+    () =>
+      entries.filter((entry) =>
+        filter === "all" ? true : filter === "messages" ? "message" in entry : "reminder" in entry,
+      ),
+    [entries, filter],
+  );
   const failed = messages.isError ? messages : reminders.isError ? reminders : null;
   return (
     <div className="mx-auto max-w-6xl px-5 py-10 lg:px-8">
@@ -102,11 +110,43 @@ export default function MessagesPage() {
         </p>
       </header>
       <section aria-labelledby="messages-h">
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-          <h2 id="messages-h" className="font-display text-2xl">
-            Delivery log
-          </h2>
-          <span className="text-xs text-muted-foreground">Newest first</span>
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+          <div>
+            <h2 id="messages-h" className="font-display text-2xl">
+              Delivery log
+            </h2>
+            <span className="text-xs text-muted-foreground">Newest first</span>
+          </div>
+          {entries.length > 0 && (
+            <div
+              role="group"
+              aria-label="Filter delivery log"
+              className="inline-flex flex-wrap gap-1 rounded-full border border-input bg-card p-1"
+            >
+              {(
+                [
+                  ["all", `All (${entries.length})`],
+                  ["messages", `Account notices (${messages.data?.length ?? 0})`],
+                  ["reminders", `Task reminders (${reminders.data?.length ?? 0})`],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={filter === key}
+                  onClick={() => setFilter(key)}
+                  className={
+                    "min-h-9 rounded-full px-3 py-1 text-xs font-medium transition-colors " +
+                    (filter === key
+                      ? "bg-foreground text-background"
+                      : "text-muted-foreground hover:text-foreground")
+                  }
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         {messages.isLoading || reminders.isLoading ? (
           <div className="grid gap-2">
@@ -137,7 +177,7 @@ export default function MessagesPage() {
           </EmptyState>
         ) : (
           <ul className="surface divide-y divide-border overflow-hidden" data-testid="list-messages">
-            {entries.map((entry) =>
+            {visibleEntries.map((entry) =>
               "message" in entry ? (
                 <MessageRow key={entry.id} message={entry.message} />
               ) : (
@@ -145,6 +185,7 @@ export default function MessagesPage() {
                   key={entry.id}
                   reminder={entry.reminder}
                   title={taskTitle.get(entry.reminder.taskId)}
+                  tasksLoading={tasks.isLoading}
                 />
               ),
             )}
@@ -221,7 +262,15 @@ function MessageRow({ message }: { message: WorkspaceMessage }) {
   );
 }
 
-function ReminderRow({ reminder, title }: { reminder: ReminderRecord; title: string | undefined }) {
+function ReminderRow({
+  reminder,
+  title,
+  tasksLoading,
+}: {
+  reminder: ReminderRecord;
+  title: string | undefined;
+  tasksLoading: boolean;
+}) {
   return (
     <li
       className="grid gap-1 p-4 sm:grid-cols-[1fr_auto] sm:items-center"
@@ -229,7 +278,11 @@ function ReminderRow({ reminder, title }: { reminder: ReminderRecord; title: str
     >
       <div className="min-w-0">
         <p className="break-words text-sm font-medium">
-          {title ? "Reminder: " + title : "Reminder for a task no longer in your list"}
+          {title
+            ? "Reminder: " + title
+            : tasksLoading
+              ? "Loading reminder task…"
+              : "Reminder for a task no longer in your list"}
         </p>
         <p className="mt-0.5 text-xs text-muted-foreground">
           Planned for {formatDateTime(reminder.scheduledAt)}

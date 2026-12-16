@@ -2,9 +2,10 @@ import { useState } from "react";
 import { useReverification } from "@clerk/react";
 import { isReverificationCancelledError } from "@clerk/react/errors";
 import { customFetch, ApiError } from "@workspace/api-client-react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 
 export function MfaVerification({ onVerified }: { onVerified?: () => void } = {}) {
+  const [location] = useLocation();
   const [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
   const verify = useReverification(async () => {
@@ -53,11 +54,16 @@ export function MfaVerification({ onVerified }: { onVerified?: () => void } = {}
         {busy ? "Verifying…" : "Verify MFA"}
       </button>
       <p className="text-sm">
-        Use your authenticator or another enrolled second factor.{" "}
-        <Link href="/workspace/account" className="underline">
-          Manage sign-in security
-        </Link>
-        .
+        Use your authenticator or another enrolled second factor.
+        {location !== "/workspace/account" && (
+          <>
+            {" "}
+            <Link href="/workspace/account" className="underline">
+              Manage sign-in security
+            </Link>
+            .
+          </>
+        )}
       </p>
       {notice && (
         <p role="status" className="text-sm">
