@@ -390,6 +390,8 @@ export * from './profileTurnoverCurrency';
 export * from './profileTurnoverMetric';
 export * from './proofRegister';
 export * from './proofSuite';
+export * from './publicBundleOffer';
+export * from './publicBundleTemplate';
 export * from './publicCoverage';
 export * from './publicHome';
 export * from './publicItem';

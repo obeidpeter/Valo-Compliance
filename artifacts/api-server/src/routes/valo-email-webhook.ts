@@ -1,7 +1,7 @@
 import { Router, raw } from "express";
 import { z } from "zod";
 import { emailWebhookKeys, recordEmailEvent, resendEvents } from "../modules/messages";
-import { allows } from "../platform/profile-capabilities";
+import { emailWebhooksAllowed } from "../platform/profile-capabilities";
 import { setting } from "../platform/settings";
 
 const EmailWebhookAckResponse = z.object({
@@ -26,8 +26,8 @@ emailWebhookRouter.post(
   raw({ type: "application/json", limit: "64kb", inflate: false }),
   async (req, res) => {
     res.set("Cache-Control", "no-store");
-    // Only the development mailer sends through the provider, so only development takes its reports.
-    const keys = allows("development-mailer") ? emailWebhookKeys(setting("VALO_EMAIL_WEBHOOK_SECRET")) : null;
+    // Accepts signed delivery reports in development, staging (with secret), and owner-approved live-email production.
+    const keys = emailWebhooksAllowed() ? emailWebhookKeys(setting("VALO_EMAIL_WEBHOOK_SECRET")) : null;
     if (!keys) {
       res.status(503).json({ error: "Email delivery reports are not set up." });
       return;

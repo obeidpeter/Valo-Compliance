@@ -1,5 +1,19 @@
 # The public catalogue, templates, resources and coverage, and saved templates.
 paths:
+  /public/bundles:
+    get:
+      operationId: listPublicBundles
+      tags: [public]
+      responses:
+        "200":
+          description: Active owner-approved bundles of released premium templates with savings metadata
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublicBundleOffer"
+        "429": { $ref: "#/components/responses/QuotaError" }
   /public/home:
     get:
       operationId: getPublicHome
@@ -396,3 +410,41 @@ schemas:
       featuredTemplates:
         type: array
         items: { $ref: "#/components/schemas/HomeFeaturedTemplate" }
+  PublicBundleTemplate:
+    type: object
+    required: [edition, slug, title, amountKobo]
+    properties:
+      edition: { type: string, format: uuid }
+      slug: { type: [string, "null"] }
+      title: { type: string }
+      amountKobo: { type: [integer, "null"] }
+  PublicBundleOffer:
+    type: object
+    required:
+      - id
+      - bundle
+      - title
+      - amountKobo
+      - currency
+      - licenceVersion
+      - licenceText
+      - taxTreatment
+      - retailAmountKobo
+      - savingsKobo
+      - savingsPercent
+      - templates
+    properties:
+      id: { type: string, format: uuid }
+      bundle: { type: string }
+      title: { type: string }
+      amountKobo: { type: integer }
+      currency: { type: string }
+      licenceVersion: { type: string }
+      licenceText: { type: string }
+      taxTreatment: { type: string }
+      retailAmountKobo: { type: [integer, "null"] }
+      savingsKobo: { type: [integer, "null"] }
+      savingsPercent: { type: [integer, "null"] }
+      templates:
+        type: array
+        items: { $ref: "#/components/schemas/PublicBundleTemplate" }

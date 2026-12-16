@@ -2,6 +2,7 @@ import { Link } from "wouter";
 import { ArrowRight } from "lucide-react";
 import { useQueries } from "@tanstack/react-query";
 import { listPublicCatalogue, type PublicItem } from "@workspace/api-client-react";
+import { formatNaira } from "@/lib/format";
 import { numberGroups } from "@/lib/result-documents";
 
 /** The released documents with these numbers, every page of them: a number can name more than one. */
@@ -59,7 +60,14 @@ export function RequirementDocuments({ ruleId, documents }: { ruleId: string; do
             >
               {document.title}
             </Link>
-            {document.access === "premium" && <span className="text-muted-foreground"> · Premium</span>}
+            {document.access === "premium" && (
+              <span className="text-muted-foreground">
+                {" · Premium"}
+                {typeof document.amountKobo === "number" && document.amountKobo > 0
+                  ? ` · ${formatNaira(document.amountKobo)}`
+                  : ""}
+              </span>
+            )}
           </li>
         ))}
       </ul>
@@ -94,8 +102,15 @@ export function RecommendedDocuments({ documents }: { documents: PublicItem[] })
               <span className="min-w-0">
                 <span className="block font-medium">
                   {document.title}
-                  {document.access === "premium" && (
-                    <span className="font-normal text-muted-foreground"> · Premium</span>
+                  {document.access === "premium" ? (
+                    <span className="font-normal text-muted-foreground">
+                      {" · Premium"}
+                      {typeof document.amountKobo === "number" && document.amountKobo > 0
+                        ? ` · ${formatNaira(document.amountKobo)}`
+                        : ""}
+                    </span>
+                  ) : (
+                    <span className="font-normal text-muted-foreground"> · Free</span>
                   )}
                 </span>
                 <span className="block truncate text-muted-foreground">{document.summary}</span>

@@ -1,4 +1,5 @@
 import { LAUNCH_APPROVAL, type LaunchApproval } from "@workspace/valo-core/launch-approval";
+import { LIVE_EMAIL_APPROVAL, type LiveEmailApproval } from "@workspace/valo-core/live-email-approval";
 import {
   LIVE_PAYMENTS_APPROVAL,
   type LivePaymentsApproval,
@@ -94,6 +95,9 @@ export const LIVE_PAYMENTS_CAPABILITIES = ["payments"] as const satisfies readon
 /** The word that turns live payments on (VALO_LIVE_PAYMENTS), where the owner has approved them. */
 export const LIVE_PAYMENTS_WORD = "approved-live-payments";
 
+/** The word that turns live production email on (VALO_LIVE_EMAIL), where the owner has approved it. */
+export const LIVE_EMAIL_WORD = "approved-live-email";
+
 /** The profile determines the mode of stored orders, even when the worker and checkout are paused.
  * This classification never authorises a provider request. Only allows() grants a capability. */
 export function profileHasTestOrders(env: Record<string, string | undefined> = environment()) {
@@ -114,6 +118,41 @@ export function livePayments(
   payments: LivePaymentsApproval | null = LIVE_PAYMENTS_APPROVAL,
 ): boolean {
   return !workerPaused(env) && payments !== null && launchedProduction(env, approval);
+}
+
+/** Whether this process may send live production email: a launched production with an active worker
+ * whose code holds the owner's explicit live-email approval. */
+export function liveEmail(
+  env: Record<string, string | undefined> = environment(),
+  approval: LaunchApproval | null = LAUNCH_APPROVAL,
+  email: LiveEmailApproval | null = LIVE_EMAIL_APPROVAL,
+): boolean {
+  return !workerPaused(env) && email !== null && launchedProduction(env, approval);
+}
+
+/** Which email delivery profile applies for the portable HTTPS Resend adapter: development,
+ * domain-allowlisted staging, or owner-approved launched production. */
+export function portableEmailProfile(
+  env: Record<string, string | undefined> = environment(),
+  approval: LaunchApproval | null = LAUNCH_APPROVAL,
+  email: LiveEmailApproval | null = LIVE_EMAIL_APPROVAL,
+): "development" | "staging" | "production" | null {
+  if (allows("development-mailer", env)) return "development";
+  if (allows("message-stand-in", env)) return "staging";
+  if (liveEmail(env, approval, email)) return "production";
+  return null;
+}
+
+/** Whether this process may accept signed email provider delivery webhooks (development, staging, or
+ * owner-approved live-email production; never production rehearsal or unapproved production). */
+export function emailWebhooksAllowed(
+  env: Record<string, string | undefined> = environment(),
+  approval: LaunchApproval | null = LAUNCH_APPROVAL,
+  email: LiveEmailApproval | null = LIVE_EMAIL_APPROVAL,
+): boolean {
+  return (
+    allows("development-mailer", env) || allows("message-stand-in", env) || liveEmail(env, approval, email)
+  );
 }
 
 /** Whether this process is production after the owner has approved the launch. Only a test passes an approval;

@@ -347,21 +347,41 @@ export const SETTINGS = {
     group: "Email",
     description: "`development-test` lets the reminder worker send through the test mailer.",
   },
-  VALO_EMAIL_FROM: { group: "Email", description: "Verified sender address for test email." },
+  VALO_EMAIL_FROM: {
+    group: "Email",
+    description: "Verified sender address for outbound email (test or approved live sender).",
+  },
   VALO_EMAIL_TEST_RECIPIENT: {
     group: "Email",
-    description: "The only recipient test email may reach; must match the user's verified address.",
+    description:
+      "The only recipient test email may reach in development; must match the user's verified address.",
+  },
+  RESEND_API_KEY: {
+    group: "Email",
+    description:
+      "Resend API key (`re_…`) for the portable direct-HTTPS Resend sender (`VALO_MESSAGE_SENDER=resend`). Works on any host without Replit connectors.",
+    secret: true,
+  },
+  VALO_EMAIL_ALLOWLIST_DOMAINS: {
+    group: "Email",
+    description:
+      "Comma-separated lowercase domains the portable Resend sender may email (required in staging so staging never emails real customers; optional in development or production).",
+  },
+  VALO_LIVE_EMAIL: {
+    group: "Email",
+    description:
+      "`approved-live-email` enables the portable Resend sender in a launched production whose code holds the owner's live-email approval (`LIVE_EMAIL_APPROVAL`).",
   },
   VALO_EMAIL_WEBHOOK_SECRET: {
     group: "Email",
     description:
-      "The email service's signing secret for its delivery reports (`whsec_…`; several separated by commas while one is replaced). Unset, POST /api/webhooks/email answers that it is not set up. Development only.",
+      "The email service's signing secret for its delivery reports (`whsec_…`; several separated by commas while one is replaced). Unset, POST /api/webhooks/email answers that it is not set up. Accepted in development, staging, and owner-approved live-email production.",
     secret: true,
   },
   VALO_MESSAGE_SENDER: {
     group: "Email",
     description:
-      "`stand-in` lets the worker hand each message Valo owes, such as a receipt, to the stand-in, which sends nothing. Unset, every message waits. Refused in production.",
+      "`stand-in` lets the worker record messages without sending (development and staging only); `resend` uses the portable direct-HTTPS Resend adapter when credentials, sender address, allowlist (dev/staging), and owner approval (production) are configured. Unset, every message waits.",
   },
   VALO_ACCESS_REPLIES: {
     group: "Email",

@@ -1,53 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { environment } from "../../platform/settings";
 import { allows } from "../../platform/profile-capabilities";
+import { RESEND_SENDER, createPortableResendSender, portableResendConfig } from "./resend-sender";
+import type { MessageSender, OutgoingMessage } from "./sender-types";
 
-/**
- * What a sender is handed for one message (docs/architecture/messages.md, part 2). The recipient is an
- * identity: a real sender reads that identity's verified address when it sends, never one stored here. The
- * idempotency key is the message's own and stays the same on every attempt, so a provider that deduplicates
- * by it sends a retried message once.
- */
-export type OutgoingMessage = {
-  messageId: string;
-  idempotencyKey: string;
-  kind: string;
-  /**
-   * True for a message its reader may stop, such as a reminder (part 4). Before it sends one, a sender
-   * asks whether Valo has stopped sending optional messages to the address (part 3), and sends nothing if
-   * it has, or if it cannot ask.
-   */
-  optional?: boolean | undefined;
-  /**
-   * Who the message goes to: an identity, whose verified address a real sender reads as it sends, or, for a
-   * reply to someone who could not sign in (part 6), the address they typed, which nobody verified.
-   */
-  recipient: { identityId: string } | { address: string };
-  subject: string;
-  text: string;
-  /** Headers for the reader's mail program: an optional message's unsubscribe pair (part 4). */
-  headers?: Readonly<Record<string, string>> | undefined;
-  /** Labels the provider keeps with a message. None names a person or holds any of a message's words. */
-  tags?: readonly { name: string; value: string }[] | undefined;
-  signal: AbortSignal;
-};
-
-/**
- * What a sender answers. Its reference means it took the message, never that the message reached anyone.
- * `suppressed` means it sent nothing, because the message is optional and Valo has stopped sending
- * optional messages to its address. Only an optional message is answered so.
- */
-export type SenderAnswer = { providerMessageId: string } | { suppressed: true };
-
-/** Takes one message and answers as above, or throws. */
-export type MessageSender = {
-  /** The name recorded on each message it takes. */
-  name: string;
-  /** How long the sender deduplicates by idempotency key. Past it, an attempt that may have been taken is
-   * never made again, since it could send the message twice. */
-  replayWindowMs?: number | undefined;
-  send(message: OutgoingMessage): Promise<SenderAnswer>;
-};
+export type { MessageSender, OutgoingMessage, SenderAnswer } from "./sender-types";
 
 /**
  * The stand-in's name, as each message it takes records it. A message this sender took was sent to no one:
@@ -146,14 +103,20 @@ export function senderSendsEmail(env: NodeJS.ProcessEnv = environment()) {
 }
 
 /**
- * The sender the worker uses, from `VALO_MESSAGE_SENDER`. Only the stand-in exists: a real sender waits for
- * the owner's approval of a provider and a sender address (part 2). Unset, there is none, and every message
- * waits. The stand-in is refused in production, where no worker job runs: a production message is never
- * recorded as taken by a sender that sends nothing.
+ * The sender the worker uses, from `VALO_MESSAGE_SENDER`:
+ * - Unset / empty: none, and every message waits.
+ * - `stand-in`: records acceptance without sending (development and staging only; refused in production).
+ * - `resend`: portable direct-HTTPS Resend adapter (requires valid credentials, verified sender address,
+ *   domain/recipient allowlist in dev/staging, and explicit owner live-email approval in production).
  */
 export function configuredMessageSender(env: NodeJS.ProcessEnv = environment()): MessageSender | null {
   const choice = env.VALO_MESSAGE_SENDER;
   if (choice === undefined || choice === "") return null;
+  if (choice === RESEND_SENDER) {
+    const config = portableResendConfig(env);
+    if (!config) throw Error("MessageSenderSettingInvalid: VALO_MESSAGE_SENDER");
+    return createPortableResendSender(config, { env });
+  }
   if (choice !== STAND_IN_SENDER) throw Error("MessageSenderSettingInvalid: VALO_MESSAGE_SENDER");
   // Only a profile that may use the stand-in does: production, which would lose its messages, never.
   if (!allows("message-stand-in", env)) throw Error("MessageSenderStandInInProduction: VALO_MESSAGE_SENDER");

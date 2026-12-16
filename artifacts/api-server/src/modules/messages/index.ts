@@ -54,3 +54,11 @@ export {
   type OutgoingMessage,
   type SenderAnswer,
 } from "./message-sender";
+export {
+  RESEND_REPLAY_WINDOW_MS,
+  RESEND_SENDER,
+  createPortableResendSender,
+  parseAllowlistDomains,
+  portableResendConfig,
+  type PortableResendConfig,
+} from "./resend-sender";
