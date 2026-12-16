@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { evaluatePublication, publicationSchema } from "@workspace/valo-core";
-import { ValoProblem } from "../platform/valo-problem";
-import { requireSourceStaff, type SourceStaffActor } from "../modules/sources";
-import { sourceTime } from "../modules/sources";
+import { ValoProblem } from "../../platform/valo-problem";
+import { requireSourceStaff, sourceTime, type SourceStaffActor } from "../sources";
 
 type Checks = { result: "pass" | "fail" | "not_run" }[];
 const counts = (checks: Checks) => ({

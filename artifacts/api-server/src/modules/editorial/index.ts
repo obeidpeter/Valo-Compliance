@@ -35,3 +35,4 @@ export * from "./reviewed-rule";
 export * from "./reviewed-rule-preparation";
 export * from "./reviewed-rule-review";
 export * from "./reviewed-guide-checks";
+export { editorialRecord } from "./editorial-record";

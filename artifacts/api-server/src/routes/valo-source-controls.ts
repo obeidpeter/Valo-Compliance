@@ -41,6 +41,7 @@ import {
 import {
   checkReviewedGuideSources,
   decideOwnerRule,
+  editorialRecord,
   listOwnerReviewWork,
   listOwnerRules,
   listReviewedGuides,
@@ -55,7 +56,6 @@ import {
   listSourceRegister,
   reviseSourceEntry,
 } from "../modules/source-register";
-import { editorialRecord } from "../lib/valo-editorial-record";
 import { ValoProblem } from "../platform/valo-problem";
 const page = (value: unknown) => z.coerce.number().int().min(1).max(10000).default(1).parse(value);
 /** A prepared rule's name from the path; a malformed one names no rule, whoever asks. */

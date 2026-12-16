@@ -722,7 +722,7 @@ test(
     await t.test(
       "content staff read a version's publication record, and the access is recorded (ADM-002)",
       async () => {
-        const { editorialRecord } = await import("../../lib/valo-editorial-record");
+        const { editorialRecord } = await import("../editorial/editorial-record");
         await assert.rejects(editorialRecord(fresh(system), "content", contentId), /active role/);
         await assert.rejects(
           editorialRecord({ ...fresh(staff), recentMfa: false }, "content", contentId),
