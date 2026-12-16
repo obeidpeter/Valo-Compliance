@@ -1,6 +1,6 @@
 import { isIP } from "node:net";
 import type { Express, Request } from "express";
-import { environment } from "../platform/settings";
+import { environment } from "./settings";
 
 /** Trust exact infrastructure addresses/CIDRs only after observing the ingress
  * topology. Empty configuration trusts no forwarding headers. Hop counts and

@@ -1230,7 +1230,7 @@
       ],
       "control": "A forwarded address is believed only from proxies the settings name, walking back from the socket and stopping at the first untrusted hop, and a page render's visitor only from this machine's own web server.",
       "code": [
-        "artifacts/api-server/src/lib/valo-proxy-boundary.ts#clientAddress",
+        "artifacts/api-server/src/platform/valo-proxy-boundary.ts#clientAddress",
         "artifacts/api-server/src/middlewares/valo-quota.ts#pageRenderVisitor"
       ],
       "tests": [
@@ -3761,7 +3761,7 @@
       ],
       "control": "The caller's address is taken only from proxies the settings trust, and a page render's visitor only from this machine's own web server, so limits and records count the real caller.",
       "code": [
-        "artifacts/api-server/src/lib/valo-proxy-boundary.ts#clientAddress",
+        "artifacts/api-server/src/platform/valo-proxy-boundary.ts#clientAddress",
         "artifacts/api-server/src/middlewares/valo-quota.ts#pageRenderVisitor"
       ],
       "tests": [

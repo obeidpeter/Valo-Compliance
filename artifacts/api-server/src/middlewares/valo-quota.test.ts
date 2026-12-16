@@ -3,7 +3,7 @@ import test from "node:test";
 import express from "express";
 import type { AddressInfo } from "node:net";
 import { quotaSubjectHash } from "../lib/valo-quota";
-import { makeReadiness } from "../lib/readiness";
+import { makeReadiness } from "../platform/readiness";
 import { makeRequestReadQuota } from "./valo-quota";
 
 const secret = "synthetic-session-secret-for-quota-tests-0001";

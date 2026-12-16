@@ -16,7 +16,7 @@ import { emailWebhookRouter } from "./routes/valo-email-webhook";
 import { oneClickUnsubscribeRouter } from "./routes/valo-unsubscribe";
 import { securitySignals } from "./middlewares/valo-security-signals";
 import { requestCounting } from "./middlewares/valo-request-counts";
-import { configureProxyBoundary } from "./lib/valo-proxy-boundary";
+import { configureProxyBoundary } from "./platform/valo-proxy-boundary";
 
 const app: Express = express();
 configureProxyBoundary(app);

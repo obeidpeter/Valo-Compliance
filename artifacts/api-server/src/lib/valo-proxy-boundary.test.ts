@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import express from "express";
-import { configureProxyBoundary, clientAddress, trustedProxyRanges } from "./valo-proxy-boundary";
+import { configureProxyBoundary, clientAddress, trustedProxyRanges } from "../platform/valo-proxy-boundary";
 
 test("proxy configuration rejects hop counts, names and universal networks", () => {
   assert.deepEqual(trustedProxyRanges(undefined), []);

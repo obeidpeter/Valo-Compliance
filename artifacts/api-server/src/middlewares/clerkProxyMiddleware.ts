@@ -23,7 +23,7 @@ import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from "http"
 import type { Request, RequestHandler } from "express";
 import { createProxyServer } from "httpxy";
 import { trustedSiteOrigin } from "../platform/site-origin";
-import { clientAddress } from "../lib/valo-proxy-boundary";
+import { clientAddress } from "../platform/valo-proxy-boundary";
 import { logger } from "../platform/logger";
 import { setting } from "../platform/settings";
 import { CLERK_FAPI } from "../platform/signin-hosts";
