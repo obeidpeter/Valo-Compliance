@@ -265,7 +265,8 @@ export const SETTINGS = {
   },
   CHROMIUM_EXECUTABLE_PATH: {
     group: "Files and exports",
-    description: "Chromium used to render PDFs.",
+    description:
+      "Chromium that reads an official source's page served as HTML, and that the browser tests launch. PDFs are drawn without it.",
     example: "/repl/tools/bin/chromium",
   },
   VALO_EXPORT_RETENTION_DAYS: {
@@ -354,7 +355,7 @@ export const SETTINGS = {
   VALO_EMAIL_TEST_RECIPIENT: {
     group: "Email",
     description:
-      "The only recipient test email may reach in development; must match the user's verified address.",
+      "The only recipient the reminders' test mailer may reach in development, which must be the user's verified address. The Resend sender also reaches only this address where VALO_EMAIL_ALLOWLIST_DOMAINS is unset (development or production).",
   },
   RESEND_API_KEY: {
     group: "Email",

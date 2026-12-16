@@ -2,8 +2,11 @@
 
 Design for the finishing plan's Phase 4, "messages". It is a proposal under the owner's delegation of 24
 November. The plan's rule for the phase holds: everything here is built and tested against a stand-in
-sender, and sending a real message stays off until the owner approves a provider and a sender. AGENTS.md
-puts sending a real message to anyone among the owner's approvals.
+sender. Since 16 December 2026 a sender that sends real email exists as well, the Resend sender of the
+owner's pull request 386 (part 2). It reaches only test recipients and allowed domains outside production,
+and no one in production until the owner approves live email
+([live email checklist](../valo/live-email-checklist.md)). AGENTS.md puts sending a real message to anyone
+among the owner's approvals, so only the owner turns it on.
 
 The requirements, verbatim from the specification:
 - WRK-003, "Reminders": "Offer opt-in email reminders using Africa/Lagos scheduling, configurable
@@ -33,7 +36,7 @@ The requirements, verbatim from the specification:
   material. Accept: withdrawal reaches search, caches, downloads and checker; past customer files are never
   silently rewritten."
 
-## What there is today
+## What there was before this phase
 
 - **Two outboxes, one sent.**
   - Task reminders wait in `valo_reminder_outbox`. The worker sends a due one with a lease, after checking
@@ -167,9 +170,10 @@ Built (slice 1b):
   with its gates unchanged: development, test mode, and the one test recipient.
 - **The stand-in.** A controlled sender takes each message it is given and sends nothing, for the tests
   and for development without email.
-- **What stays off.** No sender reaches anyone but the development test address until the owner approves a
-  provider and a sender address. A production sender also needs a reviewed launch change, since production
-  serves only the health check.
+- **What stays off.** No sender reaches anyone but test recipients until the owner approves it. The Resend
+  sender (below) reaches only the test recipient or the allowed domains in development, and only the
+  allowed domains in staging. In production it also needs the launch and the owner's approval of live
+  email, since production serves only the health check until the launch.
 
 Built (slice 1a):
 - **The interface** (`modules/messages/message-sender.ts`). A sender is handed the message's idempotency
@@ -180,8 +184,8 @@ Built (slice 1a):
 - **The stand-in.** It sends nothing to anyone. It gives each idempotency key one reference, as a provider
   that tells a retry from a new message would. It keeps what it was handed only in a test.
 - **The worker's sender** is chosen by `VALO_MESSAGE_SENDER` as the worker starts. Unset, there is none,
-  and every message waits as `held`. `stand-in` is the only value there is. Any other value, or the
-  stand-in in production, stops the worker before it works.
+  and every message waits as `held`. `stand-in` was the only value there was until `resend` joined it
+  (below). Any other value, or the stand-in in production, stops the worker before it works.
 
 Built (slice 3b):
 - **What else a sender is handed.** A message can carry headers for its reader's mail program, labels
@@ -200,14 +204,40 @@ Built (slice 3b):
   after it is the same request.
 - **One order changed.** A reminder's link is now made before the sender looks at the address, so one
   is made for a reminder to an address Valo has stopped sending to. It goes nowhere.
-- **The outbox's own sender is still the stand-in, and nothing else.** The development mailer is not
-  offered to it: a receipt sent to the test address would be a real message of a new kind, which is the
-  owner's to approve. The mailer stays with the reminders, which are all it sends.
+- **The outbox's own sender was still the stand-in, and nothing else**, until the Resend sender (below).
+  The development mailer is not offered to it: a receipt sent to the test address would be a real
+  message of a new kind, which is the owner's to approve. The mailer stays with the reminders, which are
+  all it sends.
 - **The reminders' outbox does not record which sender took a reminder.** So outside tests a reminder is
   handed to the development mailer alone: one the stand-in took would read as sent.
 - **An answer without a reference is no acceptance.** The outbox's dispatcher takes a sender's answer
   that an address is stopped as it takes a blank reference: the message was not taken, and is offered
   again. Every message of the outbox is a necessary one.
+
+Built (the Resend sender, the owner's pull request 386 of 16 December 2026):
+- **What it is** (`modules/messages/resend-sender.ts`). A sender of the shared kind that hands each message
+  to Resend over HTTPS, with no connector, so it works on any host. `VALO_MESSAGE_SENDER=resend` chooses
+  it, and it needs a key in `RESEND_API_KEY` and a sender address in `VALO_EMAIL_FROM`. A setting it cannot
+  use stops the worker before it works. Its messages are recorded as sent by `resend`, the name the
+  reminders' development mailer and the delivery reports' provider use, so a report finds its message.
+- **Whom it reaches.** It reads the recipient identity's verified address as it sends, and keeps none; a
+  reply to someone who could not sign in goes to the address they typed (part 6).
+  `VALO_EMAIL_ALLOWLIST_DOMAINS`, when set, limits it to addresses at those domains, in any profile.
+  Without them, `VALO_EMAIL_TEST_RECIPIENT`, when set, limits it to that one address.
+  - Development needs one of the two, and staging needs the domains.
+  - Production needs neither. It sends only in a launched production that runs its worker (not the
+    web-only `VALO_WORKER_TOPOLOGY=replit-autoscale-web`), whose code holds the owner's approval of live
+    email (`LIVE_EMAIL_APPROVAL`, the [live email checklist](../valo/live-email-checklist.md)), and with
+    `VALO_LIVE_EMAIL=approved-live-email`. Until then a production worker set to it does not start, and
+    one with no sender keeps every message waiting.
+- **What it checks as it sends.** That no recovery is being rehearsed, that the recipient is allowed,
+  that an optional message's address is not one Valo stopped sending to (it then sends nothing and says
+  so), and that the key, the subject and each header are one plain line. It hands Resend the message's
+  idempotency key, and a message is offered again for 23 hours at most, inside the 24 hours Resend keeps
+  a key.
+- **Who turns it on.** Choosing it, or widening its domains or its test recipient, sends real messages,
+  which AGENTS.md keeps for the owner. Only the owner sets its key, its address and its domains.
+- **The reminders are unchanged.** The development mailer alone sends them, in development only.
 
 ### 3. Delivery and bounces (WRK-003)
 
@@ -224,9 +254,11 @@ Built (slice 2a):
 - **The webhook** (`routes/valo-email-webhook.ts`, `POST /api/webhooks/email`). It is mounted beside the
   payment webhook, before the JSON parser and sign-in: the signature is over the body exactly as it was
   sent, and the provider is no browser and no member.
-  - It answers that it is not set up unless the runtime is development and `VALO_EMAIL_WEBHOOK_SECRET`
-    holds the provider's signing secret. Only the development mailer sends through the provider, so only
-    development takes its reports.
+  - It answers that it is not set up unless the runtime takes reports (`emailWebhooksAllowed`:
+    development, staging, or a launched production whose worker runs with live email approved) and
+    `VALO_EMAIL_WEBHOOK_SECRET` holds the provider's signing secret. At first only the development mailer
+    sent through the provider, so only development took its reports. Staging and production joined with
+    the Resend sender (part 2).
   - It refuses a body whose signature does not verify, or that was signed more than five minutes from
     now. Each refusal is counted with the payment webhook's, for the alert on signature failures.
   - It keeps a report before it answers, and a report delivered twice is one report.
@@ -265,9 +297,10 @@ Built (slice 2a):
   not set up, the task records nothing, and the log and the reminders list as before.
 - **The provider** is one object (`EmailEventSource`): its name, its signature check and its reading of
   an event. Another provider needs only its own.
-- **What can have a report today.** Only the reminders' development mailer sends through the provider,
-  to one test address, so only a reminder can. A report reaches Valo only once the owner sets the
-  signing secret and gives the provider the webhook's address.
+- **What can have a report.** At first only the reminders' development mailer sent through the provider,
+  to one test address, so only a reminder could. Since the Resend sender (part 2), a message it took can
+  have one too. A report reaches Valo only once the owner sets the signing secret and gives the provider
+  the webhook's address.
 
 Built (slice 2b), suppression (`modules/messages/valo-email-suppression.ts`):
 - **What suppresses an address.** A bounce the provider calls permanent, or a complaint: the message was
@@ -558,9 +591,10 @@ Built (slice 4b), a reply by email to someone who cannot sign in, behind the own
   `FAILED_MESSAGES_DETECTED` is raised for a reply that failed: SRV-002's failed dispatch, visible to
   staff on the case and to the operator in the alerts.
 - **"Enquiry received" says whether a reply may come by email**: the acknowledgement's `replyByEmail`,
-  true only while the switch allows replies and a sender that sends real email is set up. None is yet:
-  the stand-in sends nothing, so the person is still told that Valo does not send replies by email.
-  The form's own sentence before it is sent says the same, and changes with the first real sender.
+  true only while the switch allows replies and a sender that sends real email is set up. The Resend
+  sender is one (part 2); with the stand-in, or no sender, the person is told that Valo does not send
+  replies by email. The form's own sentence before it is sent cannot know which holds, so since 16
+  December 2026 it says only that Valo says, once the message is saved, whether a reply may come by email.
 - **The processing inventory** lists the new table under support, with what it holds. Before the switch
   is set where a sender sends real email, the privacy notice must say that the address and the reply go
   to the email service; its words are the privacy owner's.
@@ -580,8 +614,9 @@ To write to Valo again, use the contact page: https://valo.example/contact
 You receive this message because a request was sent to Valo with this address. It is a reply to that request, so it has no unsubscribe link.
 ```
 
-Built (slice 4c), the daily message to the support role's members, against the stand-in sender. No
-message reaches anyone:
+Built (slice 4c), the daily message to the support role's members, against the stand-in sender, which
+sends it to no one. Through the Resend sender it goes to each member's verified address, within that
+sender's limits (part 2):
 - **Who is owed it.** Each member of support staff: an active, unexpired assignment to the support role,
   as a support action needs. Content, finance, privacy and system staff are not.
 - **When** (`oweSupportDigests`, in the worker's messages task each minute). From 08:00 on a Lagos clock,
@@ -630,7 +665,8 @@ You receive this message because you are a member of Valo's support staff. It co
   well as the notice showing there.
 - **One a day.** Several notices on one day are sent as one message.
 
-Built (slice 5), against the stand-in sender. No message reaches anyone:
+Built (slice 5), against the stand-in sender, which sends it to no one. Through the Resend sender it goes
+to the owner's verified address, within that sender's limits (part 2):
 - **Which notices are emailed** (`modules/messages/valo-notice-digests.ts`). No notice carries a mark
   saying that it is material, as the design above supposed, so the kind of notice decides:
   - every correction notice: one of the workspace's tasks, saved results, documents or purchases used
@@ -705,8 +741,8 @@ You receive this message because these changes affect what you saved, made or bo
 
 ## What does not change
 
-- **No real message leaves Valo** but the development test address until the owner approves a provider
-  and a sender.
+- **No real message leaves Valo** but to the test recipients and allowed domains its settings name,
+  until the owner approves live email in production (part 2).
 - **The reminders keep their own outbox** and its checks. They move onto the shared sender and into the
   delivery log, not into the new table.
 - **Sign-in and recovery mail** stays the identity provider's. Testing it against the provider's test
@@ -727,6 +763,7 @@ You receive this message because these changes affect what you saved, made or bo
 | 4b | Support: a reply by email to someone who cannot sign in, and its states on the case | Built, behind the owner's switch |
 | 4c | Support: the daily message to the support role's members | Built |
 | 5 | Material notices by email: one message a day to a workspace about the changes that affect it | Built |
+| Resend | The Resend sender: real email to test recipients and allowed domains outside production, and in a launched production once the owner approves live email | Built, in the owner's pull request 386 |
 
 ## The tests and the pause
 
@@ -763,8 +800,10 @@ a helper of another name would not be found.
 
 ## The owner's points
 
-1. **A provider and a sender address**, and the approval to send. Until then nothing leaves Valo but the
-   development test address. With them, the provider's signing secret for its delivery reports
+1. **Live email.** The owner chose the provider, Resend, in pull request 386. What remains is the
+   approval of live email in production, by approving the [live email checklist](../valo/live-email-checklist.md),
+   and in each place it runs the sender's settings: its key, its address, and its domains or test
+   recipient. With them, the provider's signing secret for its delivery reports
    (`VALO_EMAIL_WEBHOOK_SECRET`), and the webhook's address entered at the provider.
 2. **Replies to an unverified address**: whether staff may reply by email to the address someone gave when
    they could not sign in. It is built behind its own switch, `VALO_ACCESS_REPLIES`, which is the owner's

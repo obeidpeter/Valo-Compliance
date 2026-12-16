@@ -34,7 +34,7 @@ const PROBE_DOCUMENT = {
       {
         id: "probe-1",
         type: "paragraph",
-        text: "Synthetic text, printed to check this host's browser.",
+        text: "Synthetic text, printed to check this host's PDF renderer.",
         rows: [],
       },
     ],
@@ -43,13 +43,15 @@ const PROBE_DOCUMENT = {
   },
 };
 
-/** Which browser the renderer launches on this host: the configured one, Replit's, or Playwright's. */
+/** Which Chromium this host would launch for the source reader and the browser tests: the configured one,
+ * Replit's, or Playwright's. The PDF renderer launches none. */
 export function browserSource(launch: { executablePath?: string } = chromiumLaunchPath()) {
   if (!launch.executablePath) return "playwright";
   return launch.executablePath === REPLIT_CHROMIUM ? "replit" : "configured";
 }
 
-/** Prints the synthetic page to PDF with the export worker's own renderer, on the browser it launches. */
+/** Prints the synthetic page to PDF with the export renderer, which the API and the worker both use and
+ * which draws it in Node without a browser. */
 export async function checkBrowser(
   render: (raw: unknown, format: "pdf", revision: number) => Promise<Buffer> = renderDocument,
   close: () => Promise<void> = closeRenderer,

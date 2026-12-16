@@ -16,6 +16,7 @@ import { syntheticDocument } from "./valo-test-fixtures";
 import { completeGuidedTestData } from "./valo-guided-test-fixtures";
 import { readerContainsText } from "./valo-reader-checks";
 import { createHash } from "node:crypto";
+import { inflateSync } from "node:zlib";
 import { assertWordFileOpens } from "./word-file-check";
 import { serializeRevision } from "../modules/documents/valo-revision-codec";
 import { Document, Packer } from "docx";
@@ -162,7 +163,8 @@ test("a customer's own document prints 'Saved version', its fields by the editor
     assert.ok(other.includes("<p>Valo · Saved revision 7</p>"), mode);
     assert.ok(!other.includes(DRAFT_NOTICE), mode);
   }
-  // The Word file says the same as the page the PDF is printed from.
+  // The Word file says the same as the controlled HTML; both come from the page's description, which the
+  // PDF is drawn from too.
   const xml = strFromU8(unzipSync(await renderDocument(input, "docx", 7))["word/document.xml"]!);
   const text = xml.replace(/<[^>]+>/g, "");
   for (const part of ["Issued by: Synthetic issuer", "Issue date: 21 Nov 2026", "Valo · Saved version 7"])
@@ -245,10 +247,11 @@ test("PDFs render in isolated AST contexts without launching a browser and never
 });
 
 test("no PDF line is cut in two at a page break", async () => {
-  // Chromium prints the part of a line that crosses a page's content edge again at the top of
-  // the next page, as a sliver of glyphs a reader extracts as text. With the font's own line
-  // height this happened at some breaks (TPL-22 among the operational forms). Each document here
-  // starts with one more short paragraph, so its page breaks fall somewhere else in its lines.
+  // Chromium, which printed the PDFs until pull request 384, printed the part of a line that crossed a
+  // page's content edge again at the top of the next page, as a sliver of glyphs a reader extracts as
+  // text. With the font's own line height this happened at some breaks (TPL-22 among the operational
+  // forms). The renderer that draws them now must not do the same. Each document here starts with one
+  // more short paragraph, so its page breaks fall somewhere else in its lines.
   const { closeRenderer } = await import("./valo-render");
   const { execFile } = await import("node:child_process");
   const { mkdtemp, rm, writeFile } = await import("node:fs/promises");
@@ -477,12 +480,14 @@ test("document text that tries to fetch a URL, read a local file or run script d
 
 // Forms v2, slice 3 (docs/architecture/forms-v2.md): the renderer prints a heading and a table's
 // header row for a form that fills a template's own wording. Each of the twelve v1 forms' HTML is
-// pinned here, with the RENDER_VERSION it prints under. A change to how one of them prints changes its
-// hash, and must come with a new RENDER_VERSION. Version 6 left them unchanged: their lists have no
-// blank line. Version 7 prints the first row of their tables and of their totals as a heading row
-// (docs/architecture/editor.md), so the eight with a table changed; the four without one did not.
+// pinned here, with the RENDER_VERSION. Until version 9 the PDF was printed from this HTML, so a
+// change to how one of them printed changed its hash, and came with a new RENDER_VERSION. Version 6
+// left them unchanged: their lists have no blank line. Version 7 prints the first row of their tables
+// and of their totals as a heading row (docs/architecture/editor.md), so the eight with a table
+// changed; the four without one did not.
 // Version 8 keeps an amount or a number alone in a table's cell whole, on one line (found by the
-// golden samples, docs/architecture/acceptance-pack.md), so the five with one changed.
+// golden samples, docs/architecture/acceptance-pack.md), so the five with one changed. Version 9 draws
+// each PDF without a browser and leaves the HTML as it was; its PDFs are pinned below.
 const PRINTED_V1_HTML: Record<string, string> = {
   "TPL-01": "9f8665c7166a6d53e0c91dae8b84fa0a996dda56229f0bec03dc8a6bb32e3f51",
   "TPL-02": "9caa3954827ce6162c734bbf2311516a877cb2d5db5439fffaf86e08bc0efd44",
@@ -497,7 +502,7 @@ const PRINTED_V1_HTML: Record<string, string> = {
   "TPL-16": "2c7be59fd584c9849d2e2c8a05bf190228f3eaf32b2f2e5b82fc742e4ccfa114",
   "TPL-17": "7901009a98cc109edd89781463ed9164e48dd2e5d51d4a991b3ba767dc88ef72",
 };
-test("the twelve question forms' printed HTML is pinned with the render version it prints under", () => {
+test("the twelve question forms' controlled HTML is pinned with the render version", () => {
   for (const id of GUIDED_TEMPLATE_IDS) {
     const html = controlledHtml(
       { title: GUIDED_SPECS_V1[id].title, content: compileGuidedContent(completeGuidedTestData(id)) },
@@ -505,7 +510,66 @@ test("the twelve question forms' printed HTML is pinned with the render version 
     );
     assert.equal(createHash("sha256").update(html).digest("hex"), PRINTED_V1_HTML[id], id);
   }
-  assert.equal(RENDER_VERSION, "manual-draft-8");
+  assert.equal(RENDER_VERSION, "manual-draft-9");
+});
+
+/**
+ * What a PDF draws, without what changes from one run to the next: PDFKit stamps each file with the time
+ * it was made and an identifier made from that time, and zlib may pack the same stream into other bytes.
+ * Each stream is unpacked, the time blanked, the packed lengths dropped, and so are the table of byte
+ * offsets and the trailer that follow the last object, which hold the identifier.
+ */
+function drawnPdf(pdf: Uint8Array): Buffer {
+  const bytes = Buffer.from(pdf);
+  const parts: Buffer[] = [];
+  let at = 0;
+  for (let start = bytes.indexOf("\nstream\n"); start !== -1; start = bytes.indexOf("\nstream\n", at)) {
+    const end = bytes.indexOf("\nendstream", start);
+    assert.notEqual(end, -1, "every stream ends");
+    parts.push(bytes.subarray(at, start + 8), inflateSync(bytes.subarray(start + 8, end)));
+    at = end;
+  }
+  parts.push(bytes.subarray(at));
+  const text = Buffer.concat(parts).toString("latin1");
+  assert.ok(text.includes("\nxref\n"), "a table of byte offsets follows the objects");
+  return Buffer.from(
+    text
+      .slice(0, text.lastIndexOf("\nxref\n") + 1)
+      .replace(/\(D:\d{14}Z\)/g, "(D:)")
+      .replace(/\/Length \d+/g, "/Length"),
+    "latin1",
+  );
+}
+
+// Version 9: the renderer draws each PDF itself (PDFKit, with the DejaVu fonts), where Chromium printed
+// the HTML before. What each of the twelve v1 forms' PDF draws is pinned here, with the RENDER_VERSION it
+// prints under, as their HTML is above. A change to how one of them prints changes its hash, and must
+// come with a new RENDER_VERSION.
+const PRINTED_V1_PDF: Record<string, string> = {
+  "TPL-01": "a7b4c2c23e22468f0978696b6951305ce494f67bb39d2a6664b46889e55e1dd0",
+  "TPL-02": "734b0433ed2683f195aa53961b908228b598bc3a9172aa828b2469bedd6861d0",
+  "TPL-03": "92df81d01dcc4df04a3ef90470bf5cb816c563e237c2d4b932e881615ebf03fd",
+  "TPL-04": "faf3720c907d9ca4b064499f1f92a88f11bb09bc7f9efc0b375c7d9af2f3d9e4",
+  "TPL-05": "8f02c5d74c2462a07df4adcf65aeb87c4577fd0c814eff026a7b642fd187e7a0",
+  "TPL-08": "c57f31173ff9a23f5161ab041767f7ea6781b30d6256e528da4079e8723ce439",
+  "TPL-12": "737cdbeca9e2a46dd4643f154235e147c3ce13aea0d703608e86fb9079828060",
+  "TPL-13": "7e70f60fd06b8654c6509fc131f4b694cef157e217aaba19ddbeb6f0172dab51",
+  "TPL-14": "05397c6c44cd6f0fe1fbae3e173fb668536a697d61bb16e4bb0e54fbaa144dce",
+  "TPL-15": "68e0a319ece76c40da19d94bf4193b79459a52e7d5714966a2b7972b914629a8",
+  "TPL-16": "e4932f8dd92c5785286fea6f23d4efd57c40eabaf524c0e20797e90fa86abbb5",
+  "TPL-17": "f46b9e7e6ef97f31ad6a3e326571b43a10a1b856f28af412f58f8562e856b436",
+};
+test("the twelve question forms' PDFs are pinned by what they draw, with the render version they print under", async () => {
+  for (const id of GUIDED_TEMPLATE_IDS) {
+    const pdf = await renderDocument(
+      { title: GUIDED_SPECS_V1[id].title, content: compileGuidedContent(completeGuidedTestData(id)) },
+      "pdf",
+      3,
+      "business_finished",
+    );
+    assert.equal(createHash("sha256").update(drawnPdf(pdf)).digest("hex"), PRINTED_V1_PDF[id], id);
+  }
+  assert.equal(RENDER_VERSION, "manual-draft-9");
 });
 test("pure-Node AST PDF renderer produces valid PDF buffers for all twelve guided forms without launching a browser", async () => {
   const { rendererStatistics } = await import("./valo-render");

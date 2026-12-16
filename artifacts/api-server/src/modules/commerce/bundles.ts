@@ -13,7 +13,8 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
  * its templates, amount, licence and tax treatment, so a version is recorded only with their approval
  * reference and the checksum of the exact terms they approved. A version never changes in place: the next
  * one closes it when it starts, once, and the change log keeps both (migration bundle_guards). Recording a
- * bundle takes no payment, and checkout does not offer bundles yet.
+ * bundle takes no payment. Checkout offers a version in effect while each of its templates is on sale
+ * (slice 4c).
  */
 
 /** Why a template cannot be in a bundle. */

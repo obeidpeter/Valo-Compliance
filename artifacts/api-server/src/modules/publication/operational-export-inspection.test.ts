@@ -34,7 +34,7 @@ before(async () => {
     pdf: await renderDocument(source.document, "pdf", 100, "template_sample"),
   };
 });
-test("actual DOCX and Chromium PDF preserve the complete exact candidate and required notices", async () => {
+test("actual DOCX and PDF preserve the complete exact candidate and required notices", async () => {
   const report = await inspectOperationalExports(candidate, files);
   assert.equal(report.passed, true, JSON.stringify(report));
   assert.equal(report.formats.docx.missingTextHashes.length, 0);

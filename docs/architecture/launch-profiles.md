@@ -67,7 +67,7 @@ on a staging database, development with a deployment marker, or a value the code
 | Private files | `valo/development/…` | `valo/staging/…`, under a root of its own | `valo/production/…` |
 | Sign-in | the provider's test instance | an instance of its own, in test mode; only synthetic identities may sign in | the provider's live instance |
 | Payments | Paystack test key with the sandbox switch | Paystack test key only; a live key refuses to start | none until the owner approves live payments |
-| Messages | the development mailer or the stand-in | the stand-in only | none until the owner approves an email provider |
+| Messages | the development mailer for reminders; the stand-in or the Resend sender, to the test recipient or the allowed domains | the stand-in, or the Resend sender to the allowed domains | none until the owner approves live email, then the Resend sender |
 | Customer AI | the owner's standing allowance (decision 0021) | off, unless the owner records an allowance for staging | off until the owner approves a budget |
 | Who can reach it | the development site | everything, behind sign-in, kept out of search engines | the health check only, until the launch change |
 
@@ -87,7 +87,7 @@ keeps everything it has today.
 | Customer features | reading the catalogue, saved templates, documents, files and exports, the workspace's data download, tasks and reminders, support, the requirements check | yes | yes | after the launch change |
 | Privacy | starting, resuming and reconciling an erasure | yes | the owner's decision (below) | from the launch change, before any customer signs up |
 | Payments | checkout, payment events, refunds, disputes and reconciliation | test mode | test mode | live, only after the owner approves live payments |
-| Messages | the outbox and its dispatcher | mailer or stand-in | stand-in | only after the owner approves a provider |
+| Messages | the outbox and its dispatcher | mailer, stand-in or Resend | stand-in or Resend, to the allowed domains | the Resend sender, only after the owner approves live email |
 | Customer AI | the drafting assistant | the standing allowance | only under an allowance the owner records for staging | only after the owner approves a budget |
 | Operational jobs | the eleven jobs above, on the queue's schedule | yes | yes, with the providers above; the sources', the guidance's and the preparations' jobs only with the content tools | only those whose provider the owner approved, from the launch change |
 | Content and owner tools | the publisher, the staff library, the owner's sign-offs and checks, prices, bundles and settings, the source register and reviews, acceptance reviews, retained drafts | yes | the owner's decision (below) | the owner's decision (below) |

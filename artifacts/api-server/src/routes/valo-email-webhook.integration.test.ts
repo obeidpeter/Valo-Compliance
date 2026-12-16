@@ -235,7 +235,7 @@ test(
       );
 
       await t.test(
-        "the webhook is no way round sign-in, answers nothing to a browser's read, and is off outside development",
+        "the webhook is no way round sign-in, answers nothing to a browser's read, and is off where the runtime takes no reports",
         async () => {
           const read = await fetch(base + "/api/webhooks/email");
           assert.ok([401, 404].includes(read.status), String(read.status));

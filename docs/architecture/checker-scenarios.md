@@ -127,7 +127,10 @@ that tests a hold meets it like this:
   information needed). The research note and the corpus say commercial reuse ends the exception
   (Likely relevant). The check gives the weaker result, not an exemption.
 - **The record of differences** (`corpusDifferences` in `modules/rules/checker-corpus.ts`) names
-  each of the nine, the result the check gives, whose result it is and why. The test fails when any
+  each case that still differs, the result the check gives, whose result it is and why: nine on
+  25 November, five for the prepared rules since 14 December. `corpusDifferencesFor` adds those a
+  version signed with an earlier calculation still gives: NAFDAC-009, -012 and -016 for the earlier
+  product calculation, and NDPA-009 for the earlier privacy one. The test fails when any
   case's result moves away from the record, or comes back to the expected one. So a change is seen,
   and the record is updated with it. Nothing in the record accepts a result.
 - **The mapping is the check's.** Every fact a case gives is answered, put in the check's words or
@@ -140,8 +143,8 @@ that tests a hold meets it like this:
 - **The test needs no binding that runs out.** The rules' copies are dated from the amendment
   records' latest search, and the research notes are bound to the prepared rules' own sources, as the
   check binds them.
-- **RUL-008 is not accepted.** "All critical results and exclusions pass" is not met while nine
-  differ, and the AI challenge has not run.
+- **RUL-008 is not accepted.** "All critical results and exclusions pass" is not met while any case
+  differs (nine on 25 November, five for the prepared rules now), and the AI challenge has not run.
 
 **Slice 2a: the challenge's preparer.**
 - **One request for each case of a released rule**, for the challenge lane: the case's answers as

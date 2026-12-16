@@ -55,6 +55,7 @@ export {
   type SenderAnswer,
 } from "./message-sender";
 export {
+  RESEND_API,
   RESEND_REPLAY_WINDOW_MS,
   RESEND_SENDER,
   createPortableResendSender,

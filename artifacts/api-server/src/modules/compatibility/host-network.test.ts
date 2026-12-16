@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { apiUrlFromPublishableKey } from "@clerk/shared/apiUrlFromPublishableKey";
 import { PAYSTACK_API } from "../commerce/valo-paystack-contract";
+import { RESEND_API } from "../messages/resend-sender";
 import { CLERK_BACKEND_API, CLERK_FAPI } from "../../platform/signin-hosts";
 import { checkDomain, checkProviders, checkSignin, NETWORK_TIMEOUT_MS, type Fetch } from "./host-network";
 
@@ -225,25 +226,36 @@ test("the providers check asks each provider the configuration names at its API'
   const env = {
     PAYSTACK_SECRET_KEY: "sk_test_synthetic",
     CLERK_SECRET_KEY: "sk_test_synthetic",
+    RESEND_API_KEY: "re_synthetic_0000000000000000",
     VALO_EXTERNAL_MONITORING: "healthchecks",
     VALO_WORKER_MONITOR_URL: "https://hc-ping.com/33333333-3333-4333-8333-333333333333",
     VALO_OPERATIONS_MONITOR_URL: "https://hc-ping.com/44444444-4444-4444-8444-444444444444",
   };
   const paystackHost = new URL(PAYSTACK_API).host;
+  const resendHost = new URL(RESEND_API).host;
+  assert.equal(resendHost, "api.resend.com");
   const all = standIn((url) => new Response(null, { status: url.startsWith(PAYSTACK_API) ? 200 : 401 }));
   const result = await checkProviders(env, all.fetcher);
   assert.deepEqual(result, {
     check: "providers",
     passed: true,
-    detail: { [paystackHost]: 200, [new URL(CLERK_BACKEND_API).host]: 401, "hc-ping.com": 401 },
+    detail: {
+      [paystackHost]: 200,
+      [new URL(CLERK_BACKEND_API).host]: 401,
+      [resendHost]: 401,
+      "hc-ping.com": 401,
+    },
   });
   assert.deepEqual(
     all.asked.map((a) => a.url),
-    [`${PAYSTACK_API}/`, `${CLERK_BACKEND_API}/`, "https://hc-ping.com/"],
+    [`${PAYSTACK_API}/`, `${CLERK_BACKEND_API}/`, `${RESEND_API}/`, "https://hc-ping.com/"],
   );
   plain(all.asked);
   // No key goes out, and neither check's address, which would count as a ping.
-  assert.doesNotMatch(JSON.stringify([all.asked, result]), /sk_test_synthetic|33333333|44444444/);
+  assert.doesNotMatch(
+    JSON.stringify([all.asked, result]),
+    /sk_test_synthetic|re_synthetic|33333333|44444444/,
+  );
   // The backend address is the one the sign-in provider's SDK uses for a production instance.
   assert.equal(
     apiUrlFromPublishableKey(publishableKey("live", "clerk.valo.example.invalid")),
@@ -256,7 +268,12 @@ test("the providers check asks each provider the configuration names at its API'
   assert.deepEqual(await checkProviders(env, serverError.fetcher), {
     check: "providers",
     passed: false,
-    detail: { [paystackHost]: 503, [new URL(CLERK_BACKEND_API).host]: 200, "hc-ping.com": 200 },
+    detail: {
+      [paystackHost]: 503,
+      [new URL(CLERK_BACKEND_API).host]: 200,
+      [resendHost]: 200,
+      "hc-ping.com": 200,
+    },
   });
   // So does one that cannot be reached.
   const oneDown = standIn((url) =>
@@ -267,11 +284,21 @@ test("the providers check asks each provider the configuration names at its API'
   assert.deepEqual(await checkProviders(env, oneDown.fetcher), {
     check: "providers",
     passed: false,
-    detail: { [paystackHost]: 200, [new URL(CLERK_BACKEND_API).host]: "ECONNREFUSED", "hc-ping.com": 503 },
+    detail: {
+      [paystackHost]: 200,
+      [new URL(CLERK_BACKEND_API).host]: "ECONNREFUSED",
+      [resendHost]: 503,
+      "hc-ping.com": 503,
+    },
   });
   // Only what the configuration names is asked; nothing named, or a monitor address that is not one, fails.
   const monitorOnly = standIn(() => new Response(null, { status: 200 }));
-  const { PAYSTACK_SECRET_KEY: _paystack, CLERK_SECRET_KEY: _clerk, ...monitored } = env;
+  const {
+    PAYSTACK_SECRET_KEY: _paystack,
+    CLERK_SECRET_KEY: _clerk,
+    RESEND_API_KEY: _resend,
+    ...monitored
+  } = env;
   assert.deepEqual((await checkProviders(monitored, monitorOnly.fetcher)).detail, { "hc-ping.com": 200 });
   assert.deepEqual(
     monitorOnly.asked.map((a) => a.url),

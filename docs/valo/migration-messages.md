@@ -30,9 +30,11 @@ the table first:
 - the two readings of messages, waiting and failed, cannot be taken, so the alert list shows
   `MESSAGES_PROBE_UNAVAILABLE` and `FAILED_MESSAGES_PROBE_UNAVAILABLE` until the migrations are applied.
 
-**No message reaches anyone.** The only sender is a stand-in that sends nothing, and it is off unless
-`VALO_MESSAGE_SENDER=stand-in` is set for the worker. Unset, each message waits as `held`, with the reason
-`SENDER_NOT_CONFIGURED`. A real sender waits for the owner's approval of a provider and a sender address.
+**No message reaches anyone unless the owner chooses a sender.** Without `VALO_MESSAGE_SENDER` set for the
+worker, each message waits as `held`, with the reason `SENDER_NOT_CONFIGURED`. `stand-in` sends nothing.
+`resend`, since the owner's pull request 386, sends real email: outside production only to the allowed
+domains or, in development, the one test recipient, and in production only once the owner approves live
+email ([messages](../architecture/messages.md), part 2).
 
 **The worker gains a scheduled task, `messages`.** Each minute it offers each due message to the
 configured sender. A database whose worker schedules were set up before this change gets the new task
@@ -109,7 +111,8 @@ looks for the tables first:
 **No report arrives unless the owner sets it up.** The webhook is off unless
 `VALO_EMAIL_WEBHOOK_SECRET` holds the provider's signing secret, and the provider sends nothing until the
 webhook's address is entered there. Both are the owner's to do (the design's point 1). Only the
-reminders' development mailer sends through the provider, to one test address, so only a reminder can have
+reminders' development mailer, to one test address, and the Resend sender, where the owner chose it, send
+through the provider, so only a reminder, or a message or support email the Resend sender took, can have
 a report.
 
 1. Confirm the database is at the message grants migration:
@@ -261,8 +264,8 @@ that is owed such a message answers with an error. So apply both in one sitting.
 
 **The first run catches up a week.** Once both are applied, the task records a day for each workspace
 with a correction, a changed requirement or a withdrawn template in the last seven days, one message for
-each day. No message reaches anyone: with no sender set each waits as `held`, and with the stand-in each
-is recorded as not emailed.
+each day. With no sender set each waits as `held`, and with the stand-in each is recorded as not emailed.
+Only where the owner chose the Resend sender is each emailed, within its limits (the design, part 2).
 
 1. Confirm the database is at the suppression check migration:
    `SELECT to_regprocedure('valo_email_address_suppressed(text[], text[])')` is not null, and

@@ -74,7 +74,7 @@ test("a failed write clears any previous handoff and reports failure before navi
   assert.equal(store.size(), 0);
 });
 
-test("default browser storage persists across tabs via localStorage and clears both storages on sign-out", () => {
+test("default browser storage keeps the handoff in this tab only, never in localStorage, and clears both storages on sign-out", () => {
   const local = memoryStorage();
   const session = memoryStorage();
   const prevLocal = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
@@ -88,19 +88,33 @@ test("default browser storage persists across tabs via localStorage and clears b
       amountText: "1000000",
     };
     assert.equal(stashCheckerHandoff(payload), true);
-    assert.equal(local.size(), 1);
-    assert.equal(session.size(), 0);
+    assert.equal(session.size(), 1);
+    assert.equal(local.size(), 0);
     assert.deepEqual(peekCheckerHandoff(), payload);
 
-    // Legacy sessionStorage handoffs still read when localStorage is empty, and clear removes both.
-    session.setItem("valo-checker-handoff-v1", local.getItem("valo-checker-handoff-v1")!);
-    local.removeItem("valo-checker-handoff-v1");
-    assert.deepEqual(peekCheckerHandoff(), payload);
+    // A copy an earlier build kept in localStorage is removed unread and never stands in for this tab's.
+    local.setItem("valo-checker-handoff-v1", session.getItem("valo-checker-handoff-v1")!);
+    session.removeItem("valo-checker-handoff-v1");
+    assert.equal(peekCheckerHandoff(), null);
+    assert.equal(local.size(), 0);
 
+    // Sign-out clears this tab's copy and any copy an earlier build kept in localStorage.
     assert.equal(stashCheckerHandoff(payload), true);
+    local.setItem("valo-checker-handoff-v1", session.getItem("valo-checker-handoff-v1")!);
     clearCheckerHandoff();
     assert.equal(local.size(), 0);
     assert.equal(session.size(), 0);
+
+    // Where tab storage cannot be opened, nothing is kept: the answers never fall back to localStorage.
+    Object.defineProperty(globalThis, "sessionStorage", {
+      get() {
+        throw new Error("Synthetic storage denied");
+      },
+      configurable: true,
+    });
+    assert.equal(stashCheckerHandoff(payload), false);
+    assert.equal(local.size(), 0);
+    assert.equal(readCheckerHandoff(), null);
   } finally {
     if (prevLocal) Object.defineProperty(globalThis, "localStorage", prevLocal);
     else delete (globalThis as Record<string, unknown>).localStorage;

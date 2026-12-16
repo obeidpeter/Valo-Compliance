@@ -350,7 +350,11 @@ test("a visitor can keep an unfinished check before sign-in, or stay on it when 
         await dialog.getByRole("button", { name: "Continue without my answers" }).click();
       }
       await expect(page).toHaveURL(/\/sign-in\?start=requirements$/);
-      const stored = await page.evaluate<string | null>("localStorage.getItem('valo-checker-handoff-v1')");
+      const stored = await page.evaluate<string | null>("sessionStorage.getItem('valo-checker-handoff-v1')");
+      assert.equal(
+        await page.evaluate<string | null>("localStorage.getItem('valo-checker-handoff-v1')"),
+        null,
+      );
       if (blocked) assert.equal(stored, null);
       else assert.equal(JSON.parse(stored!).facts.legalForm, "limited_company");
     } finally {
@@ -1594,7 +1598,7 @@ test("no signed-out screen shows one of the project's own words that the word li
   assert.deepEqual(problems, []);
 });
 
-test("someone who cannot sign in is told before writing that no reply is emailed yet, and the saved message says what has not happened", async () => {
+test("someone who cannot sign in is told before writing that the saved message says whether a reply may come by email, and the saved message says what has not happened", async () => {
   const sent: unknown[] = [];
   const { page, errors, unknown, close } = await app.desktop(
     "/account-access",
@@ -1622,7 +1626,7 @@ test("someone who cannot sign in is told before writing that no reply is emailed
     await ready(page);
     // Before anything is written.
     await expect(page.getByTestId("text-access-limits")).toHaveText(
-      "A member of Valo's staff reads your message. Valo does not send replies by email yet, and no time for a reply is promised.",
+      "A member of Valo's staff reads your message. Once it is saved, Valo says whether a reply may come by email, and no time for a reply is promised.",
     );
     await page.getByTestId("input-access-email").fill("synthetic-visitor@example.test");
     await page.getByTestId("input-access-message").fill("Synthetic message: I cannot sign in to my account.");

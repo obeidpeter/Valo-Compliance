@@ -40,7 +40,8 @@ mark, so a 40-row invoice prints its column names on the first page only. A cust
 have a heading row at all: the server refuses `headerRows` on a typed document. No test renders a table
 over several pages and looks for its heading on each.
 
-**Files that open.** The Word file is made by the `docx` package and the PDF by Chromium's print. The
+**Files that open.** The Word file is made by the `docx` package and the PDF by Chromium's print (since
+the owner's pull request 384, by PDFKit, drawn in Node from the page's description). The
 tests check that a Word file is a zip with a document part, a table and a header, and that `unzip` can
 read it. Nothing checks the file against the rules Word itself enforces, and no second program opens
 it.
@@ -90,7 +91,8 @@ from its document part, and the PDF's with `pdftotext`.
   the server accepts `headerRows: 1` on any table, as it does on a form's. A table without the mark
   prints its first row once, as today.
 - Word repeats a heading row at the top of each page (`w:tblHeader`), and the PDF does too (`thead`), as
-  both already do for a v2 form's table.
+  both already do for a v2 form's table. Since pull request 384 the PDF's renderer draws the heading row
+  again itself at the top of each page a table continues on.
 
 The check renders a 40-row table of each kind to a PDF of several pages, and reads each page's text: the
 heading row is at the top of every page. In the Word file, exactly the heading row is marked to repeat.

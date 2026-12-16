@@ -166,7 +166,7 @@ export async function getExport(
   if (!row) throw new ValoProblem(404, "This file was not found.");
   if (
     allowRecovery &&
-    (!workerPaused() || row.job.format === "docx") &&
+    (!workerPaused() || row.job.format === "docx" || row.job.format === "pdf") &&
     ["queued", "running", "retrying"].includes(row.job.status) &&
     Date.now() - row.job.updatedAt.getTime() > EXPORT_LEASE_MS
   ) {
@@ -204,7 +204,7 @@ export async function listExports(
     let recovered = 0;
     for (const { job } of rows)
       if (
-        (!workerPaused() || job.format === "docx") &&
+        (!workerPaused() || job.format === "docx" || job.format === "pdf") &&
         ["queued", "running", "retrying"].includes(job.status) &&
         Date.now() - job.updatedAt.getTime() > EXPORT_LEASE_MS
       )

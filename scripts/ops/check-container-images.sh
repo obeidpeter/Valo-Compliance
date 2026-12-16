@@ -56,7 +56,29 @@ for image in "$api" "$web"; do
 done
 rm -f "$listing"
 
-echo "The API image renders a PDF with its own Chromium, libraries and fonts."
+# The API draws its PDFs in Node with PDFKit and the DejaVu fonts (lib/pdf-ast-renderer.ts), which the
+# bundle leaves outside it, so the image must hold both, as the API's own folder resolves them.
+echo "The API image draws a PDF as the API does, with PDFKit and the DejaVu fonts."
+docker run --rm --network none "$api" node --input-type=module -e '
+  import { createRequire } from "node:module";
+  import { readFileSync } from "node:fs";
+  const { default: PDFDocument } = await import("pdfkit");
+  const require = createRequire(`${process.cwd()}/`);
+  const doc = new PDFDocument({ size: "A4" });
+  const chunks = [];
+  doc.on("data", (chunk) => chunks.push(chunk));
+  const ended = new Promise((resolve) => doc.on("end", resolve));
+  for (const name of ["DejaVuSans", "DejaVuSans-Bold", "DejaVuSerif", "DejaVuSerif-Bold"])
+    doc.registerFont(name, readFileSync(require.resolve(`dejavu-fonts-ttf/ttf/${name}.ttf`)));
+  doc.font("DejaVuSans").text("Synthetic container check. Naira ₦ and accents é.");
+  doc.end();
+  await ended;
+  const pdf = Buffer.concat(chunks);
+  if (pdf.subarray(0, 5).toString("latin1") !== "%PDF-") throw new Error("PDFKit did not produce a PDF");
+  console.log(`Drew a ${pdf.length}-byte PDF.`);
+'
+
+echo "The API image's own Chromium, which reads official sources' pages, starts and prints a page with its libraries and fonts."
 docker run --rm --network none "$api" node --input-type=module -e '
   import { chromium } from "playwright";
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE_PATH });

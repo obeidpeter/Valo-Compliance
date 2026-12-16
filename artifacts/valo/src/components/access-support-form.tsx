@@ -246,10 +246,11 @@ export function AccessSupportForm({
         />
       </div>
       {/* Said before the message is written, not only after it is saved: someone who cannot sign in
-          has nowhere else to read a reply. */}
+          has nowhere else to read a reply. Whether one may come by email depends on the server's
+          settings, which only the saved message's answer knows (docs/architecture/messages.md, part 6). */}
       <p className="text-sm text-muted-foreground" data-testid="text-access-limits">
-        A member of Valo's staff reads your message. Valo does not send replies by email yet, and no time for
-        a reply is promised.
+        A member of Valo's staff reads your message. Once it is saved, Valo says whether a reply may come by
+        email, and no time for a reply is promised.
       </p>
       <p className="text-sm text-muted-foreground">
         Read{" "}

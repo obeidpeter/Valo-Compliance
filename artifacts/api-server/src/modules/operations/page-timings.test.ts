@@ -96,7 +96,7 @@ test("counts the database could not take are put back and added to, and no more 
   assert.deepEqual([...new Set(counts.take().map((row) => row.day))].sort(), ["2026-12-03", "2026-12-04"]);
 });
 
-test("the counts are added to the database's in one statement, and kept when the database cannot take them", async () => {
+test("the counts are added to the database's in one statement, and kept when the database cannot be reached", async () => {
   const calls: { text: string; values: unknown[] }[] = [];
   const rows: PageTimingRow[] = [
     { day: "2026-12-03", page: "/", device: "phone", measure: "lcp", bucket: 2, visits: 3 },

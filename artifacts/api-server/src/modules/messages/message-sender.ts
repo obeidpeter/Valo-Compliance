@@ -89,8 +89,8 @@ export async function offerToSender(
 }
 
 /**
- * Whether the worker's sender sends real email: only a sender other than the stand-in does, and none exists
- * yet. A setting the worker refuses sends nothing either.
+ * Whether the worker's sender sends real email: only a sender other than the stand-in does, which is the
+ * Resend sender. A setting the worker refuses sends nothing either.
  */
 export function senderSendsEmail(env: NodeJS.ProcessEnv = environment()) {
   try {

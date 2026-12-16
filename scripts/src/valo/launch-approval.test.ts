@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { LAUNCH_APPROVAL, type LaunchApproval } from "@workspace/valo-core/launch-approval";
+import { LIVE_EMAIL_APPROVAL, type LiveEmailApproval } from "@workspace/valo-core/live-email-approval";
 import {
   LIVE_PAYMENTS_APPROVAL,
   type LivePaymentsApproval,
@@ -124,4 +125,62 @@ test("the live payments checklist says what live payments open, what stays shut 
   );
   // The launch checklist sends the owner to this one for payments.
   assert.ok(checklist.includes("[live payments checklist](live-payments-checklist.md)"));
+});
+
+// docs/architecture/messages.md, part 2: the owner's approval of live email in production is read the same way.
+const emailChecklist = readFileSync(join(repositoryRoot, "docs/valo/live-email-checklist.md"), "utf8");
+
+test("an approval of live email names the day and its own checklist's exact text, and no other approval stands for it", () => {
+  const asLaunch = (approval: LiveEmailApproval | null): LaunchApproval | null => approval;
+  assert.deepEqual(approvalProblems(asLaunch(LIVE_EMAIL_APPROVAL), emailChecklist), []);
+  const approval: LiveEmailApproval = {
+    approves: "live-email",
+    approvedOn: "2026-12-16",
+    checklistSha256: sha256(emailChecklist),
+  };
+  assert.deepEqual(approvalProblems(approval, emailChecklist), []);
+  assert.deepEqual(approvalProblems(approval, emailChecklist.replace("DMARC", "dmarc")), [
+    "checklistSha256 is not the checklist's own",
+  ]);
+  // Neither the launch checklist's hash nor the live payments checklist's is an approval of live email.
+  for (const other of [checklist, paymentsChecklist]) {
+    assert.deepEqual(approvalProblems({ ...approval, checklistSha256: sha256(other) }, emailChecklist), [
+      "checklistSha256 is not the checklist's own",
+    ]);
+    assert.notEqual(sha256(other), sha256(emailChecklist));
+  }
+});
+
+test("live email is not approved: production emails no one until the owner approves its checklist", () => {
+  // Only the owner's explicit, current approval of docs/valo/live-email-checklist.md's exact text changes this.
+  assert.equal(LIVE_EMAIL_APPROVAL, null);
+});
+
+test("the live email checklist says what live email opens, what stays shut and what the owner confirms first", () => {
+  for (const heading of [
+    "## What live email opens, in a launched production only",
+    "## What stays shut",
+    "## What the owner confirms first",
+  ])
+    assert.ok(emailChecklist.includes(`\n${heading}\n`), heading);
+  for (const shut of ["Task reminders:", "Marketing email:", "Replies by email", "Opens and clicks:"])
+    assert.ok(emailChecklist.includes(`- ${shut}`), shut);
+  for (const confirmed of [
+    "The launch:",
+    "The sender:",
+    "The key:",
+    "The limits:",
+    "The webhook:",
+    "The processor:",
+    "The privacy notice:",
+    "The words:",
+    "The first message:",
+  ])
+    assert.ok(emailChecklist.includes(confirmed), confirmed);
+  assert.ok(
+    emailChecklist.includes("`LIVE_EMAIL_APPROVAL` (`lib/valo-core/src/live-email-approval.ts`) is null"),
+  );
+  // The launch and live payments checklists send the owner to this one for email.
+  assert.ok(checklist.includes("[live email checklist](live-email-checklist.md)"));
+  assert.ok(paymentsChecklist.includes("[live email checklist](live-email-checklist.md)"));
 });

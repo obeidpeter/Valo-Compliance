@@ -17,7 +17,8 @@ handover list remain obligations even where implementation has not begun.
 Next.js/TypeScript/Tailwind, PostgreSQL/Drizzle, managed Clerk, private Replit App
 Storage, pg-boss and a separate worker remain the selected stack. `docx` and
 Playwright with the installed Chromium generate real files from one saved JSON
-revision. No filesystem-storage, fake queue, simulated identity or PDF substitute
+revision. (Since the owner's pull request 384 of 16 December 2026, PDFKit with
+the DejaVu fonts draws the PDFs in Node, without a browser.) No filesystem-storage, fake queue, simulated identity or PDF substitute
 was introduced. Actual installed versions and package licence declarations are
 captured in the evidence report; licence metadata is not a legal approval.
 
@@ -43,7 +44,9 @@ time; historic hashes are not rewritten. Paragraphs, lists, tables and controlle
 formatting render to editable OOXML or A4 PDF. Notices appear in both formats.
 
 PDF accepts no uploaded HTML, disables JavaScript/service workers and aborts
-network requests. Escaped text is not executable markup. Independent renderer
+network requests. Escaped text is not executable markup. (Since pull request 384
+the PDF is drawn in Node from typed blocks: it reads no HTML, runs no script and
+makes no network request.) Independent renderer
 hardening and deployed process/network isolation remain security proof gaps.
 
 Private bytes are uploaded and read back before a transaction marks the job ready

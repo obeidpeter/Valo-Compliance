@@ -6,7 +6,8 @@ in the journal, and apply in the journal's order. They have not been applied to 
 database yet.
 
 - **`20261129201736_sale_policies`** creates the table `valo_sale_policies`: each version of a sale policy, of
-  which there is one today, `refunds`, with its label, its words, their SHA-256, the approval's reference and
+  which there was one when this migration was written, `refunds` (`20261215075933_dec15_dispute_policy_and_hotpath_indexes`
+  later also allows `dispute`), with its label, its words, their SHA-256, the approval's reference and
   when it starts and ends. It names its indexes and checks as the schema does:
   `valo_sale_policies_open_unique` (at most one version of a policy has no end),
   `valo_sale_policies_version_unique` (a label is used once), and the checks

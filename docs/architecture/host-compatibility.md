@@ -42,10 +42,12 @@ comma-separated list of checks, so that CI can run the ones that need no network
 
 The checks:
 
-1. **`browser`.** Renders a synthetic document to PDF with the export worker's own renderer
-   (`renderDocument`), on the Chromium that `chromiumLaunchPath` chooses on that host, and passes when
-   the bytes are a PDF. The detail names which browser was used (the configured path, Replit's, or
-   Playwright's) and how long the render took.
+1. **`browser`.** Renders a synthetic document to PDF with the export renderer (`renderDocument`), and
+   passes when the bytes are a PDF. Until the owner's pull request 384 of 16 December 2026 the renderer
+   printed on the Chromium that `chromiumLaunchPath` chooses on that host; it now draws the PDF in Node
+   with PDFKit and launches no browser. The detail still names which Chromium that host would launch
+   (the configured path, Replit's, or Playwright's), which the source reader uses, and how long the
+   render took.
 2. **`database`.** Reads `max_connections`, the slots reserved for superusers and, from PostgreSQL 16,
    for roles with `pg_use_reserved_connections`, and the connections open now. It passes when the
    connections the serving processes may open fit within what is left: for the API and each worker
@@ -68,8 +70,9 @@ The checks:
    owner's sign-in on the host after launch.
 5. **`providers`.** For each provider the configuration names, one request without a credential to its
    API's host: Paystack when `PAYSTACK_SECRET_KEY` is set, the sign-in provider's backend when
-   `CLERK_SECRET_KEY` is, and the monitoring service's ping host (never a check's own address, which
-   would count as a ping) when the monitor addresses are. It passes on any HTTP answer below 500 within
+   `CLERK_SECRET_KEY` is, the email provider when `RESEND_API_KEY` is (since 16 December 2026, after the
+   Resend sender of the owner's pull request 386), and the monitoring service's ping host (never a check's
+   own address, which would count as a ping) when the monitor addresses are. It passes on any HTTP answer below 500 within
    ten seconds: the host resolves, its certificate is valid, and the host's network lets the call out.
    Nothing is charged, sent or recorded at a provider by an unauthenticated request.
 
@@ -99,8 +102,8 @@ The probe never changes the configuration to make a check pass.
   configuration's own code). It prints only the command's own reason for a refusal, never a driver's
   message.
 - **The checks** (`modules/compatibility`). `browser` prints the synthetic page with `renderDocument`
-  and closes the renderer's browser after, whatever happened; its detail names the browser's source and
-  the time. `database` reads the limit and the reserved slots, and counts, for the API and each worker
+  and calls the renderer's close hook after, whatever happened, though since pull request 384 it has no
+  browser to close; its detail names the source of the Chromium this host would launch, and the time. `database` reads the limit and the reserved slots, and counts, for the API and each worker
   replica, both main pools at their configured sizes, the drafting and review logins' pools, the
   erasure's lock pool and, in the worker, the queue's own pool, with five connections for the operator's
   commands: 60 with the defaults, which a server of PostgreSQL's default 100 holds. An error is reported
@@ -133,6 +136,8 @@ command's refusals and its failed check; and the two drills.
   (PAY-010); the providers check loads the commerce module only when a Paystack key is set, and the R1
   boundary test now also requires that only the contract, the probe and the test stand-ins read the
   address. The sign-in provider's two addresses are `platform/signin-hosts.ts`, which the proxy uses too.
+  The email provider's is the Resend sender's (`RESEND_API`), and the check loads the messages module only
+  when its key is set.
 - **Errors** are reported by their code: their own, their cause's, as a failed fetch carries one
   (`ENOTFOUND`, `ECONNREFUSED`, `CERT_HAS_EXPIRED`), or a message that is itself a code, as the codebase's
   own checks throw; otherwise by their kind, such as `TimeoutError`. Never another message.

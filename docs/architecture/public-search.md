@@ -59,8 +59,10 @@ item has every word came second, and is under "The closest items" below.
   policy" for "privacy notice".
 - **An everyday word finds what the site files it under**: "hotel" finds the hospitality pages, "lawyer"
   the legal category and "VAT" the tax items. The site's own word finds nothing more for it. There are
-  125 such words: what a document is called, people and advisers, the short names of registration, tax
-  and data protection, and kinds of business by industry.
+  141 such words: what a document is called, people and advisers, kinds of business by industry, and the
+  names and short names of registration, tax, data protection, pensions and other payroll schemes,
+  product registration and standards, consumer protection, money laundering checks, trade marks and
+  customs.
 - **A word that says only that the searcher is a business** (company, business, firm, startup and five
   more) rules no item out when the search has other words, and counts for an item that has it:
   "construction company" finds the construction page, and "company annual returns" still puts the

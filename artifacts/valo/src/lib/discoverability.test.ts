@@ -156,7 +156,7 @@ test("public pages get a title, description and canonical URL; private or unknow
     // Support and account access help are public pages too, so each is titled for what it is.
     assert.equal((await page("support")).title, "Report a problem — Valo");
     assert.equal((await page("account-access")).title, "Trouble signing in — Valo");
-    // A released item's page is its own server-rendered route, titled as the API's discovery lists it.
+    // A released item's page is its own server-rendered route, titled from the API's read of that item.
     const template = (slug: string) => templateMetadata({ params: Promise.resolve({ slug }) });
     assert.deepEqual(await template("synthetic-invoice"), {
       metadataBase: new URL(origin),

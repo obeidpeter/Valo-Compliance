@@ -352,7 +352,8 @@ and 3b, the access rule that each order records.
     a preview of the exact terms, the templates they name and their checksum; a recording given that
     checksum, with the owner's own sign-in as the approval's author. The System area shows the panel below
     the prices. It lists each bundle's open and scheduled versions and the premium templates a bundle may
-    hold, each marked when it is not on sale now, and says that checkout does not offer bundles yet.
+    hold, each marked when it is not on sale now, and says that a bundle on sale appears on Pricing, on
+    its templates' pages and at checkout, and that recording one takes no payment.
 - **4c, buying a bundle** (built).
   - **What is offered.** Checkout offers a bundle's version in effect while each of its templates has a
     released edition that is neither held nor overdue for its review, and not to a workspace that already

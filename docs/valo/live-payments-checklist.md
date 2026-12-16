@@ -28,7 +28,8 @@ to a launched production: development and staging take Paystack's test payments 
 - Refunds of live orders, until Valo's own refund policy is recorded: until then a live order's refund is not asked
   for on the purchases screen, which says to contact support about it. Once a version is in effect, a live order's
   refund is asked for under it, and finance approves one only under a version the owner recorded.
-- Emails: receipts and refund notices wait in the outbox until the owner approves an email provider.
+- Emails: receipts and refund notices wait in the outbox until the owner approves live email
+  ([live email checklist](live-email-checklist.md)).
 
 ## What the owner confirms first
 

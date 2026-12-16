@@ -61,7 +61,7 @@ test("only listed everyday routes may use a cached check", () => {
     assert.equal(routeUsesCachedCheck(path), false, path);
 });
 
-test("six ordinary read routes reuse a passing check for their reads only, and payments, downloads, privacy, the account page and AI drafts stay live", () => {
+test("every cached read route reuses a passing check for its reads only, and payments, downloads, privacy, the account page and AI drafts stay live", () => {
   for (const path of [
     "/api/v1/exports",
     "/api/workspace/correction-notices",

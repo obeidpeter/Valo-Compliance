@@ -48,15 +48,20 @@
       "bears_on": [
         "SEC-003"
       ],
-      "control": "Output is encoded where it is used: React escapes each text as it draws it, the API writes its answers as JSON, the database driver binds every value, and the PDF renderer escapes each text as it builds a page.",
+      "control": "Output is encoded where it is used: React escapes each text as it draws it, the API writes its answers as JSON, the database driver binds every value, and the PDF renderer draws each text as text, reading none of it as markup.",
       "code": [
         "artifacts/api-server/src/lib/valo-render.ts",
+        "artifacts/api-server/src/lib/pdf-ast-renderer.ts",
         "lib/db/src/index.ts"
       ],
       "tests": [
         {
           "file": "artifacts/api-server/src/scripts/stored-markup.integration.test.ts",
           "test": "markup saved through the API is drawn as text on the customer's and staff's screens, and none of it runs"
+        },
+        {
+          "file": "artifacts/api-server/src/lib/valo-render.test.ts",
+          "test": "document text that tries to fetch a URL, read a local file or run script does none of it in the PDF or DOCX"
         },
         {
           "file": "artifacts/api-server/src/lib/valo-render.test.ts",
@@ -75,9 +80,10 @@
       "bears_on": [
         "SEC-003"
       ],
-      "control": "The web app draws every text through React, which encodes it for HTML text and attributes. The API answers only in JSON. The PDF renderer escapes each text, and Word files are written through the docx library or, for a staff library entry made from text, with each text escaped. A header Valo writes, such as a download's file name, is made from its own identifiers.",
+      "control": "The web app draws every text through React, which encodes it for HTML text and attributes. The API answers only in JSON. The PDF renderer draws each text as text, reading none of it as markup, and Word files are written through the docx library or, for a staff library entry made from text, with each text escaped. A header Valo writes, such as a download's file name, is made from its own identifiers.",
       "code": [
         "artifacts/api-server/src/lib/valo-render.ts",
+        "artifacts/api-server/src/lib/pdf-ast-renderer.ts",
         "artifacts/api-server/src/platform/security-headers.ts#securityHeaders"
       ],
       "tests": [
@@ -92,6 +98,10 @@
         {
           "file": "artifacts/api-server/src/routes/valo-reflection.integration.test.ts",
           "test": "hostile text sent to every operation in the contract comes back only inside JSON with the security headers, fails no route, and stays text in the database and its searches"
+        },
+        {
+          "file": "artifacts/api-server/src/lib/valo-render.test.ts",
+          "test": "document text that tries to fetch a URL, read a local file or run script does none of it in the PDF or DOCX"
         },
         {
           "file": "artifacts/api-server/src/lib/valo-render.test.ts",
@@ -295,7 +305,7 @@
         "SEC-003",
         "SEC-004"
       ],
-      "control": "Text is limited before it reaches a context that could act on it: the schemas cap each text's length, a NUL character is refused, the renderer escapes text and loads nothing, and the SQL driver binds it.",
+      "control": "Text is limited before it reaches a context that could act on it: the schemas cap each text's length, a NUL character is refused, the renderer writes text only as text, never as markup, and loads nothing, and the SQL driver binds it.",
       "code": [
         "artifacts/api-server/src/platform/request-complexity.ts",
         "artifacts/api-server/src/lib/valo-render.ts"
@@ -350,7 +360,7 @@
         "SEC-003",
         "SEC-004"
       ],
-      "control": "Valo calls out only to addresses it chooses, among them the payment, email and AI providers' fixed addresses, the identity provider's frontend API through Valo's own proxy, private storage named in its settings, and official sources at https addresses on the policy's hosts. The PDF renderer refuses every request a document's text could make.",
+      "control": "Valo calls out only to addresses it chooses, among them the payment, email and AI providers' fixed addresses, the identity provider's frontend API through Valo's own proxy, private storage named in its settings, and official sources at https addresses on the policy's hosts. The PDF renderer makes no request: it draws a document's text as text.",
       "code": [
         "artifacts/api-server/src/modules/commerce/valo-paystack-contract.ts#PAYSTACK_API",
         "artifacts/api-server/src/middlewares/clerkProxyMiddleware.ts",
@@ -827,7 +837,7 @@
       "bears_on": [
         "SEC-003"
       ],
-      "control": "The web app draws every text through React. The linter refuses raw HTML in JSX, and a repository rule refuses HTML put into a page outside the two reviewed places. Markup saved through the API is drawn as text on every screen that shows it.",
+      "control": "The web app draws every text through React. The linter refuses raw HTML in JSX, and a repository rule refuses HTML put into a page anywhere in product code, where its list of reviewed places is now empty. Markup saved through the API is drawn as text on every screen that shows it.",
       "code": [
         ".oxlintrc.json",
         "scripts/src/valo/architecture-check.ts#RAW_HTML_ENTRIES"
@@ -3463,7 +3473,7 @@
       "bears_on": [
         "PRV-001"
       ],
-      "control": "CI restricts browser storage in the web app to four reviewed non-secret modules: theme preference, hidden document IDs, temporary tab-scoped checker hand-off (up to 30 minutes), and the write-free sign-out clear helper.",
+      "control": "CI restricts browser storage in the web app to five reviewed non-secret modules: theme preference and the first-paint read of it, hidden document IDs, the temporary checker hand-off kept in the tab (loadable for 30 minutes), and the write-free sign-out clear helper.",
       "code": [
         "artifacts/valo/src/lib/checker-handoff.ts",
         "artifacts/valo/src/lib/document-list-helpers.ts",
@@ -3476,7 +3486,7 @@
           "test": "browser storage in the web app is limited to the reviewed non-secret keys and clears on sign-out (PRV-001)"
         }
       ],
-      "gap": "Pre-signup checker answers describing a business remain in tab-scoped sessionStorage for up to 30 minutes until sign-up completes or sign-out clears them."
+      "gap": "Pre-signup checker answers describing a business stay in the tab's sessionStorage until the tab closes, unless they are loaded or dismissed, the check is started over, or sign-out or a change of account clears them first. They can be loaded for 30 minutes, and the signed-in check removes an older copy when it reads it."
     },
     {
       "id": "v5.0.0-15.1.1",

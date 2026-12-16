@@ -118,7 +118,7 @@
       "job": "foundation",
       "file": "scripts/src/valo/architecture-check.test.ts",
       "test": "product code puts no text into a page as HTML, and hands a browser HTML only where it is reviewed (SEC-003)",
-      "proves": "The raw-html repository rule fails on assigning innerHTML or outerHTML, insertAdjacentHTML, createContextualFragment, document.write, setContent and srcDoc in product code outside its two reviewed places, and the repository has none."
+      "proves": "The raw-html repository rule fails on assigning innerHTML or outerHTML, insertAdjacentHTML, createContextualFragment, document.write, setContent and srcDoc in product code, where its list of reviewed places is now empty, and the repository has none."
     },
     {
       "requirement": "SEC-003",
@@ -565,7 +565,7 @@
       "requirement": "EDP-008",
       "job": "foundation",
       "file": "artifacts/api-server/src/modules/publication/operational-export-inspection.test.ts",
-      "test": "actual DOCX and Chromium PDF preserve the complete exact candidate and required notices",
+      "test": "actual DOCX and PDF preserve the complete exact candidate and required notices",
       "proves": "A template's DOCX and PDF exports keep its complete text together with the AI-review disclosure, scope, limitations and source-check date, checked against the text read back from both files."
     },
     {
@@ -1209,7 +1209,7 @@
       "requirement": "NFR-004",
       "job": "foundation",
       "file": "artifacts/api-server/src/modules/publication/operational-export-inspection.test.ts",
-      "test": "actual DOCX and Chromium PDF preserve the complete exact candidate and required notices",
+      "test": "actual DOCX and PDF preserve the complete exact candidate and required notices",
       "proves": "Read back from each file, a template's DOCX and PDF exports both hold its complete text and required notices, so the two formats are compared with the source and each other."
     },
     {
@@ -3303,7 +3303,7 @@
       "job": "foundation",
       "file": "artifacts/api-server/src/lib/valo-render.test.ts",
       "test": "controlled HTML treats markup, local-file and metadata addresses as inert text",
-      "proves": "In the HTML that PDFs are printed from, script and image tags in a document's title and text, including ones aimed at a cloud metadata address and an outside URL, do not appear as tags, a script tag appears escaped, and the page's content security policy includes default-src 'none'."
+      "proves": "In the controlled HTML the renderer builds, which no PDF is printed from since pull request 384, script and image tags in a document's title and text, including ones aimed at a cloud metadata address and an outside URL, do not appear as tags, a script tag appears escaped, and the page's content security policy includes default-src 'none'."
     },
     {
       "requirement": "EDT-009",
@@ -4514,7 +4514,7 @@
       "job": "foundation",
       "file": "artifacts/api-server/src/lib/valo-render.test.ts",
       "test": "controlled HTML treats markup, local-file and metadata addresses as inert text",
-      "proves": "In the HTML the renderer builds for PDFs, script tags and an image tag pointing at the cloud metadata address in a document's title and text leave no <script> or <img markup, a script tag appears escaped, and the content security policy includes default-src 'none'."
+      "proves": "In the controlled HTML the renderer builds, which no PDF is printed from since pull request 384, script tags and an image tag pointing at the cloud metadata address in a document's title and text leave no <script> or <img markup, a script tag appears escaped, and the content security policy includes default-src 'none'."
     },
     {
       "requirement": "SEC-004",
@@ -4857,7 +4857,7 @@
       "job": "web-performance",
       "file": "artifacts/api-server/src/scripts/workspace-accessibility.test.ts",
       "test": "on a desktop, every workspace screen's header lists the five sections and marks its own, and the screen shows its section's pages as tabs with its own page marked",
-      "proves": "Signed in through a stand-in identity with synthetic data, on a desktop-sized page each of the 16 workspace screens opens with a header that links to Home, Documents, Requirements, Tasks and “Business profile” and marks the screen's own section, and with tabs that join the documents to the drafting assistant, the checker to the saved results and the tasks to the reminders; sign-in and security, privacy and purchases mark no section and are joined by tabs of their own, and the header's links stay on one line at 1024 pixels. It does not open the support page, where a customer's enquiries are listed."
+      "proves": "Signed in through a stand-in identity with synthetic data, on a desktop-sized page each of the 19 workspace screens opens with a header that links to Home, “My documents”, Requirements, Tasks and “Business profile” and marks the screen's own section, and with tabs that join the documents to the sales and contacts page and the drafting assistant, the checker to the saved results and the tasks to the reminders; sign-in and security, privacy and data, purchases, messages and support requests mark no section and are joined by tabs of their own, and the header's links stay on one line at 1024 pixels."
     },
     {
       "requirement": "WRK-002",
@@ -5781,7 +5781,7 @@
       "job": "foundation",
       "file": "artifacts/api-server/src/modules/messages/messages.test.ts",
       "test": "the worker's sender is the stand-in only when its setting says so, and never in production (WRK-003)",
-      "proves": "The messages task has no sender unless its setting names the stand-in, which sends nothing; any other value, and the stand-in in production, is refused. No sender that reaches a real address exists."
+      "proves": "The messages task has no sender unless its setting names one. The stand-in, which sends nothing, is refused in production, and `resend` without its key and sender address, like any other value, is refused."
     },
     {
       "requirement": "WRK-003",
@@ -5823,7 +5823,7 @@
       "job": "postgres",
       "file": "artifacts/api-server/src/routes/valo-email-webhook.integration.test.ts",
       "test": "the email webhook keeps a signed report once, with no address, and takes nothing unsigned, stale or unset (WRK-003, SEC-008)",
-      "proves": "Over real HTTP against the real application and PostgreSQL, the email webhook answers that it is not set up until its signing secret is set, and outside a development runtime. With a secret the test makes, it keeps a report the test signs before it answers, once however often it is delivered, with nothing of the address, the subject or the provider's words in the row, and for a bounce called permanent a keyed checksum of the address, which a report of delivery does not have; it keeps nothing of an event saying a message was handed over, opened or a link followed, or of a signed event it cannot read; and it refuses a compressed or oversized body. No email service sent anything here."
+      "proves": "Over real HTTP against the real application and PostgreSQL, the email webhook answers that it is not set up until its signing secret is set, and where the runtime takes no reports, such as a development runtime carrying a deployment's marker. With a secret the test makes, it keeps a report the test signs before it answers, once however often it is delivered, with nothing of the address, the subject or the provider's words in the row, and for a bounce called permanent a keyed checksum of the address, which a report of delivery does not have; it keeps nothing of an event saying a message was handed over, opened or a link followed, or of a signed event it cannot read; and it refuses a compressed or oversized body. No email service sent anything here."
     },
     {
       "requirement": "WRK-003",
@@ -7285,8 +7285,8 @@
       "requirement": "OPS-007",
       "job": "foundation",
       "file": "artifacts/api-server/src/modules/compatibility/host-compatibility.test.ts",
-      "test": "the browser check prints the synthetic page to PDF, says which browser it used, and reports a failure by its code alone",
-      "proves": "The probe's browser check passes only when the renderer returns a PDF for its synthetic page, tells the configured browser, Replit's and Playwright's apart, reports a failed render by its code or kind and never its message, and closes the renderer's browser after each check."
+      "test": "the browser check prints the synthetic page to PDF, names the Chromium this host would launch, and reports a failure by its code alone",
+      "proves": "The probe's browser check passes only when the renderer returns a PDF for its synthetic page, names which Chromium this host would launch for the source reader (the configured one, Replit's or Playwright's), which the PDF does not use, reports a failed render by its code or kind and never its message, and calls the renderer's close hook after each check."
     },
     {
       "requirement": "OPS-007",
@@ -7937,7 +7937,7 @@
       "job": "foundation",
       "file": "artifacts/api-server/src/modules/messages/messages.test.ts",
       "test": "support may email a reply to someone who could not sign in only while the owner's switch says so, and the person is told one may come only once a sender sends real email (SRV-002)",
-      "proves": "Replies by email are allowed only by the switch's exact word, and the person is told a reply may come by email only once a sender other than the stand-in is configured, which none is."
+      "proves": "Replies by email are allowed only by the switch's exact word, and the person is told a reply may come by email only once a sender other than the stand-in is configured, which none of the test's settings is."
     },
     {
       "requirement": "SRV-002",
