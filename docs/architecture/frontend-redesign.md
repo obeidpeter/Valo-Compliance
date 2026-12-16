@@ -938,7 +938,7 @@ It came before only inside the server's sentence.
 
 | Before | Now |
 | --- | --- |
-| Nothing said before the message was written | "A member of Valo's staff reads your message. Valo does not send replies by email yet, and no time for a reply is promised." |
+| Nothing said before the message was written | "A member of Valo's staff reads your message. Valo does not send replies by email yet, and no time for a reply is promised." Since 16 December 2026, when a sender of real email exists: "A member of Valo's staff reads your message. Once it is saved, Valo says whether a reply may come by email, and no time for a reply is promised." |
 | The server's sentence: "Request received and saved. No account details have been confirmed. Replies are not yet dispatched from this development build." | "Your message is saved for a member of Valo's staff to read. Nothing about your account has been checked or confirmed." |
 | "Delivery: Not dispatched" | "Email: None sent" |
 | "You can retry safely; it will not create a duplicate." | "You can try again: your message is saved once, not twice." |
