@@ -32,6 +32,9 @@ const customerText = () => [
   ...sourceFiles("artifacts/api-server/src/lib", /\.ts$/),
   ...sourceFiles("artifacts/api-server/src/modules", /\.ts$/),
   ...sourceFiles("artifacts/api-server/src/routes", /\.ts$/),
+  // The staff and download session checks, whose refusals customers read.
+  "artifacts/api-server/src/platform/valo-download-session.ts",
+  "artifacts/api-server/src/platform/valo-managed-session.ts",
 ];
 
 const denial =

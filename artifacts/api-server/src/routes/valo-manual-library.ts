@@ -13,7 +13,7 @@ import {
   ListRetainedDraftsResponse,
   LoadRetainedDraftsResponse,
 } from "@workspace/api-zod";
-import { verifiedStaffSession } from "../lib/valo-managed-session";
+import { verifiedStaffSession } from "../platform/valo-managed-session";
 import { mutationOriginFor, sameOriginMutation } from "../middlewares/valo-identity";
 import { requestComplexityLimit } from "../platform/request-complexity";
 import { exportMime } from "../lib/valo-render";

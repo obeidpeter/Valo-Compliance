@@ -1,7 +1,7 @@
 import { clerkClient, getAuth } from "@clerk/express";
 import type { Request } from "express";
-import { ValoProblem } from "../platform/valo-problem";
-import { admitsIdentity } from "../platform/synthetic-identities";
+import { ValoProblem } from "./valo-problem";
+import { admitsIdentity } from "./synthetic-identities";
 
 export type ManagedSessionDependencies = {
   auth: (req: Request) => {

@@ -7,7 +7,7 @@ import { eq } from "drizzle-orm";
 import { db, pool, valoStaffAssignments } from "@workspace/db";
 import { createFinancePaymentConcernsRouter, customerPaymentConcernsRouter } from "./valo-payment-concerns";
 import { makeDisputeOperationsRouter } from "./valo-customer-access";
-import { makeVerifiedStaffSession } from "../lib/valo-managed-session";
+import { makeVerifiedStaffSession } from "../platform/valo-managed-session";
 import { disputeFixture } from "../modules/commerce/valo-dispute-workflow-fixture";
 import {
   linkFinanceDispute,

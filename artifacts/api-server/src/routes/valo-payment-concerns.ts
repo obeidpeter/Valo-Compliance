@@ -9,7 +9,7 @@ import {
   GetFinanceDisputeResponse,
 } from "@workspace/api-zod";
 import { sameOriginMutation } from "../middlewares/valo-identity";
-import { makeVerifiedStaffSession } from "../lib/valo-managed-session";
+import { makeVerifiedStaffSession } from "../platform/valo-managed-session";
 import {
   assertFinanceActor,
   holdFinanceDispute,

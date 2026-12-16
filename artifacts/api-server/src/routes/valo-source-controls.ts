@@ -29,7 +29,7 @@ import {
   CheckReviewedGuideResponse,
 } from "@workspace/api-zod";
 import { sameOriginMutation } from "../middlewares/valo-identity";
-import { verifiedStaffSession } from "../lib/valo-managed-session";
+import { verifiedStaffSession } from "../platform/valo-managed-session";
 import {
   sourceControls,
   actOnSourceControls,

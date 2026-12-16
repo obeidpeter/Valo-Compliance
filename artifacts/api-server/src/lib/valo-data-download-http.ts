@@ -4,7 +4,7 @@ import { stat } from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
 import { getAuth, clerkClient } from "@clerk/express";
 import { withWorkspaceDataFile } from "../modules/privacy";
-import { assertWorkspaceDownloadSession } from "./valo-download-session";
+import { assertWorkspaceDownloadSession } from "../platform/valo-download-session";
 import { safeAttachmentDisposition } from "./safe-attachment";
 import type { WorkspaceActor } from "../modules/workspaces";
 

@@ -32,7 +32,7 @@ import {
   createPrivacyRequesterRouter,
   customerAccessRouter,
 } from "./valo-customer-access";
-import { makeVerifiedStaffSession } from "../lib/valo-managed-session";
+import { makeVerifiedStaffSession } from "../platform/valo-managed-session";
 import { createPrivacyCase, confirmPrivacyCase } from "../modules/privacy/valo-privacy";
 import { resolveWorkspace } from "../modules/workspaces";
 import { ValoProblem } from "../platform/valo-problem";

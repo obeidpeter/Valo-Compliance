@@ -9,7 +9,7 @@ import { requireFinance, assertFinanceActor } from "../commerce/valo-refunds";
 import { requirePrivacyStaff } from "../privacy/valo-privacy";
 import { staffOperations } from "./valo-staff-operations";
 import { createStaffRoleRouter } from "../../routes/valo-staff-roles";
-import { makeVerifiedStaffSession } from "../../lib/valo-managed-session";
+import { makeVerifiedStaffSession } from "../../platform/valo-managed-session";
 import { activeStaffAssignment } from "./valo-staff-authority";
 import { ValoProblem } from "../../platform/valo-problem";
 

@@ -1,7 +1,7 @@
 import { createStaffRoleRouter } from "./valo-staff-roles";
 import { createOperationalAlertsRouter } from "./valo-operational-alerts";
 import { Router, type Request } from "express";
-import { verifiedStaffSession } from "../lib/valo-managed-session";
+import { verifiedStaffSession } from "../platform/valo-managed-session";
 import { clientAddress } from "../lib/valo-proxy-boundary";
 import { safeAttachmentDisposition } from "../lib/safe-attachment";
 import { z } from "zod";

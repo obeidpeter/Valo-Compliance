@@ -1516,7 +1516,7 @@
       "code": [
         "docs/valo/security-controls-reference.md",
         "artifacts/api-server/src/platform/session-verification.ts",
-        "artifacts/api-server/src/lib/valo-managed-session.ts"
+        "artifacts/api-server/src/platform/valo-managed-session.ts"
       ],
       "tests": [
         {
@@ -1691,7 +1691,7 @@
       ],
       "control": "Staff routes need both of a staff account's factors, verified within a fixed time.",
       "code": [
-        "artifacts/api-server/src/lib/valo-managed-session.ts"
+        "artifacts/api-server/src/platform/valo-managed-session.ts"
       ],
       "tests": [
         {
@@ -1898,7 +1898,7 @@
       ],
       "control": "Staff routes read the factor verification age the provider puts in the session, and refuse one that is missing, malformed, in the future or too old.",
       "code": [
-        "artifacts/api-server/src/lib/valo-managed-session.ts"
+        "artifacts/api-server/src/platform/valo-managed-session.ts"
       ],
       "tests": [
         {
@@ -2202,7 +2202,7 @@
       "control": "Each staff route needs its own role and refuses an account without an active assignment before reading its input; finance, privacy, content, support and the system operator each reach only their own.",
       "code": [
         "artifacts/api-server/src/modules/staff",
-        "artifacts/api-server/src/lib/valo-managed-session.ts"
+        "artifacts/api-server/src/platform/valo-managed-session.ts"
       ],
       "tests": [
         {

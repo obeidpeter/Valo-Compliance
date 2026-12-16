@@ -12,7 +12,7 @@ import {
   RetryWorkspaceDataExportResponse,
 } from "@workspace/api-zod";
 import { sameOriginMutation } from "../middlewares/valo-identity";
-import { assertWorkspaceDownloadSession } from "./valo-download-session";
+import { assertWorkspaceDownloadSession } from "../platform/valo-download-session";
 import { safeAttachmentDisposition } from "./safe-attachment";
 import {
   createWorkspaceExport,

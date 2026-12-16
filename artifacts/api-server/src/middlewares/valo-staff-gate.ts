@@ -1,7 +1,7 @@
 import type { RequestHandler } from "express";
 import { and, eq } from "drizzle-orm";
 import { db, valoStaffAssignments } from "@workspace/db";
-import { verifiedStaffSession } from "../lib/valo-managed-session";
+import { verifiedStaffSession } from "../platform/valo-managed-session";
 import { activeStaffAssignment } from "../modules/staff";
 import { ValoProblem } from "../platform/valo-problem";
 
