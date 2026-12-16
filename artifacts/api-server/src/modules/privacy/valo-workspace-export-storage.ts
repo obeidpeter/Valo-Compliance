@@ -4,7 +4,7 @@ import { Transform, type Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { privateWorkspaceObject, deletePrivateFile } from "../../platform/valo-private-storage";
 import { openPreviewExport, previewExportPath } from "../../platform/preview-export-storage";
-import { abortable } from "../../lib/valo-abort";
+import { abortable } from "./valo-abort";
 export const WORKSPACE_EXPORT_MAX_BYTES = 128 * 1024 * 1024;
 export const WORKSPACE_EXPORT_ATTEMPT_MS = 5 * 60_000;
 export async function workspaceFileDigest(path: string, signal?: AbortSignal) {

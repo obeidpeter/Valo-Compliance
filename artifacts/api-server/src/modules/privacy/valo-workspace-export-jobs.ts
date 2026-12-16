@@ -22,7 +22,7 @@ import {
   WORKSPACE_EXPORT_ATTEMPT_MS,
   type WorkspaceExportStorage,
 } from "./valo-workspace-export-storage";
-import { abortable } from "../../lib/valo-abort";
+import { abortable } from "./valo-abort";
 import { assertApplicationRuntime, runtimeEnvironment } from "../../platform/valo-runtime-activation";
 import { privateCleanupAuthority } from "./valo-private-cleanup-authority";
 import { workspaceActorFromRecord } from "../../platform/workspace-context";

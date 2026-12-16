@@ -5,8 +5,8 @@
  * artifacts/api-server/src/modules/privacy imports only this file (repository rule `module-boundary`);
  * tests may import the module's files directly.
  *
- * Used only inside the module, and not re-exported: valo-erasure-inventory-cache.ts, valo-erasure-lock.ts, valo-private-copy-inventory.ts,
- * valo-workspace-hold.ts.
+ * Used only inside the module, and not re-exported: valo-abort.ts, valo-erasure-inventory-cache.ts, valo-erasure-lock.ts,
+ * valo-private-copy-inventory.ts, valo-workspace-hold.ts.
  */
 export * from "./valo-customer-access";
 export * from "./valo-data-download";
