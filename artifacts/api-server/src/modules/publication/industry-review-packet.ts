@@ -5,7 +5,7 @@ import {
   industryDraftPath,
   originalProvenanceNote,
   retainedContentSections,
-} from "../../lib/retained-content-sections";
+} from "./retained-content-sections";
 import { assertCapability } from "../../platform/profile-capabilities";
 import { publicationWorkspaceRoot } from "./operational-policy";
 

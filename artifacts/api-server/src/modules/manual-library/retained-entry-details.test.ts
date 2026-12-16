@@ -5,7 +5,7 @@ import test from "node:test";
 import { baselineTemplates } from "@workspace/valo-core";
 import { RETAINED_ENTRY_DETAILS } from "./retained-entry-details";
 import { entryDetails } from "./index";
-import { practicalDraftPath, retainedContentSections } from "../../lib/retained-content-sections";
+import { practicalDraftPath, retainedContentSections } from "../publication/retained-content-sections";
 import { publicationWorkspaceRoot } from "../publication";
 
 const root = publicationWorkspaceRoot();
