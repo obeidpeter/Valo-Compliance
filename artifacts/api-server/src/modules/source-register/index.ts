@@ -15,6 +15,7 @@ import type { db } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
 import { guidanceOfficialHosts } from "../../platform/guidance-hosts";
 import { assertCapability } from "../../platform/profile-capabilities";
+import { postgresCode } from "../../platform/postgres-errors";
 import { repositorySourceFacts } from "../publication";
 import {
   assertOfficialAddress,
@@ -44,10 +45,6 @@ function realDay(day: string) {
   const parsed = new Date(day + "T00:00:00Z");
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day;
 }
-function pgCode(error: unknown) {
-  const e = error as { cause?: { code?: string }; code?: string };
-  return (e.cause ?? e).code;
-}
 async function asEditor<T>(
   actor: SourceStaffActor,
   work: (tx: Tx, assignmentId: string) => Promise<T>,
@@ -65,7 +62,7 @@ async function asEditor<T>(
     });
   } catch (error) {
     // A database the register migration has not reached has no register.
-    if (pgCode(error) === "42P01")
+    if (postgresCode(error) === "42P01")
       throw new ValoProblem(503, "Apply the source register migration before using the register.");
     throw error;
   }

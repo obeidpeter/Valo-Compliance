@@ -1,14 +1,9 @@
 import type { db } from "@workspace/db";
 import { privacyNotice } from "@workspace/valo-core/privacy-notice";
 import { ValoProblem } from "../../platform/valo-problem";
+import { postgresCode } from "../../platform/postgres-errors";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-/** A PostgreSQL error's code, through the driver's wrapper. */
-function pgCode(error: unknown) {
-  const e = error as { cause?: { code?: string }; code?: string };
-  return (e.cause ?? e).code;
-}
 
 /**
  * Records a change to one of a workspace's optional choices: marketing messages or task reminders
@@ -25,7 +20,7 @@ export async function recordConsentChange(
   try {
     await tx.insert(valoConsentChanges).values({ ...change, noticeVersion: privacyNotice().version });
   } catch (error) {
-    if (pgCode(error) === "42P01")
+    if (postgresCode(error) === "42P01")
       throw new ValoProblem(
         503,
         "This choice cannot be saved yet: a database update is waiting to be applied. Nothing was changed.",
