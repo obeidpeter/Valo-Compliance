@@ -17,7 +17,7 @@ function CheckerSsrShell({ rules }: { rules: string[] | null }) {
     <section
       className="mx-auto max-w-4xl px-5 py-14 lg:px-8"
       aria-busy="true"
-      aria-label="Loading requirements checker"
+      aria-label="Loading requirements check"
     >
       <p className="eyebrow">Personalised guidance</p>
       <h1 className="font-display mt-2 text-4xl leading-tight sm:text-5xl">Check your requirements</h1>
@@ -31,7 +31,7 @@ function CheckerSsrShell({ rules }: { rules: string[] | null }) {
           Current published rule topics include: {rules.join(", ")}.
         </p>
       )}
-      <p className="mt-6 text-sm text-muted-foreground">Loading the interactive checker…</p>
+      <p className="mt-6 text-sm text-muted-foreground">Loading the interactive check…</p>
       <div className="mt-6 flex flex-wrap gap-3 text-sm">
         <PublicLink href="/compliance" className="btn btn-secondary">
           Browse business requirements
