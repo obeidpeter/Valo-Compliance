@@ -21,7 +21,7 @@ export const valoPageTimings = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.day, t.page, t.device, t.measure, t.bucket] }),
-    check("valo_page_timings_page_check", sql`${t.page} ~ '^/[a-z]{0,20}(/[*])?$'`),
+    check("valo_page_timings_page_check", sql`${t.page} ~ '^/[a-z0-9-]{0,60}(/[*])?$'`),
     check("valo_page_timings_device_check", sql`${t.device} IN ('phone', 'computer')`),
     check("valo_page_timings_measure_check", sql`${t.measure} IN ('lcp', 'inp', 'cls')`),
     check("valo_page_timings_bucket_check", sql`${t.bucket} BETWEEN 0 AND 8`),

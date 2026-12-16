@@ -3,6 +3,8 @@ import { digest } from "./publication";
 import { evaluateBusinessNameCandidate } from "./checker-business-name";
 import { evaluateSourceCandidateOffline } from "./checker-source-candidates";
 import { householdUse, needsHouseholdClarification } from "./checker-privacy-v2";
+import { productActivity } from "./checker-product-v2";
+import { periodReview } from "./checker-tax-v2";
 
 /** Customer facts are assertions, never source policy, proof of permission or a
  * publication manifest. No defaults: saved v1 snapshots must retain their bytes. */
@@ -137,6 +139,12 @@ export const richProductSchema = z
       "resale_only",
       "own_brand_repackaging",
       "import_and_distribute",
+      "import",
+      "export",
+      "advertise",
+      "sell",
+      "distribute",
+      "import_sample_for_registration",
       "service_use_only",
       "sample_for_registration",
       "sample_for_registration_only",
@@ -192,15 +200,23 @@ export const sourceFamilyAlgorithmHashes = {
 } as const;
 // SHA-256 of the unchanged source candidate followed by the v2 household adapter (UTF-8, LF).
 export const privacyV2Hash = "3e357b4a914604e939e3dca433a52218ec9a242bc510d95a73ec5760773f4ea4";
+// SHA-256 of the same candidate followed by the separate product activity adapter (UTF-8, LF).
+export const productV2Hash = "df08a4aa10a17a5916d5c51e90372acd67a4f28f1f58fb664ea869ba87bd170a";
+// SHA-256 of the candidate followed by the tax period adapter (UTF-8, LF).
+export const taxV2Hash = "948da94b27b13701866acc9e37790eb85e63ddcb021cf67335634c35fa471b35";
 export const sourceFamilyReleaseSchema = z
   .object({
     family: z.enum(["businessName", "privacy", "tax", "product"]),
-    version: z.enum(["source-family-v1", "privacy-household-v2"]),
+    version: z.enum(["source-family-v1", "privacy-household-v2", "product-activity-v2", "tax-period-v2"]),
     algorithmHash: z.string().regex(/^[a-f0-9]{64}$/),
   })
   .strict();
 export type SourceFamilyRelease = z.infer<typeof sourceFamilyReleaseSchema>;
 export function sourceFamilyBindingMatches(binding: SourceFamilyRelease) {
+  if (binding.version === "tax-period-v2")
+    return binding.family === "tax" && binding.algorithmHash === taxV2Hash;
+  if (binding.version === "product-activity-v2")
+    return binding.family === "product" && binding.algorithmHash === productV2Hash;
   if (binding.version === "privacy-household-v2")
     return binding.family === "privacy" && binding.algorithmHash === privacyV2Hash;
   return (
@@ -326,6 +342,15 @@ export function evaluateReleasedSourceFamily(
       .reduce<unknown>((v, k) => (v && typeof v === "object" ? Reflect.get(v, k) : undefined), raw);
   const unanswered = (path: string) => read(path) === undefined || isMarker(read(path));
   const holds = new Set<string>();
+  const product =
+    binding.version === "product-activity-v2" ? productActivity(rich?.product ?? {}) : undefined;
+  const adjustment = binding.version === "tax-period-v2" ? periodReview(rich?.tax ?? {}) : product;
+  if (adjustment) {
+    label = adjustment.label;
+    reason = adjustment.reason;
+    missingFacts = (adjustment.questions ?? []).map((field) => ({ field, state: stateOf(read(field)) }));
+    if (adjustment.hold) holds.add(adjustment.hold);
+  }
   const questions = new Map<string, MissingQuestionState>();
   const schemas = {
     businessName: richBusinessNameSchema,
@@ -495,8 +520,9 @@ export function evaluateReleasedSourceFamily(
     missingFacts: missingAnswerStates.map((m) => m.field),
     matchedFacts: "matchedFacts" in outcome ? outcome.matchedFacts.map((f) => prefix + f) : [],
     assessedProposition: propositions[binding.family],
-    nextStep,
-    sourceLinkedTaskEligible: label === "Likely relevant" && !existingRegistration && !sourceReviewHold,
+    nextStep: product?.nextStep ?? nextStep,
+    sourceLinkedTaskEligible:
+      label === "Likely relevant" && !existingRegistration && !sourceReviewHold && !product?.checkRecordOnly,
     factsNotice:
       "Based on your stated facts; records, permissions and source exceptions have not been independently verified.",
   };

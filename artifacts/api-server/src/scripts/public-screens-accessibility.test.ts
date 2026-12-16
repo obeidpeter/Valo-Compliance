@@ -175,6 +175,7 @@ test("an empty rule list keeps direct example links out of review until a succes
     await expect(page.getByTestId("button-run")).toHaveCount(0);
     await expect(page.getByTestId("list-review")).toHaveCount(0);
     await expect(page.getByTestId("button-dock-step")).toHaveCount(0);
+    await expect(page.getByTestId("checker-topics")).toHaveCount(0);
     await expect(page.locator('a[href^="/checker"]')).toHaveCount(0);
     available = true;
     await page.getByTestId("button-retry-coverage").click();
@@ -188,6 +189,26 @@ test("an empty rule list keeps direct example links out of review until a succes
     await expect(notice).toContainText("No rules are active");
     await expect(page.getByTestId("button-run")).toHaveCount(0);
     assert.deepEqual([...errors, ...unknown, ...active.sent, ...empty.sent], []);
+  } finally {
+    await close();
+  }
+});
+
+test("the topics link to the right questions on a phone without choosing answers or sending details", async () => {
+  const { respond, sent } = checking();
+  const { page, errors, unknown, close } = await app.phone("/checker", respond);
+  try {
+    await ready(page);
+    const topics = page.getByTestId("checker-topics");
+    await topics.locator("summary").click();
+    await expect(topics.getByTestId("topic-businessName")).toContainText("Sign-in needed");
+    await topics.getByTestId("topic-tax").click();
+    await expect(page.locator("#rich-tax-summary")).toBeFocused();
+    await topics.getByTestId("topic-businessName").click();
+    await expect(page.locator("#rule-businessName-sign-in")).toBeFocused();
+    await expect(page.getByTestId("checker-coverage")).toBeVisible();
+    assert.deepEqual(await chosen(page), []);
+    assert.deepEqual([...errors, ...unknown, ...sent], []);
   } finally {
     await close();
   }
@@ -329,7 +350,7 @@ test("a visitor can keep an unfinished check before sign-in, or stay on it when 
         await dialog.getByRole("button", { name: "Continue without my answers" }).click();
       }
       await expect(page).toHaveURL(/\/sign-in\?start=requirements$/);
-      const stored = await page.evaluate<string | null>("sessionStorage.getItem('valo-checker-handoff-v1')");
+      const stored = await page.evaluate<string | null>("localStorage.getItem('valo-checker-handoff-v1')");
       if (blocked) assert.equal(stored, null);
       else assert.equal(JSON.parse(stored!).facts.legalForm, "limited_company");
     } finally {
@@ -361,6 +382,8 @@ test("the requirements check chooses no answer for a visitor: every question sta
     await ready(page);
     const step = page.locator("#checker-step");
     await expect(page.getByTestId("checker-availability")).toContainText("No rules are active");
+    await expect(page.getByTestId("checker-coverage").getByRole("link")).toHaveCount(4);
+    await expect(page.getByTestId("checker-coverage").getByRole("button")).toHaveCount(0);
     await expect(step).toHaveCount(0);
     await expect(page.getByTestId("link-dock-compliance")).toHaveAttribute("href", "/compliance");
     await page.getByTestId("button-explore-questions").click();

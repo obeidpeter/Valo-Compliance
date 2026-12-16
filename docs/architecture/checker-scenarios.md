@@ -192,7 +192,16 @@ that tests a hold meets it like this:
 
 ### December development correction
 
-The proposed privacy evaluator distinguishes a household claim from its supporting facts. The prepared rules now match 72 of the 80 frozen expectations. All eight remaining differences have a [source decision](../valo/checker-source-decisions-december.md). Already-signed v1 manifests still use their original evaluator and keep their original difference report. The owner signs the replacement rule through the normal development release path.
+The first privacy correction distinguished a household claim from its supporting facts and gave
+72 matches. On 14 December, checking the named product activity and holding repackaging and
+disputed classifications brought the prepared rules to 75 matches out of 80. The [source
+decisions](../valo/checker-source-decisions-december.md) cover all eight original differences
+and explain the five still open. The earlier calculation remains reproducible. A signed version
+keeps its original calculation. Each new version needs its own development owner sign-off.
+
+The four current candidates have 64 critical scenarios across business names (16), personal
+data (15), company returns (15) and product registration (18). These are separate from the 80
+frozen cases and the independent challenge. A release never changes an expected answer.
 
 | # | Slice | Requirements |
 | --- | --- | --- |
@@ -202,11 +211,10 @@ The proposed privacy evaluator distinguishes a household claim from its supporti
 
 ## The owner's points
 
-1. **CHK-CAND-NDPA-009.** The check reads a claimed household exception as confirmed. A fix is a new
-   version of the privacy calculation that tells a claim apart, and new versions of its rule, which
-   the owner would sign.
-2. **The eight research-note differences.** The oracle v2 proposals wait on a review of the expected
-   results: the independent reviewer's record (decision 0016), or the owner.
+1. **CHK-CAND-NDPA-009.** The new privacy calculation distinguishes reuse for commercial
+   purposes from a personal contact list and separates new collection from reuse.
+2. **The five remaining differences.** NDPA-018, NTAA-009 and NAFDAC-005, 013 and 017 still
+   differ from the frozen answers. The independent review process remains open.
 3. **The AI challenge** needs the owner's approval to spend on it.
 4. **The corpus's reach.** Its 80 scenarios cover four narrow rules. Rules added later need scenarios
    of their own, which this run would take in the same way.

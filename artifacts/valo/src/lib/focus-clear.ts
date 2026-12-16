@@ -25,19 +25,20 @@ export function clearance(
 export function keepFocusClearOfBars() {
   if (watching || typeof window === "undefined") return;
   watching = true;
-  document.addEventListener("focusin", (event) => {
-    const element = event.target;
+  const nudge = (element: EventTarget | null) => {
     if (!(element instanceof HTMLElement) || element === document.body) return;
-    // What sits in a bar, a dialog or a menu that stays put is already where it belongs.
-    for (let each: HTMLElement | null = element; each; each = each.parentElement)
-      if (["fixed", "sticky"].includes(getComputedStyle(each).position)) return;
+    // Fast selector check avoids forced layout from walking every ancestor with getComputedStyle().
+    if (element.closest("header.masthead, dialog, [data-bottom-bar], .held-actions")) return;
     const page = getComputedStyle(document.documentElement);
+    const height = window.visualViewport?.height ?? window.innerHeight;
     const by = clearance(element.getBoundingClientRect(), {
-      height: window.innerHeight,
+      height,
       paddingTop: Number.parseFloat(page.scrollPaddingTop) || 0,
       paddingBottom: Number.parseFloat(page.scrollPaddingBottom) || 0,
     });
     // The page's own scrolling, smooth unless motion is reduced.
     if (by) window.scrollBy({ top: by });
-  });
+  };
+  document.addEventListener("focusin", (event) => nudge(event.target));
+  window.visualViewport?.addEventListener("resize", () => nudge(document.activeElement));
 }

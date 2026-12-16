@@ -5,6 +5,7 @@ import { allSourceLeads } from "@workspace/valo-core";
 import { lockSourceState, sourceTime, type SourceReader, type SourceTx } from "./valo-source-state";
 import { closeWithdrawnReviewWork, recordSourceImpact } from "./valo-source-corrections";
 import { registerSourceWatch } from "./valo-source-monitor";
+import { signedRuleChecks } from "./signed-rule-status";
 import { ValoProblem } from "../../platform/valo-problem";
 import { assertCapability } from "../../platform/profile-capabilities";
 import type { StaffActor } from "../staff";
@@ -162,6 +163,7 @@ export async function sourceControls(actor: SourceStaffActor, area: "content" | 
       area,
       page,
       hasMore: versions.length > 50,
+      ...(area === "content" && { dailyRuleChecks: await signedRuleChecks(tx) }),
       versions: versions.slice(0, 50).map((v) => ({
         kind: String(v.kind),
         id: String(v.id),
@@ -356,12 +358,12 @@ export async function actOnSourceControls(actor: SourceStaffActor, raw: unknown)
 }
 export async function correctionNotices(actor: WorkspaceActor, page = 1) {
   // The workspaces module loads here, not with every reader of the sources module's index.
-  const [{ db }, { authorizeWorkspaceWrite }] = await Promise.all([
+  const [{ db }, { authorizeWorkspaceRead }] = await Promise.all([
     import("@workspace/db"),
     import("../workspaces"),
   ]);
   return db.transaction(async (tx) => {
-    await authorizeWorkspaceWrite(tx, actor);
+    await authorizeWorkspaceRead(tx, actor);
     const rows = (
       await tx.execute(sql`select id,entity_kind,entity_id,message,created_at from valo_correction_notices
    where workspace_id=${actor.workspaceId}::uuid order by created_at desc,id limit 51 offset ${(page - 1) * 50}`)

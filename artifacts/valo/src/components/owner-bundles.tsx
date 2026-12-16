@@ -10,7 +10,7 @@ import { formatDateTime, formatNaira, formatPercent, lagosClockTime } from "@/li
 import { describeError } from "@/lib/describe-error";
 import { ErrorState } from "./states";
 
-const field = "mt-1 block w-full rounded-lg border border-border bg-background p-2";
+const field = "field mt-1";
 
 /**
  * The owner's bundles (docs/architecture/commercial-settings.md, slice 4b; ADM-006). Only the development
@@ -107,7 +107,8 @@ export function OwnerBundles() {
       <p className="mt-2 text-sm">
         Only you decide a bundle: the premium templates it holds, its price, its licence and its tax
         treatment. A version starts when you say, closes the bundle's open version at that moment, and never
-        changes afterwards. Checkout does not offer bundles yet, and recording one takes no payment.
+        changes afterwards. Active approved bundles appear on Pricing, matching template pages and checkout;
+        recording a bundle takes no payment.
       </p>
       {result.isError ? (
         <ErrorState error={result.error} onRetry={() => result.refetch()} />
@@ -173,10 +174,13 @@ export function OwnerBundles() {
                 <fieldset className="text-sm">
                   <legend className="font-medium">Premium templates it holds, two to ten</legend>
                   {result.data.templates.map((template) => (
-                    <label key={template.item} className="mt-1 flex items-start gap-2">
+                    <label
+                      key={template.item}
+                      className="flex min-h-11 cursor-pointer items-start gap-2.5 py-2"
+                    >
                       <input
                         type="checkbox"
-                        className="mt-1"
+                        className="mt-1 h-4 w-4 shrink-0"
                         checked={items.includes(template.item)}
                         onChange={(e) => choose(template.item, e.target.checked)}
                         disabled={busy}
@@ -253,9 +257,10 @@ export function OwnerBundles() {
                 </div>
                 <fieldset className="text-sm">
                   <legend className="font-medium">When it starts</legend>
-                  <label className="mt-1 flex items-center gap-2">
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2.5 py-2">
                     <input
                       type="radio"
+                      className="h-4 w-4 shrink-0"
                       name="owner-bundle-start"
                       checked={startsNow}
                       onChange={() => edit(setStartsNow)(true)}
@@ -263,9 +268,10 @@ export function OwnerBundles() {
                     />
                     Now
                   </label>
-                  <label className="mt-1 flex items-center gap-2">
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2.5 py-2">
                     <input
                       type="radio"
+                      className="h-4 w-4 shrink-0"
                       name="owner-bundle-start"
                       checked={!startsNow}
                       onChange={() => edit(setStartsNow)(false)}
@@ -384,13 +390,11 @@ export function OwnerBundles() {
           )}
         </>
       )}
-      {notice && (
-        <p role="status" className="mt-4">
-          {notice}
-        </p>
-      )}
+      <p role="status" aria-live="polite" className={notice ? "mt-4 text-sm" : "sr-only"}>
+        {notice}
+      </p>
       {error && (
-        <p role="alert" className="mt-4">
+        <p role="alert" className="mt-4 text-sm text-destructive">
           {error}
         </p>
       )}

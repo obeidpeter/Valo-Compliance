@@ -194,6 +194,37 @@
   --ink-hover: 40 22% 84%;
 }
 
+/* Always print with light-paper tokens even when the visitor uses dark mode. */
+@media print {
+  :root,
+  .dark {
+    color-scheme: light;
+    --background: 0 0% 100%;
+    --foreground: 195 10% 16%;
+    --border: 36 18% 80%;
+    --card: 0 0% 100%;
+    --card-foreground: 195 10% 16%;
+    --card-border: 40 12% 78%;
+    --sidebar: 40 28% 95%;
+    --sidebar-foreground: 30 8% 14%;
+    --primary: 159 38% 19%;
+    --primary-foreground: 40 33% 97%;
+    --secondary: 38 24% 92%;
+    --secondary-foreground: 30 8% 16%;
+    --muted: 38 22% 93%;
+    --muted-foreground: 186 7% 36%;
+    --accent: 150 22% 91%;
+    --accent-foreground: 155 42% 18%;
+    --destructive: 6 58% 40%;
+    --destructive-foreground: 40 33% 97%;
+    --ochre: 38 58% 42%;
+    --ochre-soft: 40 60% 93%;
+    --ochre-border: 38 50% 82%;
+    --ochre-foreground: 38 60% 24%;
+    --forest-border: 150 25% 80%;
+  }
+}
+
 @layer base {
   * {
     @apply border-border;
@@ -237,100 +268,71 @@
     pointer-events: none;
   }
 
-  /* .no-default-hover-elevate/no-default-active-elevate is an escape hatch so consumers of
-   * buttons/badges can remove the automatic brightness adjustment on interactions
-   * and program their own. */
-  .no-default-hover-elevate {
+  @media (prefers-reduced-motion: reduce) {
+    .animate-pulse,
+    .animate-spin {
+      animation: none !important;
+    }
   }
 
-  .no-default-active-elevate {
-  }
-
-  /**
-   * Toggleable backgrounds go behind the content. Hoverable/active goes on top.
-   * This way they can stack/compound. Both will overlap the parent's borders!
-   * So borders will be automatically adjusted both on toggle, and hover/active,
-   * and they will be compounded.
-   */
-  .toggle-elevate::before,
-  .toggle-elevate-2::before {
-    content: '';
-    pointer-events: none;
-    position: absolute;
-    inset: 0px;
-    /*border-radius: inherit;   match rounded corners */
-    border-radius: inherit;
-    z-index: -1;
-    /* sits behind content but above backdrop */
-  }
-
-  .toggle-elevate.toggle-elevated::before {
-    background-color: var(--elevate-2);
-  }
-
-  /* If there's a 1px border, adjust the inset so that it covers that parent's border */
-  .border.toggle-elevate::before {
-    inset: -1px;
-  }
-
-  /* Does not work on elements with overflow:hidden! */
-  .hover-elevate:not(.no-default-hover-elevate),
-  .active-elevate:not(.no-default-active-elevate),
-  .hover-elevate-2:not(.no-default-hover-elevate),
-  .active-elevate-2:not(.no-default-active-elevate) {
-    position: relative;
-    z-index: 0;
-  }
-
-  .hover-elevate:not(.no-default-hover-elevate)::after,
-  .active-elevate:not(.no-default-active-elevate)::after,
-  .hover-elevate-2:not(.no-default-hover-elevate)::after,
-  .active-elevate-2:not(.no-default-active-elevate)::after {
-    content: '';
-    pointer-events: none;
-    position: absolute;
-    inset: 0px;
-    /*border-radius: inherit;   match rounded corners */
-    border-radius: inherit;
-    z-index: 999;
-    /* sits in front of content */
-  }
-
-  .hover-elevate:hover:not(.no-default-hover-elevate)::after,
-  .active-elevate:active:not(.no-default-active-elevate)::after {
-    background-color: var(--elevate-1);
-  }
-
-  .hover-elevate-2:hover:not(.no-default-hover-elevate)::after,
-  .active-elevate-2:active:not(.no-default-active-elevate)::after {
-    background-color: var(--elevate-2);
-  }
-
-  /* If there's a 1px border, adjust the inset so that it covers that parent's border */
-  .border.hover-elevate:not(.no-hover-interaction-elevate)::after,
-  .border.active-elevate:not(.no-active-interaction-elevate)::after,
-  .border.hover-elevate-2:not(.no-hover-interaction-elevate)::after,
-  .border.active-elevate-2:not(.no-active-interaction-elevate)::after,
-  .border.hover-elevate:not(.no-hover-interaction-elevate)::after {
-    inset: -1px;
+  /* Finished paperwork and stationery previews represent printed paper. Keep their
+     surface and ink tokens on light paper in dark mode so dark stationery inks and
+     white-backed logos stay readable, while inline band backgrounds still win. */
+  .dark [data-testid="preview-doc"],
+  .dark [data-testid="letterhead-preview"] {
+    --background: 40 36% 95%;
+    --foreground: 195 10% 16%;
+    --border: 36 18% 86%;
+    --card: 40 40% 99%;
+    --card-foreground: 195 10% 16%;
+    --card-border: 40 12% 84%;
+    --sidebar: 40 28% 95%;
+    --sidebar-foreground: 30 8% 14%;
+    --primary: 159 38% 19%;
+    --primary-foreground: 40 33% 97%;
+    --secondary: 38 24% 92%;
+    --secondary-foreground: 30 8% 16%;
+    --muted: 38 22% 93%;
+    --muted-foreground: 186 7% 36%;
+    --accent: 150 22% 91%;
+    --accent-foreground: 155 42% 18%;
+    --ochre-soft: 40 60% 93%;
+    --ochre-border: 38 50% 82%;
+    --ochre-foreground: 38 60% 24%;
+    --forest-border: 150 25% 80%;
+    --ring: 155 42% 30%;
+    background-color: hsl(var(--card));
+    color: hsl(var(--card-foreground));
   }
 
   @media print {
-    header,
+    html,
+    body {
+      background: white !important;
+      color: #202925 !important;
+    }
+
+    header.masthead,
     footer,
     [data-testid="text-dev-banner"],
     [data-testid="mobile-dock"],
     [data-testid="workspace-bar"],
     [data-testid="bar-mobile-editor"],
+    .held-actions,
+    [data-testid="toast"],
     .no-print {
       display: none !important;
     }
 
-    body::before {
-      display: none !important;
+    main {
+      padding: 0 !important;
     }
 
-    main {
+    [data-testid="customer-statement"] {
+      border: 0 !important;
+      box-shadow: none !important;
+      background: white !important;
+      color: #202925 !important;
       padding: 0 !important;
     }
 
@@ -340,6 +342,55 @@
       box-shadow: none !important;
       padding: 0 !important;
     }
+
+    /* Keep the customer's paperwork separate from editor controls in the browser's
+       Print preview. A table header repeats the document's own notice on long pages. */
+    .document-editor,
+    .document-paper {
+      display: block;
+      max-width: none;
+      padding: 0;
+      margin: 0;
+    }
+    .document-editor [data-preview-mark] { display: none; }
+    [data-testid="preview-answer"] {
+      background: transparent !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      padding: 0 !important;
+      color: inherit !important;
+    }
+    [data-testid="preview-from-answers"] {
+      border-left: 0 !important;
+      padding-left: 0 !important;
+    }
+    .document-paper [data-testid="preview-doc"] {
+      display: table;
+      table-layout: fixed;
+      width: 100%;
+      color: #202925;
+      background: white;
+    }
+    .document-paper .preview-notice-row { display: table-header-group; break-inside: avoid; }
+    .document-paper [data-testid="preview-notice"] {
+      padding: 0 0 6pt;
+      margin-bottom: 8pt;
+      border: 0;
+      border-bottom: 1px solid #bcc6bf;
+      border-radius: 0;
+      font-size: 9pt;
+      line-height: 1.35;
+    }
+    .document-paper [data-testid="letterhead-preview"] { margin-top: 4pt; gap: 2pt; padding: 8pt; }
+    .document-paper [data-testid="preview-doc"] h2 { margin-top: 10pt; font-size: 19pt; break-after: avoid; }
+    .document-paper .preview-blocks { display: block; margin-top: 12pt; font-size: 11pt; line-height: 1.4; }
+    .document-paper .preview-blocks > * + * { margin-top: 5pt; }
+    .document-paper .preview-table { overflow: visible; }
+    .document-paper .preview-table table { min-width: 0; font-size: 10pt; }
+    .document-paper .preview-table tr { break-inside: avoid; }
+    .document-paper .preview-table thead { display: table-header-group; break-inside: avoid; }
+    .document-paper .preview-blocks p { orphans: 2; widows: 2; }
+    .document-paper .preview-sign-off { margin-top: 10pt; break-before: avoid; break-inside: avoid; }
   }
 }
 
@@ -360,10 +411,6 @@ html { scroll-behavior: smooth; }
   dialog { margin: auto; inset-inline: 1rem; max-inline-size: calc(100vw - 2rem); max-block-size: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; }
 }
 body { font-feature-settings: 'ss01', 'cv11'; }
-body::before {
-  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 60; opacity: .035;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
@@ -378,9 +425,19 @@ body::before {
   }
   html[data-opening] #main-content { opacity: .6; transition: opacity .2s ease .15s; }
   @keyframes page-opening { from { transform: scaleX(.08); } to { transform: scaleX(.9); } }
+  /* Global keyboard focus outline for links, summaries, and native form controls (WCAG 2.4.7). */
+  a:focus-visible,
+  summary:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
   @media (prefers-reduced-motion: reduce) {
     html[data-opening] body::after { animation: none; transform: none; }
     html[data-opening] #main-content { transition: none; }
+    [data-testid="toast"] { animation: none !important; transition: none !important; }
   }
 }
 
@@ -395,7 +452,7 @@ body::before {
   .font-display { font-family: var(--app-font-serif); font-optical-sizing: auto; letter-spacing: -0.015em; }
   .eyebrow { font-family: var(--app-font-mono); font-size: 0.72rem; letter-spacing: .14em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
 
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem; padding: 0 1.15rem; border-radius: .45rem; font-weight: 500; font-size: .95rem; transition: transform .18s ease, background-color .18s ease, opacity .18s ease, box-shadow .18s ease; white-space: nowrap; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem; padding: 0 1.15rem; border-radius: .45rem; font-weight: 500; font-size: .95rem; transition: transform .18s ease, background-color .18s ease, box-shadow .18s ease; white-space: nowrap; }
   .btn:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 3px; }
   @media (max-width: 40rem) {
     .btn { max-inline-size: 100%; white-space: normal; text-align: center; }
@@ -410,11 +467,11 @@ body::before {
   .btn:disabled, .btn[aria-disabled='true'] { opacity: .5; cursor: not-allowed; }
   .btn-primary { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
   .btn-primary:hover:not(:disabled) { background: hsl(var(--primary-hover)); }
-  .btn-secondary { border: 1px solid hsl(var(--border)); background: hsl(var(--secondary)); color: hsl(var(--secondary-foreground)); }
+  .btn-secondary { border: 1px solid hsl(var(--input)); background: hsl(var(--secondary)); color: hsl(var(--secondary-foreground)); }
   .btn-secondary:hover:not(:disabled) { border-color: hsl(var(--muted-foreground)); }
   .btn-ink { background: hsl(var(--foreground)); color: hsl(var(--background)); }
   .btn-ink:hover:not(:disabled) { background: hsl(var(--ink-hover)); }
-  .btn-ghost { background: transparent; border: 1px solid hsl(var(--border)); color: hsl(var(--foreground)); }
+  .btn-ghost { background: transparent; border: 1px solid hsl(var(--input)); color: hsl(var(--foreground)); }
   .btn-ghost:hover:not(:disabled) { background: hsl(var(--secondary)); }
   .btn-sm { min-height: 2.25rem; padding: 0 .9rem; font-size: .85rem; }
 

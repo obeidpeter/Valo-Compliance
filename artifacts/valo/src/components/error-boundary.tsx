@@ -32,9 +32,9 @@ function toError(value: unknown): Error {
 
 function DefaultFallback({ error, resetError }: ErrorFallbackProps) {
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-background p-6">
+    <div role="alert" className="min-h-screen w-full flex items-center justify-center bg-background p-6">
       <div className="max-w-lg w-full text-center">
-        <h1 className="text-xl font-semibold text-foreground">Something went wrong</h1>
+        <h1 className="font-display text-2xl font-semibold text-foreground">Something went wrong</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           This part of the app hit an error. The rest of the app is still running.
         </p>
@@ -44,13 +44,14 @@ function DefaultFallback({ error, resetError }: ErrorFallbackProps) {
             {error.message || String(error)}
           </pre>
         ) : null}
-        <button
-          type="button"
-          onClick={resetError}
-          className="mt-4 rounded bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90"
-        >
-          Try again
-        </button>
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+          <button type="button" onClick={resetError} className="btn btn-primary">
+            Try again
+          </button>
+          <button type="button" onClick={() => window.location.assign("/")} className="btn btn-ghost">
+            Go to home
+          </button>
+        </div>
       </div>
     </div>
   );

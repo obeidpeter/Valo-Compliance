@@ -113,7 +113,7 @@
     justify-content: space-between;
     gap: 1rem;
     padding: 1rem 1.2rem;
-    border: 1px solid #5d796c;
+    border: 1px solid #82a797;
     border-radius: .45rem;
     background: #284c3e;
   }
@@ -205,6 +205,17 @@
   @media (max-width: 48rem) {
     .split { grid-template-columns: minmax(0, 1fr); }
     .headingRow { align-items: flex-start; }
+  }
+  @media (max-width: 48rem) {
+    .section, .checkerBand, .pricingBand { padding-block: 1.75rem; }
+    .headingRow { margin-bottom: 1.25rem; }
+    .heading { font-size: 2rem; }
+    .sector, .topic, .profile, .templateBody, .cardFoot { padding: 1rem; }
+    .sector span { padding-top: .4rem; }
+    .templateGrid { gap: 1rem; }
+    .template .excerpt { display: none; }
+    .topic p, .sector p { margin-top: .3rem; }
+    .cardTop { margin-bottom: .55rem; }
   }
   @media (max-width: 36rem) {
     .sectorGrid, .topicGrid, .templateGrid { grid-template-columns: minmax(0, 1fr); }

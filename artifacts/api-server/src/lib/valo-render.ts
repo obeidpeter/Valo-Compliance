@@ -4,6 +4,7 @@ import {
   Paragraph,
   TextRun,
   Table,
+  ImageRun,
   TableRow,
   TableCell,
   Header,
@@ -11,7 +12,9 @@ import {
   PageNumber,
   WidthType,
 } from "docx";
-import { chromium, type Browser, type BrowserContext } from "playwright";
+import { STATIONERY_COLOURS, type Stationery } from "@workspace/valo-core/sales";
+import { logoPng } from "./stationery-logo";
+import { renderAstPdf } from "./pdf-ast-renderer";
 import { documentInput } from "./valo-validation";
 import {
   DRAFT_NOTICE,
@@ -22,13 +25,13 @@ import {
   PURCHASE_NOTICE,
   TEMPLATE_NOTICE,
   guidePart,
+  letterheadAnswer,
   printedPage,
   usesFormLayout,
   type PrintedBlock,
+  type PrintedPage,
   type RenderMode,
 } from "@workspace/valo-core/printed-page";
-import { chromiumLaunchPath } from "../platform/chromium";
-import { allows } from "../platform/profile-capabilities";
 
 export {
   DRAFT_NOTICE,
@@ -67,7 +70,11 @@ export function escapeHtml(text: string) {
  * Every other cell may break anywhere, as before, so that no long word overflows the page.
  */
 export const printsWhole = (cell: string) => cell.length <= 32 && /^₦?\d[\d,]*(\.\d+)?$/.test(cell);
-export function blocksHtml(blocks: readonly PrintedBlock[], mode: RenderMode = "business_draft") {
+export function blocksHtml(
+  blocks: readonly PrintedBlock[],
+  mode: RenderMode = "business_draft",
+  branded = false,
+) {
   const e = escapeHtml;
   const cells = (row: string[], tag: "td" | "th") =>
     row.map((cell) => `<${tag}${printsWhole(cell) ? ' class="whole"' : ""}>${e(cell)}</${tag}>`).join("");
@@ -89,7 +96,7 @@ export function blocksHtml(blocks: readonly PrintedBlock[], mode: RenderMode = "
                 .join("")}</ul>`
             : ((part) =>
                 part ? `<p><strong>${e(part.name)}</strong>${e(part.rest)}</p>` : `<p>${e(block.text)}</p>`)(
-                guidePart(mode, block),
+                letterheadAnswer(block, branded) ?? guidePart(mode, block),
               ),
     )
     .join("");
@@ -107,20 +114,110 @@ function buildControlledHtml(
   const { notice, title, savedLine, fields, blocks: printed } = page;
   const e = escapeHtml;
   const font = content.formatting.font === "serif" ? "Georgia, serif" : "Arial, sans-serif";
-  const colour = content.formatting.accent === "forest" ? "#214d3b" : "#292724";
-  const blocks = blocksHtml(printed, mode);
+  const brand = page.stationery;
+  const colour = brand
+    ? "#" + STATIONERY_COLOURS[brand.colour]
+    : content.formatting.accent === "forest"
+      ? "#214d3b"
+      : "#292724";
+  const brandHeading = brand?.heading.trim() ?? "";
+  const brandAddress = brand?.address.trim() ?? "";
+  const brandSignatory = brand?.signatory.trim() ?? "";
+  const hasBrandHeader = Boolean(brand && (brand.logoRgb || brandHeading || brandAddress));
+  const presentation =
+    brand && hasBrandHeader
+      ? '<div style="margin-top:18pt;break-inside:avoid;white-space:pre-wrap;text-align:' +
+        (brand.layout === "letterhead" ? "center" : "left") +
+        ";padding:8pt;color:" +
+        (brand.layout === "band"
+          ? "white;background:" + colour
+          : colour + ";border-bottom:2pt solid " + colour) +
+        '">' +
+        (brand.logoRgb
+          ? '<img width="56" height="56" alt="" src="data:image/png;base64,' +
+            logoPng(brand.logoRgb).toString("base64") +
+            '">' +
+            (brandHeading || brandAddress ? "<br>" : "")
+          : "") +
+        (brandHeading ? '<strong style="font-size:16pt">' + e(brandHeading) + "</strong>" : "") +
+        (brandAddress ? (brandHeading ? "<br>" : "") + e(brandAddress) : "") +
+        "</div>"
+      : "";
+  const signatory =
+    brand && brandSignatory
+      ? '<p style="margin-top:22pt;border-top:1pt solid ' +
+        colour +
+        ';padding-top:6pt">Prepared by ' +
+        e(brandSignatory) +
+        "</p>"
+      : "";
+  const blocks = blocksHtml(printed, mode, Boolean(brand));
   const layout =
     (usesFormLayout(printed) ? FORM_LAYOUT_STYLE : "") +
-    (blocks.includes(' class="whole"') ? WHOLE_CELL_STYLE : "");
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>${e(title)}</title><style>
+    (blocks.includes(' class="whole"') ? WHOLE_CELL_STYLE : "") +
+    (brand
+      ? `p{margin:4pt 0}h1{margin:12pt 0 6pt}table{margin:10pt 0}td,th{padding:5pt}th{color:${colour}}p strong{color:${colour};font-size:10pt}`
+      : "");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; ${brand?.logoRgb ? "img-src data:; " : ""}style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>${e(title)}</title><style>
   @page{size:A4;margin:25mm 18mm}body{font:11pt/1.25 ${font};color:#292724;overflow-wrap:anywhere}h1{color:${colour};font-size:23pt}p,li,td{white-space:pre-wrap}table{width:100%;border-collapse:collapse;margin:14pt 0}td{border:1px solid #aaa;padding:7pt;vertical-align:top}tr{break-inside:avoid}.notice{border:1px solid #b6ac94;padding:10pt;color:#675c3b;font-size:9pt}.field{margin:5pt 0}thead{display:table-header-group}${layout}</style></head><body>
-  <div class="notice">${e(notice)}</div><h1>${e(title)}</h1><p>${e(savedLine)}</p>
+  <div class="notice">${e(notice)}</div>${presentation}<h1>${e(title)}</h1><p>${e(savedLine)}</p>
   ${fields.map(({ name, value }) => `<div class="field"><strong>${e(name)}:</strong> ${e(value)}</div>`).join("")}
-  ${blocks}</body></html>`;
+  ${blocks}${signatory}</body></html>`;
 }
 export function controlledHtml(raw: unknown, revision: number, mode: RenderMode = "business_draft") {
   const document = documentInput.parse(raw);
   return buildControlledHtml(document.content, printedPage(document, revision, mode), mode);
+}
+function wordLetterhead(brand: Stationery) {
+  const heading = brand.heading.trim();
+  const address = brand.address.trim();
+  if (!brand.logoRgb && !heading && !address) return null;
+  const colour = STATIONERY_COLOURS[brand.colour];
+  const colourText = brand.layout === "band" ? "FFFFFF" : colour;
+  const runs: (ImageRun | TextRun)[] = [];
+  if (brand.logoRgb) {
+    runs.push(
+      new ImageRun({
+        type: "png",
+        data: logoPng(brand.logoRgb),
+        transformation: { width: 56, height: 56 },
+      }),
+    );
+  }
+  if (heading) {
+    const lines = xmlSafeText(heading).split("\n");
+    lines.forEach((line, i) =>
+      runs.push(
+        new TextRun({
+          text: line,
+          bold: true,
+          size: 32,
+          color: colourText,
+          ...(i > 0 || brand.logoRgb ? { break: 1 } : {}),
+        }),
+      ),
+    );
+  }
+  if (address) {
+    const lines = xmlSafeText(address).split("\n");
+    lines.forEach((line, i) =>
+      runs.push(
+        new TextRun({
+          text: line,
+          color: colourText,
+          ...(i > 0 || brand.logoRgb || heading ? { break: 1 } : {}),
+        }),
+      ),
+    );
+  }
+  return new Paragraph({
+    ...(brand.layout === "band"
+      ? { shading: { fill: colour } }
+      : { border: { bottom: { style: "single", size: 10, color: colour } } }),
+    alignment: brand.layout === "letterhead" ? "center" : "left",
+    spacing: { before: 240, after: 200 },
+    children: runs,
+  });
 }
 export async function renderDocument(
   raw: unknown,
@@ -136,14 +233,20 @@ export async function renderDocument(
     const safeTitle = xmlSafeText(title);
     const safeNotice = xmlSafeText(notice);
     const safeSavedLine = xmlSafeText(savedLine);
+    const letterhead = page.stationery ? wordLetterhead(page.stationery) : null;
     const children: (Paragraph | Table)[] = [
       new Paragraph({ text: safeNotice }),
+      ...(letterhead ? [letterhead] : []),
       new Paragraph({
         heading: "Title",
         children: [
           new TextRun({
             text: safeTitle,
-            color: content.formatting.accent === "forest" ? "214d3b" : "292724",
+            color: page.stationery
+              ? STATIONERY_COLOURS[page.stationery.colour]
+              : content.formatting.accent === "forest"
+                ? "214d3b"
+                : "292724",
           }),
         ],
       }),
@@ -158,7 +261,16 @@ export async function renderDocument(
           }),
       ),
     ];
-    children.push(...docxBlocks(blocks, mode));
+    children.push(...docxBlocks(blocks, mode, Boolean(page.stationery)));
+    const docxSignatory = page.stationery?.signatory.trim() ?? "";
+    if (page.stationery && docxSignatory)
+      children.push(
+        new Paragraph({
+          spacing: { before: 360 },
+          border: { top: { style: "single", size: 6, color: STATIONERY_COLOURS[page.stationery.colour] } },
+          children: multilineRuns("Prepared by " + docxSignatory),
+        }),
+      );
     return Packer.toBuffer(
       new Document({
         creator: "Valo",
@@ -195,7 +307,7 @@ export async function renderDocument(
       }),
     );
   }
-  return renderPdf(buildControlledHtml(content, page, mode), notice);
+  return renderPdf(page, content.formatting, mode);
 }
 /** The blocks as Word prints them: a heading in Word's own heading style, and a table's header row
  * marked to repeat at the top of each page. Two tables in a row are kept apart by an empty paragraph,
@@ -231,7 +343,11 @@ function multilineRuns(text: string) {
     .map((line, i) => new TextRun({ text: line, break: i ? 1 : 0 }));
 }
 
-export function docxBlocks(blocks: readonly PrintedBlock[], mode: RenderMode = "business_draft") {
+export function docxBlocks(
+  blocks: readonly PrintedBlock[],
+  mode: RenderMode = "business_draft",
+  branded = false,
+) {
   const children: (Paragraph | Table)[] = [];
   for (const block of blocks) {
     if (block.type === "table") {
@@ -269,7 +385,8 @@ export function docxBlocks(blocks: readonly PrintedBlock[], mode: RenderMode = "
       );
     else {
       const safe = xmlSafeText(block.text);
-      const part = guidePart(mode, { ...block, text: safe });
+      const safeBlock = { ...block, text: safe };
+      const part = letterheadAnswer(safeBlock, branded) ?? guidePart(mode, safeBlock);
       children.push(
         new Paragraph({
           children: part
@@ -284,116 +401,47 @@ export function docxBlocks(blocks: readonly PrintedBlock[], mode: RenderMode = "
   }
   return children;
 }
-async function closeWithTimeout(close: () => Promise<void>, timeoutMs = 5_000) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    await Promise.race([
-      close(),
-      new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, timeoutMs);
-        timer.unref();
-      }),
-    ]);
-  } catch {
-    // Best-effort cleanup; ignore errors from already-closed or disconnected Chromium instances.
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
-}
-async function renderPdf(html: string, notice: string) {
+async function renderPdf(
+  page: PrintedPage,
+  formatting: { font: "sans" | "serif"; accent: "forest" | "charcoal" },
+  mode: RenderMode,
+) {
   await acquirePdfSlot();
-  let context: BrowserContext | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let timedOut = false;
-  // A hung render rejects, closes its context, and evicts any wedged shared browser;
-  // racing sharedBrowser/newContext against the timeout guarantees a wedged Chromium IPC
-  // can never leak a PDF slot or context.
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
-      timedOut = true;
-      void context?.close().catch(() => {
-        // Expected if the browser already closed or disconnected before the render timeout fired.
-      });
-      void evictRenderer();
       reject(new Error("PDF_RENDER_TIMEOUT"));
     }, RENDER_TIMEOUT_MS);
+    timer.unref();
   });
   const renderTask = (async () => {
-    const browser = await sharedBrowser();
-    if (timedOut) throw new Error("PDF_RENDER_TIMEOUT");
-    const created = await browser.newContext({ javaScriptEnabled: false, serviceWorkers: "block" });
-    if (timedOut) {
-      await closeWithTimeout(() => created.close());
-      throw new Error("PDF_RENDER_TIMEOUT");
-    }
-    context = created;
-    await created.route("**/*", (route) => route.abort("blockedbyclient"));
-    const page = await created.newPage();
-    await page.setContent(html, { waitUntil: "load", timeout: 15000 });
-    return await page.pdf({
-      format: "A4",
-      printBackground: true,
-      displayHeaderFooter: true,
-      headerTemplate: `<div style="font-size:7px;width:100%;text-align:center">${escapeHtml(notice)}</div>`,
-      footerTemplate:
-        '<div style="font-size:8px;width:100%;text-align:center">Valo · <span class="pageNumber"></span> / <span class="totalPages"></span></div>',
-      margin: { top: "25mm", bottom: "20mm", left: "18mm", right: "18mm" },
-    });
+    // Yield once before CPU-bound PDF stream serialization so concurrent requests stay responsive.
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    return renderAstPdf(page, formatting, mode);
   })();
   // Attach a catch handler so a late rejection after timeout never becomes an unhandledRejection.
-  renderTask.catch(() => {});
+  renderTask.catch(() => {
+    // Timeout already rejected the caller; ignore late settlement.
+  });
   try {
     return await Promise.race([renderTask, timeout]);
   } finally {
-    try {
-      clearTimeout(timer);
-      if (context) await closeWithTimeout(() => context!.close());
-    } finally {
-      releasePdfSlot();
-    }
+    if (timer) clearTimeout(timer);
+    releasePdfSlot();
   }
 }
 
 /*
- * One shared Chromium per process instead of one launch per PDF. Each PDF still gets
- * a fresh, isolated context with JavaScript disabled and all network blocked. At most
- * MAX_PARALLEL_PDF render at once. A crashed or disconnected browser is replaced on
- * the next render, and an idle browser closes itself so short-lived processes exit.
+ * Bounded pure-Node AST PDF rendering: at most MAX_PARALLEL_PDF documents serialize at once,
+ * with zero headless browser processes launched. Each render uses an isolated PDFDocument instance.
  */
 const MAX_PARALLEL_PDF = 5;
 const RENDER_TIMEOUT_MS = 45_000;
-let browserPromise: Promise<Browser> | undefined;
-let idleTimer: ReturnType<typeof setTimeout> | undefined;
 let renderingSlots = 0;
 const statistics = { launches: 0, peakParallel: 0 };
 const waitingForSlot: Array<() => void> = [];
 
-function sharedBrowser(): Promise<Browser> {
-  if (browserPromise) return browserPromise;
-  statistics.launches++;
-  const launching = chromium.launch({
-    ...chromiumLaunchPath(),
-    headless: true,
-    timeout: 15000,
-  });
-  browserPromise = launching;
-  launching.then(
-    (browser) =>
-      browser.on("disconnected", () => {
-        if (browserPromise === launching) browserPromise = undefined;
-      }),
-    () => {
-      if (browserPromise === launching) browserPromise = undefined;
-    },
-  );
-  return launching;
-}
-
 async function acquirePdfSlot(): Promise<void> {
-  if (idleTimer) {
-    clearTimeout(idleTimer);
-    idleTimer = undefined;
-  }
   if (renderingSlots < MAX_PARALLEL_PDF) {
     renderingSlots++;
     statistics.peakParallel = Math.max(statistics.peakParallel, renderingSlots);
@@ -407,63 +455,12 @@ function releasePdfSlot(): void {
   const next = waitingForSlot.shift();
   if (next) return next();
   renderingSlots--;
-  if (renderingSlots === 0) {
-    const idleCloseMs = allows("customer-features") && !allows("development-tooling") ? 30_000 : 1_000;
-    idleTimer = setTimeout(() => {
-      idleTimer = undefined;
-      void closeRenderer();
-    }, idleCloseMs);
-    idleTimer.unref();
-  }
 }
 
-function forceKillBrowser(browser: Browser) {
-  const maybe = browser as unknown as { process?: () => { kill?: (signal?: string) => void } | null };
-  try {
-    maybe.process?.()?.kill?.("SIGKILL");
-  } catch {
-    // Process already exited.
-  }
-}
-async function closeSharedBrowser(forceKillOnTimeout: boolean): Promise<void> {
-  const pending = browserPromise;
-  browserPromise = undefined;
-  if (!pending) return;
-  let browser: Browser | undefined;
-  try {
-    browser = await pending;
-  } catch {
-    return;
-  }
-  let closed = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    await Promise.race([
-      browser.close().then(() => {
-        closed = true;
-      }),
-      new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, 5_000);
-        timer.unref();
-      }),
-    ]);
-  } catch {
-    // Expected when the browser already exited or failed to launch.
-  } finally {
-    if (timer) clearTimeout(timer);
-    if (!closed && forceKillOnTimeout) forceKillBrowser(browser);
-  }
-}
-function evictRenderer(): Promise<void> {
-  return closeSharedBrowser(true);
-}
+/** No-op lifecycle hook retained for worker shutdown and test compatibility (zero browser processes). */
+export async function closeRenderer(): Promise<void> {}
 
-/** Closes the shared browser, for worker shutdown and idle processes. */
-export async function closeRenderer(): Promise<void> {
-  return closeSharedBrowser(false);
-}
-
-/** Browser launches and peak concurrent renders in this process, for tests and diagnostics. */
+/** Browser launches (always 0 with the AST renderer) and peak concurrent renders in this process. */
 export function rendererStatistics() {
   return { ...statistics };
 }

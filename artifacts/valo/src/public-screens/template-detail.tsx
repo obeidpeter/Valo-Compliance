@@ -10,15 +10,18 @@ import {
   downloadReleasedTemplate,
   downloadManualTemplate,
   type BuildStatus,
+  type PublicBundleOffer,
   type ReleasedTemplate,
 } from "@workspace/api-client-react";
+import { EditionSample } from "@/components/edition-sample";
+import { editionExample } from "@/lib/edition-examples";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PublicLink as Link } from "@/components/public-link";
 import { PremiumTemplateDetailAction } from "@/components/premium-template-detail-action";
 import { describeError } from "@/lib/describe-error";
 import { basePath } from "@/lib/env";
 import { StartTemplateDocument, guidedTemplateFor } from "@/components/start-template-document";
-import { formatDay, formatNaira } from "@/lib/format";
+import { formatCount, formatDay, formatNaira, formatPercent } from "@/lib/format";
 import { useOwnedTemplateEditions } from "@/lib/use-owned-template-editions";
 import { fromServer } from "@/lib/server-data";
 import { EmptyState, ErrorState, Notice, Skel } from "@/components/states";
@@ -198,17 +201,29 @@ export function CustomerActions({
   }, [download, t.id, t.access, t.formats]);
 
   const createErr = create.isError ? describeError(create.error) : null;
+  const hasGuided = Boolean(guidedTemplateFor(t.templateId, t.title));
   const originalFormat = t.formats.length === 1 ? t.formats[0] : undefined;
   const originalFile =
     originalFormat === "docx" ? "Word file" : originalFormat === "pdf" ? "PDF file" : "file";
   return (
     <div className="grid gap-3 empty:hidden">
+      {canUse && (
+        <StartTemplateDocument
+          templateId={t.templateId}
+          title={t.title}
+          {...(t.access !== "free" && {
+            ownedEdition: t.id,
+            matchesEdition: wording.data ?? undefined,
+            checkingWording: wording.isLoading,
+          })}
+        />
+      )}
       {t.access === "free" && t.formats.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {t.formats.map((f) => (
             <button
               key={f}
-              className="btn btn-primary flex-1"
+              className={hasGuided && canUse ? "btn btn-secondary flex-1" : "btn btn-primary flex-1"}
               disabled={busy !== null}
               onClick={() => download(f)}
               data-testid={"button-download-" + f}
@@ -226,24 +241,13 @@ export function CustomerActions({
           {dlError}
         </p>
       )}
-      {canUse && (
-        <StartTemplateDocument
-          templateId={t.templateId}
-          title={t.title}
-          {...(t.access !== "free" && {
-            ownedEdition: t.id,
-            matchesEdition: wording.data ?? undefined,
-            checkingWording: wording.isLoading,
-          })}
-        />
-      )}
       <SaveTemplateButton releaseId={t.id} templateId={t.templateId} />
       {/* A staff-library template is copied from its released text, which only a free one keeps here
           (docs/architecture/library-entries.md, slice 3). */}
       {canUse && (t.publicationMethod !== "manual" || t.access === "free") && (
         <>
           <button
-            className="btn btn-primary w-full"
+            className={hasGuided ? "btn btn-ghost w-full" : "btn btn-secondary w-full"}
             disabled={create.isPending}
             onClick={() => create.mutate({ id: t.id })}
             data-testid="button-create-draft"
@@ -251,6 +255,11 @@ export function CustomerActions({
             <FilePlus2 className="h-4 w-4" aria-hidden />
             {create.isPending ? "Making your copy…" : "Make my own copy"}
           </button>
+          <p className="text-xs text-muted-foreground">
+            {hasGuided
+              ? "Editable freeform copy in Valo (always exports as a marked draft). Use Answer its questions above for a clean finished file."
+              : "Opens an editable copy in your workspace (exports as a marked draft)."}
+          </p>
           {createErr && (
             <p role="alert" className="text-sm text-destructive" data-testid="text-draft-error">
               {createErr.kind === "notFound"
@@ -279,14 +288,17 @@ export function TemplateDetail({
   slug,
   initial,
   initialStatus,
+  matchingBundles = [],
 }: {
   slug: string;
   initial?: ReleasedTemplate | "missing" | undefined;
   initialStatus?: BuildStatus | undefined;
+  matchingBundles?: PublicBundleOffer[] | undefined;
 }) {
   const q = useGetReleasedTemplate(slug, {
     query: {
       refetchInterval: 60000,
+      refetchIntervalInBackground: false,
       refetchOnWindowFocus: true,
       ...fromServer(initial === "missing" ? undefined : initial),
     },
@@ -365,11 +377,22 @@ export function TemplateDetail({
                   {updatedLine(t.change)}
                 </p>
               )}
+              <div className="mt-5 flex flex-wrap items-center gap-2 lg:hidden">
+                <a href="#use-template" className="btn btn-primary btn-sm">
+                  {t.access === "premium" && !ownsEdition
+                    ? "View price and use template"
+                    : "Use or download template"}
+                </a>
+                <a href="#sample" className="btn btn-ghost btn-sm">
+                  Jump to preview
+                </a>
+              </div>
 
               <section className="mt-10 scroll-mt-24" id="sample" aria-labelledby="preview-heading">
                 <h2 id="preview-heading" className="eyebrow">
                   Preview
                 </h2>
+                {t.access === "premium" && <EditionSample edition={t} guided={!!guided} />}
                 {t.preview.length > 0 ? (
                   <div
                     className="surface relative mt-3 overflow-hidden border-l-4 border-l-primary/50 p-6 sm:p-8"
@@ -410,7 +433,8 @@ export function TemplateDetail({
                   </div>
                 ) : (
                   t.access === "premium" &&
-                  !t.needs?.length && (
+                  !t.needs?.length &&
+                  !editionExample(t.title) && (
                     <p className="mt-4 text-sm leading-relaxed">
                       <strong>Fictional planning example. </strong>
                       {sampleInputs(t.title)}
@@ -558,6 +582,35 @@ export function TemplateDetail({
                     This template is for everyday business use. Check legal requirements separately.
                   </p>
                 )}
+                {!ownsEdition && matchingBundles.length > 0 && (
+                  <div
+                    className="rounded-lg border border-primary/25 bg-secondary/40 p-3.5 text-sm"
+                    data-testid="card-template-bundles"
+                  >
+                    <p className="eyebrow">Bundle option</p>
+                    <ul className="mt-2 space-y-2">
+                      {matchingBundles.map((bundle) => (
+                        <li key={bundle.id}>
+                          <p className="font-medium">
+                            {bundle.title} · {formatNaira(bundle.amountKobo)}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            Includes {formatCount(bundle.templates.length)} templates
+                            {bundle.savingsKobo !== null && bundle.savingsPercent !== null
+                              ? ` · Save ${formatNaira(bundle.savingsKobo)} (${formatPercent(bundle.savingsPercent * 100)})`
+                              : ""}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                    <Link
+                      href="/workspace/purchases#bundle-choices"
+                      className="mt-2.5 inline-block text-xs font-medium text-primary underline underline-offset-4"
+                    >
+                      View bundle options
+                    </Link>
+                  </div>
+                )}
               </div>
             </aside>
 
@@ -584,6 +637,12 @@ export function TemplateDetail({
                   />
                 )
               )}
+              <Link
+                className="mt-4 inline-flex min-h-11 items-center text-sm text-primary underline"
+                href={"/contact?topic=content_issue&template=" + encodeURIComponent(t.slug)}
+              >
+                Report an issue with this template
+              </Link>
             </div>
           </article>
         ) : (

@@ -26,11 +26,26 @@ export function ConfirmDialog({
   testId?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
   const id = useId();
   useEffect(() => {
-    if (open && !dialog.current?.open) dialog.current?.showModal();
-    else if (!open && dialog.current?.open) dialog.current.close();
+    if (open && !dialog.current?.open) {
+      previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      dialog.current?.showModal();
+    } else if (!open && dialog.current?.open) {
+      dialog.current.close();
+      const prev = previousFocus.current;
+      previousFocus.current = null;
+      if (prev?.isConnected) prev.focus();
+    }
   }, [open]);
+  useEffect(() => {
+    return () => {
+      const prev = previousFocus.current;
+      previousFocus.current = null;
+      if (prev?.isConnected && document.activeElement === document.body) prev.focus();
+    };
+  }, []);
   return (
     <dialog
       ref={dialog}

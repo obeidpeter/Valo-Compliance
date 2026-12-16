@@ -4,20 +4,23 @@ import { cn } from "@/lib/utils";
 /** Presentational pieces a page is built from, with no router, identity or API client, so server
  * components and the browser app both render them. */
 export function Skel({ className }: { className?: string }) {
-  return <div className={cn("animate-pulse rounded-lg bg-muted", className)} />;
+  return <div className={cn("animate-pulse rounded-lg border border-border/60 bg-secondary", className)} />;
 }
 
 export function EmptyState({
   mark,
   title,
+  headingLevel = 3,
   children,
   action,
 }: {
   mark?: ReactNode;
   title: string;
+  headingLevel?: 2 | 3;
   children?: ReactNode;
   action?: ReactNode;
 }) {
+  const Heading = headingLevel === 2 ? "h2" : "h3";
   return (
     <div
       className="surface rule-lines relative overflow-hidden px-6 py-12 text-center sm:px-12"
@@ -29,7 +32,7 @@ export function EmptyState({
             {mark}
           </div>
         )}
-        <h3 className="font-display text-2xl">{title}</h3>
+        <Heading className="font-display text-2xl">{title}</Heading>
         {children && (
           <div className="mt-3 text-[0.95rem] leading-relaxed text-muted-foreground">{children}</div>
         )}
@@ -73,7 +76,7 @@ export function PageHeader({
   children?: ReactNode;
 }) {
   return (
-    <header className="reveal mb-9 border-b border-border pb-7 sm:mb-12 sm:pb-9">
+    <header className="mb-9 border-b border-border pb-7 sm:mb-12 sm:pb-9">
       <p className="eyebrow">{eyebrow}</p>
       <h1 className="font-display mt-3 max-w-4xl text-[clamp(2.5rem,5vw,4.5rem)] leading-[1.05]">{title}</h1>
       {children && (

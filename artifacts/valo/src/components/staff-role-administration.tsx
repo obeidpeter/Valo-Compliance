@@ -9,7 +9,7 @@ import {
   type StaffRoleChangeInput,
   type StaffRoleAssignment,
 } from "@workspace/api-client-react";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { formatDateTime } from "@/lib/format";
 import { supportCaseKeys } from "@/lib/support-case-api";
 const roles = ["content", "support", "finance", "system", "privacy", "reviewer"] as const;

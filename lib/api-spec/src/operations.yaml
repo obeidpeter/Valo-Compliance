@@ -66,6 +66,13 @@ schemas:
           - /
           - /terms
           - /about
+          - /glossary
+          - /updates
+          - /free-invoice-template-nigeria
+          - /quotation-template-nigeria
+          - /employment-contract-nigeria
+          - /business-registration-nigeria
+          - /nafdac-preparation
           - /help
           - /contact
           - /privacy

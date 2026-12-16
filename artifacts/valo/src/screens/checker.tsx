@@ -44,7 +44,7 @@ import { richQuestionTarget, type RichCheckerFacts } from "@/lib/rich-checker";
 import { Notice } from "@/components/states";
 import { DOCK_BUTTON } from "@/components/site-chrome";
 import { basePath } from "@/lib/env";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { clearCheckerHandoff, readCheckerHandoff, stashCheckerHandoff } from "@/lib/checker-handoff";
 import { CheckerAccountActions } from "@/components/checker-account-actions";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
@@ -79,6 +79,13 @@ const REVIEW = STEPS.length - 1;
 /** The step that asks about size and turnover, which holds the one box that can hold a mistake. */
 const TURNOVER = stepOf("turnoverAmountKobo");
 /** The steps that ask rules' questions. */
+const CHECK_TOPICS: Record<RuleFamily, { name: string; search: string }> = {
+  businessName: { name: "Business names", search: "business name" },
+  tax: { name: "Tax", search: "tax" },
+  product: { name: "Products", search: "NAFDAC" },
+  privacy: { name: "Data protection", search: "data protection" },
+};
+
 const RULE_STEP_NUMBERS: ReadonlySet<number> = new Set(Object.values(RULE_STEPS));
 /** The control a link to one of the check's own questions moves the focus to: its first answer. */
 const questionControl = (answer: string) => (checkerQuestion(answer)?.kind === "amount" ? "amount" : answer);
@@ -334,7 +341,14 @@ function RequirementsCheck({
       {
         onSuccess: (r) => {
           // Capture the submitted answers, even if the visitor edits them before the response.
-          if (currentAccount()) setResult({ r, sig, facts: body.facts });
+          if (currentAccount()) {
+            setResult({ r, sig, facts: body.facts });
+            requestAnimationFrame(() => {
+              const target = document.getElementById("checker-results");
+              target?.scrollIntoView({ behavior: "smooth", block: "start" });
+              target?.focus({ preventScroll: true });
+            });
+          }
         },
       },
     );
@@ -378,7 +392,7 @@ function RequirementsCheck({
     const nextStep = (field ? richQuestionTarget(field)?.step : undefined) ?? n;
     if (step === TURNOVER && nextStep > TURNOVER && amountText && amountError) {
       const amountInput = document.getElementById("amount");
-      amountInput?.scrollIntoView({ behavior: "smooth", block: "center" });
+      amountInput?.scrollIntoView({ block: "center" });
       amountInput?.focus();
       return;
     }
@@ -513,30 +527,121 @@ function RequirementsCheck({
           </div>
         ) : (
           <p className="mt-2 max-w-2xl leading-relaxed text-muted-foreground">
-            Check the topics listed below.
-            {!isSignedIn && " You can start without an account."}
+            {inUse.size > 0 ? (
+              <>
+                Available topics include{" "}
+                {new Intl.ListFormat("en-NG", { type: "conjunction" }).format(
+                  RULE_FAMILIES.filter((family) => inUse.has(family)).map((family) =>
+                    CHECK_TOPICS[family].name.toLowerCase(),
+                  ),
+                )}
+                .
+              </>
+            ) : (
+              "Check the topics listed below."
+            )}
+            {!isSignedIn &&
+              (inUse.has("businessName")
+                ? " Business names need sign-in."
+                : " You can start without an account.")}
           </p>
         )}
-        {!unavailable && !!rules?.length && (
-          <details className="mt-2 max-w-2xl text-sm" data-testid="checker-topics">
-            <summary className="cursor-pointer font-medium text-primary">
-              What this covers and what it leaves out
+        {!rulesInUse.isPending && (!example || (!unavailable && !!rules?.length)) && (
+          <details
+            className="mt-2 max-w-3xl text-sm"
+            key={empty || unavailable ? "browse" : "active"}
+            open={empty || unavailable}
+            data-testid="checker-topics"
+          >
+            <summary className="min-h-10 cursor-pointer py-2 font-medium text-primary">
+              {empty || unavailable ? "Browse topics and guides" : "What this covers and what it leaves out"}
             </summary>
-            <ul className="my-2 list-disc pl-5">
-              {rules.map((rule) => (
-                <li key={rule.ruleId}>
-                  {rule.title}
-                  {rule.family === "businessName" && !isSignedIn && " (sign in to answer name questions)"}
-                </li>
-              ))}
-            </ul>
-            <p>
-              Only these topics are checked. For other requirements,{" "}
-              <a className="underline" href={basePath + "/compliance"}>
-                read the guides and official sources
-              </a>
-              .
-            </p>
+            {!example && (
+              <section
+                className="mb-4 mt-1"
+                aria-label="Topics and availability"
+                data-testid="checker-coverage"
+              >
+                <div className="grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
+                  {RULE_FAMILIES.map((family) => {
+                    const { name, search } = CHECK_TOPICS[family];
+                    const active = !unavailable && inUse.has(family);
+                    const label = active
+                      ? families.has(family)
+                        ? "Go to questions"
+                        : "Sign-in needed"
+                      : unavailable
+                        ? "Browse guides"
+                        : "Guides only";
+                    const contents = (
+                      <>
+                        <span className="block font-semibold">{name}</span>
+                        <span className="mt-1 block text-xs underline underline-offset-2">{label}</span>
+                      </>
+                    );
+                    const style =
+                      "min-w-0 rounded-md border border-border p-3 text-left transition-colors hover:bg-secondary";
+                    return active ? (
+                      <button
+                        type="button"
+                        key={family}
+                        className={style + " bg-secondary/60 text-primary"}
+                        data-testid={"topic-" + family}
+                        onClick={() => {
+                          const n = RULE_STEPS[family];
+                          if (step === TURNOVER && n > TURNOVER && amountText && amountError) {
+                            go(n);
+                            return;
+                          }
+                          setStep(n);
+                          focusFirst([
+                            families.has(family)
+                              ? "rich-" + family + "-summary"
+                              : "rule-businessName-sign-in",
+                          ]);
+                        }}
+                      >
+                        {contents}
+                      </button>
+                    ) : (
+                      <a
+                        href={basePath + "/library?type=guidance&q=" + encodeURIComponent(search)}
+                        className={style}
+                        key={family}
+                        data-testid={"browse-topic-" + family}
+                      >
+                        {contents}
+                      </a>
+                    );
+                  })}
+                </div>
+                {!!rules?.length && !unavailable && (
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    The check adapts as you answer. Jump to a topic or start below. A topic may cover only
+                    part of an obligation.
+                  </p>
+                )}
+              </section>
+            )}
+            {!unavailable && !!rules?.length && (
+              <>
+                <ul className="my-2 list-disc pl-5">
+                  {rules.map((rule) => (
+                    <li key={rule.ruleId}>
+                      {rule.title}
+                      {rule.family === "businessName" && !isSignedIn && " (sign in to answer name questions)"}
+                    </li>
+                  ))}
+                </ul>
+                <p>
+                  Only these topics are checked. For other requirements,{" "}
+                  <a className="underline" href={basePath + "/compliance"}>
+                    read the guides and official sources
+                  </a>
+                  .
+                </p>
+              </>
+            )}
           </details>
         )}
       </header>
@@ -754,16 +859,28 @@ function RequirementsCheck({
               Back
             </button>
             {step < REVIEW ? (
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => go(step + 1)}
-                disabled={nextDisabled}
-                data-testid="button-next"
-              >
-                Continue
-                <ArrowRight className="h-4 w-4" />
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {result && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => go(REVIEW)}
+                    data-testid="button-back-to-review"
+                  >
+                    Back to review
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => go(step + 1)}
+                  disabled={nextDisabled}
+                  data-testid="button-next"
+                >
+                  Continue
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
             ) : (
               <button
                 type="button"
@@ -799,7 +916,13 @@ function RequirementsCheck({
           )}
 
           {result && (
-            <section className={cn("mt-10", blocked && "no-print")} aria-live="polite" aria-label="Results">
+            <section
+              id="checker-results"
+              tabIndex={-1}
+              className={cn("mt-10 scroll-mt-24 outline-none", blocked && "no-print")}
+              aria-live="polite"
+              aria-label="Results"
+            >
               <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-3">
                   <h2 className="font-display text-3xl">{example ? "Example results" : "Results"}</h2>

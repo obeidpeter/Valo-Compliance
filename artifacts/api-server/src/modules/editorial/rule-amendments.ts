@@ -18,7 +18,7 @@ const checked = {
     searchedAt: "2026-12-14T06:28:21.992Z",
     rawSha256: "eb3ea717052f48492cc6441ad23f9e7ac2ad4782395db1c391580cc1adef20e2",
     found:
-      "The registered copy is unchanged. Checked section 11 and the Nigerian company definition in section 147. The cross-references to CAMA and data protection leave the passages relied on here intact.",
+      "The registered copy is unchanged. Checked section 11 and both Company and Nigerian Company in section 147. The cross-references to CAMA and data protection leave the passages relied on here intact.",
   },
   protection: {
     place: "Nigeria Data Protection Commission · Data Protection Act 2023",
@@ -176,7 +176,7 @@ const checked = {
     searchedAt: "2026-12-13T17:22:33.915Z",
     rawSha256: "956092e5ec5aad8e8b9cda47d6dbb6bde4dacf1000e59df6fe73a5fc12abc403",
     found:
-      "The comparison of the 13 December copy covered the return provision on A269–270 and the Nigerian company definition on A330. The issue about commencement in section 148 remains open. No other definition is approved by this search.",
+      "The 13 December comparison covered the return provision on A269–270 and Nigerian company on A330. On 14 December the same scan was also compared for company on A328. Section 148 remains open.",
   },
 } as const satisfies Record<string, AmendmentSearch>;
 
@@ -189,8 +189,8 @@ function reviewed(
   return { instrument, original, searches: [original, checked.acts, checked.bills, ...searches], limits };
 }
 
-// Retain the text's exact commencement, amendment history, outstanding questions and
-// scope of comparison. Only the searches and their limitations change.
+// Preserve commencement, amendment history and outstanding questions. The additional
+// section 147 comparison below belongs only to the owner's checker review.
 const reviews = [
   reviewed(
     "CAC-CAMA-2020",
@@ -219,7 +219,7 @@ const reviews = [
     "NASS-NTAA-2025",
     checked.administration,
     [checked.tax, checked.revenue, checked.board, checked.gazette],
-    "The checker relies on section 11 and only the Nigerian company definition in section 147. The commencement discrepancy in section 148 remains unresolved.",
+    "On 14 December the checker comparison also covered Company on National Assembly A329 and Gazette A328. Only Company and Nigerian Company in section 147 are used here. Section 148 remains disputed. No assessment before 1 January 2026 or filing date is decided.",
   ),
   reviewed(
     "NAFDAC-CAP-F33",
@@ -234,9 +234,28 @@ export function reviewedRuleEdition(base: AmendmentRecord): AmendmentRecord {
     ({ instrument, original }) =>
       instrument === base.instrument && original.url === base.url && original.rawSha256 === base.rawSha256,
   );
-  return review
-    ? { ...base, searches: review.searches, limits: base.limits + " " + review.limits }
-    : { ...base, searches: [] };
+  if (!review) return { ...base, searches: [] };
+  const edition = { ...base, searches: review.searches, limits: base.limits + " " + review.limits };
+  if (review.instrument !== "NASS-NTAA-2025") return edition;
+  const previous = base.comparedSections?.["147"];
+  if (!previous?.only) return { ...base, searches: [] };
+  return {
+    ...edition,
+    comparedSections: {
+      ...base.comparedSections,
+      "147": {
+        on: "2026-12-14",
+        method:
+          previous.method +
+          " On 14 December an AI assistant also compared Company, including its association clause, on National Assembly A329 and Gazette A328. The wording agrees apart from capitalisation.",
+        only: [
+          ...previous.only,
+          '"Company" means',
+          "written law and includes any association, whether incorporated in or outside Nigeria",
+        ],
+      },
+    },
+  };
 }
 
 export const ruleAmendmentRecords = guideAmendmentRecords

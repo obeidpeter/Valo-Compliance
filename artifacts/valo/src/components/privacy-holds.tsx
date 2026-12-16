@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useListPrivacyHolds, usePlacePrivacyHold, useReleasePrivacyHold } from "@workspace/api-client-react";
 import { ErrorState } from "@/components/states";
 import { formatDateTime } from "@/lib/format";
@@ -33,6 +34,7 @@ export function PrivacyHolds({
   /** Called once a hold is placed or released, so the open request shows it. */
   onChanged: () => Promise<unknown>;
 }) {
+  const [notice, setNotice] = useState("");
   const holds = useListPrivacyHolds({
     query: { retry: false, refetchOnWindowFocus: !holdDraftDirty(draft) },
   });
@@ -40,6 +42,7 @@ export function PrivacyHolds({
     mutation: {
       onSuccess: async () => {
         onDraft({ ...draft, workspaceId: "", reason: "" });
+        setNotice("Hold placed. Valo's own deletion of this workspace's data has paused.");
         await Promise.all([holds.refetch(), onChanged()]);
       },
     },
@@ -48,6 +51,7 @@ export function PrivacyHolds({
     mutation: {
       onSuccess: async () => {
         onDraft({ ...draft, releasing: null, releaseReason: "" });
+        setNotice("Hold released. Valo's own deletion of this workspace's data can continue.");
         await Promise.all([holds.refetch(), onChanged()]);
       },
     },
@@ -66,6 +70,13 @@ export function PrivacyHolds({
         stops: an erasure does not start or continue, and its old downloads are not removed. The person's own
         changes in their workspace go on. The person whose workspace is held is not shown the reason. Another
         member of privacy staff releases a hold you place.
+      </p>
+      <p
+        className={notice ? "text-sm font-medium text-foreground" : "sr-only"}
+        role="status"
+        aria-live="polite"
+      >
+        {notice}
       </p>
       {holds.isLoading && <p role="status">Loading the holds…</p>}
       {holds.isError && <ErrorState error={holds.error} onRetry={() => holds.refetch()} />}
@@ -127,17 +138,29 @@ export function PrivacyHolds({
                         <textarea
                           className="field min-h-24"
                           value={draft.releaseReason}
-                          onChange={(e) => onDraft({ ...draft, releaseReason: e.target.value })}
+                          onChange={(e) => {
+                            setNotice("");
+                            onDraft({ ...draft, releaseReason: e.target.value });
+                          }}
                           minLength={10}
                           maxLength={1000}
                           disabled={busy}
+                          aria-describedby={`privacy-hold-release-hint-${hold.id}`}
                           data-testid="input-privacy-hold-release-reason"
                         />
+                        <span
+                          id={`privacy-hold-release-hint-${hold.id}`}
+                          className="text-xs font-normal text-muted-foreground"
+                        >
+                          At least 10 characters ({releaseReason.length}/10 min).
+                        </span>
                       </label>
                       <p className="rounded-xl bg-secondary p-3">
                         Once released, Valo's own deletion of this workspace's data goes on where it stopped.
                       </p>
-                      {release.isError && <ErrorState error={release.error} />}
+                      {release.isError && (
+                        <ErrorState error={release.error} title="Hold could not be released" />
+                      )}
                       <div className="flex flex-wrap gap-3">
                         <button
                           type="submit"
@@ -202,17 +225,24 @@ export function PrivacyHolds({
               <textarea
                 className="field min-h-24"
                 value={draft.reason}
-                onChange={(e) => onDraft({ ...draft, reason: e.target.value })}
+                onChange={(e) => {
+                  setNotice("");
+                  onDraft({ ...draft, reason: e.target.value });
+                }}
                 minLength={10}
                 maxLength={1000}
                 disabled={busy}
+                aria-describedby="privacy-hold-place-hint"
                 data-testid="input-privacy-hold-reason"
               />
+              <span id="privacy-hold-place-hint" className="text-xs font-normal text-muted-foreground">
+                At least 10 characters ({reason.length}/10 min).
+              </span>
             </label>
             <p className="rounded-xl bg-secondary p-3">
               Only privacy staff read this reason. The person whose workspace is held is not shown it.
             </p>
-            {place.isError && <ErrorState error={place.error} />}
+            {place.isError && <ErrorState error={place.error} title="Hold could not be placed" />}
             <button
               type="submit"
               className="btn btn-primary btn-sm justify-self-start"

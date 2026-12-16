@@ -129,5 +129,21 @@ export function downloadIcsFile(content: string, filename: string): void {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  let revoked = false;
+  const revoke = () => {
+    if (revoked) return;
+    revoked = true;
+    URL.revokeObjectURL(url);
+  };
+  const timer = setTimeout(revoke, 60_000);
+  if (typeof window !== "undefined") {
+    window.addEventListener(
+      "pagehide",
+      () => {
+        clearTimeout(timer);
+        revoke();
+      },
+      { once: true },
+    );
+  }
 }

@@ -1,9 +1,13 @@
 import { ArrowRight, Check } from "lucide-react";
-import type { BuildStatus, CataloguePage } from "@workspace/api-client-react";
-import { GetBuildStatusResponse, ListPublicCatalogueResponse } from "@workspace/api-zod";
+import type { BuildStatus, CataloguePage, PublicBundleOffer } from "@workspace/api-client-react";
+import {
+  GetBuildStatusResponse,
+  ListPublicBundlesResponse,
+  ListPublicCatalogueResponse,
+} from "@workspace/api-zod";
 import { PageHeader } from "@/components/page-parts";
 import { PublicLink } from "@/components/public-link";
-import { formatCount, formatNaira } from "@/lib/format";
+import { formatCount, formatNaira, formatPercent } from "@/lib/format";
 import { launchedSite } from "@/lib/launch";
 import { templateMode } from "@/lib/library-filters";
 import { PaymentsStatus } from "@/islands/payments-status";
@@ -13,7 +17,7 @@ import { fixedPageMetadata } from "@/server/page-metadata";
 export const generateMetadata = () => fixedPageMetadata("/pricing");
 
 export default async function Pricing() {
-  const [status, freeTemplates, paidPage1] = await Promise.all([
+  const [status, freeTemplates, paidPage1, bundlesRead] = await Promise.all([
     readForPage<BuildStatus>("/public/status", GetBuildStatusResponse),
     readForPage<CataloguePage>(
       "/public/catalogue?type=template&access=free&page=1",
@@ -23,7 +27,9 @@ export default async function Pricing() {
       "/public/catalogue?type=template&access=premium&sort=name&page=1",
       ListPublicCatalogueResponse,
     ),
+    readForPage<PublicBundleOffer[]>("/public/bundles", ListPublicBundlesResponse),
   ]);
+  const bundles = bundlesRead.ok ? bundlesRead.data : [];
   const CATALOGUE_PAGE_SIZE = 20;
   const totalPaidPages = paidPage1.ok
     ? Math.min(10, Math.max(1, Math.ceil(paidPage1.data.total / CATALOGUE_PAGE_SIZE)))
@@ -107,10 +113,7 @@ export default async function Pricing() {
             </li>
             <li className="flex items-start gap-2.5">
               <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-              <span>
-                Guided drafts, Word files, browser printing and calendar due-date alerts. Choose Save as PDF
-                in the print dialog if your device supports it.
-              </span>
+              <span>Guided drafts, Word and PDF files, browser printing and calendar due-date alerts</span>
             </li>
           </ul>
         </div>
@@ -144,6 +147,72 @@ export default async function Pricing() {
           </ul>
         </div>
       </section>
+
+      {bundles.length > 0 && (
+        <section
+          className="mt-12"
+          aria-labelledby="pricing-bundles-heading"
+          data-testid="section-pricing-bundles"
+        >
+          <p className="eyebrow">Template bundles</p>
+          <h2 id="pricing-bundles-heading" className="font-display mt-2 text-3xl">
+            Curated multi-template bundles
+          </h2>
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+            Buy related paid templates together in one purchase with one shared licence.
+          </p>
+          <ul className="mt-5 grid gap-5 md:grid-cols-2">
+            {bundles.map((bundle) => (
+              <li
+                key={bundle.id}
+                className="surface flex flex-col justify-between gap-4 p-6"
+                data-testid="card-pricing-bundle"
+              >
+                <div>
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h3 className="font-display text-2xl">{bundle.title}</h3>
+                    <span className="font-display text-2xl tabular-nums">
+                      {formatNaira(bundle.amountKobo)}
+                    </span>
+                  </div>
+                  {bundle.savingsKobo !== null && bundle.savingsPercent !== null && (
+                    <p className="mt-1 text-xs font-medium text-primary">
+                      Save {formatNaira(bundle.savingsKobo)} ({formatPercent(bundle.savingsPercent * 100)})
+                      compared with buying separately
+                      {bundle.retailAmountKobo !== null ? ` (${formatNaira(bundle.retailAmountKobo)})` : ""}
+                    </p>
+                  )}
+                  <p className="mt-2 text-xs text-muted-foreground">{bundle.taxTreatment}</p>
+                  <p className="mt-4 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                    Includes {formatCount(bundle.templates.length)} templates
+                  </p>
+                  <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+                    {bundle.templates.map((template) => (
+                      <li key={template.edition}>
+                        {template.slug ? (
+                          <PublicLink
+                            href={"/library/" + encodeURIComponent(template.slug)}
+                            className="text-primary underline underline-offset-4"
+                          >
+                            {template.title}
+                          </PublicLink>
+                        ) : (
+                          template.title
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="pt-2">
+                  <PublicLink href="/workspace/purchases#bundle-choices" className="btn btn-primary btn-sm">
+                    View bundle in purchases <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </PublicLink>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {paidItems.length > 0 && (
         <section
@@ -193,7 +262,17 @@ export default async function Pricing() {
                       >
                         {item.title}
                       </PublicLink>
-                      <p className="mt-1 text-xs font-medium text-primary">{templateMode(item)}</p>
+                      <p className="mt-1 text-xs font-medium text-primary">
+                        {templateMode(item)}
+                        <span className="text-muted-foreground sm:hidden">
+                          {" · "}
+                          {item.downloadFormat === "docx"
+                            ? "Word (.docx)"
+                            : item.downloadFormat === "pdf"
+                              ? "PDF"
+                              : "Format on page"}
+                        </span>
+                      </p>
                       {item.summary && (
                         <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{item.summary}</p>
                       )}

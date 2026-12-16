@@ -58,13 +58,27 @@ export async function downloadAuthenticatedFile(
     request.throwIfAborted();
     const filename = filenameFromDisposition(response.headers.get("content-disposition"), fallbackName);
     const objectUrl = URL.createObjectURL(blob);
+    let revoked = false;
+    const revoke = () => {
+      if (revoked) return;
+      revoked = true;
+      URL.revokeObjectURL(objectUrl);
+    };
+    const revokeTimer = setTimeout(revoke, 60_000);
+    request.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(revokeTimer);
+        revoke();
+      },
+      { once: true },
+    );
     const link = document.createElement("a");
     link.href = objectUrl;
     link.download = filename;
     document.body.appendChild(link);
     link.click();
     link.remove();
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
     return { ok: true };
   } catch (error) {
     if (request.aborted)

@@ -15,6 +15,7 @@ export function serializeRevision(input: CanonicalDocument): string {
     c.selectedClauses.length > 0 ||
     c.blocks.some((b) => b.type === "heading" || b.level !== undefined || b.headerRows !== undefined);
   const extended =
+    c.formatting.stationery !== undefined ||
     formDocument ||
     (!!m &&
       ([
@@ -45,7 +46,9 @@ export function serializeRevision(input: CanonicalDocument): string {
               .map(([k, x]) => [k, stable(x)]),
           )
         : v;
-  return "valo-document-revision-v2\n" + JSON.stringify(stable(validated));
+  // Brand pixels, layout and the explicitly included signatory are part of this revision.
+  const domain = c.formatting.stationery ? "valo-document-revision-v3" : "valo-document-revision-v2";
+  return domain + "\n" + JSON.stringify(stable(validated));
 }
 /** Frozen write-time v1 ordering, independent of Zod's enumeration/default
  * implementation and JSONB key order. A future model extension needs an

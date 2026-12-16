@@ -21,23 +21,47 @@ import { manualLabourRetrievalUrl } from "../../platform/manual-labour-source";
  * The receipt records the original retrieval date. The amendment record supplies the independent,
  * pinned digest. Changed bytes, stale observations and a new edition cannot use the retained file.
  */
-export async function readRetainedOfficialPdf(leadId: string, dir: string, pinnedSha256: string, now: Date) {
+async function retainedPdfBytes(leadId: string, dir: string, pinnedSha256: string, now: Date) {
   assertCapability("content-tools");
   if (!["S04", "S05"].includes(leadId) || !isAbsolute(dir) || !/^[a-f0-9]{64}$/.test(pinnedSha256))
     throw new SourceFailure("SOURCE_RETAINED_UNSUPPORTED");
   const file = join(dir, leadId + ".pdf"),
     note = join(dir, leadId + ".json");
-  const [pdf, receipt] = await Promise.all([lstat(file), lstat(note)]);
+  let pdf, receipt;
+  try {
+    [pdf, receipt] = await Promise.all([lstat(file), lstat(note)]);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === "ENOENT")
+      throw new SourceFailure("SOURCE_RETAINED_MISSING");
+    throw new SourceFailure("SOURCE_RETAINED_UNREADABLE");
+  }
   if (!pdf.isFile() || pdf.size > sourceBodyLimit(leadId) || !receipt.isFile() || receipt.size > 4096)
     throw new SourceFailure("SOURCE_RETAINED_LIMIT");
-  const [bytes, raw] = await Promise.all([readFile(file), readFile(note, "utf8")]);
-  const doc = JSON.parse(raw),
-    url = referenceFor(leadId).url,
-    checked = Date.parse(doc.retrievedAt);
+  let bytes: Buffer, raw: string;
+  try {
+    [bytes, raw] = await Promise.all([readFile(file), readFile(note, "utf8")]);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === "ENOENT")
+      throw new SourceFailure("SOURCE_RETAINED_MISSING");
+    throw new SourceFailure("SOURCE_RETAINED_UNREADABLE");
+  }
+  let doc: Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+      throw new SourceFailure("SOURCE_RETAINED_METADATA_INVALID");
+    doc = parsed as Record<string, unknown>;
+  } catch (error) {
+    if (error instanceof SourceFailure) throw error;
+    throw new SourceFailure("SOURCE_RETAINED_METADATA_INVALID");
+  }
+  const url = referenceFor(leadId).url,
+    checked = typeof doc.retrievedAt === "string" ? Date.parse(doc.retrievedAt) : Number.NaN;
   const rawChecksum = createHash("sha256").update(bytes).digest("hex");
   if (
     doc.leadId !== leadId ||
     doc.url !== url ||
+    (doc.finalUrl !== undefined && doc.finalUrl !== url) ||
     doc.httpStatus !== 200 ||
     doc.rawSha256 !== rawChecksum ||
     rawChecksum !== pinnedSha256 ||
@@ -47,6 +71,11 @@ export async function readRetainedOfficialPdf(leadId: string, dir: string, pinne
     +now - checked >= 86_400_000
   )
     throw new SourceFailure("SOURCE_RETAINED_BINDING_INVALID");
+  return { bytes, rawChecksum, url, checked };
+}
+
+export async function readRetainedOfficialPdf(leadId: string, dir: string, pinnedSha256: string, now: Date) {
+  const { bytes, rawChecksum, url, checked } = await retainedPdfBytes(leadId, dir, pinnedSha256, now);
   const { text } = await extractSource(bytes, "application/pdf", sourceBodyLimit(leadId));
   return {
     leadId,
@@ -57,6 +86,26 @@ export async function readRetainedOfficialPdf(leadId: string, dir: string, pinne
     mime: "application/pdf",
     retrieval: "retained_official_pdf" as const,
   };
+}
+
+/** Only the development owner's explicit S04 check can supply a pin. The live response is
+ * authoritative even if changed. An operator's dated receipt is used only on a direct 403. */
+export async function retainedOwnerSource(
+  id: string,
+  live: Awaited<ReturnType<typeof fetchOfficialSource>>,
+  pin: string | undefined,
+  dir: string | undefined,
+  now: Date,
+) {
+  if (!pin || !dir || id !== "S04" || live.status !== 403 || live.finalUrl !== referenceFor(id).url) return;
+  try {
+    const { bytes, url, checked } = await retainedPdfBytes(id, dir, pin, now);
+    return { status: 200, bytes, mime: "application/pdf", finalUrl: url, fetchedAt: new Date(checked) };
+  } catch (error) {
+    // No retained copy on disk: fall back cleanly to recording the direct HTTP 403 response.
+    if (error instanceof SourceFailure && error.code === "SOURCE_RETAINED_MISSING") return undefined;
+    throw error;
+  }
 }
 
 // NIPC's mobile host stopped presenting a trusted certificate. The original URL remains part
@@ -104,7 +153,7 @@ export async function readManualOfficialSource(leadId: string, pinnedSha256?: st
  * editor added to the register (docs/architecture/source-register.md, slice 2), fetched at its address on
  * a policy host. `send` is for tests of a registered source, so that nothing is sent.
  */
-export async function captureReference(id: string, send?: SourceTransport) {
+export async function captureReference(id: string, send?: SourceTransport, ownerPin?: string) {
   const { db, valoSourceSnapshots } = await import("@workspace/db");
   assertCapability("content-tools");
   const lead = await sourceReference(db, id);
@@ -131,10 +180,31 @@ export async function captureReference(id: string, send?: SourceTransport) {
     },
   };
   try {
-    const response =
+    const live =
       lead.origin === "repository"
         ? await fetchOfficialSource(id)
         : await fetchRegisteredSource(lead.url, send);
+    const retained =
+      ownerPin && lead.origin === "repository"
+        ? await retainedOwnerSource(
+            id,
+            live,
+            ownerPin,
+            setting("VALO_MANUAL_OFFICIAL_CAPTURE_DIR"),
+            new Date(),
+          )
+        : undefined;
+    if (retained) {
+      row.metadata = {
+        ...row.metadata,
+        retrieval: "retained_official_pdf",
+        retrievedAt: retained.fetchedAt.toISOString(),
+        directStatus: live.status,
+        directAttemptAt: live.fetchedAt.toISOString(),
+        directResponseHash: createHash("sha256").update(live.bytes).digest("hex"),
+      };
+    }
+    const response = retained ?? live;
     Object.assign(row, {
       finalUrl: response.finalUrl,
       fetchedAt: response.fetchedAt,

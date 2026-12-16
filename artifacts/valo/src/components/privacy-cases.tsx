@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import { downloadAuthenticatedFile } from "@/lib/download-file";
 import {
   useListPrivacyCases,
@@ -9,6 +9,7 @@ import {
   getDownloadPrivacyCaseResultUrl,
   type PrivacyCase,
 } from "@workspace/api-client-react";
+import { ConfirmDialog } from "./confirm-dialog";
 import { ErrorState } from "./states";
 import { formatDateTime } from "@/lib/format";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
@@ -24,11 +25,6 @@ export function PrivacyCases() {
   const cases = useListPrivacyCases();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const nav = useUnsavedNavigation(() => Object.values(drafts).some((text) => !!text.trim()));
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (nav.blocked && !dialog.current?.open) dialog.current?.showModal();
-    else if (!nav.blocked && dialog.current?.open) dialog.current?.close();
-  }, [nav.blocked]);
   return (
     <section className="mt-8" aria-labelledby="privacy-cases-heading">
       <h2 id="privacy-cases-heading" className="font-display text-2xl">
@@ -68,34 +64,20 @@ export function PrivacyCases() {
           </li>
         ))}
       </ul>
-      <dialog
-        ref={dialog}
-        className="max-w-md rounded-2xl border border-border bg-background p-6 text-foreground shadow-xl backdrop:bg-black/40"
-        aria-labelledby="privacy-reply-leave-heading"
-        onCancel={(e) => {
-          e.preventDefault();
-          nav.stay();
+      <ConfirmDialog
+        open={nav.blocked}
+        testId="dialog-privacy-reply-unsaved"
+        title="Leave an unsent reply?"
+        keep="Stay"
+        confirm="Discard and leave"
+        onKeep={nav.stay}
+        onConfirm={() => {
+          setDrafts({});
+          nav.proceed();
         }}
       >
-        <h3 id="privacy-reply-leave-heading" className="font-display text-2xl">
-          Leave an unsent reply?
-        </h3>
-        <p className="mt-3 text-sm">Your information has not been sent. Stay to send it, or discard it.</p>
-        <div className="mt-5 flex flex-wrap gap-3">
-          <button className="btn btn-primary btn-sm" autoFocus onClick={nav.stay}>
-            Stay
-          </button>
-          <button
-            className="btn btn-ghost btn-sm"
-            onClick={() => {
-              setDrafts({});
-              nav.proceed();
-            }}
-          >
-            Discard and leave
-          </button>
-        </div>
-      </dialog>
+        <p>Your information has not been sent. Stay to send it, or discard it.</p>
+      </ConfirmDialog>
     </section>
   );
 }
@@ -235,7 +217,7 @@ function PrivacyCaseCard({
           )}
           {detail.isError && <ErrorState error={detail.error} onRetry={() => detail.refetch()} />}
           {detail.isLoading && <p role="status">Loading this request's history…</p>}
-          {detail.data?.steps.length !== 0 && (
+          {!!detail.data?.steps.length && (
             <ul className="grid gap-2 text-sm" aria-label="Steps of this request">
               {detail.data?.steps.map((step) => (
                 <li key={step.system} className="rounded-xl border border-border p-3">

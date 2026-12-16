@@ -89,6 +89,8 @@ is that inventory, part 4 of [alerts that reach a person](../architecture/alerts
 | `operational.dispatch_failed` | The worker | A scheduled task failed, by its name |
 | `source_monitor.capture_superseded` | The worker | A stuck source capture exceeded its supersede ceiling and was released for a fresh claim |
 | `source_monitor.capture_timeout` | The worker | A source capture timed out before completing, by its source id |
+| `source_monitor.development_rule` | The development API | The registered source ID and result of a signed rule PDF comparison, including a successful alternative read, a retry or a hold |
+| `source_monitor.development_rule_unconfirmed` | The development API | The source check could not finish. The API reports no exception text, PDF, address or identity |
 | `queue.database_error` | The worker | The job queue lost its database |
 | `worker.heartbeat_publish_failed` | The worker | The worker's heartbeat could not be written |
 | `operations.internal_probe_failed` | The worker | Its readings could not be taken |

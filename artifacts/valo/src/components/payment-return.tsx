@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 import { refreshCommerceOrder, type CommerceOrder } from "@workspace/api-client-react";
 import { Notice } from "@/components/states";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { returnStep, returnWords, returnedReference, withoutReturn } from "@/lib/payment-return";
 
 type Found =

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
+import { matchesClientSearch } from "@/lib/client-search";
 import { SEARCH_LENGTH } from "@/lib/page-filters";
 import { useAddressFilters } from "@/lib/use-address-filters";
 import { useSearchInput } from "@/lib/use-search-input";
@@ -17,6 +18,7 @@ export function HelpFilter({ total }: { total: number }) {
   const query = address.draft;
   const term = query.trim().toLowerCase();
   const [result, setResult] = useState<{ term: string; matches: number } | null>(null);
+  const autoOpenedRef = useRef<Set<HTMLDetailsElement>>(new Set());
   const inputRef = useSearchInput(address.setDraft);
 
   useEffect(() => {
@@ -38,13 +40,21 @@ export function HelpFilter({ total }: { total: number }) {
       const items = group.querySelectorAll<HTMLDetailsElement>('[data-testid^="faq-"]');
       let groupVisible = 0;
       for (const item of items) {
-        const text = (item.textContent ?? "").toLowerCase();
-        const show = !term || text.includes(term);
+        const text = item.textContent ?? "";
+        const show = !term || matchesClientSearch(text, term);
         item.hidden = !show;
         if (show) {
           groupVisible++;
           visible++;
-          if (term) item.open = true;
+          if (term) {
+            if (!item.open) {
+              item.open = true;
+              autoOpenedRef.current.add(item);
+            }
+          } else if (autoOpenedRef.current.has(item)) {
+            item.open = false;
+            autoOpenedRef.current.delete(item);
+          }
         }
       }
       group.hidden = groupVisible === 0;

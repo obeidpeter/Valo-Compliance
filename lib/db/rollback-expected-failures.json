@@ -14,6 +14,17 @@
       "reason": "The test writes its checkouts straight into the database, each at an amount its one price does not give, to count the money of the last hour, so it stops before it reads anything. The guard that 20261127172934_order_price_book_guard adds refuses an order whose amount, line or price in effect is not its price's own (PAY-001), by design. The previous release's own code never writes such an order: its createOrder and its bundle order take the amount, currency and line from the price or the bundle in effect, which is what the guard requires."
     },
     {
+      "migrations": ["20261215094002_business_records"],
+      "file": "artifacts/api-server/src/routes/valo-tenant-substitution.integration.test.ts",
+      "tests": [
+        [
+          "another workspace's identifiers are refused exactly like unknown ones and change nothing",
+          "every private table has substitution cases or a recorded reason"
+        ]
+      ],
+      "reason": "The previous release compares its list of private tables with pg_policies. The new table valo_business_records adds a workspace policy for data the previous release never reads or writes. The current release exercises each new request identifier against a different workspace and checks the complete list."
+    },
+    {
       "migrations": [
         "20261127172934_order_price_book_guard",
         "20261127001808_message_deliveries",
@@ -152,7 +163,11 @@
         "20261202204000_catalogue_promotion",
         "20261202222000_regulatory_refresh",
         "20261210104058_assessment_hardening",
-        "20261212081011_dec12_assessment_hardening"
+        "20261212081011_dec12_assessment_hardening",
+        "20261215075933_dec15_dispute_policy_and_hotpath_indexes",
+        "20261215094002_business_records",
+        "20261216070304_dec16_page_timings_and_sales_indexes",
+        "20261216121911_probe_and_workspace_indexes"
       ],
       "file": "artifacts/api-server/src/lib/valo-release-record.integration.test.ts",
       "tests": [

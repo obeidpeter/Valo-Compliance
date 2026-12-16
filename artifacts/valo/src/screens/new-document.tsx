@@ -3,7 +3,7 @@ import { ArrowRight, BookOpen, FilePlus2, Loader2, Sparkles } from "lucide-react
 import { GuidedDraftStarter } from "@/components/guided-draft-starter";
 import { Notice } from "@/components/states";
 import { WorkspaceNav } from "@/components/workspace-nav";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { basePath } from "@/lib/env";
 import { launchedSite } from "@/lib/launch";
 import { landingTask } from "@/lib/landing-tasks";
@@ -27,8 +27,9 @@ export default function NewDocumentPage() {
         <p className="eyebrow">Documents</p>
         <h1 className="font-display mt-2 text-4xl sm:text-5xl">New document</h1>
         <p className="mt-3 text-muted-foreground">
-          Guided forms ask step-by-step questions and calculate totals for you. If you prefer to write freely
-          or start from notes, choose a blank document or the drafting assistant below.
+          Guided forms ask step-by-step questions, calculate totals for you, and can export a clean finished
+          file once all required details are complete. Blank documents and the AI drafting assistant below
+          always export as marked drafts.
         </p>
       </header>
       <div className="mt-10">
@@ -57,7 +58,7 @@ export default function NewDocumentPage() {
               <span className="min-w-0 flex-1">
                 <span className="block font-medium">Blank document</span>
                 <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">
-                  An empty page that you write yourself.
+                  An empty page that you write yourself. Always exports as a marked draft.
                 </span>
               </span>
               <ArrowRight
@@ -75,7 +76,7 @@ export default function NewDocumentPage() {
                 <span className="block font-medium">Drafting assistant</span>
                 <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">
                   Give your details for an invoice, quotation, payment reminder or business proposal, and AI
-                  writes a first version for you to check.
+                  writes a first version for you to check. Exports as a marked draft.
                 </span>
               </span>
               <ArrowRight

@@ -7,6 +7,9 @@ Each internal operational alert names its runbook and accountable roles from thi
 (`ALERT_RUNBOOKS` in `artifacts/api-server/src/modules/operations/valo-operations.ts`); a test fails when
 they differ.
 
+For the four owner-signed development rules while the worker is paused, see
+[daily PDF checks and their limits](development-rule-checks.md).
+
 | Runbook | Accountable roles | Minimum response and proof still required |
 |---|---|---|
 | Site/database unavailable | Engineering lead | Confirm impact via health and request logs; freeze risky changes; communicate through a real configured channel; restore/rollback only through the approved platform path; verify identity, saved drafts and unaffected guidance. No live drill passed. More than 10 in 1,000 of the API's requests failing unexpectedly over ten minutes raises `REQUEST_FAILURES_DETECTED`, and 95 in 100 taking longer than a second raises `REQUEST_TIME_DETECTED` (NFR-003): find the routes in the request logs, which name each request's route but never its values. |

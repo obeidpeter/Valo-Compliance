@@ -28,7 +28,7 @@ import { DocPreview } from "@/components/document-preview";
 import { FinancialFields, FINANCIAL_BLOCK_IDS } from "@/components/financial-fields";
 import { ErrorState, Notice, Skel } from "@/components/states";
 import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { followUpQuestions } from "@/lib/draft-follow-up";
 import { live } from "@/lib/checker";
 import { formatDocumentPlainText } from "@/lib/guided-prefill";
@@ -53,6 +53,7 @@ export function AIDraftPreview({ id }: { id: string }) {
   const [confirm, setConfirm] = useState(false);
   const [viewMode, setViewMode] = useState<"edit" | "preview">("edit");
   const [copiedText, setCopiedText] = useState(false);
+  const [copyError, setCopyError] = useState("");
   const [initFor, setInitFor] = useState<string | null>(null);
   const leavingRef = useRef(false);
 
@@ -243,13 +244,18 @@ export function AIDraftPreview({ id }: { id: string }) {
                     type="button"
                     className="btn btn-ghost btn-sm"
                     onClick={async () => {
-                      const plain = formatDocumentPlainText(title.trim() || TASK_LABEL[p.task], content, 1);
+                      setCopyError("");
+                      const plain = formatDocumentPlainText(
+                        title.trim() || TASK_LABEL[p.task],
+                        content,
+                        null,
+                      );
                       try {
                         await navigator.clipboard.writeText(plain);
                         setCopiedText(true);
                         setTimeout(() => setCopiedText(false), 2500);
                       } catch {
-                        // Clipboard access may be blocked in restricted contexts.
+                        setCopyError("Could not copy automatically on this browser.");
                       }
                     }}
                     data-testid="button-ai-copy-text"
@@ -262,103 +268,107 @@ export function AIDraftPreview({ id }: { id: string }) {
                     {copiedText ? "Copied text" : "Copy text"}
                   </button>
                 </div>
-                {viewMode === "preview" ? (
-                  <DocPreview title={title.trim() || TASK_LABEL[p.task]} content={content} revision={1} />
-                ) : (
-                  <>
-                    <div>
-                      <label className="label" htmlFor="ai-title">
-                        Title
-                      </label>
-                      <input
-                        id="ai-title"
-                        className="field font-display !text-xl"
-                        maxLength={160}
-                        value={title}
-                        aria-invalid={!title.trim()}
-                        disabled={!canAccept}
-                        onChange={(e) => setTitle(e.target.value)}
-                        data-testid="input-ai-title"
-                      />
-                    </div>
-                    <div className="surface grid gap-4 p-5 sm:p-7">
-                      <p className="eyebrow">Key details (inserted as you typed them)</p>
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        {(
-                          ["issuerName", "recipientName", "documentNumber", "issueDate", "dueDate"] as const
-                        ).map((k) => (
-                          <div key={k}>
-                            <label className="label !text-xs" htmlFor={"ai-f-" + k}>
+                {copyError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {copyError}
+                  </p>
+                )}
+                {viewMode === "preview" && (
+                  <DocPreview title={title.trim() || TASK_LABEL[p.task]} content={content} revision={null} />
+                )}
+                <div className={cn("grid gap-6", viewMode === "preview" && "hidden")}>
+                  <div>
+                    <label className="label" htmlFor="ai-title">
+                      Title
+                    </label>
+                    <input
+                      id="ai-title"
+                      className="field font-display !text-xl"
+                      maxLength={160}
+                      value={title}
+                      aria-invalid={!title.trim()}
+                      disabled={!canAccept}
+                      onChange={(e) => setTitle(e.target.value)}
+                      data-testid="input-ai-title"
+                    />
+                  </div>
+                  <div className="surface grid gap-4 p-5 sm:p-7">
+                    <p className="eyebrow">Key details (inserted as you typed them)</p>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {(
+                        ["issuerName", "recipientName", "documentNumber", "issueDate", "dueDate"] as const
+                      ).map((k) => (
+                        <div key={k}>
+                          <label className="label !text-xs" htmlFor={"ai-f-" + k}>
+                            {
                               {
-                                {
-                                  issuerName: "From",
-                                  recipientName: "To",
-                                  documentNumber: "Reference",
-                                  issueDate: "Issue date",
-                                  dueDate: "Due date",
-                                }[k]
-                              }
-                            </label>
-                            <input
-                              id={"ai-f-" + k}
-                              type={k.endsWith("Date") ? "date" : "text"}
-                              className="field"
-                              disabled={!canAccept}
-                              value={content.fields[k]}
-                              onChange={(e) =>
-                                setContent({
-                                  ...content,
-                                  fields: { ...content.fields, [k]: e.target.value },
-                                })
-                              }
-                              data-testid={"input-ai-field-" + k}
-                            />
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="surface grid gap-3 p-5 sm:p-7">
-                      <p className="eyebrow">Narrative</p>
-                      {narrative.map((b, i) => (
-                        <textarea
-                          key={b.id}
-                          aria-label={"Section " + (i + 1)}
-                          rows={Math.min(10, Math.max(3, b.text.split("\n").length + 1))}
-                          className="field"
-                          maxLength={8000}
-                          disabled={!canAccept}
-                          value={b.text}
-                          onChange={(e) =>
-                            setContent({
-                              ...content,
-                              blocks: content.blocks.map((x) =>
-                                x.id === b.id ? { ...x, text: e.target.value } : x,
-                              ),
-                            })
-                          }
-                          data-testid={"input-ai-block-" + i}
-                        />
+                                issuerName: "From",
+                                recipientName: "To",
+                                documentNumber: "Reference",
+                                issueDate: "Issue date",
+                                dueDate: "Due date",
+                              }[k]
+                            }
+                          </label>
+                          <input
+                            id={"ai-f-" + k}
+                            type={k.endsWith("Date") ? "date" : "text"}
+                            className="field"
+                            disabled={!canAccept}
+                            value={content.fields[k]}
+                            onChange={(e) =>
+                              setContent({
+                                ...content,
+                                fields: { ...content.fields, [k]: e.target.value },
+                              })
+                            }
+                            data-testid={"input-ai-field-" + k}
+                          />
+                        </div>
                       ))}
                     </div>
-                    {content.financialInput && (
-                      <div className="surface p-5 sm:p-7">
-                        <p className="eyebrow mb-4">Financial details</p>
-                        {canAccept ? (
-                          <FinancialFields
-                            key={p.previewHash}
-                            idPrefix="preview"
-                            value={content.financialInput}
-                            onChange={setFin}
-                          />
-                        ) : (
-                          <p className="text-sm text-muted-foreground">
-                            Edit financial details in the saved draft.
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </>
-                )}
+                  </div>
+                  <div className="surface grid gap-3 p-5 sm:p-7">
+                    <p className="eyebrow">Narrative</p>
+                    {narrative.map((b, i) => (
+                      <textarea
+                        key={b.id}
+                        aria-label={"Section " + (i + 1)}
+                        rows={Math.min(10, Math.max(3, b.text.split("\n").length + 1))}
+                        className="field"
+                        maxLength={8000}
+                        disabled={!canAccept}
+                        value={b.text}
+                        onChange={(e) =>
+                          setContent({
+                            ...content,
+                            blocks: content.blocks.map((x) =>
+                              x.id === b.id ? { ...x, text: e.target.value } : x,
+                            ),
+                          })
+                        }
+                        data-testid={"input-ai-block-" + i}
+                      />
+                    ))}
+                  </div>
+                  {content.financialInput && (
+                    <div className="surface p-5 sm:p-7">
+                      <p className="eyebrow mb-4">Financial details</p>
+                      {canAccept ? (
+                        <FinancialFields
+                          key={p.previewHash}
+                          idPrefix="preview"
+                          value={content.financialInput}
+                          onChange={setFin}
+                        />
+                      ) : (
+                        <p className="text-sm text-muted-foreground">
+                          Edit financial details in the saved draft.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
               </>
             )}
           </div>
@@ -380,7 +390,11 @@ export function AIDraftPreview({ id }: { id: string }) {
                     approved by anyone.
                   </span>
                 </label>
+                {!title.trim() && <p className="hint !text-destructive">Add a title above before saving.</p>}
                 {!finValid && <p className="hint !text-destructive">Fix the financial details first.</p>}
+                {title.trim() && finValid && !confirm && (
+                  <p className="hint">Tick the review box above to enable saving.</p>
+                )}
                 {accErr && (
                   <p
                     role="alert"
@@ -437,9 +451,9 @@ export function AIDraftPreview({ id }: { id: string }) {
                 </ul>
               </div>
             )}
-            <div className="surface p-5 text-xs" data-testid="card-ai-meta">
-              <p className="eyebrow">Run record</p>
-              <dl className="mt-2 grid gap-1.5">
+            <details className="surface p-5 text-xs" data-testid="card-ai-meta">
+              <summary className="eyebrow cursor-pointer py-1">Run record &amp; technical details</summary>
+              <dl className="mt-3 grid gap-1.5">
                 <Meta k="Recorded model" v={p.modelUsed ?? "No model completion recorded"} />
                 <Meta
                   k="Outbound attempts"
@@ -450,14 +464,14 @@ export function AIDraftPreview({ id }: { id: string }) {
               </dl>
               <button
                 type="button"
-                className="mt-3 inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
+                className="mt-3 inline-flex min-h-9 items-center gap-1 text-muted-foreground hover:text-foreground"
                 onClick={() => q.refetch()}
                 data-testid="button-refresh-preview"
               >
-                <RefreshCw className={cn("h-3 w-3", q.isFetching && "animate-spin")} />
+                <RefreshCw className={cn("h-3 w-3", q.isFetching && "animate-spin")} aria-hidden="true" />
                 Refresh status
               </button>
-            </div>
+            </details>
             <p className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
               <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               Valo does not publish templates or legal guidance, prove payments, or decide tax rates or

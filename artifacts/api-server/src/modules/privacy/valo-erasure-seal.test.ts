@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   assertErasureObjectScope,
+  erasureCompletionScope,
+  erasureStartWording,
   inventoryHasher,
   signErasureSeal,
   verifyErasureSeal,
@@ -135,6 +137,19 @@ test("exact erasure inventory and recovery signing", async (t) => {
         nextSigner,
       );
       assert.deepEqual(verifyErasureSeal(prodSeal, binding, newKey), prodSeal);
+      const prodStart = erasureStartWording(false);
+      assert.doesNotMatch(prodStart.resultScope, /development|synthetic/i);
+      assert.doesNotMatch(prodStart.stepDetail, /development|synthetic/i);
+      const prodDone = erasureCompletionScope("production-application-content-erasure-v3", false);
+      assert.doesNotMatch(prodDone, /development|synthetic/i);
+      assert.match(prodDone, /production-application-content-erasure-v3/);
+      const devStart = erasureStartWording(true);
+      assert.match(devStart.resultScope, /^Development application erasure started/);
+      assert.match(devStart.stepDetail, /^Resumable synthetic erasure/);
+      assert.match(
+        erasureCompletionScope("development-application-content-erasure-v3", true),
+        /^Scoped synthetic application rows erased/,
+      );
       assert.throws(
         () => verifyErasureSeal({ ...prodSeal, synthetic: true }, binding, newKey),
         /SEAL_INVALID/,

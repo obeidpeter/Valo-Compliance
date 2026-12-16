@@ -9,7 +9,8 @@ import { useListOperationalRecommendations } from "@workspace/api-client-react";
 export function OperationalAids() {
   const recs = useListOperationalRecommendations({
     query: {
-      refetchInterval: (query) => (query.state.status === "error" ? false : 15000),
+      refetchInterval: (query) => (query.state.status === "error" ? false : 60000),
+      refetchIntervalInBackground: false,
       refetchOnWindowFocus: true,
       retry: false,
     },

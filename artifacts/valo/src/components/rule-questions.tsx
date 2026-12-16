@@ -43,7 +43,8 @@ function chosenValue(value: RichValue | undefined): string {
 function ruleValue(question: RuleQuestion, next: unknown, chosen?: boolean): RichValue | undefined {
   if (isText(next) && (NOT_ANSWERED as readonly string[]).includes(next))
     return next === "unanswered" && chosen === false ? undefined : { status: next as Marker, value: null };
-  if (Array.isArray(next)) return next.some((entry) => String(entry).trim() !== "") ? next : undefined;
+  if (Array.isArray(next))
+    return next.length > 1 || next.some((entry) => String(entry).trim() !== "") ? next : undefined;
   if (question.kind === "flag") return next === "true";
   return isText(next) && next !== "" ? next : undefined;
 }
@@ -355,7 +356,7 @@ export function NameQuestionsNeedSignIn({
       data-testid="rule-questions-businessName-sign-in"
     >
       <p className="eyebrow">{titles.length > 1 ? "For these requirements" : "For one requirement"}</p>
-      <h3 id="rule-businessName-sign-in" className="-mt-2 font-medium">
+      <h3 tabIndex={-1} id="rule-businessName-sign-in" className="-mt-2 font-medium">
         {titles.join("; ")}
       </h3>
       <p className="text-sm leading-relaxed text-muted-foreground">

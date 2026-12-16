@@ -57,7 +57,9 @@ export async function currentSourceCaptures(
       leadId: String(row.source_id),
       url,
       snapshotId: String(row.id),
-      checkedAt: new Date(sourceTime(row.checked_at)).toISOString(),
+      checkedAt: new Date(
+        sourceTime(row.source_id === "S04" ? row.fetched_at : row.checked_at),
+      ).toISOString(),
       rawChecksum: String(row.raw_checksum),
       textChecksum: String(row.text_checksum),
       text: await readText(String(row.id), String(row.text_checksum)),

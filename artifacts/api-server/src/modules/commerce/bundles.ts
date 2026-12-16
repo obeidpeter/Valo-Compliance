@@ -22,6 +22,62 @@ export const NOT_BUNDLEABLE =
 
 export const BUNDLE_SIZE = { min: 2, max: 10 } as const;
 
+export type BundleOfferSummary = {
+  id: string;
+  bundle: string;
+  title: string;
+  amountKobo: number;
+  currency: string;
+  licenceVersion: string;
+  licenceText: string;
+  taxTreatment: string;
+  templates: { edition: string; title: string }[];
+};
+
+/** A public bundle offer enriched with template slugs, individual retail prices, and computed savings. */
+export type PublicBundleOffer = Omit<BundleOfferSummary, "templates"> & {
+  retailAmountKobo: number | null;
+  savingsKobo: number | null;
+  savingsPercent: number | null;
+  templates: { edition: string; slug: string | null; title: string; amountKobo: number | null }[];
+};
+
+/** Computes retail sum and positive savings from bundle offers and per-edition slug/price lookup maps. */
+export function enrichPublicBundleOffers(
+  offers: readonly BundleOfferSummary[],
+  slugByEdition: ReadonlyMap<string, string>,
+  priceByEdition: ReadonlyMap<string, number>,
+): PublicBundleOffer[] {
+  return offers.map((offer) => {
+    const templates = offer.templates.map((template) => ({
+      edition: template.edition,
+      slug: slugByEdition.get(template.edition) ?? null,
+      title: template.title,
+      amountKobo: priceByEdition.get(template.edition) ?? null,
+    }));
+    const allPriced =
+      templates.length > 0 && templates.every((template) => typeof template.amountKobo === "number");
+    const retailAmountKobo = allPriced
+      ? templates.reduce((sum, template) => sum + (template.amountKobo ?? 0), 0)
+      : null;
+    const savingsKobo =
+      retailAmountKobo !== null && retailAmountKobo > offer.amountKobo
+        ? retailAmountKobo - offer.amountKobo
+        : null;
+    const savingsPercent =
+      savingsKobo !== null && retailAmountKobo !== null && retailAmountKobo > 0
+        ? Math.round((savingsKobo / retailAmountKobo) * 100)
+        : null;
+    return {
+      ...offer,
+      retailAmountKobo,
+      savingsKobo,
+      savingsPercent,
+      templates,
+    };
+  });
+}
+
 export type BundleTerms = {
   /** The bundle's name across its versions: lower-case letters, digits and dashes. */
   bundle: string;

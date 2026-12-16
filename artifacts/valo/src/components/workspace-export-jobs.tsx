@@ -41,6 +41,7 @@ export function WorkspaceExportJobs({ pollMs = 2000 }: { pollMs?: number }) {
   const creatingKey = useRef<string | null>(null);
   const operation = useRef<string | null>(null);
   const listing = useRef(false);
+  const loadedOnce = useRef(false);
   const polling = useRef(false);
 
   useLayoutEffect(() => {
@@ -58,6 +59,7 @@ export function WorkspaceExportJobs({ pollMs = 2000 }: { pollMs?: number }) {
   const report = useCallback((failure: unknown) => {
     const problem = workspaceExportError(failure);
     if (problem.status === 401 || problem.status === 403) {
+      loadedOnce.current = false;
       setJobs([]);
       setCursor(null);
       setAccessDenied(true);
@@ -75,7 +77,11 @@ export function WorkspaceExportJobs({ pollMs = 2000 }: { pollMs?: number }) {
         const page = await listWorkspaceExports(request.signal, nextCursor);
         if (!current(request)) return;
         setJobs((previous) => mergeWorkspaceExports(previous, page.items));
-        setCursor(page.nextCursor);
+        // Only update the pagination cursor when paginating forward or on initial page load,
+        // so a top-page refresh never discards the cursor for older pages already loaded.
+        const isInitialLoad = !loadedOnce.current;
+        setCursor((previous) => (nextCursor !== undefined || isInitialLoad ? page.nextCursor : previous));
+        loadedOnce.current = true;
         setLoaded(true);
         setAccessDenied(false);
         setError(null);
@@ -102,6 +108,7 @@ export function WorkspaceExportJobs({ pollMs = 2000 }: { pollMs?: number }) {
   useEffect(() => {
     if (paused || !activeIds || accessDenied) return;
     const poll = async () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       const request = controller.current;
       if (!request || polling.current) return;
       polling.current = true;
@@ -176,7 +183,11 @@ export function WorkspaceExportJobs({ pollMs = 2000 }: { pollMs?: number }) {
     } catch (failure) {
       if (!current(request)) return;
       const problem = report(failure);
-      if (action === "create") setUncertainCreate(problem.status === undefined || problem.status >= 500);
+      if (action === "create") {
+        const uncertain = problem.status === undefined || problem.status >= 500;
+        setUncertainCreate(uncertain);
+        if (!uncertain) creatingKey.current = null;
+      }
       if (problem.status === 409) {
         try {
           if (job) {

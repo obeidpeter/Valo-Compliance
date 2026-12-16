@@ -20,7 +20,7 @@ import { parseFormText } from "@workspace/valo-core/form-text";
 import { emptyFormData, formDocumentContent } from "@workspace/valo-core/guided-runtime-v2";
 import { GUIDED_SPECS_V2 } from "@workspace/valo-core/guided-specs-v2";
 import { finishedFileState } from "@/lib/api";
-import { formatDocumentPlainText } from "@/lib/guided-prefill";
+import { formatDocumentPlainText, formatDocumentShareSummary } from "@/lib/guided-prefill";
 import { DocPreview } from "./document-preview";
 
 // EDT-002 (docs/architecture/editor.md, slice 1): the editor's preview and "Copy text" say what the
@@ -43,6 +43,26 @@ const pageOf = (sample: { title: string; content: unknown }, revision: number) =
   const mode = finishedFileState(content) === "complete" ? "business_finished" : "business_draft";
   return printedPage({ title: sample.title, content }, revision, mode);
 };
+
+test("unsaved changes never present a preview, printout or copy as a finished saved version", () => {
+  const sample = questionsSample(2);
+  const content = sample.content as CanonicalDocument;
+  assert.equal(finishedFileState(content), "complete");
+  const shown = renderToStaticMarkup(<DocPreview title={sample.title} content={content} revision={null} />);
+  const plain = formatDocumentPlainText(sample.title, content, null);
+  const expected = {
+    ...printedPage({ title: sample.title, content }, 3, "business_draft"),
+    savedLine: "Valo · Unsaved preview",
+  };
+  assert.equal(letters(decoded(shown)), letters(printedPageWords(expected).join(" ")));
+  assert.equal(plain, printedPageText(expected));
+  assert.ok(plain.includes(DRAFT_NOTICE));
+  assert.ok(!plain.includes(FINISHED_NOTICE));
+  for (const text of [plain, formatDocumentShareSummary(sample.title, content, null)]) {
+    assert.match(text, /Unsaved preview/);
+    assert.doesNotMatch(text, /version \d|version null/i);
+  }
+});
 
 test("the editor's preview prints the page its Word file and PDF print, word for word, for each kind of document", () => {
   for (const [name, sample] of printedPageSamples()) {

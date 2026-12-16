@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { ConnectionNotice } from "@/islands/connection-notice";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { Show, useClerk, useUser } from "@clerk/react";
 import {
@@ -17,7 +18,7 @@ import { Wordmark } from "@/components/brand";
 import { DevBanner, DOCK_BUTTON, navigationLinks, SiteFooter, inSection } from "@/components/site-chrome";
 import { QuickFinderDialog, QuickFinderTrigger } from "@/islands/quick-finder";
 import { ThemeToggle } from "@/islands/theme-toggle";
-import { documentContextSubtitle } from "@/lib/document-list-helpers";
+import { lightweightDocumentSubtitle } from "@/lib/document-subtitle";
 import type { QuickFinderItem } from "@/lib/quick-finder";
 import {
   ACCOUNT_PAGES,
@@ -140,14 +141,27 @@ export function SiteShell({ children }: { children: ReactNode }) {
   const coverage = useListCheckerRulesInUse({
     query: { enabled: false, queryKey: getListCheckerRulesInUseQueryKey() },
   });
-  const browseOnly = coverage.isError || !coverage.data?.rules?.length;
+  const browseOnly = coverage.isError || (coverage.isFetched && !coverage.data?.rules?.length);
   const [open, setOpen] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [routeAnnouncement, setRouteAnnouncement] = useState("");
+  const lastRouteRef = useRef<string | null>(null);
   const { signOut } = useClerk();
   useEffect(() => {
     setOpen(false);
     setConfirmSignOut(false);
     window.scrollTo(0, 0);
+    if (lastRouteRef.current !== null && lastRouteRef.current !== location) {
+      const main = document.getElementById("main-content");
+      main?.focus({ preventScroll: true });
+      const titleTimer = window.setTimeout(() => {
+        if (document.title) setRouteAnnouncement(`Navigated to ${document.title}`);
+      }, 60);
+      lastRouteRef.current = location;
+      return () => window.clearTimeout(titleTimer);
+    }
+    lastRouteRef.current = location;
+    return undefined;
   }, [location]);
   function completeSignOut() {
     void clearBrowserSessionData().finally(() => {
@@ -173,6 +187,9 @@ export function SiteShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-[100dvh] flex-col">
+      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {routeAnnouncement}
+      </span>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg"
@@ -263,13 +280,18 @@ export function SiteShell({ children }: { children: ReactNode }) {
             </Show>
           </div>
           <button
-            className="btn btn-ghost btn-sm !px-2.5 lg:hidden"
+            type="button"
+            className="btn btn-ghost btn-sm min-h-11 min-w-11 !px-2.5 lg:hidden"
             aria-expanded={open}
             aria-label={open ? "Close menu" : "Open menu"}
             onClick={() => setOpen((o) => !o)}
             data-testid="button-menu"
           >
-            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {open ? (
+              <X className="h-5 w-5" aria-hidden="true" />
+            ) : (
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            )}
           </button>
         </div>
         {open && (
@@ -310,11 +332,12 @@ export function SiteShell({ children }: { children: ReactNode }) {
           </MenuPanel>
         )}
       </header>
-      <main id="main-content" tabIndex={-1} className="flex-1 pb-24 outline-none lg:pb-0">
+      <ConnectionNotice />
+      <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
         {children}
       </main>
       <SiteFooter LinkTo={ShellLink} wordmark={<Wordmark />} browseOnly={browseOnly} />
-      {workspace ? <WorkspaceBar here={here} /> : <MobileDock />}
+      {workspace ? <WorkspaceBar here={here} /> : !location.startsWith("/staff") ? <MobileDock /> : null}
       <WorkspaceQuickFinder />
     </div>
   );
@@ -335,7 +358,7 @@ function WorkspaceQuickFinder() {
   const extraItems = useMemo<QuickFinderItem[]>(() => {
     if (!isSignedIn) return [];
     const docItems: QuickFinderItem[] = (docs.data ?? []).slice(0, 15).map((d) => {
-      const subtitle = documentContextSubtitle(d);
+      const subtitle = lightweightDocumentSubtitle(d);
       return {
         id: "doc-" + d.id,
         label: d.title,
@@ -443,12 +466,12 @@ function WorkspaceBar({ here }: { here: WorkspaceSection | undefined }) {
         {WORKSPACE_SECTIONS.map((section) => {
           const Icon = SECTION_ICONS[section.id];
           return (
-            <li key={section.id}>
+            <li key={section.id} className="min-w-0">
               <ShellLink
                 href={section.href}
                 current={here?.id === section.id}
                 className={cn(
-                  "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1 text-[0.68rem] leading-tight focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                  "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1 text-center text-[0.68rem] leading-tight focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                   here?.id === section.id ? "font-medium text-primary" : "text-muted-foreground",
                 )}
                 data-testid={"link-bar-" + section.id}

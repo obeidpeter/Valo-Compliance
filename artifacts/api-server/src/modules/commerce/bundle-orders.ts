@@ -1,8 +1,11 @@
-import { and, asc, eq, gt, isNull, lte, or, sql } from "drizzle-orm";
-import { db, valoBundles } from "@workspace/db";
+import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { db, valoBundles, valoManualLibrary, valoPrices } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
 import { allows } from "../../platform/profile-capabilities";
 import { premiumEditions, type PremiumEdition } from "./premium-editions";
+import { enrichPublicBundleOffers, type PublicBundleOffer } from "./bundles";
+
+export { enrichPublicBundleOffers, type PublicBundleOffer } from "./bundles";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Reader = Pick<Tx, "execute" | "select">;
@@ -26,6 +29,40 @@ export type BundleOffer = {
   /** Each template's released edition, by title. */
   templates: { edition: string; title: string }[];
 };
+
+/** Public bundles currently on sale, enriched with component template links and individual savings. */
+export async function publicBundleOffers(reader: Reader = db): Promise<PublicBundleOffer[]> {
+  const offers = await bundleOffers(reader);
+  if (!offers.length) return [];
+  const editionIds = [...new Set(offers.flatMap((offer) => offer.templates.map((t) => t.edition)))];
+  const [libraryRows, priceRows] = await Promise.all([
+    reader
+      .select({ id: valoManualLibrary.id, slug: valoManualLibrary.slug })
+      .from(valoManualLibrary)
+      .where(inArray(valoManualLibrary.id, editionIds)),
+    reader
+      .select({
+        contentVersionId: valoPrices.contentVersionId,
+        amountKobo: valoPrices.amountKobo,
+      })
+      .from(valoPrices)
+      .where(
+        and(
+          inArray(valoPrices.contentVersionId, editionIds),
+          lte(valoPrices.effectiveFrom, sql`now()`),
+          or(isNull(valoPrices.effectiveTo), gt(valoPrices.effectiveTo, sql`now()`)),
+        ),
+      ),
+  ]);
+  const slugByEdition = new Map(libraryRows.map((row) => [row.id, row.slug]));
+  const priceByEdition = new Map<string, number>();
+  for (const row of priceRows) {
+    if (!priceByEdition.has(row.contentVersionId)) {
+      priceByEdition.set(row.contentVersionId, row.amountKobo);
+    }
+  }
+  return enrichPublicBundleOffers(offers, slugByEdition, priceByEdition);
+}
 
 /** Why a bundle cannot be ordered now. */
 export const BUNDLE_UNAVAILABLE = "This bundle is not on sale now. No order was created.";

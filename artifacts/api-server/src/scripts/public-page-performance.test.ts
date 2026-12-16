@@ -203,6 +203,22 @@ function fixtures() {
 function answerFor(data: ReturnType<typeof fixtures>, url: URL): unknown {
   const path = url.pathname.replace(/^\/api/, "");
   if (path === "/checker/questions") return { asOfDate: "2026-11-18", rules: [] };
+  if (path === "/public/bundles") return [];
+  if (path === "/public/home") {
+    const freePage = data.catalogue(
+      new URL("http://localhost/api/public/catalogue?type=template&access=free"),
+    );
+    const topicsPage = data.catalogue(
+      new URL("http://localhost/api/public/catalogue?type=guidance&category=Regulatory+guidance&page=1"),
+    );
+    return {
+      status: data.status,
+      coverage: data.coverage,
+      guidanceTopics: topicsPage.items,
+      freeTemplatesTotal: freePage.total,
+      featuredTemplates: [],
+    };
+  }
   if (path === "/public/resource-summaries")
     return resourceSummaries(data.resources, url.searchParams.get("industry") ?? undefined);
   return path === "/public/status"

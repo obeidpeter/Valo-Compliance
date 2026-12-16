@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ReleaseChange } from './releaseChange';
 import type { ResourceSummaryKind } from './resourceSummaryKind';
 import type { ResourceSummaryPublicationMethod } from './resourceSummaryPublicationMethod';
 
@@ -17,7 +18,16 @@ export interface ResourceSummary {
   industrySlugs: string[];
   summary: string;
   reviewedAt: string;
-  /** @minimum 0 */
+  change?: ReleaseChange;
+  /**
+     * Number of cited passages, including separate sections of the same document.
+     * @minimum 0
+     */
   sourceCount: number;
+  /**
+     * Distinct source addresses, ignoring section fragments.
+     * @minimum 0
+     */
+  sourceDocumentCount?: number;
   introduction?: string;
 }

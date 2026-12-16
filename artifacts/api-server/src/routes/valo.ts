@@ -8,6 +8,8 @@ import {
   GetContentRegisterResponse,
   GetPublicCoverageResponse,
   GetPublicDiscoveryResponse,
+  GetPublicHomeResponse,
+  ListPublicBundlesResponse,
   ListReleasedResourcesResponse,
   ListResourceSummariesResponse,
   ListResourceSummariesQueryParams,
@@ -19,6 +21,9 @@ import {
   SaveReleasedTemplateResponse,
   UnsaveTemplateResponse,
   GetWorkspaceResponse,
+  GetSalesBookResponse,
+  GetSalesSummaryResponse,
+  ChangeSalesBookResponse,
   SaveBusinessProfileResponse,
   ListDocumentsResponse,
   CreateDocumentResponse,
@@ -46,7 +51,13 @@ import {
   saveDocument,
   startFormDocument,
 } from "../modules/documents";
-import { getWorkspace, saveProfile } from "../modules/workspaces";
+import {
+  getWorkspace,
+  saveProfile,
+  getSalesBook,
+  changeSalesBook,
+  getSalesSummary,
+} from "../modules/workspaces";
 import requirementsRouter from "./valo-requirements";
 import customerAIRouter from "./valo-customer-ai";
 import {
@@ -55,9 +66,11 @@ import {
   createReleasedTemplateDraft,
   readReleasedMaster,
   liveCoverage,
+  publicHomeData,
   publishedTemplateCount,
   releasedResource,
   releasedResources,
+  releasedResourceSummaries,
   resourceSummaries,
 } from "../modules/catalogue";
 import { exportMime } from "../lib/valo-render";
@@ -70,7 +83,7 @@ import {
   createPrivacyRequesterRouter,
 } from "./valo-customer-access";
 import { commerceRouter } from "./valo-commerce";
-import { paymentsMode } from "../modules/commerce";
+import { paymentsMode, publicBundleOffers } from "../modules/commerce";
 import { messagesRouter } from "./valo-messages";
 import {
   listDocumentEditions,
@@ -121,6 +134,33 @@ router.use(ownerBundleRouter);
 router.use(ownerSettingRouter);
 router.use(ownerRefundPolicyRouter);
 router.use(supportOperationsRouter);
+router.get("/public/bundles", async (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json(ListPublicBundlesResponse.parse(await publicBundleOffers()));
+});
+router.get("/public/home", async (_req, res) => {
+  const state = readiness();
+  const home = await publicHomeData();
+  res.set("Cache-Control", "no-store");
+  res.json(
+    GetPublicHomeResponse.parse({
+      status: {
+        receivedRequirements: state.receivedFormalRequirements,
+        expectedRequirements: state.expectedFormalRequirements,
+        publishedTemplates: home.publishedTemplates,
+        p0Passed: false,
+        r2Unlocked: false,
+        livePaymentsEnabled: paymentsMode() === "live",
+        checkoutAvailable: paymentsMode() !== null,
+        ...publicRuntimeStatus(),
+      },
+      coverage: home.coverage,
+      guidanceTopics: home.guidanceTopics,
+      freeTemplatesTotal: home.freeTemplatesTotal,
+      featuredTemplates: home.featuredTemplates,
+    }),
+  );
+});
 router.get("/public/discovery", async (_req, res) => {
   res.set("Cache-Control", "no-store");
   res.json(GetPublicDiscoveryResponse.parse(await publicDiscovery()));
@@ -133,7 +173,11 @@ router.use("/workspace/privacy-cases", createPrivacyRequesterRouter());
 router.get("/public/resource-summaries", async (req, res) => {
   const { industry } = ListResourceSummariesQueryParams.strict().parse(req.query);
   res.set("Cache-Control", "no-store");
-  res.json(ListResourceSummariesResponse.parse(resourceSummaries(await releasedResources(), industry)));
+  res.json(
+    ListResourceSummariesResponse.parse(
+      resourceSummaries(await releasedResourceSummaries(industry), industry),
+    ),
+  );
 });
 router.get("/public/resources", async (_req, res) => {
   res.set("Cache-Control", "no-store");
@@ -265,6 +309,18 @@ router.delete("/workspace/saved-templates/by-template/:templateId", async (req, 
 router.use(customerPaymentConcernsRouter);
 router.get("/workspace", async (_req, res) => {
   res.json(GetWorkspaceResponse.parse(await getWorkspace(res.locals.valoActor)));
+});
+router.get("/workspace/sales", async (_req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  res.json(GetSalesBookResponse.parse(await getSalesBook(res.locals.valoActor)));
+});
+router.get("/workspace/sales/summary", async (_req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  res.json(GetSalesSummaryResponse.parse(await getSalesSummary(res.locals.valoActor)));
+});
+router.post("/workspace/sales", async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  res.json(ChangeSalesBookResponse.parse(await changeSalesBook(res.locals.valoActor, req.body)));
 });
 router.put("/workspace/profile", async (req, res) => {
   res.json(SaveBusinessProfileResponse.parse(await saveProfile(res.locals.valoActor, req.body)));

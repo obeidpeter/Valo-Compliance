@@ -51,6 +51,7 @@ export const valoDocuments = pgTable(
   },
   (t) => [
     index("valo_documents_workspace_idx").on(t.workspaceId),
+    index("valo_documents_workspace_updated_idx").on(t.workspaceId, t.updatedAt),
     uniqueIndex("valo_document_workspace_unique").on(t.id, t.workspaceId),
     check(
       "valo_document_form",

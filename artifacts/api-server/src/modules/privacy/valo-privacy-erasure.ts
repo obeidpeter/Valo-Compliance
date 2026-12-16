@@ -32,7 +32,9 @@ import {
   signReplayState,
   verifyReplayState,
   assertErasureLocatorScope,
+  erasureCompletionScope,
   erasureEnvironmentForScope,
+  erasureStartWording,
   type ErasureEnvironment,
   type ErasureScope,
   type ErasureSeal,
@@ -321,6 +323,11 @@ async function eraseSection(
       (SELECT ctid FROM valo_saved_templates WHERE workspace_id=${workspaceId}::uuid LIMIT 100)`);
     let used = saved.rowCount ?? 0;
     if (used < 100) {
+      const business = await tx.execute(sql`DELETE FROM valo_business_records WHERE ctid IN
+        (SELECT ctid FROM valo_business_records WHERE workspace_id=${workspaceId}::uuid LIMIT ${100 - used})`);
+      used += business.rowCount ?? 0;
+    }
+    if (used < 100) {
       const removedAttempts = await tx.execute(sql`DELETE FROM valo_workspace_export_attempts WHERE ctid IN
       (SELECT ctid FROM valo_workspace_export_attempts WHERE workspace_id=${workspaceId}::uuid LIMIT ${100 - used})`);
       used += removedAttempts.rowCount ?? 0;
@@ -471,6 +478,7 @@ async function processErasure(actor: PrivacyStaffActor, id: string, input: Input
         .set({ active: "no" })
         .where(eq(valoMemberships.workspaceId, row.workspaceId));
       await fencePrivateCopies(tx, row.workspaceId);
+      const startCopy = erasureStartWording(synthetic);
       row = await privacyChange(
         tx,
         row,
@@ -481,14 +489,13 @@ async function processErasure(actor: PrivacyStaffActor, id: string, input: Input
           status: "in_progress",
           erasurePhase: "quarantined",
           resultJson: null,
-          resultScope:
-            "Development application erasure started; access revoked. Financial, support/privacy, audit, backup and external-provider scope remains unfulfilled.",
+          resultScope: startCopy.resultScope,
           steps: row.steps.map((s) =>
             s.system === "application" || s.system === "private_files"
               ? {
                   ...s,
                   status: "running",
-                  detail: "Resumable synthetic erasure; no complete account/provider fulfilment is claimed.",
+                  detail: startCopy.stepDetail,
                 }
               : s,
           ),
@@ -627,7 +634,7 @@ async function processErasure(actor: PrivacyStaffActor, id: string, input: Input
         erasurePhase: next,
         status: done ? "partially_fulfilled" : "in_progress",
         resultScope: done
-          ? `Scoped synthetic application rows erased under ${journal.seal.scope}; captured object/scratch deletes acknowledged with repeated late-write cleanup. Financial facts and authenticated minimal audit proof are retained pending retention-policy review, not statutory approval. Shared usage/safety/staff records, unlinked public intake, managed identity, historical AI processors, PSP and backups remain excluded or held; this is not complete account deletion.`
+          ? erasureCompletionScope(journal.seal.scope, journal.seal.synthetic)
           : row.resultScope,
         steps: row.steps.map((s) =>
           s.system === "application"

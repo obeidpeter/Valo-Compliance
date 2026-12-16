@@ -19,7 +19,7 @@ import { OrderCard } from "@/components/purchase-order-card";
 import { MyTemplates, OwnedChoice } from "@/components/purchase-owned-templates";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { EmptyState, ErrorState, Notice, Skel } from "@/components/states";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { formatNaira } from "@/lib/format";
 import { randomUuid } from "@/lib/idempotency";
 import { hasActivePurchaseWork, offerTerms } from "@/lib/purchase-state";
@@ -81,6 +81,10 @@ function PurchaseHistoryContent() {
       .map((order) => [order.offerId, order]),
   );
   const products = offers.filter((p) => (directCheckout ? p.id === offerId : !downloads.has(p.id)));
+  const selectedTitles = new Set(products.map((p) => p.title.trim().toLowerCase()));
+  const visibleBundles = directCheckout
+    ? bundles.filter((b) => b.templates.some((t) => selectedTitles.has(t.title.trim().toLowerCase())))
+    : bundles;
   const selectedDownload = offerId ? downloads.get(offerId) : undefined;
   const checkoutOpen = q.data?.checkoutAvailable ?? q.data?.livePaymentsEnabled ?? false;
   const refresh = () =>
@@ -255,13 +259,13 @@ function PurchaseHistoryContent() {
                   </p>
                 )}
               </section>
-              {!directCheckout && bundles.length > 0 && (
+              {visibleBundles.length > 0 && (
                 <section className="mb-8" aria-labelledby="bundle-choices">
-                  <h2 id="bundle-choices" className="font-display mb-4 text-2xl">
-                    Bundles you can buy
+                  <h2 id="bundle-choices" className="font-display mb-4 scroll-mt-24 text-2xl">
+                    {directCheckout ? "Also included in a bundle" : "Bundles you can buy"}
                   </h2>
                   <ul className="grid gap-4 sm:grid-cols-2">
-                    {bundles.map((b) => (
+                    {visibleBundles.map((b) => (
                       <li key={b.id} className="rounded-2xl border bg-card p-5" data-testid="bundle-offer">
                         <h3 className="font-semibold">
                           {b.title} · {formatNaira(b.amountKobo)}

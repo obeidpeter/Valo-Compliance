@@ -292,6 +292,29 @@ export async function syncOperationalSchedules(
   return { synced: await syncQueue(query) };
 }
 /**
+ * Idempotently reconciles the operational jobs' queue and schedules on staging's database (for example
+ * when moving staging from web-only Autoscale to Reserved VM with an active worker).
+ */
+export async function syncStagingOperationalSchedules(
+  query: Query,
+  env: Record<string, string | undefined>,
+  syncQueue: OperationsInstall,
+) {
+  const config = stagingConfiguration(env);
+  if (env.VALO_OPERATIONS_SYNC !== OPERATIONS_SYNC_WORD) throw Error("EXPLICIT_OPERATIONS_SYNC_REQUIRED");
+  const marker = await query(
+    "SELECT instance_id,environment,storage_fingerprint FROM valo_runtime_identity WHERE singleton=true FOR UPDATE",
+  );
+  if (
+    marker.rows.length !== 1 ||
+    marker.rows[0]?.instance_id !== config.databaseId ||
+    marker.rows[0]?.environment !== "staging" ||
+    marker.rows[0]?.storage_fingerprint !== config.storageFingerprint
+  )
+    throw Error("STAGING_DATABASE_REQUIRED");
+  return { synced: await syncQueue(query) };
+}
+/**
  * Holds the identity row of this configuration's launched production database until the transaction ends, and
  * refuses any other: the rehearsal's, staging's, development's, another database or one with other private files.
  */

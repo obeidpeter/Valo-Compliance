@@ -1,10 +1,11 @@
 import type { CanonicalDocument } from "@workspace/api-client-react";
+import { sampleDepositKobo, type SamplePayment } from "./sample-payment";
 import type { GuidedTemplateId } from "@workspace/valo-core/guided";
 import { compileGuidedContent, emptyGuidedData } from "@workspace/valo-core/guided-runtime";
 
 export type SampleDocumentPreviewItem = {
   id: GuidedTemplateId;
-  taskId: string;
+  taskId: "invoice" | "quotation" | "receipt";
   label: string;
   title: string;
   caption: string;
@@ -14,9 +15,9 @@ export type SampleDocumentPreviewItem = {
 /** The same made-up entries drive both the homepage illustration and the finished invoice viewer. */
 export function publicSampleInvoiceData(cartons = 3) {
   const data = emptyGuidedData("TPL-01");
-  data.values.issuerName = "Synthetic Trading Ltd";
-  data.values.issuerAddress = "14 Synthetic Way, Ikeja, Lagos";
-  data.values.recipientName = "Synthetic Customer Enterprises";
+  data.values.issuerName = "Adaeze Foods Ltd";
+  data.values.issuerAddress = "14 Example Way, Ikeja, Lagos";
+  data.values.recipientName = "Bright Mart";
   data.values.recipientAddress = "8 Sample Crescent, Yaba, Lagos";
   data.values.documentNumber = "INV-2026-014";
   data.values.issueDate = "2026-11-18";
@@ -24,8 +25,7 @@ export function publicSampleInvoiceData(cartons = 3) {
   data.values.billingBasis = "Supply and delivery of packaged household supplies as agreed.";
   data.values.taxMode = "none";
   data.values.discountMode = "none";
-  data.values.paymentInstructions =
-    "Bank transfer to Synthetic Bank — Account 0000000000 (Synthetic Trading Ltd).";
+  data.values.paymentInstructions = "Use the invoice number when paying Adaeze Foods Ltd. Example only.";
   data.tables.items = [
     {
       description: "Packaged retail cartons (20-pack)",
@@ -77,24 +77,51 @@ function buildSampleQuotation(): CanonicalDocument {
   return compileGuidedContent(data) as CanonicalDocument;
 }
 
-function buildSampleReceipt(): CanonicalDocument {
+function linkedQuotation(invoice: ReturnType<typeof publicSampleInvoiceData>): CanonicalDocument {
+  const data = emptyGuidedData("TPL-02");
+  const { issuerName, issuerAddress, recipientName, issueDate, dueDate } = invoice.values;
+  Object.assign(data.values, {
+    issuerName,
+    issuerAddress,
+    recipientName,
+    issueDate,
+    validUntil: dueDate,
+    documentNumber: "QUO-2026-009",
+    scope: "Supply and deliver the cartons listed below to Yaba, Lagos.",
+    exclusions: "Extra drop-off locations and unloading services.",
+    taxMode: "none",
+    discountMode: "none",
+    acceptance: "Confirm the quantity and delivery address in writing before the quotation expires.",
+  });
+  data.tables.items = invoice.tables.items!;
+  return compileGuidedContent(data) as CanonicalDocument;
+}
+
+function buildSampleReceipt(fullAmount = 8350000, deposit = false): CanonicalDocument {
   const data = emptyGuidedData("TPL-03");
-  data.values.issuerName = "Synthetic Trading Ltd";
+  data.values.issuerName = "Adaeze Foods Ltd";
   data.values.issuerAddress = "14 Synthetic Way, Ikeja, Lagos";
-  data.values.recipientName = "Synthetic Customer Enterprises";
+  data.values.recipientName = "Bright Mart";
   data.values.documentNumber = "RCP-2026-041";
   data.values.issueDate = "2026-11-18";
   data.values.paymentDate = "2026-11-18";
-  data.values.receivedKobo = "8350000";
+  data.values.receivedKobo = String(deposit ? sampleDepositKobo : fullAmount);
   data.values.paymentMethod = "transfer";
   data.values.paymentReference = "SYNTH-TRF-0014";
-  data.values.purpose = "Full settlement for invoice INV-2026-014.";
+  data.values.purpose = deposit
+    ? "Deposit towards invoice INV-2026-014."
+    : "Full settlement for invoice INV-2026-014.";
   data.values.acknowledgement = "yes";
   return compileGuidedContent(data) as CanonicalDocument;
 }
 
 /** Clearly labeled synthetic Nigerian SME samples so visitors can see finished layouts before signing up. */
-export function buildPublicSampleDocuments(cartons = 3): SampleDocumentPreviewItem[] {
+export function buildPublicSampleDocuments(cartons = 3, sale?: SamplePayment): SampleDocumentPreviewItem[] {
+  const invoice = publicSampleInvoiceData(cartons);
+  const total = invoice.tables.items!.reduce(
+    (sum, item) => sum + Number(item.quantity) * Number(item.unitPriceKobo),
+    0,
+  );
   return [
     {
       id: "TPL-01",
@@ -102,7 +129,7 @@ export function buildPublicSampleDocuments(cartons = 3): SampleDocumentPreviewIt
       label: "Invoice",
       title: "Sample invoice",
       caption: "Itemised charges, automatic totals, and your own payment instructions.",
-      content: compileGuidedContent(publicSampleInvoiceData(cartons)) as CanonicalDocument,
+      content: compileGuidedContent(invoice) as CanonicalDocument,
     },
     {
       id: "TPL-02",
@@ -110,15 +137,20 @@ export function buildPublicSampleDocuments(cartons = 3): SampleDocumentPreviewIt
       label: "Quotation",
       title: "Sample quotation",
       caption: "Clear scope, exclusions, expiry date, and acceptance terms.",
-      content: buildSampleQuotation(),
+      content: sale === undefined ? buildSampleQuotation() : linkedQuotation(invoice),
     },
     {
       id: "TPL-03",
       taskId: "receipt",
       label: "Receipt",
       title: "Sample payment receipt",
-      caption: "Customer acknowledgement with payment date, method, and reference.",
-      content: buildSampleReceipt(),
+      caption:
+        sale === "none"
+          ? "Here is how a receipt would look if this invoice were paid in full."
+          : sale === "deposit"
+            ? "Receipt for the sample deposit. The remaining balance is still due."
+            : "Payment date, method and reference for a full payment.",
+      content: sale === undefined ? buildSampleReceipt() : buildSampleReceipt(total, sale === "deposit"),
     },
   ];
 }

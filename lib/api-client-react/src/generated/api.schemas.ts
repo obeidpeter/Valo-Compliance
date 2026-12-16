@@ -5,6 +5,20 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface BuildStatus {
+  receivedRequirements: number;
+  expectedRequirements: number;
+  publishedTemplates: number;
+  p0Passed: boolean;
+  r2Unlocked: boolean;
+  livePaymentsEnabled: boolean;
+  /** True for a web-only release without a background processor. */
+  backgroundJobsPaused?: boolean;
+  /** Whether hosted checkout is configured in the current environment's permitted payment mode. */
+  checkoutAvailable?: boolean;
+  notice: string;
+}
+
 export type RuleChangeKind = typeof RuleChangeKind[keyof typeof RuleChangeKind];
 
 
@@ -263,6 +277,43 @@ export interface DocumentBlock {
   headerRows?: DocumentBlockHeaderRows;
 }
 
+export type DocumentStationeryLayout = typeof DocumentStationeryLayout[keyof typeof DocumentStationeryLayout];
+
+
+export const DocumentStationeryLayout = {
+  classic: 'classic',
+  band: 'band',
+  letterhead: 'letterhead',
+} as const;
+
+export type DocumentStationeryColour = typeof DocumentStationeryColour[keyof typeof DocumentStationeryColour];
+
+
+export const DocumentStationeryColour = {
+  forest: 'forest',
+  ink: 'ink',
+  navy: 'navy',
+  plum: 'plum',
+  terracotta: 'terracotta',
+  teal: 'teal',
+} as const;
+
+export interface DocumentStationery {
+  layout: DocumentStationeryLayout;
+  colour: DocumentStationeryColour;
+  /** @maxLength 160 */
+  heading: string;
+  /** @maxLength 300 */
+  address: string;
+  /** @maxLength 160 */
+  signatory: string;
+  /**
+     * Empty or 72 by 72 raw RGB pixels in base64. No user file is stored.
+     * @maxLength 20736
+     */
+  logoRgb: string;
+}
+
 export type CanonicalDocumentFields = {
   /** @maxLength 160 */
   issuerName: string;
@@ -297,6 +348,7 @@ export const CanonicalDocumentFormattingAccent = {
 export type CanonicalDocumentFormatting = {
   font: CanonicalDocumentFormattingFont;
   accent: CanonicalDocumentFormattingAccent;
+  stationery?: DocumentStationery;
 };
 
 export type FormAnswersSchemaVersion = typeof FormAnswersSchemaVersion[keyof typeof FormAnswersSchemaVersion];
@@ -725,6 +777,14 @@ export const ResourceSummaryPublicationMethod = {
   manual: 'manual',
 } as const;
 
+/**
+ * What changed in the published version of a staff-library entry that followed an earlier release, as its editor wrote it, and when that version was released (docs/architecture/guidance-currency.md, slice 3). Absent for a first release, or a version released before change notes were kept.
+ */
+export interface ReleaseChange {
+  on: string;
+  note: string;
+}
+
 export interface ResourceSummary {
   id: string;
   slug: string;
@@ -734,8 +794,17 @@ export interface ResourceSummary {
   industrySlugs: string[];
   summary: string;
   reviewedAt: string;
-  /** @minimum 0 */
+  change?: ReleaseChange;
+  /**
+     * Number of cited passages, including separate sections of the same document.
+     * @minimum 0
+     */
   sourceCount: number;
+  /**
+     * Distinct source addresses, ignoring section fragments.
+     * @minimum 0
+     */
+  sourceDocumentCount?: number;
   introduction?: string;
 }
 
@@ -757,20 +826,27 @@ export const ReleasedResourcePublicationMethod = {
   manual: 'manual',
 } as const;
 
+export type ReleasedResourceSuggestedFilesItemAccess = typeof ReleasedResourceSuggestedFilesItemAccess[keyof typeof ReleasedResourceSuggestedFilesItemAccess];
+
+
+export const ReleasedResourceSuggestedFilesItemAccess = {
+  free: 'free',
+  premium: 'premium',
+} as const;
+
+export type ReleasedResourceSuggestedFilesItem = {
+  number: string;
+  title: string;
+  slug: string;
+  access: ReleasedResourceSuggestedFilesItemAccess;
+};
+
 export type ReleasedResourceRelatedTemplatesItem = {
   /** @pattern ^TPL-[0-9]{2}$ */
   number: string;
   title: string;
   href: string;
 };
-
-/**
- * What changed in the published version of a staff-library entry that followed an earlier release, as its editor wrote it, and when that version was released (docs/architecture/guidance-currency.md, slice 3). Absent for a first release, or a version released before change notes were kept.
- */
-export interface ReleaseChange {
-  on: string;
-  note: string;
-}
 
 export interface ReleasedResource {
   id: string;
@@ -796,6 +872,8 @@ export interface ReleasedResource {
   appliesTo?: string;
   /** For such a guide, where its record says it: what a business does, and the records it keeps to show it. */
   actionEvidence?: string;
+  /** Optional tools for a practical guide. Suggestions only, separate from any signed regulatory record. */
+  suggestedFiles?: ReleasedResourceSuggestedFilesItem[];
   /** For such a guide: the templates its record names that are released now, each linked to its page. Absent where none is. */
   relatedTemplates?: ReleasedResourceRelatedTemplatesItem[];
 }
@@ -971,6 +1049,48 @@ export interface CataloguePage {
   heldTemplates: number;
   /** True when no item has every word of the search, and the items listed are the ones that have the most of its words (docs/architecture/public-search.md). Absent otherwise. */
   closest?: boolean;
+}
+
+export interface HomeFeaturedTemplate {
+  item: PublicItem;
+  preview?: string;
+  licenceVersion?: string;
+}
+
+export interface PublicHome {
+  status: BuildStatus;
+  coverage: PublicCoverage;
+  guidanceTopics: PublicItem[];
+  /** @minimum 0 */
+  freeTemplatesTotal: number;
+  featuredTemplates: HomeFeaturedTemplate[];
+}
+
+export interface PublicBundleTemplate {
+  edition: string;
+  /** @nullable */
+  slug: string | null;
+  title: string;
+  /** @nullable */
+  amountKobo: number | null;
+}
+
+export interface PublicBundleOffer {
+  id: string;
+  bundle: string;
+  title: string;
+  amountKobo: number;
+  currency: string;
+  licenceVersion: string;
+  licenceText: string;
+  taxTreatment: string;
+  /** @nullable */
+  retailAmountKobo: number | null;
+  /** @nullable */
+  savingsKobo: number | null;
+  /** @nullable */
+  savingsPercent: number | null;
+  templates: PublicBundleTemplate[];
 }
 
 export type DisputeHistoryActorType = typeof DisputeHistoryActorType[keyof typeof DisputeHistoryActorType];
@@ -3061,7 +3181,55 @@ export const SourceControlsArea = {
   system: 'system',
 } as const;
 
+export type RuleSourceCheckVia = typeof RuleSourceCheckVia[keyof typeof RuleSourceCheckVia];
+
+
+export const RuleSourceCheckVia = {
+  registered: 'registered',
+  retained: 'retained',
+  ncc: 'ncc',
+  unknown: 'unknown',
+} as const;
+
+export type RuleSourceCheckState = typeof RuleSourceCheckState[keyof typeof RuleSourceCheckState];
+
+
+export const RuleSourceCheckState = {
+  current: 'current',
+  due: 'due',
+  checking: 'checking',
+  retrying: 'retrying',
+  overdue: 'overdue',
+  changed: 'changed',
+  unavailable: 'unavailable',
+  review_due: 'review_due',
+  held: 'held',
+  stopped: 'stopped',
+  paused: 'paused',
+} as const;
+
+/**
+ * Read-only status of a signed development rule. Confirmation never renews the owner's review.
+ */
+export interface RuleSourceCheck {
+  ruleId: string;
+  version: number;
+  title: string;
+  sourceId: string;
+  registeredUrl: string;
+  /** @nullable */
+  verifiedUrl: string | null;
+  via: RuleSourceCheckVia;
+  /** @nullable */
+  verifiedAt: string | null;
+  /** @nullable */
+  nextCheckAt: string | null;
+  reviewBy: string;
+  state: RuleSourceCheckState;
+}
+
 export interface SourceControls {
+  dailyRuleChecks?: RuleSourceCheck[];
   area: SourceControlsArea;
   page: number;
   hasMore: boolean;
@@ -3344,6 +3512,7 @@ export interface OwnerRuleItem {
 
 export interface OwnerRulePage {
   items: OwnerRuleItem[];
+  dailyRuleChecks?: RuleSourceCheck[];
 }
 
 export type OwnerRuleSourceWatchWatch = typeof OwnerRuleSourceWatchWatch[keyof typeof OwnerRuleSourceWatchWatch];
@@ -4371,6 +4540,13 @@ export const PageTimingReportPage = {
   '/': '/',
   '/terms': '/terms',
   '/about': '/about',
+  '/glossary': '/glossary',
+  '/updates': '/updates',
+  '/free-invoice-template-nigeria': '/free-invoice-template-nigeria',
+  '/quotation-template-nigeria': '/quotation-template-nigeria',
+  '/employment-contract-nigeria': '/employment-contract-nigeria',
+  '/business-registration-nigeria': '/business-registration-nigeria',
+  '/nafdac-preparation': '/nafdac-preparation',
   '/help': '/help',
   '/contact': '/contact',
   '/privacy': '/privacy',
@@ -4466,20 +4642,6 @@ export interface OperationalAlerts {
   active: OperationalAlert[];
   /** @maxItems 50 */
   changes: OperationalAlert[];
-}
-
-export interface BuildStatus {
-  receivedRequirements: number;
-  expectedRequirements: number;
-  publishedTemplates: number;
-  p0Passed: boolean;
-  r2Unlocked: boolean;
-  livePaymentsEnabled: boolean;
-  /** True for a web-only release without a background processor. */
-  backgroundJobsPaused?: boolean;
-  /** Whether hosted checkout is configured in the current environment's permitted payment mode. */
-  checkoutAvailable?: boolean;
-  notice: string;
 }
 
 export interface HealthStatus {
@@ -5262,7 +5424,7 @@ export type RichCheckerFactsProductCommercialSupplyOfRegulatedProducts = boolean
   value: null;
 };
 
-export type RichCheckerFactsProductActivity = 'manufacture' | 'resale_only' | 'own_brand_repackaging' | 'import_and_distribute' | 'service_use_only' | 'sample_for_registration' | 'sample_for_registration_only' | 'other' | {
+export type RichCheckerFactsProductActivity = 'manufacture' | 'resale_only' | 'own_brand_repackaging' | 'import_and_distribute' | 'import' | 'export' | 'advertise' | 'sell' | 'distribute' | 'import_sample_for_registration' | 'service_use_only' | 'sample_for_registration' | 'sample_for_registration_only' | 'other' | {
   status: 'unknown' | 'unanswered' | 'not_applicable';
   /** @nullable */
   value: null;
@@ -6537,6 +6699,223 @@ export interface ReminderRecord {
   deliveryAt: string | null;
 }
 
+export interface BusinessLine {
+  /** @maxLength 160 */
+  description: string;
+  /** @pattern ^(0|[1-9][0-9]{0,6})(\.[0-9]{1,3})?$ */
+  quantity: string;
+  /** @pattern ^(0|[1-9][0-9]{0,17})$ */
+  unitPriceKobo: string;
+  itemId?: string;
+}
+
+export type BusinessContactContactType = typeof BusinessContactContactType[keyof typeof BusinessContactContactType];
+
+
+export const BusinessContactContactType = {
+  customer: 'customer',
+  supplier: 'supplier',
+  both: 'both',
+} as const;
+
+export interface BusinessContact {
+  id: string;
+  /** @maxLength 160 */
+  name: string;
+  contactType: BusinessContactContactType;
+  /** @maxLength 300 */
+  address: string;
+  /** @maxLength 160 */
+  contact: string;
+  archived: boolean;
+}
+
+export type BusinessItemItemType = typeof BusinessItemItemType[keyof typeof BusinessItemItemType];
+
+
+export const BusinessItemItemType = {
+  product: 'product',
+  service: 'service',
+} as const;
+
+export interface BusinessItem {
+  id: string;
+  /** @maxLength 160 */
+  name: string;
+  itemType: BusinessItemItemType;
+  /** @pattern ^(0|[1-9][0-9]{0,17})$ */
+  unitPriceKobo: string;
+  archived: boolean;
+}
+
+export type BusinessSaleKind = typeof BusinessSaleKind[keyof typeof BusinessSaleKind];
+
+
+export const BusinessSaleKind = {
+  quotation: 'quotation',
+  invoice: 'invoice',
+} as const;
+
+export type BusinessSaleStatus = typeof BusinessSaleStatus[keyof typeof BusinessSaleStatus];
+
+
+export const BusinessSaleStatus = {
+  draft: 'draft',
+  sent: 'sent',
+  accepted: 'accepted',
+  declined: 'declined',
+  converted: 'converted',
+  void: 'void',
+} as const;
+
+export interface BusinessSale {
+  id: string;
+  kind: BusinessSaleKind;
+  /** @maxLength 160 */
+  reference: string;
+  contactId: string;
+  /** @maxLength 160 */
+  customer: string;
+  /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
+  issueDate: string;
+  dueDate: string;
+  /**
+     * @minItems 1
+     * @maxItems 25
+     */
+  lines: BusinessLine[];
+  /** @pattern ^(0|[1-9][0-9]{0,17})$ */
+  totalKobo: string;
+  status: BusinessSaleStatus;
+  quoteId?: string;
+  /** @maxLength 300 */
+  voidReason?: string;
+  documentId?: string;
+}
+
+export interface BusinessPayment {
+  id: string;
+  invoiceId: string;
+  /** @pattern ^(0|[1-9][0-9]{0,17})$ */
+  amountKobo: string;
+  /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
+  paidOn: string;
+  /** @maxLength 160 */
+  reference: string;
+  /** @maxLength 160 */
+  receipt: string;
+  /**
+     * Invoice balance when the payment was recorded. Later entries do not rewrite the receipt.
+     * @pattern ^(0|[1-9][0-9]{0,17})$
+     */
+  balanceAfterKobo?: string;
+  /** @maxLength 300 */
+  voidReason?: string;
+  documentId?: string;
+}
+
+export interface SalesBook {
+  /**
+     * @minimum 0
+     * @maximum 2147483646
+     */
+  revision: number;
+  contacts: BusinessContact[];
+  items: BusinessItem[];
+  sales: BusinessSale[];
+  payments: BusinessPayment[];
+  stationery?: DocumentStationery;
+}
+
+export type SalesChangeOperation = typeof SalesChangeOperation[keyof typeof SalesChangeOperation];
+
+
+export const SalesChangeOperation = {
+  save_contact: 'save_contact',
+  save_item: 'save_item',
+  archive: 'archive',
+  restore: 'restore',
+  new_quote: 'new_quote',
+  new_invoice: 'new_invoice',
+  mark_sent: 'mark_sent',
+  accept: 'accept',
+  decline: 'decline',
+  invoice_quote: 'invoice_quote',
+  payment: 'payment',
+  reverse: 'reverse',
+  void_sale: 'void_sale',
+  stationery: 'stationery',
+  link_document: 'link_document',
+} as const;
+
+export type SalesChangeContactType = typeof SalesChangeContactType[keyof typeof SalesChangeContactType];
+
+
+export const SalesChangeContactType = {
+  customer: 'customer',
+  supplier: 'supplier',
+  both: 'both',
+} as const;
+
+export type SalesChangeItemType = typeof SalesChangeItemType[keyof typeof SalesChangeItemType];
+
+
+export const SalesChangeItemType = {
+  product: 'product',
+  service: 'service',
+} as const;
+
+export interface SalesChange {
+  operation: SalesChangeOperation;
+  /**
+     * @minimum 0
+     * @maximum 2147483646
+     */
+  expectedRevision: number;
+  id?: string;
+  contactId?: string;
+  /** @maxLength 160 */
+  name?: string;
+  /** @maxLength 160 */
+  contact?: string;
+  /** @maxLength 300 */
+  address?: string;
+  contactType?: SalesChangeContactType;
+  itemType?: SalesChangeItemType;
+  /** @pattern ^(0|[1-9][0-9]{0,17})$ */
+  unitPriceKobo?: string;
+  /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
+  issueDate?: string;
+  /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
+  dueDate?: string;
+  /** @maxLength 80 */
+  reference?: string;
+  /**
+     * @minItems 1
+     * @maxItems 25
+     */
+  lines?: BusinessLine[];
+  /** @pattern ^(0|[1-9][0-9]{0,17})$ */
+  amountKobo?: string;
+  /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
+  paidOn?: string;
+  /** @maxLength 300 */
+  reason?: string;
+  stationery?: DocumentStationery;
+  documentId?: string;
+}
+
+export interface SalesSummary {
+  month: string;
+  outstandingKobo: string;
+  overdueKobo: string;
+  invoicedKobo: string;
+  receivedKobo: string;
+  unpaid: number;
+  overdue: number;
+  openQuotes: number;
+}
+
 export type ProfileLegalForm = typeof ProfileLegalForm[keyof typeof ProfileLegalForm];
 
 
@@ -6709,6 +7088,7 @@ export interface Workspace {
   profileRevision: number;
   profile: Profile | null;
   documentCount: number;
+  hasBusinessRecords?: boolean;
   /** Present when a new requirements check is offered (PRO-003). The business profile has changed an answer the check reads since the latest saved result, and that result was not worked out from the new answer. A change to the business name or the marketing choice alone offers nothing. */
   recheck?: ProfileRecheck;
 }

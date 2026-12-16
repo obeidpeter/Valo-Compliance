@@ -123,6 +123,8 @@ def deployment_secrets_manifest(*, profile, release_sha, release_source_sha256, 
         'VALO_SANDBOX_REFUNDS_ENABLED': 'false',
         'VALO_SANDBOX_DISPUTES_ENABLED': 'false',
     }
+    if env.get('VALO_PRIVACY_KEYRING'):
+        manifest['VALO_PRIVACY_KEYRING'] = env['VALO_PRIVACY_KEYRING']
     if profile == 'staging':
         manifest['VALO_STAGING_DATABASE_ID'] = database_id
         manifest['VALO_STAGING_PRIVATE_OBJECT_DIR'] = target_object_dir
@@ -303,20 +305,48 @@ def run_setup(args, env):
         verify = run_node(repo, [migrate_js, '--check'], migrate_env)
         require(verify.returncode == 0, 'DATABASE_MIGRATION_VERIFICATION_FAILED')
 
-    service_password = generate_login_password(owner_url)
-    customer_password = generate_login_password(owner_url)
-    session_secret = secrets.token_hex(32)
-    service_dsn = build_restricted_dsn(owner_url, 'valo_service_login', service_password)
-    customer_dsn = build_restricted_dsn(owner_url, 'valo_workspace_login', customer_password)
+    existing_service_dsn = env.get('VALO_SERVICE_DATABASE_URL', '').strip()
+    existing_customer_dsn = env.get('VALO_CUSTOMER_DATABASE_URL', '').strip()
+    existing_session_secret = env.get('SESSION_SECRET', '').strip()
+    rotate_credentials = bool(getattr(args, 'rotate_credentials', False))
 
-    for script_args, extra in (
-        (['lib/db/scripts/service-login.mjs', '--check'], {'DATABASE_URL': owner_url}),
-        (['lib/db/scripts/workspace-row-security.mjs'], {'DATABASE_URL': owner_url}),
-        (['lib/db/scripts/service-login.mjs'], {'DATABASE_URL': owner_url, 'VALO_SERVICE_LOGIN_PASSWORD': service_password}),
-        (['lib/db/scripts/workspace-login.mjs'], {'DATABASE_URL': owner_url, 'VALO_WORKSPACE_LOGIN_PASSWORD': customer_password}),
-    ):
-        step = run_node(repo, script_args, {**base_env, **extra})
-        require(step.returncode == 0, 'RUNTIME_LOGIN_PROVISIONING_FAILED')
+    if not rotate_credentials and existing_service_dsn and existing_customer_dsn:
+        restricted_dsn(existing_service_dsn, 'valo_service_login')
+        restricted_dsn(existing_customer_dsn, 'valo_workspace_login')
+        service_dsn = existing_service_dsn
+        customer_dsn = existing_customer_dsn
+        for script_args, extra in (
+            (['lib/db/scripts/service-login.mjs', '--check'], {'DATABASE_URL': owner_url}),
+            (['lib/db/scripts/workspace-row-security.mjs'], {'DATABASE_URL': owner_url}),
+        ):
+            step = run_node(repo, script_args, {**base_env, **extra})
+            require(step.returncode == 0, 'RUNTIME_LOGIN_PROVISIONING_FAILED')
+    else:
+        service_password = generate_login_password(owner_url)
+        customer_password = generate_login_password(owner_url)
+        service_dsn = build_restricted_dsn(owner_url, 'valo_service_login', service_password)
+        customer_dsn = build_restricted_dsn(owner_url, 'valo_workspace_login', customer_password)
+        for script_args, extra in (
+            (['lib/db/scripts/service-login.mjs', '--check'], {'DATABASE_URL': owner_url}),
+            (['lib/db/scripts/workspace-row-security.mjs'], {'DATABASE_URL': owner_url}),
+            (['lib/db/scripts/service-login.mjs'], {'DATABASE_URL': owner_url, 'VALO_SERVICE_LOGIN_PASSWORD': service_password}),
+            (['lib/db/scripts/workspace-login.mjs'], {'DATABASE_URL': owner_url, 'VALO_WORKSPACE_LOGIN_PASSWORD': customer_password}),
+        ):
+            step = run_node(repo, script_args, {**base_env, **extra})
+            require(step.returncode == 0, 'RUNTIME_LOGIN_PROVISIONING_FAILED')
+
+    if not rotate_credentials and len(existing_session_secret) >= 32:
+        session_secret = existing_session_secret
+        manifest_env = env
+    else:
+        session_secret = secrets.token_hex(32)
+        manifest_env = dict(env)
+        if existing_session_secret and existing_session_secret != session_secret:
+            existing_ring = manifest_env.get('VALO_PRIVACY_KEYRING', '').strip()
+            parts = [p for p in existing_ring.split(',') if p.strip()]
+            if not any(existing_session_secret in p for p in parts):
+                parts.append(f'rotated:{existing_session_secret}')
+                manifest_env['VALO_PRIVACY_KEYRING'] = ','.join(parts)
 
     identity = read_identity_and_verify_equivalence(repo, owner_url, service_dsn, customer_dsn, base_env)
     database_id = identity['instance_id']
@@ -332,7 +362,7 @@ def run_setup(args, env):
         development_object_dir=dev_dir,
         target_object_dir=target_dir,
         session_secret=session_secret,
-        env=env,
+        env=manifest_env,
     )
 
     runtime_env = {
@@ -411,6 +441,7 @@ def build_parser():
     parser.add_argument('--secrets-out', required=True, help='Private 0600 file path outside the bundle for Replit Secrets')
     parser.add_argument('--overwrite-secrets', action='store_true')
     parser.add_argument('--record-keys', action='store_true', help='Update recorded Clerk/Paystack keys on an existing target')
+    parser.add_argument('--rotate-credentials', action='store_true', help='Rotate DB login passwords and SESSION_SECRET even when existing ones are provided')
     return parser
 
 

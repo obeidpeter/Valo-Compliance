@@ -1,7 +1,9 @@
-import { lazy, Suspense, useState, type ComponentProps, type ReactNode } from "react";
+import { lazyScreen } from "@/lib/screen-download";
+import { Suspense, useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { ClerkProvider, Show, SignIn, SignUp, useAuth, useUser } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
+import { setAuthTokenGetter } from "@workspace/api-client-react";
 import { AccountStateBoundary } from "@/components/account-state-boundary";
 import { accountEpochKey } from "@/components/account-epoch-context";
 import { Link, Redirect, Route, Switch, useLocation, Router as WouterRouter } from "wouter";
@@ -28,38 +30,43 @@ keepFocusClearOfBars();
 
 // Each screen is its own chunk, so a page downloads only the screens it shows, not the whole
 // workspace and staff app (NFR-002).
-const AccountAccess = lazy(() => import("@/screens/contact").then((m) => ({ default: m.AccountAccess })));
-const AccountPage = lazy(() => import("@/screens/account").then((m) => ({ default: m.AccountPage })));
-const PrivacyPage = lazy(() => import("@/screens/account").then((m) => ({ default: m.PrivacyPage })));
-const PurchasesPage = lazy(() =>
+const AccountAccess = lazyScreen(() =>
+  import("@/screens/contact").then((m) => ({ default: m.AccountAccess })),
+);
+const AccountPage = lazyScreen(() => import("@/screens/account").then((m) => ({ default: m.AccountPage })));
+const PrivacyPage = lazyScreen(() => import("@/screens/account").then((m) => ({ default: m.PrivacyPage })));
+const PurchasesPage = lazyScreen(() =>
   import("@/screens/purchase-history").then((m) => ({ default: m.PurchaseHistoryPage })),
 );
-const StaffPage = lazy(() => import("@/screens/staff"));
-const PrivacyOperations = lazy(() => import("@/screens/privacy-operations"));
-const AcceptanceReview = lazy(() => import("@/screens/acceptance-review"));
-const Support = lazy(() => import("@/screens/support"));
-const Unsubscribe = lazy(() => import("@/screens/unsubscribe"));
-const WorkspaceSupportPage = lazy(() =>
+const StaffPage = lazyScreen(() => import("@/screens/staff"));
+const PrivacyOperations = lazyScreen(() => import("@/screens/privacy-operations"));
+const AcceptanceReview = lazyScreen(() => import("@/screens/acceptance-review"));
+const Support = lazyScreen(() => import("@/screens/support"));
+const Unsubscribe = lazyScreen(() => import("@/screens/unsubscribe"));
+const WorkspaceSupportPage = lazyScreen(() =>
   import("@/screens/support").then((m) => ({ default: m.WorkspaceSupportPage })),
 );
-const Development = lazy(() => import("@/screens/development"));
-const WorkspaceHome = lazy(() => import("@/screens/workspace"));
-const DocumentsPage = lazy(() => import("@/screens/documents"));
-const NewDocumentPage = lazy(() => import("@/screens/new-document"));
-const ProfilePage = lazy(() => import("@/screens/profile"));
-const DocumentEditor = lazy(() => import("@/screens/document-editor"));
-const Checker = lazy(() => import("@/screens/checker"));
-const AssessmentsList = lazy(() =>
+const Development = lazyScreen(() => import("@/screens/development"));
+const WorkspaceHome = lazyScreen(() => import("@/screens/workspace"));
+const DocumentsPage = lazyScreen(() => import("@/screens/documents"));
+const NewDocumentPage = lazyScreen(() => import("@/screens/new-document"));
+const ProfilePage = lazyScreen(() => import("@/screens/profile"));
+const DocumentEditor = lazyScreen(() => import("@/screens/document-editor"));
+const Checker = lazyScreen(() => import("@/screens/checker"));
+const AssessmentsList = lazyScreen(() =>
   import("@/screens/assessments").then((m) => ({ default: m.AssessmentsList })),
 );
-const AssessmentDetail = lazy(() =>
+const AssessmentDetail = lazyScreen(() =>
   import("@/screens/assessments").then((m) => ({ default: m.AssessmentDetail })),
 );
-const TasksPage = lazy(() => import("@/screens/tasks"));
-const RemindersPage = lazy(() => import("@/screens/reminders"));
-const MessagesPage = lazy(() => import("@/screens/messages"));
-const AIDraftCompose = lazy(() => import("@/screens/ai-drafts").then((m) => ({ default: m.AIDraftCompose })));
-const AIDraftPreview = lazy(() =>
+const SalesPage = lazyScreen(() => import("@/screens/sales"));
+const TasksPage = lazyScreen(() => import("@/screens/tasks"));
+const RemindersPage = lazyScreen(() => import("@/screens/reminders"));
+const MessagesPage = lazyScreen(() => import("@/screens/messages"));
+const AIDraftCompose = lazyScreen(() =>
+  import("@/screens/ai-drafts").then((m) => ({ default: m.AIDraftCompose })),
+);
+const AIDraftPreview = lazyScreen(() =>
   import("@/screens/ai-draft-preview").then((m) => ({ default: m.AIDraftPreview })),
 );
 
@@ -80,24 +87,25 @@ function stripBase(path: string): string {
 // mounting protected components before RequireAuth / AccountStateBoundary confirms identity.
 (function preloadInitialRouteChunk() {
   const path = stripBase(window.location.pathname);
-  if (path === "/workspace" || path === "/workspace/") void import("@/screens/workspace");
-  else if (path === "/workspace/documents") void import("@/screens/documents");
-  else if (path === "/workspace/documents/new") void import("@/screens/new-document");
-  else if (path.startsWith("/workspace/documents/")) void import("@/screens/document-editor");
-  else if (path === "/workspace/profile") void import("@/screens/profile");
-  else if (path === "/workspace/purchases") void import("@/screens/purchase-history");
+  if (path === "/workspace" || path === "/workspace/") WorkspaceHome.preload();
+  else if (path === "/workspace/documents") DocumentsPage.preload();
+  else if (path === "/workspace/documents/new") NewDocumentPage.preload();
+  else if (path.startsWith("/workspace/documents/")) DocumentEditor.preload();
+  else if (path === "/workspace/profile") ProfilePage.preload();
+  else if (path === "/workspace/purchases") PurchasesPage.preload();
   else if (path === "/workspace/assessments" || path.startsWith("/workspace/assessments/"))
-    void import("@/screens/assessments");
-  else if (path === "/workspace/tasks") void import("@/screens/tasks");
-  else if (path === "/workspace/reminders") void import("@/screens/reminders");
-  else if (path === "/workspace/messages") void import("@/screens/messages");
+    (path === "/workspace/assessments" ? AssessmentsList : AssessmentDetail).preload();
+  else if (path === "/workspace/sales") SalesPage.preload();
+  else if (path === "/workspace/tasks") TasksPage.preload();
+  else if (path === "/workspace/reminders") RemindersPage.preload();
+  else if (path === "/workspace/messages") MessagesPage.preload();
   else if (path === "/workspace/ai" || path.startsWith("/workspace/ai/")) {
-    void import("@/screens/ai-drafts");
-    if (path.startsWith("/workspace/ai/")) void import("@/screens/ai-draft-preview");
-  } else if (path === "/checker" || path === "/workspace/checker") void import("@/screens/checker");
-  else if (path === "/staff/privacy") void import("@/screens/privacy-operations");
-  else if (path === "/staff/acceptance") void import("@/screens/acceptance-review");
-  else if (path === "/staff") void import("@/screens/staff");
+    AIDraftCompose.preload();
+    if (path.startsWith("/workspace/ai/")) AIDraftPreview.preload();
+  } else if (path === "/checker" || path === "/workspace/checker") Checker.preload();
+  else if (path === "/staff/privacy") PrivacyOperations.preload();
+  else if (path === "/staff/acceptance") AcceptanceReview.preload();
+  else if (path === "/staff") StaffPage.preload();
 })();
 
 /** The theme type @clerk/react accepts, which @clerk/themes' own type does not match exactly. */
@@ -186,7 +194,7 @@ function AuthFrame({ children, side }: { children: ReactNode; side: "in" | "up" 
           className="pointer-events-none absolute -right-8 top-24 h-64 w-64 rounded-full border border-primary-foreground/10"
         />
       </aside>
-      <div className="valo-auth-panel flex min-w-0 w-full flex-col items-center justify-center gap-6 px-4 py-12">
+      <main className="valo-auth-panel flex min-w-0 w-full flex-col items-center justify-center gap-6 px-4 py-12">
         <div className="lg:hidden">
           <Wordmark />
         </div>
@@ -215,7 +223,7 @@ function AuthFrame({ children, side }: { children: ReactNode; side: "in" | "up" 
           </Link>
           .
         </p>
-      </div>
+      </main>
     </div>
   );
 }
@@ -227,7 +235,7 @@ function AuthFrame({ children, side }: { children: ReactNode; side: "in" | "up" 
  * choice between the sign-in and the sign-up page. Both are empty for a choice the site does not
  * offer, so the provider is never handed an address that came from outside.
  */
-const INTERNAL_RETURN_PATH = /^\/(?:workspace|staff)(?:\/[a-zA-Z0-9_-]+)*(?:\?[a-zA-Z0-9_=&%+-]*)?$/;
+const INTERNAL_RETURN_PATH = /^\/(?:workspace|staff)(?:\/[a-zA-Z0-9_-]+)*(?:\?[a-zA-Z0-9_=&%+.:,-]*)?$/;
 function safeReturnPath(raw: string | null): string | undefined {
   if (!raw || raw.includes("..") || raw.startsWith("//") || !INTERNAL_RETURN_PATH.test(raw)) return undefined;
   return raw;
@@ -308,10 +316,26 @@ function SignUpPage() {
 function ClerkAccountState({ children }: { children: ReactNode }) {
   const auth = useAuth(),
     user = useUser();
+  const { isSignedIn, userId, sessionId, getToken } = auth;
+  useEffect(() => {
+    if (!isSignedIn || !userId || !sessionId || typeof getToken !== "function") {
+      setAuthTokenGetter(null);
+      return;
+    }
+    setAuthTokenGetter((options) =>
+      getToken(options?.skipCache ? { skipCache: true } : undefined).catch(() => {
+        /* Clerk token lookup failures fall back cleanly to normal session handling. */
+        return null;
+      }),
+    );
+    return () => {
+      setAuthTokenGetter(null);
+    };
+  }, [isSignedIn, userId, sessionId, getToken]);
   return (
     <AccountStateBoundary
       identityKey={accountEpochKey(auth, user)}
-      sessionKey={auth.userId && auth.sessionId ? `${auth.userId}/${auth.sessionId}` : null}
+      sessionKey={userId && sessionId ? `${userId}/${sessionId}` : null}
     >
       {children}
     </AccountStateBoundary>
@@ -389,6 +413,13 @@ function ShellRoutes() {
           {(p) => (
             <RequireAuth title="Draft preview">
               <AIDraftPreview key={p.id} id={p.id} />
+            </RequireAuth>
+          )}
+        </Route>
+        <Route path="/workspace/sales">
+          {() => (
+            <RequireAuth title="Sales and contacts">
+              <SalesPage />
             </RequireAuth>
           )}
         </Route>

@@ -122,5 +122,31 @@ class BackupCycleTest(unittest.TestCase):
         self.assertFalse(report['productionActivated'])
         self.assertEqual(journal_scopes, ['production'])
 
+    def test_capture_forwards_production_database_id_without_leaking_backup_secrets(self):
+        prod_id = '11111111-1111-4111-8111-111111111111'
+        prod_env = {
+            **self.env,
+            'NODE_ENV': 'production',
+            'DATABASE_URL': 'postgresql://synthetic@127.0.0.1/valo',
+            'VALO_PRODUCTION_DATABASE_ID': prod_id,
+            'VALO_PRODUCTION_PRIVATE_OBJECT_DIR': '/bucket/prod-prefix',
+            'AWS_SECRET_ACCESS_KEY': 'secret-b2-key',
+        }
+        seen_env = {}
+        def fake_run(cmd, cwd, env, capture_output, timeout):
+            seen_env.update(env)
+            return type('Res', (), {
+                'returncode': 0,
+                'stdout': json.dumps({'sourceWrites': 0, 'sourceIdentitySha256': 'a' * 64}).encode(),
+            })()
+        with patch.object(backup.subprocess, 'run', side_effect=fake_run):
+            receipt = backup.capture('bundle', self.root / 'out', {**self.values, 'scope': 'production'}, prod_env)
+        self.assertEqual(receipt['sourceWrites'], 0)
+        self.assertEqual(seen_env.get('VALO_PRODUCTION_DATABASE_ID'), prod_id)
+        self.assertEqual(seen_env.get('VALO_PRODUCTION_PRIVATE_OBJECT_DIR'), '/bucket/prod-prefix')
+        self.assertNotIn('VALO_RESTIC_PASSWORD', seen_env)
+        self.assertNotIn('VALO_BACKUP_MONITOR_URL', seen_env)
+        self.assertNotIn('AWS_SECRET_ACCESS_KEY', seen_env)
+
 
 if __name__ == '__main__': unittest.main()

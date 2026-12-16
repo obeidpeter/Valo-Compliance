@@ -151,7 +151,12 @@ type Log = { warn(fields: object): void; info(fields: object): void };
  * write is logged once, by the error's class and code, until a write succeeds again. `stop` writes every
  * minute left, the current one too, as the process stops.
  */
-export function startRequestCountWriter(log: Log, counts: RequestCounts = requestCounts, query?: Query) {
+export function startRequestCountWriter(
+  log: Log,
+  counts: RequestCounts = requestCounts,
+  query?: Query,
+  onMinute?: () => void,
+) {
   const useDefaultPool = query === undefined;
   const runQuery: Query = query ?? ((text, values) => pool.query(text, values));
   let failing = false,
@@ -192,7 +197,10 @@ export function startRequestCountWriter(log: Log, counts: RequestCounts = reques
     })().finally(() => {
       running = null;
     }));
-  const timer = setInterval(() => void turn(false), MINUTE_MS);
+  const timer = setInterval(() => {
+    void turn(false);
+    onMinute?.();
+  }, MINUTE_MS);
   timer.unref();
   return async function stop() {
     clearInterval(timer);

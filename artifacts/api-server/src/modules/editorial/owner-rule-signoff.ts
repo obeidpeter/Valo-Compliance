@@ -19,6 +19,7 @@ import {
 } from "@workspace/valo-core";
 import {
   bindVerifiedSources,
+  captureReference,
   checkRuleSourceNow,
   closeSupersededReviewWork,
   closeWithdrawnReviewWork,
@@ -30,6 +31,7 @@ import {
   reviewNoteText,
   reviewWorkQueue,
   sourceWatchStates,
+  signedRuleChecks,
   verifyReleasedSources,
   type CurrentSourceCapture,
 } from "../sources";
@@ -436,9 +438,11 @@ async function present(candidates: readonly OwnerRuleCandidate[], now: Date, opt
  * confirmed, so the version and manifest it shows are the ones the owner signs. */
 export async function listOwnerRules(actor: StaffActor, options: Options = {}) {
   // The owner's authority first; storage and the policy file are read outside any transaction.
-  await asDevelopmentOwner(actor, async () => undefined, refusal);
+  const now = options.now ?? new Date();
+  const dailyRuleChecks = await asDevelopmentOwner(actor, (tx) => signedRuleChecks(tx, now), refusal);
   return {
-    items: await present(options.candidates ?? ownerRuleCandidates, options.now ?? new Date(), options),
+    items: await present(options.candidates ?? ownerRuleCandidates, now, options),
+    dailyRuleChecks,
   };
 }
 
@@ -468,7 +472,19 @@ export async function watchOwnerRuleSources(
   );
   if (watch === "check_now") {
     for (const lead of leads) {
-      if (await checkRuleSourceNow(lead, options.capture)) break;
+      // Use only the checker amendment record for the registered Act. No request field can
+      // supply an edition, a receipt, a path or an address. Scheduled checks never use this.
+      const pin =
+        lead === "S04" && candidate.rule.id === "ndpa-27-collection-information"
+          ? ruleAmendmentRecords.find(
+              (r) =>
+                r.instrument === "NDPC-NDPA-2023" && r.url === allSourceLeads.find((s) => s.id === lead)?.url,
+            )?.rawSha256
+          : undefined;
+      const read =
+        options.capture ??
+        (pin ? async (id: string) => (await captureReference(id, undefined, pin)).id : undefined);
+      if (await checkRuleSourceNow(lead, read)) break;
     }
   }
   const [item] = await present([candidate], options.now ?? new Date(), options);

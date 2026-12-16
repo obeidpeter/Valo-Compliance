@@ -225,3 +225,57 @@ test("formatDocumentShareSummary produces a concise summary with formatted dates
   assert.match(summary, /Draft total from supplied amounts: ₦30,000\.00/);
   assert.match(summary, /not legal, tax or accounting advice\./);
 });
+
+test("formatDocumentShareSummary includes item counts and totals for v1 guided, v2 form, and receipt documents", () => {
+  const v1 = emptyGuidedData("TPL-01");
+  v1.values.issuerName = "Synthetic Trading Ltd";
+  v1.values.recipientName = "Beta Logistics Ltd";
+  v1.values.documentNumber = "INV-V1-001";
+  v1.values.issueDate = "2026-11-18";
+  v1.values.dueDate = "2026-12-02";
+  v1.values.discountMode = "none";
+  v1.values.taxMode = "none";
+  v1.tables.items = [
+    { description: "Cartons", quantity: "3", unit: "each", otherUnit: "", unitPriceKobo: "250000" },
+  ];
+  const v1Content = compileGuidedContent(v1, blankContent("Synthetic Trading Ltd")) as CanonicalDocument;
+  const v1Summary = formatDocumentShareSummary("Invoice V1", v1Content, 2);
+  assert.match(v1Summary, /Items: 1/);
+  assert.match(v1Summary, /₦7,500\.00/);
+
+  const v2 = emptyFormData(GUIDED_SPECS_V2["TPL-01"]!);
+  v2.values.issuerName = "Synthetic Trading Ltd";
+  v2.values.recipientName = "Gamma Foods Ltd";
+  v2.values.discountMode = "supplied";
+  v2.values.discountKobo = "50000";
+  v2.values.taxMode = "supplied";
+  v2.values.taxLabel = "VAT";
+  v2.values.taxAmountKobo = "37500";
+  v2.tables.items = [
+    { description: "Packaging", quantity: "2", unit: "each", otherUnit: "", unitPriceKobo: "500000" },
+  ];
+  const v2Content: CanonicalDocument = {
+    ...blankContent("Synthetic Trading Ltd"),
+    fields: {
+      ...blankContent("Synthetic Trading Ltd").fields,
+      issuerName: "Synthetic Trading Ltd",
+      recipientName: "Gamma Foods Ltd",
+    },
+    formAnswers: v2,
+  };
+  const v2Summary = formatDocumentShareSummary("Invoice V2", v2Content, 4);
+  assert.match(v2Summary, /Items: 1/);
+  assert.match(v2Summary, /Subtotal: ₦10,000\.00/);
+  assert.match(v2Summary, /Discount: −₦500\.00/);
+  assert.match(v2Summary, /VAT: ₦375\.00/);
+  assert.match(v2Summary, /Total: ₦9,875\.00/);
+
+  const receipt = emptyFormData(GUIDED_SPECS_V2["TPL-03"]!);
+  receipt.values.receivedKobo = "4500000";
+  const receiptContent: CanonicalDocument = {
+    ...blankContent("Synthetic Trading Ltd"),
+    formAnswers: receipt,
+  };
+  const receiptSummary = formatDocumentShareSummary("Receipt", receiptContent, 1);
+  assert.match(receiptSummary, /Amount received: ₦45,000\.00/);
+});

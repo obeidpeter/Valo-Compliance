@@ -843,6 +843,10 @@ export const LAUNCH_APPROVAL_PARAMETERS: Record<string, number> = {
   syncOperationalSchedules: 3,
   paymentsSwitchedOn: 1,
   paymentsMode: 1,
+  liveEmail: 1,
+  portableEmailProfile: 1,
+  emailWebhooksAllowed: 1,
+  portableResendConfig: 1,
 };
 /** The same for the owner's approval of live payments (docs/architecture/live-payments.md): each reads
  * LIVE_PAYMENTS_APPROVAL, and only a test passes another. */
@@ -855,6 +859,14 @@ export const LIVE_PAYMENTS_APPROVAL_PARAMETERS: Record<string, number> = {
   syncOperationalSchedules: 4,
   paymentsSwitchedOn: 2,
   paymentsMode: 2,
+};
+/** The same for the owner's approval of live production email: each reads LIVE_EMAIL_APPROVAL, and only a
+ * test passes another. */
+export const LIVE_EMAIL_APPROVAL_PARAMETERS: Record<string, number> = {
+  liveEmail: 2,
+  portableEmailProfile: 2,
+  emailWebhooksAllowed: 2,
+  portableResendConfig: 2,
 };
 /** An approval of the owner's that product code reads from lib/valo-core and never makes or passes on its own: its
  * type, the constant that holds it, its own file, the functions that take it and the words its violations use. */
@@ -885,6 +897,15 @@ export const OWNER_APPROVALS: readonly OwnerApproval[] = [
     parametersName: "LIVE_PAYMENTS_APPROVAL_PARAMETERS",
     named: "an approval of live payments",
     reads: "the approval of live payments in the code",
+  },
+  {
+    type: "LiveEmailApproval",
+    constant: "LIVE_EMAIL_APPROVAL",
+    file: "lib/valo-core/src/live-email-approval.ts",
+    parameters: LIVE_EMAIL_APPROVAL_PARAMETERS,
+    parametersName: "LIVE_EMAIL_APPROVAL_PARAMETERS",
+    named: "an approval of live email",
+    reads: "the approval of live email in the code",
   },
 ];
 const LAUNCH_APPROVAL_RULE = "scripts/src/valo/architecture-check.ts";
@@ -1067,10 +1088,7 @@ const parse = (path: string, text: string) =>
  * The places that hand a browser HTML, each with why what it hands over cannot run (SEC-003,
  * docs/architecture/hostile-input.md, part 4). The linter's react/no-danger keeps raw HTML out of JSX.
  */
-export const RAW_HTML_ENTRIES: Record<string, string> = {
-  "artifacts/api-server/src/lib/valo-render.ts":
-    "draws a document's PDF from HTML in which every text is escaped, with scripts off and every request the page makes refused (valo-render.test.ts)",
-};
+export const RAW_HTML_ENTRIES: Record<string, string> = {};
 const HTML_PROPERTIES = new Set(["innerHTML", "outerHTML"]);
 const HTML_METHODS = new Set(["insertAdjacentHTML", "createContextualFragment", "setContent"]);
 
@@ -1110,8 +1128,12 @@ function htmlSinks(path: string, text: string) {
  * raw-html (SEC-003): product code puts no text into a page as HTML, and hands a browser HTML only in
  * the reviewed places above. Valo has no rich text: every text a person types is drawn as text.
  */
-export function rawHtmlViolations(path: string, text: string): string[] {
-  if (RAW_HTML_ENTRIES[path] !== undefined) return [];
+export function rawHtmlViolations(
+  path: string,
+  text: string,
+  entries: Record<string, string> = RAW_HTML_ENTRIES,
+): string[] {
+  if (entries[path] !== undefined) return [];
   return htmlSinks(path, text).map(
     ({ line, what }) =>
       `${path}:${line} raw-html ${what} puts text into a page as HTML; draw it as text, or add a reviewed entry`,

@@ -28,7 +28,7 @@ export const valoSalePolicies = pgTable(
       .on(t.policy)
       .where(sql`${t.effectiveTo} IS NULL`),
     uniqueIndex("valo_sale_policies_version_unique").on(t.policy, t.version),
-    check("valo_sale_policies_policy_check", sql`${t.policy} IN ('refunds')`),
+    check("valo_sale_policies_policy_check", sql`${t.policy} IN ('refunds', 'dispute')`),
     check(
       "valo_sale_policies_version_check",
       sql`${t.version} ~ '^[a-z0-9][a-z0-9.-]{1,62}$' AND ${t.version} !~ '^test-' AND ${t.version} <> 'legacy-unconfirmed'`,

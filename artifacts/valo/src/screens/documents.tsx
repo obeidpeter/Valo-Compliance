@@ -44,6 +44,9 @@ export default function DocumentsPage() {
           )}
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link href="/workspace/sales" className="btn btn-secondary" data-testid="link-documents-sales">
+            Sales and contacts
+          </Link>
           <Link href="/workspace/purchases?view=templates" className="btn btn-secondary">
             My templates
           </Link>

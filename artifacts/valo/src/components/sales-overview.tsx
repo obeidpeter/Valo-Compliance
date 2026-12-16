@@ -1,0 +1,118 @@
+import { Link } from "wouter";
+import {
+  getGetSalesSummaryQueryKey,
+  useGetSalesSummary,
+  type SalesSummary,
+  type BusinessDocument,
+  type WorkspaceTask,
+} from "@workspace/api-client-react";
+import { formatNaira, formatDay } from "@/lib/format";
+import { live } from "@/lib/checker";
+
+export function SalesTotals({ numbers }: { numbers: SalesSummary }) {
+  const label = formatDay(numbers.month + "-01").slice(2);
+  return (
+    <dl className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4" data-testid="sales-totals">
+      {[
+        ["Outstanding", numbers.outstandingKobo, numbers.unpaid + " unpaid"],
+        ["Overdue", numbers.overdueKobo, numbers.overdue + " past due"],
+        ["Invoiced", numbers.invoicedKobo, label],
+        ["Received", numbers.receivedKobo, label],
+      ].map(([title, amount, caption]) => (
+        <div key={title} className="min-w-0">
+          <dt className="text-sm font-medium">{title}</dt>
+          <dd className="font-display mt-1 text-2xl tabular-nums text-primary [overflow-wrap:anywhere] sm:text-3xl">
+            {formatNaira(amount!)}
+          </dd>
+          <dd className="mt-1 text-xs text-muted-foreground">{caption}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function SalesOverview({
+  active,
+  recent,
+  deadline,
+}: {
+  active: boolean;
+  recent: BusinessDocument | undefined;
+  deadline: WorkspaceTask | undefined;
+}) {
+  const summary = useGetSalesSummary({
+    query: { enabled: active, queryKey: getGetSalesSummaryQueryKey(), ...live },
+  });
+  return (
+    <section
+      className="mt-6 rounded-md border border-border bg-card px-4 py-5 sm:p-6"
+      aria-label="Business overview"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="font-display text-2xl">
+            {active ? "Your sales at a glance" : "Keep track of sales"}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {active
+              ? "From your own records. No bank connection."
+              : "Save a customer, turn a quote into an invoice and record payments."}
+          </p>
+        </div>
+        <Link className="btn btn-ghost" data-testid="home-sales" href="/workspace/sales">
+          Sales and contacts →
+        </Link>
+      </div>
+      {active && (
+        <div className="mt-5">
+          {summary.isError ? (
+            <p role="status">
+              Sales totals unavailable.{" "}
+              <button
+                type="button"
+                className="inline-flex min-h-11 items-center underline"
+                onClick={() => void summary.refetch()}
+              >
+                Retry
+              </button>
+            </p>
+          ) : summary.data ? (
+            <SalesTotals numbers={summary.data} />
+          ) : (
+            <p role="status">Loading totals…</p>
+          )}
+        </div>
+      )}
+      {(recent || deadline || !!summary.data?.unpaid) && (
+        <div className="mt-5 grid gap-3 border-t border-border pt-4 text-sm sm:grid-cols-3">
+          {recent && (
+            <Link
+              href={"/workspace/documents/" + recent.id}
+              className="flex min-h-11 min-w-0 flex-col justify-center"
+              data-testid="resume-latest"
+            >
+              <span className="block text-muted-foreground">Continue where you left off</span>
+              <span className="block truncate font-medium text-primary underline">{recent.title}</span>
+            </Link>
+          )}
+          {deadline?.dueDate && (
+            <Link href="/workspace/tasks" className="flex min-h-11 min-w-0 flex-col justify-center">
+              <span className="block text-muted-foreground">
+                Confirmed date · {formatDay(deadline.dueDate)}
+              </span>
+              <span className="block truncate font-medium text-primary underline">{deadline.title}</span>
+            </Link>
+          )}
+          {!!summary.data?.unpaid && (
+            <Link
+              className="inline-flex min-h-11 items-center font-medium text-primary underline"
+              href="/workspace/sales?view=outstanding"
+            >
+              Review unpaid invoices →
+            </Link>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

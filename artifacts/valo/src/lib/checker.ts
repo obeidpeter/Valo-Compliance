@@ -213,7 +213,7 @@ export function finaliseFacts(
 
 /** "1,250,000.5" naira -> "125000050" kobo, string math only. Returns null when invalid/blank. */
 export function nairaToKobo(input: string): string | null {
-  const s = input.replace(/[,\s]/g, "");
+  const s = input.trim().replace(/[,\s]/g, "");
   if (!s) return null;
   const m = /^(\d{1,22})(?:\.(\d{0,2}))?$/.exec(s);
   if (!m) return null;

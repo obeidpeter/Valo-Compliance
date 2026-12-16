@@ -341,12 +341,14 @@ async function profileRecheck(
     : {};
 }
 export async function getWorkspace(actor: WorkspaceActor) {
-  const { db, valoDocuments, valoProfileVersions, valoWorkspaces } = await import("@workspace/db");
+  const { db, valoDocuments, valoProfileVersions, valoWorkspaces, valoBusinessRecords } =
+    await import("@workspace/db");
   return db.transaction(async (tx) => {
     await authorizeWorkspaceRead(tx, actor);
     const [row] = await tx
       .select({
         id: valoWorkspaces.id,
+        hasBusinessRecords: sql<boolean>`EXISTS (SELECT 1 FROM ${valoBusinessRecords} WHERE ${valoBusinessRecords.workspaceId}=${actor.workspaceId})`,
         profileRevision: valoWorkspaces.profileRevision,
         profile: valoProfileVersions.profile,
         documentCount: sql<number>`(
@@ -370,6 +372,7 @@ export async function getWorkspace(actor: WorkspaceActor) {
       profileRevision: row.profileRevision,
       profile: row.profile ?? null,
       documentCount: row.documentCount,
+      ...(row.hasBusinessRecords ? { hasBusinessRecords: true } : {}),
       ...(await profileRecheck(tx, actor, version)),
     };
   });
@@ -429,9 +432,13 @@ export async function saveProfile(actor: WorkspaceActor, raw: unknown) {
       .set({ profileRevision: revision })
       .where(eq(valoWorkspaces.id, actor.workspaceId));
     await recordWorkspaceEvent(tx, actor, "profile.version_saved", actor.workspaceId, revision);
+    const { valoBusinessRecords } = await import("@workspace/db");
     const count = singleRow(
       await tx
-        .select({ total: sql<number>`count(*)::int` })
+        .select({
+          total: sql<number>`count(*)::int`,
+          hasBusinessRecords: sql<boolean>`EXISTS (SELECT 1 FROM ${valoBusinessRecords} WHERE ${valoBusinessRecords.workspaceId}=${actor.workspaceId})`,
+        })
         .from(valoDocuments)
         .where(eq(valoDocuments.workspaceId, actor.workspaceId)),
     );
@@ -440,6 +447,7 @@ export async function saveProfile(actor: WorkspaceActor, raw: unknown) {
       profileRevision: revision,
       profile: input.profile,
       documentCount: count.total,
+      ...(count.hasBusinessRecords ? { hasBusinessRecords: true } : {}),
       // Said with the save, so that the profile's page can offer the check at once.
       ...(await profileRecheck(tx, actor, { profile: input.profile })),
     };

@@ -131,6 +131,20 @@ test(
       );
       delete process.env.VALO_LIMIT_PAGE_TIMING;
 
+      // Every hyphenated task landing page and new public page flushes cleanly through the DB check constraint.
+      for (const taskPage of [
+        "/free-invoice-template-nigeria",
+        "/quotation-template-nigeria",
+        "/employment-contract-nigeria",
+        "/business-registration-nigeria",
+        "/nafdac-preparation",
+        "/glossary",
+        "/updates",
+      ] as const) {
+        pageTimingCounts.count({ page: taskPage, device: "phone", lcp: 1500 });
+      }
+      assert.deepEqual(await writePageTimingCounts(), { written: 7, waiting: 0, dropped: 0 });
+
       // Days older than 400 are removed, and the 400th is kept.
       await pool.query(
         `INSERT INTO valo_page_timings (day, page, device, measure, bucket, visits) VALUES

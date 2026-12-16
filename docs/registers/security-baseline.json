@@ -3547,7 +3547,7 @@
         "SEC-005",
         "NFR-004"
       ],
-      "control": "What takes time is bounded and measured: exports run on a queue, five at once; the renderer shares one browser; the drafting assistant runs within a finite budget; and request bodies have size and shape budgets.",
+      "control": "What takes time is bounded and measured: exports run on a bounded queue or inline semaphore, five renders at once; the PDF renderer compiles directly from the validated AST without launching a browser; the drafting assistant runs within a finite budget; and request bodies have size and shape budgets.",
       "code": [
         "artifacts/api-server/src/modules/exports",
         "artifacts/api-server/src/lib/valo-render.ts"
@@ -3559,7 +3559,7 @@
         },
         {
           "file": "artifacts/api-server/src/lib/valo-render.test.ts",
-          "test": "PDFs share one browser, render in isolated contexts and never exceed five at once"
+          "test": "PDFs render in isolated AST contexts without launching a browser and never exceed five at once"
         },
         {
           "file": "artifacts/api-server/src/modules/ai/inference-batch-dispatch.integration.test.ts",
@@ -3618,7 +3618,7 @@
       "tests": [
         {
           "file": "artifacts/api-server/src/lib/valo-render.test.ts",
-          "test": "PDFs share one browser, render in isolated contexts and never exceed five at once"
+          "test": "PDFs render in isolated AST contexts without launching a browser and never exceed five at once"
         },
         {
           "file": "artifacts/api-server/src/lib/database-pool.integration.test.ts",

@@ -102,6 +102,10 @@ const CASE_KEYS = [
 const REQUEST_FIELD_CASES = [
   "POST /v1/documents/{id}/exports body.revisionId",
   "POST /workspace/tasks body.assessmentId",
+  "POST /workspace/sales body.id",
+  "POST /workspace/sales body.contactId",
+  "POST /workspace/sales body.lines[].itemId",
+  "POST /workspace/sales body.documentId",
   "GET /workspace/data-exports query.cursor",
 ] as const;
 
@@ -198,6 +202,14 @@ const PRIVATE_TABLES: Record<string, { cases: readonly string[] } | { reason: st
       "GET /workspace/assessments/{id}",
       "GET /workspace/assessments/{id}/compare/{previousId}",
       "POST /workspace/tasks body.assessmentId",
+    ],
+  },
+  valo_business_records: {
+    cases: [
+      "POST /workspace/sales body.id",
+      "POST /workspace/sales body.contactId",
+      "POST /workspace/sales body.lines[].itemId",
+      "POST /workspace/sales body.documentId",
     ],
   },
   valo_concern_messages: { cases: ["POST /workspace/concerns/{id}/respond"] },
@@ -514,9 +526,26 @@ test(
       const owner = identity("owner");
       const ownerActor = await resolveWorkspace(owner);
       await saveProfile(ownerActor, { expectedRevision: 0, profile: syntheticProfile });
-      const createdDocument = await call(owner, "POST", "/workspace/documents", syntheticDocument);
+      // Match a reference in both workspaces. A matching reference alone must never grant access.
+      const saleDocument = structuredClone(syntheticDocument);
+      saleDocument.content.fields.documentNumber = "SYN-001";
+      const stationery = {
+        heading: "Synthetic trading studio",
+        address: "Example address",
+        signatory: "Synthetic author",
+        layout: "band" as const,
+        colour: "navy" as const,
+        logoRgb: Buffer.alloc(72 * 72 * 3, 86).toString("base64"),
+      };
+      saleDocument.content.formatting.stationery = stationery;
+      const createdDocument = await call(owner, "POST", "/workspace/documents", saleDocument);
       assert.equal(createdDocument.status, 201, createdDocument.text);
       const document = json(createdDocument) as { id: string; revisionId: string; revision: number };
+      const reopened = await call(owner, "GET", `/workspace/documents/${document.id}`);
+      assert.equal(reopened.status, 200);
+      const saved = json(reopened) as { content: typeof saleDocument.content; contentHash: string };
+      assert.deepEqual(saved.content.formatting.stationery, stationery);
+      assert.equal(saved.contentHash, json(createdDocument).contentHash);
       const createdExport = await call(
         owner,
         "POST",
@@ -861,6 +890,31 @@ test(
         }
       };
 
+      const itemLine = { quantity: "1", description: "Synthetic supplies", unitPriceKobo: "50000" };
+      const newSale = { operation: "new_invoice", issueDate: "2025-01-02" };
+      async function salesFixtures(user: string) {
+        async function save(expectedRevision: number, change: object) {
+          const reply = await call(user, "POST", "/workspace/sales", { expectedRevision, ...change });
+          assert.equal(reply.status, 200, reply.text.slice(0, 300));
+          return json(reply) as Record<string, { id: string }[]>;
+        }
+        const contactId = (
+          await save(0, { operation: "save_contact", name: "Synthetic buyer", contactType: "customer" })
+        ).contacts![0]!.id;
+        const itemId = (
+          await save(1, {
+            operation: "save_item",
+            name: itemLine.description,
+            itemType: "product",
+            unitPriceKobo: itemLine.unitPriceKobo,
+          })
+        ).items![0]!.id;
+        const id = (
+          await save(2, { ...newSale, contactId, lines: [{ ...itemLine, itemId }], reference: "SYN-001" })
+        ).sales![0]!.id;
+        return { id, contactId, itemId };
+      }
+      const ownerSale = await salesFixtures(owner);
       const ownerBefore = await ownerState();
       let attackers = 0;
       for (const key of CASE_KEYS) {
@@ -937,9 +991,17 @@ test(
             expectedRevision: 0,
             profile: syntheticProfile,
           });
-          const ownDocument = json(
-            await call(attacker, "POST", "/workspace/documents", syntheticDocument),
-          ) as { id: string };
+          const ownDocument = json(await call(attacker, "POST", "/workspace/documents", saleDocument)) as {
+            id: string;
+          };
+          const otherSale = await salesFixtures(attacker);
+          const saleFor = (caller: string) => (caller === owner ? ownerSale : otherSale);
+          // Only a successful owner write advances the revision, in REQUEST_FIELD_CASES order.
+          const salesRequest = (caller: string, ownerRevision: number, change: object) => ({
+            method: "POST",
+            path: "/workspace/sales",
+            body: { expectedRevision: caller === owner ? ownerRevision : 3, ...change },
+          });
           const taskBody = (assessmentId: string) => ({
             title: "Synthetic task linked to an assessment",
             notes: "",
@@ -981,6 +1043,33 @@ test(
                 path: "/workspace/tasks",
                 body: taskBody(assessmentId),
               }),
+            },
+            "POST /workspace/sales body.id": {
+              reference: ownerSale.id,
+              ownerStatus: 200,
+              request: (caller, id) => salesRequest(caller, 3, { operation: "mark_sent", id }),
+            },
+            "POST /workspace/sales body.contactId": {
+              reference: ownerSale.contactId,
+              ownerStatus: 200,
+              request: (caller, contactId) =>
+                salesRequest(caller, 4, { ...newSale, contactId, lines: [itemLine] }),
+            },
+            "POST /workspace/sales body.lines[].itemId": {
+              reference: ownerSale.itemId,
+              ownerStatus: 200,
+              request: (caller, itemId) =>
+                salesRequest(caller, 5, {
+                  ...newSale,
+                  contactId: saleFor(caller).contactId,
+                  lines: [{ ...itemLine, itemId }],
+                }),
+            },
+            "POST /workspace/sales body.documentId": {
+              reference: document.id,
+              ownerStatus: 200,
+              request: (caller, documentId) =>
+                salesRequest(caller, 6, { operation: "link_document", id: saleFor(caller).id, documentId }),
             },
             "GET /workspace/data-exports query.cursor": {
               reference: dataExport.id,
@@ -1043,6 +1132,7 @@ test(
         const ownerIdentifiers = [
           owner,
           ownerActor.workspaceId,
+          ...Object.values(ownerSale),
           document.id,
           document.revisionId,
           exportJob.id,
@@ -1220,6 +1310,17 @@ test(
           "GET /workspace/owned-template-editions": {},
           "GET /workspace/reminder-preferences": {},
           "GET /workspace/reminders": {},
+          "GET /workspace/sales": {},
+          "GET /workspace/sales/summary": {},
+          "POST /workspace/sales": {
+            body: async () => ({
+              operation: "save_item",
+              name: "Synthetic service",
+              itemType: "service",
+              unitPriceKobo: "25000",
+              expectedRevision: Number(json(await call(owner, "GET", "/workspace/sales")).revision),
+            }),
+          },
           "GET /workspace/saved-templates": {},
           "GET /workspace/support-cases": { query: LIST_QUERIES["GET /workspace/support-cases"]! },
           "GET /workspace/tasks": {},

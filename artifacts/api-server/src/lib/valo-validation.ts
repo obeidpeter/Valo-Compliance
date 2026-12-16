@@ -5,6 +5,7 @@ import {
   CreateSupportTicketBody,
 } from "@workspace/api-zod";
 import { synchronizeFinancialBlocks } from "@workspace/valo-core/money";
+import { validLogoPixels } from "@workspace/valo-core/sales";
 import { guidedContentConsistent } from "@workspace/valo-core/guided-runtime";
 
 export const nigerianStates = [
@@ -72,6 +73,11 @@ export function calendarDate(value: string) {
   const date = new Date(`${value}T00:00:00Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
+function stationeryLogoValid(input: {
+  content: { formatting: { stationery?: { logoRgb: string } | undefined } };
+}) {
+  return validLogoPixels(input.content.formatting.stationery?.logoRgb ?? "");
+}
 function contentValid(input: {
   content: {
     fields: { issueDate: string; dueDate: string };
@@ -109,6 +115,7 @@ function guidedValid(input: { content: Parameters<typeof guidedContentConsistent
 }
 export const documentInput = CreateDocumentBody.strict()
   .refine((i) => Boolean(i.title.trim()), "Title must not be blank")
+  .refine(stationeryLogoValid, "Choose a valid business logo or clear the logo.")
   .refine(contentValid, "Invalid or inconsistent calendar dates, or duplicate section identifiers")
   .refine(
     financialsValid,
@@ -121,6 +128,7 @@ export const documentInput = CreateDocumentBody.strict()
 export const documentUpdate = SaveDocumentBody.strict()
   .refine((i) => Number.isSafeInteger(i.expectedRevision), "Expected revision must be an integer")
   .refine((i) => Boolean(i.title.trim()), "Title must not be blank")
+  .refine(stationeryLogoValid, "Choose a valid business logo or clear the logo.")
   .refine(contentValid, "Invalid or inconsistent calendar dates, or duplicate section identifiers")
   .refine(
     financialsValid,

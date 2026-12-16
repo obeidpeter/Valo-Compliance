@@ -103,6 +103,7 @@ export const valoSupportMessages = pgTable(
   },
   (t) => [
     index("valo_support_message_case").on(t.caseId, t.createdAt),
+    index("valo_support_message_workspace_visibility_idx").on(t.workspaceId, t.visibility, t.id),
     check("valo_support_message_body", sql`char_length(${t.body}) BETWEEN 8 AND 4000`),
     check("valo_support_messages_author_kind_check", sql`${t.authorKind} IN ('customer','staff')`),
     check("valo_support_messages_visibility_check", sql`${t.visibility} IN ('customer','internal')`),

@@ -25,7 +25,7 @@ import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog"
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { FinancialFields, emptyFinancial } from "@/components/financial-fields";
 import { Notice } from "@/components/states";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { firstFollowUpTarget, followUpQuestions, reopenedRequest } from "@/lib/draft-follow-up";
 import { live } from "@/lib/checker";
 import { addCalendarDays } from "@/lib/date-shortcuts";
@@ -66,6 +66,7 @@ export function AIDraftCompose() {
   const [lines, setLines] = useState<{ text: string; send: boolean }[]>([{ text: "", send: true }]);
   const [fin, setFin] = useState<FinancialInput | null>(emptyFinancial("invoice"));
   const [finStart, setFinStart] = useState<FinancialInput>(emptyFinancial("invoice"));
+  const [finDirty, setFinDirty] = useState(false);
   const [finKey, setFinKey] = useState(0);
   const [consent, setConsent] = useState(false);
   const [draftingInstruction, setDraftingInstruction] = useState("");
@@ -103,6 +104,7 @@ export function AIDraftCompose() {
     const financial = start.financial ?? emptyFinancial(start.task);
     setFinStart(financial);
     setFin(financial);
+    setFinDirty(false);
     setFinKey((k) => k + 1);
     keyRef.current = null;
     setFollowUps(followUpQuestions(p.missingFields));
@@ -112,12 +114,11 @@ export function AIDraftCompose() {
       const field = el?.matches("input, select, textarea")
         ? el
         : el?.querySelector<HTMLElement>("input, select, textarea");
-      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.scrollIntoView({ block: "center" });
       field?.focus();
     });
   }, [reopened.data]);
 
-  const emptyFinJson = useMemo(() => JSON.stringify(emptyFinancial(task)), [task]);
   const hasUnsavedWork =
     create.isPending ||
     manual.isPending ||
@@ -130,8 +131,7 @@ export function AIDraftCompose() {
       draftingInstruction.trim() ||
       lines.some((line) => line.text.trim()),
     ) ||
-    !fin ||
-    JSON.stringify(fin) !== emptyFinJson;
+    finDirty;
   const navigation = useUnsavedNavigation(() => !leavingRef.current && hasUnsavedWork);
 
   function pickTask(t: CustomerAITask) {
@@ -139,6 +139,7 @@ export function AIDraftCompose() {
     setTask(t);
     setFin(emptyFinancial(t));
     setFinStart(emptyFinancial(t));
+    setFinDirty(false);
     setFinKey((k) => k + 1);
     keyRef.current = null;
   }
@@ -169,19 +170,22 @@ export function AIDraftCompose() {
     if (lineTooLong) {
       const idx = lines.findIndex((l) => l.text.length > 1000);
       const el = document.querySelector<HTMLElement>(`[data-testid="input-note-${idx >= 0 ? idx : 0}"]`);
-      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.scrollIntoView({ block: "center" });
       el?.focus();
       return true;
     }
     if (!fin) {
       const el = document.querySelector<HTMLElement>('[data-testid="section-ai-financial"]');
-      el?.scrollIntoView({ behavior: "smooth", block: "center" });
-      el?.querySelector<HTMLElement>("input, select, textarea")?.focus();
+      el?.scrollIntoView({ block: "center" });
+      const firstVisible = [...(el?.querySelectorAll<HTMLElement>("input, select, textarea") ?? [])].find(
+        (node) => !node.closest("details:not([open])"),
+      );
+      firstVisible?.focus();
       return true;
     }
     if (requireConsent && !consent) {
       const el = document.querySelector<HTMLElement>('[data-testid="checkbox-ai-consent"]');
-      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.scrollIntoView({ block: "center" });
       el?.focus();
       return true;
     }
@@ -255,6 +259,30 @@ export function AIDraftCompose() {
           are placed exactly as you typed them, and totals are worked out to the exact kobo.
         </p>
       </header>
+
+      {usage.data &&
+        (() => {
+          const remaining = Math.max(0, usage.data.workspaceDailyLimit - usage.data.workspaceUsed);
+          const paused = !usage.data.enabled || !usage.data.globalAvailable;
+          if (!paused && remaining > 2) return null;
+          return (
+            <Notice
+              className="mt-6 lg:hidden"
+              tone={paused || remaining <= 0 ? "ochre" : "ink"}
+              title={
+                paused
+                  ? "AI drafting is paused right now"
+                  : remaining <= 0
+                    ? "Daily AI drafting limit reached"
+                    : `${remaining} AI ${remaining === 1 ? "draft" : "drafts"} left today`
+              }
+            >
+              {paused || remaining <= 0
+                ? "You can still fill in your details below and use Build manually, no AI — or start a guided form."
+                : "Your notes and amounts can always be turned into a manual draft without using AI."}
+            </Notice>
+          );
+        })()}
 
       {followUps.length > 0 && (
         <Notice className="mt-8" title="Still needed before you ask again">
@@ -383,7 +411,7 @@ export function AIDraftCompose() {
                 v={fields.documentNumber}
                 on={(v) => setFields({ ...fields, documentNumber: v })}
               />
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <Text
                     id="issueDate"
@@ -466,7 +494,17 @@ export function AIDraftCompose() {
                     aria-label={"Note " + (i + 1)}
                     aria-invalid={l.text.length > 1000}
                     value={l.text}
-                    placeholder={i === 0 ? "e.g. Delivered 40 cartons on 3 March" : ""}
+                    placeholder={
+                      i === 0
+                        ? task === "business_proposal"
+                          ? "e.g. Proposed scope, timeline, and deliverables for Q3"
+                          : task === "payment_reminder"
+                            ? "e.g. Invoice INV-104 was due on 10 March; kindly confirm payment status"
+                            : task === "quotation"
+                              ? "e.g. Supply and installation valid for 14 days; 50% deposit on approval"
+                              : "e.g. Delivered 40 cartons on 3 March"
+                        : ""
+                    }
                     onChange={(e) =>
                       setLines(lines.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))
                     }
@@ -521,7 +559,14 @@ export function AIDraftCompose() {
               title="Financial details"
               hint="Worked out by Valo to the exact kobo, never by the AI provider."
             >
-              <FinancialFields key={task + finKey} idPrefix="ai" value={finStart} onChange={setFin} />
+              <FinancialFields
+                key={task + finKey}
+                idPrefix="ai"
+                value={finStart}
+                forceShowErrors={touched}
+                onChange={setFin}
+                onDirtyChange={setFinDirty}
+              />
             </Section>
           </div>
 

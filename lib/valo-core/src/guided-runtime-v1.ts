@@ -1,3 +1,4 @@
+import type { Stationery } from "./sales";
 import { GUIDED_SPECS_V1 } from "./guided-specs-v1";
 import type { GuidedData, GuidedField, GuidedSpec, GuidedTemplateId } from "./guided";
 import { financialBlocks, formatKobo, recordedBalance, type FinancialInput, type Parsed } from "./money";
@@ -24,7 +25,7 @@ type Content = {
   blocks: GuidedBlock[];
   financialInput?: FinancialInput;
   selectedClauses: string[];
-  formatting: { font: "serif" | "sans"; accent: "forest" | "charcoal" };
+  formatting: { font: "serif" | "sans"; accent: "forest" | "charcoal"; stationery?: Stationery | undefined };
 };
 /** A document's own fields by name, as the editor calls each. */
 export const DOCUMENT_FIELD_LABELS: Record<keyof Content["fields"], string> = {

@@ -13,7 +13,8 @@ import { allSourceLeads, sha256 } from "@workspace/valo-core";
  */
 export async function ownerRuleTextCopies(scenarioDate: string) {
   // Loaded here, not on import, so a test can set its database address first.
-  const { guideAmendmentRecords, retainedGuidePassages } = await import("../modules/publication");
+  const { retainedGuidePassages } = await import("../modules/publication");
+  const { ruleAmendmentRecords } = await import("../modules/editorial/rule-amendments");
   const root = fileURLToPath(new URL("../../../../", import.meta.url));
   const ndpaResearch = JSON.parse(
     readFileSync(`${root}docs/content-candidates/source-evidence/ndpa-captured-passages.json`, "utf8"),
@@ -23,7 +24,7 @@ export async function ownerRuleTextCopies(scenarioDate: string) {
   const camaWords = ["CAMA-814"].map((id) => retained(id)!.text).join("\n");
   const ntaaWords = ["NTAA-11", "NTAA-147-DEFINITIONS"].map((id) => retained(id)!.text).join("\n");
   const f33Words = ["NAFDAC-F33-PAGE-2", "NAFDAC-F33-PAGE-7"].map((id) => retained(id)!.text).join("\n\f");
-  const record = (instrument: string) => guideAmendmentRecords.find((r) => r.instrument === instrument)!;
+  const record = (instrument: string) => ruleAmendmentRecords.find((r) => r.instrument === instrument)!;
   const records = [
     record("CAC-CAMA-2020"),
     record("NDPC-NDPA-2023"),
@@ -48,5 +49,5 @@ export async function ownerRuleTextCopies(scenarioDate: string) {
     copy("NASS-NTAA-2025", `Front matter. ${ntaaWords} More text.`, record("NASS-NTAA-2025").rawSha256, 3),
     copy("NAFDAC-CAP-F33", `Front matter.\f${f33Words}\fMore text.`, record("NAFDAC-CAP-F33").rawSha256, 4),
   ];
-  return { now, captures };
+  return { now, captures, records };
 }

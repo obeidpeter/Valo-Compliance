@@ -6,6 +6,7 @@ import { logger } from "./platform/logger";
 import { setting } from "./platform/settings";
 import { pageTimingsOn, startPageTimingWriter, startRequestCountWriter } from "./modules/operations";
 import { closePrivacyErasureLocks } from "./modules/privacy";
+import { developmentRuleChecks } from "./modules/sources";
 import { logConnectionFailures } from "./platform/database-failures";
 import { requestLimits } from "./lib/valo-quota-policy";
 
@@ -26,6 +27,13 @@ requestLimits();
 // A database connection that fails while idle is logged, and the API carries on.
 logConnectionFailures(logger);
 await initializeApplicationRuntime();
+let stopping = false;
+const ruleChecks = developmentRuleChecks();
+const revalidate = () => {
+  if (stopping) return;
+  void ruleChecks.tick();
+};
+
 const listener = { port, host: process.argv.includes("--loopback") ? "127.0.0.1" : undefined };
 const server = app.listen(listener, (err) => {
   if (err) {
@@ -34,25 +42,29 @@ const server = app.listen(listener, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+  revalidate();
 });
 
 // The request counts reach the database once a minute (docs/architecture/alerts.md, part 3), wherever
 // customers' requests are served. Production, which serves only the health check until the launch, has
 // nothing to count until then.
-const stopCounting = allows("request-counts") ? startRequestCountWriter(logger) : async () => {};
+const stopCounting = allows("request-counts")
+  ? startRequestCountWriter(logger, undefined, undefined, revalidate)
+  : async () => {};
 // The page timings the public pages report reach the database once a minute too, where they are counted
 // at all (docs/architecture/page-timing.md).
 const stopTimings = pageTimingsOn() ? startPageTimingWriter(logger) : async () => {};
 
-let stopping = false;
 for (const signal of ["SIGTERM", "SIGINT"] as const)
   process.once(signal, () => {
     if (stopping) return;
     stopping = true;
+    // Prevent new background rule checks immediately while awaiting any in-flight check.
+    const stopRuleChecks = ruleChecks.stop();
     // The last minute's counts are written once no request is left, then DB pools close cleanly.
     server.close(
       () =>
-        void Promise.allSettled([stopCounting(), stopTimings()])
+        void Promise.allSettled([stopCounting(), stopTimings(), stopRuleChecks])
           .then(() => Promise.allSettled([closePrivacyErasureLocks(), pool.end()]))
           .finally(() => process.exit(0)),
     );

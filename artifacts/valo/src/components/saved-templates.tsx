@@ -8,7 +8,7 @@ import {
   getListSavedTemplatesQueryKey,
 } from "@workspace/api-client-react";
 import { ErrorState, EmptyState, Skel } from "@/components/states";
-import { describeError } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 
 export function SaveTemplateButton({ releaseId, templateId }: { releaseId: string; templateId: string }) {
   const cache = useQueryClient(),
@@ -95,8 +95,8 @@ export function SavedTemplates() {
       ) : (
         <div className="mt-4">
           <EmptyState title="Keep useful templates here">
-            Open a template under Documents and choose "Save template". Saved templates stay with your account
-            on every device.
+            Open a template under Templates and choose &ldquo;Save template&rdquo;. Bookmarked templates stay
+            with your account on every device (separate from purchased templates under My templates).
           </EmptyState>
         </div>
       )}

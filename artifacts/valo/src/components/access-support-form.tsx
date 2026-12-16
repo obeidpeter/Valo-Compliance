@@ -23,7 +23,13 @@ const TOPICS: { v: AccessSupportInputTopic; l: string; d: string }[] = [
   },
 ];
 
-export function AccessSupportForm({ defaultTopic = "general" }: { defaultTopic?: AccessSupportInputTopic }) {
+export function AccessSupportForm({
+  defaultTopic = "general",
+  entryPath = "",
+}: {
+  defaultTopic?: AccessSupportInputTopic;
+  entryPath?: string;
+}) {
   const mutation = useRequestAccessSupport();
   // Stable across retries of identical input; rotates when inputs change or after a confirmed save.
   const keyRef = useRef<IdempotencySlot>(null);
@@ -34,11 +40,12 @@ export function AccessSupportForm({ defaultTopic = "general" }: { defaultTopic?:
   const [touched, setTouched] = useState(false);
   const [ack, setAck] = useState<AccessSupportAck | null>(null);
 
+  const subject = topic === "content_issue" && entryPath ? "Page " + entryPath + "\n" : "";
   const msg = message.trim();
   const msgErr =
     msg.length < 20
       ? "Please write at least 20 characters so we understand the problem."
-      : msg.length > 2000
+      : msg.length + subject.length > 2000
         ? "Keep it under 2,000 characters."
         : "";
   const emailErr =
@@ -49,12 +56,20 @@ export function AccessSupportForm({ defaultTopic = "general" }: { defaultTopic?:
   function submit(e: FormEvent) {
     e.preventDefault();
     setTouched(true);
-    if (msgErr || emailErr || mutation.isPending) return;
+    if (emailErr) {
+      document.getElementById("as-email")?.focus();
+      return;
+    }
+    if (msgErr) {
+      document.getElementById("as-msg")?.focus();
+      return;
+    }
+    if (mutation.isPending) return;
     const trimmedEmail = email.trim();
     const slot = resolveIdempotencyKey(keyRef.current, {
       email: trimmedEmail.toLowerCase(),
       topic,
-      message: msg,
+      message: subject + msg,
     });
     keyRef.current = slot;
     mutation.mutate(
@@ -63,7 +78,7 @@ export function AccessSupportForm({ defaultTopic = "general" }: { defaultTopic?:
           idempotencyKey: slot.key,
           email: trimmedEmail,
           topic,
-          message: msg,
+          message: subject + msg,
           ...(website ? { website } : {}),
         },
       },
@@ -164,7 +179,7 @@ export function AccessSupportForm({ defaultTopic = "general" }: { defaultTopic?:
       </fieldset>
       <div>
         <label className="label" htmlFor="as-email">
-          Reply email
+          Your email address
         </label>
         <input
           id="as-email"
@@ -178,7 +193,11 @@ export function AccessSupportForm({ defaultTopic = "general" }: { defaultTopic?:
           onChange={(e) => setEmail(e.target.value)}
           data-testid="input-access-email"
         />
-        <p id="as-email-hint" className={"hint " + (touched && emailErr ? "text-destructive" : "")}>
+        <p
+          id="as-email-hint"
+          role={touched && emailErr ? "alert" : undefined}
+          className={"hint " + (touched && emailErr ? "text-destructive" : "")}
+        >
           {touched && emailErr ? emailErr : "Works even if you cannot sign in."}
         </p>
       </div>
@@ -186,22 +205,34 @@ export function AccessSupportForm({ defaultTopic = "general" }: { defaultTopic?:
         <label className="label" htmlFor="as-msg">
           Message
         </label>
+        {subject && (
+          <p
+            id="as-subject"
+            className="mb-2 break-all text-sm text-muted-foreground"
+            data-testid="text-report-subject"
+          >
+            {subject}
+          </p>
+        )}
         <textarea
           id="as-msg"
           className="field min-h-36"
           value={message}
-          maxLength={2000}
+          maxLength={2000 - subject.length}
           aria-invalid={touched && !!msgErr}
-          aria-describedby="as-msg-hint"
+          aria-describedby={subject ? "as-subject as-msg-hint" : "as-msg-hint"}
           onChange={(e) => setMessage(e.target.value)}
           placeholder="Describe what happened in your own words."
           data-testid="input-access-message"
         />
         <div id="as-msg-hint" className="hint flex justify-between gap-3">
-          <span className={touched && msgErr ? "text-destructive" : ""}>
+          <span
+            role={touched && msgErr ? "alert" : undefined}
+            className={touched && msgErr ? "text-destructive" : ""}
+          >
             {touched && msgErr ? msgErr : "At least 20 characters."}
           </span>
-          <span className="font-mono">{message.length}/2000</span>
+          <span className="font-mono">{message.length + subject.length}/2000</span>
         </div>
       </div>
       <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">

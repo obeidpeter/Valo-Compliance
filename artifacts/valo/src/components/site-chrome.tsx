@@ -30,7 +30,24 @@ export const NAV = [
     under: ["/compliance", "/resources", "/industries"],
   },
   { id: "pricing", href: "/pricing", label: "Pricing", under: ["/pricing"] },
-  { id: "help", href: "/help", label: "Help", under: ["/help", "/contact", "/support", "/account-access"] },
+  {
+    id: "help",
+    href: "/help",
+    label: "Help",
+    under: [
+      "/help",
+      "/glossary",
+      "/updates",
+      "/free-invoice-template-nigeria",
+      "/quotation-template-nigeria",
+      "/employment-contract-nigeria",
+      "/business-registration-nigeria",
+      "/nafdac-preparation",
+      "/contact",
+      "/support",
+      "/account-access",
+    ],
+  },
 ] as const;
 
 /** An unavailable check should lead to reading, on both the public and signed-in site shells. */
@@ -66,6 +83,8 @@ export const FOOTER_COLUMNS = [
     title: "Help",
     links: [
       ["/help", "Help centre"],
+      ["/glossary", "Business glossary"],
+      ["/updates", "Guide updates"],
       ["/contact", "Contact us"],
       ["/account-access", "Trouble signing in"],
     ],
@@ -85,7 +104,7 @@ export const FOOTER_COLUMNS = [
  * workspace's sections use the same tabs. */
 export const sectionTab = (current: boolean) =>
   "inline-flex min-h-11 items-center rounded-full border px-4 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring " +
-  (current ? "border-foreground bg-foreground text-background" : "border-border hover:bg-secondary");
+  (current ? "border-foreground bg-foreground text-background" : "border-input hover:bg-secondary");
 
 /** A button of the phone's bar. Its words may wrap, so the two buttons fit side by side on the
  * narrowest phone. */
@@ -134,7 +153,7 @@ export function SiteFooter({
   browseOnly?: boolean;
 }) {
   return (
-    <footer className="border-t border-border bg-sidebar pb-24 lg:pb-0">
+    <footer className="border-t border-border bg-sidebar pb-[calc(env(safe-area-inset-bottom)+5.5rem)] lg:pb-0">
       <div className="mx-auto grid max-w-7xl gap-10 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr_1fr] lg:px-8">
         <div>
           {wordmark}

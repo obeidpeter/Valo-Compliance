@@ -5,6 +5,7 @@
  */
 import {
   DOCUMENT_FIELD_LABELS,
+  GUIDED_DOCUMENT_NOTE,
   GUIDED_PREFIX,
   guidedRenderableBlocks,
   printedCalendarDate,
@@ -127,6 +128,65 @@ export type PrintedBlock = {
   level?: 2 | 3 | undefined;
   headerRows?: 0 | 1 | undefined;
 };
+// A customer reading a branded quote, invoice or receipt needs the field name,
+// not the prompt that helped the author fill it in. Preserve every answer, all
+// acknowledgements and the original text of released forms and other documents.
+const saleLabels: Readonly<Record<string, string>> = {
+  issuerName: "From",
+  issuerAddress: "Business address or contact",
+  recipientName: "Customer",
+  recipientAddress: "Customer address or contact",
+  documentNumber: "Reference",
+  issueDate: "Issued",
+  dueDate: "Payment due",
+  validUntil: "Valid until",
+  billingBasis: "Billing basis",
+  scope: "Scope",
+  exclusions: "Exclusions",
+  acceptance: "Acceptance and delivery",
+  taxMode: "Tax",
+  discountMode: "Discount",
+  paymentDate: "Payment date",
+  receivedKobo: "Amount received",
+  paymentMethod: "Payment method",
+  paymentReference: "Payment reference",
+  purpose: "Purpose",
+  notes: "Additional notes",
+  paymentInstructions: "Payment instructions",
+};
+function saleBlock(block: PrintedBlock, finished: boolean): PrintedBlock {
+  const question = /^valo-guided-v1:(TPL-0[123]):field:(\w+)$/.exec(block.id);
+  const split = block.text.indexOf("\n");
+  if (question && block.type === "paragraph" && split > 0) {
+    const key = question[2]!;
+    const label = key === "recipientName" && question[1] === "TPL-03" ? "Payer" : saleLabels[key];
+    if (label) return { ...block, text: label + block.text.slice(split) };
+  }
+  if (
+    finished &&
+    /^valo-guided-v1:TPL-0[12]:calc:financial-summary-v1$/.test(block.id) &&
+    block.type === "table" &&
+    block.rows.at(-1)?.[0] === "Draft total from supplied amounts"
+  ) {
+    const last = block.rows.at(-1)!;
+    return { ...block, rows: [...block.rows.slice(0, -1), ["Total", ...last.slice(1)]] };
+  }
+  return block;
+}
+
+/** A letterhead takes space on the page. Show the fixed question label and the
+ * first line of its answer together. Never collapse the author's line breaks. */
+export function letterheadAnswer(block: PrintedBlock, branded: boolean) {
+  if (
+    !branded ||
+    block.type !== "paragraph" ||
+    !block.id.startsWith(GUIDED_PREFIX) ||
+    !block.id.includes(":field:")
+  )
+    return null;
+  const split = block.text.indexOf("\n");
+  return split > 0 ? { name: block.text.slice(0, split), rest: " " + block.text.slice(split + 1) } : null;
+}
 /** The tables a document's amounts make (money.ts), on a typed document with its financial details:
  * the items with their totals, and the summary. Their first row names their columns. */
 const TOTALS_TABLES = new Set(["financial-items-v1", "financial-summary-v1"]);
@@ -172,7 +232,11 @@ export function printedPage(
   mode: RenderMode = "business_draft",
 ) {
   const { title, content } = document;
-  const blocks = guidedRenderableBlocks(content).flatMap((block): PrintedBlock[] => {
+  const branded = customer(mode) && Boolean(content.formatting.stationery);
+  const brandedSale = branded && content.blocks.some((b) => /^valo-guided-v1:TPL-0[123]:form$/.test(b.id));
+  const finished = mode === "business_finished";
+  const blocks = guidedRenderableBlocks(content).flatMap((source): PrintedBlock[] => {
+    const block = brandedSale ? saleBlock(source, finished) : source;
     if (block.type === "table")
       return [printsHeadingRow(block, content) ? { ...block, headerRows: 1 } : block];
     if (block.type !== "list") return [block];
@@ -180,13 +244,17 @@ export function printedPage(
     return lines.length ? [{ ...block, text: lines.join("\n") }] : [];
   });
   return {
+    ...(customer(mode) && content.formatting.stationery ? { stationery: content.formatting.stationery } : {}),
     notice: noticeFor(mode),
     title,
     savedLine: savedLine(mode, revision),
     fields: printedFields(content.fields, madeFromForm(content.blocks), mode).map(
       ([name, value]): PrintedField => ({
         name,
-        value: value || NOT_SUPPLIED,
+        value:
+          brandedSale && finished && name === DOCUMENT_FIELD_LABELS.notes && value === GUIDED_DOCUMENT_NOTE
+            ? GUIDED_DOCUMENT_NOTE.replace(/^Draft made/, "Made")
+            : value || NOT_SUPPLIED,
         supplied: Boolean(value),
       }),
     ),
@@ -201,7 +269,14 @@ export type PrintedPage = ReturnType<typeof printedPage>;
  * by " | ". "Copy text" copies this, and the tests compare the preview's and the files' words with it.
  */
 export function printedPageText(page: PrintedPage) {
-  const lines = [page.notice, "", page.title, page.savedLine, ""];
+  const lines = [
+    page.notice,
+    "",
+    ...[page.stationery?.heading, page.stationery?.address].filter(Boolean),
+    page.title,
+    page.savedLine,
+    "",
+  ];
   for (const field of page.fields) lines.push(`${field.name}: ${field.value}`);
   lines.push("");
   for (const block of page.blocks) {
@@ -210,6 +285,7 @@ export function printedPageText(page: PrintedPage) {
     else lines.push(block.text);
     lines.push("");
   }
+  if (page.stationery?.signatory) lines.push("Prepared by " + page.stationery.signatory);
   return lines
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
@@ -220,10 +296,12 @@ export function printedPageText(page: PrintedPage) {
 export function printedPageWords(page: PrintedPage) {
   return [
     page.notice,
+    ...(page.stationery ? [page.stationery.heading, page.stationery.address] : []),
     page.title,
     page.savedLine,
     ...page.fields.flatMap((field) => [field.name, field.value]),
     ...page.blocks.flatMap((block) => (block.type === "table" ? block.rows.flat() : [block.text])),
+    ...(page.stationery?.signatory ? ["Prepared by " + page.stationery.signatory] : []),
   ]
     .flatMap((text) => text.split(/\s+/))
     .filter(Boolean);

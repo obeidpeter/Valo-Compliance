@@ -181,6 +181,37 @@ export async function openHold(tx: Pick<Tx, "select">, edition: string) {
     .limit(1);
   return hold ?? null;
 }
+/** Batched open-hold lookup for multiple published library editions in a single query. */
+export async function openHolds(tx: Pick<Tx, "select">, editions: readonly string[]) {
+  const byEdition = new Map<string, Awaited<ReturnType<typeof openHold>>>();
+  if (!editions.length) return byEdition;
+  const { valoManualHolds: h, valoManualHoldLifts: l } = await import("@workspace/db");
+  const rows = await tx
+    .select({
+      edition: h.edition,
+      id: h.id,
+      reason: h.reason,
+      placedBy: h.placedBy,
+      placedAt: h.placedAt,
+      workspaces: h.workspaces,
+    })
+    .from(h)
+    .where(
+      and(inArray(h.edition, [...editions]), sql`not exists (select from ${l} where ${l.hold} = ${h.id})`),
+    );
+  for (const row of rows) {
+    if (!byEdition.has(row.edition)) {
+      byEdition.set(row.edition, {
+        id: row.id,
+        reason: row.reason,
+        placedBy: row.placedBy,
+        placedAt: row.placedAt,
+        workspaces: row.workspaces,
+      });
+    }
+  }
+  return byEdition;
+}
 /**
  * The published library versions a support referral can point at, whose titles contain the words
  * (docs/architecture/library-holds.md, slice 3): up to 20, by title, each with only its title, kind and
@@ -1013,11 +1044,21 @@ export async function freeLibraryEdition(tx: Pick<Tx, "execute">, id: string) {
  * reads no notes.
  */
 export async function releasedManualEntries(
-  slugOrOptions?: string | { slug?: string | undefined; summaryOnly?: boolean | undefined },
+  slugOrOptions?:
+    | string
+    | {
+        slug?: string | undefined;
+        summaryOnly?: boolean | undefined;
+        includeChanges?: boolean | undefined;
+        fullIntroIndustry?: string | undefined;
+      },
 ) {
   const rows = await releasedManualRows(slugOrOptions);
-  const summaryOnly = typeof slugOrOptions === "object" && slugOrOptions.summaryOnly === true;
-  if (summaryOnly || !rows.length) return rows.map((row) => ({ ...row, change: null as string | null }));
+  const skipChanges =
+    typeof slugOrOptions === "object" &&
+    slugOrOptions.summaryOnly === true &&
+    slugOrOptions.includeChanges !== true;
+  if (skipChanges || !rows.length) return rows.map((row) => ({ ...row, change: null as string | null }));
   const { db, valoManualChanges: c } = await import("@workspace/db");
   let notes = new Map<string, string>();
   try {
@@ -1039,7 +1080,14 @@ export async function releasedManualEntries(
 }
 /** Existing readers may still run against the schema preceding the additive migration. */
 async function releasedManualRows(
-  slugOrOptions?: string | { slug?: string | undefined; summaryOnly?: boolean | undefined },
+  slugOrOptions?:
+    | string
+    | {
+        slug?: string | undefined;
+        summaryOnly?: boolean | undefined;
+        includeChanges?: boolean | undefined;
+        fullIntroIndustry?: string | undefined;
+      },
 ) {
   if (!allows("customer-features")) return [];
   const options = typeof slugOrOptions === "string" ? { slug: slugOrOptions } : (slugOrOptions ?? {});
@@ -1063,7 +1111,11 @@ async function releasedManualRows(
   } = getTableColumns(t);
   const fields = {
     ...restFields,
-    body: options.summaryOnly ? sql<string>`left(${fullBody}, 600)` : fullBody,
+    body: options.summaryOnly
+      ? options.fullIntroIndustry
+        ? sql<string>`case when ${t.kind} = 'industry_introduction' and ${t.industry} = ${options.fullIntroIndustry} then ${fullBody} else left(${fullBody}, 600) end`
+        : sql<string>`left(${fullBody}, 600)`
+      : fullBody,
   };
   // A regulatory guide's record, which its page shows (docs/architecture/guidance-record.md, slice 2). A
   // database the guidance record migration has not reached has none of its columns, and reads the rest.

@@ -110,6 +110,7 @@ export function Library({
       enabled: true,
       queryKey: getListPublicCatalogueQueryKey(params),
       refetchInterval: (query) => (query.state.status === "error" ? false : 60000),
+      refetchIntervalInBackground: false,
       refetchOnWindowFocus: true,
       ...fromServer(serverResults),
     },
@@ -127,6 +128,9 @@ export function Library({
 
   function go(next: Record<string, string | number | undefined>) {
     setLocation(libraryHref(filters, next));
+    if (next.page !== undefined && typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   }
   function submit(e: FormEvent) {
     e.preventDefault();

@@ -181,25 +181,30 @@ export const processingInventory: readonly ProcessingActivity[] = [
     title: "Your documents and their files",
     protectionLevel: "restricted",
     purpose:
-      "To let you make, edit, keep and download your documents, and to tell you when a template they came from changes.",
+      "To let you keep business records, prepare and download documents, and find out when a template you used changes.",
     basis: "contract",
     basisReason: "Needed to give you the documents you make.",
     data: [
       "what you write in your documents, and every saved version",
+      "saved customer and supplier details, items, quotations, invoices, dates, payment records, logos and signatory text you choose to keep",
       "the details of other people your documents name, such as employees or customers",
       "the Word and PDF files made from them",
       "the templates you save, and notices about their editions",
     ],
-    subjects: ["account holders", "people named in their documents"],
+    subjects: [
+      "account holders",
+      "customers, suppliers and other people named in documents and business records",
+    ],
     staff: null,
     services: ["Replit", "Neon"],
     retention:
-      "Kept while your account is open, until you delete them. The Word and PDF files Valo makes for you to download are kept at Valo only until their retention date; a copy you have saved stays yours. A verified deletion request removes your documents from Valo.",
+      "Kept while your account is open, until you delete them. The Word and PDF files Valo makes for you to download are kept at Valo only until their retention date; a copy you have saved stays yours. Business records stay in the workspace even if archived or reversed. A verified deletion request removes your documents and business records from Valo.",
     consent: null,
     tables: [
       "valo_documents",
       "valo_document_revisions",
       "valo_saved_templates",
+      "valo_business_records",
       "valo_file_assets",
       "valo_export_jobs",
       "valo_export_objects",

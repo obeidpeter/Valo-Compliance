@@ -21,6 +21,7 @@ export const valoSecuritySignals = pgTable(
   (t) => [
     primaryKey({ columns: [t.kind, t.subjectHash, t.windowStartedAt] }),
     index("valo_security_signals_expiry_idx").on(t.expiresAt),
+    index("valo_security_signals_kind_window_idx").on(t.kind, t.windowStartedAt),
     check(
       "valo_security_signals_kind_check",
       sql`${t.kind} IN ('denied_access', 'signature_failure', 'guard_refusal', 'limit_refusal', 'refused_input')`,

@@ -607,7 +607,7 @@
       "requirement": "WEB-001",
       "job": "web-performance",
       "file": "artifacts/api-server/src/scripts/public-server-pages.test.ts",
-      "test": "every server-rendered page has the same five header links and marks its own section, the guidance tabs join their three pages, and the footer has eleven links in three groups",
+      "test": "every server-rendered page has the same five header links and marks its own section, the guidance tabs join their three pages, and the footer has thirteen links in three groups",
       "proves": "On the compiled web server, every server-rendered public page's header lists Documents, “Check requirements”, Guidance, Pricing and Help in that order, and the footer's Product group lists Documents, “Check requirements”, Guidance and Pricing."
     },
     {
@@ -1202,8 +1202,8 @@
       "requirement": "NFR-004",
       "job": "foundation",
       "file": "artifacts/api-server/src/lib/valo-render.test.ts",
-      "test": "PDFs share one browser, render in isolated contexts and never exceed five at once",
-      "proves": "Seven PDFs rendered at once share one browser, each holds only its own content, and no more than five render at the same time."
+      "test": "PDFs render in isolated AST contexts without launching a browser and never exceed five at once",
+      "proves": "Seven PDFs rendered at once compile directly from the PrintedPage AST without launching a browser, each holds only its own content, and no more than five render at the same time."
     },
     {
       "requirement": "NFR-004",
@@ -4338,8 +4338,22 @@
       "requirement": "RUL-008",
       "job": "foundation",
       "file": "artifacts/api-server/src/modules/rules/checker-corpus.test.ts",
-      "test": "the prepared rules give the frozen expectation for 72 cases and the recorded research result for the other eight",
-      "proves": "The prepared privacy calculation resolves the commercial reuse scenario. The run matches 72 of the 80 frozen expectations and reports each of the eight remaining research differences."
+      "test": "the prepared rules give the frozen expectation for 75 cases and the recorded research result for the other five",
+      "proves": "The prepared rules match 75 of the 80 frozen expectations and report each of the five remaining research differences. The reference answers are unchanged."
+    },
+    {
+      "requirement": "RUL-008",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/rules/checker-corpus.test.ts",
+      "test": "only the three recorded product calculations change the research note's answer",
+      "proves": "Repackaging, generic supply and disputed product classification are the three changed product answers. None offers an application task."
+    },
+    {
+      "requirement": "RUL-008",
+      "job": "foundation",
+      "file": "artifacts/api-server/src/modules/rules/checker-corpus.test.ts",
+      "test": "the product adapter binds the reviewed code and keeps the original 72/80 run reproducible",
+      "proves": "The recorded digest matches the product calculation. Using the earlier product version reproduces the original 72 matches and all eight discrepancies with the safety checks intact."
     },
     {
       "requirement": "RUL-008",
@@ -4814,7 +4828,7 @@
       "requirement": "WEB-002",
       "job": "web-performance",
       "file": "artifacts/api-server/src/scripts/public-server-pages.test.ts",
-      "test": "every server-rendered page has the same five header links and marks its own section, the guidance tabs join their three pages, and the footer has eleven links in three groups",
+      "test": "every server-rendered page has the same five header links and marks its own section, the guidance tabs join their three pages, and the footer has thirteen links in three groups",
       "proves": "On the compiled web server, the library, compliance, industries, resources, services, pricing, support, privacy and terms pages are each one link from the header, the footer, the guidance tabs or the help page, and each server-rendered page marks the header section it belongs to."
     },
     {
@@ -5710,8 +5724,8 @@
       "requirement": "EDT-005",
       "job": "foundation",
       "file": "artifacts/valo/src/lib/document-copy.test.ts",
-      "test": "a document made like another keeps every answer except its reference and its dates, which are left blank, and invents nothing",
-      "proves": "For each of the twelve kinds of document that start from questions, the content a copy starts with holds every answer of the original except its reference and its date answers, which are blank, keeps its tables, notes and formatting, and passes the check that a document's content was made from its own answers."
+      "test": "a copy keeps reusable answers and leaves references, dates and receipt transaction details blank",
+      "proves": "Across the twelve guided document types a copy keeps reusable answers and tables, clears the reference and dates, clears transaction details and the acknowledgement for a receipt, and passes the check that its content follows its answers."
     },
     {
       "requirement": "WEB-001",

@@ -227,10 +227,44 @@ def stop_group(child, grace=STOP_GRACE_SECONDS):
     raise RuntimeError('HOST_CHILD_EXIT_UNCONFIRMED')
 
 
+def _should_forward_logs(env):
+    return env.get('VALO_HOST_FORWARD_LOGS') == '1' or env.get('VALO_WORKER_TOPOLOGY') == 'replit-autoscale-web'
+
+
+def _pump_child_logs(name, pipe, log_file, forward):
+    try:
+        while True:
+            chunk = pipe.readline()
+            if not chunk:
+                break
+            try:
+                log_file.write(chunk)
+                log_file.flush()
+            except Exception:
+                pass
+            if forward:
+                try:
+                    # Forward child output to stderr so stdout stays strictly JSON lifecycle events.
+                    sys.stderr.buffer.write(f'[{name}] '.encode('utf-8') + chunk)
+                    sys.stderr.buffer.flush()
+                except Exception:
+                    pass
+    finally:
+        try:
+            pipe.close()
+        except Exception:
+            pass
+        try:
+            log_file.close()
+        except Exception:
+            pass
+
+
 def supervise(commands, cwd, env, state, stopped, grace=STOP_GRACE_SECONDS, restart_delay=5, poll=0.2,
               environments=None, graces=None):
-    children, history, logs, identities = {}, {name: deque() for name in commands}, {}, {}
+    children, history, logs, pump_threads, identities = {}, {name: deque() for name in commands}, {}, {}, {}
     clean = True
+    forward_logs = _should_forward_logs(env)
     def start(name):
         log = state / (name + '-private.log')
         require(not log.is_symlink(), 'HOST_LOG_LINK_FORBIDDEN')
@@ -238,10 +272,20 @@ def supervise(commands, cwd, env, state, stopped, grace=STOP_GRACE_SECONDS, rest
             rotated = state / (name + '-private.log.1')
             require(not rotated.is_symlink(), 'HOST_LOG_LINK_FORBIDDEN')
             log.replace(rotated)
-        logs[name] = log.open('ab')
+        log_file = log.open('ab')
         guarded = [sys.executable, str(Path(__file__).with_name('parent_guard.py')), str(os.getpid()), *commands[name]]
-        children[name] = subprocess.Popen(guarded, cwd=cwd, env=(environments or {}).get(name, env), stdin=subprocess.DEVNULL,
-                                           stdout=logs[name], stderr=logs[name], start_new_session=True, close_fds=True)
+        child_env = (environments or {}).get(name, env)
+        if forward_logs:
+            child = subprocess.Popen(guarded, cwd=cwd, env=child_env, stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True, close_fds=True)
+            t = threading.Thread(target=_pump_child_logs, args=(name, child.stdout, log_file, True), daemon=True)
+            t.start()
+            pump_threads[name] = t
+        else:
+            logs[name] = log_file
+            child = subprocess.Popen(guarded, cwd=cwd, env=child_env, stdin=subprocess.DEVNULL,
+                                     stdout=log_file, stderr=log_file, start_new_session=True, close_fds=True)
+        children[name] = child
         identity = process_identity(children[name].pid)
         require(identity is not None and identity['group'] == identity['pid'], 'HOST_PROCESS_IDENTITY_UNCONFIRMED')
         identities[name] = identity
@@ -255,7 +299,10 @@ def supervise(commands, cwd, env, state, stopped, grace=STOP_GRACE_SECONDS, rest
                 # An orphaned worker must finish its drain before a replacement supervisor starts.
                 clean_exit = stop_group(child, (graces or {}).get(name, grace))
                 require(clean_exit, 'HOST_DRAIN_FAILED')
-                logs.pop(name).close()
+                if name in logs:
+                    logs.pop(name).close()
+                if name in pump_threads:
+                    pump_threads.pop(name).join(timeout=2)
                 now = time.monotonic()
                 while history[name] and now - history[name][0] > RESTART_WINDOW_SECONDS: history[name].popleft()
                 require(len(history[name]) < MAX_RESTARTS, 'HOST_RESTART_BUDGET_EXHAUSTED')
@@ -270,6 +317,7 @@ def supervise(commands, cwd, env, state, stopped, grace=STOP_GRACE_SECONDS, rest
             try: clean = stop_group(child, (graces or {}).get(name, grace)) and clean
             except Exception: clean = False
         for log in logs.values(): log.close()
+        for t in pump_threads.values(): t.join(timeout=2)
         if clean: record_children(state, [])
     require(clean, 'HOST_SHUTDOWN_UNCONFIRMED')
 

@@ -49,6 +49,8 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { DocumentEditionNotice, useDocumentEditions } from "@/components/document-edition";
 import { DocumentExports } from "@/components/document-exports";
 import { BlockEditor, SaveIndicator, type SaveState } from "@/components/document-editor-blocks";
+import { DocumentTools } from "@/components/document-tools";
+import { ReviewMessage } from "@/components/review-message";
 import { DocPreview } from "@/components/document-preview";
 import { DocumentRevisionsCard } from "@/components/document-revisions-card";
 import { MakeAnother } from "@/components/make-another";
@@ -71,7 +73,7 @@ import { parseFormText } from "@workspace/valo-core/form-text";
 import { formDocumentContent } from "@workspace/valo-core/guided-runtime-v2";
 import { GUIDED_SPECS_V2 } from "@workspace/valo-core/guided-specs-v2";
 import { GUIDED_V2_PREFIX, type GuidedDataV2 } from "@workspace/valo-core/guided-v2";
-import { formViewV2, type FormValue } from "@/lib/form-view";
+import { formViewV1, formViewV2, type FormValue } from "@/lib/form-view";
 
 import { useAccountEpoch } from "@/components/account-epoch-context";
 import {
@@ -156,6 +158,11 @@ export default function DocumentEditor({ id }: { id: string }) {
     () => (activeFormSpec ? formViewV2(activeFormSpec) : undefined),
     [activeFormSpec],
   );
+  const memoizedV1View = useMemo(
+    () =>
+      parsedGuidedState.guided ? formViewV1(GUIDED_SPECS_V1[parsedGuidedState.guided.templateId]) : undefined,
+    [parsedGuidedState.guided],
+  );
   const memoizedMissing = useMemo(
     () => (content ? missingFieldItems(content, formText) : []),
     [content, formText],
@@ -231,6 +238,13 @@ export default function DocumentEditor({ id }: { id: string }) {
   const [finDraft, setFinDraft] = useState<FinancialInput | null>(null);
   const [finKey, setFinKey] = useState(0);
   const [finDirty, setFinDirty] = useState(false);
+  const [finForceErrors, setFinForceErrors] = useState(false);
+  const savedFinancialInput = content?.financialInput ?? null;
+  const savedFinJson = useMemo(
+    () => (savedFinancialInput ? JSON.stringify(savedFinancialInput) : null),
+    [savedFinancialInput],
+  );
+  const finDraftJson = useMemo(() => (finDraft ? JSON.stringify(finDraft) : null), [finDraft]);
   const financialDirty = useRef(false),
     financialValue = useRef<FinancialInput | null>(null);
   const leaveAfterSave = useRef(false);
@@ -240,6 +254,7 @@ export default function DocumentEditor({ id }: { id: string }) {
   const [reuseNotice, setReuseNotice] = useState("");
   const [copiedPreview, setCopiedPreview] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
+  const [copyError, setCopyError] = useState("");
   const [asking, setAsking] = useState<Asking | null>(null);
   const online = useOnlineStatus();
   const onlineRef = useRef(online);
@@ -255,6 +270,8 @@ export default function DocumentEditor({ id }: { id: string }) {
   const lastPush = useRef(0);
   const inFlight = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const printFrame = useRef<number | null>(null);
+  const printFrame2 = useRef<number | null>(null);
   const navigation = useUnsavedNavigation(
     () =>
       financialDirty.current ||
@@ -435,6 +452,8 @@ export default function DocumentEditor({ id }: { id: string }) {
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
+      if (printFrame.current !== null) cancelAnimationFrame(printFrame.current);
+      if (printFrame2.current !== null) cancelAnimationFrame(printFrame2.current);
       conflictRead.current?.abort();
     },
     [],
@@ -537,7 +556,18 @@ export default function DocumentEditor({ id }: { id: string }) {
   }
   function applyFinancial() {
     if (!latest.current || !financialValue.current) {
+      setFinForceErrors(true);
       setLeaveError("Correct the financial fields before saving. What you typed is still here.");
+      requestAnimationFrame(() => {
+        const panel = document.querySelector<HTMLElement>('[data-testid="panel-financial"]');
+        panel?.scrollIntoView({ block: "center" });
+        const firstInvalid =
+          panel?.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+          [...(panel?.querySelectorAll<HTMLElement>("input, select, textarea") ?? [])].find(
+            (node) => !node.closest("details:not([open])"),
+          );
+        firstInvalid?.focus();
+      });
       return false;
     }
     const next = {
@@ -549,6 +579,7 @@ export default function DocumentEditor({ id }: { id: string }) {
     };
     update(next, true);
     resetFinancial(next.content);
+    setFinForceErrors(false);
     setLeaveError("");
     return true;
   }
@@ -662,15 +693,16 @@ export default function DocumentEditor({ id }: { id: string }) {
   function restore(r: BusinessDocument) {
     if (!latest.current) return;
     if (inFlight.current || conflictRead.current) return;
-    if (financialDirty.current || ser(latest.current) !== lastSaved.current)
-      ask({
-        title: `Restore version ${r.revision}?`,
-        body: `You have changes that are not saved, including any amounts you have not applied. Restoring version ${r.revision} replaces them.`,
-        keep: "Keep my changes",
-        confirm: `Replace them with version ${r.revision}`,
-        run: () => restoreNow(r),
-      });
-    else restoreNow(r);
+    const hasUnsaved = financialDirty.current || ser(latest.current) !== lastSaved.current;
+    ask({
+      title: `Restore version ${r.revision}?`,
+      body: hasUnsaved
+        ? `You have changes that are not saved, including any amounts you have not applied. Restoring version ${r.revision} replaces them.`
+        : `This saves version ${r.revision} as the newest version and clears Undo history. Your current version stays in Versions.`,
+      keep: hasUnsaved ? "Keep my changes" : "Keep current version",
+      confirm: hasUnsaved ? `Replace them with version ${r.revision}` : `Restore version ${r.revision}`,
+      run: () => restoreNow(r),
+    });
   }
   function restoreNow(r: BusinessDocument) {
     if (!latest.current) return;
@@ -738,8 +770,11 @@ export default function DocumentEditor({ id }: { id: string }) {
     requestAnimationFrame(() => {
       const target = document.querySelector<HTMLElement>(selector);
       if (!target) return;
-      target.scrollIntoView({ behavior: "smooth", block: "center" });
-      target.focus();
+      target.dispatchEvent(new Event("valo-reveal-answer", { bubbles: true }));
+      requestAnimationFrame(() => {
+        target.scrollIntoView({ block: "center" });
+        target.focus();
+      });
     });
   }
   function removeBlock(block: DocumentBlock) {
@@ -800,6 +835,7 @@ export default function DocumentEditor({ id }: { id: string }) {
       true,
     );
   const saved = doc.data;
+  const previewRevision = finDirty || !["idle", "saved"].includes(state) ? null : baseRev.current;
   const titleSuggestion = suggestedDocumentTitle(title, content);
   // The answers this document's form holds, of either version; a form document's only once its
   // wording is loaded, since they cannot change before.
@@ -837,7 +873,7 @@ export default function DocumentEditor({ id }: { id: string }) {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-5 py-8 lg:px-8">
+    <div className="document-editor mx-auto max-w-7xl px-5 py-8 lg:px-8">
       <UnsavedNavigationDialog
         open={navigation.blocked}
         busy={state === "saving"}
@@ -878,10 +914,15 @@ export default function DocumentEditor({ id }: { id: string }) {
         />
       </div>
 
-      <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+      <p className="no-print mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
         <span className="pill pill-ink" data-testid="status-doc">
           Draft
         </span>
+        {memoizedFinishedFile === "complete" && (
+          <span className="pill pill-forest" data-testid="status-doc-ready">
+            Ready for finished file
+          </span>
+        )}
         <span data-testid="text-doc-standing">Your own document: not a Valo template, and not reviewed.</span>
       </p>
       <label className="sr-only" htmlFor="doc-title">
@@ -895,12 +936,22 @@ export default function DocumentEditor({ id }: { id: string }) {
         onChange={(e) => update({ title: e.target.value, content })}
         placeholder="Title of this document"
         aria-invalid={!title.trim()}
+        aria-describedby={!title.trim() ? "doc-title-error" : undefined}
         className="document-title no-print font-display mt-3 w-full rounded-md bg-transparent text-4xl leading-tight placeholder:text-muted-foreground/60 sm:text-5xl"
         data-testid="input-title"
       />
       {!title.trim() && (
-        <p className="hint no-print !text-destructive">Give the document a title so that it can be saved.</p>
+        <p id="doc-title-error" role="alert" className="hint no-print !text-destructive">
+          Give the document a title so that it can be saved.
+        </p>
       )}
+      <span className="sr-only" role="status" aria-live="polite">
+        {copiedPreview
+          ? "Document text copied to clipboard."
+          : copiedSummary
+            ? "Summary copied to clipboard."
+            : ""}
+      </span>
       {titleSuggestion && (
         <div className="no-print mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <span>Make this easier to spot in your list:</span>
@@ -918,7 +969,7 @@ export default function DocumentEditor({ id }: { id: string }) {
       <DocumentEditionNotice edition={editions.get(id)} />
       {state === "conflict" && (
         <Notice
-          className="mt-5"
+          className="no-print mt-5"
           title={"Changed somewhere else" + (conflictRev ? " — now at version " + conflictRev : "")}
         >
           This document was saved in another tab or on another device after you opened it here. What you typed
@@ -963,8 +1014,20 @@ export default function DocumentEditor({ id }: { id: string }) {
         </Notice>
       )}
       {state === "error" && (
-        <p role="alert" className="mt-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <p
+          role="alert"
+          className="no-print mt-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
+        >
           {errMsg} What you typed is still here.
+        </p>
+      )}
+      {leaveError && !navigation.blocked && (
+        <p
+          role="alert"
+          className="no-print mt-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          data-testid="alert-editor-action-error"
+        >
+          {leaveError}
         </p>
       )}
       {finDirty && content.financialInput && (
@@ -974,8 +1037,8 @@ export default function DocumentEditor({ id }: { id: string }) {
           data-testid="banner-financial-pending"
         >
           <p>Financial details have unapplied changes that are not saved yet.</p>
-          <div className="flex flex-wrap gap-2">
-            {finDraft && JSON.stringify(finDraft) !== JSON.stringify(content.financialInput) ? (
+          <div className="no-print flex flex-wrap gap-2">
+            {finDraft && finDraftJson !== savedFinJson ? (
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
@@ -997,7 +1060,7 @@ export default function DocumentEditor({ id }: { id: string }) {
         </div>
       )}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="document-paper mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0">
           <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-3 border-y border-border py-3">
             <div
@@ -1057,7 +1120,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                 type="button"
                 className="btn btn-ghost btn-sm"
                 onClick={undo}
-                disabled={!history.length}
+                disabled={!history.length || state === "saving"}
                 title="Undo (Ctrl+Z)"
                 data-testid="button-undo"
               >
@@ -1067,7 +1130,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                 type="button"
                 className="btn btn-ghost btn-sm"
                 onClick={redo}
-                disabled={!redoStack.length}
+                disabled={!redoStack.length || state === "saving"}
                 title="Redo (Ctrl+Shift+Z)"
                 data-testid="button-redo"
               >
@@ -1090,10 +1153,11 @@ export default function DocumentEditor({ id }: { id: string }) {
                     type="button"
                     className="btn btn-ghost btn-sm"
                     onClick={async () => {
+                      setCopyError("");
                       const plain = formatDocumentPlainText(
                         title || saved.title,
                         content,
-                        baseRev.current,
+                        previewRevision,
                         formText,
                       );
                       try {
@@ -1101,7 +1165,9 @@ export default function DocumentEditor({ id }: { id: string }) {
                         setCopiedPreview(true);
                         setTimeout(() => setCopiedPreview(false), 2500);
                       } catch {
-                        // Clipboard access may be blocked in restricted contexts.
+                        setCopyError(
+                          "Could not copy automatically on this browser. Select the text to copy it.",
+                        );
                       }
                     }}
                     data-testid="button-copy-preview-text"
@@ -1116,10 +1182,16 @@ export default function DocumentEditor({ id }: { id: string }) {
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
+                    disabled={finDirty || !["idle", "saved"].includes(state)}
+                    title={
+                      finDirty || !["idle", "saved"].includes(state)
+                        ? "Apply and save changes before printing"
+                        : "Print or save as PDF"
+                    }
                     onClick={() => window.print()}
                     data-testid="button-toolbar-print"
                   >
-                    <Printer className="h-4 w-4" aria-hidden="true" /> Print
+                    <Printer className="h-4 w-4" aria-hidden="true" /> Print / PDF
                   </button>
                 </>
               )}
@@ -1127,10 +1199,11 @@ export default function DocumentEditor({ id }: { id: string }) {
                 type="button"
                 className="btn btn-ghost btn-sm"
                 onClick={async () => {
+                  setCopyError("");
                   const summary = formatDocumentShareSummary(
                     title || saved.title,
                     content,
-                    baseRev.current,
+                    previewRevision,
                     formText,
                   );
                   try {
@@ -1138,7 +1211,9 @@ export default function DocumentEditor({ id }: { id: string }) {
                     setCopiedSummary(true);
                     setTimeout(() => setCopiedSummary(false), 2500);
                   } catch {
-                    // Clipboard access may be blocked in restricted contexts.
+                    setCopyError(
+                      "Could not copy summary automatically. Use Review a WhatsApp or email message below.",
+                    );
                   }
                 }}
                 data-testid="button-copy-summary"
@@ -1164,6 +1239,14 @@ export default function DocumentEditor({ id }: { id: string }) {
               </a>
             </div>
           </div>
+          {copyError && (
+            <p
+              role="alert"
+              className="no-print mb-4 rounded-xl bg-destructive/10 px-4 py-2.5 text-sm text-destructive"
+            >
+              {copyError}
+            </p>
+          )}
 
           <div
             hidden
@@ -1192,10 +1275,17 @@ export default function DocumentEditor({ id }: { id: string }) {
                   )}
                 </p>
               )}
+              <div className="no-print mb-4">
+                <ReviewMessage
+                  key={id}
+                  label="Review a WhatsApp or email message"
+                  text={formatDocumentShareSummary(title || saved.title, content, previewRevision, formText)}
+                />
+              </div>
               <DocPreview
                 title={title || saved.title}
                 content={content}
-                revision={baseRev.current}
+                revision={previewRevision}
                 formText={formText}
               />
             </div>
@@ -1204,8 +1294,8 @@ export default function DocumentEditor({ id }: { id: string }) {
               <div className="hidden print:block">
                 <DocPreview
                   title={title || saved.title}
-                  content={content}
-                  revision={baseRev.current}
+                  content={deferredContent ?? content}
+                  revision={previewRevision}
                   formText={formText}
                 />
               </div>
@@ -1223,6 +1313,25 @@ export default function DocumentEditor({ id }: { id: string }) {
                     <p role="alert" className="mb-5 text-sm text-destructive">
                       {guidedError}
                     </p>
+                  )}
+                  {!guidedError && (!formAnswers || !!answering) && (
+                    <DocumentTools
+                      content={content}
+                      id={id}
+                      form={
+                        answering
+                          ? {
+                              value: answering,
+                              view:
+                                answering.schemaVersion === 2
+                                  ? formView!
+                                  : GUIDED_SPECS_V1[answering.templateId],
+                            }
+                          : null
+                      }
+                      update={(next) => update({ title, content: next })}
+                      answer={fillAnswers}
+                    />
                   )}
                   {(reusableSources.length > 0 || reusableCustomers.length > 0) && !guidedError && (
                     <div
@@ -1320,10 +1429,10 @@ export default function DocumentEditor({ id }: { id: string }) {
                         Loading this document&rsquo;s wording…
                       </p>
                     )
-                  ) : guided ? (
+                  ) : guided && memoizedV1View ? (
                     <>
                       <GuidedFields
-                        spec={GUIDED_SPECS_V1[guided.templateId]}
+                        spec={memoizedV1View}
                         value={guided}
                         disabled={!!guidedError}
                         onChange={(next) =>
@@ -1353,7 +1462,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                             />
                           </div>
                         ))}
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           {(["issueDate", "dueDate"] as const).map((k) => (
                             <div key={k}>
                               <label className="label" htmlFor={"f-" + k}>
@@ -1389,19 +1498,24 @@ export default function DocumentEditor({ id }: { id: string }) {
                         key={"fin-" + finKey}
                         idPrefix="doc"
                         value={content.financialInput}
+                        forceShowErrors={finForceErrors}
                         onChange={(value) => {
                           financialEdits.current++;
                           financialValue.current = value;
                           setFinDraft(value);
+                          if (value) {
+                            setLeaveError("");
+                            setFinForceErrors(false);
+                          }
+                          if (value && JSON.stringify(value) === savedFinJson) {
+                            financialDirty.current = false;
+                            setFinDirty(false);
+                          }
                         }}
                         onDirtyChange={(dirty) => {
                           financialEdits.current++;
                           financialDirty.current = dirty;
                           setFinDirty(dirty);
-                          if (dirty) {
-                            financialValue.current = null;
-                            setFinDraft(null);
-                          }
                         }}
                       />
                       {finDirty && (
@@ -1418,11 +1532,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                         <button
                           type="button"
                           className="btn btn-primary btn-sm"
-                          disabled={
-                            !finDirty ||
-                            !finDraft ||
-                            JSON.stringify(finDraft) === JSON.stringify(content.financialInput)
-                          }
+                          disabled={!finDirty || !finDraft || finDraftJson === savedFinJson}
                           onClick={applyFinancial}
                           data-testid="button-apply-financial"
                         >
@@ -1552,6 +1662,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                       </label>
                       <select
                         id="fmt-accent"
+                        disabled={!!content.formatting.stationery}
                         className="field"
                         value={content.formatting.accent}
                         onChange={(e) =>
@@ -1571,6 +1682,9 @@ export default function DocumentEditor({ id }: { id: string }) {
                         <option value="forest">Green</option>
                         <option value="charcoal">Dark grey</option>
                       </select>
+                      {content.formatting.stationery && (
+                        <p className="hint">Choose the colour under Letterhead above.</p>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1580,7 +1694,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                     <DocPreview
                       title={title || saved.title}
                       content={deferredContent ?? content}
-                      revision={baseRev.current}
+                      revision={previewRevision}
                       formText={formText}
                     />
                   </div>
@@ -1645,6 +1759,7 @@ export default function DocumentEditor({ id }: { id: string }) {
             onRetry={() => void revs.refetch()}
             currentRevision={baseRev.current}
             currentDoc={{ title, content }}
+            formText={formText}
             restoring={restoring}
             saving={state === "saving"}
             onRestore={restore}
@@ -1662,20 +1777,30 @@ export default function DocumentEditor({ id }: { id: string }) {
             onApplyFinancial={applyFinancial}
             onPrintPreview={() => {
               setTab("preview");
-              setTimeout(() => window.print(), 120);
+              if (printFrame.current !== null) cancelAnimationFrame(printFrame.current);
+              if (printFrame2.current !== null) cancelAnimationFrame(printFrame2.current);
+              printFrame.current = requestAnimationFrame(() => {
+                printFrame.current = null;
+                printFrame2.current = requestAnimationFrame(() => {
+                  printFrame2.current = null;
+                  window.print();
+                });
+              });
             }}
             onJumpToFinancial={() => focusEditorTarget('[data-testid="panel-financial"]')}
             onJumpToMissing={() => {
-              document
-                .getElementById("still-needed-card")
-                ?.scrollIntoView({ behavior: "smooth", block: "center" });
+              document.getElementById("still-needed-card")?.scrollIntoView({ block: "center" });
             }}
           />
-          <MakeAnother saved={doc.data} unsaved={finDirty || !["idle", "saved"].includes(state)} />
+          <MakeAnother
+            saved={doc.data}
+            unsaved={finDirty || !["idle", "saved"].includes(state)}
+            onSaveNow={() => saveEverything()}
+          />
         </aside>
       </div>
       <div
-        className="held-actions sticky bottom-20 z-20 mt-6 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2.5 shadow-[var(--shadow-md)] lg:hidden"
+        className="held-actions sticky bottom-[calc(env(safe-area-inset-bottom)+4.25rem)] z-20 mt-6 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2.5 shadow-[var(--shadow-md)] lg:hidden"
         aria-label="Quick document actions"
         data-testid="bar-mobile-editor"
       >

@@ -7,7 +7,15 @@ import { fileURLToPath } from "node:url";
 import { NextRequest } from "next/server";
 import { renderToStaticMarkup } from "react-dom/server";
 import { LAUNCH_APPROVAL } from "@workspace/valo-core/launch-approval";
-import { indexablePath, launchedSite, NOINDEX, robotsText, siteDescription, siteRobots } from "./launch";
+import {
+  indexablePath,
+  LAUNCHED_CRAWLER_ASSET_PATHS,
+  launchedSite,
+  NOINDEX,
+  robotsText,
+  siteDescription,
+  siteRobots,
+} from "./launch";
 import { publicPages } from "./public-pages";
 
 /** An approval as the owner's would read, for the tests of what the launch opens; the code's own is null. */
@@ -68,12 +76,21 @@ test("robots.txt keeps every page out until the launch, and then lets in the pub
   assert.deepEqual(launched, {
     rules: {
       userAgent: "*",
-      allow: Object.keys(publicPages).map((path) => (path === "/" ? "/$" : path)),
+      allow: [
+        ...Object.keys(publicPages).map((path) => (path === "/" ? "/$" : path)),
+        ...LAUNCHED_CRAWLER_ASSET_PATHS,
+      ],
       disallow: "/",
     },
     sitemap: `${origin}/sitemap.xml`,
   });
-  assert.ok(launched.rules.allow.includes("/$") && launched.rules.allow.includes("/library"));
+  assert.ok(
+    launched.rules.allow.includes("/$") &&
+      launched.rules.allow.includes("/library") &&
+      launched.rules.allow.includes("/_next/static/") &&
+      launched.rules.allow.includes("/og-image.png") &&
+      launched.rules.allow.includes("/sitemap.xml"),
+  );
   assert.equal("sitemap" in siteRobots(true, undefined), false);
   // Its text, one field a line, as search engines read it.
   assert.equal(robotsText(siteRobots(false, origin)), "User-Agent: *\nDisallow: /\n");
@@ -212,5 +229,6 @@ test("every development notice in the web app's own words is kept from the launc
     "src/components/site-chrome.tsx",
     "src/public-screens/home.tsx",
     "src/screens/new-document.tsx",
+    "src/screens/sales.tsx",
   ]);
 });

@@ -1,5 +1,22 @@
 # Schemas that more than one module, or a shared response, uses.
 schemas:
+  BuildStatus:
+    type: object
+    required: [receivedRequirements, expectedRequirements, publishedTemplates, p0Passed, r2Unlocked, livePaymentsEnabled, notice]
+    properties:
+      receivedRequirements: { type: integer }
+      expectedRequirements: { type: integer }
+      publishedTemplates: { type: integer }
+      p0Passed: { type: boolean }
+      r2Unlocked: { type: boolean }
+      livePaymentsEnabled: { type: boolean }
+      backgroundJobsPaused:
+        type: boolean
+        description: True for a web-only release without a background processor.
+      checkoutAvailable:
+        type: boolean
+        description: Whether hosted checkout is configured in the current environment's permitted payment mode.
+      notice: { type: string }
   RuleChange:
     type: object
     additionalProperties: false
@@ -141,6 +158,17 @@ schemas:
         items: { type: array, maxItems: 10, items: { type: string, maxLength: 1000 } }
       level: { type: integer, enum: [2, 3], description: "A heading's level. Only a form document (forms v2) has headings." }
       headerRows: { type: integer, enum: [1], description: "A table's first row is its heading row, repeated at the top of each page. Only a table has one." }
+  DocumentStationery:
+    type: object
+    additionalProperties: false
+    required: [layout, colour, heading, address, signatory, logoRgb]
+    properties:
+      layout: { type: string, enum: [classic, band, letterhead] }
+      colour: { type: string, enum: [forest, ink, navy, plum, terracotta, teal] }
+      heading: { type: string, maxLength: 160 }
+      address: { type: string, maxLength: 300 }
+      signatory: { type: string, maxLength: 160 }
+      logoRgb: { type: string, maxLength: 20736, description: "Empty or 72 by 72 raw RGB pixels in base64. No user file is stored." }
   CanonicalDocument:
     type: object
     additionalProperties: false
@@ -172,6 +200,7 @@ schemas:
         properties:
           font: { type: string, enum: [sans, serif] }
           accent: { type: string, enum: [forest, charcoal] }
+          stationery: { $ref: "#/components/schemas/DocumentStationery" }
   FormAnswers:
     type: object
     additionalProperties: false

@@ -41,18 +41,18 @@ import { privateCleanupAuthority } from "../privacy";
 import { workspaceActorFromRecord } from "../../platform/workspace-context";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-const INLINE_DOCX_MAX_CONCURRENCY = 3;
-const INLINE_DOCX_MAX_WAITERS = 25;
-const INLINE_DOCX_WAIT_TIMEOUT_MS = 30_000;
+const INLINE_EXPORT_MAX_CONCURRENCY = 3;
+const INLINE_EXPORT_MAX_WAITERS = 25;
+const INLINE_EXPORT_WAIT_TIMEOUT_MS = 30_000;
 const EXPORT_MAX_HEARTBEAT_DURATION_MS = 105_000;
-let activeInlineDocx = 0;
-const inlineDocxWaiters: Array<() => void> = [];
-async function acquireInlineDocxSlot(): Promise<void> {
-  if (activeInlineDocx < INLINE_DOCX_MAX_CONCURRENCY) {
-    activeInlineDocx++;
+let activeInlineExports = 0;
+const inlineExportWaiters: Array<() => void> = [];
+async function acquireInlineExportSlot(): Promise<void> {
+  if (activeInlineExports < INLINE_EXPORT_MAX_CONCURRENCY) {
+    activeInlineExports++;
     return;
   }
-  if (inlineDocxWaiters.length >= INLINE_DOCX_MAX_WAITERS)
+  if (inlineExportWaiters.length >= INLINE_EXPORT_MAX_WAITERS)
     throw new ValoProblem(
       503,
       "Document downloads are busy right now. Try again in a moment.",
@@ -65,27 +65,27 @@ async function acquireInlineDocxSlot(): Promise<void> {
       resolve();
     };
     const timer = setTimeout(() => {
-      const idx = inlineDocxWaiters.indexOf(wake);
-      if (idx !== -1) inlineDocxWaiters.splice(idx, 1);
+      const idx = inlineExportWaiters.indexOf(wake);
+      if (idx !== -1) inlineExportWaiters.splice(idx, 1);
       reject(
         new ValoProblem(503, "Document downloads are busy right now. Try again in a moment.", undefined, 15),
       );
-    }, INLINE_DOCX_WAIT_TIMEOUT_MS);
+    }, INLINE_EXPORT_WAIT_TIMEOUT_MS);
     timer.unref();
-    inlineDocxWaiters.push(wake);
+    inlineExportWaiters.push(wake);
   });
 }
-function releaseInlineDocxSlot(): void {
-  const next = inlineDocxWaiters.shift();
+function releaseInlineExportSlot(): void {
+  const next = inlineExportWaiters.shift();
   if (next) return next();
-  activeInlineDocx--;
+  activeInlineExports--;
 }
-async function withInlineDocxSlot<T>(work: () => Promise<T>): Promise<T> {
-  await acquireInlineDocxSlot();
+async function withInlineExportSlot<T>(work: () => Promise<T>): Promise<T> {
+  await acquireInlineExportSlot();
   try {
     return await work();
   } finally {
-    releaseInlineDocxSlot();
+    releaseInlineExportSlot();
   }
 }
 export function developmentExportsOnly() {
@@ -478,7 +478,7 @@ export async function requestExport(actor: WorkspaceActor, documentId: string, k
       updatedAt: existing.updatedAt,
     };
   });
-  if (workerPaused() && target.format === "docx") {
+  if (workerPaused() && (target.format === "docx" || target.format === "pdf")) {
     let runQueueId: string | null = target.status === "queued" ? target.queueId : null;
     if (
       !runQueueId &&
@@ -491,13 +491,15 @@ export async function requestExport(actor: WorkspaceActor, documentId: string, k
       }
     }
     if (runQueueId) {
-      try {
-        await withInlineDocxSlot(() =>
-          exitWorkspaceScopeForServiceWork(() => executeExport(target.id, actor.workspaceId, runQueueId)),
-        );
-      } catch {
-        // executeExport already recorded the terminal failure code on valo_export_jobs; surface it cleanly below.
-      }
+      await withInlineExportSlot(async () => {
+        try {
+          await exitWorkspaceScopeForServiceWork(() =>
+            executeExport(target.id, actor.workspaceId, runQueueId),
+          );
+        } catch {
+          // executeExport already recorded the terminal failure code on valo_export_jobs; surface it cleanly below.
+        }
+      });
     }
   }
   const row = await getExport(actor, target.id);
@@ -506,7 +508,8 @@ export async function requestExport(actor: WorkspaceActor, documentId: string, k
 export async function retryExport(actor: WorkspaceActor, id: string) {
   const initial = await getExport(actor, id);
   assertDocumentExportFormatAvailable(initial.job.format);
-  if (!workerPaused() || initial.job.format === "docx") await recoverAbandonedExports(id);
+  if (!workerPaused() || initial.job.format === "docx" || initial.job.format === "pdf")
+    await recoverAbandonedExports(id);
   const nextQueueId = await db.transaction(async (tx) => {
     await assertExportActor(actor, tx);
     const cleanup = await privateCleanupAuthority(tx, actor.workspaceId);
@@ -527,10 +530,14 @@ export async function retryExport(actor: WorkspaceActor, id: string) {
           ? "This file cannot be made again for now, as Valo is keeping this workspace's files as they are. Your saved document is safe."
           : "This file cannot be made again while a privacy request is being reviewed. Your saved document is safe.",
       );
-    if (job.status === "ready" && asset && exportIsExpired(asset)) await retireExpiredExport(tx, job, asset);
-    const recoverInlineDocx = workerPaused() && job.format === "docx" && job.status === "queued";
-    if (job.status !== "failed" && !regenerate && !recoverInlineDocx) return null;
-    if (recoverInlineDocx) return job.queueId;
+    let retiredExpired = false;
+    if (job.status === "ready" && asset && exportIsExpired(asset)) {
+      retiredExpired = await retireExpiredExport(tx, job, asset);
+    }
+    const recoverInlineExport =
+      workerPaused() && (job.format === "docx" || job.format === "pdf") && job.status === "queued";
+    if (job.status !== "failed" && !regenerate && !recoverInlineExport) return null;
+    if (recoverInlineExport) return { queueId: job.queueId, retiredExpired };
     if (!regenerate && job.retryCycles >= 3)
       throw new ValoProblem(
         409,
@@ -557,16 +564,28 @@ export async function retryExport(actor: WorkspaceActor, id: string) {
       entityId: id,
       revision: job.revision,
     });
-    return job.format === "docx" ? queueId : null;
+    return {
+      queueId: job.format === "docx" || job.format === "pdf" ? queueId : null,
+      retiredExpired,
+    };
   });
-  if (workerPaused() && nextQueueId) {
+  if (workerPaused() && nextQueueId?.retiredExpired) {
     try {
-      await withInlineDocxSlot(() =>
-        exitWorkspaceScopeForServiceWork(() => executeExport(id, actor.workspaceId, nextQueueId)),
-      );
+      await exitWorkspaceScopeForServiceWork(() => reconcileExportOrphans(id));
     } catch {
-      // executeExport already recorded the terminal failure code on valo_export_jobs; surface it cleanly below.
+      // Best-effort cleanup of the retired expired object; web-maintenance sweeps any remaining cleanup rows.
     }
+  }
+  if (workerPaused() && nextQueueId?.queueId) {
+    await withInlineExportSlot(async () => {
+      try {
+        await exitWorkspaceScopeForServiceWork(() =>
+          executeExport(id, actor.workspaceId, nextQueueId.queueId!),
+        );
+      } catch {
+        // executeExport already recorded the terminal failure code on valo_export_jobs; surface it cleanly below.
+      }
+    });
   }
   const row = await getExport(actor, id);
   return publicJob(row.job, row.asset);

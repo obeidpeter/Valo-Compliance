@@ -65,14 +65,87 @@ const [gone, goneGuidance] = [items[0]!, resources[0]!];
 /** The API paths of a withdrawn entry the browser has read. */
 const browserReadsOfWithdrawn: string[] = [];
 
+const HOME_FEATURED_NUMBERS = ["TPL-01", "TPL-02", "TPL-16", "TPL-29", "TPL-25", "TPL-40"] as const;
+
 /** The synthetic API's answer to the web server or to the browser, as the test's settings say. */
-function answerFor(method: string, url: URL, from: "server" | "browser") {
+function answerFor(
+  method: string,
+  url: URL,
+  from: "server" | "browser",
+): { status: number; body: unknown; delayMs?: number } | undefined {
   if (from === "server" && serverFailure !== null)
     return serverFailure === "silent"
       ? { status: 200, body: {}, delayMs: 5000 }
       : { status: serverFailure, body: { error: "Synthetic refusal" } };
   if (from === "browser" && browserGarbled && url.pathname.startsWith("/api/public/"))
     return { status: 200, body: { unexpected: "synthetic answer of the wrong shape" } };
+  if (url.pathname === "/api/public/bundles") return { status: 200, body: [] };
+  if (url.pathname === "/api/public/home") {
+    const status = serverAnswer("GET", new URL("/api/public/status", url))?.body;
+    const coverage = serverAnswer("GET", new URL("/api/public/coverage", url))?.body;
+    const topicsPage1 = answerFor(
+      "GET",
+      new URL("/api/public/catalogue?type=guidance&category=Regulatory+guidance&page=1", url),
+      from,
+    )?.body as { items: ReleasedLibraryItem[]; total: number } | undefined;
+    const topicsPage2 =
+      topicsPage1 && topicsPage1.total > topicsPage1.items.length
+        ? (answerFor(
+            "GET",
+            new URL("/api/public/catalogue?type=guidance&category=Regulatory+guidance&page=2", url),
+            from,
+          )?.body as { items: ReleasedLibraryItem[] } | undefined)
+        : undefined;
+    const freePage = answerFor("GET", new URL("/api/public/catalogue?type=template&access=free", url), from)
+      ?.body as { total: number } | undefined;
+    const featuredCat = answerFor(
+      "GET",
+      new URL(
+        `/api/public/catalogue?type=template&templateIds=${HOME_FEATURED_NUMBERS.join(",")}&sort=recently_checked`,
+        url,
+      ),
+      from,
+    )?.body as { items: ReleasedLibraryItem[] } | undefined;
+    const featuredTemplates = HOME_FEATURED_NUMBERS.flatMap((number) => {
+      const item = featuredCat?.items.find(
+        (entry) => entry.type === "template" && entry.templateNumber === number,
+      );
+      if (!item) return [];
+      const reply = answerFor(
+        "GET",
+        new URL(`/api/public/templates/${encodeURIComponent(item.slug)}`, url),
+        from,
+      );
+      if (!reply || reply.status === 404) return [];
+      if (reply.status !== 200) return [{ item }];
+      const detail = reply.body as {
+        id?: string;
+        preview?: string[];
+        offer?: { id?: string; licenceVersion?: string };
+      };
+      if (detail.id !== item.id) return [];
+      const text = (detail.preview ?? []).filter(Boolean).join(" ").trim();
+      const preview =
+        text.length > 150
+          ? text
+              .slice(0, 147)
+              .replace(/\s+\S*$/, "")
+              .trimEnd() + "…"
+          : text;
+      const licenceVersion = detail.offer?.id === item.priceId ? detail.offer?.licenceVersion : undefined;
+      return [{ item, ...(preview ? { preview } : {}), ...(licenceVersion ? { licenceVersion } : {}) }];
+    });
+    return {
+      status: 200,
+      body: {
+        status,
+        coverage,
+        guidanceTopics: [...(topicsPage1?.items ?? []), ...(topicsPage2?.items ?? [])],
+        freeTemplatesTotal: freePage?.total ?? 0,
+        featuredTemplates,
+      },
+    };
+  }
   const featured = featuredTemplateReplies?.get(url.pathname);
   if (featured) return featured;
   if (
@@ -133,6 +206,13 @@ const HEADINGS: Record<string, string> = {
   "/": "Make your business documents. See which rules may apply.",
   "/terms": "Terms of use, not yet approved",
   "/about": "Documents and guidance for Nigerian small businesses",
+  "/glossary": "Business terms in plain English",
+  "/updates": "Guide updates and corrections",
+  "/free-invoice-template-nigeria": "Free invoice template for Nigeria",
+  "/quotation-template-nigeria": "Quotation template for Nigeria",
+  "/employment-contract-nigeria": "Preparing an employment contract in Nigeria",
+  "/business-registration-nigeria": "Business registration in Nigeria",
+  "/nafdac-preparation": "Preparing for a NAFDAC enquiry",
   "/help": "Questions and answers",
   "/contact": "Contact us",
   "/privacy": "What Valo does with your data",
@@ -234,7 +314,21 @@ const HEADER: { label: string; href: string; pages: string[] }[] = [
     ],
   },
   { label: "Pricing", href: "/pricing", pages: ["/pricing"] },
-  { label: "Help", href: "/help", pages: ["/help", "/contact"] },
+  {
+    label: "Help",
+    href: "/help",
+    pages: [
+      "/help",
+      "/contact",
+      "/updates",
+      "/glossary",
+      "/free-invoice-template-nigeria",
+      "/quotation-template-nigeria",
+      "/employment-contract-nigeria",
+      "/business-registration-nigeria",
+      "/nafdac-preparation",
+    ],
+  },
 ];
 /** The tabs that join the three guidance pages. */
 const GUIDANCE_TABS = [
@@ -251,11 +345,18 @@ const FOOTER_GROUPS = [
     "Guides & industries /compliance",
     "Pricing /pricing",
   ],
-  ["Help", "Help centre /help", "Contact us /contact", "Trouble signing in /account-access"],
+  [
+    "Help",
+    "Help centre /help",
+    "Business glossary /glossary",
+    "Guide updates /updates",
+    "Contact us /contact",
+    "Trouble signing in /account-access",
+  ],
   ["Company", "About Valo /about", "Services /services", "Privacy /privacy", "Terms /terms"],
 ];
 
-test("every server-rendered page has the same five header links and marks its own section, the guidance tabs join their three pages, and the footer has eleven links in three groups", async () => {
+test("every server-rendered page has the same five header links and marks its own section, the guidance tabs join their three pages, and the footer has thirteen links in three groups", async () => {
   const reached = new Set<string>();
   for (const path of PAGES) {
     const html = await (await fetch(web.origin + path)).text();
@@ -309,6 +410,13 @@ test("every server-rendered page has the same five header links and marks its ow
       "/support",
       "/contact",
       "/account-access",
+      "/glossary",
+      "/updates",
+      "/free-invoice-template-nigeria",
+      "/quotation-template-nigeria",
+      "/employment-contract-nigeria",
+      "/business-registration-nigeria",
+      "/nafdac-preparation",
       "/about",
       "/privacy",
       "/terms",
@@ -383,8 +491,12 @@ test("the web server renders a page the same for every visitor and reads the API
   const passedOn = reads
     .filter((read) => read.forwardedFor === visitor["x-forwarded-for"])
     .map((r) => r.path);
+  assert.ok(passedOn.includes("/api/public/home"), "the home page's composite read passed the address on");
   assert.ok(passedOn.includes("/api/public/status"), "the pricing page's read passed the address on");
-  assert.ok(passedOn.includes("/api/public/discovery"), "the item's metadata read passed the address on");
+  assert.ok(
+    passedOn.includes(`/api/public/templates/${items[0]!.slug}`),
+    "the item's detail and metadata read passed the address on",
+  );
   assert.ok(passedOn.includes("/api/checker/questions"), "the public rule list passed the address on");
 });
 
@@ -1201,6 +1313,113 @@ test("the home page preserves the selected task and explains accounts, one-time 
   assert.doesNotMatch(words, /\bkobo\b|prices have not been set|all.*reviewed by AI/i);
 });
 
+test("every registered paid edition has a safe sample, a related free template and its own gated price and licence", async () => {
+  const premium = baselineTemplates.filter((t) => t.access === "premium");
+  const first = items[0]!;
+  const address = "/api/public/templates/" + first.slug;
+  const details = serverAnswer("GET", new URL(address, web.origin))!.body as object;
+  try {
+    for (const t of premium) {
+      featuredTemplateReplies = new Map([
+        [
+          address,
+          {
+            status: 200,
+            body: {
+              ...details,
+              id: first.id,
+              title: t.title,
+              templateId: t.id,
+              publicationMethod: "manual",
+              access: "premium",
+              formats: ["docx"],
+              offer: {
+                id: first.id,
+                title: t.title,
+                amountKobo: 340000,
+                currency: "NGN",
+                licenceVersion: "fixture-v1",
+                licenceText: "Fixture licence",
+                taxTreatment: "Fixture",
+              },
+            },
+          },
+        ],
+      ]);
+      const html = (await (await fetch(web.origin + first.href)).text()).split("</main>")[0]!;
+      assert.ok(html.includes('data-testid="edition-example"'), t.title);
+      for (const words of [
+        "Fictional example",
+        "Who it suits",
+        "Fixture licence",
+        "₦3,400.00",
+        "A related free tool",
+      ])
+        assert.ok(html.includes(words), t.title + " · " + words);
+      assert.doesNotMatch(html, /href="[^"]*\/api\/(workspace|account)\/[^"]*(files|download)/);
+    }
+  } finally {
+    featuredTemplateReplies = null;
+  }
+});
+
+test("the update record uses only published change notes, with a content report pointed at the right page", async () => {
+  try {
+    industryGuides = resources.map((row, index) =>
+      GetReleasedResourceResponse.parse({
+        ...row,
+        ...(index < 2
+          ? {
+              change: {
+                on: "2026-10-0" + (index + 1) + "T22:00:00Z",
+                note: "Sample updated details " + index,
+              },
+            }
+          : {}),
+      }),
+    );
+    const html = (await (await fetch(web.origin + "/updates")).text()).split("</main>")[0]!;
+    assert.ok(html.indexOf("Sample updated details 1") >= 0);
+    assert.ok(html.indexOf("Sample updated details 1") < html.indexOf("Sample updated details 0"));
+    assert.ok(!html.includes(resources[2]!.slug));
+    const { page, close, errors, unknown } = await web.phone("/resources/" + resources[0]!.slug);
+    try {
+      await page.getByTestId("link-report-guide").click();
+      await expect(page.getByTestId("radio-topic-content_issue")).toBeChecked();
+      await expect(page.getByTestId("text-report-subject")).toContainText("/resources/" + resources[0]!.slug);
+      assert.deepEqual([...unknown, ...errors], []);
+    } finally {
+      await close();
+    }
+    noGuidance = true;
+    const empty = (await (await fetch(web.origin + "/updates")).text()).split("</main>")[0]!;
+    assert.ok(!empty.includes("Sample updated details"));
+    assert.ok(empty.includes("no published change notes"));
+  } finally {
+    industryGuides = null;
+    noGuidance = false;
+  }
+});
+
+test("business glossary filtering and working quotation example preserve a visitor's chosen start", async () => {
+  const { page, unknown, errors, close } = await web.phone("/glossary");
+  try {
+    const terms = page.getByTestId("glossary-terms");
+    await expect(terms.locator("dt")).toHaveCount(20);
+    const search = page.getByRole("searchbox", { name: "Find a term or abbreviation" });
+    await search.fill("quotation");
+    await expect(terms.locator("dt")).toHaveCount(1);
+    await terms.getByRole("link", { name: "Prepare a quotation" }).click();
+    await expect(page.getByTestId("figure-examples")).toContainText("Quoted total");
+    await page.getByRole("button", { name: "Turn into a sample invoice" }).click();
+    await expect(page.getByTestId("figure-examples")).toContainText("Invoice total");
+    await expect(page.getByTestId("link-start-task")).toHaveAttribute("href", "/sign-up?start=quotation");
+    assert.deepEqual([...unknown, ...errors], []);
+  } finally {
+    await close();
+  }
+});
+
 test("the server renders featured editions, their access actions, sector links and only released topic destinations", async () => {
   const numbers = ["TPL-01", "TPL-02", "TPL-16", "TPL-29", "TPL-25", "TPL-40"];
   const titles = [
@@ -1446,6 +1665,7 @@ test("all industry pages put the introduction and walkthrough before templates a
   try {
     for (const ind of industries) {
       const html = (await (await fetch(web.origin + "/industries/" + ind.slug)).text()).split("</main>")[0]!;
+      assert.ok(html.includes('id="sector-toolkit"'), ind.slug + " has a practical starting point");
       const headings = ["industry-introduction", "ind-guidance", "ind-templates", "ind-rules"].map((id) =>
         html.indexOf(`id="${id}"`),
       );
@@ -1717,6 +1937,7 @@ test("the help page groups its questions by task and answers what a visitor asks
   assert.deepEqual(
     [...main.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((heading) => heading[1]),
     [
+      "Plan your next task",
       "Making a document",
       "Checking your requirements",
       "Dates and reminders",
@@ -1921,6 +2142,18 @@ test("no file the web app's build serves holds a sentence of any premium templat
   assert.ok(all.includes(GUIDED_SPECS_V1["TPL-01"].fields[0]!.label), "a bundled question's label");
   const premium = baselineTemplates.filter((template) => template.access === "premium");
   assert.ok(premium.length >= 28);
+  const { editionExample } = (await import(webSource("edition-examples.ts"))) as {
+    editionExample: (title: string) => { rows: string[][]; alternative: string } | null;
+  };
+  for (const edition of premium) {
+    const example = editionExample(edition.title);
+    assert.equal(example?.rows.length, 2, "a fictional example for " + edition.title);
+    assert.ok(
+      baselineTemplates.some((t) => t.title === example?.alternative && t.access === "free"),
+      "related free template for " + edition.title,
+    );
+  }
+  assert.equal(editionExample("An unregistered template"), null);
   const found: string[] = [];
   for (const template of premium) {
     const { section } = await readTemplateIntake(template.id);

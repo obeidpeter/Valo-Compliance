@@ -26,6 +26,7 @@ import {
   valoExportObjects,
   valoPrivacyMessages,
   valoSavedTemplates,
+  valoBusinessRecords,
   valoRuleNotices,
   valoEditionNotices,
   valoConsentChanges,
@@ -147,6 +148,13 @@ test(
           day: new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10),
         });
       }
+      await db.insert(valoBusinessRecords).values({
+        id: randomUUID(),
+        workspaceId: a.workspaceId,
+        revision: 1,
+        kind: "contact",
+        details: { name: "Synthetic erasure contact" },
+      });
       await db.insert(valoSavedTemplates).values(
         Array.from({ length: 101 }, (_, i) => ({
           id: randomUUID(),
@@ -488,6 +496,7 @@ test(
             valoDocumentRevisions,
             valoProfileVersions,
             valoSavedTemplates,
+            valoBusinessRecords,
             valoRuleNotices,
             valoEditionNotices,
             valoConsentChanges,
@@ -841,6 +850,8 @@ test(
         await db.delete(table).where(eq(table.workspaceId, a.workspaceId));
       const ids = [a.workspaceId, b.workspaceId];
       for (const table of [
+        valoSavedTemplates,
+        valoBusinessRecords,
         valoPrivacyMessages,
         valoPrivacyTombstones,
         valoPrivacyErasureObjects,

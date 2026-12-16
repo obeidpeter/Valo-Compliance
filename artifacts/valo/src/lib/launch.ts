@@ -40,14 +40,28 @@ export function indexablePath(path: string): boolean {
   return Object.hasOwn(publicPages, path) || ITEM_PAGE.test(path);
 }
 
+/** Static rendering, social preview, icon and sitemap paths crawlers need once the site launches. */
+export const LAUNCHED_CRAWLER_ASSET_PATHS = [
+  "/_next/static/",
+  "/og-image.png",
+  "/favicon.svg",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/sitemap.xml",
+] as const;
+
 /** The site's robots.txt: every page kept out until the launch; then the public pages, which the sitemap
- * lists, each with the released items' pages under it, and nothing else. The home page is allowed alone. */
+ * lists, each with the released items' pages under it, plus the static rendering/social assets crawlers
+ * need, and nothing else. The home page is allowed alone. */
 export function siteRobots(launched: boolean, origin: string | null | undefined) {
   if (!launched) return { rules: { userAgent: "*", disallow: "/" } };
   return {
     rules: {
       userAgent: "*",
-      allow: Object.keys(publicPages).map((path) => (path === "/" ? "/$" : path)),
+      allow: [
+        ...Object.keys(publicPages).map((path) => (path === "/" ? "/$" : path)),
+        ...LAUNCHED_CRAWLER_ASSET_PATHS,
+      ],
       disallow: "/",
     },
     ...(origin ? { sitemap: `${origin}/sitemap.xml` } : {}),

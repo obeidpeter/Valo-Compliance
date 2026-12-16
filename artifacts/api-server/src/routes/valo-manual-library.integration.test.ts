@@ -151,7 +151,7 @@ test(
   "retained official PDFs keep their retrieval date and require the pinned edition",
   { skip: process.env.VALO_RUN_DB_TESTS !== "synthetic-development-only" },
   async () => {
-    const { readRetainedOfficialPdf, referenceFor } = await import("../modules/sources");
+    const { readRetainedOfficialPdf, referenceFor, retainedOwnerSource } = await import("../modules/sources");
     const { mkdtemp, writeFile, rm } = await import("node:fs/promises");
     const { join } = await import("node:path");
     const { tmpdir } = await import("node:os");
@@ -175,6 +175,44 @@ test(
       assert.equal(found.retrieval, "retained_official_pdf");
       assert.equal(Date.parse(found.checkedAt), Date.parse(retrievedAt));
       assert.match(found.text, /Synthetic official source check/);
+      const denied = {
+        status: 403,
+        finalUrl: receipt.url,
+        location: undefined,
+        mime: "text/html",
+        bytes: Buffer.from("Denied"),
+        fetchedAt: now,
+      };
+      const copy = await retainedOwnerSource("S04", denied, rawSha256, folder, now);
+      assert.equal(copy?.fetchedAt.getTime(), Date.parse(retrievedAt));
+      assert.deepEqual(copy?.bytes, bytes);
+      for (const status of [200, 404, 429, 500])
+        assert.equal(
+          await retainedOwnerSource("S04", { ...denied, status }, rawSha256, folder, now),
+          undefined,
+        );
+      assert.equal(await retainedOwnerSource("S04", denied, undefined, folder, now), undefined);
+      assert.equal(await retainedOwnerSource("S04", denied, rawSha256, undefined, now), undefined);
+      assert.equal(
+        await retainedOwnerSource(
+          "S04",
+          { ...denied, finalUrl: receipt.url + "?other" },
+          rawSha256,
+          folder,
+          now,
+        ),
+        undefined,
+      );
+      assert.equal(await retainedOwnerSource("S05", denied, rawSha256, folder, now), undefined);
+      await assert.rejects(
+        retainedOwnerSource("S04", denied, "a".repeat(64), folder, now),
+        /BINDING_INVALID/,
+      );
+      for (const offset of [-1, 86_400_000])
+        await assert.rejects(
+          retainedOwnerSource("S04", denied, rawSha256, folder, new Date(Date.parse(retrievedAt) + offset)),
+          /BINDING_INVALID/,
+        );
       await assert.rejects(readRetainedOfficialPdf("S04", folder, "a".repeat(64), now), /BINDING_INVALID/);
       await assert.rejects(
         readRetainedOfficialPdf("S04", folder, rawSha256, new Date(+now + 86_400_000)),
