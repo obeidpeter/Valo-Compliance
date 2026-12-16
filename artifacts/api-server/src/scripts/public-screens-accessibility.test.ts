@@ -1594,7 +1594,7 @@ test("no signed-out screen shows one of the project's own words that the word li
   assert.deepEqual(problems, []);
 });
 
-test("someone who cannot sign in is told before writing that no reply is emailed yet, and the saved message says what has not happened", async () => {
+test("someone who cannot sign in is told before writing that the saved message says whether a reply may come by email, and the saved message says what has not happened", async () => {
   const sent: unknown[] = [];
   const { page, errors, unknown, close } = await app.desktop(
     "/account-access",

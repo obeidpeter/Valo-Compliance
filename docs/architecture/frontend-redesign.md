@@ -944,7 +944,8 @@ It came before only inside the server's sentence.
 | "You can retry safely; it will not create a duplicate." | "You can try again: your message is saved once, not twice." |
 
 Someone who cannot sign in has nowhere else to read a reply. So the form says before the message
-is written, not only after it is saved, that no reply is emailed yet.
+is written, not only after it is saved, what to expect of one: until 16 December 2026 that no reply is
+emailed yet, and since then that the saved message says whether a reply may come by email.
 
 **The customer's own requests**
 
@@ -1651,7 +1652,7 @@ accepted by it.
 | 2. Match with the real world | One word list, with three tests that read the screens and one that reads the source, so that an old word cannot come back in any state. Amounts are typed, listed and printed in naira. Every date and time is on one Lagos clock in one format, and a document prints its dates the same way. A downloaded document names its fields as the editor does. A result of the check says its notice, and what it does not cover, in the site's words. So does the server when it refuses a request about a document, a file, a task, the check, the workspace, signing in, the documents list or a support request. | The twelve forms' own questions, which are frozen. The server's sentences about payments, privacy requests and the drafting assistant, 215 of them, which wait for decisions 15, 14 and 13. The staff screens. On the purchases screen, everything about buying and about an order: saving a test order, an order's states, the refund form ("Refund amount in NGN"), "Provider dispute observation", the information for a bank dispute and the payment concerns panel. None of it shows while nothing is for sale and nothing was ordered. The drafting assistant still says "AI provider", "server" and "hash". The workspace download still says "Queued" and "JSON snapshot". |
 | 3. User control and freedom | The editor has undo and keeps every version. "Start over" asks first. Five discards ask in the app's own dialog. "Save before leaving?" also catches the browser's Back and Forward buttons. | On the compiled site the Back button was checked once by hand; no CI test can sign in to it. |
 | 4. Consistency and standards | The component styles are in one layer. Dates, times, amounts and counts go through one formatter. One header, one footer and one phone bar. One page where a document starts. | |
-| 5. Error prevention | A new form opens without red marks, and what a document still needs is listed before a download. The check chooses no answer for the visitor. The editor saves nothing underneath an open question. Someone who cannot sign in is told before writing that no reply is emailed. | |
+| 5. Error prevention | A new form opens without red marks, and what a document still needs is listed before a download. The check chooses no answer for the visitor. The editor saves nothing underneath an open question. Someone who cannot sign in is told before writing that the saved message says whether a reply may come by email. | |
 | 6. Recognition rather than recall | The landing page lists eight everyday tasks. The home lists the newest documents. The check shows its steps. A request's kind is named as the form named it. | |
 | 7. Flexibility and efficiency | "Make another like this". A task chosen on the landing page is carried through sign-up. The check fills in from the business profile. | A new document is not filled in from the business profile: its questions are the frozen forms'. |
 | 8. Aesthetic and minimalist design | The landing page is rebuilt around the two things a visitor can do. A document page gives what it is for before its notices. The home opens on its greeting. | |
