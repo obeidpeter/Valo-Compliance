@@ -126,6 +126,27 @@ test("Content sees the daily rule once, both official links and Lagos times, apa
   assert.doesNotMatch(render({ ...data, area: "content", sources: [watch] }), /Other daily source checks/);
 });
 
+test("a backup receipt checks both links independently and never renders embedded credentials", () => {
+  for (const unsafe of [
+    "http://example.test/file",
+    "https://private@example.test/file",
+    "data:text/plain,file",
+  ]) {
+    for (const field of ["verifiedUrl", "registeredUrl"] as const) {
+      const check = { ...matched, [field]: unsafe };
+      const html = renderToStaticMarkup(<DailyRuleChecks checks={[check]} updatedAt={0} />);
+      assert.doesNotMatch(html, /example\.test|data:text|private@/);
+      assert.deepEqual(
+        [...html.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map((m) => m[1]),
+        [field === "verifiedUrl" ? matched.registeredUrl : matched.verifiedUrl],
+      );
+      assert.match(html, /rel="noopener noreferrer"/);
+      if (field === "verifiedUrl") assert.match(html, /NCC copy \(link unavailable\)/);
+      else assert.match(html, /The registered source refused access \(403\)/);
+    }
+  }
+});
+
 test("a hold explains the next step without scheduling a check or accepting unsafe links", () => {
   const changed: RuleSourceCheck = {
     ...matched,

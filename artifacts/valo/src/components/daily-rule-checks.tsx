@@ -31,16 +31,16 @@ const statuses = {
 } as const satisfies Record<RuleSourceCheck["state"], readonly [string, string]>;
 
 function sourceLink(address: string | null) {
-  const url = safeExternalHref(address);
-  if (!url) return null;
+  const safeUrl = safeExternalHref(address);
+  if (!safeUrl) return null;
   return (
     <a
       className="inline-flex min-w-0 max-w-full items-center gap-1 text-primary underline underline-offset-4"
-      href={url}
+      href={safeUrl}
       target="_blank"
       rel="noopener noreferrer"
     >
-      <span className="min-w-0 [overflow-wrap:anywhere]">{new URL(url).hostname}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{new URL(safeUrl).hostname}</span>
       <ExternalLink className="size-3.5 shrink-0" aria-hidden />
       <span className="sr-only"> (opens in a new tab)</span>
     </a>
@@ -54,7 +54,9 @@ function RuleCheck({ check }: { check: RuleSourceCheck }) {
   const ready = check.state === "current";
   const attention = label === "Needs review" || check.state === "overdue" || check.state === "stopped";
   const Icon = ready ? CheckCircle2 : attention ? AlertTriangle : Clock3;
-  const source = sourceLink(check.verifiedUrl);
+  const registered = sourceLink(check.registeredUrl);
+  const source = check.via === "unknown" ? null : sourceLink(check.verifiedUrl);
+  const backup = check.via === "ncc";
   return (
     <li className="min-w-0 rounded-xl border border-border bg-background p-4 text-sm [overflow-wrap:anywhere]">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -108,14 +110,18 @@ function RuleCheck({ check }: { check: RuleSourceCheck }) {
             <dd>{formatDateTime(check.reviewBy)}</dd>
           </div>
           <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
-            <dt className="text-muted-foreground">{source ? "Source used" : "Registered source"}</dt>
-            <dd className="min-w-0">{source ?? sourceLink(check.registeredUrl)}</dd>
+            <dt className="text-muted-foreground">
+              {source || backup ? "Source used" : "Registered source"}
+            </dt>
+            <dd className="min-w-0">
+              {source ?? (backup ? "NCC copy (link unavailable)" : (registered ?? "Link unavailable"))}
+            </dd>
           </div>
         </dl>
-        {check.via === "ncc" && (
+        {backup && (
           <p className="mt-2 rounded-lg bg-muted p-3 leading-relaxed">
-            {sourceLink(check.registeredUrl)} refused access (403). The Nigerian Communications Commission
-            copy matched the signed PDF byte for byte.
+            {registered ?? "The registered source"} refused access (403). The Nigerian Communications
+            Commission copy matched the signed PDF byte for byte.
           </p>
         )}
         {check.via === "retained" && (
