@@ -3125,7 +3125,55 @@ export const SourceControlsArea = {
   system: 'system',
 } as const;
 
+export type RuleSourceCheckVia = typeof RuleSourceCheckVia[keyof typeof RuleSourceCheckVia];
+
+
+export const RuleSourceCheckVia = {
+  registered: 'registered',
+  retained: 'retained',
+  ncc: 'ncc',
+  unknown: 'unknown',
+} as const;
+
+export type RuleSourceCheckState = typeof RuleSourceCheckState[keyof typeof RuleSourceCheckState];
+
+
+export const RuleSourceCheckState = {
+  current: 'current',
+  due: 'due',
+  checking: 'checking',
+  retrying: 'retrying',
+  overdue: 'overdue',
+  changed: 'changed',
+  unavailable: 'unavailable',
+  review_due: 'review_due',
+  held: 'held',
+  stopped: 'stopped',
+  paused: 'paused',
+} as const;
+
+/**
+ * Read-only status of a signed development rule. Confirmation never renews the owner's review.
+ */
+export interface RuleSourceCheck {
+  ruleId: string;
+  version: number;
+  title: string;
+  sourceId: string;
+  registeredUrl: string;
+  /** @nullable */
+  verifiedUrl: string | null;
+  via: RuleSourceCheckVia;
+  /** @nullable */
+  verifiedAt: string | null;
+  /** @nullable */
+  nextCheckAt: string | null;
+  reviewBy: string;
+  state: RuleSourceCheckState;
+}
+
 export interface SourceControls {
+  dailyRuleChecks?: RuleSourceCheck[];
   area: SourceControlsArea;
   page: number;
   hasMore: boolean;
@@ -3408,6 +3456,7 @@ export interface OwnerRuleItem {
 
 export interface OwnerRulePage {
   items: OwnerRuleItem[];
+  dailyRuleChecks?: RuleSourceCheck[];
 }
 
 export type OwnerRuleSourceWatchWatch = typeof OwnerRuleSourceWatchWatch[keyof typeof OwnerRuleSourceWatchWatch];

@@ -18,6 +18,7 @@ import { safeExternalHref } from "@/lib/safe-href";
 import { referralLine, referralsHeading, referralsHint } from "@/lib/library-referrals";
 import { FIGURE_LABELS } from "@/lib/result-words";
 import { ErrorState } from "./states";
+import { DailyRuleChecks } from "./daily-rule-checks";
 
 function sourceState(source: OwnerRuleSource) {
   if (!source.watched) return "Not watched by the daily source check yet.";
@@ -521,6 +522,17 @@ export function OwnerCheckerRules() {
               )}
             </div>
           )}
+          <DailyRuleChecks
+            checks={result.data.dailyRuleChecks ?? []}
+            updatedAt={result.dataUpdatedAt}
+            refreshing={result.isFetching}
+            {...(!selected &&
+              !busy && {
+                refresh: () => {
+                  void result.refetch();
+                },
+              })}
+          />
         </>
       )}
       {notice && (

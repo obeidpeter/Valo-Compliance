@@ -15,7 +15,7 @@ import {
 
 test("the release's migrations are in time order, each with the hash the migrator records for its file", () => {
   const folder = releaseMigrationsFolder(import.meta.dirname);
-  assert.match(folder, /lib\/db\/drizzle$/);
+  assert.equal(folder, join(import.meta.dirname, "../../../../lib/db/drizzle"));
   const journal = JSON.parse(readFileSync(join(folder, "meta/_journal.json"), "utf8")) as {
     entries: { tag: string; when: number }[];
   };

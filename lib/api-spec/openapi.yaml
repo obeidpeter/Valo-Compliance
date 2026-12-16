@@ -4454,7 +4454,23 @@ components:
         effectiveFrom: { type: [string, 'null'], pattern: '^\d{4}-\d{2}-\d{2}$' }
         status: { type: string, enum: [active, retired] }
         reason: { type: string, maxLength: 1000, description: 'Why, in 20 to 1,000 characters.' }
-    SourceControls: {"type": "object", "required": ["area", "page", "hasMore", "notice", "versions", "sources", "review", "services", "sourceChoices"], "properties": {"area": {"type": "string", "enum": ["content", "system"]}, "page": {"type": "integer"}, "hasMore": {"type": "boolean"}, "notice": {"type": "string"}, "versions": {"type": "array", "items": {"$ref": "#/components/schemas/SourceControlVersion"}}, "sources": {"type": "array", "items": {"$ref": "#/components/schemas/SourceControlWatch"}}, "review": {"type": "array", "items": {"$ref": "#/components/schemas/SourceControlReview"}}, "services": {"type": "array", "items": {"$ref": "#/components/schemas/SourceControlService"}}, "sourceChoices": {"type": "array", "items": {"$ref": "#/components/schemas/SourceControlChoice"}}}}
+    SourceControls: {"type": "object", "required": ["area", "page", "hasMore", "notice", "versions", "sources", "review", "services", "sourceChoices"], "properties": {"dailyRuleChecks": {"type": "array", "items": {"$ref": "#/components/schemas/RuleSourceCheck"}}, "area": {"type": "string", "enum": ["content", "system"]}, "page": {"type": "integer"}, "hasMore": {"type": "boolean"}, "notice": {"type": "string"}, "versions": {"type": "array", "items": {"$ref": "#/components/schemas/SourceControlVersion"}}, "sources": {"type": "array", "items": {"$ref": "#/components/schemas/SourceControlWatch"}}, "review": {"type": "array", "items": {"$ref": "#/components/schemas/SourceControlReview"}}, "services": {"type": "array", "items": {"$ref": "#/components/schemas/SourceControlService"}}, "sourceChoices": {"type": "array", "items": {"$ref": "#/components/schemas/SourceControlChoice"}}}}
+    RuleSourceCheck:
+      type: object
+      description: Read-only status of a signed development rule. Confirmation never renews the owner's review.
+      required: [ruleId, version, title, sourceId, registeredUrl, verifiedUrl, via, verifiedAt, nextCheckAt, reviewBy, state]
+      properties:
+        ruleId: { type: string }
+        version: { type: integer }
+        title: { type: string }
+        sourceId: { type: string }
+        registeredUrl: { type: string }
+        verifiedUrl: { type: [string, 'null'] }
+        via: { type: string, enum: [registered, retained, ncc, unknown] }
+        verifiedAt: { type: [string, 'null'] }
+        nextCheckAt: { type: [string, 'null'] }
+        reviewBy: { type: string }
+        state: { type: string, enum: [current, due, checking, retrying, overdue, changed, unavailable, review_due, held, stopped, paused] }
     EditorialRun:
       type: object
       required: [runId, model, promptVersion]
@@ -4543,6 +4559,7 @@ components:
       required: [items]
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/OwnerRuleItem" } }
+        dailyRuleChecks: { type: array, items: { $ref: "#/components/schemas/RuleSourceCheck" } }
     OwnerRuleReferral:
       type: object
       required: [reference, version, status, reason, held, referredAt]

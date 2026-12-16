@@ -5076,6 +5076,19 @@ export const GetSourceControlsQueryParams = zod.object({
 })
 
 export const GetSourceControlsResponse = zod.object({
+  "dailyRuleChecks": zod.array(zod.object({
+  "ruleId": zod.string(),
+  "version": zod.int(),
+  "title": zod.string(),
+  "sourceId": zod.string(),
+  "registeredUrl": zod.string(),
+  "verifiedUrl": zod.string().nullable(),
+  "via": zod.enum(['registered', 'retained', 'ncc', 'unknown']),
+  "verifiedAt": zod.string().nullable(),
+  "nextCheckAt": zod.string().nullable(),
+  "reviewBy": zod.string(),
+  "state": zod.enum(['current', 'due', 'checking', 'retrying', 'overdue', 'changed', 'unavailable', 'review_due', 'held', 'stopped', 'paused'])
+}).describe('Read-only status of a signed development rule. Confirmation never renews the owner\'s review.')).optional(),
   "area": zod.enum(['content', 'system']),
   "page": zod.int(),
   "hasMore": zod.boolean(),
@@ -5865,7 +5878,20 @@ export const ListOwnerRulesResponse = zod.object({
   "words": zod.string(),
   "source": zod.string().describe('The source\'s title and where in it the words are.')
 })).optional().describe('Each fee, deadline, rate or threshold the rule records, with the passage it rests on, as a customer would see it. Absent when it records none.')
-}))
+})),
+  "dailyRuleChecks": zod.array(zod.object({
+  "ruleId": zod.string(),
+  "version": zod.int(),
+  "title": zod.string(),
+  "sourceId": zod.string(),
+  "registeredUrl": zod.string(),
+  "verifiedUrl": zod.string().nullable(),
+  "via": zod.enum(['registered', 'retained', 'ncc', 'unknown']),
+  "verifiedAt": zod.string().nullable(),
+  "nextCheckAt": zod.string().nullable(),
+  "reviewBy": zod.string(),
+  "state": zod.enum(['current', 'due', 'checking', 'retrying', 'overdue', 'changed', 'unavailable', 'review_due', 'held', 'stopped', 'paused'])
+}).describe('Read-only status of a signed development rule. Confirmation never renews the owner\'s review.')).optional()
 })
 
 

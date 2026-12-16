@@ -49,6 +49,22 @@ freshness limit. Later operator deferrals still apply. The database lease also c
 manual checks. Missed checks catch up on the next start. Replit may sleep and the API
 does not wake it. During a gap an overdue rule remains unavailable until confirmed.
 
+## Read the result in Staff
+
+The designated development owner can open **Staff → System → Requirements check**
+and use **Refresh status** before selecting a prepared rule. Content editors see
+the same **Daily source checks** in **Staff → Content**, refreshed with the existing
+safety controls. Both views keep their existing access and verification checks.
+Opening or refreshing a view reads the saved results without requesting another PDF.
+
+Each rule shows the last match, next check or retry, source used and original
+owner review deadline in Lagos time. On a phone, tap **Times and source** or
+**Times and NCC backup** under any rule to see the details. A saved primary copy shows its retrieval
+time. An NCC match shows both links and the NDPC 403. A failed attempt does
+not renew the last match. **Overdue** means the rule has fallen out of the
+checker. **Needs review** explains the hold or review deadline. Confirm the
+official file and compare it with the signed evidence before acting.
+
 ## Verify a pass
 
 The API logs the event `source_monitor.development_rule` with source ID and result.
