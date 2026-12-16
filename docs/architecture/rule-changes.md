@@ -83,7 +83,9 @@ Their proposed words:
 | Tasks | "Your task made from it is marked for review, and its reminders have stopped." | the same |
 
 Each notice is also in the workspace's one message a day about the changes that affect it
-([messages](messages.md), part 7). Nothing is sent until the owner approves a provider and a sender.
+([messages](messages.md), part 7). Through the Resend sender that message goes to the workspace owner's
+verified address. The Resend sender reaches only test recipients and allowed domains outside production,
+and no one in production until the owner approves live email.
 
 ### 3. A saved result says which of its rules changed (CMP-005, EDP-011)
 

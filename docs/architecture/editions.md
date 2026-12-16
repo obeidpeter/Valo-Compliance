@@ -95,7 +95,9 @@ takes back a file already downloaded (EDT-010).
 A staff-library withdrawal now records a reason of 20 to 1,000 characters, as the reviewed route's
 withdrawal does, and the notice shows it. A withdrawal's notice is also in the workspace's one
 message a day about the changes that affect it; a replacement's is shown in the app only
-([messages](messages.md), part 7). Nothing is sent until the owner approves a provider and a sender.
+([messages](messages.md), part 7). Through the Resend sender that message goes to the workspace owner's
+verified address. The Resend sender reaches only test recipients and allowed domains outside production,
+and no one in production until the owner approves live email.
 
 Settled while building it:
 
