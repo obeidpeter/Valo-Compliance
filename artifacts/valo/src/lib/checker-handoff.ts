@@ -13,6 +13,7 @@ type StoredHandoff = CheckerHandoff & { v: 1; savedAt: number };
 
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
+/** Only to remove a copy an earlier build kept there: WRK-001 limits localStorage to display preferences. */
 function browserLocalStorage(): StorageLike | null {
   try {
     return typeof localStorage === "undefined" ? null : localStorage;
@@ -30,10 +31,10 @@ function browserSessionStorage(): StorageLike | null {
 }
 
 function defaultStorage(): StorageLike | null {
-  return browserLocalStorage() ?? browserSessionStorage();
+  return browserSessionStorage();
 }
 
-/** Temporarily store anonymous answers across tabs (for email-verification redirects) with a 30-minute TTL. */
+/** Temporarily store anonymous answers in this browser tab only when the visitor opts to sign up or sign in. */
 export function stashCheckerHandoff(
   payload: CheckerHandoff,
   storage: StorageLike | null = defaultStorage(),
@@ -83,7 +84,10 @@ function parseHandoffFrom(storage: StorageLike, now: number): CheckerHandoff | "
   }
 }
 
-/** Read a valid, unexpired anonymous handoff (checking localStorage and legacy sessionStorage by default). */
+/**
+ * Read a valid, unexpired anonymous handoff from this browser tab without mutating it unless invalid/expired.
+ * By default it first removes, unread, any copy an earlier build kept in localStorage.
+ */
 export function readCheckerHandoff(
   storage?: StorageLike | null,
   now = Date.now(),
@@ -91,16 +95,9 @@ export function readCheckerHandoff(
   if (storage !== undefined) {
     return storage ? parseHandoffFrom(storage, now) : null;
   }
-  const primary = browserLocalStorage();
-  const secondary = browserSessionStorage();
-  if (primary) {
-    const found = parseHandoffFrom(primary, now);
-    if (found !== null) return found;
-  }
-  if (secondary) {
-    return parseHandoffFrom(secondary, now);
-  }
-  return null;
+  clearCheckerHandoff(browserLocalStorage());
+  const tab = browserSessionStorage();
+  return tab ? parseHandoffFrom(tab, now) : null;
 }
 
 export function peekCheckerHandoff(storage?: StorageLike | null, now?: number): CheckerHandoff | null {
@@ -108,7 +105,10 @@ export function peekCheckerHandoff(storage?: StorageLike | null, now?: number): 
   return handoff === "expired" ? null : handoff;
 }
 
-/** Clear any stashed anonymous handoff from browser storage (both localStorage and sessionStorage by default). */
+/**
+ * Clear any stashed anonymous handoff from this browser tab, and by default any copy an earlier build kept in
+ * localStorage.
+ */
 export function clearCheckerHandoff(storage?: StorageLike | null): void {
   const targets =
     storage !== undefined ? (storage ? [storage] : []) : [browserLocalStorage(), browserSessionStorage()];

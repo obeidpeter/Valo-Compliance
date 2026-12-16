@@ -350,7 +350,11 @@ test("a visitor can keep an unfinished check before sign-in, or stay on it when 
         await dialog.getByRole("button", { name: "Continue without my answers" }).click();
       }
       await expect(page).toHaveURL(/\/sign-in\?start=requirements$/);
-      const stored = await page.evaluate<string | null>("localStorage.getItem('valo-checker-handoff-v1')");
+      const stored = await page.evaluate<string | null>("sessionStorage.getItem('valo-checker-handoff-v1')");
+      assert.equal(
+        await page.evaluate<string | null>("localStorage.getItem('valo-checker-handoff-v1')"),
+        null,
+      );
       if (blocked) assert.equal(stored, null);
       else assert.equal(JSON.parse(stored!).facts.legalForm, "limited_company");
     } finally {

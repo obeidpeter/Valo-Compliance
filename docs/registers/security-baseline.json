@@ -3486,7 +3486,7 @@
           "test": "browser storage in the web app is limited to the reviewed non-secret keys and clears on sign-out (PRV-001)"
         }
       ],
-      "gap": "Pre-signup checker answers describing a business remain in tab-scoped sessionStorage for up to 30 minutes until sign-up completes or sign-out clears them."
+      "gap": "Pre-signup checker answers describing a business stay in the tab's sessionStorage until the tab closes, unless they are loaded or dismissed, the check is started over, or sign-out or a change of account clears them first. They can be loaded for 30 minutes, and the signed-in check removes an older copy when it reads it."
     },
     {
       "id": "v5.0.0-15.1.1",
