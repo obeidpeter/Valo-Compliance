@@ -19,7 +19,7 @@ export function salesDraft(
   payment: BusinessPayment | undefined,
   issuer: string,
   style?: DocumentStationery,
-  contact?: Pick<BusinessContact, "contact" | "address"> | undefined,
+  contact?: Pick<BusinessContact, "contact" | "address">,
 ): DocumentInput {
   const reference = payment?.receipt ?? sale.reference;
   const type = payment ? "Payment receipt" : sale.kind === "invoice" ? "Invoice" : "Quotation";

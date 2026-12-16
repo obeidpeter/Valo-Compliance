@@ -48,9 +48,9 @@ function DefaultFallback({ error, resetError }: ErrorFallbackProps) {
           <button type="button" onClick={resetError} className="btn btn-primary">
             Try again
           </button>
-          <a href="/" className="btn btn-ghost">
+          <button type="button" onClick={() => window.location.assign("/")} className="btn btn-ghost">
             Go to home
-          </a>
+          </button>
         </div>
       </div>
     </div>

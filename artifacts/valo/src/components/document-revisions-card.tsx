@@ -138,9 +138,6 @@ export function DocumentRevisionsCard({
         ref={dialogRef}
         aria-labelledby={dialogTitleId}
         className="surface max-h-[85dvh] w-full max-w-3xl overflow-hidden p-0 text-foreground backdrop:bg-foreground/35 backdrop:backdrop-blur-[2px]"
-        onClick={(event) => {
-          if (event.target === dialogRef.current) setInspecting(null);
-        }}
         onCancel={(event) => {
           event.preventDefault();
           setInspecting(null);
