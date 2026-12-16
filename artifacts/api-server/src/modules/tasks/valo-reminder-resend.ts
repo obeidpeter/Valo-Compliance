@@ -4,7 +4,7 @@ import { ReplitConnectors } from "@replit/connectors-sdk";
 import { clerkClient } from "@clerk/express";
 import { z } from "zod";
 import { sha256 } from "@workspace/valo-core";
-import { trustedSiteOrigin } from "../../lib/valo-site-origin";
+import { trustedSiteOrigin } from "../../platform/site-origin";
 import { ReminderAddressSuppressed, type ReminderSender } from "./valo-reminder-sender";
 import { reminderMessage } from "./reminder-message";
 import { environment } from "../../platform/settings";

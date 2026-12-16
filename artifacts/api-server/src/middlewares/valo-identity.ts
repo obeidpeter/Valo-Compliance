@@ -2,7 +2,7 @@ import { getAuth } from "@clerk/express";
 import type { RequestHandler } from "express";
 import { runInWorkspaceScope } from "@workspace/db";
 import { resolveWorkspace, type WorkspaceActor } from "../modules/workspaces";
-import { trustedSiteOrigin, permittedMutationOrigin } from "../lib/valo-site-origin";
+import { trustedSiteOrigin, permittedMutationOrigin } from "../platform/site-origin";
 import { makeSessionVerifier, routeUsesCachedCheck } from "../platform/session-verification";
 import { clerkSessionReader } from "../platform/valo-managed-session";
 

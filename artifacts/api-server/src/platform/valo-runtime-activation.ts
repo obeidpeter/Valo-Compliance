@@ -177,7 +177,7 @@ export function signinInstance(env: Environment): string | null {
   if (!isPublishableKey(configured)) return fail("SIGNIN_KEY_INVALID");
   let key = configured;
   if (configured.startsWith("pk_live_")) {
-    // Outside development the site's origin is VALO_TRUSTED_ORIGIN, over https (lib/valo-site-origin).
+    // Outside development the site's origin is VALO_TRUSTED_ORIGIN, over https (platform/site-origin).
     const origin = parseSiteOrigin(env.VALO_TRUSTED_ORIGIN, false);
     if (!origin) return fail("SIGNIN_SITE_ORIGIN_REQUIRED");
     key = publishableKeyFromHost(new URL(origin).host, configured);

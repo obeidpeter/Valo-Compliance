@@ -12,7 +12,7 @@ import {
   type ValoMessage,
 } from "@workspace/db";
 import { sha256 } from "@workspace/valo-core";
-import { trustedSiteOrigin } from "../../lib/valo-site-origin";
+import { trustedSiteOrigin } from "../../platform/site-origin";
 import { environment } from "../../platform/settings";
 import { allows } from "../../platform/profile-capabilities";
 import { businessDetails, sellerLine } from "../../platform/business-details";

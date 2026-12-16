@@ -38,7 +38,7 @@ import {
   OTHER_MODE,
   type VerifiedTransaction,
 } from "./valo-paystack-contract";
-import { trustedSiteOrigin } from "../../lib/valo-site-origin";
+import { trustedSiteOrigin } from "../../platform/site-origin";
 import { allows, assertCapability } from "../../platform/profile-capabilities";
 import { CreateCommerceOrderBody } from "@workspace/api-zod";
 import { requestOrderRefund, refundView, handleRefundEvent } from "./valo-refunds";

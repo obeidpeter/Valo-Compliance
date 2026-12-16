@@ -32,7 +32,9 @@ const customerText = () => [
   ...sourceFiles("artifacts/api-server/src/lib", /\.ts$/),
   ...sourceFiles("artifacts/api-server/src/modules", /\.ts$/),
   ...sourceFiles("artifacts/api-server/src/routes", /\.ts$/),
-  // The staff and download session checks, whose refusals customers read.
+  // Platform files that came from lib, where this scan read them: the staff and download session
+  // checks, whose refusals customers read, and the site's trusted origin.
+  "artifacts/api-server/src/platform/site-origin.ts",
   "artifacts/api-server/src/platform/valo-download-session.ts",
   "artifacts/api-server/src/platform/valo-managed-session.ts",
 ];

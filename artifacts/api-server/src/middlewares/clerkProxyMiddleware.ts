@@ -22,7 +22,7 @@
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from "http";
 import type { Request, RequestHandler } from "express";
 import { createProxyServer } from "httpxy";
-import { trustedSiteOrigin } from "../lib/valo-site-origin";
+import { trustedSiteOrigin } from "../platform/site-origin";
 import { clientAddress } from "../lib/valo-proxy-boundary";
 import { logger } from "../platform/logger";
 import { setting } from "../platform/settings";

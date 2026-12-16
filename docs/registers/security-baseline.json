@@ -1075,7 +1075,7 @@
       "control": "Every change must come from the trusted site's exact origin, which the server's settings name; any other is refused and saves nothing, even for staff who hold the route's role.",
       "code": [
         "artifacts/api-server/src/middlewares/valo-identity.ts#sameOriginMutation",
-        "artifacts/api-server/src/lib/valo-site-origin.ts"
+        "artifacts/api-server/src/platform/site-origin.ts"
       ],
       "tests": [
         {
