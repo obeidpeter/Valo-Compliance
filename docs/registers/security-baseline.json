@@ -3473,7 +3473,7 @@
       "bears_on": [
         "PRV-001"
       ],
-      "control": "CI restricts browser storage in the web app to four reviewed non-secret modules: theme preference, hidden document IDs, temporary tab-scoped checker hand-off (up to 30 minutes), and the write-free sign-out clear helper.",
+      "control": "CI restricts browser storage in the web app to five reviewed non-secret modules: theme preference and the first-paint read of it, hidden document IDs, the temporary checker hand-off kept in the tab (loadable for 30 minutes), and the write-free sign-out clear helper.",
       "code": [
         "artifacts/valo/src/lib/checker-handoff.ts",
         "artifacts/valo/src/lib/document-list-helpers.ts",
