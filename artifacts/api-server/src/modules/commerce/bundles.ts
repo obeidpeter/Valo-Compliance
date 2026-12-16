@@ -5,6 +5,12 @@ import { ValoProblem } from "../../platform/valo-problem";
 import { assertTermsStart, oneLine } from "../commercial-settings";
 import { nairaToKobo } from "./premium-prices";
 import { vatBasisPoints } from "./sale-vat";
+import {
+  approvedTermsReference,
+  licenceVersionOf,
+  startIn,
+  taxTreatmentOf,
+} from "./valo-commerce-owner-terms";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -125,18 +131,11 @@ export function bundleTerms(input: {
     throw new ValoProblem(422, `A bundle holds ${BUNDLE_SIZE.min} to ${BUNDLE_SIZE.max} templates.`);
   if (!items.every((item) => UUID.test(item))) throw new ValoProblem(422, NOT_BUNDLEABLE);
   if (new Set(items).size !== items.length) throw new ValoProblem(422, "A bundle holds each template once.");
-  const licenceVersion = input.licenceVersion ?? "";
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(licenceVersion))
-    throw new ValoProblem(
-      422,
-      "Give a licence version of letters, digits, dots, dashes or underscores, such as bundle-1.",
-    );
+  const licenceVersion = licenceVersionOf(input.licenceVersion, "bundle-1");
   const licenceText = (input.licenceText ?? "").trim();
   if (licenceText.length < 20 || licenceText.length > 20000)
     throw new ValoProblem(422, "The licence text is 20 to 20,000 characters.");
-  const taxTreatment = (input.taxTreatment ?? "").trim();
-  if (!oneLine(taxTreatment, 3, 300))
-    throw new ValoProblem(422, "Give the tax treatment on one line, in 3 to 300 characters.");
+  const taxTreatment = taxTreatmentOf(input.taxTreatment);
   const from = input.from ?? "now";
   assertTermsStart(from);
   return {
@@ -209,31 +208,20 @@ export type BundleApproval = { approvedBy: string; reference: string; confirm: s
  * premium template of the staff library that has been released.
  */
 export async function recordBundleIn(tx: Tx, terms: BundleTerms, approval: BundleApproval) {
-  if (approval.confirm !== bundleTermsId(terms))
-    throw new ValoProblem(
-      409,
-      "The confirmation is not the checksum of these terms. Preview them again and confirm that.",
-    );
-  const approvedBy = approval.approvedBy.trim(),
-    reference = approval.reference.trim();
-  if (!oneLine(approvedBy, 2, 120)) throw new ValoProblem(422, "Name who approved the bundle, on one line.");
-  if (!oneLine(reference, 3, 160))
-    throw new ValoProblem(422, "Say where the approval is written, on one line.");
+  const approvalReference = approvedTermsReference(
+    approval,
+    bundleTermsId(terms),
+    "Name who approved the bundle, on one line.",
+  );
   const { valoBundles: b } = await import("@workspace/db");
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"bundle:" + terms.bundle}, 0))`);
   if ((await bundleTemplates(tx, terms.items)).length !== terms.items.length)
     throw new ValoProblem(409, NOT_BUNDLEABLE);
-  const { rows } = await tx.execute<{ now: Date | string }>(sql`select now() as now`);
-  const now = new Date(rows[0]!.now);
-  const from = terms.from === "now" ? now : new Date(terms.from);
-  if (+from < +now)
-    throw new ValoProblem(
-      409,
-      "This bundle would start in the past. Preview it again with now or a later start.",
-    );
-  // A version that starts now starts at the transaction's own time, as the database holds it: a copy read
-  // back keeps only milliseconds, and closing a version a fraction before now() is refused.
-  const start = terms.from === "now" ? sql`now()` : from;
+  const { from, start } = await startIn(
+    tx,
+    terms.from,
+    "This bundle would start in the past. Preview it again with now or a later start.",
+  );
   const open = await tx
     .select()
     .from(b)
@@ -265,7 +253,7 @@ export async function recordBundleIn(tx: Tx, terms: BundleTerms, approval: Bundl
       licenceText: terms.licenceText,
       taxTreatment: terms.taxTreatment,
       vatBasisPoints: terms.vatBasisPoints,
-      approvalReference: `${reference} (approved by ${approvedBy})`,
+      approvalReference,
       effectiveFrom: start,
     })
     .returning({ id: b.id, effectiveFrom: b.effectiveFrom });

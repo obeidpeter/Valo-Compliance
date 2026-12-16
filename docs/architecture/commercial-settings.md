@@ -342,11 +342,14 @@ and 3b, the access rule that each order records.
       digests start empty.
 
     The customer role has no privilege on either table; buying a bundle (4c) grants what checkout reads.
-  - A bundle's terms, their checksum and their recording are in `modules/commerce/bundles.ts`. The
-    templates are kept in one order, so the same choice gives the same checksum whatever order they were
-    chosen in. Recording takes the bundle's own lock; refuses a start in the past, one before a version
-    already scheduled, and one before the end the open version already has; and closes the open version
-    when the new one starts.
+  - A bundle's terms, their checksum and their recording are in `modules/commerce/bundles.ts`, and the
+    checks they share with a price and the refund policy in `modules/commerce/valo-commerce-owner-terms.ts`,
+    but for the start's form and the one-line check, which `modules/commercial-settings` holds for a
+    setting's value too.
+    The templates are kept in one order, so the same choice gives the same checksum whatever order they
+    were chosen in. Recording takes the bundle's own lock; refuses a start in the past, one before a
+    version already scheduled, and one before the end the open version already has; and closes the open
+    version when the new one starts.
   - `GET /admin/owner-bundles`, `POST /admin/owner-bundles/previews` and `POST /admin/owner-bundles` work
     as the price screen's routes do: only the recently verified development owner, from Valo's own pages;
     a preview of the exact terms, the templates they name and their checksum; a recording given that
