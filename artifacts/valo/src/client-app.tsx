@@ -14,13 +14,13 @@ function LoadingApp() {
 }
 
 // App reads window.location at module scope. Preload only in a browser.
-type ClientProps = { nonce?: string | undefined };
-const entry = screenDownload<ClientProps>(() => import("./App"));
+type ClientProps = { nonce?: string | undefined; fallback?: React.ReactNode };
+const entry = screenDownload<{ nonce?: string | undefined }>(() => import("./App"));
 if (typeof window !== "undefined") entry.preload();
 
 const App = dynamic(() => entry.open(), { ssr: false, loading: LoadingApp });
 
-export default function ClientApp({ nonce }: ClientProps) {
+export default function ClientApp({ nonce, fallback }: ClientProps) {
   const [mounted, setMounted] = React.useState(false);
   React.useEffect(() => {
     setMounted(true);
@@ -33,6 +33,6 @@ export default function ClientApp({ nonce }: ClientProps) {
       <App nonce={nonce} />
     </ErrorBoundary>
   ) : (
-    <LoadingApp />
+    (fallback ?? <LoadingApp />)
   );
 }

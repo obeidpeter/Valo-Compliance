@@ -8,6 +8,7 @@ import {
   faqStructuredData,
   safeJsonLd,
   StructuredData,
+  templateStructuredData,
   websiteStructuredData,
 } from "./structured-data";
 
@@ -76,4 +77,39 @@ test("extractNodeText flattens nested elements and builders produce valid schema
   const faq = faqStructuredData([{ question: "Is this legal advice?", answer: "No." }]);
   assert.equal(faq["@type"], "FAQPage");
   assert.equal((faq.mainEntity as unknown[]).length, 1);
+
+  const freeTemplate = templateStructuredData({
+    origin: "https://synthetic-valo.example",
+    slug: "invoice-template",
+    title: "Invoice template",
+    description: "Itemised invoice template for Nigerian small businesses.",
+    dateModified: "2026-12-01T00:00:00.000Z",
+    formats: ["docx", "pdf"],
+    access: "free",
+  });
+  assert.equal(freeTemplate["@type"], "DigitalDocument");
+  assert.equal(freeTemplate.isAccessibleForFree, true);
+  assert.deepEqual(freeTemplate.offers, {
+    "@type": "Offer",
+    priceCurrency: "NGN",
+    price: "0",
+    availability: "https://schema.org/InStock",
+    url: "https://synthetic-valo.example/library/invoice-template",
+  });
+
+  const paidTemplate = templateStructuredData({
+    origin: "https://synthetic-valo.example",
+    slug: "employment-contract",
+    title: "Employment contract",
+    description: "Paid employment agreement edition.",
+    formats: ["docx"],
+    access: "premium",
+    amountKobo: 150050,
+  });
+  assert.equal(paidTemplate.isAccessibleForFree, false);
+  assert.equal((paidTemplate.offers as { price: string }).price, "1500.50");
+  assert.equal(
+    paidTemplate.encodingFormat,
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  );
 });

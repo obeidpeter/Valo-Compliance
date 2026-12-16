@@ -79,6 +79,7 @@ function answerFor(
       : { status: serverFailure, body: { error: "Synthetic refusal" } };
   if (from === "browser" && browserGarbled && url.pathname.startsWith("/api/public/"))
     return { status: 200, body: { unexpected: "synthetic answer of the wrong shape" } };
+  if (url.pathname === "/api/public/bundles") return { status: 200, body: [] };
   if (url.pathname === "/api/public/home") {
     const status = serverAnswer("GET", new URL("/api/public/status", url))?.body;
     const coverage = serverAnswer("GET", new URL("/api/public/coverage", url))?.body;

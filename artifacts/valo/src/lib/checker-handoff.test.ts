@@ -73,3 +73,38 @@ test("a failed write clears any previous handoff and reports failure before navi
   assert.equal(readCheckerHandoff(store, 1 + CHECKER_HANDOFF_TTL_MS), "expired");
   assert.equal(store.size(), 0);
 });
+
+test("default browser storage persists across tabs via localStorage and clears both storages on sign-out", () => {
+  const local = memoryStorage();
+  const session = memoryStorage();
+  const prevLocal = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const prevSession = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+  Object.defineProperty(globalThis, "localStorage", { value: local, configurable: true });
+  Object.defineProperty(globalThis, "sessionStorage", { value: session, configurable: true });
+  try {
+    const payload = {
+      facts: { ...EMPTY_FACTS, state: "Lagos" as const, employees: "4" },
+      skipped: [],
+      amountText: "1000000",
+    };
+    assert.equal(stashCheckerHandoff(payload), true);
+    assert.equal(local.size(), 1);
+    assert.equal(session.size(), 0);
+    assert.deepEqual(peekCheckerHandoff(), payload);
+
+    // Legacy sessionStorage handoffs still read when localStorage is empty, and clear removes both.
+    session.setItem("valo-checker-handoff-v1", local.getItem("valo-checker-handoff-v1")!);
+    local.removeItem("valo-checker-handoff-v1");
+    assert.deepEqual(peekCheckerHandoff(), payload);
+
+    assert.equal(stashCheckerHandoff(payload), true);
+    clearCheckerHandoff();
+    assert.equal(local.size(), 0);
+    assert.equal(session.size(), 0);
+  } finally {
+    if (prevLocal) Object.defineProperty(globalThis, "localStorage", prevLocal);
+    else delete (globalThis as Record<string, unknown>).localStorage;
+    if (prevSession) Object.defineProperty(globalThis, "sessionStorage", prevSession);
+    else delete (globalThis as Record<string, unknown>).sessionStorage;
+  }
+});

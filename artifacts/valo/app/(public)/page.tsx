@@ -2,10 +2,15 @@ import { headers } from "next/headers";
 import type { PublicHome } from "@workspace/api-client-react";
 import { GetPublicHomeResponse } from "@workspace/api-zod";
 import { SignedInRedirect } from "@/islands/signed-in-redirect";
-import { StructuredData, websiteStructuredData } from "@/components/structured-data";
+import {
+  extractNodeText,
+  faqStructuredData,
+  StructuredData,
+  websiteStructuredData,
+} from "@/components/structured-data";
 import { industryLabel } from "@/lib/library-filters";
 import { metadataOrigin } from "@/lib/public-metadata";
-import { Home } from "@/public-screens/home";
+import { Home, homeFaqEntries } from "@/public-screens/home";
 import {
   HomeChecker,
   HomeFeatured,
@@ -33,15 +38,27 @@ export default async function HomePage() {
   const industries = new Map(coverage ? coverage.industries.map((i) => [i.slug, i.title]) : []);
   const origin = metadataOrigin();
   const nonce = (await headers()).get("x-valo-nonce") ?? undefined;
+  const livePayments = status ? status.livePaymentsEnabled : null;
+  const faqData = faqStructuredData(
+    homeFaqEntries(livePayments).map(([question, answer]) => ({
+      question,
+      answer: extractNodeText(answer),
+    })),
+  );
   return (
     <>
-      {origin && <StructuredData data={websiteStructuredData(origin)} {...(nonce ? { nonce } : {})} />}
+      {origin && (
+        <>
+          <StructuredData data={websiteStructuredData(origin)} {...(nonce ? { nonce } : {})} />
+          <StructuredData data={faqData} {...(nonce ? { nonce } : {})} />
+        </>
+      )}
       <SignedInRedirect />
       <Home
         rules={rules}
         templates={status?.publishedTemplates}
         industriesCount={coverage?.industries.length}
-        livePayments={status ? status.livePaymentsEnabled : null}
+        livePayments={livePayments}
         paused={status ? status.backgroundJobsPaused : true}
         sections={{
           industries: <HomeIndustries coverage={coverage} />,

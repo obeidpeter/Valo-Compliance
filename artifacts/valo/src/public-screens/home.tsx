@@ -142,6 +142,9 @@ function Hero({ rules }: { rules: string[] | null }) {
                 >
                   <span>
                     {task.task}
+                    <span className="ml-1.5 inline-block rounded-full bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground no-underline">
+                      Free
+                    </span>
                     <span className="sr-only"> · {task.with}</span>
                   </span>
                   <ArrowRight className="size-4 shrink-0" aria-hidden />
@@ -303,8 +306,8 @@ function HowItWorks({ paused }: { paused: boolean }) {
   );
 }
 
-function Questions({ livePayments }: { livePayments: boolean | null }) {
-  const answers: [string, ReactNode][] = [
+export function homeFaqEntries(livePayments: boolean | null): readonly [string, ReactNode][] {
+  return [
     [
       "Is Valo affiliated with a government agency?",
       <>
@@ -364,6 +367,10 @@ function Questions({ livePayments }: { livePayments: boolean | null }) {
       </>,
     ],
   ];
+}
+
+function Questions({ livePayments }: { livePayments: boolean | null }) {
+  const answers = homeFaqEntries(livePayments);
   return (
     <section className={"mx-auto max-w-4xl px-5 sm:px-8 " + SPACE} aria-labelledby="home-questions">
       <h2 id="home-questions" className={H2}>

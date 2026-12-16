@@ -611,6 +611,7 @@ test("product code makes no approval of live payments and passes none, so a real
     [
       ["LAUNCH_APPROVAL", "lib/valo-core/src/launch-approval.ts"],
       ["LIVE_PAYMENTS_APPROVAL", "lib/valo-core/src/live-payments-approval.ts"],
+      ["LIVE_EMAIL_APPROVAL", "lib/valo-core/src/live-email-approval.ts"],
     ],
   );
   const file = "artifacts/api-server/src/modules/example/example.ts";

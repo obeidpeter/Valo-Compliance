@@ -843,6 +843,10 @@ export const LAUNCH_APPROVAL_PARAMETERS: Record<string, number> = {
   syncOperationalSchedules: 3,
   paymentsSwitchedOn: 1,
   paymentsMode: 1,
+  liveEmail: 1,
+  portableEmailProfile: 1,
+  emailWebhooksAllowed: 1,
+  portableResendConfig: 1,
 };
 /** The same for the owner's approval of live payments (docs/architecture/live-payments.md): each reads
  * LIVE_PAYMENTS_APPROVAL, and only a test passes another. */
@@ -855,6 +859,14 @@ export const LIVE_PAYMENTS_APPROVAL_PARAMETERS: Record<string, number> = {
   syncOperationalSchedules: 4,
   paymentsSwitchedOn: 2,
   paymentsMode: 2,
+};
+/** The same for the owner's approval of live production email: each reads LIVE_EMAIL_APPROVAL, and only a
+ * test passes another. */
+export const LIVE_EMAIL_APPROVAL_PARAMETERS: Record<string, number> = {
+  liveEmail: 2,
+  portableEmailProfile: 2,
+  emailWebhooksAllowed: 2,
+  portableResendConfig: 2,
 };
 /** An approval of the owner's that product code reads from lib/valo-core and never makes or passes on its own: its
  * type, the constant that holds it, its own file, the functions that take it and the words its violations use. */
@@ -885,6 +897,15 @@ export const OWNER_APPROVALS: readonly OwnerApproval[] = [
     parametersName: "LIVE_PAYMENTS_APPROVAL_PARAMETERS",
     named: "an approval of live payments",
     reads: "the approval of live payments in the code",
+  },
+  {
+    type: "LiveEmailApproval",
+    constant: "LIVE_EMAIL_APPROVAL",
+    file: "lib/valo-core/src/live-email-approval.ts",
+    parameters: LIVE_EMAIL_APPROVAL_PARAMETERS,
+    parametersName: "LIVE_EMAIL_APPROVAL_PARAMETERS",
+    named: "an approval of live email",
+    reads: "the approval of live email in the code",
   },
 ];
 const LAUNCH_APPROVAL_RULE = "scripts/src/valo/architecture-check.ts";

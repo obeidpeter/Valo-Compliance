@@ -82,6 +82,7 @@ export const answers: Record<string, unknown> = {
     page: 1,
     heldTemplates: 0,
   }),
+  "GET /public/bundles": api.ListPublicBundlesResponse.parse([]),
   "GET /public/home": api.GetPublicHomeResponse.parse({
     status: {
       receivedRequirements: 127,

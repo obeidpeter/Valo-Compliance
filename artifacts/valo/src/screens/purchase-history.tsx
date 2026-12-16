@@ -81,6 +81,10 @@ function PurchaseHistoryContent() {
       .map((order) => [order.offerId, order]),
   );
   const products = offers.filter((p) => (directCheckout ? p.id === offerId : !downloads.has(p.id)));
+  const selectedTitles = new Set(products.map((p) => p.title.trim().toLowerCase()));
+  const visibleBundles = directCheckout
+    ? bundles.filter((b) => b.templates.some((t) => selectedTitles.has(t.title.trim().toLowerCase())))
+    : bundles;
   const selectedDownload = offerId ? downloads.get(offerId) : undefined;
   const checkoutOpen = q.data?.checkoutAvailable ?? q.data?.livePaymentsEnabled ?? false;
   const refresh = () =>
@@ -255,13 +259,13 @@ function PurchaseHistoryContent() {
                   </p>
                 )}
               </section>
-              {!directCheckout && bundles.length > 0 && (
+              {visibleBundles.length > 0 && (
                 <section className="mb-8" aria-labelledby="bundle-choices">
-                  <h2 id="bundle-choices" className="font-display mb-4 text-2xl">
-                    Bundles you can buy
+                  <h2 id="bundle-choices" className="font-display mb-4 scroll-mt-24 text-2xl">
+                    {directCheckout ? "Also included in a bundle" : "Bundles you can buy"}
                   </h2>
                   <ul className="grid gap-4 sm:grid-cols-2">
-                    {bundles.map((b) => (
+                    {visibleBundles.map((b) => (
                       <li key={b.id} className="rounded-2xl border bg-card p-5" data-testid="bundle-offer">
                         <h3 className="font-semibold">
                           {b.title} · {formatNaira(b.amountKobo)}

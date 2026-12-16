@@ -9,6 +9,7 @@ import {
   GetPublicCoverageResponse,
   GetPublicDiscoveryResponse,
   GetPublicHomeResponse,
+  ListPublicBundlesResponse,
   ListReleasedResourcesResponse,
   ListResourceSummariesResponse,
   ListResourceSummariesQueryParams,
@@ -82,7 +83,7 @@ import {
   createPrivacyRequesterRouter,
 } from "./valo-customer-access";
 import { commerceRouter } from "./valo-commerce";
-import { paymentsMode } from "../modules/commerce";
+import { paymentsMode, publicBundleOffers } from "../modules/commerce";
 import { messagesRouter } from "./valo-messages";
 import {
   listDocumentEditions,
@@ -133,6 +134,10 @@ router.use(ownerBundleRouter);
 router.use(ownerSettingRouter);
 router.use(ownerRefundPolicyRouter);
 router.use(supportOperationsRouter);
+router.get("/public/bundles", async (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json(ListPublicBundlesResponse.parse(await publicBundleOffers()));
+});
 router.get("/public/home", async (_req, res) => {
   const state = readiness();
   const home = await publicHomeData();

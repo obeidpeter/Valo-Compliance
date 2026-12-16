@@ -13,7 +13,15 @@ type StoredHandoff = CheckerHandoff & { v: 1; savedAt: number };
 
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
-function defaultStorage(): StorageLike | null {
+function browserLocalStorage(): StorageLike | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function browserSessionStorage(): StorageLike | null {
   try {
     return typeof sessionStorage === "undefined" ? null : sessionStorage;
   } catch {
@@ -21,7 +29,11 @@ function defaultStorage(): StorageLike | null {
   }
 }
 
-/** Temporarily store anonymous answers in this browser tab only when the visitor opts to sign up or sign in. */
+function defaultStorage(): StorageLike | null {
+  return browserLocalStorage() ?? browserSessionStorage();
+}
+
+/** Temporarily store anonymous answers across tabs (for email-verification redirects) with a 30-minute TTL. */
 export function stashCheckerHandoff(
   payload: CheckerHandoff,
   storage: StorageLike | null = defaultStorage(),
@@ -38,12 +50,7 @@ export function stashCheckerHandoff(
   }
 }
 
-/** Read a valid, unexpired anonymous handoff from this browser tab without mutating it unless invalid/expired. */
-export function readCheckerHandoff(
-  storage: StorageLike | null = defaultStorage(),
-  now = Date.now(),
-): CheckerHandoff | "expired" | null {
-  if (!storage) return null;
+function parseHandoffFrom(storage: StorageLike, now: number): CheckerHandoff | "expired" | null {
   try {
     const raw = storage.getItem(STORAGE_KEY);
     if (!raw) return null;
@@ -76,17 +83,41 @@ export function readCheckerHandoff(
   }
 }
 
+/** Read a valid, unexpired anonymous handoff (checking localStorage and legacy sessionStorage by default). */
+export function readCheckerHandoff(
+  storage?: StorageLike | null,
+  now = Date.now(),
+): CheckerHandoff | "expired" | null {
+  if (storage !== undefined) {
+    return storage ? parseHandoffFrom(storage, now) : null;
+  }
+  const primary = browserLocalStorage();
+  const secondary = browserSessionStorage();
+  if (primary) {
+    const found = parseHandoffFrom(primary, now);
+    if (found !== null) return found;
+  }
+  if (secondary) {
+    return parseHandoffFrom(secondary, now);
+  }
+  return null;
+}
+
 export function peekCheckerHandoff(storage?: StorageLike | null, now?: number): CheckerHandoff | null {
   const handoff = readCheckerHandoff(storage, now);
   return handoff === "expired" ? null : handoff;
 }
 
-/** Clear any stashed anonymous handoff from this browser tab. */
-export function clearCheckerHandoff(storage: StorageLike | null = defaultStorage()): void {
-  if (!storage) return;
-  try {
-    storage.removeItem(STORAGE_KEY);
-  } catch {
-    // Ignore storage access errors.
+/** Clear any stashed anonymous handoff from browser storage (both localStorage and sessionStorage by default). */
+export function clearCheckerHandoff(storage?: StorageLike | null): void {
+  const targets =
+    storage !== undefined ? (storage ? [storage] : []) : [browserLocalStorage(), browserSessionStorage()];
+  for (const target of targets) {
+    if (!target) continue;
+    try {
+      target.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignore storage access errors.
+    }
   }
 }

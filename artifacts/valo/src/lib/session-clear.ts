@@ -1,4 +1,5 @@
 import { basePath } from "./env";
+import { clearCheckerHandoff } from "./checker-handoff";
 import { cancelFileDownloads } from "./file-session";
 
 /**
@@ -7,6 +8,7 @@ import { cancelFileDownloads } from "./file-session";
  */
 export async function clearBrowserSessionData(): Promise<void> {
   cancelFileDownloads();
+  clearCheckerHandoff();
   try {
     window.sessionStorage.clear();
   } catch {

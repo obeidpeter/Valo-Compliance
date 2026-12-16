@@ -107,7 +107,8 @@ export function OwnerBundles() {
       <p className="mt-2 text-sm">
         Only you decide a bundle: the premium templates it holds, its price, its licence and its tax
         treatment. A version starts when you say, closes the bundle's open version at that moment, and never
-        changes afterwards. Checkout does not offer bundles yet, and recording one takes no payment.
+        changes afterwards. Active approved bundles appear on Pricing, matching template pages and checkout;
+        recording a bundle takes no payment.
       </p>
       {result.isError ? (
         <ErrorState error={result.error} onRetry={() => result.refetch()} />

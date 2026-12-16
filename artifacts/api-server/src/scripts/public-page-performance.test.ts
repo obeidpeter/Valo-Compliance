@@ -203,6 +203,7 @@ function fixtures() {
 function answerFor(data: ReturnType<typeof fixtures>, url: URL): unknown {
   const path = url.pathname.replace(/^\/api/, "");
   if (path === "/checker/questions") return { asOfDate: "2026-11-18", rules: [] };
+  if (path === "/public/bundles") return [];
   if (path === "/public/home") {
     const freePage = data.catalogue(
       new URL("http://localhost/api/public/catalogue?type=template&access=free"),

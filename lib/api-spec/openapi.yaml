@@ -137,6 +137,20 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/CustomerAIUsage" }
+  /public/bundles:
+    get:
+      operationId: listPublicBundles
+      tags: [public]
+      responses:
+        "200":
+          description: Active owner-approved bundles of released premium templates with savings metadata
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublicBundleOffer"
+        "429": { $ref: "#/components/responses/QuotaError" }
   /public/home:
     get:
       operationId: getPublicHome
@@ -3227,6 +3241,44 @@ components:
         featuredTemplates:
           type: array
           items: { $ref: "#/components/schemas/HomeFeaturedTemplate" }
+    PublicBundleTemplate:
+      type: object
+      required: [edition, slug, title, amountKobo]
+      properties:
+        edition: { type: string, format: uuid }
+        slug: { type: [string, "null"] }
+        title: { type: string }
+        amountKobo: { type: [integer, "null"] }
+    PublicBundleOffer:
+      type: object
+      required:
+        - id
+        - bundle
+        - title
+        - amountKobo
+        - currency
+        - licenceVersion
+        - licenceText
+        - taxTreatment
+        - retailAmountKobo
+        - savingsKobo
+        - savingsPercent
+        - templates
+      properties:
+        id: { type: string, format: uuid }
+        bundle: { type: string }
+        title: { type: string }
+        amountKobo: { type: integer }
+        currency: { type: string }
+        licenceVersion: { type: string }
+        licenceText: { type: string }
+        taxTreatment: { type: string }
+        retailAmountKobo: { type: [integer, "null"] }
+        savingsKobo: { type: [integer, "null"] }
+        savingsPercent: { type: [integer, "null"] }
+        templates:
+          type: array
+          items: { $ref: "#/components/schemas/PublicBundleTemplate" }
     DisputeHistory: {"type":"object","additionalProperties":false,"required":["id","action","reason","actorType","createdAt"],"properties":{"id":{"type":"string"},"action":{"type":"string"},"reason":{"type":"string"},"actorType":{"type":"string","enum":["customer","finance","worker"]},"createdAt":{"type":"string"}}}
     PaymentConcern: {"type":"object","additionalProperties":false,"required":["id","orderId","orderReference","message","status","latestReply","version","createdAt","updatedAt","history"],"properties":{"id":{"type":"string"},"orderId":{"type":"string"},"orderReference":{"type":"string"},"message":{"type":"string"},"status":{"type":"string","enum":["open","needs_information","responded","closed"]},"latestReply":{"type":["string","null"]},"version":{"type":"integer"},"createdAt":{"type":"string"},"updatedAt":{"type":"string"},"history":{"type":"array","items":{"$ref":"#/components/schemas/DisputeHistory"}}}}
     PaymentConcernInput: {"type":"object","additionalProperties":false,"required":["requestKey","message","acknowledgement"],"properties":{"requestKey":{"type":"string","format":"uuid"},"message":{"type":"string","minLength":20,"maxLength":2000},"acknowledgement":{"type":"boolean","enum":[true]}}}
