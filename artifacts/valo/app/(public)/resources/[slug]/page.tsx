@@ -12,11 +12,11 @@ import { practicalGuideJourney, guideFileParams } from "@/lib/practical-guide-jo
 import { metadataOrigin } from "@/lib/public-metadata";
 import { ResourceDetail } from "@/public-screens/resources";
 import { readForPage } from "@/server/page-api";
-import { detailPageMetadata } from "@/server/page-metadata";
+import { resourcePageMetadata } from "@/server/page-metadata";
 import { segment } from "@/server/public-api";
 type Params = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Params) {
-  return detailPageMetadata(`/resources/${encodeURIComponent((await params).slug)}`);
+  return resourcePageMetadata((await params).slug);
 }
 export default async function ResourcePage({ params }: Params) {
   const { slug } = await params;

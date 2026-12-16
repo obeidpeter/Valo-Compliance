@@ -67,6 +67,12 @@ test("six ordinary read routes reuse a passing check for their reads only, and p
     "/api/workspace/correction-notices",
     "/api/workspace/document-editions",
     "/api/workspace/edition-notices",
+    "/api/workspace/rule-notices",
+    "/api/workspace/sales",
+    "/api/workspace/sales/summary",
+    `/api/workspace/documents/${id}/form`,
+    "/api/workspace/form-templates",
+    "/api/workspace/messages",
     "/api/workspace/support-cases",
     `/api/workspace/support-cases/${id}`,
   ]) {

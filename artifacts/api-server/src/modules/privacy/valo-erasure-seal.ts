@@ -38,6 +38,23 @@ export function erasureEnvironmentForScope(scope: ErasureScope): ErasureEnvironm
   if (scope === "staging-application-content-erasure-v3") return "staging";
   return "development";
 }
+export function erasureStartWording(synthetic: boolean) {
+  return synthetic
+    ? {
+        resultScope:
+          "Development application erasure started; access revoked. Financial, support/privacy, audit, backup and external-provider scope remains unfulfilled.",
+        stepDetail: "Resumable synthetic erasure; no complete account/provider fulfilment is claimed.",
+      }
+    : {
+        resultScope:
+          "Application erasure started; access revoked. Financial, support/privacy, audit, backup and external-provider scope remains unfulfilled.",
+        stepDetail: "Resumable application erasure; no complete account/provider fulfilment is claimed.",
+      };
+}
+export function erasureCompletionScope(scope: ErasureScope, synthetic: boolean) {
+  const lead = synthetic ? "Scoped synthetic application rows erased" : "Scoped application rows erased";
+  return `${lead} under ${scope}; captured object/scratch deletes acknowledged with repeated late-write cleanup. Financial facts and authenticated minimal audit proof are retained pending retention-policy review, not statutory approval. Shared usage/safety/staff records, unlinked public intake, managed identity, historical AI processors, PSP and backups remain excluded or held; this is not complete account deletion.`;
+}
 export type ReplayState = {
   version: 1;
   cycleId: string;

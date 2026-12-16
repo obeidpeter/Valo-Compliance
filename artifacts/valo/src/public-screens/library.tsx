@@ -110,6 +110,7 @@ export function Library({
       enabled: true,
       queryKey: getListPublicCatalogueQueryKey(params),
       refetchInterval: (query) => (query.state.status === "error" ? false : 60000),
+      refetchIntervalInBackground: false,
       refetchOnWindowFocus: true,
       ...fromServer(serverResults),
     },

@@ -168,6 +168,7 @@ import type {
   ProfileInput,
   ProofRegister,
   PublicCoverage,
+  PublicHome,
   QuotaErrorResponse,
   RefundDecisionInput,
   RefundRecord,
@@ -1025,6 +1026,100 @@ export function useGetCustomerAIUsage<TData = Awaited<ReturnType<typeof getCusto
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetCustomerAIUsageQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetPublicHomeUrl = () => {
+
+
+
+
+  return `/api/public/home`
+}
+
+export const getPublicHome = async ( options?: Parameters<typeof customFetch>[1]): Promise<PublicHome> => {
+
+  return customFetch<PublicHome>(getGetPublicHomeUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicHomeQueryKey = () => {
+    return [
+    "getPublicHome"
+    ] as const;
+    }
+
+
+export const getGetPublicHomeQueryOptions = <TData = Awaited<ReturnType<typeof getPublicHome>>, TError = ErrorType<QuotaErrorResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicHome>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicHomeQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicHome>>> = ({ signal }) => getPublicHome({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicHome>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicHomeQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicHome>>>
+export type GetPublicHomeQueryError = ErrorType<QuotaErrorResponse>
+
+
+export function useGetPublicHome<TData = Awaited<ReturnType<typeof getPublicHome>>, TError = ErrorType<QuotaErrorResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicHome>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicHome>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicHome>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPublicHome<TData = Awaited<ReturnType<typeof getPublicHome>>, TError = ErrorType<QuotaErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicHome>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicHome>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicHome>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPublicHome<TData = Awaited<ReturnType<typeof getPublicHome>>, TError = ErrorType<QuotaErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicHome>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPublicHome<TData = Awaited<ReturnType<typeof getPublicHome>>, TError = ErrorType<QuotaErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicHome>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicHomeQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

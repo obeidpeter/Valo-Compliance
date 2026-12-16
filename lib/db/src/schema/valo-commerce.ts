@@ -251,6 +251,7 @@ export const valoOrders = pgTable(
     uniqueIndex("valo_order_provider_transaction_unique").on(t.providerTransactionId),
     index("valo_orders_workspace_created_idx").on(t.workspaceId, t.createdAt),
     index("valo_orders_status_created_idx").on(t.status, t.createdAt),
+    index("valo_orders_created_idx").on(t.createdAt),
     check("valo_orders_amount_kobo_check", sql`${t.amountKobo} > 0`),
     check("valo_orders_offer_check", sql`num_nonnulls(${t.priceId}, ${t.bundleId}) = 1`),
     check("valo_orders_currency_check", sql`${t.currency} = 'NGN'`),
@@ -443,6 +444,8 @@ export const valoRefundRequests = pgTable(
     uniqueIndex("valo_refund_provider_unique").on(t.providerId),
     index("valo_refund_queue_idx").on(t.status, t.nextAttemptAt),
     index("valo_refund_workspace_order_idx").on(t.workspaceId, t.orderId, t.createdAt),
+    index("valo_refund_requests_created_idx").on(t.createdAt),
+    index("valo_refund_requests_authorised_idx").on(t.authorisedAt),
     foreignKey({
       name: "valo_refund_order_tenant_fk",
       columns: [t.workspaceId, t.orderId],

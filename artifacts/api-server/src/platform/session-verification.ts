@@ -64,6 +64,11 @@ const CACHED_READ_ROUTES = [
   /^\/workspace\/correction-notices\/?$/,
   /^\/workspace\/document-editions\/?$/, // where each document's template edition stands
   /^\/workspace\/edition-notices\/?$/, // the notices of replaced and withdrawn editions
+  /^\/workspace\/rule-notices\/?$/, // notices of replaced and withdrawn requirement rules
+  /^\/workspace\/sales(\/summary)?\/?$/, // everyday read-only sales book list and summary
+  /^\/workspace\/documents\/[^/]+\/form\/?$/, // read-only guided form schema for a document
+  /^\/workspace\/form-templates\/?$/, // list of available guided form templates
+  /^\/workspace\/messages\/?$/, // read-only workspace message log
   /^\/workspace\/support-cases(\/[^/]+)?\/?$/,
 ].map((route) => new RegExp(route.source, "i"));
 

@@ -1,5 +1,17 @@
 # The public catalogue, templates, resources and coverage, and saved templates.
 paths:
+  /public/home:
+    get:
+      operationId: getPublicHome
+      tags: [public]
+      responses:
+        "200":
+          description: Composite public home page payload from live released content only
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicHome"
+        "429": { $ref: "#/components/responses/QuotaError" }
   /public/discovery:
     get:
       operationId: getPublicDiscovery
@@ -364,3 +376,23 @@ schemas:
       closest:
         type: boolean
         description: True when no item has every word of the search, and the items listed are the ones that have the most of its words (docs/architecture/public-search.md). Absent otherwise.
+  HomeFeaturedTemplate:
+    type: object
+    required: [item]
+    properties:
+      item: { $ref: "#/components/schemas/PublicItem" }
+      preview: { type: string }
+      licenceVersion: { type: string }
+  PublicHome:
+    type: object
+    required: [status, coverage, guidanceTopics, freeTemplatesTotal, featuredTemplates]
+    properties:
+      status: { $ref: "#/components/schemas/BuildStatus" }
+      coverage: { $ref: "#/components/schemas/PublicCoverage" }
+      guidanceTopics:
+        type: array
+        items: { $ref: "#/components/schemas/PublicItem" }
+      freeTemplatesTotal: { type: integer, minimum: 0 }
+      featuredTemplates:
+        type: array
+        items: { $ref: "#/components/schemas/HomeFeaturedTemplate" }

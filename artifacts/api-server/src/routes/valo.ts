@@ -8,6 +8,7 @@ import {
   GetContentRegisterResponse,
   GetPublicCoverageResponse,
   GetPublicDiscoveryResponse,
+  GetPublicHomeResponse,
   ListReleasedResourcesResponse,
   ListResourceSummariesResponse,
   ListResourceSummariesQueryParams,
@@ -64,6 +65,7 @@ import {
   createReleasedTemplateDraft,
   readReleasedMaster,
   liveCoverage,
+  publicHomeData,
   publishedTemplateCount,
   releasedResource,
   releasedResources,
@@ -131,6 +133,29 @@ router.use(ownerBundleRouter);
 router.use(ownerSettingRouter);
 router.use(ownerRefundPolicyRouter);
 router.use(supportOperationsRouter);
+router.get("/public/home", async (_req, res) => {
+  const state = readiness();
+  const home = await publicHomeData();
+  res.set("Cache-Control", "no-store");
+  res.json(
+    GetPublicHomeResponse.parse({
+      status: {
+        receivedRequirements: state.receivedFormalRequirements,
+        expectedRequirements: state.expectedFormalRequirements,
+        publishedTemplates: home.publishedTemplates,
+        p0Passed: false,
+        r2Unlocked: false,
+        livePaymentsEnabled: paymentsMode() === "live",
+        checkoutAvailable: paymentsMode() !== null,
+        ...publicRuntimeStatus(),
+      },
+      coverage: home.coverage,
+      guidanceTopics: home.guidanceTopics,
+      freeTemplatesTotal: home.freeTemplatesTotal,
+      featuredTemplates: home.featuredTemplates,
+    }),
+  );
+});
 router.get("/public/discovery", async (_req, res) => {
   res.set("Cache-Control", "no-store");
   res.json(GetPublicDiscoveryResponse.parse(await publicDiscovery()));

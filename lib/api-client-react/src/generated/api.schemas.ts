@@ -5,6 +5,20 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface BuildStatus {
+  receivedRequirements: number;
+  expectedRequirements: number;
+  publishedTemplates: number;
+  p0Passed: boolean;
+  r2Unlocked: boolean;
+  livePaymentsEnabled: boolean;
+  /** True for a web-only release without a background processor. */
+  backgroundJobsPaused?: boolean;
+  /** Whether hosted checkout is configured in the current environment's permitted payment mode. */
+  checkoutAvailable?: boolean;
+  notice: string;
+}
+
 export type RuleChangeKind = typeof RuleChangeKind[keyof typeof RuleChangeKind];
 
 
@@ -1035,6 +1049,21 @@ export interface CataloguePage {
   heldTemplates: number;
   /** True when no item has every word of the search, and the items listed are the ones that have the most of its words (docs/architecture/public-search.md). Absent otherwise. */
   closest?: boolean;
+}
+
+export interface HomeFeaturedTemplate {
+  item: PublicItem;
+  preview?: string;
+  licenceVersion?: string;
+}
+
+export interface PublicHome {
+  status: BuildStatus;
+  coverage: PublicCoverage;
+  guidanceTopics: PublicItem[];
+  /** @minimum 0 */
+  freeTemplatesTotal: number;
+  featuredTemplates: HomeFeaturedTemplate[];
 }
 
 export type DisputeHistoryActorType = typeof DisputeHistoryActorType[keyof typeof DisputeHistoryActorType];
@@ -4586,20 +4615,6 @@ export interface OperationalAlerts {
   active: OperationalAlert[];
   /** @maxItems 50 */
   changes: OperationalAlert[];
-}
-
-export interface BuildStatus {
-  receivedRequirements: number;
-  expectedRequirements: number;
-  publishedTemplates: number;
-  p0Passed: boolean;
-  r2Unlocked: boolean;
-  livePaymentsEnabled: boolean;
-  /** True for a web-only release without a background processor. */
-  backgroundJobsPaused?: boolean;
-  /** Whether hosted checkout is configured in the current environment's permitted payment mode. */
-  checkoutAvailable?: boolean;
-  notice: string;
 }
 
 export interface HealthStatus {

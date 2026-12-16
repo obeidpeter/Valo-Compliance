@@ -26,8 +26,20 @@ FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338
 WORKDIR /repo
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 NEXT_TELEMETRY_DISABLED=1
 RUN corepack enable && corepack prepare pnpm@10.26.1 --activate
-COPY . .
+# Copy dependency manifests first so frozen installs stay cached across application code edits.
+COPY .npmrc package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY artifacts/api-server/package.json ./artifacts/api-server/
+COPY artifacts/valo/package.json ./artifacts/valo/
+COPY lib/api-client-react/package.json ./lib/api-client-react/
+COPY lib/api-spec/package.json ./lib/api-spec/
+COPY lib/api-zod/package.json ./lib/api-zod/
+COPY lib/db/package.json ./lib/db/
+COPY lib/integrations-openai-ai-server/package.json ./lib/integrations-openai-ai-server/
+COPY lib/valo-core/package.json ./lib/valo-core/
+COPY lib/valo-records/package.json ./lib/valo-records/
+COPY scripts/package.json ./scripts/
 RUN pnpm install --frozen-lockfile
+COPY . .
 
 # The API bundle, then only the API's production dependencies, reinstalled offline
 # from the store the full install filled.

@@ -49,10 +49,25 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.24"
+          cache: false
+      - name: Cache Go toolchain binaries for secret scanner
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/bin
+            ~/go/pkg/mod
+          key: ${{ runner.os }}-gitleaks-v8.26.0
       - name: Install pinned open-source secret scanner
         run: |
-          go install github.com/zricethezav/gitleaks/v8@v8.26.0
+          command -v "$(go env GOPATH)/bin/gitleaks" >/dev/null || go install github.com/zricethezav/gitleaks/v8@v8.26.0
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Cache pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/pnpm/store
+          key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-
       - name: Install frozen dependencies and run detector canaries and scans
         run: |
           corepack enable
@@ -86,6 +101,11 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
+      - name: Cache pip packages for static scanner
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-semgrep-1.179.0
       - name: Install pinned open-source local scanner
         run: python -m pip install semgrep==1.179.0
       - name: Run canary and static security rules without cloud upload
@@ -131,6 +151,13 @@ jobs:
         run: |
           corepack enable
           corepack prepare pnpm@10.26.1 --activate
+      - name: Cache pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/pnpm/store
+          key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
       - name: Make the folder for this job's test results
@@ -182,6 +209,11 @@ jobs:
           sudo apt-get -o Acquire::Retries=3 install -y poppler-utils
       - name: Install LibreOffice, a second program that opens the Word files
         run: sudo apt-get -o Acquire::Retries=3 install -y libreoffice-writer-nogui
+      - name: Cache Playwright Chromium binaries
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-chromium-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install the locked Playwright Chromium
         run: |
           pnpm --filter @workspace/api-server exec playwright install --with-deps chromium
@@ -425,6 +457,13 @@ jobs:
         run: |
           corepack enable
           corepack prepare pnpm@10.26.1 --activate
+      - name: Cache pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/pnpm/store
+          key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
       - name: Make the folder for this job's test results
@@ -513,6 +552,11 @@ jobs:
       - name: Prove the real API refuses compressed and oversized JSON and keeps serving
         run: pnpm --filter @workspace/api-server test:valo-request-budget
       # Before the first step that renders: the next one asks the API for a receipt as a PDF, as its owner.
+      - name: Cache Playwright Chromium binaries
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-chromium-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install Chromium and independent PDF reader before actual render proofs
         run: |
           sudo apt-get -o Acquire::Retries=3 update
@@ -687,6 +731,13 @@ jobs:
         run: |
           corepack enable
           corepack prepare pnpm@10.26.1 --activate
+      - name: Cache pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/pnpm/store
+          key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
       - name: Name the previous release
@@ -759,6 +810,13 @@ jobs:
         run: |
           corepack enable
           corepack prepare pnpm@10.26.1 --activate
+      - name: Cache pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/pnpm/store
+          key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
       - name: Make the folder for this job's test results
@@ -767,6 +825,13 @@ jobs:
       # unreachable host (RFC 2606), so the identity provider's script never loads in the lab.
       - name: Build the web app with a synthetic identity key
         run: CLERK_PUBLISHABLE_KEY="pk_test_$(printf 'clerk.example.invalid$' | base64 -w0)" pnpm --filter @workspace/valo run build
+      - name: Cache Playwright browsers for web checks
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-all-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-chromium-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install the locked Playwright Chromium
         run: |
           pnpm --filter @workspace/api-server exec playwright install --with-deps chromium
@@ -825,6 +890,13 @@ jobs:
         run: |
           corepack enable
           corepack prepare pnpm@10.26.1 --activate
+      - name: Cache pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/pnpm/store
+          key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
       - name: Collect the test results each job recorded

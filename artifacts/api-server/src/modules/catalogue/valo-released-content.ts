@@ -110,7 +110,16 @@ export function guidePolicyStands(
 ) {
   return current.ownerApproved && releasedUnderHash === current.hash;
 }
+let liveReleasedInFlight: Promise<(typeof valoContentVersions.$inferSelect)[]> | null = null;
 export async function liveReleasedVersions() {
+  if (liveReleasedInFlight) return liveReleasedInFlight;
+  const pending = loadLiveReleasedVersions().finally(() => {
+    if (liveReleasedInFlight === pending) liveReleasedInFlight = null;
+  });
+  liveReleasedInFlight = pending;
+  return pending;
+}
+async function loadLiveReleasedVersions() {
   const { db, valoContentVersions, valoPublicationPolicies } = await import("@workspace/db");
   if (!allows("customer-features")) return [];
   const [currentPolicy, rows, released] = await Promise.all([
@@ -281,11 +290,10 @@ export async function publishedTemplateCount() {
 export function operationalPresentation(templateId: string) {
   return { summary: templateSummary(templateId) };
 }
-export async function liveCoverage() {
-  const [existing, manual] = await Promise.all([
-    liveReleasedVersions(),
-    releasedManualEntries({ summaryOnly: true }),
-  ]);
+function buildCoverage(
+  existing: readonly (typeof valoContentVersions.$inferSelect)[],
+  manual: Awaited<ReturnType<typeof releasedManualEntries>>,
+) {
   return coveragePlan([
     ...existing.map((row) => {
       const c = parsedBundleOf(row).candidate;
@@ -305,6 +313,13 @@ export async function liveCoverage() {
       sourceCheckedAt: row.sourceCheckedAt?.toISOString() ?? null,
     })),
   ]);
+}
+export async function liveCoverage() {
+  const [existing, manual] = await Promise.all([
+    liveReleasedVersions(),
+    releasedManualEntries({ summaryOnly: true }),
+  ]);
+  return buildCoverage(existing, manual);
 }
 export function projectReleasedCatalogue(
   rows: (typeof valoContentVersions.$inferSelect)[],
@@ -419,6 +434,96 @@ export async function releasedCatalogue(query: CatalogueQuery = {}) {
       (entry) => !reviewedIds.has(entry.id) && !manualTitles.has(entry.title.toLowerCase()),
     ).length,
   };
+}
+const FEATURED_HOME_NUMBERS = ["TPL-01", "TPL-02", "TPL-16", "TPL-29", "TPL-25", "TPL-40"] as const;
+
+function clipHomePreview(parts: readonly string[]) {
+  const text = parts.filter(Boolean).join(" ").trim();
+  if (!text) return undefined;
+  return text.length > 150
+    ? text
+        .slice(0, 147)
+        .replace(/\s+\S*$/, "")
+        .trimEnd() + "…"
+    : text;
+}
+
+/**
+ * Composite public home payload: reads released content and manual library summaries once instead of
+ * forcing the web server to make 11-12 separate public API calls per homepage render.
+ */
+export async function publicHomeData() {
+  const [all, manual] = await Promise.all([
+    liveReleasedVersions(),
+    releasedManualEntries({ summaryOnly: true }),
+  ]);
+  const projected = [...projectReleasedCatalogue(all), ...manual.map(manualCatalogue)];
+  const searchable = [...projected, ...directorySearchItems()];
+  const publishedTemplates =
+    all.filter((row) => parsedBundleOf(row).candidate.contentClass === "general_template").length +
+    manual.filter((row) => isManualTemplate(row.kind)).length;
+  const coverage = buildCoverage(all, manual);
+  const firstTopics = paginateReleasedItems(searchable, {
+    type: "guidance",
+    category: "Regulatory guidance",
+    page: 1,
+  });
+  const secondTopics =
+    firstTopics.total > firstTopics.items.length
+      ? paginateReleasedItems(searchable, {
+          type: "guidance",
+          category: "Regulatory guidance",
+          page: 2,
+        }).items
+      : [];
+  const guidanceTopics = [...firstTopics.items, ...secondTopics].map((item) => ({
+    ...item,
+    summary: publicSummary(item.summary),
+  }));
+  const freeTemplatesTotal = paginateReleasedItems(searchable, {
+    type: "template",
+    access: "free",
+  }).total;
+  const featuredPage = paginateReleasedItems(searchable, {
+    type: "template",
+    templateIds: FEATURED_HOME_NUMBERS.join(","),
+    sort: "recently_checked",
+  });
+  const featuredPrices = await approvedPricesForEditions(
+    featuredPage.items
+      .filter((item) => item.type === "template" && item.access === "premium")
+      .map((item) => item.id),
+  );
+  const featuredItems = featuredPage.items.map((item) => ({
+    ...item,
+    ...featuredPrices.get(item.id),
+    summary: publicSummary(item.summary),
+  }));
+  const featuredTemplates = (
+    await Promise.all(
+      FEATURED_HOME_NUMBERS.map(async (number) => {
+        const item = featuredItems.find(
+          (entry) => entry.type === "template" && entry.templateNumber === number,
+        );
+        if (!item) return null;
+        try {
+          const detail = await releasedTemplate(item.slug);
+          if (detail.id !== item.id) return null;
+          const preview = clipHomePreview(detail.preview);
+          const licenceVersion = detail.offer?.id === item.priceId ? detail.offer?.licenceVersion : undefined;
+          return {
+            item,
+            ...(preview ? { preview } : {}),
+            ...(licenceVersion ? { licenceVersion } : {}),
+          };
+        } catch (error) {
+          if (error instanceof ValoProblem && error.status === 404) return null;
+          return { item };
+        }
+      }),
+    )
+  ).filter((card): card is NonNullable<typeof card> => card !== null);
+  return { publishedTemplates, coverage, guidanceTopics, freeTemplatesTotal, featuredTemplates };
 }
 export async function releasedTemplate(slug: string) {
   if (slug.startsWith("manual-")) {
