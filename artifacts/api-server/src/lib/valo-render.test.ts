@@ -480,10 +480,11 @@ test("document text that tries to fetch a URL, read a local file or run script d
 
 // Forms v2, slice 3 (docs/architecture/forms-v2.md): the renderer prints a heading and a table's
 // header row for a form that fills a template's own wording. Each of the twelve v1 forms' HTML is
-// pinned here, with the RENDER_VERSION. Until version 9 the PDF was printed from this HTML, so a change to
-// how one of them printed changed its hash, and came with a new RENDER_VERSION. Version 6 left them unchanged: their lists have no
-// blank line. Version 7 prints the first row of their tables and of their totals as a heading row
-// (docs/architecture/editor.md), so the eight with a table changed; the four without one did not.
+// pinned here, with the RENDER_VERSION. Until version 9 the PDF was printed from this HTML, so a
+// change to how one of them printed changed its hash, and came with a new RENDER_VERSION. Version 6
+// left them unchanged: their lists have no blank line. Version 7 prints the first row of their tables
+// and of their totals as a heading row (docs/architecture/editor.md), so the eight with a table
+// changed; the four without one did not.
 // Version 8 keeps an amount or a number alone in a table's cell whole, on one line (found by the
 // golden samples, docs/architecture/acceptance-pack.md), so the five with one changed. Version 9 draws
 // each PDF without a browser and leaves the HTML as it was; its PDFs are pinned below.

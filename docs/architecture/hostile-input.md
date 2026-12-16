@@ -58,10 +58,10 @@ generic scans are not independent security acceptance."
   - The web app draws every text through React. Nothing in it uses `dangerouslySetInnerHTML`,
     `innerHTML` or an HTML sanitiser.
   - A guide's links are made only from https addresses among its verified sources.
-  - The PDF is drawn in Node by PDFKit from the page's description (since the owner's pull request 384
-    of 16 December 2026; before it, Chromium printed HTML in which every text was escaped, with scripts
-    off and every request the page made refused): it reads no HTML, runs no script and makes no request.
-    The Word file is built by a library that escapes its text.
+  - The PDF is drawn from HTML in which every text is escaped, with scripts off and every request the
+    page makes refused. (Since the owner's pull request 384 of 16 December 2026, PDFKit draws it in Node
+    from the page's description: it reads no HTML, runs no script and makes no request.) The Word file
+    is built by a library that escapes its text.
   - Tested: the renderer's tests store markup, local-file and metadata addresses in a document, and
     find them inert in the PDF and the Word file.
   - Not tested: no test stores markup through the API and then draws it on a screen.

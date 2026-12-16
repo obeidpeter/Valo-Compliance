@@ -53,7 +53,7 @@ Run `pnpm --filter @workspace/scripts valo:readiness` for the machine-readable r
 - Preserve all original requirement IDs and exact acceptance text; never infer acceptance from source inventory, a filename or a model verdict.
 - R1 gates must pass before R2; R3 is excluded.
 - No public launch, live payments, recurring billing, real confidential customer data, plan purchases or paid hosting commitments without explicit approvals.
-- Use Next.js, TypeScript, Tailwind, PostgreSQL, Drizzle, Clerk, private storage, separate pg-boss workers, DOCX/Chromium PDF, Paystack sandbox, email and server AI unless the owner approves a documented alternative. PDFs are drawn with PDFKit instead, as the owner's pull request 384 changed them (decision 0023).
+- Use Next.js, TypeScript, Tailwind, PostgreSQL, Drizzle, Clerk, private storage, separate pg-boss workers, DOCX/Chromium PDF, Paystack sandbox, email and server AI unless the owner approves a documented alternative.
 - Never label catalogue titles as published documents or synthetic fixtures as integration success.
 
 ## Gotchas

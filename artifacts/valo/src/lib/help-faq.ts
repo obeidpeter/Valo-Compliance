@@ -22,7 +22,7 @@ export function helpFaqEntries(): HelpFaqEntry[] {
     {
       question: "Can I download my document as a PDF or Word file?",
       answer: paused
-        ? "Open the saved draft in My documents. Make a Word file or a PDF, or download a file that is already ready. For a blank starting file, open Templates and check the edition’s available formats."
+        ? "Open the saved draft in My documents. Make a Word file or a PDF, use Print preview, or download a file that is already ready. For a blank starting file, open Templates and check the edition’s available formats."
         : "Open the saved draft in My documents. Choose an available format and check the export status before downloading. For a blank starting file, open Templates and check the edition’s available formats.",
     },
     {

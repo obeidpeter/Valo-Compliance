@@ -305,7 +305,7 @@
         "SEC-003",
         "SEC-004"
       ],
-      "control": "Text is limited before it reaches a context that could act on it: the schemas cap each text's length, a NUL character is refused, the PDF renderer draws text as text and loads nothing, and the SQL driver binds it.",
+      "control": "Text is limited before it reaches a context that could act on it: the schemas cap each text's length, a NUL character is refused, the renderer writes text only as text, never as markup, and loads nothing, and the SQL driver binds it.",
       "code": [
         "artifacts/api-server/src/platform/request-complexity.ts",
         "artifacts/api-server/src/lib/valo-render.ts"

@@ -38,7 +38,7 @@ The script automatically:
 
 **Operational notes for `staging` vs. `$0` public launch on Autoscale:**
 - **Sign-in keys & test-email scope:** Supply a matching Clerk test pair (`CLERK_PUBLISHABLE_KEY=pk_test_...` and `CLERK_SECRET_KEY=sk_test_...`) before building so `/workspace/*` loads cleanly. In `staging`, `admitsIdentity()` intentionally restricts workspace sign-in to RFC 2606 / `.test` synthetic emails (`@example.com`, `@example.org`, `.test`) so real personal emails never enter staging.
-- **Catalogue scope:** An empty `staging` database serves all 12 built-in guided document starters, the Requirements Checker, Tasks & Reminders, built-in industries/services, and inline `.docx` exports immediately, while `/library` holds 0 promoted articles/templates (because `valo_import_catalogue_release` is restricted to `production-rehearsal`).
+- **Catalogue scope:** An empty `staging` database serves all 12 built-in guided document starters, the Requirements Checker, Tasks & Reminders, built-in industries/services, and inline Word (`.docx`) and PDF exports immediately, while `/library` holds 0 promoted articles/templates (because `valo_import_catalogue_release` is restricted to `production-rehearsal`).
 - **Moving to `$0` public Production Autoscale:** When ready to serve real emails and the signed 122-item catalogue (82 guides + 40 templates) at `$0` extra cost (with paid checkout, Customer AI, email, and the Reserved VM worker still off), complete the 7 checks in [launch-checklist.md](launch-checklist.md), record `LAUNCH_APPROVAL`, run `production-bootstrap --launch-production`, and republish on Autoscale with `VALO_ENVIRONMENT=production`.
 
 ## 1. Select the release and the host
