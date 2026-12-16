@@ -30,7 +30,7 @@
     "class-variance-authority": "catalog:",
     "clsx": "catalog:",
     "lucide-react": "catalog:",
-    "next": "^15.5.29",
+    "next": "^16.5.1",
     "postcss": "^8.5.32",
     "react": "~19.2.9",
     "react-dom": "~19.2.9",
