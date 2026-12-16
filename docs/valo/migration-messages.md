@@ -111,7 +111,8 @@ looks for the tables first:
 **No report arrives unless the owner sets it up.** The webhook is off unless
 `VALO_EMAIL_WEBHOOK_SECRET` holds the provider's signing secret, and the provider sends nothing until the
 webhook's address is entered there. Both are the owner's to do (the design's point 1). Only the
-reminders' development mailer sends through the provider, to one test address, so only a reminder can have
+reminders' development mailer, to one test address, and the Resend sender, where the owner chose it, send
+through the provider, so only a reminder, or a message or support email the Resend sender took, can have
 a report.
 
 1. Confirm the database is at the message grants migration:
@@ -263,8 +264,8 @@ that is owed such a message answers with an error. So apply both in one sitting.
 
 **The first run catches up a week.** Once both are applied, the task records a day for each workspace
 with a correction, a changed requirement or a withdrawn template in the last seven days, one message for
-each day. No message reaches anyone: with no sender set each waits as `held`, and with the stand-in each
-is recorded as not emailed.
+each day. With no sender set each waits as `held`, and with the stand-in each is recorded as not emailed.
+Only where the owner chose the Resend sender is each emailed, within its limits (the design, part 2).
 
 1. Confirm the database is at the suppression check migration:
    `SELECT to_regprocedure('valo_email_address_suppressed(text[], text[])')` is not null, and

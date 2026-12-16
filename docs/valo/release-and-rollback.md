@@ -338,7 +338,8 @@ row it changed until its transaction ends. Apply the migrations (see
 own, and no write to a history waits on another's digest.
 
 A message that stays `held` in `valo_messages` says why in its `reason`. `SENDER_NOT_CONFIGURED` means
-the worker has no sender: `VALO_MESSAGE_SENDER` is unset, as it is unless a stand-in is wanted.
+the worker has no sender: `VALO_MESSAGE_SENDER` is unset, as it is unless the owner chooses the stand-in
+or the Resend sender.
 `MESSAGES_PAUSED` means the staff safety pause on sending is on. Neither is a fault, and the message is
 offered once the cause is gone. A `failed` message was offered five times and not taken, or its sender
 could no longer tell a retry from a new message; it raises `FAILED_MESSAGES_DETECTED` for a day. The
@@ -349,7 +350,7 @@ production, and no one in production until the owner approves live email (see
 
 What the email provider reports about a message it took arrives at `POST /api/webhooks/email`, which
 answers 503 unless `VALO_EMAIL_WEBHOOK_SECRET` is set and the runtime is development, staging, or a
-production with live email approved. A report whose
+launched production with live email approved. A report whose
 signature fails is logged as `email.signature_rejected` and counted for `SIGNATURE_FAILURES_DETECTED`,
 with the payment webhook's: check that the secret is the one the provider shows for this webhook. A
 signed report Valo cannot read is logged as `email.event_unreadable`, and means the provider's form has

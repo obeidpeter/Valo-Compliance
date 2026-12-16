@@ -592,8 +592,8 @@ Built (slice 4b), a reply by email to someone who cannot sign in, behind the own
 - **"Enquiry received" says whether a reply may come by email**: the acknowledgement's `replyByEmail`,
   true only while the switch allows replies and a sender that sends real email is set up. The Resend
   sender is one (part 2); with the stand-in, or no sender, the person is told that Valo does not send
-  replies by email. The form's own sentence before it is sent says that too, whatever the switch, so it
-  must change before the owner sets the switch where the Resend sender sends (the owner's point 3).
+  replies by email. The form's own sentence before it is sent cannot know which holds, so since 16
+  December 2026 it says only that Valo says, once the message is saved, whether a reply may come by email.
 - **The processing inventory** lists the new table under support, with what it holds. Before the switch
   is set where a sender sends real email, the privacy notice must say that the address and the reply go
   to the email service; its words are the privacy owner's.
@@ -613,8 +613,9 @@ To write to Valo again, use the contact page: https://valo.example/contact
 You receive this message because a request was sent to Valo with this address. It is a reply to that request, so it has no unsubscribe link.
 ```
 
-Built (slice 4c), the daily message to the support role's members, against the stand-in sender. No
-message reaches anyone:
+Built (slice 4c), the daily message to the support role's members, against the stand-in sender, which
+sends it to no one. Through the Resend sender it goes to each member's verified address, within that
+sender's limits (part 2):
 - **Who is owed it.** Each member of support staff: an active, unexpired assignment to the support role,
   as a support action needs. Content, finance, privacy and system staff are not.
 - **When** (`oweSupportDigests`, in the worker's messages task each minute). From 08:00 on a Lagos clock,
@@ -663,7 +664,8 @@ You receive this message because you are a member of Valo's support staff. It co
   well as the notice showing there.
 - **One a day.** Several notices on one day are sent as one message.
 
-Built (slice 5), against the stand-in sender. No message reaches anyone:
+Built (slice 5), against the stand-in sender, which sends it to no one. Through the Resend sender it goes
+to the owner's verified address, within that sender's limits (part 2):
 - **Which notices are emailed** (`modules/messages/valo-notice-digests.ts`). No notice carries a mark
   saying that it is material, as the design above supposed, so the kind of notice decides:
   - every correction notice: one of the workspace's tasks, saved results, documents or purchases used

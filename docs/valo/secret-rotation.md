@@ -163,6 +163,19 @@ no restart is needed.
   webhook may be signed with, so it rotates with an overlap. Add the new secret to the list, restart,
   move the provider to it, then remove the old one. In an emergency, remove the old one at once:
   webhooks signed with it are refused until the provider signs with the new one.
+- **`RESEND_API_KEY`** (the worker, and the API, which reads the worker's sender settings to say whether a
+  reply may come by email): the email provider's key (`re_…`), read only where `VALO_MESSAGE_SENDER=resend`
+  chooses the Resend sender ([messages](../architecture/messages.md), part 2). The reminders' development
+  mailer does not use it. To rotate, make a new key in the provider's dashboard, store it, restart the worker
+  and the API, check that a message is taken, then delete the old key there. In an emergency, delete the old
+  key there first: until the new one is stored, the provider refuses each message. The worker offers it
+  again, as after any refusal, and one still refused when its attempts or its 23 hours run out fails, for
+  staff to see.
+- **`VALO_EMAIL_WEBHOOK_SECRET`** (the API): a comma-separated list of the email provider's `whsec_` signing
+  secrets for its delivery reports, any of which a report may be signed with, so it rotates with an overlap,
+  as Paystack's does. Add the new secret to the list, restart, move the provider to it, then remove the old
+  one. In an emergency, remove the old one at once: reports signed with it are refused until the provider
+  signs with the new one. Unset, the webhook answers that it is not set up.
 - **`AI_INTEGRATIONS_OPENAI_API_KEY`**: provided and rotated by Replit's AI integrations. No AI call runs
   without the owner's approval.
 - **`VALO_WORKER_MONITOR_URL`** and **`VALO_OPERATIONS_MONITOR_URL`** (the worker): the monitoring

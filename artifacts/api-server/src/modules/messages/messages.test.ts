@@ -362,7 +362,8 @@ test("support may email a reply to someone who could not sign in only while the 
   for (const value of ["", "on", "true", "yes", "Allowed", " allowed", "allowed "])
     assert.equal(accessRepliesAllowed({ VALO_ACCESS_REPLIES: value }), false, value);
   assert.equal(accessRepliesAllowed({ VALO_ACCESS_REPLIES: "allowed" }), true);
-  // The stand-in sends nothing, a setting the worker refuses sends nothing, and no other sender exists yet.
+  // The stand-in sends nothing, and neither does a setting the worker refuses, such as `resend` without its
+  // key and sender address. resend-sender.test.ts holds the configured Resend sender to sending real email.
   for (const env of [
     { NODE_ENV: "development" },
     { NODE_ENV: "development", VALO_MESSAGE_SENDER: "stand-in" },

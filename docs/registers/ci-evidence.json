@@ -5781,7 +5781,7 @@
       "job": "foundation",
       "file": "artifacts/api-server/src/modules/messages/messages.test.ts",
       "test": "the worker's sender is the stand-in only when its setting says so, and never in production (WRK-003)",
-      "proves": "The messages task has no sender unless its setting names the stand-in, which sends nothing; any other value, and the stand-in in production, is refused. No sender that reaches a real address exists."
+      "proves": "The messages task has no sender unless its setting names one. The stand-in, which sends nothing, is refused in production, and `resend` without its key and sender address, like any other value, is refused."
     },
     {
       "requirement": "WRK-003",
@@ -5823,7 +5823,7 @@
       "job": "postgres",
       "file": "artifacts/api-server/src/routes/valo-email-webhook.integration.test.ts",
       "test": "the email webhook keeps a signed report once, with no address, and takes nothing unsigned, stale or unset (WRK-003, SEC-008)",
-      "proves": "Over real HTTP against the real application and PostgreSQL, the email webhook answers that it is not set up until its signing secret is set, and outside a development runtime. With a secret the test makes, it keeps a report the test signs before it answers, once however often it is delivered, with nothing of the address, the subject or the provider's words in the row, and for a bounce called permanent a keyed checksum of the address, which a report of delivery does not have; it keeps nothing of an event saying a message was handed over, opened or a link followed, or of a signed event it cannot read; and it refuses a compressed or oversized body. No email service sent anything here."
+      "proves": "Over real HTTP against the real application and PostgreSQL, the email webhook answers that it is not set up until its signing secret is set, and where the runtime takes no reports, such as a development runtime carrying a deployment's marker. With a secret the test makes, it keeps a report the test signs before it answers, once however often it is delivered, with nothing of the address, the subject or the provider's words in the row, and for a bounce called permanent a keyed checksum of the address, which a report of delivery does not have; it keeps nothing of an event saying a message was handed over, opened or a link followed, or of a signed event it cannot read; and it refuses a compressed or oversized body. No email service sent anything here."
     },
     {
       "requirement": "WRK-003",
@@ -7937,7 +7937,7 @@
       "job": "foundation",
       "file": "artifacts/api-server/src/modules/messages/messages.test.ts",
       "test": "support may email a reply to someone who could not sign in only while the owner's switch says so, and the person is told one may come only once a sender sends real email (SRV-002)",
-      "proves": "Replies by email are allowed only by the switch's exact word, and the person is told a reply may come by email only once a sender other than the stand-in is configured, which none is."
+      "proves": "Replies by email are allowed only by the switch's exact word, and the person is told a reply may come by email only once a sender other than the stand-in is configured, which none of the test's settings is."
     },
     {
       "requirement": "SRV-002",
