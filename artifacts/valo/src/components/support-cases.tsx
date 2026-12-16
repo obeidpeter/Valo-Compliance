@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccountEpoch } from "./account-state-boundary";
 import { ConfirmDialog } from "./confirm-dialog";
@@ -48,16 +48,19 @@ export function SupportDraftGuard({ dirty, onDiscard }: { dirty: boolean; onDisc
 export function SupportMessages({
   messages,
   staff = false,
+  headingLevel = 3,
 }: {
   messages: SupportMessage[];
   staff?: boolean;
+  headingLevel?: 3 | 4;
 }) {
   // The customer endpoint excludes internal messages; this also prevents an
   // unexpected internal message from being rendered by the customer component.
   const visible = staff ? messages : messages.filter((message) => message.visibility === "customer");
+  const Heading = headingLevel === 4 ? "h4" : "h3";
   return (
     <section aria-label={staff ? "Case conversation and saved notes" : "Case conversation"}>
-      <h3 className="text-sm font-semibold">Conversation</h3>
+      <Heading className="text-sm font-semibold">Conversation</Heading>
       {!visible.length ? (
         <p className="mt-2 text-sm text-muted-foreground">
           {staff ? "No replies have been saved yet." : "No replies yet."}
@@ -358,7 +361,7 @@ export function CustomerSupportCases({ withForm = false }: { withForm?: boolean 
                 A reply here is not an appointment or a professional review. Nothing is emailed, and your
                 request is not passed to anyone outside Valo.
               </p>
-              <SupportMessages messages={detail.data.messages} />
+              <SupportMessages messages={detail.data.messages} headingLevel={4} />
               <div
                 className="flex flex-wrap items-center gap-3"
                 role="group"
@@ -415,7 +418,11 @@ export function CustomerSupportCases({ withForm = false }: { withForm?: boolean 
                   {row.status === "resolved" && " Adding information opens this resolved request again."}
                 </p>
                 <div className="flex flex-wrap gap-3">
-                  <button className="btn btn-primary btn-sm" disabled={locked || body.trim().length < 8}>
+                  <button
+                    type="submit"
+                    className="btn btn-primary btn-sm"
+                    disabled={locked || body.trim().length < 8}
+                  >
                     {mutation.isPending ? "Saving reply…" : "Save reply"}
                   </button>
                   <button

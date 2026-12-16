@@ -145,7 +145,7 @@ export default function StaffPage() {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
-      if (target && /INPUT|TEXTAREA|SELECT/.test(target.tagName)) return;
+      if (target && (/INPUT|TEXTAREA|SELECT/.test(target.tagName) || target.isContentEditable)) return;
       if (!filterRef.current) return;
       event.preventDefault();
       filterRef.current.focus();
@@ -187,10 +187,10 @@ export default function StaffPage() {
             disabled={lockedByDirty && area !== a.v}
             onClick={() => setArea(a.v)}
             className={cn(
-              "rounded-full border px-4 py-1.5 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+              "min-h-11 rounded-full border px-4 py-2 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
               area === a.v
                 ? "border-foreground bg-foreground text-background"
-                : "border-border hover:bg-secondary",
+                : "border-input hover:bg-secondary",
             )}
             data-testid={"tab-staff-" + a.v}
           >
@@ -222,7 +222,8 @@ export default function StaffPage() {
           <Skel className="h-48" />
         ) : status === 401 ? (
           <EmptyState
-            mark={<Lock className="h-5 w-5 text-muted-foreground" />}
+            headingLevel={2}
+            mark={<Lock className="h-5 w-5 text-muted-foreground" aria-hidden="true" />}
             title="Sign in required"
             action={
               <Link href="/sign-in" className="btn btn-primary">
@@ -234,7 +235,8 @@ export default function StaffPage() {
           </EmptyState>
         ) : mfa ? (
           <EmptyState
-            mark={<KeyRound className="h-5 w-5 text-muted-foreground" />}
+            headingLevel={2}
+            mark={<KeyRound className="h-5 w-5 text-muted-foreground" aria-hidden="true" />}
             title="Recent verification needed"
             action={
               <Suspense fallback={<Skel className="h-10 w-40" />}>
@@ -246,7 +248,8 @@ export default function StaffPage() {
           </EmptyState>
         ) : status === 403 ? (
           <EmptyState
-            mark={<ShieldAlert className="h-5 w-5 text-muted-foreground" />}
+            headingLevel={2}
+            mark={<ShieldAlert className="h-5 w-5 text-muted-foreground" aria-hidden="true" />}
             title={`${AREAS.find((a) => a.v === area)?.l} permission required`}
             action={
               <Link href="/workspace" className="btn btn-ghost">
@@ -283,27 +286,70 @@ export default function StaffPage() {
                 {/* Keep panels mounted during MFA re-verification (keepEditors === true) so a 15s
                     background poll never wipes unsaved form work; 401 and non-MFA 403 unmount all. */}
                 <div hidden={!unlocked} aria-hidden={!unlocked || undefined}>
-                  {area === "finance" && <FinanceRefunds />}
-                  {area === "system" && <OperationalAlerts />}
-                  {area === "system" && <StaffRoleAdministration />}
-                  {area === "system" && <AuditHistory />}
-                  {area === "content" && <RetainedDrafts />}
-                  {(area === "content" || area === "system") && (
-                    <SourceSafetyControls key={area} area={area} />
+                  {area === "system" && (
+                    <nav
+                      aria-label="Jump to system controls"
+                      className="mt-5 flex flex-wrap gap-2 rounded-xl border border-border bg-card p-3 text-xs"
+                    >
+                      <a href="#staff-system-alerts" className="btn btn-ghost btn-sm !px-3 text-xs">
+                        Alerts
+                      </a>
+                      <a href="#staff-system-pauses" className="btn btn-ghost btn-sm !px-3 text-xs">
+                        Service pauses
+                      </a>
+                      <a href="#staff-system-roles" className="btn btn-ghost btn-sm !px-3 text-xs">
+                        Staff roles
+                      </a>
+                      <a href="#staff-system-audit" className="btn btn-ghost btn-sm !px-3 text-xs">
+                        Audit history
+                      </a>
+                      <a href="#staff-system-owner" className="btn btn-ghost btn-sm !px-3 text-xs">
+                        Owner sign-offs &amp; pricing
+                      </a>
+                    </nav>
                   )}
+                  {area === "finance" && <FinanceRefunds />}
+                  {area === "system" && (
+                    <div id="staff-system-alerts" className="scroll-mt-24">
+                      <OperationalAlerts />
+                    </div>
+                  )}
+                  {area === "system" && (
+                    <div id="staff-system-pauses" className="scroll-mt-24">
+                      <SourceSafetyControls key={area} area={area} />
+                    </div>
+                  )}
+                  {area === "system" && (
+                    <div id="staff-system-roles" className="scroll-mt-24">
+                      <StaffRoleAdministration />
+                    </div>
+                  )}
+                  {area === "system" && (
+                    <div id="staff-system-audit" className="scroll-mt-24">
+                      <AuditHistory />
+                    </div>
+                  )}
+                  {area === "content" && <RetainedDrafts />}
+                  {area === "content" && <SourceSafetyControls key={area} area={area} />}
                   {area === "content" && <ReviewQueue mode="content" />}
                   {area === "content" && <SourceRegister />}
-                  {area === "system" && <OwnerRegulatoryGuidance />}
-                  {area === "system" && <OwnerCheckerRules />}
-                  {area === "system" && <OwnerReviewedGuides />}
-                  {area === "system" && <OwnerPrices />}
-                  {area === "system" && <OwnerBundles />}
-                  {area === "system" && <OwnerSettings />}
-                  {area === "system" && <OwnerRefundPolicy />}
-                  {area === "system" && <ReviewQueue mode="owner" />}
+                  {area === "system" && (
+                    <div id="staff-system-owner" className="scroll-mt-24">
+                      <OwnerRegulatoryGuidance />
+                      <OwnerCheckerRules />
+                      <OwnerReviewedGuides />
+                      <OwnerPrices />
+                      <OwnerBundles />
+                      <OwnerSettings />
+                      <OwnerRefundPolicy />
+                      <ReviewQueue mode="owner" />
+                    </div>
+                  )}
                   {area === "content" && (
                     <details className="mt-6">
-                      <summary className="cursor-pointer">Previously prepared review candidates</summary>
+                      <summary className="min-h-10 cursor-pointer py-2">
+                        Previously prepared review candidates ({(q.data.preparedCandidates ?? []).length})
+                      </summary>
                       <PreparedCandidates candidates={q.data.preparedCandidates ?? []} />
                     </details>
                   )}
@@ -348,7 +394,7 @@ export default function StaffPage() {
                       />
                     </div>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <span>
+                      <span role="status" aria-live="polite">
                         Showing {filteredRecords.length} of {records.length}
                       </span>
                       {tableFilter.trim() && (
@@ -363,46 +409,60 @@ export default function StaffPage() {
                     </div>
                   </div>
                 )}
-                <div className="overflow-x-auto rounded-2xl border border-border">
-                  <table className="w-full text-left text-sm">
-                    <thead className="bg-secondary">
-                      <tr>
-                        {cols.map((c) => (
-                          <th key={c} scope="col" className="px-4 py-2.5 text-xs font-medium">
-                            {formatStaffColumn(c)}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border bg-card">
-                      {filteredRecords.map((r, i) => (
-                        <tr key={String(r.id ?? r.reference ?? i)}>
-                          {cols.map((c) => {
-                            const formatted = formatStaffCell(r[c]);
-                            return (
-                              <td key={c} className="max-w-xs px-4 py-2.5 align-top">
-                                {formatted.detail ? (
-                                  <details>
-                                    <summary className="cursor-pointer font-medium text-primary underline underline-offset-4">
-                                      {formatted.summary}
-                                    </summary>
-                                    <pre className="mt-2 max-h-48 overflow-auto rounded-lg bg-sidebar p-2 font-mono text-xs">
-                                      {formatted.detail}
-                                    </pre>
-                                  </details>
-                                ) : (
-                                  <span className="block truncate" title={formatted.summary}>
-                                    {formatted.summary}
-                                  </span>
-                                )}
-                              </td>
-                            );
-                          })}
+                {filteredRecords.length === 0 ? (
+                  <p
+                    role="status"
+                    className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground"
+                  >
+                    No records match &ldquo;{tableFilter.trim()}&rdquo;.
+                  </p>
+                ) : (
+                  <div
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Staff records table"
+                    className="overflow-x-auto rounded-2xl border border-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    <table className="w-full text-left text-sm">
+                      <thead className="bg-secondary">
+                        <tr>
+                          {cols.map((c) => (
+                            <th key={c} scope="col" className="px-4 py-2.5 text-xs font-medium">
+                              {formatStaffColumn(c)}
+                            </th>
+                          ))}
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-border bg-card">
+                        {filteredRecords.map((r, i) => (
+                          <tr key={String(r.id ?? r.reference ?? i)}>
+                            {cols.map((c) => {
+                              const formatted = formatStaffCell(r[c]);
+                              return (
+                                <td key={c} className="max-w-xs px-4 py-2.5 align-top">
+                                  {formatted.detail ? (
+                                    <details>
+                                      <summary className="cursor-pointer font-medium text-primary underline underline-offset-4">
+                                        {formatted.summary}
+                                      </summary>
+                                      <pre className="mt-2 max-h-48 overflow-auto rounded-lg bg-sidebar p-2 font-mono text-xs">
+                                        {formatted.detail}
+                                      </pre>
+                                    </details>
+                                  ) : (
+                                    <span className="block truncate" title={formatted.summary}>
+                                      {formatted.summary}
+                                    </span>
+                                  )}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             )}
           </>

@@ -88,7 +88,7 @@ export function RelatedGuidesPicker({
         <label className="text-sm font-medium">
           Find a guide by its title
           <input
-            className="mt-1 block w-full rounded-lg border border-border bg-background p-2 text-base"
+            className="field mt-1"
             type="search"
             value={query}
             maxLength={140}
@@ -96,6 +96,28 @@ export function RelatedGuidesPicker({
             data-testid="input-related-search"
           />
         </label>
+      )}
+      {value.length < 6 && q.length >= 2 && search.isFetching && (
+        <p className="text-sm text-muted-foreground" role="status">
+          Searching guides…
+        </p>
+      )}
+      {value.length < 6 && q.length >= 2 && search.isError && (
+        <p className="text-sm text-destructive" role="alert">
+          Could not search guides right now.{" "}
+          <button
+            type="button"
+            className="underline underline-offset-2"
+            onClick={() => void search.refetch()}
+          >
+            Try again
+          </button>
+        </p>
+      )}
+      {value.length < 6 && q.length >= 2 && search.isSuccess && !search.isFetching && found.length === 0 && (
+        <p className="text-sm text-muted-foreground" role="status">
+          No matching guides or articles found for “{q}”.
+        </p>
       )}
       {value.length < 6 && found.length > 0 && (
         <ul className="grid gap-1 text-sm" data-testid="list-related-found">

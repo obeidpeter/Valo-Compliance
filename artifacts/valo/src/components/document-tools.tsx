@@ -43,9 +43,7 @@ const layouts: DocumentStationery["layout"][] = ["classic", "band", "letterhead"
 export function DocumentTools(props: Props) {
   const [open, setOpen] = useState(false);
   const st = props.content.formatting.stationery;
-  const brandStatus = st
-    ? `Letterhead: ${colourLabels[st.colour]} · ${st.layout}`
-    : "No letterhead set";
+  const brandStatus = st ? `Letterhead: ${colourLabels[st.colour]} · ${st.layout}` : "No letterhead set";
   return (
     <details
       open={open}

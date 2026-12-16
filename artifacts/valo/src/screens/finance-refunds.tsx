@@ -18,14 +18,17 @@ import { siteOrdersInTestMode } from "@/lib/order-status-words";
 function RefundCard({ row, refresh }: { row: RefundRecord; refresh: () => Promise<unknown> }) {
   const [reason, setReason] = useState(""),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState<string | null>(null);
-  async function run(action: () => Promise<unknown>) {
+    [error, setError] = useState<string | null>(null),
+    [notice, setNotice] = useState("");
+  async function run(action: () => Promise<unknown>, successMessage: string) {
     setBusy(true);
     setError(null);
+    setNotice("");
     try {
       await action();
       setReason("");
       await refresh();
+      setNotice(successMessage);
     } catch (e) {
       setError(describeError(e).message);
     } finally {
@@ -60,7 +63,7 @@ function RefundCard({ row, refresh }: { row: RefundRecord; refresh: () => Promis
       )}
       {row.status === "requested" && (
         <form onSubmit={(e) => e.preventDefault()}>
-          <label className="block text-sm" htmlFor={`decision-${row.id}`}>
+          <label className="block text-sm font-medium" htmlFor={`decision-${row.id}`}>
             Reason shared with the customer
           </label>
           <textarea
@@ -69,9 +72,13 @@ function RefundCard({ row, refresh }: { row: RefundRecord; refresh: () => Promis
             required
             minLength={10}
             maxLength={1500}
+            aria-describedby={`decision-hint-${row.id}`}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />
+          <p id={`decision-hint-${row.id}`} className="mb-3 text-xs text-muted-foreground">
+            At least 10 characters ({reason.trim().length}/10 min).
+          </p>
           <div className="flex flex-wrap gap-2">
             {(["approve", "reject"] as const).map((decision) => (
               <button
@@ -80,8 +87,9 @@ function RefundCard({ row, refresh }: { row: RefundRecord; refresh: () => Promis
                 className="btn btn-secondary"
                 disabled={busy || reason.trim().length < 10}
                 onClick={() =>
-                  void run(() =>
-                    decideFinanceRefund(row.id, { decision, reason, expectedVersion: row.version }),
+                  void run(
+                    () => decideFinanceRefund(row.id, { decision, reason, expectedVersion: row.version }),
+                    decision === "approve" ? "Refund authorization recorded." : "Refund request rejected.",
                   )
                 }
               >
@@ -97,18 +105,19 @@ function RefundCard({ row, refresh }: { row: RefundRecord; refresh: () => Promis
       )}
       {!["requested", "rejected"].includes(row.status) && (
         <button
+          type="button"
           className="btn btn-secondary mt-3"
           disabled={busy}
-          onClick={() => void run(() => reconcileFinanceRefund(row.id, {}))}
+          onClick={() =>
+            void run(() => reconcileFinanceRefund(row.id, {}), "Refund status re-checked with provider.")
+          }
         >
           Reconcile original refund reference
         </button>
       )}
-      {busy && (
-        <p className="mt-2 text-sm" role="status">
-          Saving or checking…
-        </p>
-      )}
+      <p className={busy || notice ? "mt-2 text-sm" : "sr-only"} role="status" aria-live="polite">
+        {busy ? "Saving or checking…" : notice}
+      </p>
       {error && (
         <p className="mt-2 text-sm text-destructive" role="alert">
           {error}

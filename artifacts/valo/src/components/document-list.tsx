@@ -327,7 +327,8 @@ export function DocumentList({
               data-testid="status-document-hidden"
             >
               <span>
-                Hidden &ldquo;{lastHidden.title}&rdquo; in this browser only. Your saved document was not deleted.
+                Hidden &ldquo;{lastHidden.title}&rdquo; in this browser only. Your saved document was not
+                deleted.
               </span>
               <button
                 type="button"

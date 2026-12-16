@@ -27,9 +27,9 @@ export default function NewDocumentPage() {
         <p className="eyebrow">Documents</p>
         <h1 className="font-display mt-2 text-4xl sm:text-5xl">New document</h1>
         <p className="mt-3 text-muted-foreground">
-          Guided forms ask step-by-step questions, calculate totals for you, and can export a clean finished file
-          once all required details are complete. Blank documents and the AI drafting assistant below always
-          export as marked drafts.
+          Guided forms ask step-by-step questions, calculate totals for you, and can export a clean finished
+          file once all required details are complete. Blank documents and the AI drafting assistant below
+          always export as marked drafts.
         </p>
       </header>
       <div className="mt-10">

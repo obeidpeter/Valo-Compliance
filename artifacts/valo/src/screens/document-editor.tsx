@@ -159,7 +159,8 @@ export default function DocumentEditor({ id }: { id: string }) {
     [activeFormSpec],
   );
   const memoizedV1View = useMemo(
-    () => (parsedGuidedState.guided ? formViewV1(GUIDED_SPECS_V1[parsedGuidedState.guided.templateId]) : undefined),
+    () =>
+      parsedGuidedState.guided ? formViewV1(GUIDED_SPECS_V1[parsedGuidedState.guided.templateId]) : undefined,
     [parsedGuidedState.guided],
   );
   const memoizedMissing = useMemo(
@@ -1164,7 +1165,9 @@ export default function DocumentEditor({ id }: { id: string }) {
                         setCopiedPreview(true);
                         setTimeout(() => setCopiedPreview(false), 2500);
                       } catch {
-                        setCopyError("Could not copy automatically on this browser. Select the text to copy it.");
+                        setCopyError(
+                          "Could not copy automatically on this browser. Select the text to copy it.",
+                        );
                       }
                     }}
                     data-testid="button-copy-preview-text"
@@ -1208,7 +1211,9 @@ export default function DocumentEditor({ id }: { id: string }) {
                     setCopiedSummary(true);
                     setTimeout(() => setCopiedSummary(false), 2500);
                   } catch {
-                    setCopyError("Could not copy summary automatically. Use Review a WhatsApp or email message below.");
+                    setCopyError(
+                      "Could not copy summary automatically. Use Review a WhatsApp or email message below.",
+                    );
                   }
                 }}
                 data-testid="button-copy-summary"
@@ -1235,7 +1240,10 @@ export default function DocumentEditor({ id }: { id: string }) {
             </div>
           </div>
           {copyError && (
-            <p role="alert" className="no-print mb-4 rounded-xl bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
+            <p
+              role="alert"
+              className="no-print mb-4 rounded-xl bg-destructive/10 px-4 py-2.5 text-sm text-destructive"
+            >
               {copyError}
             </p>
           )}

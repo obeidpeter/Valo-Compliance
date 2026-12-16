@@ -245,7 +245,11 @@ export function AIDraftPreview({ id }: { id: string }) {
                     className="btn btn-ghost btn-sm"
                     onClick={async () => {
                       setCopyError("");
-                      const plain = formatDocumentPlainText(title.trim() || TASK_LABEL[p.task], content, null);
+                      const plain = formatDocumentPlainText(
+                        title.trim() || TASK_LABEL[p.task],
+                        content,
+                        null,
+                      );
                       try {
                         await navigator.clipboard.writeText(plain);
                         setCopiedText(true);

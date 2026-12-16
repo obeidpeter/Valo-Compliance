@@ -66,7 +66,9 @@ export function Compliance({ initial }: { initial?: CataloguePage | undefined })
       else params.set("page", String(nextPage));
       const qs = params.toString();
       window.history.pushState(null, "", qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
-      document.getElementById("compliance-guidance-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      document
+        .getElementById("compliance-guidance-list")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   };
   const queryParams = { ...guidanceParams, page };

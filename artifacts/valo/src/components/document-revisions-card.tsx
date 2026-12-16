@@ -203,7 +203,7 @@ export function DocumentRevisionsCard({
                     title={inspecting.title}
                     content={inspecting.content}
                     revision={inspecting.revision}
-                    formText={formText}
+                    formText={formText ?? null}
                   />
                 </div>
               </section>

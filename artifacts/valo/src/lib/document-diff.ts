@@ -27,8 +27,11 @@ function displayOrBlank(raw: string | undefined, kind: "text" | "date" | "money"
   return value.length > 90 ? value.slice(0, 87) + "…" : value;
 }
 
-function describeRows(rows: readonly Record<string, string>[]): string {
-  const count = `${rows.length} ${rows.length === 1 ? "row" : "rows"}`;
+function describeRowCount(rows: readonly Record<string, string>[]): string {
+  return `${rows.length} ${rows.length === 1 ? "row" : "rows"}`;
+}
+
+function tableSubtotalKobo(rows: readonly Record<string, string>[]): string | null {
   let total = 0n;
   let hasAmount = false;
   for (const r of rows) {
@@ -39,7 +42,7 @@ function describeRows(rows: readonly Record<string, string>[]): string {
       hasAmount = true;
     }
   }
-  return hasAmount ? `${count} · subtotal ${formatNaira(String(total))}` : count;
+  return hasAmount ? String(total) : null;
 }
 
 function describeFormatting(formatting: CanonicalDocument["formatting"]): string {
@@ -102,9 +105,18 @@ export function summarizeDocumentDiff(
       if (JSON.stringify(olderRows) !== JSON.stringify(currentRows)) {
         changes.push({
           label: table.label,
-          olderValue: describeRows(olderRows),
-          currentValue: describeRows(currentRows),
+          olderValue: describeRowCount(olderRows),
+          currentValue: describeRowCount(currentRows),
         });
+        const olderSubtotal = tableSubtotalKobo(olderRows);
+        const currentSubtotal = tableSubtotalKobo(currentRows);
+        if (olderSubtotal !== currentSubtotal) {
+          changes.push({
+            label: `${table.label} subtotal`,
+            olderValue: olderSubtotal ? formatNaira(olderSubtotal) : "Blank",
+            currentValue: currentSubtotal ? formatNaira(currentSubtotal) : "Blank",
+          });
+        }
       }
     }
     const oldNotes = (older.content.fields.notes ?? "").trim();

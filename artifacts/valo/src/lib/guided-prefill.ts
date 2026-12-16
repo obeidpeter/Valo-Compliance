@@ -240,9 +240,7 @@ export function formatDocumentShareSummary(
   if (dueDate.trim()) lines.push(`Due date: ${formatDay(dueDate.trim())}`);
 
   const itemsBlock = content.blocks.find(
-    (b) =>
-      b.type === "table" &&
-      (b.id === "financial-items-v1" || b.id.endsWith(":calc:financial-items-v1")),
+    (b) => b.type === "table" && (b.id === "financial-items-v1" || b.id.endsWith(":calc:financial-items-v1")),
   );
   const v2Answers = content.formAnswers as GuidedDataV2 | undefined;
   const v2Spec = v2Answers ? GUIDED_SPECS_V2[v2Answers.templateId as GuidedTemplateId] : undefined;
@@ -269,8 +267,7 @@ export function formatDocumentShareSummary(
 
   const summaryBlock = content.blocks.find(
     (b) =>
-      b.type === "table" &&
-      (b.id === "financial-summary-v1" || b.id.endsWith(":calc:financial-summary-v1")),
+      b.type === "table" && (b.id === "financial-summary-v1" || b.id.endsWith(":calc:financial-summary-v1")),
   );
   let hasFinancialSummary = false;
   if (summaryBlock && summaryBlock.rows.length > 1) {

@@ -287,7 +287,11 @@ export function SiteShell({ children }: { children: ReactNode }) {
             onClick={() => setOpen((o) => !o)}
             data-testid="button-menu"
           >
-            {open ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+            {open ? (
+              <X className="h-5 w-5" aria-hidden="true" />
+            ) : (
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            )}
           </button>
         </div>
         {open && (
@@ -333,11 +337,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
         {children}
       </main>
       <SiteFooter LinkTo={ShellLink} wordmark={<Wordmark />} browseOnly={browseOnly} />
-      {workspace ? (
-        <WorkspaceBar here={here} />
-      ) : !location.startsWith("/staff") ? (
-        <MobileDock />
-      ) : null}
+      {workspace ? <WorkspaceBar here={here} /> : !location.startsWith("/staff") ? <MobileDock /> : null}
       <WorkspaceQuickFinder />
     </div>
   );

@@ -30,7 +30,10 @@ export function QuickFinderTrigger({
 }) {
   const [shortcut, setShortcut] = useState("Ctrl+K");
   useEffect(() => {
-    if (typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)) {
+    if (
+      typeof navigator !== "undefined" &&
+      /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)
+    ) {
       setShortcut("⌘K");
     }
   }, []);
@@ -98,7 +101,10 @@ export function QuickFinderDialog({
 
   const [shortcutLabel, setShortcutLabel] = useState("Ctrl+K");
   useEffect(() => {
-    if (typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)) {
+    if (
+      typeof navigator !== "undefined" &&
+      /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)
+    ) {
       setShortcutLabel("⌘K");
     }
   }, []);

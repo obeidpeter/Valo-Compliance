@@ -11,7 +11,7 @@ import { formatCount, formatDateTime, lagosClockTime } from "@/lib/format";
 import { describeError } from "@/lib/describe-error";
 import { ErrorState } from "./states";
 
-const field = "mt-1 block w-full rounded-lg border border-border bg-background p-2";
+const field = "field mt-1";
 
 type Words = { unit: string | null; yes: string | null; no: string | null };
 /** A value as the screen says it: a count with its unit, or what yes or no means for the setting. */
@@ -154,11 +154,11 @@ export function OwnerSettings() {
               <fieldset className="text-sm">
                 <legend className="font-medium">The rule</legend>
                 {(["yes", "no"] as const).map((answer) => (
-                  <label key={answer} className="mt-1 flex items-start gap-2">
+                  <label key={answer} className="flex min-h-11 cursor-pointer items-start gap-2.5 py-2">
                     <input
                       type="radio"
                       name="owner-setting-answer"
-                      className="mt-1"
+                      className="mt-1 h-4 w-4 shrink-0"
                       checked={value === answer}
                       onChange={() => edit(setValue)(answer)}
                       disabled={busy}
@@ -184,9 +184,10 @@ export function OwnerSettings() {
             )}
             <fieldset className="text-sm">
               <legend className="font-medium">When it starts</legend>
-              <label className="mt-1 flex items-center gap-2">
+              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 py-2">
                 <input
                   type="radio"
+                  className="h-4 w-4 shrink-0"
                   name="owner-setting-start"
                   checked={startsNow}
                   onChange={() => edit(setStartsNow)(true)}
@@ -194,9 +195,10 @@ export function OwnerSettings() {
                 />
                 Now
               </label>
-              <label className="mt-1 flex items-center gap-2">
+              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 py-2">
                 <input
                   type="radio"
+                  className="h-4 w-4 shrink-0"
                   name="owner-setting-start"
                   checked={!startsNow}
                   onChange={() => edit(setStartsNow)(false)}
@@ -276,13 +278,11 @@ export function OwnerSettings() {
           )}
         </>
       )}
-      {notice && (
-        <p role="status" className="mt-4">
-          {notice}
-        </p>
-      )}
+      <p role="status" aria-live="polite" className={notice ? "mt-4 text-sm" : "sr-only"}>
+        {notice}
+      </p>
       {error && (
-        <p role="alert" className="mt-4">
+        <p role="alert" className="mt-4 text-sm text-destructive">
           {error}
         </p>
       )}

@@ -40,8 +40,8 @@ export function describeError(err: unknown): DescribedError {
       : undefined;
   if (status === undefined) {
     const isAbort =
-      error instanceof Error &&
-      (error.name === "AbortError" || error.name === "TimeoutError" || /timed?\s*out/i.test(error.message));
+      err instanceof Error &&
+      (err.name === "AbortError" || err.name === "TimeoutError" || /timed?\s*out/i.test(err.message));
     if (isAbort) {
       return {
         kind: "server",
@@ -65,11 +65,15 @@ export function describeError(err: unknown): DescribedError {
       status,
       message:
         serverText ??
-        "Your account does not have permission to open this. Check your sign-in, verification, or staff access.",
+        "Your account cannot open this. Your email address may still need to be verified, or the account may be suspended.",
     };
   }
   if (status === 404)
-    return { kind: "notFound", status, message: serverText ?? "We could not find that item." };
+    return {
+      kind: "notFound",
+      status,
+      message: serverText ?? "We could not find that in your workspace.",
+    };
   if (status === 409)
     return {
       kind: "conflict",

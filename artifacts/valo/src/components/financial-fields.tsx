@@ -244,8 +244,7 @@ export function FinancialFields({
     return x;
   });
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set());
-  const markVisited = (k: string) =>
-    setVisited((prev) => (prev.has(k) ? prev : new Set(prev).add(k)));
+  const markVisited = (k: string) => setVisited((prev) => (prev.has(k) ? prev : new Set(prev).add(k)));
   const originalText = useRef(JSON.stringify(t)),
     dirtyCallback = useRef(onDirtyChange);
   dirtyCallback.current = onDirtyChange;
@@ -429,12 +428,7 @@ export function FinancialFields({
               data-testid={`input-${idPrefix}-taxlabel`}
             />
           </Cell>
-          <Cell
-            id={`${idPrefix}-tax`}
-            label="Amount (₦, optional)"
-            err={e("tax")}
-            hint={nairaEcho(t.tax)}
-          >
+          <Cell id={`${idPrefix}-tax`} label="Amount (₦, optional)" err={e("tax")} hint={nairaEcho(t.tax)}>
             <div className="relative">
               <span
                 aria-hidden="true"

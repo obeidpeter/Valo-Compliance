@@ -375,7 +375,9 @@ export function TemplateDetail({
               )}
               <div className="mt-5 flex flex-wrap items-center gap-2 lg:hidden">
                 <a href="#use-template" className="btn btn-primary btn-sm">
-                  {t.access === "premium" && !ownsEdition ? "View price and use template" : "Use or download template"}
+                  {t.access === "premium" && !ownsEdition
+                    ? "View price and use template"
+                    : "Use or download template"}
                 </a>
                 <a href="#sample" className="btn btn-ghost btn-sm">
                   Jump to preview

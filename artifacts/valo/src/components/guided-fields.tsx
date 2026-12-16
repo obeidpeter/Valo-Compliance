@@ -884,11 +884,15 @@ function TableEditor({
                   key={label}
                   className={cn(
                     "flex justify-between gap-4",
-                    idx === summary.rows.length - 1 && summary.hasTotal && "border-t border-border pt-2 font-medium",
+                    idx === summary.rows.length - 1 &&
+                      summary.hasTotal &&
+                      "border-t border-border pt-2 font-medium",
                   )}
                 >
                   <dt className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">{label}</dt>
-                  <dd className="min-w-0 text-right font-mono tabular-nums [overflow-wrap:anywhere]">{amount}</dd>
+                  <dd className="min-w-0 text-right font-mono tabular-nums [overflow-wrap:anywhere]">
+                    {amount}
+                  </dd>
                 </div>
               ))}
             </dl>

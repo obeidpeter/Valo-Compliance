@@ -260,21 +260,29 @@ export function AIDraftCompose() {
         </p>
       </header>
 
-      {usage.data && (usage.data.remaining <= 0 || usage.data.remaining <= 2) && (
-        <Notice
-          className="mt-6 lg:hidden"
-          tone={usage.data.remaining <= 0 ? "ochre" : "ink"}
-          title={
-            usage.data.remaining <= 0
-              ? "Daily AI drafting limit reached"
-              : `${usage.data.remaining} AI ${usage.data.remaining === 1 ? "draft" : "drafts"} left today`
-          }
-        >
-          {usage.data.remaining <= 0
-            ? "You can still fill in your details below and use Build manually, no AI — or start a guided form."
-            : "Your notes and amounts can always be turned into a manual draft without using AI."}
-        </Notice>
-      )}
+      {usage.data &&
+        (() => {
+          const remaining = Math.max(0, usage.data.workspaceDailyLimit - usage.data.workspaceUsed);
+          const paused = !usage.data.enabled || !usage.data.globalAvailable;
+          if (!paused && remaining > 2) return null;
+          return (
+            <Notice
+              className="mt-6 lg:hidden"
+              tone={paused || remaining <= 0 ? "ochre" : "ink"}
+              title={
+                paused
+                  ? "AI drafting is paused right now"
+                  : remaining <= 0
+                    ? "Daily AI drafting limit reached"
+                    : `${remaining} AI ${remaining === 1 ? "draft" : "drafts"} left today`
+              }
+            >
+              {paused || remaining <= 0
+                ? "You can still fill in your details below and use Build manually, no AI — or start a guided form."
+                : "Your notes and amounts can always be turned into a manual draft without using AI."}
+            </Notice>
+          );
+        })()}
 
       {followUps.length > 0 && (
         <Notice className="mt-8" title="Still needed before you ask again">

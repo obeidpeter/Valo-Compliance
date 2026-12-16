@@ -121,9 +121,12 @@ export function SourceSafetyControls({ area }: { area: "content" | "system" }) {
             </div>
           )}
           <p className="mt-3 text-sm text-muted-foreground">{q.data.notice}</p>
-          <label className="mt-5 block text-sm font-medium" htmlFor={`safety-reason-${area}`}>
-            Reason for this action (at least 20 characters)
-          </label>
+          <div className="mt-5 flex flex-wrap items-baseline justify-between gap-2">
+            <label className="block text-sm font-medium" htmlFor={`safety-reason-${area}`}>
+              Reason for this action (at least 20 characters)
+            </label>
+            <span className="font-mono text-xs text-muted-foreground">{reason.trim().length}/20 min</span>
+          </div>
           <textarea
             id={`safety-reason-${area}`}
             value={reason}
@@ -132,33 +135,45 @@ export function SourceSafetyControls({ area }: { area: "content" | "system" }) {
               setReason(e.target.value);
               setSaved("");
             }}
-            className="mt-2 min-h-24 w-full rounded-lg border bg-background p-3"
+            className="field mt-2 min-h-24"
           />
           {mutation.error && (
             <p role="alert" className="mt-3 text-sm text-destructive">
               {describeError(mutation.error).message}
             </p>
           )}
-          {saved && (
-            <p role="status" className="mt-3 text-sm">
-              {saved}
-            </p>
-          )}
+          <p role="status" aria-live="polite" className={saved ? "mt-3 text-sm" : "sr-only"}>
+            {saved}
+          </p>
           {area === "system" ? (
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               {SERVICES.map((service) => {
                 const flag = q.data.services.find((s) => s.key === SERVICE_SWITCHES[service]),
                   paused = flag?.enabled === false;
                 return (
-                  <div key={service} className="rounded-xl border p-4" data-testid={`service-${service}`}>
-                    <h3 className="font-medium">{SERVICE_NAMES[service]}</h3>
+                  <div
+                    key={service}
+                    className={
+                      paused
+                        ? "rounded-xl border border-[hsl(var(--ochre-border))] bg-[hsl(var(--ochre-soft))]/40 p-4"
+                        : "rounded-xl border border-border p-4"
+                    }
+                    data-testid={`service-${service}`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="font-medium">{SERVICE_NAMES[service]}</h3>
+                      <span className={paused ? "pill pill-ochre" : "pill pill-forest"}>
+                        {paused ? "Paused" : "Active"}
+                      </span>
+                    </div>
                     <p className="mt-2 text-sm text-muted-foreground">{SERVICE_STOPS[service]}</p>
                     <p className="my-3 text-sm">
                       {paused ? "Safety pause on" : "Safety pause off"}. Financial and release permissions
                       still apply.
                     </p>
                     <button
-                      className="btn btn-ghost"
+                      type="button"
+                      className={paused ? "btn btn-primary" : "btn btn-ghost"}
                       disabled={!valid}
                       onClick={() => act({ action: paused ? "resume_service" : "pause_service", service })}
                     >
@@ -173,13 +188,16 @@ export function SourceSafetyControls({ area }: { area: "content" | "system" }) {
           ) : (
             <>
               <div className="mt-6 flex flex-wrap items-end gap-3">
-                <label className="grid min-w-0 gap-2 text-sm" htmlFor="source-watch-choice">
+                <label
+                  className="grid w-full min-w-0 max-w-full gap-2 text-sm sm:w-auto sm:flex-1"
+                  htmlFor="source-watch-choice"
+                >
                   Official source to monitor
                   <select
                     id="source-watch-choice"
                     value={source}
                     onChange={(e) => setSource(e.target.value)}
-                    className="min-w-0 max-w-full rounded-lg border bg-background p-2"
+                    className="field min-w-0 max-w-full"
                   >
                     <option value="">Select a registered official source</option>
                     {q.data.sourceChoices.map((s) => (
@@ -190,6 +208,7 @@ export function SourceSafetyControls({ area }: { area: "content" | "system" }) {
                   </select>
                 </label>
                 <button
+                  type="button"
                   className="btn btn-ghost"
                   disabled={!valid || !source}
                   onClick={() => act({ action: "watch_source", sourceId: source })}
@@ -219,6 +238,7 @@ export function SourceSafetyControls({ area }: { area: "content" | "system" }) {
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <button
+                        type="button"
                         className="btn btn-ghost btn-sm"
                         aria-expanded={record === `${v.kind}:${v.id}`}
                         onClick={() =>
@@ -228,6 +248,7 @@ export function SourceSafetyControls({ area }: { area: "content" | "system" }) {
                         Publication record
                       </button>
                       <button
+                        type="button"
                         className="btn btn-ghost btn-sm"
                         disabled={!valid || v.safetyHeld}
                         onClick={() =>
@@ -237,6 +258,7 @@ export function SourceSafetyControls({ area }: { area: "content" | "system" }) {
                         Hold version
                       </button>
                       <button
+                        type="button"
                         className="btn btn-ghost btn-sm"
                         disabled={!valid || v.safetyHeld}
                         onClick={() =>

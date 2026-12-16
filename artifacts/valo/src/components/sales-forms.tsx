@@ -354,86 +354,86 @@ export function SalesForm({
                         </span>
                       )}
                     </div>
-                  {stock.length > 0 && (
-                    <select
-                      className="field min-w-0 max-w-full sm:max-w-xs"
-                      aria-label={"Saved item " + (i + 1)}
-                      value={line.itemId}
-                      onChange={(e) => {
-                        const s = stock.find((v) => v.id === e.target.value);
-                        update(
-                          line.key,
-                          s
-                            ? { itemId: s.id, description: s.name, price: koboToNaira(s.unitPriceKobo) }
-                            : { itemId: "" },
-                        );
-                      }}
-                    >
-                      <option value="">Enter details or use a saved item</option>
-                      {stock.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name} · {formatNaira(s.unitPriceKobo)}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  {lines.length > 1 && (
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      aria-label={"Remove item " + (i + 1)}
-                      onClick={() => {
-                        changed();
-                        const next = lines.filter((l) => l.key !== line.key);
-                        const focusTarget = next[Math.max(0, i - 1)]?.key;
-                        setLines(next);
-                        if (focusTarget !== undefined) {
-                          requestAnimationFrame(() => descriptionRefs.current.get(focusTarget)?.focus());
-                        }
-                      }}
-                    >
-                      Remove
-                    </button>
-                  )}
-                </div>
-                <div className="grid min-w-0 grid-cols-2 gap-3 md:grid-cols-[2fr_1fr_1fr]">
-                  <div className="col-span-2 min-w-0 md:col-span-1">
-                    <Field label="Description">
-                      <input
-                        ref={(el) => {
-                          if (el) descriptionRefs.current.set(line.key, el);
-                          else descriptionRefs.current.delete(line.key);
+                    {stock.length > 0 && (
+                      <select
+                        className="field min-w-0 max-w-full sm:max-w-xs"
+                        aria-label={"Saved item " + (i + 1)}
+                        value={line.itemId}
+                        onChange={(e) => {
+                          const s = stock.find((v) => v.id === e.target.value);
+                          update(
+                            line.key,
+                            s
+                              ? { itemId: s.id, description: s.name, price: koboToNaira(s.unitPriceKobo) }
+                              : { itemId: "" },
+                          );
                         }}
+                      >
+                        <option value="">Enter details or use a saved item</option>
+                        {stock.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name} · {formatNaira(s.unitPriceKobo)}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    {lines.length > 1 && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        aria-label={"Remove item " + (i + 1)}
+                        onClick={() => {
+                          changed();
+                          const next = lines.filter((l) => l.key !== line.key);
+                          const focusTarget = next[Math.max(0, i - 1)]?.key;
+                          setLines(next);
+                          if (focusTarget !== undefined) {
+                            requestAnimationFrame(() => descriptionRefs.current.get(focusTarget)?.focus());
+                          }
+                        }}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid min-w-0 grid-cols-2 gap-3 md:grid-cols-[2fr_1fr_1fr]">
+                    <div className="col-span-2 min-w-0 md:col-span-1">
+                      <Field label="Description">
+                        <input
+                          ref={(el) => {
+                            if (el) descriptionRefs.current.set(line.key, el);
+                            else descriptionRefs.current.delete(line.key);
+                          }}
+                          className="field"
+                          value={line.description}
+                          required
+                          maxLength={160}
+                          onChange={(e) => update(line.key, { description: e.target.value, itemId: "" })}
+                        />
+                      </Field>
+                    </div>
+                    <Field label="Quantity">
+                      <input
                         className="field"
-                        value={line.description}
+                        inputMode="decimal"
+                        value={line.quantity}
                         required
-                        maxLength={160}
-                        onChange={(e) => update(line.key, { description: e.target.value, itemId: "" })}
+                        maxLength={11}
+                        onChange={(e) => update(line.key, { quantity: e.target.value })}
+                      />
+                    </Field>
+                    <Field label="Unit price (₦)">
+                      <input
+                        className="field"
+                        inputMode="decimal"
+                        value={line.price}
+                        required
+                        maxLength={26}
+                        onChange={(e) => update(line.key, { price: e.target.value, itemId: "" })}
                       />
                     </Field>
                   </div>
-                  <Field label="Quantity">
-                    <input
-                      className="field"
-                      inputMode="decimal"
-                      value={line.quantity}
-                      required
-                      maxLength={11}
-                      onChange={(e) => update(line.key, { quantity: e.target.value })}
-                    />
-                  </Field>
-                  <Field label="Unit price (₦)">
-                    <input
-                      className="field"
-                      inputMode="decimal"
-                      value={line.price}
-                      required
-                      maxLength={26}
-                      onChange={(e) => update(line.key, { price: e.target.value, itemId: "" })}
-                    />
-                  </Field>
                 </div>
-              </div>
               );
             })}
             <div className="flex flex-wrap items-center justify-between gap-3">

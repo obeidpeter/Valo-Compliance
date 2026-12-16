@@ -14,7 +14,7 @@ import { formatCount, formatDateTime, lagosClockTime } from "@/lib/format";
 import { describeError } from "@/lib/describe-error";
 import { ErrorState } from "./states";
 
-const field = "mt-1 block w-full rounded-lg border border-border bg-background p-2";
+const field = "field mt-1";
 /** A box of a policy's words, which may be long: it scrolls, and takes the keyboard so that it can be scrolled. */
 const wordsBox = "mt-1 max-h-60 overflow-y-auto whitespace-pre-wrap rounded-lg border p-3 text-sm";
 
@@ -181,9 +181,10 @@ export function OwnerRefundPolicy() {
             </div>
             <fieldset className="text-sm">
               <legend className="font-medium">When it starts</legend>
-              <label className="mt-1 flex items-center gap-2">
+              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 py-2">
                 <input
                   type="radio"
+                  className="h-4 w-4 shrink-0"
                   name="owner-refund-policy-start"
                   checked={startsNow}
                   onChange={() => edit(setStartsNow)(true)}
@@ -191,9 +192,10 @@ export function OwnerRefundPolicy() {
                 />
                 Now
               </label>
-              <label className="mt-1 flex items-center gap-2">
+              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 py-2">
                 <input
                   type="radio"
+                  className="h-4 w-4 shrink-0"
                   name="owner-refund-policy-start"
                   checked={!startsNow}
                   onChange={() => edit(setStartsNow)(false)}
@@ -286,13 +288,11 @@ export function OwnerRefundPolicy() {
           )}
         </>
       )}
-      {notice && (
-        <p role="status" className="mt-4">
-          {notice}
-        </p>
-      )}
+      <p role="status" aria-live="polite" className={notice ? "mt-4 text-sm" : "sr-only"}>
+        {notice}
+      </p>
       {error && (
-        <p role="alert" className="mt-4">
+        <p role="alert" className="mt-4 text-sm text-destructive">
           {error}
         </p>
       )}

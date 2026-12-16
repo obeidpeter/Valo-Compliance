@@ -59,7 +59,12 @@ export function ErrorState({
         )}
         <div className="mt-4 flex flex-wrap gap-2">
           {onRetry && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={onRetry} data-testid="button-retry">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={onRetry}
+              data-testid="button-retry"
+            >
               <RefreshCw className="h-4 w-4" aria-hidden="true" /> Try again
             </button>
           )}

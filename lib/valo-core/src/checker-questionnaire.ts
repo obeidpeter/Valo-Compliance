@@ -976,7 +976,6 @@ const productQuestions: readonly RuleQuestion[] = [
       { value: "supplier_registration_claimed", label: "A supplier’s claimed registration" },
       { value: "none", label: "No registration record held" },
     ],
-    askedWhen: PRODUCT_IN_SCOPE,
   },
   {
     key: "productCategory",

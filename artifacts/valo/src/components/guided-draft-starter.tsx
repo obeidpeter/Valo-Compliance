@@ -18,7 +18,7 @@ import { useStartGuided } from "@/hooks/use-start-guided";
  */
 const GUIDED_GROUPS: readonly { id: string; label: string; ids: readonly GuidedTemplateId[] }[] = [
   { id: "billing", label: "Billing & sales", ids: ["TPL-01", "TPL-02", "TPL-03", "TPL-12"] },
-  { id: "operations", label: "Operations & supply", ids: ["TPL-04", "TPL-05", "TPL-06", "TPL-13"] },
+  { id: "operations", label: "Operations & supply", ids: ["TPL-04", "TPL-05", "TPL-08", "TPL-13"] },
   { id: "agreements", label: "Agreements & hiring", ids: ["TPL-14", "TPL-15", "TPL-16", "TPL-17"] },
 ];
 

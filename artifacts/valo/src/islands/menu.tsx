@@ -51,7 +51,11 @@ export function HeaderWithMenu({ row, menu }: { row: ReactNode; menu: ReactNode 
           onClick={() => setOpen((o) => !o)}
           data-testid="button-menu"
         >
-          {open ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+          {open ? (
+            <X className="h-5 w-5" aria-hidden="true" />
+          ) : (
+            <Menu className="h-5 w-5" aria-hidden="true" />
+          )}
         </button>
       </div>
       {open && <MenuPanel>{menu}</MenuPanel>}

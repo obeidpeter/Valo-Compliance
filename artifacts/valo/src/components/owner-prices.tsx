@@ -16,7 +16,7 @@ import { ErrorState } from "./states";
 import { launchedSite } from "@/lib/launch";
 import { siteOrdersInTestMode } from "@/lib/order-status-words";
 
-const field = "mt-1 block w-full rounded-lg border border-border bg-background p-2";
+const field = "field mt-1";
 
 /**
  * The owner's price screen (docs/architecture/commercial-settings.md, slice 1; ADM-006). Only the
@@ -234,9 +234,10 @@ export function OwnerPrices() {
             </div>
             <fieldset className="text-sm">
               <legend className="font-medium">When it starts</legend>
-              <label className="mt-1 flex items-center gap-2">
+              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 py-2">
                 <input
                   type="radio"
+                  className="h-4 w-4 shrink-0"
                   name="owner-price-start"
                   checked={startsNow}
                   onChange={() => edit(setStartsNow)(true)}
@@ -244,9 +245,10 @@ export function OwnerPrices() {
                 />
                 Now
               </label>
-              <label className="mt-1 flex items-center gap-2">
+              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 py-2">
                 <input
                   type="radio"
+                  className="h-4 w-4 shrink-0"
                   name="owner-price-start"
                   checked={!startsNow}
                   onChange={() => edit(setStartsNow)(false)}
@@ -270,10 +272,10 @@ export function OwnerPrices() {
                 </div>
               )}
             </fieldset>
-            <label className="flex items-start gap-2 text-sm">
+            <label className="flex min-h-11 cursor-pointer items-start gap-2.5 py-2 text-sm">
               <input
                 type="checkbox"
-                className="mt-1"
+                className="mt-1 h-4 w-4 shrink-0"
                 checked={carries}
                 onChange={(e) => edit(setCarries)(e.target.checked)}
                 disabled={busy}
@@ -363,13 +365,11 @@ export function OwnerPrices() {
           )}
         </>
       )}
-      {notice && (
-        <p role="status" className="mt-4">
-          {notice}
-        </p>
-      )}
+      <p role="status" aria-live="polite" className={notice ? "mt-4 text-sm" : "sr-only"}>
+        {notice}
+      </p>
       {error && (
-        <p role="alert" className="mt-4">
+        <p role="alert" className="mt-4 text-sm text-destructive">
           {error}
         </p>
       )}
