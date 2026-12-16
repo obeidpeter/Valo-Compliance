@@ -502,6 +502,11 @@ export const SETTINGS = {
     description:
       "Private development directory for operator-retained NDPC PDFs and their dated official retrieval receipts.",
   },
+  VALO_DEVELOPMENT_RULE_CHECKS: {
+    group: "Editorial",
+    description:
+      "Set to `signed-v1` only in the development API with the worker paused and zero replicas. Revalidate the four signed rule PDFs while the preview is awake.",
+  },
   VALO_EDITORIAL_LIFECYCLE_DATABASE_URL: {
     group: "Editorial",
     description:
