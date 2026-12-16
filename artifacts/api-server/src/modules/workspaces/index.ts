@@ -9,3 +9,4 @@
 export * from "./valo-workspaces";
 export { getSalesBook, changeSalesBook, getSalesSummary } from "./sales-book";
 export { verifiedEditions } from "./verified-editions";
+export { recordConsentChange } from "./consent-changes";
