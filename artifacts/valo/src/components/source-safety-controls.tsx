@@ -97,7 +97,7 @@ export function SourceSafetyControls({ area }: { area: "content" | "system" }) {
       },
     );
   };
-  const checks = area === "content" && !q.isError ? (q.data?.dailyRuleChecks ?? []) : [];
+  const checks = area === "content" ? (q.data?.dailyRuleChecks ?? []) : [];
   const otherSources = q.data?.sources.filter((s) => !checks.some((c) => c.sourceId === s.sourceId)) ?? [];
   return (
     <section

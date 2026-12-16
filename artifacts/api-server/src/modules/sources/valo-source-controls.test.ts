@@ -114,6 +114,14 @@ test("Staff reports the last confirmed file, the actual retry window and the ind
   assert.equal(unknown.via, "unknown");
   assert.equal(unknown.verifiedUrl, null);
   assert.equal(unknown.verifiedAt, null);
+  // Active catch-up checking takes precedence over expired overdue; unattempted pending jobs are not retrying;
+  // past due/overdue timestamps are never emitted as nextCheckAt.
+  assert.equal(describe({ running: true }, expiry, true).state, "checking");
+  assert.equal(describe({ running: true }, expiry, true).nextCheckAt, null);
+  assert.equal(describe({ pending: true, attempts: 0, retry_at: retryAt }, first).state, "current");
+  assert.equal(describe({ pending: true, attempts: 0, retry_at: null }, first).state, "due");
+  assert.equal(describe({}, first).nextCheckAt, null);
+  assert.equal(describe({}, expiry).nextCheckAt, null);
 });
 
 test("the comparison window leaves time to retry but respects deferrals, leases and a changed binding", () => {

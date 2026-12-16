@@ -22,6 +22,7 @@ export type RuleCheckRow = RuleSchedule & {
   failure_code: string | null;
   changed: boolean;
   running: boolean;
+  attempts?: number;
   verified_at: Instant | null;
   retained: boolean;
   ncc: boolean;
@@ -47,10 +48,10 @@ export function describeRuleCheck(row: RuleCheckRow, now: Date, enabled: boolean
     if (row.failure_code) return "unavailable";
     if (review <= +now) return "review_due";
     if (!row.eligible || !confirmed || !Number.isFinite(due)) return "held";
+    if (enabled && row.running) return "checking";
     if (expired) return "overdue";
     if (!enabled) return "paused";
-    if (row.running) return "checking";
-    if (row.pending && due > +now) return "retrying";
+    if (row.pending && (row.attempts ?? 1) > 0 && due > +now) return "retrying";
     return due <= +now ? "due" : "current";
   }
   const state = status();
@@ -58,6 +59,7 @@ export function describeRuleCheck(row: RuleCheckRow, now: Date, enabled: boolean
     enabled &&
     row.eligible &&
     !row.running &&
+    due > +now &&
     due < review &&
     (state === "current" || state === "due" || state === "overdue" || state === "retrying");
   return {
@@ -91,7 +93,8 @@ export async function signedRuleChecks(reader: SourceReader, now = new Date()) {
           and b.source_id=wanted.source_id and b.raw_hash=w.last_raw_hash
       ) as changed,
       w.checked_at, w.next_check_at,coalesce(e.pending,false) as pending,e.retry_at,
-      coalesce(j.status='running' and j.lease_until>${now},false) as running,
+      coalesce(active_job.status='running' and active_job.lease_until>${now},false) as running,
+      coalesce(active_job.attempts,0)::int as attempts,
       v.verified_at, coalesce(s.metadata->>'retrieval'='retained_official_pdf' and s.fetched_at=v.verified_at,false) as retained,
       coalesce(backup.fetched_at=v.verified_at,false) as ncc
     from ${signedRuleLeads()} as wanted(source_id,rule_id,url)
@@ -104,8 +107,9 @@ export async function signedRuleChecks(reader: SourceReader, now = new Date()) {
       and s.status='retrieved_unreviewed' and s.failure_code is null and s.fetched_at<=w.checked_at
       and exists (select from valo_source_release_bindings b where b.target_kind='rule'
                   and b.target_id=r.id and b.source_id=w.source_id and b.raw_hash=s.raw_checksum)
-    left join lateral (select status,day,created_at,lease_until from valo_source_check_jobs
-      where source_id=w.source_id order by (status<>'complete') desc,day desc,created_at desc limit 1) j on true
+    left join lateral (select status,attempts,lease_until from valo_source_check_jobs
+      where source_id=w.source_id and status in ('pending','running')
+      order by created_at,id limit 1) active_job on true
     left join lateral (select c.fetched_at from valo_source_snapshots c
       where wanted.source_id='S04' and c.source_id=wanted.source_id and c.url=wanted.url
         and c.status='confirmed_rule_copy' and c.final_url=${ndpcComparisonUrl} and c.fetched_at<=w.checked_at
@@ -113,11 +117,10 @@ export async function signedRuleChecks(reader: SourceReader, now = new Date()) {
         and c.metadata->>'retrieval'='development_rule_comparison' and c.metadata->>'directStatus'='403'
         and c.metadata->>'ruleRelease'=r.id::text and c.metadata->>'comparedWith'=s.id::text
       order by c.fetched_at desc limit 1) backup on true
-    -- The general manual capture path also timestamps failures. In that case report the
-    -- latest proven capture or matching receipt, never the timestamp of the failed request.
+    -- Never report a failed watch's checked_at timestamp as a confirmed match: on any failure,
+    -- fall back strictly to the latest proven snapshot or matching backup receipt.
     cross join lateral (select case when s.id is null or w.checked_at>${now} then null
-      when w.failure_code is not null and j.day<=(w.checked_at at time zone 'UTC')::date
-        and j.created_at<=w.checked_at then greatest(s.fetched_at,backup.fetched_at)
+      when w.failure_code is not null then greatest(s.fetched_at,backup.fetched_at)
       else w.checked_at end as verified_at) v
     where r.rule->>'provenance'='owner_signoff' and r.publication_bundle->>'kind'='owner_signoff'
       and exists (select from valo_runtime_identity where singleton and environment='development'

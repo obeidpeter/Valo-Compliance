@@ -96,9 +96,11 @@ function RuleCheck({ check }: { check: RuleSourceCheck }) {
                 ? formatDateTime(check.nextCheckAt)
                 : check.state === "checking"
                   ? "In progress"
-                  : ready
-                    ? "Owner review first"
-                    : "Not scheduled"}
+                  : check.state === "due"
+                    ? "Due now"
+                    : ready
+                      ? "Owner review first"
+                      : "Not scheduled"}
             </dd>
           </div>
           <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
@@ -155,8 +157,8 @@ export function DailyRuleChecks({
         Valo checks for changes while the development preview is awake. A match leaves the owner review
         deadline unchanged.
       </p>
-      <p className="mt-2 text-sm text-muted-foreground">
-        <strong className="font-semibold text-foreground" aria-live="polite" aria-atomic="true">
+      <p className="mt-2 text-sm text-muted-foreground" aria-live="polite" aria-atomic="true">
+        <strong className="font-semibold text-foreground">
           {formatCount(current)} of {formatCount(checks.length)} current
         </strong>
         {updatedAt > 0 && <> · Updated {formatDateTime(new Date(updatedAt))}</>} · Lagos time
