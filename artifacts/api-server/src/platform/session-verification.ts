@@ -7,10 +7,12 @@
  * banned nor locked, and the primary email is verified.
  *
  * - Routes on the CACHED_ROUTES list below (everyday document, task and profile
- *   work) reuse a passing result for at most one minute per session.
- * - Every other route checks live on every request: payments, file downloads,
- *   privacy, the account page, AI drafts, and any route added later until it is
- *   deliberately listed. A missing entry costs speed, never safety.
+ *   work) reuse a passing result for at most one minute per session, and so do
+ *   reads (GET and HEAD) of the routes on the CACHED_READ_ROUTES list.
+ * - Every other request checks live: payments, file downloads, privacy, the
+ *   account page, AI drafts, a write to a CACHED_READ_ROUTES path, and any route
+ *   added later until it is deliberately listed. A missing entry costs speed,
+ *   never safety.
  *
  * Only passing results are cached, so an account that has just verified its email
  * is not kept waiting. A refusal on any route removes the cached result, so the
@@ -53,11 +55,12 @@ const CACHED_ROUTES = [
 ].map((route) => new RegExp(route.source, "i")); // Express matches routes case-insensitively.
 
 /**
- * Routes whose reads, and only their reads, may reuse a passing check (decision 0019, from the
+ * Routes whose reads, and only their reads, may reuse a passing check: decision 0019, from the
  * owner's approval on 23 November 2026 to let a passed sign-in check serve more read-only customer
- * screens for up to a minute). Decision 0003's live checks stay: payments and purchases, file
- * downloads, privacy, the account page, AI drafts and staff actions are none of these. A write to any
- * of these paths checks live.
+ * screens for up to a minute, and decision 0022, which records the paths added since. A path joins
+ * this list only with a decision record. Decision 0003's live checks stay: payments and purchases,
+ * file downloads, privacy, the account page, AI drafts and staff actions are none of these. A write to
+ * any of these paths checks live.
  */
 const CACHED_READ_ROUTES = [
   /^\/v1\/exports\/?$/, // the list of a business's exports, not a file

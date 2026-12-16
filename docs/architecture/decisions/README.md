@@ -26,3 +26,4 @@ never edited after acceptance; a later record supersedes an earlier one.
 | [0019](0019-reuse-sign-in-check-on-four-read-routes.md) | Reuse a passed sign-in check on four more read routes | Accepted |
 | [0020](0020-owner-signed-checker-rules.md) | Owner sign-off for requirements-checker rules | Accepted |
 | [0021](0021-standing-daily-drafting-allowance.md) | A standing daily allowance for customers' drafting | Accepted under the owner's delegation; no amount recorded |
+| [0022](0022-cached-read-routes-added-since-0019.md) | Eight more read routes reuse a passed sign-in check | Accepted, as the record of changes already made |
