@@ -9,7 +9,7 @@ import {
   sameAs,
   searchWords,
   wantedWords,
-} from "./search-words";
+} from "@workspace/valo-core/search-words";
 
 /** Public metadata only. Callers supply currently eligible releases or shipped
  * public directory pages, never candidate bodies or customer drafts. */
