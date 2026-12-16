@@ -58,8 +58,9 @@ export const PROFILE_CAPABILITIES = {
    * payments, in live mode (docs/architecture/live-payments.md). */
   payments: ["development", "staging"],
   /** The stand-in sender, which records a message as sent and sends nothing. Its profiles also take the email
-   * provider's delivery reports, and the one it shares with no other capability is the Resend sender's staging
-   * profile, which emails only the allowed domains (`portableEmailProfile`, `emailWebhooksAllowed`). */
+   * provider's delivery reports, and the one the development mailer does not have, staging, is the Resend
+   * sender's staging profile, which emails only the allowed domains (`portableEmailProfile`,
+   * `emailWebhooksAllowed`). */
   "message-stand-in": ["development", "staging"],
   /** The development mailer, which sends through the email provider's test mode, and its delivery reports. Its
    * profile is also the Resend sender's development profile (`portableEmailProfile`). */

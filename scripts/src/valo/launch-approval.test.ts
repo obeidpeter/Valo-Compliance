@@ -169,6 +169,7 @@ test("the live email checklist says what live email opens, what stays shut and w
     "The launch:",
     "The sender:",
     "The key:",
+    "The limits:",
     "The webhook:",
     "The processor:",
     "The privacy notice:",

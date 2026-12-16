@@ -28,7 +28,8 @@ export type PortableResendConfig = {
   from: string;
   /** Non-empty in staging (and optional in dev/prod) to restrict outbound mail to approved domains. */
   allowlistDomains: readonly string[];
-  /** Optional single-recipient fallback in development when VALO_EMAIL_ALLOWLIST_DOMAINS is unset. */
+  /** Where VALO_EMAIL_ALLOWLIST_DOMAINS is unset, the only address the sender reaches, in any profile. Development
+   * needs this or the domains. */
   exactRecipient: string | null;
 };
 

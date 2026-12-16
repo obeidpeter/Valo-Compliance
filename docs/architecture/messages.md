@@ -254,10 +254,11 @@ Built (slice 2a):
 - **The webhook** (`routes/valo-email-webhook.ts`, `POST /api/webhooks/email`). It is mounted beside the
   payment webhook, before the JSON parser and sign-in: the signature is over the body exactly as it was
   sent, and the provider is no browser and no member.
-  - It answers that it is not set up unless the runtime is development and `VALO_EMAIL_WEBHOOK_SECRET`
-    holds the provider's signing secret. Only the development mailer sent through the provider, so only
-    development took its reports. Since the Resend sender (part 2), staging takes them too, and so does
-    a production with live email approved (`emailWebhooksAllowed`), each with the secret set.
+  - It answers that it is not set up unless the runtime takes reports (`emailWebhooksAllowed`:
+    development, staging, or a launched production whose worker runs with live email approved) and
+    `VALO_EMAIL_WEBHOOK_SECRET` holds the provider's signing secret. At first only the development mailer
+    sent through the provider, so only development took its reports. Staging and production joined with
+    the Resend sender (part 2).
   - It refuses a body whose signature does not verify, or that was signed more than five minutes from
     now. Each refusal is counted with the payment webhook's, for the alert on signature failures.
   - It keeps a report before it answers, and a report delivered twice is one report.

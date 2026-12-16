@@ -13,7 +13,8 @@ allowed domains, which staging must set.
 - The Resend sender for the worker, while the worker runs, with `VALO_MESSAGE_SENDER=resend`,
   `VALO_LIVE_EMAIL=approved-live-email`, a key in `RESEND_API_KEY` and a sender address in `VALO_EMAIL_FROM`. Each
   message goes to its recipient's verified address, which the sender reads from the identity provider as it sends.
-  If `VALO_EMAIL_ALLOWLIST_DOMAINS` is set, it still limits the sender to those domains.
+  If `VALO_EMAIL_ALLOWLIST_DOMAINS` is set, it still limits the sender to those domains. If it is not and
+  `VALO_EMAIL_TEST_RECIPIENT` is, the sender reaches that one address and no other.
 - The messages the outbox owes: a purchase's receipt, a processed refund's notice and a workspace's daily notice of
   changes. The daily message to the support role's members, while an enquiry waits.
 - Delivery reports at `POST /api/webhooks/email`, signed with `VALO_EMAIL_WEBHOOK_SECRET`: delivered, delayed, sent
@@ -33,12 +34,14 @@ allowed domains, which staging must set.
 2. The sender: a domain Valo controls is verified with Resend, its SPF and DKIM records and a DMARC policy are
    published, and `VALO_EMAIL_FROM` is an address at that domain.
 3. The key: a Resend key that can send and nothing more is in production's secret store, never in the repository.
-4. The webhook: Resend's webhook for production points at production's `/api/webhooks/email`, its signing secret is
+4. The limits: `VALO_EMAIL_TEST_RECIPIENT` is not set in production, and `VALO_EMAIL_ALLOWLIST_DOMAINS` is set only
+   if the owner means to limit who is emailed.
+5. The webhook: Resend's webhook for production points at production's `/api/webhooks/email`, its signing secret is
    in production's secret store, and a second person has read both back.
-5. The processor: Resend is in the processor review with its data processing terms, its subprocessors and the
+6. The processor: Resend is in the processor review with its data processing terms, its subprocessors and the
    regions it uses, as the privacy owner has reviewed them.
-6. The privacy notice: it says that Resend sends Valo's email and what it receives, in a version the privacy owner
+7. The privacy notice: it says that Resend sends Valo's email and what it receives, in a version the privacy owner
    has approved.
-7. The words: each message's words have been read and approved (messages, the owner's point 3).
-8. The first message: a first receipt sent to the owner's own address, delivered, and its report recorded on the
+8. The words: each message's words have been read and approved (messages, the owner's point 3).
+9. The first message: a first receipt sent to the owner's own address, delivered, and its report recorded on the
    workspace's Messages page.
