@@ -25,23 +25,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
 schemas:
-  BuildStatus:
-    type: object
-    required: [receivedRequirements, expectedRequirements, publishedTemplates, p0Passed, r2Unlocked, livePaymentsEnabled, notice]
-    properties:
-      receivedRequirements: { type: integer }
-      expectedRequirements: { type: integer }
-      publishedTemplates: { type: integer }
-      p0Passed: { type: boolean }
-      r2Unlocked: { type: boolean }
-      livePaymentsEnabled: { type: boolean }
-      backgroundJobsPaused:
-        type: boolean
-        description: True for a web-only release without a background processor.
-      checkoutAvailable:
-        type: boolean
-        description: Whether hosted checkout is configured in the current environment's permitted payment mode.
-      notice: { type: string }
   HealthStatus:
     type: object
     properties:

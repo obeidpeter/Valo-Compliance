@@ -12,12 +12,12 @@ import { industryName } from "@/lib/library-filters";
 import { metadataOrigin } from "@/lib/public-metadata";
 import { IndustryDetail } from "@/public-screens/industries";
 import { readForPage } from "@/server/page-api";
-import { detailPageMetadata } from "@/server/page-metadata";
+import { industryPageMetadata } from "@/server/page-metadata";
 
 type Params = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Params) {
-  return detailPageMetadata(`/industries/${encodeURIComponent((await params).slug)}`);
+  return industryPageMetadata((await params).slug);
 }
 
 export default async function IndustryPage({ params }: Params) {

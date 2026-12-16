@@ -65,14 +65,86 @@ const [gone, goneGuidance] = [items[0]!, resources[0]!];
 /** The API paths of a withdrawn entry the browser has read. */
 const browserReadsOfWithdrawn: string[] = [];
 
+const HOME_FEATURED_NUMBERS = ["TPL-01", "TPL-02", "TPL-16", "TPL-29", "TPL-25", "TPL-40"] as const;
+
 /** The synthetic API's answer to the web server or to the browser, as the test's settings say. */
-function answerFor(method: string, url: URL, from: "server" | "browser") {
+function answerFor(
+  method: string,
+  url: URL,
+  from: "server" | "browser",
+): { status: number; body: unknown; delayMs?: number } | undefined {
   if (from === "server" && serverFailure !== null)
     return serverFailure === "silent"
       ? { status: 200, body: {}, delayMs: 5000 }
       : { status: serverFailure, body: { error: "Synthetic refusal" } };
   if (from === "browser" && browserGarbled && url.pathname.startsWith("/api/public/"))
     return { status: 200, body: { unexpected: "synthetic answer of the wrong shape" } };
+  if (url.pathname === "/api/public/home") {
+    const status = serverAnswer("GET", new URL("/api/public/status", url))?.body;
+    const coverage = serverAnswer("GET", new URL("/api/public/coverage", url))?.body;
+    const topicsPage1 = answerFor(
+      "GET",
+      new URL("/api/public/catalogue?type=guidance&category=Regulatory+guidance&page=1", url),
+      from,
+    )?.body as { items: ReleasedLibraryItem[]; total: number } | undefined;
+    const topicsPage2 =
+      topicsPage1 && topicsPage1.total > topicsPage1.items.length
+        ? (answerFor(
+            "GET",
+            new URL("/api/public/catalogue?type=guidance&category=Regulatory+guidance&page=2", url),
+            from,
+          )?.body as { items: ReleasedLibraryItem[] } | undefined)
+        : undefined;
+    const freePage = answerFor("GET", new URL("/api/public/catalogue?type=template&access=free", url), from)
+      ?.body as { total: number } | undefined;
+    const featuredCat = answerFor(
+      "GET",
+      new URL(
+        `/api/public/catalogue?type=template&templateIds=${HOME_FEATURED_NUMBERS.join(",")}&sort=recently_checked`,
+        url,
+      ),
+      from,
+    )?.body as { items: ReleasedLibraryItem[] } | undefined;
+    const featuredTemplates = HOME_FEATURED_NUMBERS.flatMap((number) => {
+      const item = featuredCat?.items.find(
+        (entry) => entry.type === "template" && entry.templateNumber === number,
+      );
+      if (!item) return [];
+      const reply = answerFor(
+        "GET",
+        new URL(`/api/public/templates/${encodeURIComponent(item.slug)}`, url),
+        from,
+      );
+      if (!reply || reply.status === 404) return [];
+      if (reply.status !== 200) return [{ item }];
+      const detail = reply.body as {
+        id?: string;
+        preview?: string[];
+        offer?: { id?: string; licenceVersion?: string };
+      };
+      if (detail.id !== item.id) return [];
+      const text = (detail.preview ?? []).filter(Boolean).join(" ").trim();
+      const preview =
+        text.length > 150
+          ? text
+              .slice(0, 147)
+              .replace(/\s+\S*$/, "")
+              .trimEnd() + "…"
+          : text;
+      const licenceVersion = detail.offer?.id === item.priceId ? detail.offer?.licenceVersion : undefined;
+      return [{ item, ...(preview ? { preview } : {}), ...(licenceVersion ? { licenceVersion } : {}) }];
+    });
+    return {
+      status: 200,
+      body: {
+        status,
+        coverage,
+        guidanceTopics: [...(topicsPage1?.items ?? []), ...(topicsPage2?.items ?? [])],
+        freeTemplatesTotal: freePage?.total ?? 0,
+        featuredTemplates,
+      },
+    };
+  }
   const featured = featuredTemplateReplies?.get(url.pathname);
   if (featured) return featured;
   if (
@@ -418,8 +490,12 @@ test("the web server renders a page the same for every visitor and reads the API
   const passedOn = reads
     .filter((read) => read.forwardedFor === visitor["x-forwarded-for"])
     .map((r) => r.path);
+  assert.ok(passedOn.includes("/api/public/home"), "the home page's composite read passed the address on");
   assert.ok(passedOn.includes("/api/public/status"), "the pricing page's read passed the address on");
-  assert.ok(passedOn.includes("/api/public/discovery"), "the item's metadata read passed the address on");
+  assert.ok(
+    passedOn.includes(`/api/public/templates/${items[0]!.slug}`),
+    "the item's detail and metadata read passed the address on",
+  );
   assert.ok(passedOn.includes("/api/checker/questions"), "the public rule list passed the address on");
 });
 

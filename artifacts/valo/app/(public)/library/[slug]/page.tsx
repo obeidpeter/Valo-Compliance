@@ -5,13 +5,13 @@ import { breadcrumbStructuredData, StructuredData } from "@/components/structure
 import { metadataOrigin } from "@/lib/public-metadata";
 import { TemplateDetail } from "@/public-screens/template-detail";
 import { readForPage } from "@/server/page-api";
-import { detailPageMetadata } from "@/server/page-metadata";
+import { templatePageMetadata } from "@/server/page-metadata";
 import { segment } from "@/server/public-api";
 
 type Params = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Params) {
-  return detailPageMetadata(`/library/${encodeURIComponent((await params).slug)}`);
+  return templatePageMetadata((await params).slug);
 }
 
 export default async function TemplatePage({ params }: Params) {

@@ -7,7 +7,11 @@ import { safeExternalHref } from "@/lib/safe-href";
 
 export { KIND_LABEL };
 
-export const liveContent = { refetchInterval: 60000, refetchOnWindowFocus: true } as const;
+export const liveContent = {
+  refetchInterval: 60000,
+  refetchIntervalInBackground: false,
+  refetchOnWindowFocus: true,
+} as const;
 
 function referenceLinks(text: string, urls: readonly string[]) {
   return text.split(/(\[[^\]\n]+\]\(https:\/\/[^\s)]+\))/g).map((part, index) => {

@@ -40,6 +40,7 @@ export const valoTasks = pgTable(
   (t) => [
     uniqueIndex("valo_task_workspace_id_unique").on(t.workspaceId, t.id),
     index("valo_task_workspace_state_idx").on(t.workspaceId, t.state),
+    index("valo_task_workspace_due_idx").on(t.workspaceId, t.dueDate, t.createdAt),
     foreignKey({
       name: "valo_task_assessment_tenant_fk",
       columns: [t.workspaceId, t.assessmentId],

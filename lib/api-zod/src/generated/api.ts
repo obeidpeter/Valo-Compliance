@@ -1088,6 +1088,98 @@ export const GetCustomerAIUsageResponse = zod.object({
 })
 
 
+export const getPublicHomeResponseGuidanceTopicsItemTemplateNumberRegExp = new RegExp('^TPL-[0-9]{2}$');
+
+export const getPublicHomeResponseFreeTemplatesTotalMin = 0;
+
+export const getPublicHomeResponseFeaturedTemplatesItemItemTemplateNumberRegExp = new RegExp('^TPL-[0-9]{2}$');
+
+
+
+export const GetPublicHomeResponse = zod.object({
+  "status": zod.object({
+  "receivedRequirements": zod.int(),
+  "expectedRequirements": zod.int(),
+  "publishedTemplates": zod.int(),
+  "p0Passed": zod.boolean(),
+  "r2Unlocked": zod.boolean(),
+  "livePaymentsEnabled": zod.boolean(),
+  "backgroundJobsPaused": zod.boolean().optional().describe('True for a web-only release without a background processor.'),
+  "checkoutAvailable": zod.boolean().optional().describe('Whether hosted checkout is configured in the current environment\'s permitted payment mode.'),
+  "notice": zod.string()
+}),
+  "coverage": zod.object({
+  "industries": zod.array(zod.object({
+  "id": zod.string(),
+  "slug": zod.string(),
+  "title": zod.string(),
+  "deeperPackTarget": zod.boolean(),
+  "enhancedEvidenceRequired": zod.boolean(),
+  "coverageState": zod.string(),
+  "evidenceState": zod.string(),
+  "sourceCheckedAt": zod.coerce.date().nullable(),
+  "publishedItems": zod.int()
+})),
+  "guidanceTarget": zod.int(),
+  "publishedGuidance": zod.int(),
+  "guidesTarget": zod.int(),
+  "publishedGuides": zod.int(),
+  "deeperPackTarget": zod.int(),
+  "publishedDeeperPacks": zod.int(),
+  "selectableLocations": zod.int(),
+  "priorityLocations": zod.array(zod.string()),
+  "checkedLocationPacks": zod.int(),
+  "notice": zod.string(),
+  "ngoNotice": zod.string()
+}),
+  "guidanceTopics": zod.array(zod.object({
+  "id": zod.string(),
+  "slug": zod.string(),
+  "title": zod.string(),
+  "type": zod.string(),
+  "summary": zod.string(),
+  "industry": zod.string(),
+  "templateId": zod.string().optional(),
+  "templateNumber": zod.string().regex(getPublicHomeResponseGuidanceTopicsItemTemplateNumberRegExp).optional().describe('A released template\'s number in the specification\'s list: a reviewed release\'s, or, for a staff library template, that of the registered template whose title it has. Absent for any other entry.'),
+  "category": zod.string().optional(),
+  "access": zod.enum(['free', 'premium']).optional(),
+  "amountKobo": zod.int().min(1).optional().describe('Current approved NGN price in kobo for a released premium template edition.'),
+  "priceId": zod.uuid().optional().describe('Current approved checkout offer for this premium edition.'),
+  "downloadFormat": zod.enum(['docx', 'pdf']).optional().describe('The format of the primary template download when recorded.'),
+  "freeDownloadPath": zod.string().optional().describe('Same-origin authenticated attachment path for this released free edition.'),
+  "premiumDownloadPath": zod.string().optional().describe('Same-origin attachment path requiring an active workspace purchase of this released edition.'),
+  "reviewedAt": zod.string().optional(),
+  "href": zod.string().optional(),
+  "reason": zod.string().optional()
+})),
+  "freeTemplatesTotal": zod.int().min(getPublicHomeResponseFreeTemplatesTotalMin),
+  "featuredTemplates": zod.array(zod.object({
+  "item": zod.object({
+  "id": zod.string(),
+  "slug": zod.string(),
+  "title": zod.string(),
+  "type": zod.string(),
+  "summary": zod.string(),
+  "industry": zod.string(),
+  "templateId": zod.string().optional(),
+  "templateNumber": zod.string().regex(getPublicHomeResponseFeaturedTemplatesItemItemTemplateNumberRegExp).optional().describe('A released template\'s number in the specification\'s list: a reviewed release\'s, or, for a staff library template, that of the registered template whose title it has. Absent for any other entry.'),
+  "category": zod.string().optional(),
+  "access": zod.enum(['free', 'premium']).optional(),
+  "amountKobo": zod.int().min(1).optional().describe('Current approved NGN price in kobo for a released premium template edition.'),
+  "priceId": zod.uuid().optional().describe('Current approved checkout offer for this premium edition.'),
+  "downloadFormat": zod.enum(['docx', 'pdf']).optional().describe('The format of the primary template download when recorded.'),
+  "freeDownloadPath": zod.string().optional().describe('Same-origin authenticated attachment path for this released free edition.'),
+  "premiumDownloadPath": zod.string().optional().describe('Same-origin attachment path requiring an active workspace purchase of this released edition.'),
+  "reviewedAt": zod.string().optional(),
+  "href": zod.string().optional(),
+  "reason": zod.string().optional()
+}),
+  "preview": zod.string().optional(),
+  "licenceVersion": zod.string().optional()
+}))
+})
+
+
 export const GetPublicDiscoveryResponse = zod.object({
   "items": zod.array(zod.object({
   "path": zod.string(),
