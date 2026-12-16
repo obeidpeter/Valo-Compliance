@@ -1066,6 +1066,33 @@ export interface PublicHome {
   featuredTemplates: HomeFeaturedTemplate[];
 }
 
+export interface PublicBundleTemplate {
+  edition: string;
+  /** @nullable */
+  slug: string | null;
+  title: string;
+  /** @nullable */
+  amountKobo: number | null;
+}
+
+export interface PublicBundleOffer {
+  id: string;
+  bundle: string;
+  title: string;
+  amountKobo: number;
+  currency: string;
+  licenceVersion: string;
+  licenceText: string;
+  taxTreatment: string;
+  /** @nullable */
+  retailAmountKobo: number | null;
+  /** @nullable */
+  savingsKobo: number | null;
+  /** @nullable */
+  savingsPercent: number | null;
+  templates: PublicBundleTemplate[];
+}
+
 export type DisputeHistoryActorType = typeof DisputeHistoryActorType[keyof typeof DisputeHistoryActorType];
 
 

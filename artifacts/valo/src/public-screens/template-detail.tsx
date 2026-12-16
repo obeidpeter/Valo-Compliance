@@ -10,6 +10,7 @@ import {
   downloadReleasedTemplate,
   downloadManualTemplate,
   type BuildStatus,
+  type PublicBundleOffer,
   type ReleasedTemplate,
 } from "@workspace/api-client-react";
 import { EditionSample } from "@/components/edition-sample";
@@ -20,7 +21,7 @@ import { PremiumTemplateDetailAction } from "@/components/premium-template-detai
 import { describeError } from "@/lib/describe-error";
 import { basePath } from "@/lib/env";
 import { StartTemplateDocument, guidedTemplateFor } from "@/components/start-template-document";
-import { formatDay, formatNaira } from "@/lib/format";
+import { formatCount, formatDay, formatNaira, formatPercent } from "@/lib/format";
 import { useOwnedTemplateEditions } from "@/lib/use-owned-template-editions";
 import { fromServer } from "@/lib/server-data";
 import { EmptyState, ErrorState, Notice, Skel } from "@/components/states";
@@ -287,10 +288,12 @@ export function TemplateDetail({
   slug,
   initial,
   initialStatus,
+  matchingBundles = [],
 }: {
   slug: string;
   initial?: ReleasedTemplate | "missing" | undefined;
   initialStatus?: BuildStatus | undefined;
+  matchingBundles?: PublicBundleOffer[] | undefined;
 }) {
   const q = useGetReleasedTemplate(slug, {
     query: {
@@ -578,6 +581,35 @@ export function TemplateDetail({
                   <p className="text-xs text-muted-foreground">
                     This template is for everyday business use. Check legal requirements separately.
                   </p>
+                )}
+                {!ownsEdition && matchingBundles.length > 0 && (
+                  <div
+                    className="rounded-lg border border-primary/25 bg-secondary/40 p-3.5 text-sm"
+                    data-testid="card-template-bundles"
+                  >
+                    <p className="eyebrow">Bundle option</p>
+                    <ul className="mt-2 space-y-2">
+                      {matchingBundles.map((bundle) => (
+                        <li key={bundle.id}>
+                          <p className="font-medium">
+                            {bundle.title} · {formatNaira(bundle.amountKobo)}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            Includes {formatCount(bundle.templates.length)} templates
+                            {bundle.savingsKobo !== null && bundle.savingsPercent !== null
+                              ? ` · Save ${formatNaira(bundle.savingsKobo)} (${formatPercent(bundle.savingsPercent * 100)})`
+                              : ""}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                    <Link
+                      href="/workspace/purchases#bundle-choices"
+                      className="mt-2.5 inline-block text-xs font-medium text-primary underline underline-offset-4"
+                    >
+                      View bundle options
+                    </Link>
+                  </div>
                 )}
               </div>
             </aside>

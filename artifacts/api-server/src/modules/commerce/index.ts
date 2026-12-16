@@ -20,6 +20,7 @@ export * from "./premium-prices";
 export * from "./sale-vat";
 export * from "./owner-prices";
 export * from "./bundles";
+export { enrichPublicBundleOffers, publicBundleOffers, type PublicBundleOffer } from "./bundle-orders";
 export * from "./owner-bundles";
 export * from "./owner-settings";
 export * from "./refund-policy";

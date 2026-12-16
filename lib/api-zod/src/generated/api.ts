@@ -1088,6 +1088,28 @@ export const GetCustomerAIUsageResponse = zod.object({
 })
 
 
+export const ListPublicBundlesResponseItem = zod.object({
+  "id": zod.uuid(),
+  "bundle": zod.string(),
+  "title": zod.string(),
+  "amountKobo": zod.int(),
+  "currency": zod.string(),
+  "licenceVersion": zod.string(),
+  "licenceText": zod.string(),
+  "taxTreatment": zod.string(),
+  "retailAmountKobo": zod.int().nullable(),
+  "savingsKobo": zod.int().nullable(),
+  "savingsPercent": zod.int().nullable(),
+  "templates": zod.array(zod.object({
+  "edition": zod.uuid(),
+  "slug": zod.string().nullable(),
+  "title": zod.string(),
+  "amountKobo": zod.int().nullable()
+}))
+})
+export const ListPublicBundlesResponse = zod.array(ListPublicBundlesResponseItem)
+
+
 export const getPublicHomeResponseGuidanceTopicsItemTemplateNumberRegExp = new RegExp('^TPL-[0-9]{2}$');
 
 export const getPublicHomeResponseFreeTemplatesTotalMin = 0;

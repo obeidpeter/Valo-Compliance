@@ -144,3 +144,70 @@ export function faqStructuredData(entries: { question: string; answer: string }[
     })),
   };
 }
+
+function koboToSchemaPrice(amountKobo: number): string {
+  const whole = Math.floor(amountKobo / 100);
+  const kobo = Math.abs(amountKobo % 100);
+  return `${whole}.${String(kobo).padStart(2, "0")}`;
+}
+
+export function templateStructuredData(input: {
+  origin: string;
+  slug: string;
+  title: string;
+  description: string;
+  dateModified?: string | null;
+  formats?: readonly ("docx" | "pdf")[];
+  access?: "free" | "premium";
+  amountKobo?: number | null;
+}): StructuredDataNode {
+  const url = `${input.origin}/library/${encodeURIComponent(input.slug)}`;
+  const encodingFormats = (input.formats ?? []).map((format) =>
+    format === "docx"
+      ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      : "application/pdf",
+  );
+  const offer =
+    input.access === "free"
+      ? {
+          "@type": "Offer",
+          priceCurrency: "NGN",
+          price: "0",
+          availability: "https://schema.org/InStock",
+          url,
+        }
+      : typeof input.amountKobo === "number" && input.amountKobo > 0
+        ? {
+            "@type": "Offer",
+            priceCurrency: "NGN",
+            price: koboToSchemaPrice(input.amountKobo),
+            availability: "https://schema.org/InStock",
+            url,
+          }
+        : undefined;
+  return {
+    "@context": "https://schema.org",
+    "@type": "DigitalDocument",
+    name: input.title,
+    description: input.description,
+    url,
+    inLanguage: "en-NG",
+    isAccessibleForFree: input.access === "free",
+    publisher: {
+      "@type": "Organization",
+      name: "Valo",
+      url: input.origin,
+      logo: {
+        "@type": "ImageObject",
+        url: `${input.origin}/icon-512.png`,
+      },
+    },
+    ...(encodingFormats.length === 1
+      ? { encodingFormat: encodingFormats[0] }
+      : encodingFormats.length > 1
+        ? { encodingFormat: encodingFormats }
+        : {}),
+    ...(input.dateModified ? { dateModified: input.dateModified } : {}),
+    ...(offer ? { offers: offer } : {}),
+  };
+}

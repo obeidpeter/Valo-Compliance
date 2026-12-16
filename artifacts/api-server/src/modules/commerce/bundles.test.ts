@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bundleTerms, bundleTermsId } from "./bundles";
+import { bundleTerms, bundleTermsId, enrichPublicBundleOffers } from "./bundles";
 
 // ADM-006 (docs/architecture/commercial-settings.md, slice 4b): a bundle's terms are checked before anything is
 // read or written, and the checksum the owner confirms is of exactly those terms.
@@ -98,4 +98,56 @@ test("the checksum the owner confirms changes with every figure, word and templa
     { from: "2026-12-01T00:00:00+01:00" },
   ])
     assert.notEqual(bundleTermsId(bundleTerms({ ...base, ...change })), id, JSON.stringify(change));
+});
+
+test("enrichPublicBundleOffers computes retail sum, positive savings and slugs without inventing savings", () => {
+  const offer = {
+    id: "00000000-0000-4000-8000-00000000b001",
+    bundle: "starter-pack",
+    title: "Starter pack",
+    amountKobo: 400000,
+    currency: "NGN",
+    licenceVersion: "bundle-1",
+    licenceText: licence,
+    taxTreatment: "VAT included",
+    templates: [
+      { edition: first, title: "Template A" },
+      { edition: second, title: "Template B" },
+    ],
+  };
+  const slugs = new Map([
+    [first, "template-a"],
+    [second, "template-b"],
+  ]);
+  const [withSavings] = enrichPublicBundleOffers(
+    [offer],
+    slugs,
+    new Map([
+      [first, 300000],
+      [second, 200000],
+    ]),
+  );
+  assert.equal(withSavings!.retailAmountKobo, 500000);
+  assert.equal(withSavings!.savingsKobo, 100000);
+  assert.equal(withSavings!.savingsPercent, 20);
+  assert.equal(withSavings!.templates[0]!.slug, "template-a");
+
+  // When a component template has no individual price, retail sum and savings stay null.
+  const [partial] = enrichPublicBundleOffers([offer], slugs, new Map([[first, 300000]]));
+  assert.equal(partial!.retailAmountKobo, null);
+  assert.equal(partial!.savingsKobo, null);
+  assert.equal(partial!.savingsPercent, null);
+
+  // When bundle price is >= retail sum, savings stay null (never negative or 0%).
+  const [noDiscount] = enrichPublicBundleOffers(
+    [offer],
+    slugs,
+    new Map([
+      [first, 200000],
+      [second, 200000],
+    ]),
+  );
+  assert.equal(noDiscount!.retailAmountKobo, 400000);
+  assert.equal(noDiscount!.savingsKobo, null);
+  assert.equal(noDiscount!.savingsPercent, null);
 });

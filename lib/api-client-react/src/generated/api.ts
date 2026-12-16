@@ -167,6 +167,7 @@ import type {
   PrivacyStaffAction,
   ProfileInput,
   ProofRegister,
+  PublicBundleOffer,
   PublicCoverage,
   PublicHome,
   QuotaErrorResponse,
@@ -1026,6 +1027,100 @@ export function useGetCustomerAIUsage<TData = Awaited<ReturnType<typeof getCusto
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetCustomerAIUsageQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListPublicBundlesUrl = () => {
+
+
+
+
+  return `/api/public/bundles`
+}
+
+export const listPublicBundles = async ( options?: Parameters<typeof customFetch>[1]): Promise<PublicBundleOffer[]> => {
+
+  return customFetch<PublicBundleOffer[]>(getListPublicBundlesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPublicBundlesQueryKey = () => {
+    return [
+    "listPublicBundles"
+    ] as const;
+    }
+
+
+export const getListPublicBundlesQueryOptions = <TData = Awaited<ReturnType<typeof listPublicBundles>>, TError = ErrorType<QuotaErrorResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicBundles>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPublicBundlesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPublicBundles>>> = ({ signal }) => listPublicBundles({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPublicBundles>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListPublicBundlesQueryResult = NonNullable<Awaited<ReturnType<typeof listPublicBundles>>>
+export type ListPublicBundlesQueryError = ErrorType<QuotaErrorResponse>
+
+
+export function useListPublicBundles<TData = Awaited<ReturnType<typeof listPublicBundles>>, TError = ErrorType<QuotaErrorResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicBundles>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPublicBundles>>,
+          TError,
+          Awaited<ReturnType<typeof listPublicBundles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPublicBundles<TData = Awaited<ReturnType<typeof listPublicBundles>>, TError = ErrorType<QuotaErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicBundles>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPublicBundles>>,
+          TError,
+          Awaited<ReturnType<typeof listPublicBundles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPublicBundles<TData = Awaited<ReturnType<typeof listPublicBundles>>, TError = ErrorType<QuotaErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicBundles>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPublicBundles<TData = Awaited<ReturnType<typeof listPublicBundles>>, TError = ErrorType<QuotaErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPublicBundles>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListPublicBundlesQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
