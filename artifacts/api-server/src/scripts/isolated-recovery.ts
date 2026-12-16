@@ -50,7 +50,7 @@ async function fixtureSeed() {
   const { pool } = await import("@workspace/db");
   const { resolveWorkspace, saveProfile } = await import("../modules/workspaces");
   const { createDocument } = await import("../modules/documents");
-  const { syntheticDocument, syntheticProfile } = await import("../lib/valo-test-fixtures");
+  const { syntheticDocument, syntheticProfile } = await import("../test-support/valo-test-fixtures");
   const directory = process.argv[3];
   assert.ok(directory);
   assert.ok(directory.startsWith("/tmp/valo-recovery-"));

@@ -79,7 +79,7 @@ test(
     const { default: app } = await import("../app");
     const { db, pool, valoStaffAssignments } = await import("@workspace/db");
     const { eq } = await import("drizzle-orm");
-    const { syntheticDocument, syntheticProfile } = await import("../lib/valo-test-fixtures");
+    const { syntheticDocument, syntheticProfile } = await import("../test-support/valo-test-fixtures");
     const { compileGuidedContent, emptyGuidedData } = await import("@workspace/valo-core/guided-runtime");
     const server = app.listen(0, "127.0.0.1");
     await new Promise<void>((resolve) => server.once("listening", resolve));

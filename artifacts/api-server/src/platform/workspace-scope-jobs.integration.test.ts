@@ -40,10 +40,10 @@ import {
 } from "@workspace/db";
 import { createDocument } from "../modules/documents";
 import { resolveWorkspace, saveProfile } from "../modules/workspaces";
-import { syntheticDocument, syntheticProfile } from "../lib/valo-test-fixtures";
+import { syntheticDocument, syntheticProfile } from "../test-support/valo-test-fixtures";
 import { requestExport, getExport, executeExport } from "../modules/exports/valo-exports";
 import { createWorkspaceExport, executeWorkspaceExport } from "../modules/privacy/valo-workspace-export-jobs";
-import { fixtureWorkspaceStorage } from "../lib/test-support/workspace-export-storage";
+import { fixtureWorkspaceStorage } from "../test-support/workspace-export-storage";
 import { createTask, saveReminderPreferences, reminderInstant } from "../modules/tasks/valo-tasks";
 import { processReminder } from "../modules/tasks/valo-reminder-worker";
 import {

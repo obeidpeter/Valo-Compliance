@@ -41,7 +41,7 @@ import type { GuidedDataV2 } from "@workspace/valo-core/guided-v2";
 import { proposedFormText } from "../manual-library/form-text-maps";
 import { GetDocumentResponse } from "@workspace/api-zod";
 import { resolveWorkspace, getWorkspace, saveProfile } from "../workspaces";
-import { syntheticDocument, syntheticProfile } from "../../lib/valo-test-fixtures";
+import { syntheticDocument, syntheticProfile } from "../../test-support/valo-test-fixtures";
 import { templateDetailColumns } from "../../test-support/template-details";
 
 test(

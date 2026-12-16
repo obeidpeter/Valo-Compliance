@@ -53,10 +53,10 @@ import {
   pendingWorkspaceExports,
   WORKSPACE_EXPORT_QUEUE,
 } from "./valo-workspace-export-jobs";
-import { fixtureWorkspaceStorage } from "../../lib/test-support/workspace-export-storage";
+import { fixtureWorkspaceStorage } from "../../test-support/workspace-export-storage";
 import { exportQueue } from "../exports/valo-export-queue";
 import { makeWorkspaceExportRouter } from "../../lib/valo-workspace-export-http";
-import { syntheticDocument } from "../../lib/valo-test-fixtures";
+import { syntheticDocument } from "../../test-support/valo-test-fixtures";
 import { requestExport } from "../exports/valo-exports";
 import { reconcileExportOrphans } from "../exports/valo-export-recovery";
 import { createPrivacyCase, confirmPrivacyCase, simpleStaffPrivacyAction } from "./valo-privacy";

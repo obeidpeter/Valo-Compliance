@@ -116,8 +116,13 @@ const posixJoin = (...parts: string[]) => posixPath(join(...parts));
 
 const isSource = (path: string) =>
   /\.(ts|tsx)$/.test(path) && !path.endsWith(".d.ts") && !path.endsWith(".generated.ts");
+/** A synthetic fixture that came from the API's lib to its test-support, and is still read like the code. */
+const READ_FIXTURES = ["artifacts/api-server/src/test-support/valo-test-fixtures.ts"];
 const isProductSource = (path: string) =>
-  isSource(path) && !/\.test\.tsx?$/.test(path) && !posixPath(path).includes("/test-support/");
+  isSource(path) &&
+  !/\.test\.tsx?$/.test(path) &&
+  (!posixPath(path).includes("/test-support/") ||
+    READ_FIXTURES.some((fixture) => `/${posixPath(path)}`.endsWith(`/${fixture}`)));
 
 /** Import graph of API server product source, keyed by repository-relative path. */
 export function apiImportGraph(root = repositoryRoot): Map<string, Set<string>> {

@@ -23,7 +23,7 @@ import {
 } from "@workspace/db";
 import { createDocument } from "../documents";
 import { resolveWorkspace } from "../workspaces";
-import { syntheticDocument } from "../../lib/valo-test-fixtures";
+import { syntheticDocument } from "../../test-support/valo-test-fixtures";
 import {
   createPrivacyCase,
   confirmPrivacyCase,

@@ -62,7 +62,7 @@ if (process.argv[2] === "--probe") {
     process.env.DATABASE_URL = url("valo_retention_source");
     const { resolveWorkspace } = await import(app("modules/workspaces/valo-workspaces.ts"));
     const { createDocument } = await import(app("modules/documents/valo-documents.ts"));
-    const { syntheticDocument } = await import(app("lib/valo-test-fixtures.ts"));
+    const { syntheticDocument } = await import(app("test-support/valo-test-fixtures.ts"));
     const { createPrivacyCase, confirmPrivacyCase, simpleStaffPrivacyAction } = await import(
       app("modules/privacy/valo-privacy.ts")
     );

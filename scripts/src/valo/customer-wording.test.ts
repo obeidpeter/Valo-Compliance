@@ -32,14 +32,16 @@ const customerText = () => [
   ...sourceFiles("artifacts/api-server/src/lib", /\.ts$/),
   ...sourceFiles("artifacts/api-server/src/modules", /\.ts$/),
   ...sourceFiles("artifacts/api-server/src/routes", /\.ts$/),
-  // Platform files that came from lib, where this scan read them: the staff and download session
-  // checks, whose refusals customers read, the site's trusted origin, the proxy boundary and the
-  // readiness check.
+  // Files that came from lib, where this scan read them: the staff and download session checks, whose
+  // refusals customers read, the site's trusted origin, the proxy boundary, the readiness check and two
+  // synthetic test fixtures.
   "artifacts/api-server/src/platform/readiness.ts",
   "artifacts/api-server/src/platform/site-origin.ts",
   "artifacts/api-server/src/platform/valo-download-session.ts",
   "artifacts/api-server/src/platform/valo-managed-session.ts",
   "artifacts/api-server/src/platform/valo-proxy-boundary.ts",
+  "artifacts/api-server/src/test-support/valo-test-fixtures.ts",
+  "artifacts/api-server/src/test-support/workspace-export-storage.ts",
 ];
 
 const denial =

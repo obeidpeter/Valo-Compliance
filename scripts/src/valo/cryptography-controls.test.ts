@@ -17,6 +17,8 @@ const PRODUCT_ROOTS = [
   "lib/db/scripts",
   "lib/api-client-react/src",
 ];
+/** A synthetic fixture that came from the API's lib to its test-support, and is still read like the code. */
+const READ_FIXTURES = ["artifacts/api-server/src/test-support/valo-test-fixtures.ts"];
 
 function walkProductFiles(roots: readonly string[], includeScripts = false): string[] {
   const out: string[] = [];
@@ -31,8 +33,10 @@ function walkProductFiles(roots: readonly string[], includeScripts = false): str
             !includeScripts &&
             (entry.name === "scripts" || entry.name === "test-support") &&
             rel.startsWith("artifacts/api-server")
-          )
+          ) {
+            out.push(...READ_FIXTURES.filter((path) => path.startsWith(`${rel}/${entry.name}/`)));
             continue;
+          }
           visit(`${rel}/${entry.name}`);
         } else if (
           /\.(ts|tsx|js|mjs|py)$/.test(entry.name) &&

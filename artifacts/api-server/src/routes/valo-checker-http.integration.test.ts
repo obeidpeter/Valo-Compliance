@@ -59,7 +59,7 @@ test(
     const { db, pool, valoAssessments, valoRuleReleases, valoMemberships } = await import("@workspace/db");
     const { eq } = await import("drizzle-orm");
     const { resolveWorkspace, saveProfile } = await import("../modules/workspaces");
-    const { syntheticProfile } = await import("../lib/valo-test-fixtures");
+    const { syntheticProfile } = await import("../test-support/valo-test-fixtures");
     const { verifiedWorkspace, sameOriginMutation } = await import("../middlewares/valo-identity");
     const { default: router } = await import("./valo-requirements");
     const actors = await Promise.all(identities.map((id) => resolveWorkspace(id)));

@@ -18,7 +18,7 @@ import { createTicket } from "../modules/support";
 import { createDocument, saveDocument } from "../modules/documents";
 import { resolveWorkspace, saveProfile, type WorkspaceActor } from "../modules/workspaces";
 import { quotaSubjectHash, quotaPolicy } from "./valo-quota";
-import { syntheticProfile, syntheticDocument } from "./valo-test-fixtures";
+import { syntheticProfile, syntheticDocument } from "../test-support/valo-test-fixtures";
 const enabled = process.env.VALO_RUN_DB_TESTS === "synthetic-development-only";
 const workspaces: string[] = [],
   keys: string[] = [];

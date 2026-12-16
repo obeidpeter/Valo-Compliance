@@ -5,6 +5,8 @@ import test from "node:test";
 import { repositoryRoot } from "./architecture-check";
 
 const SKIP_DIRS = new Set(["node_modules", ".next", "dist", "generated", "generated-artifacts", ".git"]);
+/** A synthetic fixture that came from the API's lib to its test-support, and is still read like the code. */
+const READ_FIXTURES = ["artifacts/api-server/src/test-support/valo-test-fixtures.ts"];
 
 function walkSourceFiles(root: string, includeScripts = false): string[] {
   const out: string[] = [];
@@ -18,8 +20,10 @@ function walkSourceFiles(root: string, includeScripts = false): string[] {
           !includeScripts &&
           (entry.name === "scripts" || entry.name === "test-support") &&
           rel.startsWith("artifacts/api-server")
-        )
+        ) {
+          out.push(...READ_FIXTURES.filter((path) => path.startsWith(`${rel}/${entry.name}/`)));
           continue;
+        }
         visit(`${rel}/${entry.name}`);
       } else if (
         /\.(ts|tsx|js|mjs)$/.test(entry.name) &&
