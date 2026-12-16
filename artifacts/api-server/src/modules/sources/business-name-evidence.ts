@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { sha256 } from "@workspace/valo-core";
 import { referenceFor } from "./source-fetch";
 
 export const businessNameSourceIds = ["SV-010", "CAC-BN-PROCESS", "NIPC-BFA-2022", "NCC-COPYRIGHT"] as const;
@@ -10,7 +10,6 @@ export type CapturedText = {
   textChecksum: string;
   fetchedAt: string;
 };
-const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const norm = (s: string) => s.replace(/\s+/g, " ").trim();
 function requireText(condition: unknown, code: string): asserts condition {
   if (!condition) throw Error(code);
@@ -91,7 +90,7 @@ export function buildBusinessNameEvidence(inputs: CapturedText[], now = new Date
   requireText(inputs.length === 4 && sources.size === 4, "EXACT_SOURCE_SET_REQUIRED");
   for (const id of businessNameSourceIds) {
     const s = sources.get(id);
-    requireText(s && s.textChecksum === hash(s.text), "SOURCE_HASH_MISMATCH");
+    requireText(s && s.textChecksum === sha256(s.text), "SOURCE_HASH_MISMATCH");
     requireText(
       Number.isFinite(Date.parse(s.fetchedAt)) &&
         Date.parse(s.fetchedAt) <= now.getTime() &&
@@ -142,7 +141,7 @@ export function buildBusinessNameEvidence(inputs: CapturedText[], now = new Date
       "Guarantees of registration or universal exemption",
     ],
     references,
-    passages: Object.entries(passages).map(([id, text]) => ({ id, text, hash: hash(text) })),
+    passages: Object.entries(passages).map(([id, text]) => ({ id, text, hash: sha256(text) })),
     locators: {
       cama814: "CAMA814(1) and814(2); printed A405–A406; PDF405–406",
       cama20: `CAMA20; starts PDF${cama.text.slice(0, cama.text.indexOf(cama20)).split("\f").length}; dependency context only`,
@@ -194,5 +193,5 @@ export function buildBusinessNameEvidence(inputs: CapturedText[], now = new Date
     publication: "held",
     customerUseEligible: false,
   };
-  return { ...body, bundleHash: hash(JSON.stringify(body)) };
+  return { ...body, bundleHash: sha256(JSON.stringify(body)) };
 }

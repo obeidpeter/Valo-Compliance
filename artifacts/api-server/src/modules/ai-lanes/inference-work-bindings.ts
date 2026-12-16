@@ -1,12 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { createHash } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { candidateDigest, isPreparedRuleId, publicationSchema } from "@workspace/valo-core";
+import { candidateDigest, isPreparedRuleId, publicationSchema, sha256 } from "@workspace/valo-core";
 import { requestDigest, assertFiniteWorkShape } from "../ai";
 import type { FiniteWork } from "../ai";
 const root = resolve(import.meta.dirname, "../../../../..");
-const hash = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 /** Bindings are read from the approved durable allowlist, not from request
  * headers. A checker challenge is rebuilt from the released rule version it
  * names (RUL-008); a held source candidate may still be challenged in
@@ -22,7 +20,7 @@ export async function assertFiniteWorkBindings(work: FiniteWork) {
   for (const f of b.sourceFiles) {
     if (!/^docs\/[a-zA-Z0-9_./ -]+$/.test(f.path) || f.path.split("/").some((p) => p === ".." || p === "."))
       throw Error("SOURCE_BINDING_PATH_REJECTED");
-    const actual = hash(await readFile(resolve(root, f.path)));
+    const actual = sha256(await readFile(resolve(root, f.path)));
     if (actual !== f.sha256) throw Error("SOURCE_BINDING_CHANGED");
     actualSources.push(actual);
   }

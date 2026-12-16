@@ -1,12 +1,11 @@
 import { readFile } from "node:fs/promises";
-import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import type { PoolClient } from "pg";
+import { sha256 } from "@workspace/valo-core";
 import { getPublicationArtifact } from "../publication";
 import type { HistoryEvidence, HistoryRow, HistoricalPublicationAttempt } from "../ai";
 import { requestDigest } from "../ai";
 const root = resolve(import.meta.dirname, "../../../../..");
-const sha = (s: Uint8Array) => createHash("sha256").update(s).digest("hex");
 const numeric = (s: unknown) => (s === null || s === undefined ? null : Number(s));
 const nullable = (s: unknown) => (typeof s === "string" ? s : null);
 
@@ -122,7 +121,7 @@ export async function loadInferenceHistory(c: PoolClient): Promise<HistoryEviden
     const path = `docs/valo/evidence/operational-publication-v${version}.json`,
       bytes = await readFile(resolve(root, path));
     const report = JSON.parse(bytes.toString()),
-      sourceReportSha256 = sha(bytes);
+      sourceReportSha256 = sha256(bytes);
     e.sourceReferences.push({ path, sha256: sourceReportSha256 });
     for (const ref of report.attestations?.reviews ?? []) {
       const bytes = await getPublicationArtifact(ref);
@@ -149,7 +148,7 @@ export async function loadInferenceHistory(c: PoolClient): Promise<HistoryEviden
     const path = `docs/valo/evidence/${name}`,
       bytes = await readFile(resolve(root, path)),
       report = JSON.parse(bytes.toString());
-    const sourceReportSha256 = sha(bytes);
+    const sourceReportSha256 = sha256(bytes);
     e.sourceReferences.push({ path, sha256: sourceReportSha256 });
     for (const run of report.runs ?? []) {
       const sourceKey = `editorial:${run.id}`,
@@ -169,6 +168,6 @@ export async function loadInferenceHistory(c: PoolClient): Promise<HistoryEviden
     }
   }
   const path = "artifacts/api-server/src/modules/editorial/pipeline.ts";
-  e.sourceReferences.push({ path, sha256: sha(await readFile(resolve(root, path))) });
+  e.sourceReferences.push({ path, sha256: sha256(await readFile(resolve(root, path))) });
   return e;
 }
