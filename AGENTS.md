@@ -236,8 +236,14 @@ Rules that apply now:
 - A message to a customer is never sent where its event happens. The event's transaction
   records it with `queueMessage` (`modules/messages`, `docs/architecture/messages.md`), and only
   the dispatcher hands it to a sender, after checking again whatever could stop it. A row of
-  `valo_messages` holds no message text and no address. The only sender is a stand-in that
-  sends nothing: a sender that reaches a real address needs the owner's approval (section 1).
+  `valo_messages` holds no message text and no address. `VALO_MESSAGE_SENDER` chooses the
+  worker's sender: the stand-in, which sends nothing and never runs in production, or the Resend
+  sender (`modules/messages/resend-sender.ts`), which sends real email. It reaches only the
+  allowed domains (`VALO_EMAIL_ALLOWLIST_DOMAINS`) or, without them, the one test recipient in
+  development, only the allowed domains in staging, which must name some, and no one in
+  production until the owner approves live email (section 8). Choosing it, or widening whom it
+  reaches, sends real messages (section 1): only the owner sets its key, its address and its
+  domains.
 - What an email provider reports about a message arrives signed at `routes/valo-email-webhook.ts`.
   Keep of a report only what `valo_email_events` holds: never the address, the subject or the
   provider's own words, and nothing of an open or a click. A message or reminder is called
@@ -389,6 +395,11 @@ A citation never accepts a requirement.
   (`lib/valo-core/src/live-payments-approval.ts`) stays null until the owner approves the exact text of
   `docs/valo/live-payments-checklist.md`, and only a launched production then takes a real payment, with
   its own switch and a live key. Never change it without that approval; the same rule enforces it.
+  Live email waits for an approval of its own as well (`docs/architecture/messages.md`):
+  `LIVE_EMAIL_APPROVAL` (`lib/valo-core/src/live-email-approval.ts`) stays null until the owner
+  approves the exact text of `docs/valo/live-email-checklist.md`, and only a launched production that
+  runs its worker then emails customers, with `VALO_LIVE_EMAIL=approved-live-email` and the Resend
+  sender. Never change it without that approval; the same rule enforces it.
   Staging (`VALO_ENVIRONMENT=staging`, `docs/architecture/launch-profiles.md`) is a production build
   that serves past the health check, on a database and private files of its own and with no live key,
   and lets in only test accounts (an address at a domain reserved for testing); what it may do beyond

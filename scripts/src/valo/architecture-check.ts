@@ -944,9 +944,9 @@ function forwardsApproval(argument: ts.Expression, approval: OwnerApproval): boo
 }
 
 /**
- * launch-approval (docs/architecture/launch-change.md, docs/architecture/live-payments.md): the owner's approval of
- * the launch is LAUNCH_APPROVAL and of live payments LIVE_PAYMENTS_APPROVAL, each in its own file in lib/valo-core,
- * and product code makes no other. Outside those files and the tests, it names no `checklistSha256`, makes no value
+ * launch-approval (docs/architecture/launch-change.md, docs/architecture/live-payments.md, docs/architecture/messages.md):
+ * the owner's approval of the launch is LAUNCH_APPROVAL, of live payments LIVE_PAYMENTS_APPROVAL and of live email
+ * LIVE_EMAIL_APPROVAL, each in its own file in lib/valo-core, and product code makes no other. Outside those files and the tests, it names no `checklistSha256`, makes no value
  * an approval by assertion, passes a function that takes one no approval but the one its own caller was given or
  * the one in the code, and declares no parameter of an approval's type but the listed ones, each defaulting to the
  * approval in the code. So production opens, and takes a real payment, only when the approval in the code is the

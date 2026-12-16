@@ -30,9 +30,11 @@ the table first:
 - the two readings of messages, waiting and failed, cannot be taken, so the alert list shows
   `MESSAGES_PROBE_UNAVAILABLE` and `FAILED_MESSAGES_PROBE_UNAVAILABLE` until the migrations are applied.
 
-**No message reaches anyone.** The only sender is a stand-in that sends nothing, and it is off unless
-`VALO_MESSAGE_SENDER=stand-in` is set for the worker. Unset, each message waits as `held`, with the reason
-`SENDER_NOT_CONFIGURED`. A real sender waits for the owner's approval of a provider and a sender address.
+**No message reaches anyone unless the owner chooses a sender.** Without `VALO_MESSAGE_SENDER` set for the
+worker, each message waits as `held`, with the reason `SENDER_NOT_CONFIGURED`. `stand-in` sends nothing.
+`resend`, since the owner's pull request 386, sends real email: outside production only to the allowed
+domains or, in development, the one test recipient, and in production only once the owner approves live
+email ([messages](../architecture/messages.md), part 2).
 
 **The worker gains a scheduled task, `messages`.** Each minute it offers each due message to the
 configured sender. A database whose worker schedules were set up before this change gets the new task

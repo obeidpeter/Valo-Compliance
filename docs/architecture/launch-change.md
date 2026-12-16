@@ -39,7 +39,7 @@ Only in production, and only once the owner's approval is in the code:
    profiles' table gives production "from the launch change, before any customer signs up"), the request counts,
    the operational jobs' schedule (each job still only where the capability its own code asks for is given) and
    page timing (still behind its own setting). Not given: payments (live payments are their own row and switch),
-   messages (an email provider the owner approves), customer AI (a budget the owner approves), the content and
+   messages (live email waits for the owner's own approval, [the live email checklist](../valo/live-email-checklist.md)), customer AI (a budget the owner approves), the content and
    owner tools (the owner's decision on how content reaches production) and development tooling.
 3. **Search engines may index the public pages.** The web app's middleware decides `X-Robots-Tag` for every page
    (`artifacts/valo/src/lib/launch.ts`): a launched production sends none on the fixed public pages and the

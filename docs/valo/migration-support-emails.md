@@ -37,7 +37,9 @@ code, or together with it.
 
 **Replies by email stay off whatever the database holds** until the owner sets `VALO_ACCESS_REPLIES` to
 `allowed`. Once the table is there, the daily message to support staff is owed from 08:00 Lagos time while an
-enquiry waits, to the stand-in sender. Nothing leaves Valo until the owner approves a provider and a sender.
+enquiry waits, to the worker's sender. Nothing leaves Valo unless the owner sets one that sends real email,
+the Resend sender, which reaches only the test recipient or the allowed domains outside production, and no
+one in production until the owner approves live email.
 
 The Replit development database has no Drizzle ledger. Follow the existing procedure in
 [phase1-migration-plan.md](phase1-migration-plan.md):
