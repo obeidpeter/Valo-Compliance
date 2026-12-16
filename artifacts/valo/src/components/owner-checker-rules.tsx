@@ -25,6 +25,8 @@ function sourceState(source: OwnerRuleSource) {
   if (!source.checkedAt) return "Watched. Waiting for its first check.";
   if (source.failure === "SOURCE_CHANGED")
     return "The official PDF changed. The rule is on hold until the new file has been reviewed.";
+  if (source.failure === "SOURCE_NCC_MISMATCH")
+    return "The Nigerian Communications Commission copy did not match the signed NDPC PDF. The rule is on hold until reviewed.";
   if (source.failure) return `The latest check could not confirm this source (${source.failure}).`;
   if (source.current) return `Checked ${formatDateTime(source.checkedAt)}.`;
   if (source.url === "https://ndpc.gov.ng/wp-content/uploads/2024/03/Nigeria_Data_Protection_Act_2023.pdf")

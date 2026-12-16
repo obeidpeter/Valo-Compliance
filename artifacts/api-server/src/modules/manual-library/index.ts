@@ -1044,11 +1044,21 @@ export async function freeLibraryEdition(tx: Pick<Tx, "execute">, id: string) {
  * reads no notes.
  */
 export async function releasedManualEntries(
-  slugOrOptions?: string | { slug?: string | undefined; summaryOnly?: boolean | undefined },
+  slugOrOptions?:
+    | string
+    | {
+        slug?: string | undefined;
+        summaryOnly?: boolean | undefined;
+        includeChanges?: boolean | undefined;
+        fullIntroIndustry?: string | undefined;
+      },
 ) {
   const rows = await releasedManualRows(slugOrOptions);
-  const summaryOnly = typeof slugOrOptions === "object" && slugOrOptions.summaryOnly === true;
-  if (summaryOnly || !rows.length) return rows.map((row) => ({ ...row, change: null as string | null }));
+  const skipChanges =
+    typeof slugOrOptions === "object" &&
+    slugOrOptions.summaryOnly === true &&
+    slugOrOptions.includeChanges !== true;
+  if (skipChanges || !rows.length) return rows.map((row) => ({ ...row, change: null as string | null }));
   const { db, valoManualChanges: c } = await import("@workspace/db");
   let notes = new Map<string, string>();
   try {
@@ -1070,7 +1080,14 @@ export async function releasedManualEntries(
 }
 /** Existing readers may still run against the schema preceding the additive migration. */
 async function releasedManualRows(
-  slugOrOptions?: string | { slug?: string | undefined; summaryOnly?: boolean | undefined },
+  slugOrOptions?:
+    | string
+    | {
+        slug?: string | undefined;
+        summaryOnly?: boolean | undefined;
+        includeChanges?: boolean | undefined;
+        fullIntroIndustry?: string | undefined;
+      },
 ) {
   if (!allows("customer-features")) return [];
   const options = typeof slugOrOptions === "string" ? { slug: slugOrOptions } : (slugOrOptions ?? {});
@@ -1094,7 +1111,11 @@ async function releasedManualRows(
   } = getTableColumns(t);
   const fields = {
     ...restFields,
-    body: options.summaryOnly ? sql<string>`left(${fullBody}, 600)` : fullBody,
+    body: options.summaryOnly
+      ? options.fullIntroIndustry
+        ? sql<string>`case when ${t.kind} = 'industry_introduction' and ${t.industry} = ${options.fullIntroIndustry} then ${fullBody} else left(${fullBody}, 600) end`
+        : sql<string>`left(${fullBody}, 600)`
+      : fullBody,
   };
   // A regulatory guide's record, which its page shows (docs/architecture/guidance-record.md, slice 2). A
   // database the guidance record migration has not reached has none of its columns, and reads the rest.

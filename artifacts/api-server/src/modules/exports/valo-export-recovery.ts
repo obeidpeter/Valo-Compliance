@@ -13,6 +13,7 @@ import { deletePrivateFile } from "../../platform/valo-private-storage";
 import { privateCleanupAuthority } from "../privacy";
 import { assertApplicationRuntime } from "../../platform/valo-runtime-activation";
 import { allows } from "../../platform/profile-capabilities";
+import { workerPaused } from "../../platform/worker-topology";
 
 export const EXPORT_LEASE_MS = 90_000;
 export const EXPORT_QUEUED_STALE_MS = 10 * 60_000;
@@ -49,7 +50,10 @@ export async function recoverAbandonedExports(jobId?: string) {
       .limit(25)
       .for("update", { skipLocked: true });
     for (const job of due) {
-      const exhausted = job.attempts >= 3 || job.leaseRecoveries >= 2;
+      // When the background worker is paused, an interrupted inline DOCX export has no worker to pick
+      // up a re-queued row; transition directly to failed so the UI immediately offers Retry.
+      const exhausted =
+        job.attempts >= 3 || job.leaseRecoveries >= 2 || (workerPaused() && job.format === "docx");
       await tx
         .update(valoExportJobs)
         .set({

@@ -1,5 +1,15 @@
 import { sql } from "drizzle-orm";
-import { check, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { serviceRowPolicy, workspaceRowPolicy } from "./valo-workspace-scope";
 import { valoWorkspaces } from "./valo-workspaces";
 
@@ -19,6 +29,11 @@ export const valoBusinessRecords = pgTable(
   },
   (t) => [
     uniqueIndex("valo_business_record_revision").on(t.workspaceId, t.revision),
+    index("valo_business_records_workspace_kind_idx").on(t.workspaceId, t.kind),
+    index("valo_business_records_workspace_id_idx").on(t.workspaceId, t.id),
+    uniqueIndex("valo_business_records_workspace_stationery_uniq")
+      .on(t.workspaceId)
+      .where(sql`${t.kind} = 'stationery'`),
     check("valo_business_record_revision_positive", sql`${t.revision} > 0`),
     check("valo_business_record_kind", sql`${t.kind} IN ('contact','item','sale','payment','stationery')`),
     check(

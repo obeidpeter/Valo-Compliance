@@ -35,8 +35,17 @@ function required(input: string | undefined, label: string) {
   check(value, "Enter " + label + ".");
   return value;
 }
+function hasNulCharacter(value: unknown): boolean {
+  if (typeof value === "string") return value.includes("\u0000");
+  if (Array.isArray(value)) return value.some(hasNulCharacter);
+  if (value && typeof value === "object") return Object.values(value).some(hasNulCharacter);
+  return false;
+}
+function normalizeRef(value: string) {
+  return value.trim().toLowerCase();
+}
 function same(a: string, b: string) {
-  return a.trim().toLowerCase() === b.trim().toLowerCase();
+  return normalizeRef(a) === normalizeRef(b);
 }
 function exists<T>(entry: T | undefined): T {
   if (!entry) throw new ValoProblem(404, "This record was not found in your workspace.");
@@ -72,10 +81,46 @@ export async function getSalesBook(actor: WorkspaceActor) {
   });
 }
 export async function getSalesSummary(actor: WorkspaceActor) {
-  const { db } = await import("@workspace/db");
+  const { db, valoBusinessRecords: t } = await import("@workspace/db");
   return db.transaction(async (tx) => {
     await authorizeWorkspaceRead(tx, actor);
-    return salesSummary(decode(await read(tx, actor, true)), todayInLagos());
+    const rows = await tx
+      .select({
+        kind: t.kind,
+        saleId: sql<string | null>`${t.details}->>'id'`,
+        saleKind: sql<string | null>`${t.details}->>'kind'`,
+        status: sql<string | null>`${t.details}->>'status'`,
+        totalKobo: sql<string | null>`${t.details}->>'totalKobo'`,
+        issueDate: sql<string | null>`${t.details}->>'issueDate'`,
+        dueDate: sql<string | null>`${t.details}->>'dueDate'`,
+        invoiceId: sql<string | null>`${t.details}->>'invoiceId'`,
+        amountKobo: sql<string | null>`${t.details}->>'amountKobo'`,
+        paidOn: sql<string | null>`${t.details}->>'paidOn'`,
+        voidReason: sql<string | null>`${t.details}->>'voidReason'`,
+      })
+      .from(t)
+      .where(and(eq(t.workspaceId, actor.workspaceId), inArray(t.kind, ["sale", "payment"])));
+    const sales: Parameters<typeof salesSummary>[0]["sales"][number][] = [];
+    const payments: Parameters<typeof salesSummary>[0]["payments"][number][] = [];
+    for (const row of rows) {
+      if (row.kind === "sale" && row.saleId && row.saleKind && row.status && row.totalKobo && row.issueDate) {
+        sales.push({
+          id: row.saleId,
+          kind: row.saleKind as "quotation" | "invoice",
+          status: row.status as "draft" | "sent" | "accepted" | "declined" | "converted" | "void",
+          totalKobo: row.totalKobo,
+          issueDate: row.issueDate,
+          dueDate: row.dueDate ?? "",
+        });
+      } else if (row.kind === "payment" && row.invoiceId && row.amountKobo && row.paidOn && !row.voidReason) {
+        payments.push({
+          invoiceId: row.invoiceId,
+          amountKobo: row.amountKobo,
+          paidOn: row.paidOn,
+        });
+      }
+    }
+    return salesSummary({ sales, payments }, todayInLagos());
   });
 }
 
@@ -93,12 +138,9 @@ function createSale(book: Book, c: Change, from?: Sale): Sale {
   check(!from || issueDate >= from.issueDate, "The invoice cannot predate its quotation.");
   const source = from?.lines ?? c.lines;
   check(source?.length, "Add an item to the sale.");
+  const activeItems = from ? null : new Set(book.items.filter((i) => !i.archived).map((i) => i.id));
   const lines = source.map((line) => {
-    if (!from && line.itemId)
-      check(
-        book.items.some((item) => item.id === line.itemId && !item.archived),
-        "Choose an active item.",
-      );
+    if (activeItems && line.itemId) check(activeItems.has(line.itemId), "Choose an active item.");
     return { ...line, description: required(line.description, "an item description") };
   });
   let total = 0n;
@@ -113,8 +155,10 @@ function createSale(book: Book, c: Change, from?: Sale): Sale {
   check(total > 0n && total < 10n ** 18n, "Enter a positive total below ₦10,000,000,000,000,000.");
   const prefix = kind === "quotation" ? "QUO" : "INV";
   let number = book.sales.filter((s) => s.kind === kind).length + 1;
-  const taken = (value: string) =>
-    book.sales.some((s) => same(value, s.reference)) || book.payments.some((p) => same(p.receipt, value));
+  const takenRefs = new Set<string>();
+  for (const s of book.sales) takenRefs.add(normalizeRef(s.reference));
+  for (const p of book.payments) takenRefs.add(normalizeRef(p.receipt));
+  const taken = (value: string) => takenRefs.has(normalizeRef(value));
   let reference = c.reference?.trim();
   if (!reference) {
     do {
@@ -142,8 +186,14 @@ function createSale(book: Book, c: Change, from?: Sale): Sale {
 
 /** Only customer assertions. No provider calls, delivery, inferred payment or entitlement changes.
  * A reference, price and display name are snapshots. Editing the directory cannot change a sale. */
-export function planSalesChange(book: Book, raw: unknown, today: string, stationeryId?: string): Write[] {
-  const c = ChangeSalesBookBody.strict().parse(raw);
+export function planSalesChange(
+  book: Book,
+  raw: unknown,
+  today: string,
+  stationeryId?: string,
+  parsed?: Change,
+): Write[] {
+  const c = parsed ?? ChangeSalesBookBody.strict().parse(raw);
   if (c.expectedRevision !== book.revision)
     throw new ValoProblem(
       409,
@@ -189,7 +239,13 @@ export function planSalesChange(book: Book, raw: unknown, today: string, station
       c.stationery && validLogoPixels(c.stationery.logoRgb),
       "Choose a valid business logo or clear the logo.",
     );
-    return [{ kind: "stationery", id: stationeryId ?? randomUUID(), details: c.stationery }];
+    const cleaned = {
+      ...c.stationery,
+      heading: c.stationery.heading.trim(),
+      address: c.stationery.address.trim(),
+      signatory: c.stationery.signatory.trim(),
+    };
+    return [{ kind: "stationery", id: stationeryId ?? randomUUID(), details: cleaned }];
   }
   if (operation === "new_invoice" || operation === "new_quote") return [entry("sale", createSale(book, c))];
   if (operation === "reverse") {
@@ -201,7 +257,15 @@ export function planSalesChange(book: Book, raw: unknown, today: string, station
   if (operation === "link_document") {
     const record = exists(payment ?? book.sales.find((s) => s.id === c.id));
     check(c.documentId && !record.documentId, "Choose an unlinked record and a saved document.");
-    check(!record.voidReason, "Voided records cannot be linked.");
+    check(
+      !record.voidReason && (!("status" in record) || record.status !== "void"),
+      "Voided records cannot be linked.",
+    );
+    check(
+      !book.sales.some((s) => s.documentId === c.documentId) &&
+        !book.payments.some((p) => p.documentId === c.documentId),
+      "This document is already linked to another sales record.",
+    );
     const value = { ...record, documentId: c.documentId };
     return [entry(payment ? "payment" : "sale", value)];
   }
@@ -261,13 +325,13 @@ export function planSalesChange(book: Book, raw: unknown, today: string, station
     "That reference is already recorded for this invoice.",
   );
   let n = book.payments.length + 1;
+  const takenReceipts = new Set<string>();
+  for (const s of book.sales) takenReceipts.add(normalizeRef(s.reference));
+  for (const p of book.payments) takenReceipts.add(normalizeRef(p.receipt));
   let receipt: string;
   do {
     receipt = "RCT-" + paidOn.slice(0, 4) + "-" + String(n++).padStart(4, "0");
-  } while (
-    book.sales.some((s) => same(receipt, s.reference)) ||
-    book.payments.some((p) => same(receipt, p.receipt))
-  );
+  } while (takenReceipts.has(normalizeRef(receipt)));
   const value = {
     id: randomUUID(),
     invoiceId: sale.id,
@@ -280,6 +344,36 @@ export function planSalesChange(book: Book, raw: unknown, today: string, station
   return [entry("payment", value)];
 }
 
+const exemptFromByteCap = new Set<Change["operation"]>([
+  "void_sale",
+  "reverse",
+  "accept",
+  "decline",
+  "mark_sent",
+  "archive",
+  "restore",
+  "link_document",
+]);
+
+function guidedTemplateId(content: unknown): string | null {
+  if (!content || typeof content !== "object") return null;
+  const rec = content as {
+    formAnswers?: { templateId?: unknown } | null;
+    blocks?: { id?: unknown }[];
+  };
+  if (typeof rec.formAnswers?.templateId === "string" && rec.formAnswers.templateId)
+    return rec.formAnswers.templateId;
+  if (Array.isArray(rec.blocks)) {
+    for (const block of rec.blocks) {
+      if (typeof block?.id === "string") {
+        const match = /^valo-guided-v[12]:(TPL-\d+):/.exec(block.id);
+        if (match) return match[1]!;
+      }
+    }
+  }
+  return null;
+}
+
 export async function changeSalesBook(actor: WorkspaceActor, raw: unknown) {
   const {
     db,
@@ -289,7 +383,7 @@ export async function changeSalesBook(actor: WorkspaceActor, raw: unknown) {
     valoDocumentRevisions: r,
   } = await import("@workspace/db");
   const input = ChangeSalesBookBody.strict().parse(raw);
-  check(!JSON.stringify(input).includes("\\u0000"), "Remove unsupported characters.");
+  check(!hasNulCharacter(input), "Remove unsupported characters.");
   return db.transaction(async (tx) => {
     const [workspace] = await tx
       .select({ id: valoWorkspaces.id })
@@ -298,7 +392,6 @@ export async function changeSalesBook(actor: WorkspaceActor, raw: unknown) {
       .for("update");
     if (!workspace) throw new ValoProblem(404, "Your workspace was not found.");
     await authorizeWorkspaceWrite(tx, actor);
-    await limitWorkspaceWrite(tx, actor, "document");
     const rows = await read(tx, actor);
     const book = decode(rows);
     const writes = planSalesChange(
@@ -306,13 +399,14 @@ export async function changeSalesBook(actor: WorkspaceActor, raw: unknown) {
       input,
       todayInLagos(),
       rows.find((row) => row.kind === "stationery")?.id,
+      input,
     );
     if (input.operation === "link_document" && input.documentId) {
-      const number =
-        book.sales.find((s) => s.id === input.id)?.reference ??
-        book.payments.find((p) => p.id === input.id)?.receipt;
+      const targetSale = book.sales.find((s) => s.id === input.id);
+      const targetPayment = book.payments.find((p) => p.id === input.id);
+      const number = targetSale?.reference ?? targetPayment?.receipt ?? "";
       const [matching] = await tx
-        .select({ id: d.id })
+        .select({ id: d.id, content: r.content })
         .from(d)
         .innerJoin(
           r,
@@ -326,11 +420,21 @@ export async function changeSalesBook(actor: WorkspaceActor, raw: unknown) {
           and(
             eq(d.id, input.documentId),
             eq(d.workspaceId, actor.workspaceId),
-            sql`${r.content}->'fields'->>'documentNumber'=${number}`,
+            sql`lower(btrim(${r.content}->'fields'->>'documentNumber')) = lower(btrim(${number}))`,
           ),
         );
       check(matching, "Choose a document in this workspace with the same reference.");
+      const templateId = guidedTemplateId(matching.content);
+      if (templateId) {
+        const expectedTemplate = targetPayment
+          ? "TPL-03"
+          : targetSale?.kind === "quotation"
+            ? "TPL-02"
+            : "TPL-01";
+        check(templateId === expectedTemplate, "Choose a document matching this record type and reference.");
+      }
     }
+    await limitWorkspaceWrite(tx, actor, "document");
     let revision = book.revision;
     for (const write of writes) {
       const index = rows.findIndex((r) => r.id === write.id);
@@ -349,8 +453,16 @@ export async function changeSalesBook(actor: WorkspaceActor, raw: unknown) {
       rows.push(record);
       await recordWorkspaceEvent(tx, actor, "business." + input.operation, write.id, revision);
     }
-    const updated = decode(rows);
-    if (Buffer.byteLength(JSON.stringify(updated)) > maxBytes)
+    const list = (kind: Kind) => rows.filter((row) => row.kind === kind).map((row) => row.details);
+    const updated = {
+      revision: rows.at(-1)?.revision ?? 0,
+      contacts: list("contact"),
+      items: list("item"),
+      sales: list("sale"),
+      payments: list("payment"),
+      ...(list("stationery")[0] ? { stationery: list("stationery")[0] } : {}),
+    } as Book;
+    if (!exemptFromByteCap.has(input.operation) && Buffer.byteLength(JSON.stringify(updated)) > maxBytes)
       throw new ValoProblem(409, "This workspace has reached its storage limit for business records.");
     return updated;
   });

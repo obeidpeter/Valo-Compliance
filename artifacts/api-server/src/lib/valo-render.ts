@@ -121,32 +121,37 @@ function buildControlledHtml(
     : content.formatting.accent === "forest"
       ? "#214d3b"
       : "#292724";
-  const presentation = brand
-    ? '<div style="margin-top:18pt;break-inside:avoid;text-align:' +
-      (brand.layout === "letterhead" ? "center" : "left") +
-      ";padding:8pt;color:" +
-      (brand.layout === "band"
-        ? "white;background:" + colour
-        : colour + ";border-bottom:2pt solid " + colour) +
-      '">' +
-      (brand.logoRgb
-        ? '<img width="56" height="56" alt="" src="data:image/png;base64,' +
-          logoPng(brand.logoRgb).toString("base64") +
-          '"><br>'
-        : "") +
-      '<strong style="font-size:16pt">' +
-      e(brand.heading) +
-      "</strong>" +
-      (brand.address ? "<br>" + e(brand.address) : "") +
-      "</div>"
-    : "";
-  const signatory = brand?.signatory
-    ? '<p style="margin-top:22pt;border-top:1pt solid ' +
-      colour +
-      ';padding-top:6pt">Prepared by ' +
-      e(brand.signatory) +
-      "</p>"
-    : "";
+  const brandHeading = brand?.heading.trim() ?? "";
+  const brandAddress = brand?.address.trim() ?? "";
+  const brandSignatory = brand?.signatory.trim() ?? "";
+  const hasBrandHeader = Boolean(brand && (brand.logoRgb || brandHeading || brandAddress));
+  const presentation =
+    brand && hasBrandHeader
+      ? '<div style="margin-top:18pt;break-inside:avoid;white-space:pre-wrap;text-align:' +
+        (brand.layout === "letterhead" ? "center" : "left") +
+        ";padding:8pt;color:" +
+        (brand.layout === "band"
+          ? "white;background:" + colour
+          : colour + ";border-bottom:2pt solid " + colour) +
+        '">' +
+        (brand.logoRgb
+          ? '<img width="56" height="56" alt="" src="data:image/png;base64,' +
+            logoPng(brand.logoRgb).toString("base64") +
+            '">' +
+            (brandHeading || brandAddress ? "<br>" : "")
+          : "") +
+        (brandHeading ? '<strong style="font-size:16pt">' + e(brandHeading) + "</strong>" : "") +
+        (brandAddress ? (brandHeading ? "<br>" : "") + e(brandAddress) : "") +
+        "</div>"
+      : "";
+  const signatory =
+    brand && brandSignatory
+      ? '<p style="margin-top:22pt;border-top:1pt solid ' +
+        colour +
+        ';padding-top:6pt">Prepared by ' +
+        e(brandSignatory) +
+        "</p>"
+      : "";
   const blocks = blocksHtml(printed, mode, Boolean(brand));
   const layout =
     (usesFormLayout(printed) ? FORM_LAYOUT_STYLE : "") +
@@ -165,35 +170,54 @@ export function controlledHtml(raw: unknown, revision: number, mode: RenderMode 
   return buildControlledHtml(document.content, printedPage(document, revision, mode), mode);
 }
 function wordLetterhead(brand: Stationery) {
+  const heading = brand.heading.trim();
+  const address = brand.address.trim();
+  if (!brand.logoRgb && !heading && !address) return null;
   const colour = STATIONERY_COLOURS[brand.colour];
   const colourText = brand.layout === "band" ? "FFFFFF" : colour;
+  const runs: (ImageRun | TextRun)[] = [];
+  if (brand.logoRgb) {
+    runs.push(
+      new ImageRun({
+        type: "png",
+        data: logoPng(brand.logoRgb),
+        transformation: { width: 56, height: 56 },
+      }),
+    );
+  }
+  if (heading) {
+    const lines = xmlSafeText(heading).split("\n");
+    lines.forEach((line, i) =>
+      runs.push(
+        new TextRun({
+          text: line,
+          bold: true,
+          size: 32,
+          color: colourText,
+          ...(i > 0 || brand.logoRgb ? { break: 1 } : {}),
+        }),
+      ),
+    );
+  }
+  if (address) {
+    const lines = xmlSafeText(address).split("\n");
+    lines.forEach((line, i) =>
+      runs.push(
+        new TextRun({
+          text: line,
+          color: colourText,
+          ...(i > 0 || brand.logoRgb || heading ? { break: 1 } : {}),
+        }),
+      ),
+    );
+  }
   return new Paragraph({
     ...(brand.layout === "band"
       ? { shading: { fill: colour } }
       : { border: { bottom: { style: "single", size: 10, color: colour } } }),
     alignment: brand.layout === "letterhead" ? "center" : "left",
     spacing: { before: 240, after: 200 },
-    children: [
-      ...(brand.logoRgb
-        ? [
-            new ImageRun({
-              type: "png",
-              data: logoPng(brand.logoRgb),
-              transformation: { width: 56, height: 56 },
-            }),
-          ]
-        : []),
-      new TextRun({
-        text: xmlSafeText(brand.heading),
-        bold: true,
-        size: 32,
-        color: colourText,
-        ...(brand.logoRgb ? { break: 1 } : {}),
-      }),
-      ...(brand.address
-        ? [new TextRun({ text: xmlSafeText(brand.address), break: 1, color: colourText })]
-        : []),
-    ],
+    children: runs,
   });
 }
 export async function renderDocument(
@@ -210,9 +234,10 @@ export async function renderDocument(
     const safeTitle = xmlSafeText(title);
     const safeNotice = xmlSafeText(notice);
     const safeSavedLine = xmlSafeText(savedLine);
+    const letterhead = page.stationery ? wordLetterhead(page.stationery) : null;
     const children: (Paragraph | Table)[] = [
       new Paragraph({ text: safeNotice }),
-      ...(page.stationery ? [wordLetterhead(page.stationery)] : []),
+      ...(letterhead ? [letterhead] : []),
       new Paragraph({
         heading: "Title",
         children: [
@@ -238,12 +263,13 @@ export async function renderDocument(
       ),
     ];
     children.push(...docxBlocks(blocks, mode, Boolean(page.stationery)));
-    if (page.stationery?.signatory)
+    const docxSignatory = page.stationery?.signatory.trim() ?? "";
+    if (page.stationery && docxSignatory)
       children.push(
         new Paragraph({
           spacing: { before: 360 },
           border: { top: { style: "single", size: 6, color: STATIONERY_COLOURS[page.stationery.colour] } },
-          text: xmlSafeText("Prepared by " + page.stationery.signatory),
+          children: multilineRuns("Prepared by " + docxSignatory),
         }),
       );
     return Packer.toBuffer(

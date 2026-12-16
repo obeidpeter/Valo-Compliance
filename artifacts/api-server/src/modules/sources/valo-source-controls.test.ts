@@ -177,7 +177,7 @@ test("a new full body is required and only an NDPC 403 allows the approved, byte
   const changed = await compareRulePdf(s04, send);
   assert.deepEqual(calls, [primary, "https://www.ncc.gov.ng/media/1084/view"]);
   assert.equal(changed.backup, true);
-  assert.equal(changed.failure, "SOURCE_CHANGED");
+  assert.equal(changed.failure, "SOURCE_NCC_MISMATCH");
   const unavailable = await compareRulePdf(s04, async (url) => {
     if (url.href === ndpcComparisonUrl) throw Error("synthetic");
     return { status: 403, mime: "text/html", bytes: Buffer.alloc(0), location: undefined };

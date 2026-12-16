@@ -19,14 +19,41 @@ const Example = createContext<{
   pay: (payment: SamplePayment) => void;
   linked: boolean;
   connect: (linked: boolean) => void;
+  previewRequest: number;
+  requestPreview: (which: Stage) => void;
 } | null>(null);
-export function SampleSaleProvider({ children }: { children: ReactNode }) {
+export function SampleSaleProvider({
+  children,
+  initial = "invoice",
+}: {
+  children: ReactNode;
+  initial?: Stage;
+}) {
   const [cartons, setCartons] = useState(3);
-  const [preview, show] = useState<Stage>("invoice");
+  const [preview, show] = useState<Stage>(initial);
   const [payment, pay] = useState<SamplePayment>("none");
   const [linked, connect] = useState(false);
+  const [previewRequest, setPreviewRequest] = useState(0);
+  const requestPreview = (which: Stage) => {
+    show(which);
+    connect(true);
+    setPreviewRequest((n) => n + 1);
+  };
   return (
-    <Example.Provider value={{ cartons, setCartons, preview, show, payment, pay, linked, connect }}>
+    <Example.Provider
+      value={{
+        cartons,
+        setCartons,
+        preview,
+        show,
+        payment,
+        pay,
+        linked,
+        connect,
+        previewRequest,
+        requestPreview,
+      }}
+    >
       {children}
     </Example.Provider>
   );
@@ -36,16 +63,18 @@ export function useSampleSale() {
   if (!value) throw new Error("Sample sale context missing");
   return value;
 }
+export function useSampleSaleOptional() {
+  return useContext(Example);
+}
 
 export function InvoiceExampleLink({ className }: { className: string }) {
-  const { show, connect } = useSampleSale();
+  const { requestPreview } = useSampleSale();
   return (
     <a
       href="#sample-preview"
       className={className}
       onClick={() => {
-        show("invoice");
-        connect(true);
+        requestPreview("invoice");
       }}
     >
       Try an invoice
@@ -70,9 +99,22 @@ export function SampleSale({
   children?: ReactNode;
   initial?: "quotation" | "invoice";
 }) {
-  const { cartons, setCartons, payment, pay: setPayment, show, connect } = useSampleSale();
+  const { cartons, setCartons, payment, pay: setPayment, show, connect, requestPreview } = useSampleSale();
   const signedIn = useIdentity().status === "signed-in";
   const [stage, setStage] = useState<"invoice" | "quotation" | "receipt">(initial);
+  const updateStage = (next: Stage) => {
+    setStage(next);
+    show(next);
+    connect(true);
+  };
+  const updateCartons = (next: number) => {
+    setCartons(next);
+    connect(true);
+  };
+  const updatePayment = (next: SamplePayment) => {
+    setPayment(next);
+    connect(true);
+  };
   const total = cartons * unit + delivery;
   const paid = payment === "deposit" ? sampleDepositKobo : payment === "all" ? total : 0;
   const receipt = stage === "receipt";
@@ -93,7 +135,7 @@ export function SampleSale({
                 type="button"
                 className={"btn btn-sm min-h-11 " + (stage === id ? "btn-primary" : "btn-secondary")}
                 aria-pressed={stage === id}
-                onClick={() => setStage(id)}
+                onClick={() => updateStage(id)}
               >
                 {id === "quotation" ? "Quotation" : "Invoice"}
               </button>
@@ -121,7 +163,7 @@ export function SampleSale({
                     className={control}
                     disabled={cartons <= 1}
                     aria-label="Remove a carton"
-                    onClick={() => setCartons(cartons - 1)}
+                    onClick={() => updateCartons(cartons - 1)}
                   >
                     <Minus aria-hidden className="size-4" />
                   </button>
@@ -131,7 +173,7 @@ export function SampleSale({
                     className={control}
                     disabled={cartons >= 10}
                     aria-label="Add a carton"
-                    onClick={() => setCartons(cartons + 1)}
+                    onClick={() => updateCartons(cartons + 1)}
                   >
                     <Plus aria-hidden className="size-4" />
                   </button>
@@ -144,7 +186,13 @@ export function SampleSale({
           )}
           <div aria-live="polite" aria-atomic="true" className="divide-y divide-border tabular-nums">
             <p className="flex flex-wrap justify-between gap-2 py-3 font-semibold">
-              {stage === "quotation" ? "Quoted total" : "Invoice total"} <span>{formatNaira(total)}</span>
+              <span>
+                <span className="sr-only">
+                  {formatCount(cartons)} {cartons === 1 ? "carton" : "cartons"},{" "}
+                </span>
+                {stage === "quotation" ? "Quoted total" : "Invoice total"}
+              </span>{" "}
+              <span>{formatNaira(total)}</span>
             </p>
             {stage !== "quotation" && paid > 0 && (
               <>
@@ -165,7 +213,7 @@ export function SampleSale({
                 value={payment}
                 onChange={(e) => {
                   const choice = e.currentTarget.value;
-                  if (choice === "none" || choice === "deposit" || choice === "all") setPayment(choice);
+                  if (choice === "none" || choice === "deposit" || choice === "all") updatePayment(choice);
                 }}
               >
                 <option value="none">Unpaid</option>
@@ -179,8 +227,8 @@ export function SampleSale({
               type="button"
               className="btn btn-primary mt-3 w-full"
               onClick={() => {
-                if (stage === "quotation") setPayment("none");
-                setStage(stage === "invoice" ? "receipt" : "invoice");
+                if (stage === "quotation") updatePayment("none");
+                updateStage(stage === "invoice" ? "receipt" : "invoice");
               }}
             >
               {stage === "quotation"
@@ -198,8 +246,7 @@ export function SampleSale({
           href="#sample-preview"
           className="font-medium text-primary underline underline-offset-4"
           onClick={() => {
-            show(stage);
-            connect(true);
+            requestPreview(stage);
           }}
           data-testid="link-hero-sample-preview"
         >

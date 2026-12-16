@@ -13,6 +13,7 @@ import {
   type ReleasedTemplate,
 } from "@workspace/api-client-react";
 import { EditionSample } from "@/components/edition-sample";
+import { editionExample } from "@/lib/edition-examples";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PublicLink as Link } from "@/components/public-link";
 import { PremiumTemplateDetailAction } from "@/components/premium-template-detail-action";
@@ -412,7 +413,8 @@ export function TemplateDetail({
                   </div>
                 ) : (
                   t.access === "premium" &&
-                  !t.needs?.length && (
+                  !t.needs?.length &&
+                  !editionExample(t.title) && (
                     <p className="mt-4 text-sm leading-relaxed">
                       <strong>Fictional planning example. </strong>
                       {sampleInputs(t.title)}

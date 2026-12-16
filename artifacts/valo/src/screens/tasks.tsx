@@ -257,6 +257,7 @@ export default function TasksPage() {
         type="button"
         data-testid="toggle-month"
         aria-expanded={monthOpen}
+        aria-controls="deadline-month-panel"
         className="mt-1 min-h-11 text-sm font-medium text-primary underline underline-offset-4"
         onClick={() => setMonthOpen((v) => !v)}
       >

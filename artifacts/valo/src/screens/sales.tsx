@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -33,13 +33,29 @@ import { SalesTotals } from "@/components/sales-overview";
 
 const tabs = { sales: "Sales", people: "Contacts", items: "Items", statement: "Statements" };
 type View = keyof typeof tabs;
+const MONTHS = [
+  ["01", "January"],
+  ["02", "February"],
+  ["03", "March"],
+  ["04", "April"],
+  ["05", "May"],
+  ["06", "June"],
+  ["07", "July"],
+  ["08", "August"],
+  ["09", "September"],
+  ["10", "October"],
+  ["11", "November"],
+  ["12", "December"],
+] as const;
 
 export default function SalesPage() {
   const qc = useQueryClient();
   const current = useAccountEpoch();
   const [, navigate] = useLocation();
-  const search = new URLSearchParams(useSearch());
-  const [outstanding, setOutstanding] = useState(() => search.get("view") === "outstanding");
+  const searchStr = useSearch();
+  const [outstanding, setOutstanding] = useState(
+    () => new URLSearchParams(searchStr).get("view") === "outstanding",
+  );
   const [view, setView] = useState<View>("sales");
   const [customer, setCustomer] = useState("");
   const [resumeRecord, setResumeRecord] = useState("");
@@ -68,6 +84,43 @@ export default function SalesPage() {
   const busy = change.isPending || doc.isPending;
   const navigation = useUnsavedNavigation(() => !leaving.current && (dirty || busy));
   const book = sales.data;
+
+  useEffect(() => {
+    const wantsOutstanding = new URLSearchParams(searchStr).get("view") === "outstanding";
+    setOutstanding(wantsOutstanding);
+    if (wantsOutstanding) setView("sales");
+  }, [searchStr]);
+
+  const linked = Boolean(
+    pendingLink &&
+    book &&
+    [...book.sales, ...book.payments].some((p) => p.documentId === pendingLink.documentId),
+  );
+  useEffect(() => {
+    if (!linked) return;
+    setPendingLink(null);
+    setError("");
+    setNotice("The saved draft is linked to this record.");
+  }, [linked]);
+
+  const years = useMemo(() => {
+    const currentYear = Number(today.slice(0, 4));
+    let earliest = currentYear - 4;
+    if (book) {
+      for (const s of book.sales) {
+        const y = Number(s.issueDate.slice(0, 4));
+        if (Number.isFinite(y) && y < earliest) earliest = y;
+      }
+      for (const p of book.payments) {
+        const y = Number(p.paidOn.slice(0, 4));
+        if (Number.isFinite(y) && y < earliest) earliest = y;
+      }
+    }
+    const list: string[] = [];
+    for (let y = currentYear; y >= earliest; y--) list.push(String(y));
+    return list;
+  }, [book, today]);
+
   if (!book)
     return (
       <div className="mx-auto max-w-5xl px-5 py-10">
@@ -79,8 +132,28 @@ export default function SalesPage() {
         )}
       </div>
     );
-  const issuer = workspace.data?.profile?.businessName ?? "";
+  const issuer = workspace.data?.profile?.businessName?.trim() || book.stationery?.heading?.trim() || "";
   const numbers = salesSummary(book, today, month);
+  const [selectedYear, selectedMonth] = month.split("-") as [string, string];
+  const currentYear = today.slice(0, 4);
+  const currentMonth = today.slice(5, 7);
+  const additiveEdit = Boolean(
+    edit &&
+    !edit.id &&
+    (edit.operation === "new_quote" ||
+      edit.operation === "new_invoice" ||
+      edit.operation === "save_contact" ||
+      edit.operation === "save_item"),
+  );
+  const staleEdit = Boolean(edit && edit.revision !== book.revision && !additiveEdit);
+  const refreshedAdditive = Boolean(edit && edit.revision !== book.revision && additiveEdit);
+
+  function clearOutstandingQuery() {
+    setOutstanding(false);
+    if (new URLSearchParams(searchStr).get("view") === "outstanding") {
+      navigate("/workspace/sales", { replace: true });
+    }
+  }
   function focusArea(location: "form" | "messages") {
     requestAnimationFrame(() => {
       const area = (location === "form" ? formRef : messages).current;
@@ -123,13 +196,17 @@ export default function SalesPage() {
     void qc.invalidateQueries({ queryKey: getGetWorkspaceQueryKey() });
   }
   async function write(input: SalesChange) {
-    if (busy) return;
+    if (!book || busy || staleEdit) return;
     setError("");
+    const payload =
+      additiveEdit && edit && edit.revision !== book.revision
+        ? { ...input, expectedRevision: book.revision }
+        : input;
     try {
-      const next = await change.mutateAsync({ data: input });
+      const next = await change.mutateAsync({ data: payload });
       if (!current()) return;
       sync(next);
-      if (input.operation === "save_contact" && edit?.resume && input.contactType !== "supplier") {
+      if (payload.operation === "save_contact" && edit?.resume && payload.contactType !== "supplier") {
         setDirty(false);
         setNotice("Customer saved. Add the items for this sale.");
         setEdit({ operation: edit.resume, revision: next.revision });
@@ -137,28 +214,28 @@ export default function SalesPage() {
         return;
       }
       const created =
-        input.operation === "new_invoice" ||
-        input.operation === "new_quote" ||
-        input.operation === "invoice_quote";
+        payload.operation === "new_invoice" ||
+        payload.operation === "new_quote" ||
+        payload.operation === "invoice_quote";
       const record = created
         ? next.sales.at(-1)?.id
-        : input.operation === "reverse"
-          ? next.payments.find((p) => p.id === input.id)?.invoiceId
-          : next.sales.find((s) => s.id === input.id)?.id;
+        : payload.operation === "reverse"
+          ? next.payments.find((p) => p.id === payload.id)?.invoiceId
+          : next.sales.find((s) => s.id === payload.id)?.id;
       dismiss(record);
       setNotice(
-        input.operation === "payment"
+        payload.operation === "payment"
           ? "Payment recorded. The receipt is in the invoice’s payment history."
-          : input.operation === "save_contact"
+          : payload.operation === "save_contact"
             ? "Contact saved. You can use it in a new document."
             : "Saved to your sales records.",
       );
-      setOutstanding(false);
-      if (input.operation === "save_item") setView("items");
+      clearOutstandingQuery();
+      if (payload.operation === "save_item") setView("items");
       else if (
-        input.operation !== "archive" &&
-        input.operation !== "restore" &&
-        input.operation !== "save_contact"
+        payload.operation !== "archive" &&
+        payload.operation !== "restore" &&
+        payload.operation !== "save_contact"
       )
         setView("sales");
     } catch (err) {
@@ -186,7 +263,8 @@ export default function SalesPage() {
   }
   async function draft(sale: BusinessSale, payment?: BusinessPayment) {
     if (!book || busy) return;
-    if (pendingLink) {
+    const targetId = payment?.id ?? sale.id;
+    if (pendingLink && pendingLink.id === targetId) {
       focusArea("messages");
       return;
     }
@@ -196,7 +274,7 @@ export default function SalesPage() {
       if (!current()) return;
       void qc.invalidateQueries({ queryKey: getListDocumentsQueryKey() });
       void qc.invalidateQueries({ queryKey: getGetWorkspaceQueryKey() });
-      await linkDraft({ documentId: result.id, id: payment?.id ?? sale.id }, book.revision);
+      await linkDraft({ documentId: result.id, id: targetId }, book.revision);
     } catch (err) {
       if (current()) {
         setError(describeError(err).message);
@@ -211,8 +289,6 @@ export default function SalesPage() {
     setNotice("");
     focusArea("messages");
   }
-  const linked =
-    pendingLink && [...book.sales, ...book.payments].some((p) => p.documentId === pendingLink.documentId);
   return (
     <div className="mx-auto max-w-5xl px-5 py-4 sm:py-12">
       <UnsavedNavigationDialog
@@ -233,7 +309,7 @@ export default function SalesPage() {
       >
         The changes in this form have not been saved.
       </ConfirmDialog>
-      <div className="no-print">
+      <div className={!edit && view === "statement" ? "no-print" : undefined}>
         <WorkspaceNav />
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -241,7 +317,7 @@ export default function SalesPage() {
             <h1 className="font-display text-3xl sm:mt-2 sm:text-5xl">Sales and contacts</h1>
           </div>
           {!edit && (
-            <div className="flex flex-wrap gap-2">
+            <div className="no-print flex flex-wrap gap-2">
               <button
                 className="btn btn-ghost"
                 type="button"
@@ -268,7 +344,7 @@ export default function SalesPage() {
         {!edit && (
           <nav
             aria-label="Sales views"
-            className="mt-3 flex flex-wrap gap-1 border-b border-border pb-2 sm:mt-5 sm:gap-2 sm:pb-4"
+            className="no-print mt-3 flex flex-wrap gap-1 border-b border-border pb-2 sm:mt-5 sm:gap-2 sm:pb-4"
           >
             {(Object.keys(tabs) as View[]).map((v) => (
               <button
@@ -284,7 +360,7 @@ export default function SalesPage() {
                   setResumeRecord("");
                   setCustomer("");
                   setNotice("");
-                  setOutstanding(false);
+                  clearOutstandingQuery();
                 }}
               >
                 {tabs[v]}
@@ -302,18 +378,58 @@ export default function SalesPage() {
                 {numbers.openQuotes} open {numbers.openQuotes === 1 ? "quotation" : "quotations"} · Balances
                 cover all months
               </p>
-              <label className="flex w-full min-w-0 flex-wrap items-center justify-between gap-1 text-sm sm:w-auto sm:gap-3">
-                Sales month
-                <input
-                  className="field w-auto min-w-0 max-w-full"
-                  type="month"
-                  max={today.slice(0, 7)}
-                  value={month}
-                  onChange={(e) => {
-                    if (/^[1-9]\d{3}-(0[1-9]|1[012])$/.test(e.target.value)) setMonth(e.target.value);
-                  }}
-                />
-              </label>
+              <div
+                className="no-print flex w-full min-w-0 flex-wrap items-center justify-between gap-2 text-sm sm:w-auto sm:gap-3"
+                role="group"
+                aria-label="Sales month"
+              >
+                <span className="font-medium">Sales month</span>
+                <div className="flex flex-wrap gap-2">
+                  <select
+                    className="field min-h-11 w-auto min-w-0"
+                    aria-label="Month"
+                    value={selectedMonth}
+                    onChange={(e) => {
+                      const nextMonth = e.target.value;
+                      if (/^(0[1-9]|1[012])$/.test(nextMonth)) {
+                        const candidate = `${selectedYear}-${nextMonth}`;
+                        setMonth(candidate > today.slice(0, 7) ? today.slice(0, 7) : candidate);
+                      }
+                    }}
+                  >
+                    {MONTHS.map(([value, label]) => (
+                      <option
+                        key={value}
+                        value={value}
+                        disabled={selectedYear === currentYear && value > currentMonth}
+                      >
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    className="field min-h-11 w-auto min-w-0"
+                    aria-label="Year"
+                    value={selectedYear}
+                    onChange={(e) => {
+                      const nextYear = e.target.value;
+                      if (/^[1-9]\d{3}$/.test(nextYear)) {
+                        const clampedMonth =
+                          nextYear === currentYear && selectedMonth > currentMonth
+                            ? currentMonth
+                            : selectedMonth;
+                        setMonth(`${nextYear}-${clampedMonth}`);
+                      }
+                    }}
+                  >
+                    {years.map((y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
             </div>
             <SalesTotals numbers={numbers} />
             <p className="mt-4 text-xs text-muted-foreground">
@@ -321,7 +437,7 @@ export default function SalesPage() {
             </p>
           </section>
         )}
-        <div ref={messages} tabIndex={-1} className="scroll-mt-24 focus:outline-none">
+        <div ref={messages} tabIndex={-1} className="no-print scroll-mt-24 focus:outline-none">
           {notice && (
             <p className="mt-4 text-sm font-medium text-primary" role="status">
               {notice}
@@ -332,7 +448,7 @@ export default function SalesPage() {
               <p>{error || "Could not refresh. Totals may have changed."}</p>
               <button
                 type="button"
-                className="my-2 min-h-10 underline"
+                className="my-2 inline-flex min-h-11 items-center underline"
                 onClick={() => {
                   void sales.refetch();
                   setError("");
@@ -343,13 +459,10 @@ export default function SalesPage() {
             </div>
           )}
           {pendingLink && (
-            <div className="mt-3 flex flex-wrap gap-3 text-sm">
-              <Link className="underline" href={"/workspace/documents/" + pendingLink.documentId}>
-                Open saved draft
-              </Link>
+            <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
               {!linked && (
                 <button
-                  className="underline"
+                  className="btn btn-primary btn-sm min-h-11"
                   type="button"
                   disabled={busy}
                   onClick={() => void linkDraft(pendingLink, book.revision)}
@@ -357,25 +470,41 @@ export default function SalesPage() {
                   Retry link only
                 </button>
               )}
-              <button className="underline" type="button" onClick={() => setPendingLink(null)}>
+              <Link
+                className="inline-flex min-h-11 items-center underline"
+                href={"/workspace/documents/" + pendingLink.documentId}
+              >
+                Open saved draft
+              </Link>
+              <button
+                className="inline-flex min-h-11 items-center underline"
+                type="button"
+                onClick={() => setPendingLink(null)}
+              >
                 Dismiss
               </button>
             </div>
           )}
-          {edit && edit.revision !== book.revision && (
-            <p className="mt-4 text-sm" role="status">
-              The record list has changed. Copy any notes you need, cancel this form and reopen it to use
-              current values.
+          {staleEdit && (
+            <p className="mt-4 text-sm text-destructive" role="alert">
+              The record list changed elsewhere. Copy any notes you need, cancel this form and reopen it to
+              review the latest values before saving.
+            </p>
+          )}
+          {refreshedAdditive && (
+            <p className="mt-4 text-sm text-muted-foreground" role="status">
+              Your records refreshed in the background. You can continue saving this new entry.
             </p>
           )}
         </div>
         {edit ? (
-          <div ref={formRef} tabIndex={-1} className="scroll-mt-24 focus:outline-none">
+          <div ref={formRef} tabIndex={-1} className="no-print scroll-mt-24 focus:outline-none">
             <SalesForm
               key={edit.operation}
               book={book}
               edit={edit}
               busy={busy}
+              stale={staleEdit}
               submit={(input) => void write(input)}
               cancel={() => (dirty ? askDiscard(true) : dismiss())}
               changed={() => setDirty(true)}
@@ -383,11 +512,16 @@ export default function SalesPage() {
           </div>
         ) : (
           <fieldset disabled={busy} className="min-w-0">
-            {busy && <p role="status">Saving your draft…</p>}
+            {busy && (
+              <p className="no-print" role="status">
+                Saving your draft…
+              </p>
+            )}
             {view === "sales" && (
               <SalesRecords
                 key={outstanding ? "outstanding" : "all"}
                 book={book}
+                issuer={issuer}
                 outstanding={outstanding}
                 resume={resumeRecord}
                 edit={start}

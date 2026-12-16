@@ -26,6 +26,19 @@ type Props = {
   answer: (data: Form["value"]) => void;
 };
 const colours = Object.keys(STATIONERY_COLOURS) as DocumentStationery["colour"][];
+const colourLabels: Record<DocumentStationery["colour"], string> = {
+  forest: "Forest",
+  ink: "Ink",
+  navy: "Navy",
+  plum: "Plum",
+  terracotta: "Terracotta",
+  teal: "Teal",
+};
+const contactRoleLabels: Record<"customer" | "supplier" | "both", string> = {
+  customer: "Customer",
+  supplier: "Supplier",
+  both: "Customer and supplier",
+};
 const layouts: DocumentStationery["layout"][] = ["classic", "band", "letterhead"];
 export function DocumentTools(props: Props) {
   const [open, setOpen] = useState(false);
@@ -52,6 +65,10 @@ function Tools({ content, id, form, update, answer }: Props) {
   const [error, fail] = useState("");
   const [reading, setReading] = useState(false);
   const reader = useRef(0);
+  const salesLinkRef = useRef<HTMLAnchorElement>(null);
+  const layoutRef = useRef<HTMLSelectElement>(null);
+  const logoInputRef = useRef<HTMLInputElement>(null);
+  const signatoryRef = useRef<HTMLInputElement>(null);
   useEffect(
     () => () => {
       reader.current++;
@@ -68,9 +85,9 @@ function Tools({ content, id, form, update, answer }: Props) {
     logoRgb: "",
     signatory: "",
   };
-  function setBrand(change: Partial<DocumentStationery>) {
+  function setBrand(change: Partial<DocumentStationery>, announcement = "") {
     update({ ...content, formatting: { ...content.formatting, stationery: { ...base, ...change } } });
-    say("");
+    say(announcement);
     fail("");
   }
   const latest = useRef(setBrand);
@@ -81,6 +98,7 @@ function Tools({ content, id, form, update, answer }: Props) {
     const { stationery: _removed, ...formatting } = content.formatting;
     update({ ...content, formatting });
     say("This document now uses the standard design.");
+    requestAnimationFrame(() => layoutRef.current?.focus());
   }
   async function upload(file: File) {
     const token = ++reader.current;
@@ -88,7 +106,9 @@ function Tools({ content, id, form, update, answer }: Props) {
     fail("");
     try {
       const pixels = await readLogo(file);
-      if (token === reader.current && current()) latest.current({ logoRgb: pixels });
+      if (token === reader.current && current()) {
+        latest.current({ logoRgb: pixels }, "Logo added to this document.");
+      }
     } catch {
       if (token === reader.current)
         fail("Choose a PNG, JPEG or WebP under 2 MB and no larger than 4,096 pixels on each side.");
@@ -161,6 +181,7 @@ function Tools({ content, id, form, update, answer }: Props) {
     if (form) answer({ ...form.value, values: { ...form.value.values, documentNumber } });
     else update({ ...content, fields: { ...content.fields, documentNumber } });
     say("Added reference " + documentNumber + ". You can change it below.");
+    requestAnimationFrame(() => salesLinkRef.current?.focus());
   }
   const contacts = book?.contacts.filter((p) => !p.archived) ?? [],
     items = book?.items.filter((i) => !i.archived) ?? [];
@@ -169,7 +190,11 @@ function Tools({ content, id, form, update, answer }: Props) {
       {query.isError && (
         <p role="alert" className="text-sm">
           Saved details unavailable.{" "}
-          <button type="button" className="underline" onClick={() => void query.refetch()}>
+          <button
+            type="button"
+            className="inline-flex min-h-11 items-center underline"
+            onClick={() => void query.refetch()}
+          >
             Retry
           </button>
         </p>
@@ -181,7 +206,7 @@ function Tools({ content, id, form, update, answer }: Props) {
               Add automatic reference
             </button>
           )}
-        <Link className="btn btn-ghost btn-sm" href="/workspace/sales">
+        <Link ref={salesLinkRef} className="btn btn-ghost btn-sm" href="/workspace/sales">
           Manage sales and contacts
         </Link>
       </div>
@@ -192,7 +217,7 @@ function Tools({ content, id, form, update, answer }: Props) {
             <option value="">Choose a contact</option>
             {contacts.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name} · {c.contactType}
+                {c.name} · {contactRoleLabels[c.contactType]}
               </option>
             ))}
           </select>
@@ -217,7 +242,7 @@ function Tools({ content, id, form, update, answer }: Props) {
           <button
             type="button"
             className="btn btn-ghost btn-sm mt-3"
-            onClick={() => setBrand({ ...book.stationery, signatory: "" })}
+            onClick={() => setBrand({ ...book.stationery, signatory: "" }, "Applied your saved letterhead.")}
           >
             Use saved letterhead
           </button>
@@ -228,6 +253,7 @@ function Tools({ content, id, form, update, answer }: Props) {
         <label className="min-w-0">
           <span className="label">Layout</span>
           <select
+            ref={layoutRef}
             className="field"
             value={existing?.layout ?? ""}
             onChange={(e) => {
@@ -254,7 +280,7 @@ function Tools({ content, id, form, update, answer }: Props) {
           >
             {colours.map((c) => (
               <option key={c} value={c}>
-                {c}
+                {colourLabels[c]}
               </option>
             ))}
           </select>
@@ -281,6 +307,7 @@ function Tools({ content, id, form, update, answer }: Props) {
       <label className="min-w-0">
         <span className="label">Business logo (optional)</span>
         <input
+          ref={logoInputRef}
           data-testid="upload-logo"
           className="field min-w-0 text-sm"
           type="file"
@@ -301,7 +328,10 @@ function Tools({ content, id, form, update, answer }: Props) {
         <button
           type="button"
           className="btn btn-ghost btn-sm justify-self-start"
-          onClick={() => setBrand({ logoRgb: "" })}
+          onClick={() => {
+            setBrand({ logoRgb: "" }, "Logo removed from this document.");
+            requestAnimationFrame(() => logoInputRef.current?.focus());
+          }}
         >
           Remove logo
         </button>
@@ -309,6 +339,7 @@ function Tools({ content, id, form, update, answer }: Props) {
       <label className="min-w-0">
         <span className="label">Typed sign-off (optional)</span>
         <input
+          ref={signatoryRef}
           className="field"
           placeholder="Name and role"
           maxLength={160}
@@ -323,7 +354,10 @@ function Tools({ content, id, form, update, answer }: Props) {
         <button
           className="btn btn-ghost btn-sm justify-self-start"
           type="button"
-          onClick={() => setBrand({ signatory: book.stationery!.signatory })}
+          onClick={() => {
+            setBrand({ signatory: book.stationery!.signatory }, "Added your saved sign-off.");
+            requestAnimationFrame(() => signatoryRef.current?.focus());
+          }}
         >
           Include my saved sign-off here
         </button>
@@ -343,16 +377,19 @@ function Tools({ content, id, form, update, answer }: Props) {
           </button>
         )}
       </div>
+      {!existing && (
+        <p className="text-xs text-muted-foreground">
+          Choose a layout or enter your heading details to save a letterhead for reuse on future documents.
+        </p>
+      )}
       {error && (
         <p className="text-sm text-destructive" role="alert">
           {error}
         </p>
       )}
-      {message && (
-        <p className="text-sm" role="status">
-          {message}
-        </p>
-      )}
+      <p className={message ? "text-sm" : "sr-only"} role="status">
+        {message}
+      </p>
     </div>
   );
 }

@@ -165,7 +165,8 @@
         "20261210104058_assessment_hardening",
         "20261212081011_dec12_assessment_hardening",
         "20261215075933_dec15_dispute_policy_and_hotpath_indexes",
-        "20261215094002_business_records"
+        "20261215094002_business_records",
+        "20261216070304_dec16_page_timings_and_sales_indexes"
       ],
       "file": "artifacts/api-server/src/lib/valo-release-record.integration.test.ts",
       "tests": [

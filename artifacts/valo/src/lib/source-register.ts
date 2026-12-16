@@ -37,6 +37,8 @@ export function watchLine(
     return `The daily check stopped ${formatDateTime(watch.stoppedAt)}, when the source was retired`;
   if (watch.failureCode === "SOURCE_CHANGED")
     return "The official PDF changed. Review it before using the rule again.";
+  if (watch.failureCode === "SOURCE_NCC_MISMATCH")
+    return "The NCC backup copy did not match the signed NDPC PDF. Review the rule before using it again.";
   const last = watch.failureCode
     ? `The daily check could not read it (${watch.failureCode})`
     : watch.checkedAt

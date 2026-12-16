@@ -837,6 +837,136 @@ test(
         await once(server, "close");
       }
     });
+    await t.test(
+      "signed development rule checks ignore withdrawn guide bindings and record sticky holds directly when the worker is paused",
+      async () => {
+        class RollbackFixture extends Error {}
+        const prevEnv = {
+          VALO_DEVELOPMENT_RULE_CHECKS: process.env.VALO_DEVELOPMENT_RULE_CHECKS,
+          VALO_WORKER_TOPOLOGY: process.env.VALO_WORKER_TOPOLOGY,
+          VALO_WORKER_REPLICAS: process.env.VALO_WORKER_REPLICAS,
+        };
+        process.env.VALO_DEVELOPMENT_RULE_CHECKS = "signed-v1";
+        process.env.VALO_WORKER_TOPOLOGY = "replit-autoscale-web";
+        process.env.VALO_WORKER_REPLICAS = "0";
+        try {
+          await db.transaction(async (tx) => {
+            await tx.execute(
+              sql`insert into valo_runtime_identity(singleton,environment) values(true,'development') on conflict(singleton) do nothing`,
+            );
+            const ownerId = `${prefix}-dev-owner`;
+            const ownerAssign = randomUUID();
+            await tx.execute(
+              sql`insert into valo_staff_assignments(id,identity_id,role,active,grant_mode,granted_by,reason)
+                  values(${ownerAssign}::uuid,${ownerId},'system',true,'permanent','operator-bootstrap:synthetic','Synthetic signed rule fixture')`,
+            );
+            await tx.execute(
+              sql`insert into valo_staff_role_changes(id,request_key,input_hash,actor_id,actor_assignment_id,assignment_id,target_identity_id,action,role,reason,after_state)
+                  values(${randomUUID()}::uuid,${randomUUID()}::uuid,${digest("synthetic-signed-rule-fixture")},'operator-bootstrap:synthetic',${ownerAssign}::uuid,${ownerAssign}::uuid,${ownerId},'grant','system','Synthetic signed rule owner fixture','{"active":true}'::jsonb)`,
+            );
+            const sv010 = allSourceLeads.find((s) => s.id === "SV-010")!;
+            const snapId = randomUUID();
+            const rawHash = digest("synthetic-sv010-pdf");
+            const textHash = digest("synthetic-sv010-text");
+            const manifest = digest(`synthetic-cac-manifest-${prefix}`);
+            const ruleRelId = randomUUID();
+            const dbNowRow = (await tx.execute<{ now: Date | string }>(sql`select now() as now`)).rows[0]!;
+            const dbNow = new Date(dbNowRow.now);
+            const checkedAt = new Date(+dbNow - 60_000);
+            const reviewBy = new Date(+dbNow + 15 * 86_400_000).toISOString();
+            await tx.execute(
+              sql`insert into valo_source_watches(source_id,url,risk,checked_at,next_check_at)
+                  values('SV-010',${sv010.url},'high',${checkedAt},${new Date(+checkedAt + 86_400_000)})
+                  on conflict(source_id) do update set url=${sv010.url},stopped_at=null,failure_code=null,checked_at=${checkedAt},next_check_at=${new Date(+checkedAt + 86_400_000)}`,
+            );
+            await tx.execute(
+              sql`insert into valo_source_snapshots(id,source_id,url,final_url,attempted_at,fetched_at,status,http_status,mime,raw_checksum,text_checksum,raw_object_key,text_object_key,bytes,extraction_version,metadata)
+                  values(${snapId}::uuid,'SV-010',${sv010.url},${sv010.url},${checkedAt},${checkedAt},'retrieved_unreviewed',200,'application/pdf',${rawHash},${textHash},${`raw/${snapId}`},${`text/${snapId}`},1024,'pdf-v1','{}'::jsonb)`,
+            );
+            await tx.execute(
+              sql`update valo_source_watches set last_snapshot_id=${snapId}::uuid,last_raw_hash=${rawHash} where source_id='SV-010'`,
+            );
+            await tx.execute(
+              sql`insert into valo_rule_owner_signoffs(id,rule_id,version,manifest_hash,owner_identity_id,source_checked_at,confirmed_checks,signed_at)
+                  values(${randomUUID()}::uuid,'cac-business-name-814',1,${manifest},${ownerId},${checkedAt},'["controlling_text","amendments","effective_dates","exceptions","jurisdiction"]'::jsonb,now())`,
+            );
+            await tx.execute(
+              sql`insert into valo_rule_releases(id,rule_id,version,status,rule,publication_bundle,manifest_hash,published_at)
+                  values(${ruleRelId}::uuid,'cac-business-name-814',1,'published',
+                  ${JSON.stringify({ id: "cac-business-name-814", version: "1", manifestHash: manifest, provenance: "owner_signoff", reviewBy, sourceCheckedAt: checkedAt.toISOString() })}::jsonb,
+                  ${JSON.stringify({ kind: "owner_signoff", candidate: { risk: "high" } })}::jsonb,
+                  ${manifest},now())`,
+            );
+            await tx.execute(
+              sql`insert into valo_source_release_bindings(target_kind,target_id,source_id,bundle_source_id,source_hash,snapshot_id,raw_hash)
+                  values('rule',${ruleRelId}::uuid,'SV-010','synthetic-rule-sv010',${textHash},${snapId}::uuid,${rawHash})`,
+            );
+            // A non-published guide sharing SV-010 must not disqualify the signed rule's daily comparison.
+            await tx.execute(
+              sql`insert into valo_source_release_bindings(target_kind,target_id,source_id,bundle_source_id,source_hash,snapshot_id,raw_hash)
+                  values('content',${unaffectedId}::uuid,'SV-010','synthetic-guide-sv010',${textHash},${snapId}::uuid,${rawHash})`,
+            );
+            // JS Date truncates PostgreSQL's microsecond `now()`; step 1s forward so `o.signed_at <= now`.
+            const queryNow = new Date(+dbNow + 1_000);
+            const eligible = await signedRuleWatches(tx, queryNow);
+            const found = eligible.find((w) => w.source_id === "SV-010");
+            assert.ok(found, "non-published guide binding must not disqualify SV-010");
+            assert.equal(found.target_id, ruleRelId);
+            // A terminal SOURCE_CHANGED failure must immediately record a sticky impact & review work.
+            const jobId = randomUUID();
+            const token = randomUUID();
+            const later = new Date(+dbNow + 5_000);
+            const jobRow = (
+              await tx.execute(
+                sql`insert into valo_source_check_jobs(id,source_id,day,status,attempts,lease_token,lease_until)
+                    values(${jobId}::uuid,'SV-010',${later.toISOString().slice(0, 10)}::date,'running',1,${token}::uuid,${new Date(+later + 300_000)})
+                    on conflict(source_id,day) do update
+                      set status='running',attempts=1,lease_token=${token}::uuid,lease_until=${new Date(+later + 300_000)}
+                    returning id`,
+              )
+            ).rows[0]!;
+            const result = await monitor.compareAndRecordIn(
+              tx,
+              { id: String(jobRow.id), source_id: "SV-010", token },
+              found,
+              {
+                failure: "SOURCE_CHANGED",
+                backup: false,
+                status: 200,
+                digest: digest("different-pdf"),
+                size: 2048,
+              },
+              queryNow,
+              later,
+              later,
+            );
+            assert.equal(result, "SOURCE_CHANGED");
+            const impacts = (
+              await tx.execute(
+                sql`select id, phase from valo_source_impacts where target_kind='rule' and target_id=${ruleRelId}::uuid`,
+              )
+            ).rows;
+            assert.equal(impacts.length, 1);
+            assert.equal(impacts[0]!.phase, "tasks");
+            const reviews = (
+              await tx.execute(
+                sql`select status from valo_source_review_work where impact_id=${String(impacts[0]!.id)}::uuid`,
+              )
+            ).rows;
+            assert.equal(reviews.length, 1);
+            assert.equal(reviews[0]!.status, "awaiting_authorized_review");
+            throw new RollbackFixture("rollback-signed-rule-fixture");
+          });
+        } catch (error) {
+          if (!(error instanceof RollbackFixture)) throw error;
+        } finally {
+          for (const [k, v] of Object.entries(prevEnv)) {
+            if (v === undefined) delete process.env[k];
+            else process.env[k] = v;
+          }
+        }
+      },
+    );
     await pool.end();
   },
 );
