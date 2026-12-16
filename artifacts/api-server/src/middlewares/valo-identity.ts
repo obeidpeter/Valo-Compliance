@@ -1,9 +1,10 @@
-import { clerkClient, getAuth } from "@clerk/express";
+import { getAuth } from "@clerk/express";
 import type { RequestHandler } from "express";
 import { runInWorkspaceScope } from "@workspace/db";
 import { resolveWorkspace, type WorkspaceActor } from "../modules/workspaces";
 import { trustedSiteOrigin, permittedMutationOrigin } from "../lib/valo-site-origin";
 import { makeSessionVerifier, routeUsesCachedCheck } from "../platform/session-verification";
+import { clerkSessionReader } from "../platform/valo-managed-session";
 
 declare global {
   namespace Express {
@@ -13,10 +14,7 @@ declare global {
     }
   }
 }
-const sessions = makeSessionVerifier({
-  session: (id) => clerkClient.sessions.getSession(id),
-  user: (id) => clerkClient.users.getUser(id),
-});
+const sessions = makeSessionVerifier(clerkSessionReader);
 
 /** Requires an active provider session, an unrestricted account and a verified primary
  * email, then resolves the workspace from the server-side membership on every request.
