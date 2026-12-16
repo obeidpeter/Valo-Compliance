@@ -50,10 +50,12 @@ export async function recoverAbandonedExports(jobId?: string) {
       .limit(25)
       .for("update", { skipLocked: true });
     for (const job of due) {
-      // When the background worker is paused, an interrupted inline DOCX export has no worker to pick
-      // up a re-queued row; transition directly to failed so the UI immediately offers Retry.
+      // When the background worker is paused, an interrupted inline export (Word or PDF) has no worker to
+      // pick up a re-queued row; transition directly to failed so the UI immediately offers Retry.
       const exhausted =
-        job.attempts >= 3 || job.leaseRecoveries >= 2 || (workerPaused() && job.format === "docx");
+        job.attempts >= 3 ||
+        job.leaseRecoveries >= 2 ||
+        (workerPaused() && (job.format === "docx" || job.format === "pdf"));
       await tx
         .update(valoExportJobs)
         .set({

@@ -281,6 +281,43 @@ test(
         },
       );
       await t.test(
+        "while the worker is paused, an interrupted Word or PDF export fails at once and its retry is made inline",
+        async () => {
+          const previousTopology = process.env.VALO_WORKER_TOPOLOGY;
+          try {
+            for (const format of ["pdf", "docx"] as const) {
+              const doc = await createDocument(a, {
+                ...syntheticDocument,
+                title: "Synthetic paused drill " + randomUUID(),
+              });
+              const job = await requestExport(a, doc.id, randomUUID(), {
+                revisionId: doc.revisionId,
+                format,
+                acknowledgeDraft: true,
+              });
+              // A run the API started inline, whose process ended before it finished.
+              await db
+                .update(valoExportJobs)
+                .set({ status: "running", attempts: 1 })
+                .where(eq(valoExportJobs.id, job.id));
+              await expire(job.id);
+              process.env.VALO_WORKER_TOPOLOGY = "replit-autoscale-web";
+              // No worker will take it again, so the list offers its retry at once.
+              const listed = (await listExports(a, doc.id)).find((row) => row.id === job.id);
+              assert.equal(listed?.status, "failed", format);
+              const failed = (await getExport(a, job.id)).job;
+              assert.equal(failed.errorCode, "EXPORT_WORKER_INTERRUPTED", format);
+              assert.equal((await retryExport(a, job.id)).status, "ready", format);
+              if (previousTopology === undefined) delete process.env.VALO_WORKER_TOPOLOGY;
+              else process.env.VALO_WORKER_TOPOLOGY = previousTopology;
+            }
+          } finally {
+            if (previousTopology === undefined) delete process.env.VALO_WORKER_TOPOLOGY;
+            else process.env.VALO_WORKER_TOPOLOGY = previousTopology;
+          }
+        },
+      );
+      await t.test(
         "real dispatcher restart detects final-attempt abandonment and completes explicit retry",
         async () => {
           const { job } = await create();
