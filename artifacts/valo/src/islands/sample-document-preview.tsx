@@ -1,10 +1,13 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Eye } from "lucide-react";
 import { ErrorBoundary, type ErrorFallbackProps } from "@/components/error-boundary";
+import { useSampleSaleOptional } from "./sample-sale";
 
-const SampleDocumentPreviewPanel = lazy(() => import("./sample-document-preview-panel"));
+function loadSamplePreviewPanel() {
+  return import("./sample-document-preview-panel");
+}
 
 function SamplePreviewError({ resetError }: ErrorFallbackProps) {
   return (
@@ -27,7 +30,11 @@ function SamplePreviewError({ resetError }: ErrorFallbackProps) {
  */
 export function SampleDocumentPreview() {
   const [open, setOpen] = useState(false);
+  const [Panel, setPanel] = useState(() => lazy(loadSamplePreviewPanel));
+  const [attempt, setAttempt] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
+  const sample = useSampleSaleOptional();
+  const previewRequest = sample?.previewRequest ?? 0;
 
   useEffect(() => {
     const syncHash = () => {
@@ -42,6 +49,27 @@ export function SampleDocumentPreview() {
     window.addEventListener("hashchange", syncHash);
     return () => window.removeEventListener("hashchange", syncHash);
   }, []);
+
+  useEffect(() => {
+    if (previewRequest > 0) {
+      setOpen(true);
+      containerRef.current?.scrollIntoView?.({ block: "start" });
+    }
+  }, [previewRequest]);
+
+  const renderErrorFallback = useCallback(
+    ({ error, resetError }: ErrorFallbackProps) => (
+      <SamplePreviewError
+        error={error}
+        resetError={() => {
+          setPanel(() => lazy(loadSamplePreviewPanel));
+          setAttempt((n) => n + 1);
+          resetError();
+        }}
+      />
+    ),
+    [],
+  );
 
   return (
     <div id="sample-preview" ref={containerRef} className="mt-6" data-testid="panel-sample-preview">
@@ -62,7 +90,10 @@ export function SampleDocumentPreview() {
       </button>
 
       {open && (
-        <ErrorBoundary FallbackComponent={SamplePreviewError} resetKey={open ? "open" : "closed"}>
+        <ErrorBoundary
+          FallbackComponent={renderErrorFallback}
+          resetKey={`${open ? "open" : "closed"}-${attempt}`}
+        >
           <Suspense
             fallback={
               <div className="surface mt-4 p-5 text-sm text-muted-foreground" role="status">
@@ -70,7 +101,7 @@ export function SampleDocumentPreview() {
               </div>
             }
           >
-            <SampleDocumentPreviewPanel />
+            <Panel />
           </Suspense>
         </ErrorBoundary>
       )}

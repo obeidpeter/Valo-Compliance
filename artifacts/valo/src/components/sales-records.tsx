@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import type { BusinessPayment, BusinessSale, SalesBook, SalesChange } from "@workspace/api-client-react";
 import { paymentTotals, saleBalance } from "@workspace/valo-core/sales";
@@ -16,11 +16,8 @@ function usePages<T>(rows: T[], initialIndex = 0) {
   const last = Math.max(0, Math.ceil(rows.length / pageSize) - 1);
   const start = Math.min(index, last) * pageSize;
   const end = Math.min(start + pageSize, rows.length);
-  const controls = last > 0 && (
-    <nav className="my-4 flex flex-wrap items-center gap-2 text-sm" aria-label="Result pages">
-      <p className="mr-auto" role="status">
-        {start + 1}–{end} of {rows.length}
-      </p>
+  const buttons = (
+    <>
       <button
         className="btn btn-ghost btn-sm"
         type="button"
@@ -37,9 +34,25 @@ function usePages<T>(rows: T[], initialIndex = 0) {
       >
         Next
       </button>
+    </>
+  );
+  const controls = last > 0 && (
+    <nav className="no-print my-4 flex flex-wrap items-center gap-2 text-sm" aria-label="Result pages">
+      <p className="mr-auto" role="status">
+        {start + 1}–{end} of {rows.length}
+      </p>
+      {buttons}
     </nav>
   );
-  return { visible: rows.slice(start, end), controls, reset: () => setIndex(0) };
+  const bottomControls = last > 0 && (
+    <div className="no-print my-4 flex flex-wrap items-center gap-2 text-sm">
+      <p className="mr-auto text-muted-foreground">
+        {start + 1}–{end} of {rows.length}
+      </p>
+      {buttons}
+    </div>
+  );
+  return { visible: rows.slice(start, end), controls, bottomControls, reset: () => setIndex(0) };
 }
 
 function DraftAction({
@@ -63,6 +76,7 @@ function DraftAction({
 }
 export function SalesRecords({
   book,
+  issuer,
   edit,
   create,
   statement,
@@ -70,6 +84,7 @@ export function SalesRecords({
   resume,
 }: {
   book: SalesBook;
+  issuer: string;
   edit: EditSales;
   create: Draft;
   statement: (id: string) => void;
@@ -79,40 +94,55 @@ export function SalesRecords({
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState(outstanding ? "open" : "all");
   const today = lagosToday();
-  const totals = paymentTotals(book.payments);
-  const ready = book.contacts.some((c) => !c.archived && c.contactType !== "supplier");
-  const byInvoice = new Map<string, BusinessPayment[]>();
-  for (const p of book.payments) {
-    const list = byInvoice.get(p.invoiceId);
-    if (list) list.push(p);
-    else byInvoice.set(p.invoiceId, [p]);
-  }
-  const byId = new Map(book.sales.map((s) => [s.id, s]));
-  const byQuote = new Map<string, BusinessSale>();
-  for (const sale of book.sales) if (sale.quoteId && sale.status !== "void") byQuote.set(sale.quoteId, sale);
+  const ready = useMemo(
+    () => book.contacts.some((c) => !c.archived && c.contactType !== "supplier"),
+    [book.contacts],
+  );
+  const contactById = useMemo(() => new Map(book.contacts.map((c) => [c.id, c])), [book.contacts]);
+  const totals = useMemo(() => paymentTotals(book.payments), [book.payments]);
+  const byInvoice = useMemo(() => {
+    const map = new Map<string, BusinessPayment[]>();
+    for (const p of book.payments) {
+      const list = map.get(p.invoiceId);
+      if (list) list.push(p);
+      else map.set(p.invoiceId, [p]);
+    }
+    return map;
+  }, [book.payments]);
+  const byId = useMemo(() => new Map(book.sales.map((s) => [s.id, s])), [book.sales]);
+  const byQuote = useMemo(() => {
+    const map = new Map<string, BusinessSale>();
+    for (const sale of book.sales) if (sale.quoteId && sale.status !== "void") map.set(sale.quoteId, sale);
+    return map;
+  }, [book.sales]);
   const q = search.trim().toLowerCase();
-  const rows = book.sales
-    .map((sale) => ({ sale, ...saleBalance(sale, totals, today) }))
-    .filter(
-      (r) =>
-        (filter === "all" ||
-          (filter === "open" && r.balance > 0n) ||
-          (filter === "overdue" && r.overdue) ||
-          (filter === "paid" && r.label === "Paid") ||
-          filter === r.sale.kind ||
-          filter === r.sale.status) &&
-        (!q ||
-          [
-            r.sale.reference,
-            r.sale.customer,
-            ...r.sale.lines.map((l) => l.description),
-            ...(byInvoice.get(r.sale.id) ?? []).flatMap((p) => [p.receipt, p.reference]),
-          ].some((text) => text.toLowerCase().includes(q))),
-    )
-    .sort(
-      (a, b) =>
-        b.sale.issueDate.localeCompare(a.sale.issueDate) || b.sale.reference.localeCompare(a.sale.reference),
-    );
+  const rows = useMemo(
+    () =>
+      book.sales
+        .map((sale) => ({ sale, ...saleBalance(sale, totals, today) }))
+        .filter(
+          (r) =>
+            (filter === "all" ||
+              (filter === "open" && r.balance > 0n) ||
+              (filter === "overdue" && r.overdue) ||
+              (filter === "paid" && r.label === "Paid") ||
+              filter === r.sale.kind ||
+              filter === r.sale.status) &&
+            (!q ||
+              [
+                r.sale.reference,
+                r.sale.customer,
+                ...r.sale.lines.map((l) => l.description),
+                ...(byInvoice.get(r.sale.id) ?? []).flatMap((p) => [p.receipt, p.reference]),
+              ].some((text) => text.toLowerCase().includes(q))),
+        )
+        .sort(
+          (a, b) =>
+            b.sale.issueDate.localeCompare(a.sale.issueDate) ||
+            b.sale.reference.localeCompare(a.sale.reference),
+        ),
+    [book.sales, byInvoice, filter, q, today, totals],
+  );
   const page = usePages(
     rows,
     rows.findIndex((r) => r.sale.id === resume),
@@ -128,7 +158,7 @@ export function SalesRecords({
   return (
     <div className="mt-5 min-w-0">
       {book.sales.length > 0 && (
-        <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_14rem]">
+        <div className="no-print mb-4 grid gap-3 sm:grid-cols-[1fr_14rem]">
           <label className="min-w-0">
             <span className="label">Search sales</span>
             <input
@@ -190,21 +220,32 @@ export function SalesRecords({
           const payments = byInvoice.get(s.id) ?? [];
           const source = s.quoteId ? byId.get(s.quoteId) : undefined;
           const next = byQuote.get(s.id);
+          const contact = contactById.get(s.contactId);
           const moneyDue = balance > 0n;
           const ops: SalesChange["operation"][] = [];
           if (s.status === "draft") ops.push("mark_sent");
           if (s.kind === "quotation" && s.status === "sent") ops.push("accept", "decline");
           if (s.status === "accepted") ops.push("invoice_quote");
           if (moneyDue) ops.push("payment");
+          const amountPhrase =
+            received > 0n
+              ? "a remaining balance of " + formatNaira(balance)
+              : formatNaira(balance) + " outstanding";
+          const duePhrase = s.dueDate
+            ? overdue
+              ? ", which was due on " + formatDay(s.dueDate)
+              : ", due " + formatDay(s.dueDate)
+            : "";
           const note =
             "Hello " +
             s.customer +
             ", our records show " +
-            formatNaira(balance) +
-            " outstanding on invoice " +
+            amountPhrase +
+            " on invoice " +
             s.reference +
-            (s.dueDate ? ", due " + formatDay(s.dueDate) : "") +
-            ". Please let us know if you have already paid. Thank you.";
+            duePhrase +
+            ". Please let us know if you have already paid." +
+            (issuer ? " Thank you, " + issuer + "." : " Thank you.");
           return (
             <details
               key={s.id}
@@ -231,7 +272,9 @@ export function SalesRecords({
                     <span className="block font-medium tabular-nums">
                       {moneyDue ? formatNaira(balance) + " due" : formatNaira(s.totalKobo)}
                     </span>
-                    <span className="text-sm text-primary">
+                    <span
+                      className={overdue ? "text-sm font-medium text-destructive" : "text-sm text-primary"}
+                    >
                       {label}
                       {overdue ? " · Overdue" : ""}
                     </span>
@@ -274,7 +317,7 @@ export function SalesRecords({
                   </div>
                 )}
                 {s.voidReason && <p className="mt-3 text-sm">Voided · {s.voidReason}</p>}
-                <div className="mt-4 flex flex-wrap gap-2">
+                <div className="no-print mt-4 flex flex-wrap gap-2">
                   {ops.map((op) => (
                     <button
                       key={op}
@@ -306,12 +349,21 @@ export function SalesRecords({
                   )}
                 </div>
                 {available && (
-                  <p className="mt-3 text-xs text-muted-foreground">
+                  <p className="no-print mt-3 text-xs text-muted-foreground">
                     Complete the remaining questions in the editor. Changes there leave this sale and its
                     payments unchanged.
                   </p>
                 )}
-                {moneyDue && <ReviewMessage key={note} text={note} label="Prepare payment reminder" />}
+                {moneyDue && (
+                  <div className="no-print">
+                    {contact?.contact && (
+                      <p className="mt-3 text-xs text-muted-foreground">
+                        Customer contact: {contact.contact}
+                      </p>
+                    )}
+                    <ReviewMessage text={note} label="Prepare payment reminder" />
+                  </div>
+                )}
                 {!!payments.length && <h3 className="mt-4 font-semibold">Payment history</h3>}
                 {payments.map((p) => (
                   <div className="mt-3 border-t border-border pt-3 text-sm" key={p.id}>
@@ -323,7 +375,7 @@ export function SalesRecords({
                       {p.voidReason ? " · Reversed · " + p.voidReason : ""}
                     </p>
                     {!p.voidReason && (
-                      <div className="mt-3 flex flex-wrap gap-2">
+                      <div className="no-print mt-3 flex flex-wrap gap-2">
                         <DraftAction kind="receipt" id={p.documentId} create={() => create(s, p)} />
                         <button
                           type="button"
@@ -341,8 +393,18 @@ export function SalesRecords({
           );
         })}
       </div>
+      {page.bottomControls}
     </div>
   );
+}
+
+function directoryRole(contactType: "customer" | "supplier" | "both") {
+  if (contactType === "both") return "Customer and supplier";
+  return contactType === "customer" ? "Customer" : "Supplier";
+}
+
+function directoryItemType(itemType: "product" | "service") {
+  return itemType === "product" ? "Product" : "Service";
 }
 
 export function Directory({
@@ -358,20 +420,24 @@ export function Directory({
 }) {
   const [search, setSearch] = useState("");
   const [archive, setArchive] = useState(false);
-  const entries = (contacts ? [...book.contacts] : [...book.items])
-    .filter(
-      (e) =>
-        e.archived === archive &&
-        [e.name, "contact" in e ? e.contact : ""].some((v) =>
-          v.toLowerCase().includes(search.trim().toLowerCase()),
-        ),
-    )
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const entries = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return (contacts ? [...book.contacts] : [...book.items])
+      .filter(
+        (e) =>
+          e.archived === archive &&
+          (!query ||
+            [e.name, "contact" in e ? e.contact : "", "address" in e ? e.address : ""].some((v) =>
+              v.toLowerCase().includes(query),
+            )),
+      )
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [archive, book.contacts, book.items, contacts, search]);
   const page = usePages<SalesBook["contacts"][number] | SalesBook["items"][number]>(entries);
   const operation = contacts ? "save_contact" : "save_item";
   return (
     <div className="mt-5">
-      <div className="flex flex-wrap items-end gap-4">
+      <div className="no-print flex flex-wrap items-end gap-4">
         <label className="min-w-0 flex-1 basis-48">
           <span className="label">{contacts ? "Search contacts" : "Search products and services"}</span>
           <input
@@ -400,7 +466,7 @@ export function Directory({
         </button>
       </div>
       {entries.length === 0 && (
-        <p className="py-6 text-sm text-muted-foreground">
+        <p className="py-6 text-sm text-muted-foreground" role="status">
           {archive || search
             ? "No matches."
             : contacts
@@ -416,13 +482,11 @@ export function Directory({
               <p className="font-display text-xl">{e.name}</p>
               <p className="text-sm text-muted-foreground">
                 {"contact" in e
-                  ? [e.contactType === "both" ? "Customer and supplier" : e.contactType, e.contact, e.address]
-                      .filter(Boolean)
-                      .join(" · ")
-                  : e.itemType + " · " + formatNaira(e.unitPriceKobo)}
+                  ? [directoryRole(e.contactType), e.contact, e.address].filter(Boolean).join(" · ")
+                  : directoryItemType(e.itemType) + " · " + formatNaira(e.unitPriceKobo)}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="no-print flex flex-wrap gap-2">
               {"contact" in e && e.contactType !== "supplier" && (
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => statement(e.id)}>
                   Statement
@@ -442,6 +506,7 @@ export function Directory({
           </li>
         ))}
       </ul>
+      {page.bottomControls}
     </div>
   );
 }

@@ -29,27 +29,39 @@ export function DeadlineMonth() {
   const offset = (new Date(month + "T00:00:00Z").getUTCDay() + 6) % 7;
   const days = Number(addCalendarDays(move(month, 1), -1).slice(-2));
   const next = due.find((task) => task.dueDate! >= today)?.dueDate ?? due.at(-1)?.dueDate;
-  function change(day: string) {
+  function change(day: string, highlight = "") {
     setMonth(day.slice(0, 7) + "-01");
-    select("");
+    select(highlight);
   }
   if (query.isError)
     return (
-      <p role="alert" className="mt-3 text-sm">
+      <p id="deadline-month-panel" role="alert" className="mt-3 text-sm">
         We couldn’t load all deadlines.{" "}
-        <button type="button" onClick={() => void query.refetch()} className="underline">
+        <button
+          type="button"
+          onClick={() => void query.refetch()}
+          className="inline-flex min-h-11 items-center underline"
+        >
           Try again
         </button>
       </p>
     );
   if (query.isPending)
     return (
-      <p role="status" className="mt-3">
+      <p id="deadline-month-panel" role="status" className="mt-3">
         Loading confirmed dates…
       </p>
     );
+  const monthLabel = formatDay(month).slice(2);
+  const summary =
+    list.length === 0
+      ? `No confirmed deadlines in ${monthLabel}.`
+      : filter
+        ? `Showing ${list.length} confirmed ${list.length === 1 ? "deadline" : "deadlines"} for ${formatDay(filter)}.`
+        : `Showing ${list.length} confirmed ${list.length === 1 ? "deadline" : "deadlines"} in ${monthLabel}.`;
   return (
     <section
+      id="deadline-month-panel"
       aria-label="Confirmed deadlines"
       className="surface mt-4 grid gap-5 p-3 sm:p-5 md:grid-cols-2"
       data-testid="deadline-month"
@@ -65,7 +77,7 @@ export function DeadlineMonth() {
             ←
           </button>
           <h2 aria-live="polite" className="font-display text-2xl">
-            {formatDay(month).slice(2)}
+            {monthLabel}
           </h2>
           <button
             type="button"
@@ -76,7 +88,7 @@ export function DeadlineMonth() {
             →
           </button>
         </div>
-        <div className="grid grid-cols-7 gap-y-1 text-center text-sm">
+        <div className="grid grid-cols-7 gap-1 text-center text-sm">
           {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => (
             <span key={d} aria-hidden="true" className="text-xs text-muted-foreground">
               {d}
@@ -119,7 +131,7 @@ export function DeadlineMonth() {
             This month
           </button>
           {next && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => change(next)}>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => change(next, next)}>
               {next >= today ? "Next deadline" : "Last overdue date"}
             </button>
           )}
@@ -131,28 +143,40 @@ export function DeadlineMonth() {
           Your own dates, in Lagos time. Select a highlighted day to filter this list.
         </p>
         {filter && (
-          <button type="button" className="mt-2 min-h-10 underline" onClick={() => select("")}>
+          <button
+            type="button"
+            className="mt-2 inline-flex min-h-11 items-center underline"
+            onClick={() => select("")}
+          >
             Show entire month
           </button>
         )}
-        <div aria-live="polite">
-          {list.length === 0 ? (
-            <p className="mt-4">No confirmed deadlines this month.</p>
-          ) : (
-            <ul className="mt-3 divide-y divide-border">
-              {list.map((t) => (
-                <li key={t.id} className="py-2 [overflow-wrap:anywhere]">
-                  <time dateTime={t.dueDate!} className="block font-medium text-primary">
-                    {formatDay(t.dueDate!)}
-                    {t.dueDate! < today ? " · Overdue" : t.dueDate === today ? " · Today" : ""}
-                  </time>
-                  {t.title}
-                  {t.needsReview && <span className="block text-xs">Review the rule for this task</span>}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <p className="sr-only" role="status">
+          {summary}
+        </p>
+        {list.length === 0 ? (
+          <p className="mt-4">No confirmed deadlines this month.</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-border">
+            {list.map((t) => (
+              <li key={t.id} className="py-2 [overflow-wrap:anywhere]">
+                <time
+                  dateTime={t.dueDate!}
+                  className={
+                    t.dueDate! < today
+                      ? "block font-medium text-destructive"
+                      : "block font-medium text-primary"
+                  }
+                >
+                  {formatDay(t.dueDate!)}
+                  {t.dueDate! < today ? " · Overdue" : t.dueDate === today ? " · Today" : ""}
+                </time>
+                {t.title}
+                {t.needsReview && <span className="block text-xs">Review the rule for this task</span>}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </section>
   );

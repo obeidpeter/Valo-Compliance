@@ -34,7 +34,19 @@ export const NAV = [
     id: "help",
     href: "/help",
     label: "Help",
-    under: ["/help", "/glossary", "/updates", "/contact", "/support", "/account-access"],
+    under: [
+      "/help",
+      "/glossary",
+      "/updates",
+      "/free-invoice-template-nigeria",
+      "/quotation-template-nigeria",
+      "/employment-contract-nigeria",
+      "/business-registration-nigeria",
+      "/nafdac-preparation",
+      "/contact",
+      "/support",
+      "/account-access",
+    ],
   },
 ] as const;
 

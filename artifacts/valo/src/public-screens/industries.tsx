@@ -258,7 +258,7 @@ export function IndustryDetail({
         <IndustryToolkit
           slug={slug}
           guides={guides}
-          templates={templates}
+          templates={tpl.data?.items ?? []}
           reading={[...regulations, ...reading]}
         />
       )}

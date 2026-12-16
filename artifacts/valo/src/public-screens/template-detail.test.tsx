@@ -60,7 +60,11 @@ test("paused offers preserve the owner return path, sample, price, free alternat
     assert.match(html, /get help/);
     assert.match(html, /View price and licence/);
     assert.match(html, /Word \(\.docx\)/);
-    assert.match(html, title === "Offer letter" ? /Sample questions/ : /Fictional planning example/);
+    assert.match(
+      html,
+      title === "Offer letter" ? /Sample questions/ : /data-testid="edition-example"[\s\S]*Fictional example/,
+    );
+    if (title === "Privacy notice") assert.doesNotMatch(html, /Fictional planning example/);
     assert.doesNotMatch(html, /detail-checkout|detail-download/);
   }
 });

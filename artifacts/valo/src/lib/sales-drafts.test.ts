@@ -53,6 +53,7 @@ test("a sales quotation or invoice can become a finished document after the miss
     assert.equal(guided.values[quote ? "validUntil" : "dueDate"], invoice.dueDate);
     assert.equal(guided.values.documentNumber, invoice.reference);
     assert.equal(guided.values.recipientName, invoice.customer);
+    assert.equal(guided.values.issuerAddress, style.address);
     assert.equal(guided.tables.items![0]!.unitPriceKobo, "50001");
     assert.equal(guided.tables.items![0]!.quantity, "1.5");
     assert.ok(JSON.stringify(guidedRenderableBlocks(draft.content)).includes("₦750.02"));

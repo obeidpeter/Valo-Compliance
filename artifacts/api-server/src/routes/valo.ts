@@ -144,7 +144,9 @@ router.get("/public/resource-summaries", async (req, res) => {
   const { industry } = ListResourceSummariesQueryParams.strict().parse(req.query);
   res.set("Cache-Control", "no-store");
   res.json(
-    ListResourceSummariesResponse.parse(resourceSummaries(await releasedResourceSummaries(), industry)),
+    ListResourceSummariesResponse.parse(
+      resourceSummaries(await releasedResourceSummaries(industry), industry),
+    ),
   );
 });
 router.get("/public/resources", async (_req, res) => {

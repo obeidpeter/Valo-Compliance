@@ -68,7 +68,11 @@ export function SalesOverview({
           {summary.isError ? (
             <p role="status">
               Sales totals unavailable.{" "}
-              <button className="underline" onClick={() => void summary.refetch()}>
+              <button
+                type="button"
+                className="inline-flex min-h-11 items-center underline"
+                onClick={() => void summary.refetch()}
+              >
                 Retry
               </button>
             </p>
@@ -82,13 +86,17 @@ export function SalesOverview({
       {(recent || deadline || !!summary.data?.unpaid) && (
         <div className="mt-5 grid gap-3 border-t border-border pt-4 text-sm sm:grid-cols-3">
           {recent && (
-            <Link href={"/workspace/documents/" + recent.id} className="min-w-0" data-testid="resume-latest">
+            <Link
+              href={"/workspace/documents/" + recent.id}
+              className="flex min-h-11 min-w-0 flex-col justify-center"
+              data-testid="resume-latest"
+            >
               <span className="block text-muted-foreground">Continue where you left off</span>
               <span className="block truncate font-medium text-primary underline">{recent.title}</span>
             </Link>
           )}
           {deadline?.dueDate && (
-            <Link href="/workspace/tasks" className="min-w-0">
+            <Link href="/workspace/tasks" className="flex min-h-11 min-w-0 flex-col justify-center">
               <span className="block text-muted-foreground">
                 Confirmed date · {formatDay(deadline.dueDate)}
               </span>
@@ -96,7 +104,10 @@ export function SalesOverview({
             </Link>
           )}
           {!!summary.data?.unpaid && (
-            <Link className="font-medium text-primary underline" href="/workspace/sales?view=outstanding">
+            <Link
+              className="inline-flex min-h-11 items-center font-medium text-primary underline"
+              href="/workspace/sales?view=outstanding"
+            >
               Review unpaid invoices →
             </Link>
           )}

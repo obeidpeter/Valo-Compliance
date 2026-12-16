@@ -194,6 +194,37 @@
   --ink-hover: 40 22% 84%;
 }
 
+/* Always print with light-paper tokens even when the visitor uses dark mode. */
+@media print {
+  :root,
+  .dark {
+    color-scheme: light;
+    --background: 0 0% 100%;
+    --foreground: 195 10% 16%;
+    --border: 36 18% 80%;
+    --card: 0 0% 100%;
+    --card-foreground: 195 10% 16%;
+    --card-border: 40 12% 78%;
+    --sidebar: 40 28% 95%;
+    --sidebar-foreground: 30 8% 14%;
+    --primary: 159 38% 19%;
+    --primary-foreground: 40 33% 97%;
+    --secondary: 38 24% 92%;
+    --secondary-foreground: 30 8% 16%;
+    --muted: 38 22% 93%;
+    --muted-foreground: 186 7% 36%;
+    --accent: 150 22% 91%;
+    --accent-foreground: 155 42% 18%;
+    --destructive: 6 58% 40%;
+    --destructive-foreground: 40 33% 97%;
+    --ochre: 38 58% 42%;
+    --ochre-soft: 40 60% 93%;
+    --ochre-border: 38 50% 82%;
+    --ochre-foreground: 38 60% 24%;
+    --forest-border: 150 25% 80%;
+  }
+}
+
 @layer base {
   * {
     @apply border-border;
@@ -244,7 +275,43 @@
     }
   }
 
+  /* Finished paperwork and stationery previews represent printed paper. Keep their
+     surface and ink tokens on light paper in dark mode so dark stationery inks and
+     white-backed logos stay readable, while inline band backgrounds still win. */
+  .dark [data-testid="preview-doc"],
+  .dark [data-testid="letterhead-preview"] {
+    --background: 40 36% 95%;
+    --foreground: 195 10% 16%;
+    --border: 36 18% 86%;
+    --card: 40 40% 99%;
+    --card-foreground: 195 10% 16%;
+    --card-border: 40 12% 84%;
+    --sidebar: 40 28% 95%;
+    --sidebar-foreground: 30 8% 14%;
+    --primary: 159 38% 19%;
+    --primary-foreground: 40 33% 97%;
+    --secondary: 38 24% 92%;
+    --secondary-foreground: 30 8% 16%;
+    --muted: 38 22% 93%;
+    --muted-foreground: 186 7% 36%;
+    --accent: 150 22% 91%;
+    --accent-foreground: 155 42% 18%;
+    --ochre-soft: 40 60% 93%;
+    --ochre-border: 38 50% 82%;
+    --ochre-foreground: 38 60% 24%;
+    --forest-border: 150 25% 80%;
+    --ring: 155 42% 30%;
+    background-color: hsl(var(--card));
+    color: hsl(var(--card-foreground));
+  }
+
   @media print {
+    html,
+    body {
+      background: white !important;
+      color: #202925 !important;
+    }
+
     header,
     footer,
     [data-testid="text-dev-banner"],
@@ -256,6 +323,14 @@
     }
 
     main {
+      padding: 0 !important;
+    }
+
+    [data-testid="customer-statement"] {
+      border: 0 !important;
+      box-shadow: none !important;
+      background: white !important;
+      color: #202925 !important;
       padding: 0 !important;
     }
 
