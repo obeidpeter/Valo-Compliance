@@ -76,9 +76,11 @@ function measureWidth(doc: PdfDoc, text: string, bold: boolean, size: number): n
   return doc.widthOfString(text);
 }
 
-/** Breaks a single long token that exceeds `maxWidth` into character chunks that fit cleanly. */
+const graphemeSegmenter = new Intl.Segmenter("en", { granularity: "grapheme" });
+
+/** Breaks a single long token that exceeds `maxWidth` into grapheme chunks that fit cleanly. */
 function breakLongToken(doc: PdfDoc, token: string, bold: boolean, size: number, maxWidth: number): string[] {
-  const chars = [...token];
+  const chars = Array.from(graphemeSegmenter.segment(token), (item) => item.segment);
   if (!chars.length) return [""];
   const out: string[] = [];
   let current = "";
