@@ -1511,7 +1511,7 @@
       "job": "postgres",
       "file": "artifacts/api-server/src/modules/editorial/review-preparation-law-template.integration.test.ts",
       "test": "review work on a held template that states the law prepares its next candidate with that template's own preparer, from the daily check's captures of its sources",
-      "proves": "Against real PostgreSQL, the worker prepares a held version of TPL-31 from its review work with that template's own preparer: with no capture of its sources it stops with TEMPLATE_HAS_NO_BOUND_SOURCE, with stand-in captures and no approved policy it is not ready for policy_not_owner_approved and nothing is kept, and only under a supposed approval of the policy is its candidate kept for its two reviews, with nothing sent to a model, spent or published."
+      "proves": "Against real PostgreSQL, the worker prepares a held version of TPL-31 from its review work with that template's own preparer: with no capture of its sources it stops with TEMPLATE_HAS_NO_BOUND_SOURCE, with stand-in captures and no approved policy it is not ready for policy_not_owner_approved and nothing is kept, and only under a supposed approval of the policy, with the amendment records' searches dated the day before, is its candidate kept for its two reviews, with nothing sent to a model, spent or published."
     },
     {
       "requirement": "ADM-003",
@@ -2792,7 +2792,7 @@
       "job": "postgres",
       "file": "artifacts/api-server/src/modules/editorial/law-template-route.integration.test.ts",
       "test": "a template that states the law, under a supposed approval of its policy, is prepared, measured for its reviews and passes every publisher check on a real database, with nothing published",
-      "proves": "On a real database, TPL-31 prepared from stand-in passages under a supposed approval of its policy is built again for its two reviews, which are within its policy's limit and found unchanged by the dispatcher's check, and only a package of its own kind takes the pair; without the approval, the candidate and its planned pair are refused."
+      "proves": "On a real database, TPL-31 prepared from stand-in passages, with the amendment records' searches dated the day before and under a supposed approval of its policy, is built again for its two reviews, which are within its policy's limit and found unchanged by the dispatcher's check, and only a package of its own kind takes the pair; without the approval, the candidate and its planned pair are refused."
     },
     {
       "requirement": "EDP-005",
@@ -3065,7 +3065,7 @@
       "job": "postgres",
       "file": "artifacts/api-server/src/modules/editorial/guidance-route.integration.test.ts",
       "test": "a prepared guide passes every publisher check on a real database, in a transaction that is rolled back",
-      "proves": "On a real database, under the guidance policy as the owner approved it and with made-up captures and reviews, a prepared guide passes every check the publisher makes and is refused without its recorded claim scope, with a capture that is no longer current, and when the approval is supposed absent; the transaction is rolled back and nothing is published."
+      "proves": "On a real database, under the guidance policy as the owner approved it, with made-up captures and reviews and with the amendment records' searches dated the day before, a prepared guide passes every check the publisher makes and is refused without its recorded claim scope, with a capture that is no longer current, and when the approval is supposed absent; the transaction is rolled back and nothing is published."
     },
     {
       "requirement": "EDP-007",

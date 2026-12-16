@@ -11,15 +11,18 @@ import { sql } from "drizzle-orm";
 import { digest, mandatoryEnhancedChecks, sha256, type PublicationBundle } from "@workspace/valo-core";
 import type { ArtifactRef } from "../publication/publication-artifacts";
 import type { ReleaseAttestations } from "../publication/publication-publisher";
+import { standInCurrentAmendmentRecords } from "../../test-support/current-amendment-records";
 
 /**
  * A guide's whole route on a real database, short of a model call and short of a release: prepared
  * from captures, rebuilt for its reviews, and put through every check the publisher makes.
  *
- * Two things are stood in for, and the test says so where it does it. Private storage is a map in
+ * Three things are stood in for, and the test says so where it does it. Private storage is a map in
  * memory. The captures are the retained passages, set out as today's captures of their official
- * addresses would hold them. The policy is the real one: the owner approved the policy file on
- * 22 November 2026. The test also supposes that approval absent, to show what it holds.
+ * addresses would hold them. The amendment records are the repository's own with each search dated
+ * yesterday, so that the test does not turn on the day it is run. The policy is the real one: the
+ * owner approved the policy file on 22 November 2026. The test also supposes that approval absent,
+ * to show what it holds.
  *
  * Nothing is published. The publisher's checks run in a transaction that is always rolled back, and
  * the two reviews are made up: no model is called.
@@ -82,6 +85,9 @@ test(
           approval.absent ? withoutApproval(options) : real.guidancePolicy(options),
       },
     });
+    // The amendment records: the repository's own, with each search dated yesterday. A record counts
+    // for 30 days from its earliest search, and this test is of what follows a record that counts.
+    await standInCurrentAmendmentRecords(t);
 
     const { db } = await import("@workspace/db");
     const { asDraftingLogin } = await import("../../test-support/drafted-content");

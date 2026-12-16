@@ -7,19 +7,21 @@ import { sql } from "drizzle-orm";
 import { digest, mandatoryEnhancedChecks, sha256, type PublicationBundle } from "@workspace/valo-core";
 import type { ArtifactRef } from "../publication/publication-artifacts";
 import type { ReleaseAttestations } from "../publication/publication-publisher";
+import { standInCurrentAmendmentRecords } from "../../test-support/current-amendment-records";
 
 /**
  * A template that states the law, its whole route on a real database, short of a model call and short
  * of a release (docs/architecture/reviewed-route.md, part 4): prepared, rebuilt for its reviews, and put
  * through every check the publisher makes.
  *
- * Three things are stood in for, and the test says so where it does it. Private storage is a map in
+ * Four things are stood in for, and the test says so where it does it. Private storage is a map in
  * memory. The Data Protection Act's words are not kept in the repository, so TPL-31's passages are
  * stand-ins: their words hold the quoted words and are otherwise not the Act's or the directive's, and
- * they carry the identity the repository's own amendment records describe, so the code's own records
- * decide whether each is current. And the owner has approved no text of the policy for templates that
- * state the law, so the test supposes that approval, under a policy version of its own that the real
- * policy never meets, and supposes it absent again to show what it holds.
+ * they carry the identity the repository's own amendment records describe, so those records decide
+ * whether each is current. The records are the repository's own with each search dated yesterday, so
+ * that the test does not turn on the day it is run. And the owner has approved no text of the policy
+ * for templates that state the law, so the test supposes that approval, under a policy version of its
+ * own that the real policy never meets, and supposes it absent again to show what it holds.
  *
  * Nothing is published. The publisher's checks run in a transaction that is always rolled back, and the
  * two reviews are made up: no model is called.
@@ -83,6 +85,10 @@ test(
           approval.supposed ? withSupposedApproval(options) : real.templateLawPolicy(options),
       },
     });
+
+    // The amendment records: the repository's own, with each search dated yesterday. A record counts
+    // for 30 days from its earliest search, and this test is of what follows a record that counts.
+    await standInCurrentAmendmentRecords(t);
 
     // The passages: stand-ins, read an hour ago from the addresses the amendment records describe.
     const fixtures = await import("../publication/template-law-release.fixtures");
