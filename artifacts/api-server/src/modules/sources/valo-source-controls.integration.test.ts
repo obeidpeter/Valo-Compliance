@@ -891,13 +891,13 @@ test(
                   ${manifest},now())`,
             );
             await tx.execute(
-              sql`insert into valo_source_release_bindings(id,target_kind,target_id,source_id,snapshot_id,raw_hash)
-                  values(${randomUUID()}::uuid,'rule',${ruleRelId}::uuid,'SV-010',${snapId}::uuid,${rawHash})`,
+              sql`insert into valo_source_release_bindings(target_kind,target_id,source_id,bundle_source_id,source_hash,snapshot_id,raw_hash)
+                  values('rule',${ruleRelId}::uuid,'SV-010','synthetic-rule-sv010',${textHash},${snapId}::uuid,${rawHash})`,
             );
             // A non-published guide sharing SV-010 must not disqualify the signed rule's daily comparison.
             await tx.execute(
-              sql`insert into valo_source_release_bindings(id,target_kind,target_id,source_id,snapshot_id,raw_hash)
-                  values(${randomUUID()}::uuid,'content',${unaffectedId}::uuid,'SV-010',${snapId}::uuid,${rawHash})`,
+              sql`insert into valo_source_release_bindings(target_kind,target_id,source_id,bundle_source_id,source_hash,snapshot_id,raw_hash)
+                  values('content',${unaffectedId}::uuid,'SV-010','synthetic-guide-sv010',${textHash},${snapId}::uuid,${rawHash})`,
             );
             const eligible = await signedRuleWatches(tx, dbNow);
             const found = eligible.find((w) => w.source_id === "SV-010");
