@@ -12,7 +12,7 @@ export function SalesExpenses({ book, edit }: { book: SalesBook; edit: EditSales
   const [showVoided, setShowVoided] = useState(false);
   const [pageIndex, setPageIndex] = useState(0);
   const today = lagosToday();
-  const expenses = book.expenses ?? [];
+  const expenses = useMemo(() => book.expenses ?? [], [book.expenses]);
   const q = search.trim().toLowerCase();
 
   const rows = useMemo(() => {
