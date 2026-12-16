@@ -833,7 +833,7 @@ test(
     await t.test(
       "signed development rule checks ignore withdrawn guide bindings and record sticky holds directly when the worker is paused",
       async () => {
-        const ROLLBACK = Symbol("rollback-signed-rule-fixture");
+        class RollbackFixture extends Error {}
         const prevEnv = {
           VALO_DEVELOPMENT_RULE_CHECKS: process.env.VALO_DEVELOPMENT_RULE_CHECKS,
           VALO_WORKER_TOPOLOGY: process.env.VALO_WORKER_TOPOLOGY,
@@ -854,8 +854,8 @@ test(
                   values(${ownerAssign}::uuid,${ownerId},'system',true,'permanent','operator-bootstrap:synthetic','Synthetic signed rule fixture')`,
             );
             await tx.execute(
-              sql`insert into valo_staff_role_changes(id,assignment_id,actor_assignment_id,actor_id,target_identity_id,role,action,reason)
-                  values(${randomUUID()}::uuid,${ownerAssign}::uuid,${ownerAssign}::uuid,'operator-bootstrap:synthetic',${ownerId},'system','grant','Synthetic signed rule fixture')`,
+              sql`insert into valo_staff_role_changes(id,request_key,input_hash,actor_id,actor_assignment_id,assignment_id,target_identity_id,action,role,reason,after_state)
+                  values(${randomUUID()}::uuid,${randomUUID()}::uuid,${digest("synthetic-signed-rule-fixture")},'operator-bootstrap:synthetic',${ownerAssign}::uuid,${ownerAssign}::uuid,${ownerId},'grant','system','Synthetic signed rule owner fixture','{"active":true}'::jsonb)`,
             );
             const sv010 = allSourceLeads.find((s) => s.id === "SV-010")!;
             const snapId = randomUUID();
@@ -946,10 +946,10 @@ test(
             ).rows;
             assert.equal(reviews.length, 1);
             assert.equal(reviews[0]!.status, "awaiting_authorized_review");
-            throw ROLLBACK;
+            throw new RollbackFixture("rollback-signed-rule-fixture");
           });
         } catch (error) {
-          if (error !== ROLLBACK) throw error;
+          if (!(error instanceof RollbackFixture)) throw error;
         } finally {
           for (const [k, v] of Object.entries(prevEnv)) {
             if (v === undefined) delete process.env[k];
