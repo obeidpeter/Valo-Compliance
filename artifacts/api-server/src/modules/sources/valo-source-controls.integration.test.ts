@@ -899,7 +899,9 @@ test(
               sql`insert into valo_source_release_bindings(target_kind,target_id,source_id,bundle_source_id,source_hash,snapshot_id,raw_hash)
                   values('content',${unaffectedId}::uuid,'SV-010','synthetic-guide-sv010',${textHash},${snapId}::uuid,${rawHash})`,
             );
-            const eligible = await signedRuleWatches(tx, dbNow);
+            // JS Date truncates PostgreSQL's microsecond `now()`; step 1s forward so `o.signed_at <= now`.
+            const queryNow = new Date(+dbNow + 1_000);
+            const eligible = await signedRuleWatches(tx, queryNow);
             const found = eligible.find((w) => w.source_id === "SV-010");
             assert.ok(found, "non-published guide binding must not disqualify SV-010");
             assert.equal(found.target_id, ruleRelId);
@@ -927,7 +929,7 @@ test(
                 digest: digest("different-pdf"),
                 size: 2048,
               },
-              dbNow,
+              queryNow,
               later,
               later,
             );
