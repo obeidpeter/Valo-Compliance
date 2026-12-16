@@ -22,7 +22,7 @@
 # (.github/dependabot.yml), and scripts/src/valo/container-base-images.test.ts refuses a
 # base that is not pinned, or stages that start from different bases.
 
-FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS build
+FROM node:25-bookworm-slim@sha256:81db02c4b671288a03915da9534dbd54f96d0e7c24d80ccc54f5b36b2e684370 AS build
 WORKDIR /repo
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 NEXT_TELEMETRY_DISABLED=1
 RUN corepack enable && corepack prepare pnpm@10.26.1 --activate
@@ -48,7 +48,7 @@ RUN pnpm --filter @workspace/api-server run build \
  && find . -name node_modules -type d -prune -exec rm -rf {} + \
  && pnpm install --frozen-lockfile --offline --prod --filter @workspace/api-server
 
-FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS api
+FROM node:25-bookworm-slim@sha256:81db02c4b671288a03915da9534dbd54f96d0e7c24d80ccc54f5b36b2e684370 AS api
 ARG VALO_RELEASE_SHA=unknown
 LABEL org.opencontainers.image.revision="$VALO_RELEASE_SHA"
 ENV NODE_ENV=production \
@@ -100,7 +100,7 @@ RUN CLERK_PUBLISHABLE_KEY="$CLERK_PUBLISHABLE_KEY" \
  && pnpm install --frozen-lockfile --offline --prod --filter @workspace/valo
 
 # Only the compiled web app, workspace libs, and production dependencies enter the runtime image.
-FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS web
+FROM node:25-bookworm-slim@sha256:81db02c4b671288a03915da9534dbd54f96d0e7c24d80ccc54f5b36b2e684370 AS web
 ARG VALO_RELEASE_SHA=unknown
 LABEL org.opencontainers.image.revision="$VALO_RELEASE_SHA"
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000
