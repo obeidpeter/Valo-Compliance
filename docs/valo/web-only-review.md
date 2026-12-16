@@ -17,7 +17,7 @@ The JSON contains an observation time, release, environment, visible totals, man
 - For a regulatory edition the report uses the earlier of the latest check plus 30 days and the first source expiry. Investigate changed evidence, missing dates, holds and failures in the owner panel. Other manual editions use the database review deadline. Keep holds until the original workflow clears them. Use the normal development review and promotion route for revisions. Recheck search, guide and industry lists, linked items and the detail URL after publication, a hold or a withdrawal.
 - The export inventory shows overdue assets, the oldest deadline and cleanup work due, including work outside this command's scope. Investigate privacy holds privately. Missing retention dates need the separate retention inventory and approval process.
 
-## Expired document exports
+## Document export cleanup
 
 Only after the target, report and recovery point have been checked and deletion is authorised, an operator can run a single bounded batch.
 
@@ -25,7 +25,7 @@ Only after the target, report and recovery point have been checked and deletion 
 node dist/web-maintenance.mjs apply-expired-exports <database-uuid> <40-digit-release-sha>
 ```
 
-This invokes the existing retention service for at most five due assets and retries cleanup for at most five expired export jobs. Existing privacy checks, event records, object scopes and backoff apply. A failure can follow partial progress. Record both output lines and the return code. Run the read-only report again, including after exit 0. Keep held objects for review. Never use this command for premium originals, undated files, erasures or general orphan reconciliation.
+This invokes the existing retention service for at most five due assets, then retries cleanup of the due files of at most 25 document export jobs, whatever left them for cleanup: an expiry, an interrupted export or a failed attempt. Existing privacy checks, event records, object scopes and backoff apply. A failure can follow partial progress. Record both output lines and the return code. Run the read-only report again, including after exit 0. Keep held objects for review. A file of a workspace that an erasure or a hold covers is counted as held and kept, and the erasure cleanup never runs here. Never use this command for premium originals, undated files or erasures.
 
 ## Verify a candidate release
 
