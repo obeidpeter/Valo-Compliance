@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { Breadcrumbs } from "@/components/breadcrumbs";
+import { BreadcrumbsView } from "@/components/breadcrumbs-view";
 import { PageHeader } from "@/components/page-parts";
 import { PublicLink } from "@/components/public-link";
 import { StructuredData, breadcrumbStructuredData } from "@/components/structured-data";
@@ -43,7 +43,7 @@ export default async function Glossary() {
           />
         </>
       )}
-      <Breadcrumbs
+      <BreadcrumbsView
         linkComponent={PublicLink}
         className="mb-6"
         items={[

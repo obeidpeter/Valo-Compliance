@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { Breadcrumbs } from "@/components/breadcrumbs";
+import { BreadcrumbsView } from "@/components/breadcrumbs-view";
 import { StructuredData, breadcrumbStructuredData } from "@/components/structured-data";
 import { PublicLink } from "@/components/public-link";
 import { PageHeader } from "@/components/page-parts";
@@ -118,7 +118,7 @@ export async function TaskPage({ task, path }: { task: keyof typeof tasks; path:
           nonce={requestHeaders.get("x-valo-nonce") ?? ""}
         />
       )}
-      <Breadcrumbs
+      <BreadcrumbsView
         linkComponent={PublicLink}
         className="mb-6"
         items={[{ label: "Home", href: "/" }, { label: "Help", href: "/help" }, { label: title }]}
