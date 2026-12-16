@@ -5,7 +5,8 @@
  * policy, rights record, amendment records, mechanical checks and assembled bundle, the prepared
  * candidates awaiting their reviews, their mechanical, export, rights and final checks, the check that
  * drafting can log in, the templates that state the law (their claim maps, candidate, policy and
- * assembled bundle), and the publisher that releases a reviewed version. Code outside
+ * assembled bundle), the sections of the retained content candidates, and the publisher that releases
+ * a reviewed version. Code outside
  * artifacts/api-server/src/modules/publication imports only this file (repository rule `module-boundary`);
  * tests may import the module's files directly.
  *

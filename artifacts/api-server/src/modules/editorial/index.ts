@@ -2,7 +2,8 @@
  * The editorial module's public entry: the editorial pipeline and its model adapter, operational
  * authoring and review, release preparation for templates, for templates that state the law and for guides, the editorial lifecycle with its dispatch and sandbox,
  * evaluation evidence, the 60-case evaluation's score, template cases, case-bound candidates and their
- * review pairs, and the rule release command. Code outside
+ * review pairs, the rule release command, and the publication record content staff read of a content or
+ * rule version (ADM-002). Code outside
  * artifacts/api-server/src/modules/editorial imports only this file (repository rule `module-boundary`);
  * tests may import the module's files directly.
  *
