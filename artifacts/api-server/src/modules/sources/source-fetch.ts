@@ -94,6 +94,7 @@ async function request(url: URL, maximumBytes: number, revalidate = false) {
           const status = res.statusCode ?? 0,
             mime = String(res.headers["content-type"] ?? "")
               .split(";")[0]!
+              .trim()
               .toLowerCase();
           if (status >= 300 && status < 400) {
             res.destroy();

@@ -78,8 +78,18 @@ export async function signedRuleWatches(reader: SourceReader, now: Date) {
       and (w.source_id<>'S04' or (w.last_raw_hash=${ndpcDigest} and s.bytes=${ndpcSize}))
       and exists (select from valo_source_release_bindings b where b.source_id=w.source_id
                   and b.target_kind='rule' and b.target_id=r.id and b.raw_hash=w.last_raw_hash)
-      and not exists (select from valo_source_release_bindings b where b.source_id=w.source_id
-                  and (b.target_kind<>'rule' or b.target_id<>r.id or b.raw_hash<>w.last_raw_hash))
+      and not exists (
+        select from valo_source_release_bindings b
+        left join valo_rule_releases rr on b.target_kind='rule' and rr.id=b.target_id
+        left join valo_content_versions cv on b.target_kind='content' and cv.id=b.target_id
+        where b.source_id=w.source_id
+          and (b.target_kind<>'rule' or b.target_id<>r.id or b.raw_hash<>w.last_raw_hash)
+          and (
+            (b.target_kind='rule' and (b.target_id=r.id or rr.status='published'))
+            or (b.target_kind='content' and cv.status='published')
+            or b.target_kind not in ('rule','content')
+          )
+      )
       and not exists (select from valo_source_impacts i where i.target_kind='rule' and i.target_id=r.id)
     order by w.checked_at,w.source_id`);
   return rows.rows;
@@ -123,7 +133,13 @@ export async function compareRulePdf(watch: RuleWatch, send?: SourceTransport) {
       return { failure: "SOURCE_INVALID_PDF", backup, status };
     const digest = createHash("sha256").update(bytes).digest("hex");
     const matches = digest === watch.last_raw_hash && (id !== "S04" || bytes.length === ndpcSize);
-    return { failure: matches ? null : "SOURCE_CHANGED", backup, status, digest, size: bytes.length };
+    return {
+      failure: matches ? null : backup ? "SOURCE_NCC_MISMATCH" : "SOURCE_CHANGED",
+      backup,
+      status,
+      digest,
+      size: bytes.length,
+    };
   } catch (error) {
     return {
       failure: error instanceof SourceFailure ? error.code : "SOURCE_TRANSPORT_FAILED",
