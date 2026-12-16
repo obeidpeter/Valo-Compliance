@@ -120,7 +120,7 @@ export function DocumentExports({
   const checkbox = useId();
   const queryClient = useQueryClient();
   const paused = backgroundJobsPaused();
-  const formats = paused ? (["docx"] as const) : (["docx", "pdf"] as const);
+  const formats = ["docx", "pdf"] as const;
   const [acknowledged, setAcknowledged] = useState(false);
   const [canShare, setCanShare] = useState(false);
   const [sharingId, setSharingId] = useState<string | null>(null);
@@ -224,17 +224,12 @@ export function DocumentExports({
     <>
       <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
         {paused
-          ? "Make a Word file from your saved version below, or use Print / Save as PDF. Making new PDF files in the background is paused. "
+          ? "Make a Word file or a PDF from your saved version below, or use Print / Save as PDF. "
           : "A Word file and a PDF are made from the same saved version. "}
         A finished file is made once nothing is missing from the details Valo checks; a draft copy says on
         every page that it is a draft. The file is your own document. It is not a Valo template, proof of
         payment or a government tax invoice, and no professional has reviewed it.
       </p>
-      {paused && (
-        <p className="mt-2 text-xs text-muted-foreground">
-          Tip: in your browser&apos;s print menu, choose &ldquo;Save as PDF&rdquo;.
-        </p>
-      )}
       <div
         role="group"
         className="mt-4 grid gap-2 rounded-md border border-border bg-secondary/50 p-3 text-xs"
@@ -440,10 +435,8 @@ export function DocumentExports({
               )}
               {job.errorCode && (
                 <p className="mt-1 break-words text-sm text-destructive">
-                  {paused && job.format !== "docx"
-                    ? "This PDF file is unavailable while background PDF preparation is paused."
-                    : (FAILURES[job.errorCode] ??
-                      `The file could not be made. If you write to us about it, quote ${job.errorCode}.`)}{" "}
+                  {FAILURES[job.errorCode] ??
+                    `The file could not be made. If you write to us about it, quote ${job.errorCode}.`}{" "}
                   Your saved document has not been changed.
                 </p>
               )}
@@ -487,7 +480,7 @@ export function DocumentExports({
                 )}
               </div>
             )}
-            {(!paused || job.format === "docx") && job.status === "failed" && (
+            {job.status === "failed" && (
               <button
                 className="btn btn-ghost btn-sm"
                 disabled={retry.isPending}

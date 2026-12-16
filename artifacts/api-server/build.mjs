@@ -117,6 +117,8 @@ async function buildAll() {
       "zeromq",
       "zeromq-prebuilt",
       "playwright",
+      "pdfkit",
+      "dejavu-fonts-ttf",
       "@replit/object-storage",
       "puppeteer",
       "puppeteer-core",

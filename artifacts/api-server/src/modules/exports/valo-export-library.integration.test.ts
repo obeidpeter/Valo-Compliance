@@ -257,8 +257,9 @@ test(
           .where(eq(valoManualLibrary.id, formEdition));
       }
 
-      // On Replit Autoscale (paused background worker), Word files render inline inside a customer-scoped
-      // request while PDF requests and PDF retries are refused with 503.
+      // On Replit Autoscale (paused background worker), both Word and AST-rendered PDF files render
+      // inline inside a customer-scoped request and regenerate after expiry, while unsupported formats
+      // are refused with 503.
       const previousTopology = process.env.VALO_WORKER_TOPOLOGY;
       process.env.VALO_WORKER_TOPOLOGY = "replit-autoscale-web";
       try {
@@ -266,16 +267,33 @@ test(
           inScope(() =>
             requestExport(owner, blank.id, randomUUID(), {
               revisionId: blank.revisionId,
-              format: "pdf",
+              format: "html",
               acknowledgeDraft: true,
             }),
           ),
           { status: 503 },
         );
-        await assert.rejects(
-          inScope(() => retryExport(owner, plain)),
-          { status: 503 },
+        const inlinePdf = await inScope(() =>
+          requestExport(owner, blank.id, randomUUID(), {
+            revisionId: blank.revisionId,
+            format: "pdf",
+            acknowledgeDraft: true,
+          }),
         );
+        assert.equal(inlinePdf.status, "ready");
+        assert.equal(inlinePdf.downloadUrl, `/api/v1/exports/${inlinePdf.id}/file`);
+        const downloadedPdf = await inScope(() => downloadExport(owner, inlinePdf.id));
+        assert.equal(downloadedPdf.bytes.subarray(0, 5).toString(), "%PDF-");
+        await db
+          .update(valoFileAssets)
+          .set({ retentionAt: new Date(Date.now() - 1000) })
+          .where(
+            and(eq(valoFileAssets.jobId, inlinePdf.id), eq(valoFileAssets.workspaceId, owner.workspaceId)),
+          );
+        const regeneratedPdf = await inScope(() => retryExport(owner, inlinePdf.id));
+        assert.equal(regeneratedPdf.status, "ready");
+        assert.equal(regeneratedPdf.downloadUrl, `/api/v1/exports/${inlinePdf.id}/file`);
+
         const inlineDocx = await inScope(() =>
           requestExport(owner, blank.id, randomUUID(), {
             revisionId: blank.revisionId,

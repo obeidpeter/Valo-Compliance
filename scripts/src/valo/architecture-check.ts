@@ -1067,10 +1067,7 @@ const parse = (path: string, text: string) =>
  * The places that hand a browser HTML, each with why what it hands over cannot run (SEC-003,
  * docs/architecture/hostile-input.md, part 4). The linter's react/no-danger keeps raw HTML out of JSX.
  */
-export const RAW_HTML_ENTRIES: Record<string, string> = {
-  "artifacts/api-server/src/lib/valo-render.ts":
-    "draws a document's PDF from HTML in which every text is escaped, with scripts off and every request the page makes refused (valo-render.test.ts)",
-};
+export const RAW_HTML_ENTRIES: Record<string, string> = {};
 const HTML_PROPERTIES = new Set(["innerHTML", "outerHTML"]);
 const HTML_METHODS = new Set(["insertAdjacentHTML", "createContextualFragment", "setContent"]);
 
@@ -1110,8 +1107,12 @@ function htmlSinks(path: string, text: string) {
  * raw-html (SEC-003): product code puts no text into a page as HTML, and hands a browser HTML only in
  * the reviewed places above. Valo has no rich text: every text a person types is drawn as text.
  */
-export function rawHtmlViolations(path: string, text: string): string[] {
-  if (RAW_HTML_ENTRIES[path] !== undefined) return [];
+export function rawHtmlViolations(
+  path: string,
+  text: string,
+  entries: Record<string, string> = RAW_HTML_ENTRIES,
+): string[] {
+  if (entries[path] !== undefined) return [];
   return htmlSinks(path, text).map(
     ({ line, what }) =>
       `${path}:${line} raw-html ${what} puts text into a page as HTML; draw it as text, or add a reviewed entry`,

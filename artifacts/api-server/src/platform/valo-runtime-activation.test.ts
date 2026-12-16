@@ -92,7 +92,7 @@ test("Autoscale requires zero workers, no supervisor heartbeat settings and the 
     assert.throws(() => rehearsalConfiguration({ ...paused, ...changes }));
 });
 
-test("a paused worker allows inline Word format checks while refusing PDF, workspace exports and reminder opt-in before any database or queue call", async () => {
+test("a paused worker allows inline Word and AST PDF format checks while refusing unsupported formats, workspace exports and reminder opt-in before any database or queue call", async () => {
   const previous = { topology: process.env.VALO_WORKER_TOPOLOGY, database: process.env.DATABASE_URL };
   process.env.VALO_WORKER_TOPOLOGY = "replit-autoscale-web";
   process.env.DATABASE_URL ??= "postgresql://synthetic@127.0.0.1:1/never_connected";
@@ -104,11 +104,12 @@ test("a paused worker allows inline Word format checks while refusing PDF, works
     const { accessRepliesAllowed } = await import("../modules/messages/message-policy");
     const actor = workspaceActorFromRecord({ workspaceId: "synthetic", identityId: "synthetic" });
     assert.doesNotThrow(() => assertDocumentExportFormatAvailable("docx"));
-    assert.throws(() => assertDocumentExportFormatAvailable("pdf"), { status: 503 });
+    assert.doesNotThrow(() => assertDocumentExportFormatAvailable("pdf"));
+    assert.throws(() => assertDocumentExportFormatAvailable("html"), { status: 503 });
     assert.throws(() => assertDocumentExportFormatAvailable(undefined), { status: 503 });
     for (const operation of [
       () => requestExport(actor, "synthetic", "synthetic", {}),
-      () => requestExport(actor, "synthetic", "synthetic", { format: "pdf" }),
+      () => requestExport(actor, "synthetic", "synthetic", { format: "html" }),
       () => createWorkspaceExport(actor, "synthetic"),
       () => retryWorkspaceExport(actor, "synthetic", 0),
       () => saveReminderPreferences(actor, { enabled: true, offsets: [1], expectedRevision: 0 }),
