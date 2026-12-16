@@ -163,7 +163,11 @@ function pgErrorCode(error: unknown): string | undefined {
   return undefined;
 }
 
-/** Writes every count held. Counts the database cannot take are kept for the next write. It never throws. */
+/**
+ * Writes every count held, and never throws. When a write fails, its counts wait for the next one. When
+ * the database's check refuses it (23514), each row is tried on its own: a row the check refuses is
+ * dropped, and one that fails for another reason waits for the next write.
+ */
 export async function writePageTimingCounts(options: { counts?: PageTimingCounts; query?: Query } = {}) {
   const counts = options.counts ?? pageTimingCounts;
   const taken = counts.take();

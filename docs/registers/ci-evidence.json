@@ -4857,7 +4857,7 @@
       "job": "web-performance",
       "file": "artifacts/api-server/src/scripts/workspace-accessibility.test.ts",
       "test": "on a desktop, every workspace screen's header lists the five sections and marks its own, and the screen shows its section's pages as tabs with its own page marked",
-      "proves": "Signed in through a stand-in identity with synthetic data, on a desktop-sized page each of the 16 workspace screens opens with a header that links to Home, Documents, Requirements, Tasks and “Business profile” and marks the screen's own section, and with tabs that join the documents to the drafting assistant, the checker to the saved results and the tasks to the reminders; sign-in and security, privacy and purchases mark no section and are joined by tabs of their own, and the header's links stay on one line at 1024 pixels. It does not open the support page, where a customer's enquiries are listed."
+      "proves": "Signed in through a stand-in identity with synthetic data, on a desktop-sized page each of the 19 workspace screens opens with a header that links to Home, “My documents”, Requirements, Tasks and “Business profile” and marks the screen's own section, and with tabs that join the documents to the sales and contacts page and the drafting assistant, the checker to the saved results and the tasks to the reminders; sign-in and security, privacy and data, purchases, messages and support requests mark no section and are joined by tabs of their own, and the header's links stay on one line at 1024 pixels."
     },
     {
       "requirement": "WRK-002",

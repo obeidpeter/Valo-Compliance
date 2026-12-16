@@ -105,8 +105,9 @@ shell, from the same parts (`site-chrome.tsx`). Islands in `src/islands` add wha
 
 A page that needs data reads it while the server renders it. When that read fails, is refused or
 times out, the page still renders, and an island asks the API for the missing part from the browser:
-the pricing page's payments status is the first. The home page reads only the number of templates in
-the catalogue, and leaves it out when it cannot read it. A signed-in visitor sees the home page for a
+the pricing page's payments status is the first. The home page reads one answer, `/public/home` (the
+build status, coverage, featured templates, guidance topics and the number of free templates), and the
+checker's rule list. A section it cannot read shows its own fallback. A signed-in visitor sees the home page for a
 moment, then goes on to the workspace once the identity provider has loaded
 (`src/islands/signed-in-redirect.tsx`).
 

@@ -56,3 +56,9 @@ The 24-hour check expires from acquisition, even when the same copy is presented
 Missing, stale, future or mismatched evidence cannot release a rule. A successful live response
 always takes precedence. Scheduled checks and all other rule sources continue to require direct
 retrieval. The owner still reviews the exact version, all five source questions and the scenarios.
+
+Since 16 December 2026 (pull request 379), in development with `VALO_DEVELOPMENT_RULE_CHECKS=signed-v1`,
+the API's daily comparison of the signed rules may, after a direct HTTP 403 for S04, compare the NCC
+copy the owner approved with the signed NDPC file. A match keeps the signed privacy rule current, but
+releases nothing and replaces no evidence ([development rule checks](development-rule-checks.md)). The
+general scheduled source checks still require direct retrieval.

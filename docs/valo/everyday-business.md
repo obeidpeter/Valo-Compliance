@@ -15,7 +15,7 @@ Sales and contacts is a signed-in record book for the business's own transaction
 
 ## Before any environment upgrade
 
-The new migration is `20261215094002_business_records`. It follows `20261215075933_dec15_dispute_policy_and_hotpath_indexes`. Inspect the actual database and migrations on the selected host. Confirm the immediately preceding schema, workspace policies and service logins. Rehearse with an isolated restore and take a fresh verified recovery point. Follow [the migration plan](phase1-migration-plan.md) and [release and rollback](release-and-rollback.md).
+The sales book's migrations are `20261215094002_business_records`, which follows `20261215075933_dec15_dispute_policy_and_hotpath_indexes`, and `20261216070304_dec16_page_timings_and_sales_indexes`, which adds two indexes on the book and a unique index that allows at most one stationery record per workspace. Inspect the actual database and migrations on the selected host. Confirm the immediately preceding schema, workspace policies and service logins. Rehearse with an isolated restore and take a fresh verified recovery point. Follow [the migration plan](phase1-migration-plan.md) and [release and rollback](release-and-rollback.md).
 
 1. Keep checkout, external sends and the worker in their previously agreed state. Keep the application out of maintenance writes during the upgrade. Never copy test or personal records into a public launch.
 2. On a tracked database use the approved migrator with its migration identity. For a pre-existing unjournalled development database apply only missing, individually verified files in sequence as prescribed by the plan. Do not manufacture journal rows. Apply the database change before switching the API and web versions together.
