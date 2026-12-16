@@ -13,7 +13,9 @@ deploys anything: building an image is not running it anywhere but CI.
   only from the environment.
 - **A check in CI** (`scripts/ops/check-container-images.sh`, the container images job) builds both, and
   proves that each carries the commit it was built from, runs as a user that is not root and holds no
-  source control metadata; that the API image renders a PDF with its own Chromium; that the API, the
+  source control metadata; that the API image draws a PDF as the API does, with PDFKit and the DejaVu
+  fonts (since the owner's pull request 384), and that its own Chromium, which reads official sources'
+  pages, starts and prints one; that the API, the
   worker and the migration command refuse to start without configuration; that the API image's
   migrations are the repository's; and that the web image serves the home page with its
   security headers.

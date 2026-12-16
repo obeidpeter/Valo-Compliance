@@ -177,16 +177,18 @@ node artifacts/api-server/dist/host-compatibility.mjs
 It changes nothing. It prints one JSON line per check and then the count, and exits with 1 when a
 check failed ([host compatibility](../architecture/host-compatibility.md)):
 
-- `browser` prints a synthetic page to PDF with the export worker's renderer, on the browser it finds
-  on that host;
+- `browser` prints a synthetic page to PDF with the export renderer, which the worker uses and the API
+  too where the worker is paused, and which needs no browser; it names the Chromium the source reader
+  would launch on that host;
 - `database` compares the database's connection limit, less its reserved slots, with every connection
   the API, the worker and the operator's commands may open;
 - `domain` asks the site's own origin (`VALO_TRUSTED_ORIGIN`, over https) for its health answer and
   passes only on this profile's own;
 - `sign-in` asks the sign-in provider's frontend host this deployment uses, without its key: a test
   instance's own host, or for a live key the host the site's proxy forwards to;
-- `providers` asks each provider the configuration names, Paystack, the sign-in provider's backend and
-  the monitoring service, at its API's root without a key, never at a monitor check's own address.
+- `providers` asks each provider the configuration names, Paystack, the sign-in provider's backend, the
+  email provider and the monitoring service, at its API's root without a key, never at a monitor check's
+  own address.
 
 The last three need the host's network and send no credential, so nothing is charged, sent or recorded
 at a provider. `--only` takes a comma-separated list, such as `--only browser,database`. Keep the output
