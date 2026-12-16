@@ -88,8 +88,10 @@ visitor:
   serves the API under `/api`. Outside development it must be https, or plain http to this
   machine's loopback address. A set but unusable value is refused, never replaced.
 
-The metadata and the sitemap read discovery through it (`src/server/page-api.ts`). When a request
-carries no `X-Forwarded-For`, Next supplies the address of the connection it came from. The
+The sitemap and the task pages read discovery through it (`src/server/page-api.ts`). A released
+item's page takes its title and description from the read that draws it: the template's or guide's
+own, or the coverage for an industry. When a request carries no `X-Forwarded-For`, Next supplies the
+address of the connection it came from. The
 repository rule `public-server` keeps the identity SDK and the browser's API client out of the code
 a public page runs on the server, and lets the islands it renders load the identity SDK only with
 `import()`.
