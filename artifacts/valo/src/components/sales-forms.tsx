@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { SalesBook, SalesChange, BusinessLine } from "@workspace/api-client-react";
 import { lineTotal } from "@workspace/valo-core/money";
 import { paymentTotals, saleBalance } from "@workspace/valo-core/sales";
@@ -71,6 +71,7 @@ export function SalesForm({
   book,
   edit,
   busy,
+  stale = false,
   submit,
   cancel,
   changed,
@@ -78,14 +79,19 @@ export function SalesForm({
   book: SalesBook;
   edit: SalesEdit;
   busy: boolean;
+  stale?: boolean;
   submit: (change: SalesChange) => void;
   cancel: () => void;
   changed: () => void;
 }) {
-  const [lines, setLines] = useState<Line[]>([blank(1)]);
-  const [error, setError] = useState("");
-  const { operation: op, id } = edit;
   const today = lagosToday();
+  const [lines, setLines] = useState<Line[]>([blank(1)]);
+  const [issueDate, setIssueDate] = useState(today);
+  const [amount, setAmount] = useState("");
+  const [error, setError] = useState("");
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  const descriptionRefs = useRef(new Map<number, HTMLInputElement | null>());
+  const { operation: op, id } = edit;
   const sale = book.sales.find((s) => s.id === id);
   const contact = book.contacts.find((c) => c.id === id);
   const item = book.items.find((x) => x.id === id);
@@ -107,13 +113,20 @@ export function SalesForm({
           : op === "save_contact"
             ? id
               ? "Edit contact"
-              : "New customer or supplier"
+              : edit.resume
+                ? "New customer"
+                : "New customer or supplier"
             : verbs[op];
+  function fail(message: string) {
+    setError(message);
+    requestAnimationFrame(() => errorRef.current?.focus({ preventScroll: true }));
+  }
   function update(key: number, values: Partial<Line>) {
     setLines((prev) => prev.map((l) => (l.key === key ? { ...l, ...values } : l)));
   }
   function send(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (stale) return;
     const form = new FormData(e.currentTarget);
     const field = (key: string) => String(form.get(key) ?? "").trim();
     const change: SalesChange = { operation: op, expectedRevision: edit.revision, ...(id ? { id } : {}) };
@@ -128,24 +141,27 @@ export function SalesForm({
       change.name = field("name");
       change.itemType = field("itemType") === "product" ? "product" : "service";
       const cost = price(field("price"));
-      if (!cost) return setError("Enter a price in naira, using at most two decimal places.");
+      if (!cost) return fail("Enter a price in naira, using at most two decimal places.");
       change.unitPriceKobo = cost;
     } else if (newSale || op === "invoice_quote") {
       change.issueDate = field("issueDate");
-      if (field("dueDate")) change.dueDate = field("dueDate");
+      const due = field("dueDate");
+      if (due && change.issueDate && due < change.issueDate)
+        return fail("Choose a due date on or after the issue date.");
+      if (due) change.dueDate = due;
       if (field("reference")) change.reference = field("reference");
       if (newSale) {
         if (!values || values.total <= 0n)
-          return setError(
+          return fail(
             "Add a description, positive quantity and naira price for each line. The total must be above zero.",
           );
         change.contactId = field("customer");
         change.lines = values.entries;
       }
     } else if (op === "payment") {
-      const value = price(field("amount"));
+      const value = price(amount);
       if (!value || !state || BigInt(value) <= 0n || BigInt(value) > state.balance)
-        return setError("Enter a positive amount up to the outstanding balance.");
+        return fail("Enter a positive amount up to the outstanding balance.");
       change.amountKobo = value;
       change.reference = field("reference");
       change.paidOn = field("paidOn");
@@ -161,7 +177,9 @@ export function SalesForm({
       data-testid="sales-form"
     >
       <fieldset disabled={busy} className="grid min-w-0 gap-5">
-        <legend className="font-display mb-4 text-3xl">{title}</legend>
+        <legend className="mb-4">
+          <h2 className="font-display text-3xl">{title}</h2>
+        </legend>
         {sale && (
           <p className="text-sm [overflow-wrap:anywhere]">
             {sale.customer} · {sale.reference} · {formatNaira(sale.totalKobo)}
@@ -180,7 +198,7 @@ export function SalesForm({
             <Field label="Relationship">
               <select className="field" name="contactType" defaultValue={contact?.contactType ?? "customer"}>
                 <option value="customer">Customer</option>
-                <option value="supplier">Supplier</option>
+                {!edit.resume && <option value="supplier">Supplier</option>}
                 <option value="both">Customer and supplier</option>
               </select>
             </Field>
@@ -214,6 +232,7 @@ export function SalesForm({
                 inputMode="decimal"
                 maxLength={26}
                 required
+                aria-invalid={Boolean(error)}
                 defaultValue={koboToNaira(item?.unitPriceKobo)}
               />
             </Field>
@@ -243,11 +262,24 @@ export function SalesForm({
               <input className="field" name="reference" placeholder="Number automatically" maxLength={80} />
             </Field>
             <Field label="Issue date">
-              <input type="date" className="field" required name="issueDate" defaultValue={today} />
+              <input
+                type="date"
+                className="field"
+                required
+                name="issueDate"
+                value={issueDate}
+                min={op === "invoice_quote" ? sale?.issueDate : undefined}
+                onChange={(e) => setIssueDate(e.target.value)}
+              />
             </Field>
             <Field label={op === "new_quote" ? "Valid until (optional)" : "Due date (optional)"}>
-              <input type="date" className="field" name="dueDate" />
+              <input type="date" className="field" name="dueDate" min={issueDate || undefined} />
             </Field>
+            {issueDate > today && (
+              <p className="text-xs text-muted-foreground sm:col-span-3">
+                Future issue date selected. Sent invoices count in the month of their issue date.
+              </p>
+            )}
           </div>
         )}
         {newSale && (
@@ -289,7 +321,12 @@ export function SalesForm({
                       aria-label={"Remove item " + (i + 1)}
                       onClick={() => {
                         changed();
-                        setLines(lines.filter((l) => l.key !== line.key));
+                        const next = lines.filter((l) => l.key !== line.key);
+                        const focusTarget = next[Math.max(0, i - 1)]?.key;
+                        setLines(next);
+                        if (focusTarget !== undefined) {
+                          requestAnimationFrame(() => descriptionRefs.current.get(focusTarget)?.focus());
+                        }
                       }}
                     >
                       Remove
@@ -300,11 +337,15 @@ export function SalesForm({
                   <div className="col-span-2 min-w-0 md:col-span-1">
                     <Field label="Description">
                       <input
+                        ref={(el) => {
+                          if (el) descriptionRefs.current.set(line.key, el);
+                          else descriptionRefs.current.delete(line.key);
+                        }}
                         className="field"
                         value={line.description}
                         required
                         maxLength={160}
-                        onChange={(e) => update(line.key, { description: e.target.value })}
+                        onChange={(e) => update(line.key, { description: e.target.value, itemId: "" })}
                       />
                     </Field>
                   </div>
@@ -361,12 +402,34 @@ export function SalesForm({
         )}
         {op === "payment" && sale && state && (
           <>
-            <p>
-              Outstanding <strong>{formatNaira(state.balance)}</strong>. Enter only what you have received.
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p>
+                Outstanding <strong>{formatNaira(state.balance)}</strong>. Enter only what you have received.
+              </p>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => {
+                  setAmount(koboToNaira(String(state.balance)));
+                  setError("");
+                  changed();
+                }}
+              >
+                Use full balance
+              </button>
+            </div>
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label="Amount received (₦)">
-                <input name="amount" className="field" inputMode="decimal" required maxLength={26} />
+                <input
+                  name="amount"
+                  className="field"
+                  inputMode="decimal"
+                  required
+                  maxLength={26}
+                  aria-invalid={Boolean(error)}
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                />
               </Field>
               <Field label="Date received">
                 <input
@@ -423,12 +486,17 @@ export function SalesForm({
           </p>
         )}
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <p
+            ref={errorRef}
+            tabIndex={-1}
+            role="alert"
+            className="text-sm text-destructive focus:outline-none"
+          >
             {error}
           </p>
         )}
         <div className="flex flex-wrap gap-3">
-          <button type="submit" data-testid="sales-save" className="btn btn-primary">
+          <button type="submit" data-testid="sales-save" className="btn btn-primary" disabled={stale}>
             {busy ? "Saving…" : verbs[op]}
           </button>
           <button className="btn btn-ghost" type="button" onClick={cancel}>

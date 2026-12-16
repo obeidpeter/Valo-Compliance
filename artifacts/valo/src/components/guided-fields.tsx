@@ -54,6 +54,7 @@ export function GuidedFields({ spec, value, onChange, disabled, onValidityChange
     cb.current?.(issues);
   }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
   const root = useRef<HTMLDivElement>(null);
+  const toggleStepRef = useRef<HTMLButtonElement>(null);
   const [only, setOnly] = useState("");
   useEffect(() => {
     const element = root.current;
@@ -205,6 +206,7 @@ export function GuidedFields({ spec, value, onChange, disabled, onValidityChange
         {progress.navItems.length > 1 && (
           <div className="flex flex-wrap items-center gap-3">
             <button
+              ref={toggleStepRef}
               type="button"
               data-testid="toggle-guided-step"
               aria-pressed={!!current}
@@ -346,6 +348,7 @@ export function GuidedFields({ spec, value, onChange, disabled, onValidityChange
               onClick={() => {
                 setOnly("");
                 root.current?.scrollIntoView({ block: "start" });
+                requestAnimationFrame(() => toggleStepRef.current?.focus({ preventScroll: true }));
               }}
             >
               Review all answers

@@ -263,6 +263,8 @@ export default function DocumentEditor({ id }: { id: string }) {
   const lastPush = useRef(0);
   const inFlight = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const printFrame = useRef<number | null>(null);
+  const printFrame2 = useRef<number | null>(null);
   const navigation = useUnsavedNavigation(
     () =>
       financialDirty.current ||
@@ -443,6 +445,8 @@ export default function DocumentEditor({ id }: { id: string }) {
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
+      if (printFrame.current !== null) cancelAnimationFrame(printFrame.current);
+      if (printFrame2.current !== null) cancelAnimationFrame(printFrame2.current);
       conflictRead.current?.abort();
     },
     [],
@@ -1228,7 +1232,7 @@ export default function DocumentEditor({ id }: { id: string }) {
               )}
               <div className="no-print mb-4">
                 <ReviewMessage
-                  key={id + "-" + baseRev.current}
+                  key={id}
                   label="Review a WhatsApp or email message"
                   text={formatDocumentShareSummary(title || saved.title, content, previewRevision, formText)}
                 />
@@ -1245,7 +1249,7 @@ export default function DocumentEditor({ id }: { id: string }) {
               <div className="hidden print:block">
                 <DocPreview
                   title={title || saved.title}
-                  content={content}
+                  content={deferredContent ?? content}
                   revision={previewRevision}
                   formText={formText}
                 />
@@ -1723,7 +1727,15 @@ export default function DocumentEditor({ id }: { id: string }) {
             onApplyFinancial={applyFinancial}
             onPrintPreview={() => {
               setTab("preview");
-              setTimeout(() => window.print(), 120);
+              if (printFrame.current !== null) cancelAnimationFrame(printFrame.current);
+              if (printFrame2.current !== null) cancelAnimationFrame(printFrame2.current);
+              printFrame.current = requestAnimationFrame(() => {
+                printFrame.current = null;
+                printFrame2.current = requestAnimationFrame(() => {
+                  printFrame2.current = null;
+                  window.print();
+                });
+              });
             }}
             onJumpToFinancial={() => focusEditorTarget('[data-testid="panel-financial"]')}
             onJumpToMissing={() => {

@@ -2,6 +2,7 @@ import type { ResourceSummary } from "@workspace/api-client-react";
 import { ListResourceSummariesResponse } from "@workspace/api-zod";
 import { PageHeader } from "@/components/page-parts";
 import { PublicLink } from "@/components/public-link";
+import { basePath } from "@/lib/env";
 import { formatDay } from "@/lib/format";
 import { readForPage } from "@/server/page-api";
 import { fixedPageMetadata } from "@/server/page-metadata";
@@ -35,9 +36,9 @@ export default async function Updates() {
           {!read.ok ? (
             <div className="mt-4" role="alert">
               We couldn’t load the changes.{" "}
-              <PublicLink className={link} href="/updates">
+              <a className={link} href={basePath + "/updates"}>
                 Try again
-              </PublicLink>
+              </a>
             </div>
           ) : notes.length ? (
             <ol className="mt-4 divide-y divide-border border-y border-border" data-testid="guide-changes">

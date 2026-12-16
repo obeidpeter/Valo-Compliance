@@ -241,11 +241,12 @@ export async function releasedResources() {
     ...manual.filter((row) => !isManualTemplate(row.kind)).map((row) => manualResource(row, manual)),
   ];
 }
-/** Lightweight resource list omitting full manual article/template bodies for summary endpoints. */
-export async function releasedResourceSummaries() {
+/** Lightweight resource list omitting full manual article/template bodies while keeping change notes
+ * and the requested industry's full introduction text for summary endpoints. */
+export async function releasedResourceSummaries(industry?: string) {
   const [existing, manual] = await Promise.all([
     liveReleasedVersions(),
-    releasedManualEntries({ summaryOnly: true }),
+    releasedManualEntries({ summaryOnly: true, includeChanges: true, fullIntroIndustry: industry }),
   ]);
   return [
     ...existing

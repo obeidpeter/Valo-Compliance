@@ -23,7 +23,8 @@ export function salesDraft(
   const type = payment ? "Payment receipt" : sale.kind === "invoice" ? "Invoice" : "Quotation";
   const data = emptyGuidedData(payment ? "TPL-03" : sale.kind === "invoice" ? "TPL-01" : "TPL-02");
   const v = data.values;
-  v.issuerName = issuer;
+  v.issuerName = issuer.trim() || style?.heading?.trim() || "";
+  if (style?.address?.trim()) v.issuerAddress = style.address.trim();
   v.recipientName = sale.customer;
   v.documentNumber = reference;
   if (payment) {

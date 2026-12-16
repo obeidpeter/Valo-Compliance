@@ -241,7 +241,21 @@ const HEADER: { label: string; href: string; pages: string[] }[] = [
     ],
   },
   { label: "Pricing", href: "/pricing", pages: ["/pricing"] },
-  { label: "Help", href: "/help", pages: ["/help", "/contact", "/updates", "/glossary"] },
+  {
+    label: "Help",
+    href: "/help",
+    pages: [
+      "/help",
+      "/contact",
+      "/updates",
+      "/glossary",
+      "/free-invoice-template-nigeria",
+      "/quotation-template-nigeria",
+      "/employment-contract-nigeria",
+      "/business-registration-nigeria",
+      "/nafdac-preparation",
+    ],
+  },
 ];
 /** The tabs that join the three guidance pages. */
 const GUIDANCE_TABS = [

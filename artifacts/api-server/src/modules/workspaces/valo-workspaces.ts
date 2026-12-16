@@ -432,9 +432,13 @@ export async function saveProfile(actor: WorkspaceActor, raw: unknown) {
       .set({ profileRevision: revision })
       .where(eq(valoWorkspaces.id, actor.workspaceId));
     await recordWorkspaceEvent(tx, actor, "profile.version_saved", actor.workspaceId, revision);
+    const { valoBusinessRecords } = await import("@workspace/db");
     const count = singleRow(
       await tx
-        .select({ total: sql<number>`count(*)::int` })
+        .select({
+          total: sql<number>`count(*)::int`,
+          hasBusinessRecords: sql<boolean>`EXISTS (SELECT 1 FROM ${valoBusinessRecords} WHERE ${valoBusinessRecords.workspaceId}=${actor.workspaceId})`,
+        })
         .from(valoDocuments)
         .where(eq(valoDocuments.workspaceId, actor.workspaceId)),
     );
@@ -443,6 +447,7 @@ export async function saveProfile(actor: WorkspaceActor, raw: unknown) {
       profileRevision: revision,
       profile: input.profile,
       documentCount: count.total,
+      ...(count.hasBusinessRecords ? { hasBusinessRecords: true } : {}),
       // Said with the save, so that the profile's page can offer the check at once.
       ...(await profileRecheck(tx, actor, { profile: input.profile })),
     };

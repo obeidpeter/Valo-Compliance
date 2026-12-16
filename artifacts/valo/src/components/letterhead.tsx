@@ -2,7 +2,11 @@ import { useEffect, useRef } from "react";
 import { STATIONERY_COLOURS, validLogoPixels, type Stationery } from "@workspace/valo-core/sales";
 
 export async function readLogo(file: File): Promise<string> {
-  if (file.size > 2 * 1024 * 1024 || !["image/png", "image/jpeg", "image/webp"].includes(file.type))
+  const mime = file.type.toLowerCase();
+  if (
+    file.size > 2 * 1024 * 1024 ||
+    (mime !== "" && !["image/png", "image/jpeg", "image/jpg", "image/webp"].includes(mime))
+  )
     throw Error("INVALID_LOGO");
   const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   if (!(
@@ -57,6 +61,9 @@ function Logo({ pixels }: { pixels: string }) {
 }
 export function Letterhead({ style }: { style: Stationery }) {
   const ink = "#" + STATIONERY_COLOURS[style.colour];
+  const heading = style.heading.trim();
+  const address = style.address.trim();
+  if (!style.logoRgb && !heading && !address) return null;
   return (
     <div
       data-testid="letterhead-preview"
@@ -72,8 +79,8 @@ export function Letterhead({ style }: { style: Stationery }) {
       }
     >
       {style.logoRgb && <Logo pixels={style.logoRgb} />}
-      {style.heading && <p className="font-display text-2xl leading-snug">{style.heading}</p>}
-      {style.address && <p className="text-sm">{style.address}</p>}
+      {heading && <p className="font-display text-2xl leading-snug">{heading}</p>}
+      {address && <p className="whitespace-pre-line text-sm">{address}</p>}
     </div>
   );
 }

@@ -154,6 +154,15 @@ export async function writePageTimingRows(taken: PageTimingRow[], query: Query =
   );
 }
 
+function pgErrorCode(error: unknown): string | undefined {
+  if (!error || typeof error !== "object") return undefined;
+  const e = error as { code?: unknown; cause?: unknown };
+  if (typeof e.code === "string") return e.code;
+  if (e.cause && typeof e.cause === "object" && typeof (e.cause as { code?: unknown }).code === "string")
+    return (e.cause as { code: string }).code;
+  return undefined;
+}
+
 /** Writes every count held. Counts the database cannot take are kept for the next write. It never throws. */
 export async function writePageTimingCounts(options: { counts?: PageTimingCounts; query?: Query } = {}) {
   const counts = options.counts ?? pageTimingCounts;
@@ -162,6 +171,22 @@ export async function writePageTimingCounts(options: { counts?: PageTimingCounts
     await writePageTimingRows(taken, options.query);
     return { written: taken.length, waiting: counts.waiting, dropped: counts.dropped } as const;
   } catch (error) {
+    // A permanent check violation (23514) on one row must never poison unrelated valid pages
+    // for 48 hours; retry row-by-row and drop only permanently rejected rows.
+    if (pgErrorCode(error) === "23514" && taken.length > 0) {
+      let written = 0;
+      const retryable: PageTimingRow[] = [];
+      for (const row of taken) {
+        try {
+          await writePageTimingRows([row], options.query);
+          written++;
+        } catch (rowError) {
+          if (pgErrorCode(rowError) !== "23514") retryable.push(row);
+        }
+      }
+      if (retryable.length) counts.restore(retryable);
+      return { written, waiting: counts.waiting, dropped: counts.dropped, error } as const;
+    }
     counts.restore(taken);
     return { written: 0, waiting: counts.waiting, dropped: counts.dropped, error } as const;
   }

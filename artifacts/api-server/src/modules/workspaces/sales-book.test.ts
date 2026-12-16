@@ -102,3 +102,54 @@ test("No borrowed workspace, unknown stock, impossible dates, forged statuses, i
   assert.ok(!validLogoPixels("https://example.invalid/icon.svg"));
   assert.ok(!validLogoPixels("x".repeat(20735) + "="));
 });
+test("document links stay 1:1 and stationery text is trimmed", () => {
+  const [first] = planSalesChange(book, invoice, today);
+  const [second] = planSalesChange(
+    GetSalesBookResponse.parse({ ...book, sales: [first!.details] }),
+    { ...invoice, reference: "INV-2026-0002" },
+    today,
+  );
+  const docId = randomUUID();
+  const withTwo = GetSalesBookResponse.parse({
+    ...book,
+    sales: [{ ...(first!.details as object), documentId: docId }, second!.details],
+  });
+  assert.throws(
+    () =>
+      planSalesChange(
+        withTwo,
+        {
+          operation: "link_document",
+          expectedRevision: 1,
+          id: (second!.details as { id: string }).id,
+          documentId: docId,
+        },
+        today,
+      ),
+    /already linked/,
+  );
+  const [styled] = planSalesChange(
+    book,
+    {
+      operation: "stationery",
+      expectedRevision: 1,
+      stationery: {
+        layout: "classic",
+        colour: "forest",
+        heading: "  Abena Foods  ",
+        address: "  14 Broad St  ",
+        signatory: "  A. Okafor  ",
+        logoRgb: "",
+      },
+    },
+    today,
+  );
+  assert.deepEqual(styled!.details, {
+    layout: "classic",
+    colour: "forest",
+    heading: "Abena Foods",
+    address: "14 Broad St",
+    signatory: "A. Okafor",
+    logoRgb: "",
+  });
+});

@@ -491,13 +491,15 @@ export async function requestExport(actor: WorkspaceActor, documentId: string, k
       }
     }
     if (runQueueId) {
-      try {
-        await withInlineDocxSlot(() =>
-          exitWorkspaceScopeForServiceWork(() => executeExport(target.id, actor.workspaceId, runQueueId)),
-        );
-      } catch {
-        // executeExport already recorded the terminal failure code on valo_export_jobs; surface it cleanly below.
-      }
+      await withInlineDocxSlot(async () => {
+        try {
+          await exitWorkspaceScopeForServiceWork(() =>
+            executeExport(target.id, actor.workspaceId, runQueueId),
+          );
+        } catch {
+          // executeExport already recorded the terminal failure code on valo_export_jobs; surface it cleanly below.
+        }
+      });
     }
   }
   const row = await getExport(actor, target.id);
@@ -570,13 +572,15 @@ export async function retryExport(actor: WorkspaceActor, id: string) {
     }
   }
   if (workerPaused() && nextQueueId?.queueId) {
-    try {
-      await withInlineDocxSlot(() =>
-        exitWorkspaceScopeForServiceWork(() => executeExport(id, actor.workspaceId, nextQueueId.queueId!)),
-      );
-    } catch {
-      // executeExport already recorded the terminal failure code on valo_export_jobs; surface it cleanly below.
-    }
+    await withInlineDocxSlot(async () => {
+      try {
+        await exitWorkspaceScopeForServiceWork(() =>
+          executeExport(id, actor.workspaceId, nextQueueId.queueId!),
+        );
+      } catch {
+        // executeExport already recorded the terminal failure code on valo_export_jobs; surface it cleanly below.
+      }
+    });
   }
   const row = await getExport(actor, id);
   return publicJob(row.job, row.asset);
