@@ -92,11 +92,45 @@ request:
    installs its dependencies and runs its database job against this schema. When none was, the schema is
    the previous release's own, and the job says so and stops.
 
+## First release to main
+
+The initial commit `650e60d855da5fab61b98f3ec7d89c4c29c7fc57` contains only a README. There is no
+earlier application on `main`. For a PR targeting that exact `main` commit and the first push replacing
+it, CI uses the [15 December development build](https://github.com/obeidpeter/Valo-Compliance/commit/8a7c0e8d5c75920091ca85597d0fe1f24d97f630)
+as the code to redeploy. This was the integration build running on the 145-migration schema before
+the page timing, stationery and workspace index changes. Keep this revision fixed. Later releases
+use the actual previous commit on `main`.
+
+The selector checks ancestry, the older workflow and the full ordered journal prefix, including
+timestamps. It rejects an unchanged schema for this first comparison. The normal SQL checks and
+the older application's database job must still pass against the proposed schema. To repeat the
+comparison in a full clone with the database job's prerequisites, check out the pinned revision
+separately, install the locked dependencies in both checkouts, then run these from the candidate.
+
+```sh
+previous=8a7c0e8d5c75920091ca85597d0fe1f24d97f630
+node lib/db/scripts/expand-only.mjs --since "$previous"
+pnpm test:db --previous /path/to/that/checkout --keep-going
+```
+
+The [1 December rehearsal](../valo/development-rollback-december.md) found a real incompatibility.
+The 48-migration application omitted the required `object` field on Staff audit writes. Redeploying
+that code on this database would break those operations. It requires its matching pre-upgrade
+restore, reconciliation and erasure replay. The 15 December application supplies the field in both
+the [source controls](https://github.com/obeidpeter/Valo-Compliance/blob/8a7c0e8d5c75920091ca85597d0fe1f24d97f630/artifacts/api-server/src/modules/sources/valo-source-controls.ts#L123)
+and [editorial record](https://github.com/obeidpeter/Valo-Compliance/blob/8a7c0e8d5c75920091ca85597d0fe1f24d97f630/artifacts/api-server/src/lib/valo-editorial-record.ts#L36)
+paths. The historical migrations, exceptions and expected failures stay unchanged.
+
 ## The trial
 
-For the first PR into `main`, the initial scaffold commit `650e60d855da5fab61b98f3ec7d89c4c29c7fc57` has no application or migration journal. The rollback job compares against `8ea38ea49b9933b7d0db5b2eadd644257c404f89`, the runnable checkout observed on the original development host on 1 December 2026. It verifies that this commit is an ancestor and has a journal before running the usual migration and compatibility checks. A failing check blocks release. Later release PRs use their actual base.
+The [development restore rehearsal](../valo/development-rollback-december.md) records the original
+migration boundary, buyer checks and nine statements rejected for the 48-migration build. Those
+rejections still apply if you explicitly compare against that build.
 
-The [development restore rehearsal](../valo/development-rollback-december.md) records the physical migration boundary, the buyer checks and the nine statements the first-release comparison still refuses.
+On 16 December a disposable PostgreSQL 16 database was built from the 145 migrations in the pinned
+checkout and upgraded with both following migrations. The pinned checkout's source controls and
+page timing integration tests passed all 15 cases. All five synthetic Staff access records had an
+`object`. This targeted check supplements the full previous-release job on the PR to `main`.
 
 The integration branch at `7cc2ce2` was run, as CI's rollback job runs it, against this branch's schema,
 which adds 14 migrations to it.
