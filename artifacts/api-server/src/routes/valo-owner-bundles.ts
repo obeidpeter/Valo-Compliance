@@ -5,7 +5,7 @@ import {
   RecordOwnerBundleResponse,
 } from "@workspace/api-zod";
 import { sameOriginMutation } from "../middlewares/valo-identity";
-import { verifiedStaffSession } from "./valo-customer-access";
+import { verifiedStaffSession } from "../lib/valo-managed-session";
 import { ownerBundles, previewOwnerBundle, recordOwnerBundle } from "../modules/commerce";
 import type { StaffActor } from "../modules/staff";
 
