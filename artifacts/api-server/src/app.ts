@@ -4,7 +4,6 @@ import { requestComplexityLimit } from "./platform/request-complexity";
 import { notFound, onError } from "./platform/http-errors";
 import { securityHeaders } from "./platform/security-headers";
 import { productionGate } from "./platform/production-gate";
-export { onError } from "./platform/http-errors";
 import { CLERK_PROXY_PATH, clerkProxyMiddleware } from "./middlewares/clerkProxyMiddleware";
 import { identityMiddleware } from "./middlewares/identity";
 import valoRouter from "./routes/valo";
