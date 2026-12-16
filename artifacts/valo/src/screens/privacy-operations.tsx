@@ -409,10 +409,12 @@ export default function PrivacyOperations() {
             <span className="flex flex-wrap items-baseline justify-between gap-2">
               <span>
                 {activeAction === "record_step"
-                  ? "What was done, where and when (at least 10 characters)"
-                  : "Reason, scope and observed evidence (at least 10 characters)"}
+                  ? "What was done, where and when"
+                  : "Reason, scope and observed evidence"}
               </span>
-              <span className="font-mono text-xs text-muted-foreground">{reason.trim().length}/10 min</span>
+              <span className="font-mono text-xs text-muted-foreground">
+                At least 10 characters · {reason.trim().length}/10 min
+              </span>
             </span>
             <textarea
               className="field min-h-28"

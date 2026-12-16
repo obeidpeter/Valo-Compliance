@@ -364,12 +364,12 @@ export function DocumentExports({
         </p>
       )}
       {finishedFile === "complete" ? (
-        <details className="mt-4 rounded-md border border-border bg-secondary/20 px-3 py-2">
-          <summary className="min-h-10 cursor-pointer py-1.5 text-sm font-medium text-muted-foreground">
-            Need a marked draft copy instead?
-          </summary>
+        <div className="mt-4 rounded-md border border-border/70 bg-secondary/20 px-4 py-3">
+          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            Optional marked draft copy
+          </p>
           {draftControls}
-        </details>
+        </div>
       ) : (
         draftControls
       )}

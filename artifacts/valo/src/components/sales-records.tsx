@@ -82,6 +82,7 @@ export function SalesRecords({
   statement,
   outstanding,
   resume,
+  visible = true,
 }: {
   book: SalesBook;
   issuer: string;
@@ -90,6 +91,7 @@ export function SalesRecords({
   statement: (id: string) => void;
   outstanding: boolean;
   resume: string;
+  visible?: boolean;
 }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState(outstanding ? "open" : "all");
@@ -150,11 +152,11 @@ export function SalesRecords({
   const lastRecord = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const current = lastRecord.current;
-    if (!current || !resume) return;
+    if (!visible || !current || !resume) return;
     current.open = true;
     current.querySelector("summary")?.focus({ preventScroll: true });
     current.scrollIntoView({ block: "start" });
-  }, [resume]);
+  }, [resume, visible]);
   return (
     <div className="mt-5 min-w-0">
       {book.sales.length > 0 && (

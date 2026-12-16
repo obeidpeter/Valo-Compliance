@@ -29,10 +29,7 @@ export function Toaster() {
   useEffect(() => {
     if (!showing) return;
     const place = () => {
-      const bar =
-        document.querySelector("header.masthead > div") ??
-        document.querySelector("header.masthead") ??
-        document.querySelector("header");
+      const bar = document.querySelector("header.masthead") ?? document.querySelector("header");
       const foot = bar?.getBoundingClientRect().bottom ?? 0;
       viewport.current?.style.setProperty("top", `${Math.max(0, foot)}px`);
     };

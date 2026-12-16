@@ -92,7 +92,7 @@ function PrivacyCaseCard({
   replyText: string;
   onReplyText: (text: string) => void;
 }) {
-  const [open, setOpen] = useState(request.status === "awaiting_verification"),
+  const [open, setOpen] = useState(false),
     [ack, setAck] = useState(false);
   const detail = useGetPrivacyCase(request.id, { query: { enabled: open } });
   const refresh = async () => {

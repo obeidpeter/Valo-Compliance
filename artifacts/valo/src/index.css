@@ -452,7 +452,7 @@ body { font-feature-settings: 'ss01', 'cv11'; }
   .font-display { font-family: var(--app-font-serif); font-optical-sizing: auto; letter-spacing: -0.015em; }
   .eyebrow { font-family: var(--app-font-mono); font-size: 0.72rem; letter-spacing: .14em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
 
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem; padding: 0 1.15rem; border-radius: .45rem; font-weight: 500; font-size: .95rem; transition: transform .18s ease, background-color .18s ease, opacity .18s ease, box-shadow .18s ease; white-space: nowrap; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem; padding: 0 1.15rem; border-radius: .45rem; font-weight: 500; font-size: .95rem; transition: transform .18s ease, background-color .18s ease, box-shadow .18s ease; white-space: nowrap; }
   .btn:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 3px; }
   @media (max-width: 40rem) {
     .btn { max-inline-size: 100%; white-space: normal; text-align: center; }

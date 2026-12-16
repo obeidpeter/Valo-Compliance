@@ -22,17 +22,6 @@ const KOBO = /^(0|[1-9]\d{0,23})$/;
 const PAST_EVENT_DATES = new Set(["paymentDate", "originalInvoiceDate", "meetingDate", "incidentDate"]);
 const ISSUE_ANCHORED_DATES = new Set(["dueDate", "validUntil", "acceptanceDeadline"]);
 
-const rowKeys = new WeakMap<object, number>();
-let nextRowKey = 1;
-function stableRowKey(row: object): number {
-  let id = rowKeys.get(row);
-  if (!id) {
-    id = nextRowKey++;
-    rowKeys.set(row, id);
-  }
-  return id;
-}
-
 function liveItemsSummary(
   rows: readonly Record<string, string>[],
   values: Record<string, string>,
@@ -742,18 +731,26 @@ function TableEditor({
 }) {
   const base = "gt-" + t.id;
   const canAdd = !disabled && rows.length < t.maxRows;
-  const add = () =>
+  const nextKeyRef = useRef(1);
+  const rowKeysRef = useRef<number[]>([]);
+  while (rowKeysRef.current.length < rows.length) rowKeysRef.current.push(nextKeyRef.current++);
+  if (rowKeysRef.current.length > rows.length) rowKeysRef.current.length = rows.length;
+  const add = () => {
+    rowKeysRef.current.push(nextKeyRef.current++);
     onRows(
       [...rows, Object.fromEntries(t.columns.map((c) => [c.id, ""]))],
       `#${base}-${rows.length}-${t.columns[0]?.id}`,
     );
+  };
   const remove = (i: number) => {
+    rowKeysRef.current.splice(i, 1);
     const next = rows.filter((_, j) => j !== i);
     const target = next.length === 0 ? `#${base}-add` : `#${base}-remove-${Math.min(i, next.length - 1)}`;
     onRows(next, target);
   };
   const duplicate = (i: number) => {
     if (!canAdd) return;
+    rowKeysRef.current.splice(i + 1, 0, nextKeyRef.current++);
     const copy = { ...rows[i] };
     const next = [...rows.slice(0, i + 1), copy, ...rows.slice(i + 1)];
     onRows(next, `#${base}-${i + 1}-${t.columns[0]?.id}`);
@@ -788,7 +785,7 @@ function TableEditor({
             const rowSubtotal =
               r.quantity && r.unitPriceKobo ? lineSubtotalKobo(r.quantity, r.unitPriceKobo) : null;
             return (
-              <li key={stableRowKey(r)} className="rounded-2xl border border-border bg-sidebar/50 p-4">
+              <li key={rowKeysRef.current[i]} className="rounded-2xl border border-border bg-sidebar/50 p-4">
                 <fieldset className="min-w-0">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-3">

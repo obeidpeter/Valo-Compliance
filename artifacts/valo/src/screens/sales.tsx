@@ -544,6 +544,7 @@ export default function SalesPage() {
               issuer={issuer}
               outstanding={outstanding}
               resume={resumeRecord}
+              visible={!edit && !busy}
               edit={start}
               create={(sale, payment) => void draft(sale, payment)}
               statement={statement}
