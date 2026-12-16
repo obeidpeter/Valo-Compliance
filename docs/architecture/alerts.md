@@ -128,9 +128,9 @@ input recorded as a security event."
     how many took at most 100, 250 and 500 milliseconds, 1, 2.5, 5 and 10 seconds. Each count holds every
     shorter one, so the counts of every process add up, and the table refuses counts that do not hold
     together. It holds no address, identity or request content.
-  - Only the API's own requests count: not the health check, nor the identity provider's proxy. A
-    failure is an answer the error handler gives to an unexpected error; a 503 Valo means to give, such
-    as while a database update waits, is not one.
+  - Only the API's own requests count: not the health and readiness checks (`/api/healthz` and
+    `/api/readyz`), nor the identity provider's proxy. A failure is an answer the error handler gives
+    to an unexpected error; a 503 Valo means to give, such as while a database update waits, is not one.
   - Each API process keeps its counts in memory and writes its finished minutes once a minute, in one
     statement, outside any transaction; the minute under way is written as the process stops. Counts the
     database cannot take wait for the next write, an hour of minutes at most; an older one is dropped and
