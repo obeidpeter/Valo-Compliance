@@ -1,3 +1,6 @@
+import { emptyFormData } from "@workspace/valo-core/guided-runtime-v2";
+import { GUIDED_SPECS_V2 } from "@workspace/valo-core/guided-specs-v2";
+import type { GuidedDataV2 } from "@workspace/valo-core/guided-v2";
 import { withoutSignatory } from "./document-copy";
 import type { CanonicalDocument } from "@workspace/api-client-react";
 import { GUIDED_TEMPLATE_IDS, type GuidedData, type GuidedTemplateId } from "@workspace/valo-core/guided";
@@ -153,6 +156,85 @@ export function convertGuidedDocument(
     return {
       title: payer ? `Receipt — ${payer}`.slice(0, 120) : "Receipt",
       content: compileGuidedContent(next, keptFrom(content)) as CanonicalDocument,
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Converts a saved Quotation to v2 Invoice answers or a saved Invoice to v2 Receipt answers when
+ * the target template has a released v2 form, preserving the released template wording.
+ */
+export function convertGuidedFormAnswers(
+  content: CanonicalDocument,
+  targetId: ConversionTargetId,
+): { title: string; formAnswers: GuidedDataV2 } | null {
+  const source = readGuided(content);
+  const targetSpec = GUIDED_SPECS_V2[targetId];
+  if (!source || !targetSpec) return null;
+
+  const copyIntoV2 = (target: GuidedDataV2, fieldId: string, raw: string | undefined) => {
+    const value = raw?.trim() ?? "";
+    if (!value) return;
+    const field = targetSpec.fields.find((f) => f.id === fieldId);
+    if (!field || guidedFieldIssue(field, value)) return;
+    target.values[fieldId] = value;
+  };
+
+  if (source.templateId === "TPL-02" && targetId === "TPL-01") {
+    const next = emptyFormData(targetSpec);
+    for (const id of [
+      "issuerName",
+      "issuerAddress",
+      "recipientName",
+      "recipientAddress",
+      "taxMode",
+      "taxAmountKobo",
+      "taxLabel",
+      "taxBasis",
+      "discountMode",
+      "discountKobo",
+      "notes",
+    ]) {
+      copyIntoV2(next, id, source.values[id]);
+    }
+    copyIntoV2(next, "billingBasis", source.values.scope);
+    copyIntoV2(next, "relatedReference", source.values.documentNumber);
+    const sourceRows = source.tables.items ?? [];
+    if (sourceRows.length > 0) {
+      next.tables.items = sourceRows.map((row) => ({
+        description: row.description ?? "",
+        quantity: row.quantity ?? "",
+        unit: row.unit ?? "",
+        otherUnit: row.otherUnit ?? "",
+        unitPriceKobo: row.unitPriceKobo ?? "",
+      }));
+    }
+    const customer = source.values.recipientName?.trim();
+    return {
+      title: customer ? `Invoice — ${customer}`.slice(0, 120) : "Invoice",
+      formAnswers: next,
+    };
+  }
+
+  if (source.templateId === "TPL-01" && targetId === "TPL-03") {
+    const next = emptyFormData(targetSpec);
+    for (const id of ["issuerName", "issuerAddress", "recipientName", "recipientAddress"]) {
+      copyIntoV2(next, id, source.values[id]);
+    }
+    const invNumber = source.values.documentNumber?.trim();
+    const billing = source.values.billingBasis?.trim();
+    const purpose = invNumber
+      ? billing
+        ? `Payment for invoice ${invNumber}: ${billing}`.slice(0, 5000)
+        : `Payment for invoice ${invNumber}`
+      : (billing ?? "");
+    copyIntoV2(next, "purpose", purpose);
+    const payer = source.values.recipientName?.trim();
+    return {
+      title: payer ? `Receipt — ${payer}`.slice(0, 120) : "Receipt",
+      formAnswers: next,
     };
   }
 

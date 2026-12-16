@@ -1784,7 +1784,11 @@ export default function DocumentEditor({ id }: { id: string }) {
               document.getElementById("still-needed-card")?.scrollIntoView({ block: "center" });
             }}
           />
-          <MakeAnother saved={doc.data} unsaved={finDirty || !["idle", "saved"].includes(state)} />
+          <MakeAnother
+            saved={doc.data}
+            unsaved={finDirty || !["idle", "saved"].includes(state)}
+            onSaveNow={() => saveEverything()}
+          />
         </aside>
       </div>
       <div

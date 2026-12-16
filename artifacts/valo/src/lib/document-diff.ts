@@ -2,7 +2,7 @@ import type { CanonicalDocument } from "@workspace/api-client-react";
 import { FIELD_LABELS } from "./api";
 import { documentAnswers } from "./form-view";
 import { formatDay, formatNaira } from "./format";
-import { askedAs } from "./guided-money";
+import { askedAs, lineSubtotalKobo } from "./guided-money";
 
 export type DocumentDiffEntry = {
   label: string;
@@ -25,6 +25,34 @@ function displayOrBlank(raw: string | undefined, kind: "text" | "date" | "money"
   if (kind === "date") return formatDay(value);
   if (kind === "money") return /^\d+$/.test(value) ? formatNaira(value) : value;
   return value.length > 90 ? value.slice(0, 87) + "…" : value;
+}
+
+function describeRows(rows: readonly Record<string, string>[]): string {
+  const count = `${rows.length} ${rows.length === 1 ? "row" : "rows"}`;
+  let total = 0n;
+  let hasAmount = false;
+  for (const r of rows) {
+    if (!r.quantity || !r.unitPriceKobo) continue;
+    const sub = lineSubtotalKobo(r.quantity, r.unitPriceKobo);
+    if (sub !== null) {
+      total += BigInt(sub);
+      hasAmount = true;
+    }
+  }
+  return hasAmount ? `${count} · subtotal ${formatNaira(String(total))}` : count;
+}
+
+function describeFormatting(formatting: CanonicalDocument["formatting"]): string {
+  const parts = [formatting.font === "serif" ? "Classic (serif)" : "Plain (sans)"];
+  if (formatting.stationery) {
+    parts.push(
+      `Letterhead: ${formatting.stationery.layout}, ${formatting.stationery.colour}` +
+        (formatting.stationery.heading ? ` (${formatting.stationery.heading})` : ""),
+    );
+  } else {
+    parts.push(formatting.accent === "forest" ? "Green accent" : "Dark grey accent");
+  }
+  return parts.join(" · ");
 }
 
 /**
@@ -74,10 +102,26 @@ export function summarizeDocumentDiff(
       if (JSON.stringify(olderRows) !== JSON.stringify(currentRows)) {
         changes.push({
           label: table.label,
-          olderValue: `${olderRows.length} ${olderRows.length === 1 ? "row" : "rows"}`,
-          currentValue: `${currentRows.length} ${currentRows.length === 1 ? "row" : "rows"}`,
+          olderValue: describeRows(olderRows),
+          currentValue: describeRows(currentRows),
         });
       }
+    }
+    const oldNotes = (older.content.fields.notes ?? "").trim();
+    const curNotes = (current.content.fields.notes ?? "").trim();
+    if (oldNotes !== curNotes && !spec.fields.some((f) => f.id === "notes")) {
+      changes.push({
+        label: FIELD_LABELS.notes,
+        olderValue: displayOrBlank(oldNotes),
+        currentValue: displayOrBlank(curNotes),
+      });
+    }
+    if (JSON.stringify(older.content.formatting) !== JSON.stringify(current.content.formatting)) {
+      changes.push({
+        label: "Letterhead & styling",
+        olderValue: describeFormatting(older.content.formatting),
+        currentValue: describeFormatting(current.content.formatting),
+      });
     }
     return changes;
   }
@@ -119,6 +163,14 @@ export function summarizeDocumentDiff(
       label: "Financial details",
       olderValue: `${oldLines} ${oldLines === 1 ? "line" : "lines"}`,
       currentValue: `${curLines} ${curLines === 1 ? "line" : "lines"}`,
+    });
+  }
+
+  if (JSON.stringify(older.content.formatting) !== JSON.stringify(current.content.formatting)) {
+    changes.push({
+      label: "Letterhead & styling",
+      olderValue: describeFormatting(older.content.formatting),
+      currentValue: describeFormatting(current.content.formatting),
     });
   }
 

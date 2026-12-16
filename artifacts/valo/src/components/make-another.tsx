@@ -4,19 +4,23 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, CopyPlus, Loader2 } from "lucide-react";
 import {
   useCreateDocument,
+  useListFormTemplates,
+  useSaveDocument,
   useStartFormDocument,
   getGetWorkspaceQueryKey,
   getListDocumentsQueryKey,
+  getListFormTemplatesQueryKey,
   type BusinessDocument,
 } from "@workspace/api-client-react";
 import { describeError } from "@/lib/describe-error";
 import {
   availableConversions,
   convertGuidedDocument,
+  convertGuidedFormAnswers,
   type ConversionTargetId,
 } from "@/lib/document-conversions";
 import type { GuidedDataV2 } from "@workspace/valo-core/guided-v2";
-import { anotherFormLike, anotherLike, anotherTitle } from "@/lib/document-copy";
+import { anotherFormLike, anotherLike, anotherTitle, withoutSignatory } from "@/lib/document-copy";
 
 /**
  * Starts a new document from the saved one in view: the same details, with its reference and its
@@ -24,12 +28,24 @@ import { anotherFormLike, anotherLike, anotherTitle } from "@/lib/document-copy"
  * one is not changed. `unsaved` holds it back while the editor has changes it has not saved, so the
  * copy is of what the customer last saw saved.
  */
-export function MakeAnother({ saved, unsaved }: { saved: BusinessDocument; unsaved: boolean }) {
+export function MakeAnother({
+  saved,
+  unsaved,
+  onSaveNow,
+}: {
+  saved: BusinessDocument;
+  unsaved: boolean;
+  onSaveNow?: () => void;
+}) {
   const qc = useQueryClient();
   const [, setLocation] = useLocation();
   const create = useCreateDocument();
   const startForm = useStartFormDocument();
-  const pending = create.isPending || startForm.isPending;
+  const saveDoc = useSaveDocument();
+  const formTemplates = useListFormTemplates({
+    query: { queryKey: getListFormTemplatesQueryKey(), staleTime: 60_000 },
+  });
+  const pending = create.isPending || startForm.isPending || saveDoc.isPending;
   const [pendingAction, setPendingAction] = useState<"copy" | ConversionTargetId | null>(null);
   const start = useMemo(() => anotherLike(saved.content), [saved.content]);
   // A form document (forms v2) is made like another through its form, with the copied answers.
@@ -50,11 +66,53 @@ export function MakeAnother({ saved, unsaved }: { saved: BusinessDocument; unsav
       { onSuccess: opened, onSettled: () => setPendingAction(null) },
     );
   }
-  function launchForm(title: string, formAnswers: GuidedDataV2) {
-    setPendingAction("copy");
+  function launchForm(
+    action: "copy" | ConversionTargetId,
+    title: string,
+    formAnswers: GuidedDataV2,
+    preserveNotes: boolean,
+  ) {
+    setPendingAction(action);
+    const carriedFormatting = withoutSignatory(saved.content).formatting;
+    const carriedNotes = preserveNotes ? saved.content.fields.notes : "";
     startForm.mutate(
       { data: { templateId: formAnswers.templateId, title, formAnswers } },
-      { onSuccess: opened, onSettled: () => setPendingAction(null) },
+      {
+        onSuccess: (made) => {
+          const needsStyleCarry =
+            Boolean(carriedFormatting.stationery) ||
+            carriedFormatting.font !== made.content.formatting.font ||
+            carriedFormatting.accent !== made.content.formatting.accent ||
+            Boolean(carriedNotes && carriedNotes !== made.content.fields.notes);
+          if (!needsStyleCarry) {
+            setPendingAction(null);
+            opened(made);
+            return;
+          }
+          saveDoc.mutate(
+            {
+              id: made.id,
+              data: {
+                expectedRevision: made.revision,
+                title: made.title,
+                content: {
+                  ...made.content,
+                  formatting: carriedFormatting,
+                  fields: carriedNotes
+                    ? { ...made.content.fields, notes: carriedNotes }
+                    : made.content.fields,
+                },
+              },
+            },
+            {
+              onSuccess: (styled) => opened(styled),
+              onError: () => opened(made),
+              onSettled: () => setPendingAction(null),
+            },
+          );
+        },
+        onError: () => setPendingAction(null),
+      },
     );
   }
 
@@ -81,7 +139,7 @@ export function MakeAnother({ saved, unsaved }: { saved: BusinessDocument; unsav
           className="btn btn-ghost btn-sm"
           disabled={unsaved || pending}
           onClick={() => {
-            if (formStart) launchForm(anotherTitle(saved), formStart);
+            if (formStart) launchForm("copy", anotherTitle(saved), formStart, true);
             else if (start) launch("copy", anotherTitle(saved), start);
           }}
           data-testid="button-make-another"
@@ -101,6 +159,16 @@ export function MakeAnother({ saved, unsaved }: { saved: BusinessDocument; unsav
             disabled={unsaved || pending}
             title={conv.description}
             onClick={() => {
+              const hasTargetV2 = Boolean(
+                formTemplates.data?.templates.some((t) => t.templateId === conv.targetId),
+              );
+              if (hasTargetV2) {
+                const v2 = convertGuidedFormAnswers(saved.content, conv.targetId);
+                if (v2) {
+                  launchForm(conv.targetId, v2.title, v2.formAnswers, false);
+                  return;
+                }
+              }
               const converted = convertGuidedDocument(saved.content, conv.targetId);
               if (converted) launch(conv.targetId, converted.title, converted.content);
             }}
@@ -117,8 +185,18 @@ export function MakeAnother({ saved, unsaved }: { saved: BusinessDocument; unsav
       </div>
       {conversions.length > 0 && <p className="hint mt-2">{conversions[0]!.description}</p>}
       {unsaved && (
-        <p role="status" className="hint">
-          Save your changes first.
+        <p role="status" className="hint flex flex-wrap items-center gap-2">
+          <span>Save your changes first.</span>
+          {onSaveNow && (
+            <button
+              type="button"
+              className="font-medium text-primary underline underline-offset-4"
+              onClick={onSaveNow}
+              data-testid="button-make-another-save-now"
+            >
+              Save now
+            </button>
+          )}
         </p>
       )}
       {(create.isError || startForm.isError) && (

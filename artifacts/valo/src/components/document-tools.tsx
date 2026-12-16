@@ -42,14 +42,22 @@ const contactRoleLabels: Record<"customer" | "supplier" | "both", string> = {
 const layouts: DocumentStationery["layout"][] = ["classic", "band", "letterhead"];
 export function DocumentTools(props: Props) {
   const [open, setOpen] = useState(false);
+  const st = props.content.formatting.stationery;
+  const brandStatus = st
+    ? `Letterhead: ${colourLabels[st.colour]} · ${st.layout}`
+    : "No letterhead set";
   return (
     <details
       open={open}
       className="mb-5 rounded-md border border-border bg-secondary/30 px-4 py-1"
       onToggle={(e) => setOpen(e.currentTarget.open)}
     >
-      <summary data-testid="document-tools" className="cursor-pointer py-3 text-sm font-medium text-primary">
-        Letterhead, numbering and saved details
+      <summary
+        data-testid="document-tools"
+        className="flex cursor-pointer flex-wrap items-center justify-between gap-2 py-3 text-sm font-medium text-primary"
+      >
+        <span>Letterhead, numbering and saved details</span>
+        <span className="text-xs font-normal text-muted-foreground">{brandStatus}</span>
       </summary>
       {open && <Tools {...props} />}
     </details>
@@ -181,7 +189,13 @@ function Tools({ content, id, form, update, answer }: Props) {
     if (form) answer({ ...form.value, values: { ...form.value.values, documentNumber } });
     else update({ ...content, fields: { ...content.fields, documentNumber } });
     say("Added reference " + documentNumber + ". You can change it below.");
-    requestAnimationFrame(() => salesLinkRef.current?.focus());
+    requestAnimationFrame(() => {
+      const refInput =
+        document.getElementById("g-documentNumber") ??
+        document.getElementById("f-documentNumber") ??
+        salesLinkRef.current;
+      refInput?.focus();
+    });
   }
   const contacts = book?.contacts.filter((p) => !p.archived) ?? [],
     items = book?.items.filter((i) => !i.archived) ?? [];
