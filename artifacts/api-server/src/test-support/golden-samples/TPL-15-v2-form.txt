@@ -1,0 +1,80 @@
+Prepared with Valo from the details the business entered. Not proof of payment, a government tax invoice, an official approval or legal advice.
+
+Non-disclosure agreement
+Valo · Saved version 7
+
+Notes: Draft made from the answers the business entered. It does not claim a professional review, a verified payment or a signature.
+
+Parties, purpose and periods
+
+This mutual agreement is between Synthetic answer, Synthetic answer, Synthetic answer, Synthetic answer
+
+and Synthetic answer, Synthetic answer, Synthetic answer, Synthetic answer. Agreement reference Synthetic answer; date 24 Nov 2026. Each is a Discloser when supplying its information and a Recipient when receiving the other's information.
+
+Permitted purpose: Synthetic answer.
+
+Disclosure period: 24 Nov 2026 to 24 Nov 2026. Protection period for each disclosure: Synthetic answer.
+
+Named contacts and permitted recipient categories: Synthetic answer.
+
+Nigerian State/FCT and relevant governing-law choice: Synthetic answer. Courts of competent jurisdiction/location: Synthetic answer. Complete these entries and the signature authority before signing. This is not a non-compete, employment restraint, data-processing agreement or permission to conceal misconduct.
+
+1. Confidential information
+
+Confidential Information means non-public information disclosed for the permitted purpose that is marked confidential or that a reasonable recipient would understand to be confidential from its nature and context, including related notes or copies. Examples relevant to this exchange: Synthetic answer. An oral or visual disclosure should be identified as confidential at disclosure and described in a follow-up record where practicable; omission of that record does not transform obviously confidential information into public information.
+
+The Recipient may show that information falls outside this definition because it was lawfully known without restriction before disclosure, became public without breach of this agreement, was independently developed without use of the disclosed information, or was lawfully received from another source without a duty of confidence. A mixed document is protected only to the extent it contains protected information; these exclusions do not authorise disclosure of a protected combination merely because individual elements are public.
+
+2. Use and protection
+
+The Recipient will use Confidential Information only for the permitted purpose, protect it with reasonable care and at least the care it uses for its comparable confidential material, and restrict access to the agreed recipient categories who need to know and are bound to protect it. The Recipient remains responsible for disclosures it authorises to its representatives under this agreement. It will not publish the information, use it to solicit the Discloser's customers outside the permitted purpose, or copy it beyond what the purpose reasonably needs.
+
+The Recipient will not upload the information to an unapproved AI system, public repository or external service. Approved tools and storage locations, if any: Synthetic answer. No password, payment credential, sensitive personal record or unnecessary personal data should be exchanged under this agreement. If the purpose requires personal-data processing, the parties must separately settle the lawful scope, roles and appropriate processing terms before that activity begins; confidentiality alone is not that arrangement.
+
+3. Required disclosures and protected communications
+
+Where disclosure is required by applicable law or a binding order, the Recipient may disclose the required portion to the appropriate recipient. Where legally permitted, it will promptly notify the Discloser and reasonably cooperate, at the Discloser's expense, with a lawful effort to protect the information. This clause does not require disobeying an order or delaying a legally required disclosure.
+
+Nothing in this agreement prevents a lawful report of suspected unlawful conduct, communication with a competent regulator or law-enforcement authority, obtaining confidential legal advice, or exercising a right that cannot lawfully be restricted. No prior consent is required for such a protected communication. This agreement must not be used to threaten someone for making one.
+
+4. No transfer and no obligation to transact
+
+The Discloser retains its rights in its information. The Recipient receives only permission to use it for the stated purpose; no patent, copyright, trademark or other ownership transfer is implied. Neither party is obliged to disclose particular information, continue negotiations, enter a transaction or grant exclusivity. Each will decide whether further verification or a separate commercial agreement is needed before relying on information for a transaction.
+
+This agreement does not make all disclosed information a warranted commercial specification. That limitation does not excuse fraud, knowing misrepresentation or breach of an express promise in a separate agreement. A recipient must not present an unverified estimate or proposal as an approved commitment of the Discloser.
+
+5. Incident response and return
+
+The Recipient will promptly tell the Discloser's contact if it becomes aware of unauthorised access, loss or disclosure affecting the information, describe known facts and take reasonable containment steps. It will cooperate in addressing the incident and preserve relevant facts without making unsupported claims about cause or completion.
+
+On a written request or the end of the purpose, the Recipient will stop using the information and return or securely delete copies within Synthetic answer, confirming what it has done. It may retain a restricted archival copy where a verified legal or recordkeeping basis requires retention, and routine backups that cannot reasonably be isolated immediately, provided they are not restored for ordinary use and remain protected until removed through the normal cycle. The Recipient will identify the retained category, basis and access restriction without disclosing protected legal advice. This is not permission for indefinite retention merely for convenience.
+
+6. Duration and ending
+
+Either party may stop future disclosures by written notice. Information already received remains protected for its agreed protection period, and clause 3 continues to apply. An extension or different treatment for a specifically identified category must be agreed in writing; this form does not silently create a perpetual restriction on every fact or an unverified trade-secret classification. Ending discussions does not erase a previous breach.
+
+Restricted archival and backup copies permitted under clause 5 remain subject to its access and protection restrictions while retained, notwithstanding expiry of the general protection period. The lawful-disclosure and protected-communication exceptions continue to apply.
+
+7. Remedies and disputes
+
+Each party may seek remedies available under the applicable law for a breach. Neither automatic damages, an automatic injunction, a penalty nor an exclusive remedy is created by this agreement. No liability cap or waiver of non-excludable rights is supplied. The parties will first ask their named contacts to resolve a dispute and escalate to Synthetic answer, without preventing urgent lawful relief or a protected communication under clause 3.
+
+This agreement is governed by the applicable laws of Nigeria and the State/FCT specified above. Disputes may be brought before the selected courts only to the extent those courts have jurisdiction; this clause cannot create jurisdiction they lack.
+
+8. Notices and amendments
+
+Notice addresses/email: Party A Synthetic answer;
+
+Party B Synthetic answer. Notices must identify this agreement and have a reliable receipt record; address changes must be notified. This does not substitute for court-service rules. Changes and any permitted assignment of this agreement require written agreement by both parties. This agreement and its completed fields record the confidentiality arrangement for this purpose; it does not replace a later service agreement unless that agreement expressly says so.
+
+Exchange register
+
+Disclosure reference/date | Information/category and purpose | Discloser/approved recipients | Protection end or agreed basis
+[ ] | [ ] | [ ] | [ ]
+[ ] | [ ] | [ ] | [ ]
+
+An entry records an actual disclosure only when it occurs. Keep copies of any agreed restriction or later correction linked to the disclosure reference.
+
+Signatures
+
+Party A legal name Synthetic answer; signatory/name/capacity [ ]; authority reference [ ]; signature/date [ ]. Party B legal name Synthetic answer; signatory/name/capacity [ ]; authority reference [ ]; signature/date [ ]. Resolve the actual entities' execution requirements before signing; this form is not a deed and does not appoint an agent.

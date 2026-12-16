@@ -1,0 +1,52 @@
+Prepared with Valo from the details the business entered. Not proof of payment, a government tax invoice, an official approval or legal advice.
+
+Purchase order
+Valo · Saved version 7
+
+Notes: Draft made from the answers the business entered. It does not claim a professional review, a verified payment or a signature.
+
+Buyer: Synthetic answer
+Purchasing contact: Synthetic answer
+Synthetic answer
+
+Supplier: Synthetic answer
+Synthetic answer
+
+Purchase order reference: Synthetic answer
+Order date: 24 Nov 2026
+Related quotation: Synthetic answer
+Currency: NGN
+
+Requested supply
+
+Description and specification | Quantity | Unit | Unit price | Line amount
+Synthetic answer | 2 | Each | ₦1,500.00 | ₦3,000.00
+
+Order amount summary | Amount
+Subtotal | ₦3,000.00
+Order total | ₦3,000.00
+
+Delivery or service arrangement
+
+- Deliver to / service location or arrangement: Synthetic answer
+
+- Receiving or service contact: Synthetic answer
+
+- Requested or confirmed date, correctly labelled: 24 Nov 2026
+
+- Packaging, specification or scope notes supplied by buyer: Synthetic answer
+
+- Agreed or proposed payment arrangement, correctly labelled: Synthetic answer
+
+Order control
+
+Authorised by: Synthetic answer
+Authorisation date: 24 Nov 2026
+
+Supplier response: Synthetic answer
+
+Change from earlier version, if any: Synthetic answer
+
+Please use Synthetic answer in correspondence and related delivery or billing documents. Contact Synthetic answer to clarify any difference before proceeding on changed instructions.
+
+This document records the buyer's stated purchase instruction. Supplier acceptance, delivery and payment are separate events and are not inferred from its preparation.

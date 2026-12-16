@@ -1,0 +1,89 @@
+Prepared with Valo from the details the business entered. Not proof of payment, a government tax invoice, an official approval or legal advice.
+
+Delivery note
+Valo · Saved version 7
+
+Notes: Draft made from the answers the business entered. It does not claim a professional review, a verified payment or a signature.
+
+Issuing business legal name
+Adekunle-Okonkwo-Babatunde Synthetic Trading and General Merchandise Enterprises Limited of Lagos, Abuja, Kano and Port Harcourt, Synthetic Holdings Cooperative
+
+Issuing business contact/address
+Paragraph 1 of the answer to "Issuing business contact/address" (2), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Paragraph 2 of the answer to "Issuing business contact/address" (2), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Customer legal name
+Recipient Adekunle-Okonkwo-Babatunde Synthetic Trading and General Merchandise Enterprises Limited of Lagos, Abuja, Kano and Port Harcourt, Synthetic Holdings C
+
+Customer contact/address
+Paragraph 1 of the answer to "Customer contact/address" (4), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Paragraph 2 of the answer to "Customer contact/address" (4), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Document reference
+SYN-2026-11-0001-LONG-REFERENCE
+
+Issue date
+18 Nov 2026
+
+Delivery destination or agreed pickup point
+Paragraph 1 of the answer to "Delivery destination or agreed pickup point" (7), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Paragraph 2 of the answer to "Delivery destination or agreed pickup point" (7), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Actual delivery status
+Dispatched
+
+Actual dispatch date
+25 Nov 2026
+
+Actual acknowledger name/role, if recorded
+Synthetic actual acknowledger name/role, if recorded written out in full (9), for Adekunle-Okonkwo-Babatunde Synthetic Trading and General Merchandise Enterprises Limited
+
+Actual recorded acknowledgement, or leave empty
+Paragraph 1 of the answer to "Actual recorded acknowledgement, or leave empty" (10), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Paragraph 2 of the answer to "Actual recorded acknowledgement, or leave empty" (10), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Item description | Quantity recorded | Quantity unit | Other quantity unit | Actual condition/status, if recorded
+Synthetic item description 1 | 2.25 | Other, specified below | Synthetic other quantity unit 1 | Synthetic actual condition/status, if recorded 1
+Synthetic item description 2 | 3.25 | Other, specified below | Synthetic other quantity unit 2 | Synthetic actual condition/status, if recorded 2
+Synthetic item description 3 | 4.25 | Other, specified below | Synthetic other quantity unit 3 | Synthetic actual condition/status, if recorded 3
+Synthetic item description 4 | 5.25 | Other, specified below | Synthetic other quantity unit 4 | Synthetic actual condition/status, if recorded 4
+Synthetic item description 5 | 6.25 | Other, specified below | Synthetic other quantity unit 5 | Synthetic actual condition/status, if recorded 5
+Synthetic item description 6 | 7.25 | Other, specified below | Synthetic other quantity unit 6 | Synthetic actual condition/status, if recorded 6
+Synthetic item description 7 | 8.25 | Other, specified below | Synthetic other quantity unit 7 | Synthetic actual condition/status, if recorded 7
+Synthetic item description 8 | 9.25 | Other, specified below | Synthetic other quantity unit 8 | Synthetic actual condition/status, if recorded 8
+Synthetic item description 9 | 1.25 | Other, specified below | Synthetic other quantity unit 9 | Synthetic actual condition/status, if recorded 9
+Synthetic item description 10 | 2.25 | Other, specified below | Synthetic other quantity unit 10 | Synthetic actual condition/status, if recorded 10
+Synthetic item description 11 | 3.25 | Other, specified below | Synthetic other quantity unit 11 | Synthetic actual condition/status, if recorded 11
+Synthetic item description 12 | 4.25 | Other, specified below | Synthetic other quantity unit 12 | Synthetic actual condition/status, if recorded 12
+Synthetic item description 13 | 5.25 | Other, specified below | Synthetic other quantity unit 13 | Synthetic actual condition/status, if recorded 13
+Synthetic item description 14 | 6.25 | Other, specified below | Synthetic other quantity unit 14 | Synthetic actual condition/status, if recorded 14
+Synthetic item description 15 | 7.25 | Other, specified below | Synthetic other quantity unit 15 | Synthetic actual condition/status, if recorded 15
+Synthetic item description 16 | 8.25 | Other, specified below | Synthetic other quantity unit 16 | Synthetic actual condition/status, if recorded 16
+Synthetic item description 17 | 9.25 | Other, specified below | Synthetic other quantity unit 17 | Synthetic actual condition/status, if recorded 17
+Synthetic item description 18 | 1.25 | Other, specified below | Synthetic other quantity unit 18 | Synthetic actual condition/status, if recorded 18
+Synthetic item description 19 | 2.25 | Other, specified below | Synthetic other quantity unit 19 | Synthetic actual condition/status, if recorded 19
+Synthetic item description 20 | 3.25 | Other, specified below | Synthetic other quantity unit 20 | Synthetic actual condition/status, if recorded 20
+Synthetic item description 21 | 4.25 | Other, specified below | Synthetic other quantity unit 21 | Synthetic actual condition/status, if recorded 21
+Synthetic item description 22 | 5.25 | Other, specified below | Synthetic other quantity unit 22 | Synthetic actual condition/status, if recorded 22
+Synthetic item description 23 | 6.25 | Other, specified below | Synthetic other quantity unit 23 | Synthetic actual condition/status, if recorded 23
+Synthetic item description 24 | 7.25 | Other, specified below | Synthetic other quantity unit 24 | Synthetic actual condition/status, if recorded 24
+Synthetic item description 25 | 8.25 | Other, specified below | Synthetic other quantity unit 25 | Synthetic actual condition/status, if recorded 25
+Synthetic item description 26 | 9.25 | Other, specified below | Synthetic other quantity unit 26 | Synthetic actual condition/status, if recorded 26
+Synthetic item description 27 | 1.25 | Other, specified below | Synthetic other quantity unit 27 | Synthetic actual condition/status, if recorded 27
+Synthetic item description 28 | 2.25 | Other, specified below | Synthetic other quantity unit 28 | Synthetic actual condition/status, if recorded 28
+Synthetic item description 29 | 3.25 | Other, specified below | Synthetic other quantity unit 29 | Synthetic actual condition/status, if recorded 29
+Synthetic item description 30 | 4.25 | Other, specified below | Synthetic other quantity unit 30 | Synthetic actual condition/status, if recorded 30
+Synthetic item description 31 | 5.25 | Other, specified below | Synthetic other quantity unit 31 | Synthetic actual condition/status, if recorded 31
+Synthetic item description 32 | 6.25 | Other, specified below | Synthetic other quantity unit 32 | Synthetic actual condition/status, if recorded 32
+Synthetic item description 33 | 7.25 | Other, specified below | Synthetic other quantity unit 33 | Synthetic actual condition/status, if recorded 33
+Synthetic item description 34 | 8.25 | Other, specified below | Synthetic other quantity unit 34 | Synthetic actual condition/status, if recorded 34
+Synthetic item description 35 | 9.25 | Other, specified below | Synthetic other quantity unit 35 | Synthetic actual condition/status, if recorded 35
+Synthetic item description 36 | 1.25 | Other, specified below | Synthetic other quantity unit 36 | Synthetic actual condition/status, if recorded 36
+Synthetic item description 37 | 2.25 | Other, specified below | Synthetic other quantity unit 37 | Synthetic actual condition/status, if recorded 37
+Synthetic item description 38 | 3.25 | Other, specified below | Synthetic other quantity unit 38 | Synthetic actual condition/status, if recorded 38
+Synthetic item description 39 | 4.25 | Other, specified below | Synthetic other quantity unit 39 | Synthetic actual condition/status, if recorded 39
+Synthetic item description 40 | 5.25 | Other, specified below | Synthetic other quantity unit 40 | Synthetic actual condition/status, if recorded 40

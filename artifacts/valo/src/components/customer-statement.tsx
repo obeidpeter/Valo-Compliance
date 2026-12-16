@@ -1,0 +1,238 @@
+import { useEffect, useState } from "react";
+import type { SalesBook } from "@workspace/api-client-react";
+import { formatDay, formatNaira, lagosToday } from "@/lib/format";
+import { ReviewMessage } from "./review-message";
+
+function previousMonthRange(today: string): [string, string] {
+  const year = Number(today.slice(0, 4));
+  const month = Number(today.slice(5, 7));
+  const prevYear = month === 1 ? year - 1 : year;
+  const prevMonth = month === 1 ? 12 : month - 1;
+  const lastDay = new Date(Date.UTC(prevYear, prevMonth, 0)).getUTCDate();
+  const ym = `${String(prevYear).padStart(4, "0")}-${String(prevMonth).padStart(2, "0")}`;
+  return [`${ym}-01`, `${ym}-${String(lastDay).padStart(2, "0")}`];
+}
+
+export function CustomerStatement({
+  book,
+  issuer,
+  initial,
+}: {
+  book: SalesBook;
+  issuer: string;
+  initial: string;
+}) {
+  const today = lagosToday();
+  const [customer, setCustomer] = useState(initial);
+  const [from, setFrom] = useState("");
+  const [until, setUntil] = useState(today);
+  useEffect(() => {
+    setCustomer(initial);
+  }, [initial]);
+  const previousCustomers = new Set(book.sales.map((s) => s.contactId));
+  const people = book.contacts
+    .filter((c) => c.contactType !== "supplier" || previousCustomers.has(c.id))
+    .slice()
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const selected = people.find((c) => c.id === customer);
+  const name = selected?.name;
+  const invoices = new Map(
+    book.sales
+      .filter((s) => s.kind === "invoice" && s.contactId === customer && s.status === "sent")
+      .map((s) => [s.id, s]),
+  );
+  const end = until || today;
+  const entries = [
+    ...[...invoices.values()].map((s) => ({
+      day: s.issueDate,
+      label: "Invoice " + s.reference,
+      amount: BigInt(s.totalKobo),
+      id: s.id,
+    })),
+    ...book.payments
+      .filter((p) => !p.voidReason && invoices.has(p.invoiceId))
+      .map((p) => ({
+        day: p.paidOn,
+        label: "Receipt " + p.receipt + " · " + invoices.get(p.invoiceId)!.reference,
+        amount: -BigInt(p.amountKobo),
+        id: p.id,
+      })),
+  ]
+    .filter((e) => e.day <= end)
+    .sort((a, b) => a.day.localeCompare(b.day) || Number(a.amount < 0n) - Number(b.amount < 0n));
+  const opening = entries.filter((e) => e.day < from).reduce((n, e) => n + e.amount, 0n);
+  const periodEntries = entries.filter((e) => e.day >= from);
+  let running = opening;
+  const rows = periodEntries.map((e) => {
+    running += e.amount;
+    return { ...e, running };
+  });
+  const periodInvoiced = periodEntries.reduce((n, e) => (e.amount > 0n ? n + e.amount : n), 0n);
+  const periodReceived = periodEntries.reduce((n, e) => (e.amount < 0n ? n - e.amount : n), 0n);
+  const balance = running;
+  const sender = book.stationery?.heading?.trim() || issuer;
+  const note =
+    "Hello " +
+    (name ?? "") +
+    ", our records show " +
+    formatNaira(balance) +
+    " outstanding as at " +
+    formatDay(end) +
+    ". Please let us know if a payment is missing." +
+    (sender ? " Thank you, " + sender + "." : "");
+  const [prevStart, prevEnd] = previousMonthRange(today);
+  return (
+    <div className="mt-5 min-w-0">
+      <div className="no-print grid gap-4 sm:grid-cols-3">
+        <label className="min-w-0">
+          <span className="label">Statement for</span>
+          <select className="field" value={customer} onChange={(e) => setCustomer(e.target.value)}>
+            <option value="">Select a customer</option>
+            {people.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+                {p.archived ? " (archived)" : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="min-w-0">
+          <span className="label">From (optional)</span>
+          <input
+            type="date"
+            className="field"
+            value={from}
+            max={until || today}
+            onChange={(e) => setFrom(e.target.value)}
+          />
+        </label>
+        <label className="min-w-0">
+          <span className="label">Through</span>
+          <input
+            type="date"
+            className="field"
+            value={until}
+            min={from || undefined}
+            max={today}
+            onChange={(e) => setUntil(e.target.value)}
+          />
+        </label>
+      </div>
+      <div className="no-print mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm min-h-11"
+          onClick={() => {
+            setFrom(today.slice(0, 7) + "-01");
+            setUntil(today);
+          }}
+        >
+          This month
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm min-h-11"
+          onClick={() => {
+            setFrom(prevStart);
+            setUntil(prevEnd);
+          }}
+        >
+          Last month
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm min-h-11"
+          onClick={() => {
+            setFrom("");
+            setUntil(today);
+          }}
+        >
+          All time
+        </button>
+      </div>
+      {end < from || end > today ? (
+        <p role="alert" className="mt-4 text-sm">
+          Choose a start date on or before the end date and an end date no later than today.
+        </p>
+      ) : name ? (
+        <>
+          <article
+            className="surface mt-5 p-4 [overflow-wrap:anywhere] sm:p-7 print:border-0"
+            data-testid="customer-statement"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="eyebrow">{sender || "Business records"}</p>
+                {book.stationery?.address?.trim() && (
+                  <p className="mt-1 whitespace-pre-line text-xs text-muted-foreground">
+                    {book.stationery.address.trim()}
+                  </p>
+                )}
+                <h2 className="font-display mt-2 text-3xl">Statement for {name}</h2>
+                {(selected?.contact || selected?.address) && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {[selected.contact, selected.address].filter(Boolean).join(" · ")}
+                  </p>
+                )}
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {from ? formatDay(from) + " to " : "Through "}
+                  {formatDay(end)}
+                </p>
+              </div>
+              <button type="button" className="no-print btn btn-ghost" onClick={() => window.print()}>
+                Print or save PDF
+              </button>
+            </div>
+            {from && (
+              <div className="mt-5 flex flex-wrap justify-between gap-2 text-sm">
+                <span>Opening balance</span>
+                <span className="tabular-nums">{formatNaira(opening)}</span>
+              </div>
+            )}
+            <ul className="mt-4 divide-y divide-border border-y border-border">
+              {rows.map((e) => (
+                <li
+                  key={e.id}
+                  className="grid break-inside-avoid grid-cols-[minmax(0,1fr)_fit-content(48%)] items-start gap-x-3 gap-y-1 py-3 text-sm sm:grid-cols-[7rem_minmax(0,1fr)_fit-content(28%)_fit-content(28%)] sm:gap-x-5"
+                >
+                  <span className="col-span-2 text-muted-foreground sm:col-auto">{formatDay(e.day)}</span>
+                  <span className="min-w-0">{e.label}</span>
+                  <span className="text-right font-medium tabular-nums">{formatNaira(e.amount)}</span>
+                  <span className="col-span-2 text-right text-xs text-muted-foreground tabular-nums sm:col-auto sm:text-sm">
+                    Balance {formatNaira(e.running)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {!rows.length && <p className="py-4 text-sm">No invoices or payments in this period.</p>}
+            {rows.length > 0 && (
+              <div className="mt-4 flex flex-wrap justify-between gap-3 text-xs text-muted-foreground">
+                <span>Invoiced {formatNaira(periodInvoiced)}</span>
+                <span>Received {formatNaira(periodReceived)}</span>
+              </div>
+            )}
+            <div className="mt-4 flex flex-wrap justify-between gap-2 font-semibold">
+              <span>Outstanding</span>
+              <span className="tabular-nums">{formatNaira(balance)}</span>
+            </div>
+            <p className="mt-5 text-xs text-muted-foreground">
+              From recorded invoices and payments. Excludes drafts, voided invoices and reversed payments.
+            </p>
+          </article>
+          {balance > 0n && (
+            <div className="no-print">
+              {selected?.contact && (
+                <p className="mt-3 text-xs text-muted-foreground">Customer contact: {selected.contact}</p>
+              )}
+              <ReviewMessage text={note} label="Prepare a balance reminder" />
+            </div>
+          )}
+        </>
+      ) : (
+        <p className="mt-6 text-muted-foreground">
+          Choose a customer to see their invoices, receipts and outstanding balance.
+        </p>
+      )}
+    </div>
+  );
+}

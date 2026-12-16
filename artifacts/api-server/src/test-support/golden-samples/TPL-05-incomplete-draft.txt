@@ -1,0 +1,27 @@
+INCOMPLETE DRAFT — details as the business entered them. Not proof of payment, a government tax invoice, an official approval or legal advice.
+
+Delivery note
+Valo · Saved version 7
+
+Notes: Draft made from the answers the business entered. It does not claim a professional review, a verified payment or a signature.
+
+Issuing business contact/address
+Synthetic issuing business contact/address
+
+Customer legal name
+Synthetic customer legal name
+
+Document reference
+Synthetic document reference
+
+Issue date
+18 Nov 2026
+
+Delivery destination or agreed pickup point
+Synthetic delivery destination or agreed pickup point
+
+Actual delivery status
+Planned only
+
+Item description | Quantity recorded | Quantity unit | Actual condition/status, if recorded
+Synthetic item description | 2 | Each |

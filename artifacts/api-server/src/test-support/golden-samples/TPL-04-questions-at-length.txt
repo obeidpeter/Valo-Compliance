@@ -1,0 +1,117 @@
+Prepared with Valo from the details the business entered. Not proof of payment, a government tax invoice, an official approval or legal advice.
+
+Purchase order
+Valo · Saved version 7
+
+Notes: Draft made from the answers the business entered. It does not claim a professional review, a verified payment or a signature.
+
+Purchasing business legal name
+Adekunle-Okonkwo-Babatunde Synthetic Trading and General Merchandise Enterprises Limited of Lagos, Abuja, Kano and Port Harcourt, Synthetic Holdings Cooperative
+
+Issuing business contact/address
+Paragraph 1 of the answer to "Issuing business contact/address" (2), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Paragraph 2 of the answer to "Issuing business contact/address" (2), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Supplier legal name
+Recipient Adekunle-Okonkwo-Babatunde Synthetic Trading and General Merchandise Enterprises Limited of Lagos, Abuja, Kano and Port Harcourt, Synthetic Holdings C
+
+Customer contact/address
+Paragraph 1 of the answer to "Customer contact/address" (4), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Paragraph 2 of the answer to "Customer contact/address" (4), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Document reference
+SYN-2026-11-0001-LONG-REFERENCE
+
+Issue date
+18 Nov 2026
+
+Agreed delivery or pickup location
+Paragraph 1 of the answer to "Agreed delivery or pickup location" (7), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Paragraph 2 of the answer to "Agreed delivery or pickup location" (7), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Requested/agreed delivery date
+25 Nov 2026
+
+Include a user-supplied tax amount?
+I have the supported amount and label
+
+Supported tax amount
+₦1,234,576.89
+
+Supported tax label
+Synthetic supported tax label written out in full (10), for Adekunle-Okonkwo-Babatunde Synthetic Trading and General Merchandise Enterprises Limited
+
+Reference/basis for the amount you supplied
+Paragraph 1 of the answer to "Reference/basis for the amount you supplied" (11), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Paragraph 2 of the answer to "Reference/basis for the amount you supplied" (11), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Include an agreed discount?
+Supply an agreed amount
+
+Agreed discount
+₦1,234,579.89
+
+Agreed payment/acceptance terms
+Paragraph 1 of the answer to "Agreed payment/acceptance terms" (13), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Paragraph 2 of the answer to "Agreed payment/acceptance terms" (13), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Actual purchasing person/role or issuer authority
+Synthetic actual purchasing person/role or issuer authority written out in full (14), for Adekunle-Okonkwo-Babatunde Synthetic Trading and General Merchandise Enterprises Limited
+
+Actual supplier response/status; do not imply acceptance if not recorded
+Paragraph 1 of the answer to "Actual supplier response/status; do not imply acceptance if not recorded" (15), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Paragraph 2 of the answer to "Actual supplier response/status; do not imply acceptance if not recorded" (15), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Description | Quantity | Unit price | Line total
+Synthetic description 1 (Synthetic other quantity unit 1) | 2.25 | ₦1,234,568.89 | ₦2,777,780.00
+Synthetic description 2 (Synthetic other quantity unit 2) | 3.25 | ₦1,234,569.89 | ₦4,012,352.14
+Synthetic description 3 (Synthetic other quantity unit 3) | 4.25 | ₦1,234,570.89 | ₦5,246,926.28
+Synthetic description 4 (Synthetic other quantity unit 4) | 5.25 | ₦1,234,571.89 | ₦6,481,502.42
+Synthetic description 5 (Synthetic other quantity unit 5) | 6.25 | ₦1,234,572.89 | ₦7,716,080.56
+Synthetic description 6 (Synthetic other quantity unit 6) | 7.25 | ₦1,234,573.89 | ₦8,950,660.70
+Synthetic description 7 (Synthetic other quantity unit 7) | 8.25 | ₦1,234,574.89 | ₦10,185,242.84
+Synthetic description 8 (Synthetic other quantity unit 8) | 9.25 | ₦1,234,575.89 | ₦11,419,826.98
+Synthetic description 9 (Synthetic other quantity unit 9) | 1.25 | ₦1,234,576.89 | ₦1,543,221.11
+Synthetic description 10 (Synthetic other quantity unit 10) | 2.25 | ₦1,234,577.89 | ₦2,777,800.25
+Synthetic description 11 (Synthetic other quantity unit 11) | 3.25 | ₦1,234,578.89 | ₦4,012,381.39
+Synthetic description 12 (Synthetic other quantity unit 12) | 4.25 | ₦1,234,579.89 | ₦5,246,964.53
+Synthetic description 13 (Synthetic other quantity unit 13) | 5.25 | ₦1,234,580.89 | ₦6,481,549.67
+Synthetic description 14 (Synthetic other quantity unit 14) | 6.25 | ₦1,234,581.89 | ₦7,716,136.81
+Synthetic description 15 (Synthetic other quantity unit 15) | 7.25 | ₦1,234,582.89 | ₦8,950,725.95
+Synthetic description 16 (Synthetic other quantity unit 16) | 8.25 | ₦1,234,583.89 | ₦10,185,317.09
+Synthetic description 17 (Synthetic other quantity unit 17) | 9.25 | ₦1,234,584.89 | ₦11,419,910.23
+Synthetic description 18 (Synthetic other quantity unit 18) | 1.25 | ₦1,234,585.89 | ₦1,543,232.36
+Synthetic description 19 (Synthetic other quantity unit 19) | 2.25 | ₦1,234,586.89 | ₦2,777,820.50
+Synthetic description 20 (Synthetic other quantity unit 20) | 3.25 | ₦1,234,587.89 | ₦4,012,410.64
+Synthetic description 21 (Synthetic other quantity unit 21) | 4.25 | ₦1,234,588.89 | ₦5,247,002.78
+Synthetic description 22 (Synthetic other quantity unit 22) | 5.25 | ₦1,234,589.89 | ₦6,481,596.92
+Synthetic description 23 (Synthetic other quantity unit 23) | 6.25 | ₦1,234,590.89 | ₦7,716,193.06
+Synthetic description 24 (Synthetic other quantity unit 24) | 7.25 | ₦1,234,591.89 | ₦8,950,791.20
+Synthetic description 25 (Synthetic other quantity unit 25) | 8.25 | ₦1,234,592.89 | ₦10,185,391.34
+Synthetic description 26 (Synthetic other quantity unit 26) | 9.25 | ₦1,234,593.89 | ₦11,419,993.48
+Synthetic description 27 (Synthetic other quantity unit 27) | 1.25 | ₦1,234,594.89 | ₦1,543,243.61
+Synthetic description 28 (Synthetic other quantity unit 28) | 2.25 | ₦1,234,595.89 | ₦2,777,840.75
+Synthetic description 29 (Synthetic other quantity unit 29) | 3.25 | ₦1,234,596.89 | ₦4,012,439.89
+Synthetic description 30 (Synthetic other quantity unit 30) | 4.25 | ₦1,234,597.89 | ₦5,247,041.03
+Synthetic description 31 (Synthetic other quantity unit 31) | 5.25 | ₦1,234,598.89 | ₦6,481,644.17
+Synthetic description 32 (Synthetic other quantity unit 32) | 6.25 | ₦1,234,599.89 | ₦7,716,249.31
+Synthetic description 33 (Synthetic other quantity unit 33) | 7.25 | ₦1,234,600.89 | ₦8,950,856.45
+Synthetic description 34 (Synthetic other quantity unit 34) | 8.25 | ₦1,234,601.89 | ₦10,185,465.59
+Synthetic description 35 (Synthetic other quantity unit 35) | 9.25 | ₦1,234,602.89 | ₦11,420,076.73
+Synthetic description 36 (Synthetic other quantity unit 36) | 1.25 | ₦1,234,603.89 | ₦1,543,254.86
+Synthetic description 37 (Synthetic other quantity unit 37) | 2.25 | ₦1,234,604.89 | ₦2,777,861.00
+Synthetic description 38 (Synthetic other quantity unit 38) | 3.25 | ₦1,234,605.89 | ₦4,012,469.14
+Synthetic description 39 (Synthetic other quantity unit 39) | 4.25 | ₦1,234,606.89 | ₦5,247,079.28
+Synthetic description 40 (Synthetic other quantity unit 40) | 5.25 | ₦1,234,607.89 | ₦6,481,691.42
+
+Description | Amount
+Subtotal | ₦251,856,024.46
+Discount supplied by issuer | ₦1,234,579.89
+Synthetic supported tax label written out in full (10), for Adekunle-Okonkwo-Babatunde Synthetic Trading and General Merchandise Enterprises Limited | ₦1,234,576.89
+Draft total from supplied amounts | ₦251,856,021.46

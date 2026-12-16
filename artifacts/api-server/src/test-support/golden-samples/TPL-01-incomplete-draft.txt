@@ -1,0 +1,37 @@
+INCOMPLETE DRAFT — details as the business entered them. Not proof of payment, a government tax invoice, an official approval or legal advice.
+
+Invoice
+Valo · Saved version 7
+
+Notes: Draft made from the answers the business entered. It does not claim a professional review, a verified payment or a signature.
+
+Issuing business contact/address
+Synthetic issuing business contact/address
+
+Customer legal name
+Synthetic customer legal name
+
+Document reference
+Synthetic document reference
+
+Issue date
+18 Nov 2026
+
+Confirmed invoice payment date
+25 Nov 2026
+
+Goods/work supplied and agreed billing basis
+Synthetic goods/work supplied and agreed billing basis
+
+Include a user-supplied tax amount?
+No tax line supplied
+
+Include an agreed discount?
+No discount
+
+Description | Quantity | Unit price | Line total
+Synthetic description (each) | 2 | ₦1,500.00 | ₦3,000.00
+
+Description | Amount
+Subtotal | ₦3,000.00
+Draft total from supplied amounts | ₦3,000.00

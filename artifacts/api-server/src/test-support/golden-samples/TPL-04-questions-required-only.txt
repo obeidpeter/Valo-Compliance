@@ -1,0 +1,49 @@
+Prepared with Valo from the details the business entered. Not proof of payment, a government tax invoice, an official approval or legal advice.
+
+Purchase order
+Valo · Saved version 7
+
+Notes: Draft made from the answers the business entered. It does not claim a professional review, a verified payment or a signature.
+
+Purchasing business legal name
+Synthetic purchasing business legal name
+
+Issuing business contact/address
+Synthetic issuing business contact/address
+
+Supplier legal name
+Synthetic supplier legal name
+
+Document reference
+Synthetic document reference
+
+Issue date
+18 Nov 2026
+
+Agreed delivery or pickup location
+Synthetic agreed delivery or pickup location
+
+Requested/agreed delivery date
+25 Nov 2026
+
+Include a user-supplied tax amount?
+No tax line supplied
+
+Include an agreed discount?
+No discount
+
+Agreed payment/acceptance terms
+Synthetic agreed payment/acceptance terms
+
+Actual purchasing person/role or issuer authority
+Synthetic actual purchasing person/role or issuer authority
+
+Actual supplier response/status; do not imply acceptance if not recorded
+Synthetic actual supplier response/status; do not imply acceptance if not recorded
+
+Description | Quantity | Unit price | Line total
+Synthetic description (each) | 2 | ₦1,500.00 | ₦3,000.00
+
+Description | Amount
+Subtotal | ₦3,000.00
+Draft total from supplied amounts | ₦3,000.00

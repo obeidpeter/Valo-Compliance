@@ -1,0 +1,139 @@
+Prepared with Valo from the details the business entered. Not proof of payment, a government tax invoice, an official approval or legal advice.
+
+Service agreement
+Valo · Saved version 7
+
+Notes: Draft made from the answers the business entered. It does not claim a professional review, a verified payment or a signature.
+
+Agreement details and completion check
+
+This agreement is between Synthetic answer, Synthetic answer, Synthetic answer, Synthetic answer (Customer)
+
+and Synthetic answer, Synthetic answer, Synthetic answer, Synthetic answer (Provider).
+
+Agreement reference: Synthetic answer. Date of agreement: 24 Nov 2026. Start date: 24 Nov 2026. End date or completion event: Fixed end date, 24 Nov 2026. Each signatory's authority reference: [ ].
+
+The parties must complete the schedules and the governing-law/venue entry before signing. This form concerns an ordinary commercial service engagement. It does not authorise regulated professional services, employment, consumer-rights exclusions, a deed, a land transaction or processing of personal data merely because those activities are mentioned in a service description. Any such element needs a suitable, separately settled arrangement.
+
+1. Services and responsibilities
+
+The Provider will perform the services and supply the deliverables described in Schedule A with reasonable care and skill, using personnel and resources suitable for the agreed work. The Provider will follow the agreed requirements and promptly identify a conflict, missing instruction or dependency that may affect delivery. It will not substitute a materially different service without the Customer's written agreement.
+
+The Customer will provide the information, access and decisions allocated to it in Schedule A, through its named contact. Each party will promptly tell the other if information it supplied is materially inaccurate or incomplete. The Provider must not treat an unresolved assumption as an approved instruction. A delay caused by a dependency will be recorded with its effect and a proposed revised plan; dates and fees do not change automatically.
+
+2. Delivery, review and correction
+
+The Provider will submit each deliverable with its reference and the agreed acceptance criteria. Within the review period in Schedule A, the Customer will either confirm acceptance in writing or describe the material differences from those criteria. The Provider will correct an identified failure to meet the agreed requirements without an additional fee and resubmit it within the correction period or a written revised timetable. A new or changed requirement follows clause 3.
+
+Silence, a test, partial use or an invoice is not automatic acceptance. The parties will record accepted parts and disputed parts separately. A review period does not remove rights concerning a defect that could not reasonably be identified in that review or any right that cannot lawfully be excluded.
+
+3. Changes
+
+Either party may request a change. Before changed work begins, the parties' authorised contacts must agree a written change record stating the revised work, price, timing, dependencies and acceptance criteria. The Provider may continue unaffected work while a change is considered. An informal discussion does not authorise extra charges. If continuing unchanged work would create a safety, security or unlawful-processing concern, the parties will pause the affected work and agree a safe response.
+
+4. Fees, expenses and payment
+
+The Customer will pay the fees against the milestones or periods in Schedule B after receiving an invoice identifying the agreement, work and calculation. Only expenses approved in writing in advance are chargeable, up to the recorded limit and with supporting references. An invoice dispute must identify the amount and reason; the parties will seek to resolve it promptly and pay the undisputed amount by its agreed due date. No interest, penalty, tax rate or currency conversion is supplied by this form.
+
+Schedule B must state whether prices include or exclude each applicable tax and any verified withholding arrangement. If an amount is withheld under an applicable requirement, the payer will identify the basis and provide the associated evidence when available. Neither party will invent a rate or describe a deduction as legally required without confirming its basis for this transaction.
+
+5. Materials and deliverable rights
+
+Each party retains rights it already held in materials supplied to the engagement. It permits the other to use those materials only as needed for this agreement and confirms that it has authority for that use. The Provider will disclose proposed third-party materials and their restrictions before incorporating them; approval of a deliverable does not silently accept an undisclosed third-party licence.
+
+Schedule C must identify the new deliverables and select one rights arrangement. Under Licence, on payment of the agreed fee for the covered deliverable the Provider grants the Customer a non-exclusive, worldwide, continuing licence to use, copy and adapt it for the stated purpose, including through service providers bound to protect it. Under Assignment, on payment of the agreed fee for the covered deliverable the Provider assigns its transferable copyright in that specifically identified new deliverable to the Customer; background and third-party materials remain excluded. For either arrangement, the Provider grants a non-exclusive, worldwide, continuing licence in embedded background material to the extent it controls the permissions needed for that stated use. The Provider will not include material it cannot license on that basis without prior written agreement. No clause transfers an author's entire future work or claims to transfer rights the Provider does not hold.
+
+6. Confidentiality, access and data
+
+Each party will protect the other's non-public information identified as confidential or reasonably understood to be confidential, use it only for the engagement, and disclose it only to people who need it and are bound to protect it. This does not cover information the recipient can show was already lawfully known, became public without breach, was independently developed or was lawfully obtained without restriction. A legally required disclosure may be made to the extent required, with prior notice where permitted. Nothing prevents a lawful report to a competent authority.
+
+These confidentiality duties apply during the engagement and for the protection period after its end stated in Schedule D. Restricted copies retained under an agreed, verified retention arrangement remain protected while retained.
+
+Access is limited to the agreed systems and tasks. Neither party may upload the other's confidential information or personal data to an unapproved AI or external service. If the work entails processing personal data for the other party, the affected processing must not begin until the parties settle their roles, instructions, security, approved locations/subprocessors and the appropriate separate written terms. A security or confidentiality incident affecting the engagement must be reported promptly to the named contact with known facts and containment steps; neither party may conceal uncertainty or promise a statutory notification outcome through this clause.
+
+7. Subcontracting and relationship
+
+The Provider may use a subcontractor for material work only with the Customer's prior written consent, which will identify the work and relevant access. The Provider remains responsible for its contractual performance. Neither party can bind the other to a third-party obligation without express written authority. This agreement records a service arrangement; its label does not determine any person's legal employment or tax status.
+
+8. Ending the engagement
+
+Either party may end the engagement for convenience on the notice period in Schedule D. For a material breach capable of remedy, the affected party will give written particulars and the remedy period in Schedule D; it may terminate the affected engagement if the breach remains unremedied. A party may suspend the affected work where continuing would be unlawful or create an immediate material safety or security risk, explaining the scope and reason as soon as practicable. This is not permission to suspend unrelated work or retain the other's property as leverage.
+
+On ending, the Provider will provide completed work and an orderly handover of work paid for or payable under the agreed termination calculation. The Customer will pay for conforming work actually performed and approved non-cancellable commitments expressly identified in Schedule D, less amounts already paid. The Provider will refund the unearned balance of any advance. There is no automatic forfeiture or charge for all future work. The parties will reconcile disputed amounts separately and return or securely dispose of materials under clause 6 and any applicable separate retention arrangement.
+
+The termination record will identify each completed or incomplete work handed over, its allocated settlement amount, the Schedule C rights arrangement and any limitations on its intended use. Payment of that allocated amount satisfies clause 5's payment condition for the identified work; no fee for unperformed future work is required. Incomplete work must remain labelled as such. Rights already obtained in paid-for work are not revoked merely because the engagement ends.
+
+9. Responsibility, disruption and disputes
+
+Each party remains responsible for its own breach and the acts of people for whom it is contractually responsible. This form imposes no blanket exclusion, automatic indemnity or liability cap. Any negotiated limitation needs its own explicit, reviewed wording; rights that cannot lawfully be excluded remain unaffected.
+
+A party affected by an event outside its reasonable control will promptly explain the effect, take reasonable steps to reduce disruption and propose a recovery plan. Payment for work already properly performed remains due. The parties may end affected unperformed work if disruption continues beyond the period in Schedule D, with the same fair reconciliation above.
+
+The named contacts will first try to resolve a dispute, escalating to the named decision-makers after the period in Schedule D. This agreement is governed by the applicable laws of the Federal Republic of Nigeria and Synthetic answer. The parties select the courts of competent jurisdiction in Synthetic answer. This clause does not create jurisdiction a court does not have or prevent urgent relief or a lawful regulatory complaint.
+
+10. Notices and agreement record
+
+Contract notices must identify this agreement and be delivered to the postal or email notice addresses in Schedule D, with a reliable record of receipt. An automatic delivery message alone does not settle a disputed receipt. A changed address must be notified. This notice arrangement does not purport to replace court-service requirements.
+
+This agreement and its signed schedules record the parties' agreement about this engagement. A signed change record prevails only for the change it identifies; otherwise the agreement prevails over a conflicting schedule unless the schedule expressly identifies the clause it changes. Purchase-order boilerplate is not incorporated merely by referencing an order. Amendments must be agreed in writing by authorised representatives. Nothing here excludes liability for fraud or a right that cannot lawfully be excluded.
+
+Schedule A — work, people and acceptance
+
+- Services, deliverables and explicit exclusions: Synthetic answer
+
+- Intended purpose and users: Synthetic answer
+
+ | Milestones and delivery format/location | Objective acceptance criteria for each deliverable
+Synthetic answer | Synthetic answer | Synthetic answer
+
+- Review period and correction period: Synthetic answer
+
+- Customer inputs, access and dates: Synthetic answer
+
+- Provider dependencies and agreed assumptions: Synthetic answer
+
+- Customer and Provider contacts/decision authority: Synthetic answer
+
+- Approved subcontractors, systems and access: Synthetic answer
+
+Schedule B — commercial terms
+
+- Currency and fee calculation: ₦1,500.00
+
+- Milestone/period charges and invoice due dates: Synthetic answer
+
+- Advance and how credited/refunded: [ ]
+
+- Approved expense types, limits and evidence: Synthetic answer
+
+- Tax inclusion/exclusion and verified treatment; Any verified withholding basis and evidence: Synthetic answer
+
+Schedule C — rights record
+
+- New deliverables covered: [ ]
+
+- Chosen arrangement, Licence or Assignment, select one: Licence
+
+- Intended permitted use: Synthetic answer
+
+- Background materials and necessary permissions: Synthetic answer
+
+- Approved third-party materials, licence references and restrictions: [ ]
+
+- Any item requiring separate rights resolution: [resolve before signing]
+
+Schedule D — duration, notices and disputes
+
+- Convenience notice; Breach remedy period; Disruption exit period; Approved non-cancellable commitments and termination calculation: Synthetic answer
+
+- Confidentiality protection period: Synthetic answer
+
+- Notice addresses and incident contacts: [ ]
+
+- Escalation period and decision-makers: Synthetic answer
+
+- State/FCT, governing-law entry and court location completed: Synthetic answer
+
+Signatures
+
+For the Customer: legal name Synthetic answer; signatory name [ ]; capacity and authority [ ]; signature [ ]; date [ ]. For the Provider: legal name Synthetic answer; signatory name [ ]; capacity and authority [ ]; signature [ ]; date [ ]. Attach any additional execution block identified as necessary for the actual parties; this form is not expressed as a deed.

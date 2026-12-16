@@ -1,0 +1,150 @@
+Prepared with Valo from the details the business entered. Not proof of payment, a government tax invoice, an official approval or legal advice.
+
+Payment reminder letter
+Valo · Saved version 7
+
+Notes: Draft made from the answers the business entered. It does not claim a professional review, a verified payment or a signature.
+
+Issuing business legal name
+Adekunle-Okonkwo-Babatunde Synthetic Trading and General Merchandise Enterprises Limited of Lagos, Abuja, Kano and Port Harcourt, Synthetic Holdings Cooperative
+
+Issuing business contact/address
+Paragraph 1 of the answer to "Issuing business contact/address" (2), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Paragraph 2 of the answer to "Issuing business contact/address" (2), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Customer legal name
+Recipient Adekunle-Okonkwo-Babatunde Synthetic Trading and General Merchandise Enterprises Limited of Lagos, Abuja, Kano and Port Harcourt, Synthetic Holdings C
+
+Customer contact/address
+Paragraph 1 of the answer to "Customer contact/address" (4), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Paragraph 2 of the answer to "Customer contact/address" (4), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Document reference
+SYN-2026-11-0001-LONG-REFERENCE
+
+Issue date
+9 Dec 2026
+
+Original invoice date
+18 Nov 2026
+
+Confirmed invoice due date
+25 Nov 2026
+
+Date these payment records were checked
+2 Dec 2026
+
+Original supplied goods/work and invoice reference
+Paragraph 1 of the answer to "Original supplied goods/work and invoice reference" (10), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Paragraph 2 of the answer to "Original supplied goods/work and invoice reference" (10), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Original invoiced amount
+₦1,234,578.89
+
+Are all allocated payments established?
+Supply the recorded allocations
+
+Actual dispute/arrangement or discrepancy, if any
+Paragraph 1 of the answer to "Actual dispute/arrangement or discrepancy, if any" (12), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Paragraph 2 of the answer to "Actual dispute/arrangement or discrepancy, if any" (12), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Actual reply contact/channel
+Paragraph 1 of the answer to "Actual reply contact/channel" (13), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Paragraph 2 of the answer to "Actual reply contact/channel" (13), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Verified payment instructions, if included
+Paragraph 1 of the answer to "Verified payment instructions, if included" (14), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Paragraph 2 of the answer to "Verified payment instructions, if included" (14), written at length to show that a long answer prints whole, from its first word to its last, with ₦1,500.00 in naira.
+
+Allocation reference | Allocated amount
+Synthetic allocation reference 1 | ₦123.45
+Synthetic allocation reference 2 | ₦246.90
+Synthetic allocation reference 3 | ₦370.35
+Synthetic allocation reference 4 | ₦493.80
+Synthetic allocation reference 5 | ₦617.25
+Synthetic allocation reference 6 | ₦740.70
+Synthetic allocation reference 7 | ₦864.15
+Synthetic allocation reference 8 | ₦987.60
+Synthetic allocation reference 9 | ₦1,111.05
+Synthetic allocation reference 10 | ₦1,234.50
+Synthetic allocation reference 11 | ₦1,357.95
+Synthetic allocation reference 12 | ₦1,481.40
+Synthetic allocation reference 13 | ₦1,604.85
+Synthetic allocation reference 14 | ₦1,728.30
+Synthetic allocation reference 15 | ₦1,851.75
+Synthetic allocation reference 16 | ₦1,975.20
+Synthetic allocation reference 17 | ₦2,098.65
+Synthetic allocation reference 18 | ₦2,222.10
+Synthetic allocation reference 19 | ₦2,345.55
+Synthetic allocation reference 20 | ₦2,469.00
+Synthetic allocation reference 21 | ₦2,592.45
+Synthetic allocation reference 22 | ₦2,715.90
+Synthetic allocation reference 23 | ₦2,839.35
+Synthetic allocation reference 24 | ₦2,962.80
+Synthetic allocation reference 25 | ₦3,086.25
+Synthetic allocation reference 26 | ₦3,209.70
+Synthetic allocation reference 27 | ₦3,333.15
+Synthetic allocation reference 28 | ₦3,456.60
+Synthetic allocation reference 29 | ₦3,580.05
+Synthetic allocation reference 30 | ₦3,703.50
+Synthetic allocation reference 31 | ₦3,826.95
+Synthetic allocation reference 32 | ₦3,950.40
+Synthetic allocation reference 33 | ₦4,073.85
+Synthetic allocation reference 34 | ₦4,197.30
+Synthetic allocation reference 35 | ₦4,320.75
+Synthetic allocation reference 36 | ₦4,444.20
+Synthetic allocation reference 37 | ₦4,567.65
+Synthetic allocation reference 38 | ₦4,691.10
+Synthetic allocation reference 39 | ₦4,814.55
+Synthetic allocation reference 40 | ₦4,938.00
+
+Description | Amount
+Original invoice amount recorded | ₦1,234,578.89
+Payment recorded: Synthetic allocation reference 1 (not verified) | ₦123.45
+Payment recorded: Synthetic allocation reference 2 (not verified) | ₦246.90
+Payment recorded: Synthetic allocation reference 3 (not verified) | ₦370.35
+Payment recorded: Synthetic allocation reference 4 (not verified) | ₦493.80
+Payment recorded: Synthetic allocation reference 5 (not verified) | ₦617.25
+Payment recorded: Synthetic allocation reference 6 (not verified) | ₦740.70
+Payment recorded: Synthetic allocation reference 7 (not verified) | ₦864.15
+Payment recorded: Synthetic allocation reference 8 (not verified) | ₦987.60
+Payment recorded: Synthetic allocation reference 9 (not verified) | ₦1,111.05
+Payment recorded: Synthetic allocation reference 10 (not verified) | ₦1,234.50
+Payment recorded: Synthetic allocation reference 11 (not verified) | ₦1,357.95
+Payment recorded: Synthetic allocation reference 12 (not verified) | ₦1,481.40
+Payment recorded: Synthetic allocation reference 13 (not verified) | ₦1,604.85
+Payment recorded: Synthetic allocation reference 14 (not verified) | ₦1,728.30
+Payment recorded: Synthetic allocation reference 15 (not verified) | ₦1,851.75
+Payment recorded: Synthetic allocation reference 16 (not verified) | ₦1,975.20
+Payment recorded: Synthetic allocation reference 17 (not verified) | ₦2,098.65
+Payment recorded: Synthetic allocation reference 18 (not verified) | ₦2,222.10
+Payment recorded: Synthetic allocation reference 19 (not verified) | ₦2,345.55
+Payment recorded: Synthetic allocation reference 20 (not verified) | ₦2,469.00
+Payment recorded: Synthetic allocation reference 21 (not verified) | ₦2,592.45
+Payment recorded: Synthetic allocation reference 22 (not verified) | ₦2,715.90
+Payment recorded: Synthetic allocation reference 23 (not verified) | ₦2,839.35
+Payment recorded: Synthetic allocation reference 24 (not verified) | ₦2,962.80
+Payment recorded: Synthetic allocation reference 25 (not verified) | ₦3,086.25
+Payment recorded: Synthetic allocation reference 26 (not verified) | ₦3,209.70
+Payment recorded: Synthetic allocation reference 27 (not verified) | ₦3,333.15
+Payment recorded: Synthetic allocation reference 28 (not verified) | ₦3,456.60
+Payment recorded: Synthetic allocation reference 29 (not verified) | ₦3,580.05
+Payment recorded: Synthetic allocation reference 30 (not verified) | ₦3,703.50
+Payment recorded: Synthetic allocation reference 31 (not verified) | ₦3,826.95
+Payment recorded: Synthetic allocation reference 32 (not verified) | ₦3,950.40
+Payment recorded: Synthetic allocation reference 33 (not verified) | ₦4,073.85
+Payment recorded: Synthetic allocation reference 34 (not verified) | ₦4,197.30
+Payment recorded: Synthetic allocation reference 35 (not verified) | ₦4,320.75
+Payment recorded: Synthetic allocation reference 36 (not verified) | ₦4,444.20
+Payment recorded: Synthetic allocation reference 37 (not verified) | ₦4,567.65
+Payment recorded: Synthetic allocation reference 38 (not verified) | ₦4,691.10
+Payment recorded: Synthetic allocation reference 39 (not verified) | ₦4,814.55
+Payment recorded: Synthetic allocation reference 40 (not verified) | ₦4,938.00
+Total payments recorded (not verified) | ₦101,229.00
+Amount recorded due | ₦1,133,349.89

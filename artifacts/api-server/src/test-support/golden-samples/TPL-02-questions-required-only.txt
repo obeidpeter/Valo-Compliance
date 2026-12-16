@@ -1,0 +1,40 @@
+Prepared with Valo from the details the business entered. Not proof of payment, a government tax invoice, an official approval or legal advice.
+
+Quotation
+Valo · Saved version 7
+
+Notes: Draft made from the answers the business entered. It does not claim a professional review, a verified payment or a signature.
+
+Issuing business legal name
+Synthetic issuing business legal name
+
+Issuing business contact/address
+Synthetic issuing business contact/address
+
+Customer legal name
+Synthetic customer legal name
+
+Document reference
+Synthetic document reference
+
+Issue date
+18 Nov 2026
+
+Requested goods/work and what is included
+Synthetic requested goods/work and what is included
+
+Include a user-supplied tax amount?
+No tax line supplied
+
+Include an agreed discount?
+No discount
+
+Proposed acceptance and delivery arrangements
+Synthetic proposed acceptance and delivery arrangements
+
+Description | Quantity | Unit price | Line total
+Synthetic description (each) | 2 | ₦1,500.00 | ₦3,000.00
+
+Description | Amount
+Subtotal | ₦3,000.00
+Draft total from supplied amounts | ₦3,000.00

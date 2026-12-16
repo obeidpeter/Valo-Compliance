@@ -1,0 +1,95 @@
+# See https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
+
+# compiled output
+dist
+tmp
+out-tsc
+*.tsbuildinfo
+__pycache__/
+*.pyc
+.expo
+.expo-shared
+.next
+.turbo
+.svelte-kit
+.nuxt
+.output
+.vercel
+
+# dependencies
+node_modules
+
+# IDEs and editors
+/.idea
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# IDE - VSCode
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# misc
+/.sass-cache
+/connect.lock
+/coverage
+/libpeerconnection.log
+npm-debug.log
+yarn-error.log
+testem.log
+/typings
+
+# System Files
+.DS_Store
+Thumbs.db
+
+.cursor/rules/nx-rules.mdc
+.github/instructions/nx.instructions.md
+
+# Replit
+.cache/
+.local/
+/generated-artifacts/
+/artifacts/api-server/generated-artifacts/
+
+# Local environment files may contain secrets; only the generated example is tracked.
+.env
+.env.*
+!.env.example
+
+# Keep new template drafts out of normal staging. Tracked historical candidates stay tracked.
+/docs/content-candidates/**/*template*
+/docs/content-candidates/**/*premium*
+/docs/content-candidates/**/TPL-[0-9]*
+/docs/content-candidates/**/*.doc
+/docs/content-candidates/**/*.doc[xm]
+/docs/content-candidates/**/*.dot
+/docs/content-candidates/**/*.dot[xm]
+/docs/content-candidates/**/*.odt
+/docs/content-candidates/**/*.rtf
+/docs/content-candidates/**/*.xls
+/docs/content-candidates/**/*.xls[xmb]
+/docs/content-candidates/**/*.ods
+/docs/content-candidates/**/*.pdf
+
+# The public checkout is never the home for new masters. The archived evidence PDF stays tracked.
+private-templates/
+premium-masters/
+.valo-private/
+*.[dD][oO][cC]
+*.[dD][oO][cC][xXmM]
+*.[dD][oO][tT]
+*.[dD][oO][tT][xXmM]
+*.[pP][dD][fF]
+*.[oO][dDtT][tTsS]
+*.[rR][tT][fF]
+*.[xX][lL][sStT]
+*.[xX][lL][sStT][xXmMbB]
+*.[pP][aA][gG][eE][sS]
+*.[zZ][iI][pP]
