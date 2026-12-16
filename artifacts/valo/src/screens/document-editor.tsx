@@ -73,7 +73,7 @@ import { parseFormText } from "@workspace/valo-core/form-text";
 import { formDocumentContent } from "@workspace/valo-core/guided-runtime-v2";
 import { GUIDED_SPECS_V2 } from "@workspace/valo-core/guided-specs-v2";
 import { GUIDED_V2_PREFIX, type GuidedDataV2 } from "@workspace/valo-core/guided-v2";
-import { formViewV2, type FormValue } from "@/lib/form-view";
+import { formViewV1, formViewV2, type FormValue } from "@/lib/form-view";
 
 import { useAccountEpoch } from "@/components/account-epoch-context";
 import {
@@ -158,6 +158,10 @@ export default function DocumentEditor({ id }: { id: string }) {
     () => (activeFormSpec ? formViewV2(activeFormSpec) : undefined),
     [activeFormSpec],
   );
+  const memoizedV1View = useMemo(
+    () => (parsedGuidedState.guided ? formViewV1(GUIDED_SPECS_V1[parsedGuidedState.guided.templateId]) : undefined),
+    [parsedGuidedState.guided],
+  );
   const memoizedMissing = useMemo(
     () => (content ? missingFieldItems(content, formText) : []),
     [content, formText],
@@ -233,6 +237,7 @@ export default function DocumentEditor({ id }: { id: string }) {
   const [finDraft, setFinDraft] = useState<FinancialInput | null>(null);
   const [finKey, setFinKey] = useState(0);
   const [finDirty, setFinDirty] = useState(false);
+  const [finForceErrors, setFinForceErrors] = useState(false);
   const savedFinancialInput = content?.financialInput ?? null;
   const savedFinJson = useMemo(
     () => (savedFinancialInput ? JSON.stringify(savedFinancialInput) : null),
@@ -550,7 +555,18 @@ export default function DocumentEditor({ id }: { id: string }) {
   }
   function applyFinancial() {
     if (!latest.current || !financialValue.current) {
+      setFinForceErrors(true);
       setLeaveError("Correct the financial fields before saving. What you typed is still here.");
+      requestAnimationFrame(() => {
+        const panel = document.querySelector<HTMLElement>('[data-testid="panel-financial"]');
+        panel?.scrollIntoView({ block: "center" });
+        const firstInvalid =
+          panel?.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+          [...(panel?.querySelectorAll<HTMLElement>("input, select, textarea") ?? [])].find(
+            (node) => !node.closest("details:not([open])"),
+          );
+        firstInvalid?.focus();
+      });
       return false;
     }
     const next = {
@@ -562,6 +578,7 @@ export default function DocumentEditor({ id }: { id: string }) {
     };
     update(next, true);
     resetFinancial(next.content);
+    setFinForceErrors(false);
     setLeaveError("");
     return true;
   }
@@ -1404,10 +1421,10 @@ export default function DocumentEditor({ id }: { id: string }) {
                         Loading this document&rsquo;s wording…
                       </p>
                     )
-                  ) : guided ? (
+                  ) : guided && memoizedV1View ? (
                     <>
                       <GuidedFields
-                        spec={GUIDED_SPECS_V1[guided.templateId]}
+                        spec={memoizedV1View}
                         value={guided}
                         disabled={!!guidedError}
                         onChange={(next) =>
@@ -1437,7 +1454,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                             />
                           </div>
                         ))}
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           {(["issueDate", "dueDate"] as const).map((k) => (
                             <div key={k}>
                               <label className="label" htmlFor={"f-" + k}>
@@ -1473,11 +1490,15 @@ export default function DocumentEditor({ id }: { id: string }) {
                         key={"fin-" + finKey}
                         idPrefix="doc"
                         value={content.financialInput}
+                        forceShowErrors={finForceErrors}
                         onChange={(value) => {
                           financialEdits.current++;
                           financialValue.current = value;
                           setFinDraft(value);
-                          if (value) setLeaveError("");
+                          if (value) {
+                            setLeaveError("");
+                            setFinForceErrors(false);
+                          }
                           if (value && JSON.stringify(value) === savedFinJson) {
                             financialDirty.current = false;
                             setFinDirty(false);
