@@ -1,9 +1,16 @@
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
-import type { SalesBook, SalesChange, BusinessLine } from "@workspace/api-client-react";
+import type {
+  SalesBook,
+  SalesChange,
+  BusinessLine,
+  BusinessExpenseCategory,
+  BusinessPaymentPaymentMethod,
+} from "@workspace/api-client-react";
 import { lineTotal } from "@workspace/valo-core/money";
 import { paymentTotals, saleBalance } from "@workspace/valo-core/sales";
 import { formatNaira, lagosToday } from "@/lib/format";
 import { nairaToKobo, koboToNaira } from "@/lib/checker";
+import { EXPENSE_CATEGORY_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/sales-csv";
 
 export type SalesEdit = {
   operation: SalesChange["operation"];
@@ -15,6 +22,7 @@ export type SalesEdit = {
 export const verbs: Record<SalesChange["operation"], string> = {
   new_quote: "Save quotation",
   new_invoice: "Save invoice",
+  edit_sale: "Save draft changes",
   invoice_quote: "Create invoice",
   save_contact: "Save contact",
   save_item: "Save item",
@@ -26,6 +34,8 @@ export const verbs: Record<SalesChange["operation"], string> = {
   payment: "Record payment",
   reverse: "Reverse entry",
   void_sale: "Void record",
+  add_expense: "Save expense",
+  void_expense: "Void expense",
   stationery: "Save letterhead",
   link_document: "Link draft",
 };
@@ -90,9 +100,12 @@ export function SalesForm({
   const today = lagosToday();
   const { operation: op, id } = edit;
   const sale = book.sales.find((s) => s.id === id);
+  const expense = (book.expenses ?? []).find((e) => e.id === id);
   const newSale = op === "new_invoice" || op === "new_quote";
+  const editingSale = op === "edit_sale";
+  const saleEditor = newSale || editingSale;
   const [lines, setLines] = useState<Line[]>(() =>
-    newSale && sale && sale.lines.length > 0
+    saleEditor && sale && sale.lines.length > 0
       ? sale.lines.map((l, idx) => ({
           key: idx + 1,
           description: l.description,
@@ -102,8 +115,20 @@ export function SalesForm({
         }))
       : [blank(1)],
   );
-  const [issueDate, setIssueDate] = useState(today);
+  const [issueDate, setIssueDate] = useState(editingSale && sale ? sale.issueDate : today);
+  const [discountInput, setDiscountInput] = useState(
+    saleEditor && sale?.discountKobo ? koboToNaira(sale.discountKobo) : "",
+  );
+  const [taxLabelInput, setTaxLabelInput] = useState(saleEditor && sale?.taxLabel ? sale.taxLabel : "");
+  const [taxAmountInput, setTaxAmountInput] = useState(
+    saleEditor && sale?.taxAmountKobo ? koboToNaira(sale.taxAmountKobo) : "",
+  );
+  const [notesInput, setNotesInput] = useState(saleEditor && sale?.notes ? sale.notes : "");
   const [amount, setAmount] = useState("");
+  const [whtAmount, setWhtAmount] = useState("");
+  const [expenseAmount, setExpenseAmount] = useState("");
+  const [expenseTax, setExpenseTax] = useState("");
+  const [expenseVendorId, setExpenseVendorId] = useState("");
   const [error, setError] = useState("");
   const errorRef = useRef<HTMLParagraphElement>(null);
   const descriptionRefs = useRef(new Map<number, HTMLInputElement | null>());
@@ -112,7 +137,11 @@ export function SalesForm({
   const payment = book.payments.find((p) => p.id === id);
   const state = sale && saleBalance(sale, paymentTotals(book.payments), today);
   const customers = book.contacts
-    .filter((c) => c.contactType !== "supplier" && !c.archived)
+    .filter((c) => c.contactType !== "supplier" && (!c.archived || (editingSale && sale?.contactId === c.id)))
+    .slice()
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const suppliers = book.contacts
+    .filter((c) => c.contactType !== "customer" && !c.archived)
     .slice()
     .sort((a, b) => a.name.localeCompare(b.name));
   const stock = book.items
@@ -120,26 +149,44 @@ export function SalesForm({
     .slice()
     .sort((a, b) => a.name.localeCompare(b.name));
   const values = collect(lines);
+  const parsedDiscount = discountInput.trim() ? price(discountInput) : "0";
+  const parsedTax = taxAmountInput.trim() ? price(taxAmountInput) : "0";
+  const computedTotal =
+    values && parsedDiscount !== null && parsedTax !== null
+      ? values.total - BigInt(parsedDiscount) + BigInt(parsedTax)
+      : null;
+  const parsedExpenseAmount = expenseAmount.trim() ? price(expenseAmount) : null;
+  const parsedExpenseTax = expenseTax.trim() ? price(expenseTax) : "0";
+  const computedExpenseTotal =
+    parsedExpenseAmount !== null && parsedExpenseTax !== null
+      ? BigInt(parsedExpenseAmount) + BigInt(parsedExpenseTax)
+      : null;
   const title =
-    op === "new_quote"
-      ? sale
-        ? "Repeat quotation"
-        : "New quotation"
-      : op === "new_invoice"
+    op === "edit_sale"
+      ? sale?.kind === "quotation"
+        ? "Edit quotation draft"
+        : "Edit invoice draft"
+      : op === "new_quote"
         ? sale
-          ? "Repeat invoice"
-          : "New invoice"
-        : op === "save_item"
-          ? id
-            ? "Edit item"
-            : "New product or service"
-          : op === "save_contact"
-            ? id
-              ? "Edit contact"
-              : edit.resume
-                ? "New customer"
-                : "New customer or supplier"
-            : verbs[op];
+          ? "Repeat quotation"
+          : "New quotation"
+        : op === "new_invoice"
+          ? sale
+            ? "Repeat invoice"
+            : "New invoice"
+          : op === "add_expense"
+            ? "Record expense"
+            : op === "save_item"
+              ? id
+                ? "Edit item"
+                : "New product or service"
+              : op === "save_contact"
+                ? id
+                  ? "Edit contact"
+                  : edit.resume
+                    ? "New customer"
+                    : "New customer or supplier"
+                : verbs[op];
   function fail(message: string) {
     setError(message);
     requestAnimationFrame(() => errorRef.current?.focus({ preventScroll: true }));
@@ -166,29 +213,78 @@ export function SalesForm({
       const cost = price(field("price"));
       if (!cost) return fail("Enter a price in naira, using at most two decimal places.");
       change.unitPriceKobo = cost;
-    } else if (newSale || op === "invoice_quote") {
+    } else if (saleEditor || op === "invoice_quote") {
       change.issueDate = field("issueDate");
       const due = field("dueDate");
       if (due && change.issueDate && due < change.issueDate)
         return fail("Choose a due date on or after the issue date.");
       if (due) change.dueDate = due;
       if (field("reference")) change.reference = field("reference");
-      if (newSale) {
+      if (saleEditor) {
         if (!values || values.total <= 0n)
           return fail(
             "Add a description, positive quantity and naira price for each line. The total must be above zero.",
           );
+        if (discountInput.trim()) {
+          if (parsedDiscount === null)
+            return fail("Enter a discount in naira, using at most two decimal places.");
+          if (BigInt(parsedDiscount) >= values.total)
+            return fail("Enter a discount smaller than the item subtotal.");
+          if (BigInt(parsedDiscount) > 0n) change.discountKobo = parsedDiscount;
+        }
+        if (taxAmountInput.trim()) {
+          if (parsedTax === null)
+            return fail("Enter a tax amount in naira, using at most two decimal places.");
+          if (BigInt(parsedTax) > 0n) {
+            const label = taxLabelInput.trim();
+            if (!label) return fail("Enter a label for the tax amount you supplied (for example, VAT).");
+            change.taxLabel = label;
+            change.taxAmountKobo = parsedTax;
+          }
+        }
+        if (notesInput.trim()) change.notes = notesInput.trim();
         change.contactId = field("customer");
         change.lines = values.entries;
       }
     } else if (op === "payment") {
-      const value = price(amount);
-      if (!value || !state || BigInt(value) <= 0n || BigInt(value) > state.balance)
+      const cash = amount.trim() ? price(amount) : "0";
+      const wht = whtAmount.trim() ? price(whtAmount) : "0";
+      if (cash === null || wht === null)
+        return fail("Enter amounts in naira, using at most two decimal places.");
+      const settled = BigInt(cash) + BigInt(wht);
+      if (!state || settled <= 0n || settled > state.balance)
         return fail("Enter a positive amount up to the outstanding balance.");
-      change.amountKobo = value;
+      const whtCreditRef = field("whtCreditRef");
+      if (whtCreditRef && BigInt(wht) === 0n)
+        return fail("Enter the withholding tax amount before adding a credit note reference.");
+      change.amountKobo = cash;
+      if (BigInt(wht) > 0n) change.whtWithheldKobo = wht;
+      if (whtCreditRef) change.whtCreditRef = whtCreditRef;
+      const method = field("paymentMethod");
+      if (method) change.paymentMethod = method as BusinessPaymentPaymentMethod;
       change.reference = field("reference");
       change.paidOn = field("paidOn");
-    } else if (op === "void_sale" || op === "reverse") change.reason = field("reason");
+    } else if (op === "add_expense") {
+      if (expenseVendorId) {
+        change.vendorId = expenseVendorId;
+      } else {
+        const vendorName = field("vendorName");
+        if (!vendorName) return fail("Enter the supplier or payee name.");
+        change.vendorName = vendorName;
+      }
+      change.expenseCategory = field("expenseCategory") as BusinessExpenseCategory;
+      change.expenseDate = field("expenseDate");
+      if (!parsedExpenseAmount || BigInt(parsedExpenseAmount) <= 0n)
+        return fail("Enter a positive expense amount in naira.");
+      if (expenseTax.trim() && parsedExpenseTax === null)
+        return fail("Enter a tax amount in naira, using at most two decimal places.");
+      change.amountKobo = parsedExpenseAmount;
+      if (parsedExpenseTax && BigInt(parsedExpenseTax) > 0n) change.taxAmountKobo = parsedExpenseTax;
+      if (field("reference")) change.reference = field("reference");
+      if (field("notes")) change.notes = field("notes");
+    } else if (op === "void_sale" || op === "reverse" || op === "void_expense") {
+      change.reason = field("reason");
+    }
     setError("");
     submit(change);
   }
@@ -211,6 +307,11 @@ export function SalesForm({
         {payment && (
           <p>
             {payment.receipt} · {formatNaira(payment.amountKobo)}
+          </p>
+        )}
+        {expense && (
+          <p className="text-sm [overflow-wrap:anywhere]">
+            {expense.vendorName} · {expense.reference} · {formatNaira(expense.totalKobo)}
           </p>
         )}
         {op === "save_contact" && (
@@ -261,7 +362,7 @@ export function SalesForm({
             </Field>
           </div>
         )}
-        {newSale && (
+        {saleEditor && (
           <div className="grid gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="label !mb-0" htmlFor="sales-customer-select">
@@ -302,10 +403,16 @@ export function SalesForm({
             </select>
           </div>
         )}
-        {(newSale || op === "invoice_quote") && (
+        {(saleEditor || op === "invoice_quote") && (
           <div className="grid min-w-0 gap-4 sm:grid-cols-3">
             <Field label="Reference (optional)">
-              <input className="field" name="reference" placeholder="Number automatically" maxLength={80} />
+              <input
+                className="field"
+                name="reference"
+                placeholder="Number automatically"
+                maxLength={80}
+                defaultValue={editingSale ? sale?.reference : undefined}
+              />
             </Field>
             <Field label="Issue date">
               <input
@@ -318,8 +425,20 @@ export function SalesForm({
                 onChange={(e) => setIssueDate(e.target.value)}
               />
             </Field>
-            <Field label={op === "new_quote" ? "Valid until (optional)" : "Due date (optional)"}>
-              <input type="date" className="field" name="dueDate" min={issueDate || undefined} />
+            <Field
+              label={
+                op === "new_quote" || (editingSale && sale?.kind === "quotation")
+                  ? "Valid until (optional)"
+                  : "Due date (optional)"
+              }
+            >
+              <input
+                type="date"
+                className="field"
+                name="dueDate"
+                min={issueDate || undefined}
+                defaultValue={editingSale ? sale?.dueDate : undefined}
+              />
             </Field>
             {issueDate > today && (
               <p className="text-xs text-muted-foreground sm:col-span-3">
@@ -328,7 +447,7 @@ export function SalesForm({
             )}
           </div>
         )}
-        {newSale && (
+        {saleEditor && (
           <>
             {lines.map((line, i) => {
               const unitKobo = price(line.price);
@@ -436,6 +555,59 @@ export function SalesForm({
                 </div>
               );
             })}
+            <details
+              className="rounded-md border border-border bg-background/60 p-3 sm:p-4"
+              open={Boolean(discountInput || taxAmountInput || notesInput)}
+            >
+              <summary className="cursor-pointer text-sm font-medium">
+                Discount, tax or notes (optional)
+              </summary>
+              <div className="mt-4 grid min-w-0 gap-4 sm:grid-cols-3">
+                <Field label="Discount (₦, optional)">
+                  <input
+                    className="field"
+                    inputMode="decimal"
+                    maxLength={26}
+                    placeholder="0.00"
+                    value={discountInput}
+                    onChange={(e) => setDiscountInput(e.target.value)}
+                  />
+                </Field>
+                <Field label="Tax label (optional)">
+                  <input
+                    className="field"
+                    maxLength={40}
+                    placeholder="e.g. VAT"
+                    value={taxLabelInput}
+                    onChange={(e) => setTaxLabelInput(e.target.value)}
+                  />
+                </Field>
+                <Field label="Tax amount (₦, optional)">
+                  <input
+                    className="field"
+                    inputMode="decimal"
+                    maxLength={26}
+                    placeholder="0.00"
+                    value={taxAmountInput}
+                    onChange={(e) => setTaxAmountInput(e.target.value)}
+                  />
+                </Field>
+                <div className="sm:col-span-3">
+                  <Field label="Notes (optional)">
+                    <textarea
+                      className="field min-h-20"
+                      maxLength={500}
+                      placeholder="Delivery details or payment terms"
+                      value={notesInput}
+                      onChange={(e) => setNotesInput(e.target.value)}
+                    />
+                  </Field>
+                </div>
+              </div>
+              <p className="mt-3 text-xs text-muted-foreground">
+                Valo does not calculate or suggest tax rates. Enter only amounts you have confirmed yourself.
+              </p>
+            </details>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <button
                 className="btn btn-ghost btn-sm"
@@ -449,12 +621,12 @@ export function SalesForm({
                 + Add item
               </button>
               <output className="font-display text-2xl [overflow-wrap:anywhere]">
-                Total {values ? formatNaira(values.total) : "—"}
+                Total {computedTotal !== null && computedTotal > 0n ? formatNaira(computedTotal) : "—"}
               </output>
             </div>
             <p className="text-sm text-muted-foreground">
-              Describe one unit, such as a 5 kg bag, and give the final price for each in naira. No tax or
-              fees are added automatically. Only sent invoices count towards sales.
+              Describe one unit, such as a 5 kg bag, and give the price for each in naira. No tax or fees are
+              added automatically. Only sent invoices count towards sales.
             </p>
           </>
         )}
@@ -475,6 +647,7 @@ export function SalesForm({
                 className="btn btn-ghost btn-sm"
                 onClick={() => {
                   setAmount(koboToNaira(String(state.balance)));
+                  setWhtAmount("");
                   setError("");
                   changed();
                 }}
@@ -482,13 +655,13 @@ export function SalesForm({
                 Use full balance
               </button>
             </div>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Amount received (₦)">
                 <input
                   name="amount"
                   className="field"
                   inputMode="decimal"
-                  required
+                  required={!whtAmount.trim()}
                   maxLength={26}
                   aria-invalid={Boolean(error)}
                   value={amount}
@@ -515,14 +688,142 @@ export function SalesForm({
                   placeholder="Your reference or transfer ID"
                 />
               </Field>
+              <Field label="Payment method (optional)">
+                <select name="paymentMethod" className="field" defaultValue="">
+                  <option value="">Choose a method</option>
+                  {(Object.keys(PAYMENT_METHOD_LABELS) as BusinessPaymentPaymentMethod[]).map((key) => (
+                    <option key={key} value={key}>
+                      {PAYMENT_METHOD_LABELS[key]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
             </div>
+            <details className="rounded-md border border-border bg-background/60 p-3 sm:p-4">
+              <summary className="cursor-pointer text-sm font-medium">
+                Withholding tax (WHT) deducted by customer (optional)
+              </summary>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <Field label="WHT deducted (₦, optional)">
+                  <input
+                    name="whtWithheld"
+                    className="field"
+                    inputMode="decimal"
+                    maxLength={26}
+                    placeholder="0.00"
+                    value={whtAmount}
+                    onChange={(e) => setWhtAmount(e.target.value)}
+                  />
+                </Field>
+                <Field label="WHT credit note ref (optional)">
+                  <input
+                    name="whtCreditRef"
+                    className="field"
+                    maxLength={80}
+                    placeholder="Credit note number"
+                  />
+                </Field>
+              </div>
+              <p className="mt-3 text-xs text-muted-foreground">
+                Enter any withholding tax deducted by your customer so both cash received and WHT settle the
+                invoice balance. Valo never estimates WHT rates.
+              </p>
+            </details>
             <p className="text-sm text-muted-foreground">
               A receipt number is assigned when you save. Recording this will neither collect money nor notify
               your customer.
             </p>
           </>
         )}
-        {(op === "reverse" || op === "void_sale") && (
+        {op === "add_expense" && (
+          <>
+            <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+              {suppliers.length > 0 && (
+                <Field label="Saved supplier (optional)">
+                  <select
+                    className="field"
+                    value={expenseVendorId}
+                    onChange={(e) => setExpenseVendorId(e.target.value)}
+                  >
+                    <option value="">Enter a different supplier or payee</option>
+                    {suppliers.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                        {s.contact ? " · " + s.contact : ""}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+              {!expenseVendorId && (
+                <Field label="Supplier or payee name">
+                  <input className="field" name="vendorName" required maxLength={160} />
+                </Field>
+              )}
+              <Field label="Expense category">
+                <select className="field" name="expenseCategory" defaultValue="supplies" required>
+                  {(Object.keys(EXPENSE_CATEGORY_LABELS) as BusinessExpenseCategory[]).map((key) => (
+                    <option key={key} value={key}>
+                      {EXPENSE_CATEGORY_LABELS[key]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Expense date">
+                <input
+                  type="date"
+                  className="field"
+                  name="expenseDate"
+                  defaultValue={today}
+                  max={today}
+                  required
+                />
+              </Field>
+              <Field label="Reference (optional)">
+                <input className="field" name="reference" maxLength={80} placeholder="Number automatically" />
+              </Field>
+              <Field label="Net amount (₦)">
+                <input
+                  className="field"
+                  name="expenseAmount"
+                  inputMode="decimal"
+                  required
+                  maxLength={26}
+                  value={expenseAmount}
+                  onChange={(e) => setExpenseAmount(e.target.value)}
+                />
+              </Field>
+              <Field label="Tax amount (₦, optional)">
+                <input
+                  className="field"
+                  name="expenseTax"
+                  inputMode="decimal"
+                  maxLength={26}
+                  placeholder="0.00"
+                  value={expenseTax}
+                  onChange={(e) => setExpenseTax(e.target.value)}
+                />
+              </Field>
+              <div className="sm:col-span-2">
+                <Field label="Note (optional)">
+                  <input className="field" name="notes" maxLength={300} placeholder="What this paid for" />
+                </Field>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">
+                Recorded for your own bookkeeping. Valo never computes deductible tax or makes payments.
+              </p>
+              <output className="font-display text-2xl tabular-nums">
+                Total{" "}
+                {computedExpenseTotal !== null && computedExpenseTotal > 0n
+                  ? formatNaira(computedExpenseTotal)
+                  : "—"}
+              </output>
+            </div>
+          </>
+        )}
+        {(op === "reverse" || op === "void_sale" || op === "void_expense") && (
           <>
             <p>
               Keep the historical entry and remove it from totals. No refund or message will be sent. Review

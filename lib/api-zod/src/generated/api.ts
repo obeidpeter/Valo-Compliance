@@ -11737,7 +11737,14 @@ export const getSalesBookResponseSalesItemLinesItemQuantityRegExp = new RegExp('
 export const getSalesBookResponseSalesItemLinesItemUnitPriceKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
 export const getSalesBookResponseSalesItemLinesMax = 25;
 
+export const getSalesBookResponseSalesItemSubtotalKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
+export const getSalesBookResponseSalesItemDiscountKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
+export const getSalesBookResponseSalesItemTaxLabelMax = 40;
+
+export const getSalesBookResponseSalesItemTaxAmountKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
 export const getSalesBookResponseSalesItemTotalKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
+export const getSalesBookResponseSalesItemNotesMax = 500;
+
 export const getSalesBookResponseSalesItemVoidReasonMax = 300;
 
 export const getSalesBookResponsePaymentsItemAmountKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
@@ -11746,8 +11753,23 @@ export const getSalesBookResponsePaymentsItemReferenceMax = 160;
 
 export const getSalesBookResponsePaymentsItemReceiptMax = 160;
 
+export const getSalesBookResponsePaymentsItemWhtWithheldKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
+export const getSalesBookResponsePaymentsItemWhtCreditRefMax = 80;
+
 export const getSalesBookResponsePaymentsItemBalanceAfterKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
 export const getSalesBookResponsePaymentsItemVoidReasonMax = 300;
+
+export const getSalesBookResponseExpensesItemDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+export const getSalesBookResponseExpensesItemVendorNameMax = 160;
+
+export const getSalesBookResponseExpensesItemReferenceMax = 80;
+
+export const getSalesBookResponseExpensesItemAmountKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
+export const getSalesBookResponseExpensesItemTaxAmountKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
+export const getSalesBookResponseExpensesItemTotalKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
+export const getSalesBookResponseExpensesItemNoteMax = 300;
+
+export const getSalesBookResponseExpensesItemVoidReasonMax = 300;
 
 export const getSalesBookResponseStationeryHeadingMax = 160;
 
@@ -11790,7 +11812,12 @@ export const GetSalesBookResponse = zod.object({
   "unitPriceKobo": zod.string().regex(getSalesBookResponseSalesItemLinesItemUnitPriceKoboRegExp),
   "itemId": zod.uuid().optional()
 })).min(1).max(getSalesBookResponseSalesItemLinesMax),
+  "subtotalKobo": zod.string().regex(getSalesBookResponseSalesItemSubtotalKoboRegExp).optional(),
+  "discountKobo": zod.string().regex(getSalesBookResponseSalesItemDiscountKoboRegExp).optional(),
+  "taxLabel": zod.string().max(getSalesBookResponseSalesItemTaxLabelMax).optional(),
+  "taxAmountKobo": zod.string().regex(getSalesBookResponseSalesItemTaxAmountKoboRegExp).optional(),
   "totalKobo": zod.string().regex(getSalesBookResponseSalesItemTotalKoboRegExp),
+  "notes": zod.string().max(getSalesBookResponseSalesItemNotesMax).optional(),
   "status": zod.enum(['draft', 'sent', 'accepted', 'declined', 'converted', 'void']),
   "quoteId": zod.uuid().optional(),
   "voidReason": zod.string().max(getSalesBookResponseSalesItemVoidReasonMax).optional(),
@@ -11803,10 +11830,26 @@ export const GetSalesBookResponse = zod.object({
   "paidOn": zod.string().regex(getSalesBookResponsePaymentsItemPaidOnRegExp),
   "reference": zod.string().max(getSalesBookResponsePaymentsItemReferenceMax),
   "receipt": zod.string().max(getSalesBookResponsePaymentsItemReceiptMax),
+  "paymentMethod": zod.enum(['transfer', 'cash', 'card', 'pos', 'cheque', 'other']).optional(),
+  "whtWithheldKobo": zod.string().regex(getSalesBookResponsePaymentsItemWhtWithheldKoboRegExp).optional(),
+  "whtCreditRef": zod.string().max(getSalesBookResponsePaymentsItemWhtCreditRefMax).optional(),
   "balanceAfterKobo": zod.string().regex(getSalesBookResponsePaymentsItemBalanceAfterKoboRegExp).optional().describe('Invoice balance when the payment was recorded. Later entries do not rewrite the receipt.'),
   "voidReason": zod.string().max(getSalesBookResponsePaymentsItemVoidReasonMax).optional(),
   "documentId": zod.uuid().optional()
 })),
+  "expenses": zod.array(zod.object({
+  "id": zod.uuid(),
+  "date": zod.string().regex(getSalesBookResponseExpensesItemDateRegExp),
+  "vendorId": zod.uuid().optional(),
+  "vendorName": zod.string().max(getSalesBookResponseExpensesItemVendorNameMax),
+  "category": zod.enum(['inventory', 'supplies', 'services', 'rent', 'utilities', 'transport', 'payroll', 'marketing', 'other']),
+  "reference": zod.string().max(getSalesBookResponseExpensesItemReferenceMax),
+  "amountKobo": zod.string().regex(getSalesBookResponseExpensesItemAmountKoboRegExp),
+  "taxAmountKobo": zod.string().regex(getSalesBookResponseExpensesItemTaxAmountKoboRegExp).optional(),
+  "totalKobo": zod.string().regex(getSalesBookResponseExpensesItemTotalKoboRegExp),
+  "note": zod.string().max(getSalesBookResponseExpensesItemNoteMax).optional(),
+  "voidReason": zod.string().max(getSalesBookResponseExpensesItemVoidReasonMax).optional()
+})).optional(),
   "stationery": zod.object({
   "layout": zod.enum(['classic', 'band', 'letterhead']),
   "colour": zod.enum(['forest', 'ink', 'navy', 'plum', 'terracotta', 'teal']),
@@ -11838,8 +11881,20 @@ export const changeSalesBookBodyLinesItemQuantityRegExp = new RegExp('^(0|[1-9][
 export const changeSalesBookBodyLinesItemUnitPriceKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
 export const changeSalesBookBodyLinesMax = 25;
 
+export const changeSalesBookBodyDiscountKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
+export const changeSalesBookBodyTaxLabelMax = 40;
+
+export const changeSalesBookBodyTaxAmountKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
+export const changeSalesBookBodyNotesMax = 500;
+
 export const changeSalesBookBodyAmountKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
 export const changeSalesBookBodyPaidOnRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+export const changeSalesBookBodyWhtWithheldKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
+export const changeSalesBookBodyWhtCreditRefMax = 80;
+
+export const changeSalesBookBodyVendorNameMax = 160;
+
+export const changeSalesBookBodyExpenseDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
 export const changeSalesBookBodyReasonMax = 300;
 
 export const changeSalesBookBodyStationeryHeadingMax = 160;
@@ -11853,7 +11908,7 @@ export const changeSalesBookBodyStationeryLogoRgbMax = 20736;
 
 
 export const ChangeSalesBookBody = zod.object({
-  "operation": zod.enum(['save_contact', 'save_item', 'archive', 'restore', 'new_quote', 'new_invoice', 'mark_sent', 'accept', 'decline', 'invoice_quote', 'payment', 'reverse', 'void_sale', 'stationery', 'link_document']),
+  "operation": zod.enum(['save_contact', 'save_item', 'archive', 'restore', 'new_quote', 'new_invoice', 'edit_sale', 'mark_sent', 'accept', 'decline', 'invoice_quote', 'payment', 'reverse', 'void_sale', 'add_expense', 'void_expense', 'stationery', 'link_document']),
   "expectedRevision": zod.int().min(changeSalesBookBodyExpectedRevisionMin).max(changeSalesBookBodyExpectedRevisionMax),
   "id": zod.uuid().optional(),
   "contactId": zod.uuid().optional(),
@@ -11872,8 +11927,19 @@ export const ChangeSalesBookBody = zod.object({
   "unitPriceKobo": zod.string().regex(changeSalesBookBodyLinesItemUnitPriceKoboRegExp),
   "itemId": zod.uuid().optional()
 })).min(1).max(changeSalesBookBodyLinesMax).optional(),
+  "discountKobo": zod.string().regex(changeSalesBookBodyDiscountKoboRegExp).optional(),
+  "taxLabel": zod.string().max(changeSalesBookBodyTaxLabelMax).optional(),
+  "taxAmountKobo": zod.string().regex(changeSalesBookBodyTaxAmountKoboRegExp).optional(),
+  "notes": zod.string().max(changeSalesBookBodyNotesMax).optional(),
   "amountKobo": zod.string().regex(changeSalesBookBodyAmountKoboRegExp).optional(),
   "paidOn": zod.string().regex(changeSalesBookBodyPaidOnRegExp).optional(),
+  "paymentMethod": zod.enum(['transfer', 'cash', 'card', 'pos', 'cheque', 'other']).optional(),
+  "whtWithheldKobo": zod.string().regex(changeSalesBookBodyWhtWithheldKoboRegExp).optional(),
+  "whtCreditRef": zod.string().max(changeSalesBookBodyWhtCreditRefMax).optional(),
+  "vendorId": zod.uuid().optional(),
+  "vendorName": zod.string().max(changeSalesBookBodyVendorNameMax).optional(),
+  "expenseCategory": zod.enum(['inventory', 'supplies', 'services', 'rent', 'utilities', 'transport', 'payroll', 'marketing', 'other']).optional(),
+  "expenseDate": zod.string().regex(changeSalesBookBodyExpenseDateRegExp).optional(),
   "reason": zod.string().max(changeSalesBookBodyReasonMax).optional(),
   "stationery": zod.object({
   "layout": zod.enum(['classic', 'band', 'letterhead']),
@@ -11909,7 +11975,14 @@ export const changeSalesBookResponseSalesItemLinesItemQuantityRegExp = new RegEx
 export const changeSalesBookResponseSalesItemLinesItemUnitPriceKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
 export const changeSalesBookResponseSalesItemLinesMax = 25;
 
+export const changeSalesBookResponseSalesItemSubtotalKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
+export const changeSalesBookResponseSalesItemDiscountKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
+export const changeSalesBookResponseSalesItemTaxLabelMax = 40;
+
+export const changeSalesBookResponseSalesItemTaxAmountKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
 export const changeSalesBookResponseSalesItemTotalKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
+export const changeSalesBookResponseSalesItemNotesMax = 500;
+
 export const changeSalesBookResponseSalesItemVoidReasonMax = 300;
 
 export const changeSalesBookResponsePaymentsItemAmountKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
@@ -11918,8 +11991,23 @@ export const changeSalesBookResponsePaymentsItemReferenceMax = 160;
 
 export const changeSalesBookResponsePaymentsItemReceiptMax = 160;
 
+export const changeSalesBookResponsePaymentsItemWhtWithheldKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
+export const changeSalesBookResponsePaymentsItemWhtCreditRefMax = 80;
+
 export const changeSalesBookResponsePaymentsItemBalanceAfterKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
 export const changeSalesBookResponsePaymentsItemVoidReasonMax = 300;
+
+export const changeSalesBookResponseExpensesItemDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+export const changeSalesBookResponseExpensesItemVendorNameMax = 160;
+
+export const changeSalesBookResponseExpensesItemReferenceMax = 80;
+
+export const changeSalesBookResponseExpensesItemAmountKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
+export const changeSalesBookResponseExpensesItemTaxAmountKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
+export const changeSalesBookResponseExpensesItemTotalKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
+export const changeSalesBookResponseExpensesItemNoteMax = 300;
+
+export const changeSalesBookResponseExpensesItemVoidReasonMax = 300;
 
 export const changeSalesBookResponseStationeryHeadingMax = 160;
 
@@ -11962,7 +12050,12 @@ export const ChangeSalesBookResponse = zod.object({
   "unitPriceKobo": zod.string().regex(changeSalesBookResponseSalesItemLinesItemUnitPriceKoboRegExp),
   "itemId": zod.uuid().optional()
 })).min(1).max(changeSalesBookResponseSalesItemLinesMax),
+  "subtotalKobo": zod.string().regex(changeSalesBookResponseSalesItemSubtotalKoboRegExp).optional(),
+  "discountKobo": zod.string().regex(changeSalesBookResponseSalesItemDiscountKoboRegExp).optional(),
+  "taxLabel": zod.string().max(changeSalesBookResponseSalesItemTaxLabelMax).optional(),
+  "taxAmountKobo": zod.string().regex(changeSalesBookResponseSalesItemTaxAmountKoboRegExp).optional(),
   "totalKobo": zod.string().regex(changeSalesBookResponseSalesItemTotalKoboRegExp),
+  "notes": zod.string().max(changeSalesBookResponseSalesItemNotesMax).optional(),
   "status": zod.enum(['draft', 'sent', 'accepted', 'declined', 'converted', 'void']),
   "quoteId": zod.uuid().optional(),
   "voidReason": zod.string().max(changeSalesBookResponseSalesItemVoidReasonMax).optional(),
@@ -11975,10 +12068,26 @@ export const ChangeSalesBookResponse = zod.object({
   "paidOn": zod.string().regex(changeSalesBookResponsePaymentsItemPaidOnRegExp),
   "reference": zod.string().max(changeSalesBookResponsePaymentsItemReferenceMax),
   "receipt": zod.string().max(changeSalesBookResponsePaymentsItemReceiptMax),
+  "paymentMethod": zod.enum(['transfer', 'cash', 'card', 'pos', 'cheque', 'other']).optional(),
+  "whtWithheldKobo": zod.string().regex(changeSalesBookResponsePaymentsItemWhtWithheldKoboRegExp).optional(),
+  "whtCreditRef": zod.string().max(changeSalesBookResponsePaymentsItemWhtCreditRefMax).optional(),
   "balanceAfterKobo": zod.string().regex(changeSalesBookResponsePaymentsItemBalanceAfterKoboRegExp).optional().describe('Invoice balance when the payment was recorded. Later entries do not rewrite the receipt.'),
   "voidReason": zod.string().max(changeSalesBookResponsePaymentsItemVoidReasonMax).optional(),
   "documentId": zod.uuid().optional()
 })),
+  "expenses": zod.array(zod.object({
+  "id": zod.uuid(),
+  "date": zod.string().regex(changeSalesBookResponseExpensesItemDateRegExp),
+  "vendorId": zod.uuid().optional(),
+  "vendorName": zod.string().max(changeSalesBookResponseExpensesItemVendorNameMax),
+  "category": zod.enum(['inventory', 'supplies', 'services', 'rent', 'utilities', 'transport', 'payroll', 'marketing', 'other']),
+  "reference": zod.string().max(changeSalesBookResponseExpensesItemReferenceMax),
+  "amountKobo": zod.string().regex(changeSalesBookResponseExpensesItemAmountKoboRegExp),
+  "taxAmountKobo": zod.string().regex(changeSalesBookResponseExpensesItemTaxAmountKoboRegExp).optional(),
+  "totalKobo": zod.string().regex(changeSalesBookResponseExpensesItemTotalKoboRegExp),
+  "note": zod.string().max(changeSalesBookResponseExpensesItemNoteMax).optional(),
+  "voidReason": zod.string().max(changeSalesBookResponseExpensesItemVoidReasonMax).optional()
+})).optional(),
   "stationery": zod.object({
   "layout": zod.enum(['classic', 'band', 'letterhead']),
   "colour": zod.enum(['forest', 'ink', 'navy', 'plum', 'terracotta', 'teal']),
@@ -11998,7 +12107,11 @@ export const GetSalesSummaryResponse = zod.object({
   "receivedKobo": zod.string(),
   "unpaid": zod.int(),
   "overdue": zod.int(),
-  "openQuotes": zod.int()
+  "openQuotes": zod.int(),
+  "expensesKobo": zod.string().optional(),
+  "taxCollectedKobo": zod.string().optional(),
+  "whtWithheldKobo": zod.string().optional(),
+  "expenseCount": zod.int().optional()
 })
 
 

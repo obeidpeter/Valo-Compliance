@@ -153,3 +153,212 @@ test("document links stay 1:1 and stationery text is trimmed", () => {
     logoRgb: "",
   });
 });
+
+test("draft sales support editing, user-supplied discount/tax/notes, and quote-to-invoice carryover", () => {
+  const [quoteWrite] = planSalesChange(
+    book,
+    {
+      operation: "new_quote",
+      contactId,
+      expectedRevision: 1,
+      lines: [{ description: "Catering trays", quantity: "2", unitPriceKobo: "50000" }],
+      discountKobo: "10000",
+      taxLabel: "VAT (user supplied)",
+      taxAmountKobo: "6750",
+      notes: "Deliver before noon.",
+      issueDate: "2026-02-01",
+      dueDate: "2026-02-15",
+    },
+    today,
+  );
+  const withDraft = GetSalesBookResponse.parse({ ...book, sales: [quoteWrite!.details] });
+  const draft = withDraft.sales[0]!;
+  assert.equal(draft.subtotalKobo, "100000");
+  assert.equal(draft.discountKobo, "10000");
+  assert.equal(draft.taxLabel, "VAT (user supplied)");
+  assert.equal(draft.taxAmountKobo, "6750");
+  assert.equal(draft.totalKobo, "96750");
+  assert.equal(draft.notes, "Deliver before noon.");
+
+  // Edit draft preserves id & reference when reference is omitted
+  const [editedWrite] = planSalesChange(
+    withDraft,
+    {
+      operation: "edit_sale",
+      expectedRevision: 1,
+      id: draft.id,
+      contactId,
+      lines: [{ description: "Catering trays (large)", quantity: "2", unitPriceKobo: "60000" }],
+      discountKobo: "20000",
+      taxLabel: "VAT",
+      taxAmountKobo: "7500",
+      notes: "Updated tray size.",
+      issueDate: "2026-02-02",
+      dueDate: "2026-02-16",
+    },
+    today,
+  );
+  const editedBook = GetSalesBookResponse.parse({ ...book, sales: [editedWrite!.details] });
+  assert.equal(editedBook.sales[0]!.id, draft.id);
+  assert.equal(editedBook.sales[0]!.reference, draft.reference);
+  assert.equal(editedBook.sales[0]!.totalKobo, "107500");
+
+  // Reject editing a non-draft sale
+  const sentBook = GetSalesBookResponse.parse({
+    ...book,
+    sales: [{ ...editedBook.sales[0]!, status: "sent" }],
+  });
+  assert.throws(
+    () =>
+      planSalesChange(
+        sentBook,
+        {
+          operation: "edit_sale",
+          expectedRevision: 1,
+          id: draft.id,
+          contactId,
+          lines: [{ description: "Edited", quantity: "1", unitPriceKobo: "1000" }],
+          issueDate: "2026-02-02",
+        },
+        today,
+      ),
+    /Only a draft/,
+  );
+
+  // Reject discount >= subtotal or tax without label
+  assert.throws(() => planSalesChange(book, { ...invoice, discountKobo: "752" }, today), /discount/);
+  assert.throws(() => planSalesChange(book, { ...invoice, taxAmountKobo: "50" }, today), /label/);
+
+  // Quote-to-invoice carries over discount, tax and notes
+  const acceptedBook = GetSalesBookResponse.parse({
+    ...book,
+    sales: [{ ...editedBook.sales[0]!, status: "accepted" }],
+  });
+  const [, invWrite] = planSalesChange(
+    acceptedBook,
+    { operation: "invoice_quote", expectedRevision: 1, id: draft.id, issueDate: "2026-02-05" },
+    today,
+  );
+  const inv = GetSalesBookResponse.parse({ ...book, sales: [invWrite!.details] }).sales[0]!;
+  assert.equal(inv.kind, "invoice");
+  assert.equal(inv.subtotalKobo, "120000");
+  assert.equal(inv.discountKobo, "20000");
+  assert.equal(inv.taxLabel, "VAT");
+  assert.equal(inv.taxAmountKobo, "7500");
+  assert.equal(inv.totalKobo, "107500");
+  assert.equal(inv.notes, "Updated tray size.");
+});
+
+test("B2B payments with paymentMethod and WHT withheld settle invoices cleanly alongside supplier expenses", () => {
+  const supplierId = randomUUID();
+  const baseBook = GetSalesBookResponse.parse({
+    ...book,
+    contacts: [
+      ...book.contacts,
+      {
+        id: supplierId,
+        name: "Synthetic Flour Mill",
+        contact: "",
+        address: "",
+        archived: false,
+        contactType: "supplier",
+      },
+    ],
+    expenses: [],
+  });
+  const [invWrite] = planSalesChange(
+    baseBook,
+    {
+      ...invoice,
+      lines: [{ description: "Consulting", quantity: "1", unitPriceKobo: "100000" }],
+      taxLabel: "VAT",
+      taxAmountKobo: "7500",
+      issueDate: "2026-02-01",
+      dueDate: "2026-02-20",
+    },
+    today,
+  );
+  const issued = GetSalesBookResponse.parse({
+    ...baseBook,
+    sales: [{ ...invWrite!.details, status: "sent" }],
+  });
+
+  // Customer pays ₦975.00 cash + deducts ₦100.00 WHT = ₦1,075.00 settled
+  const [payWrite] = planSalesChange(
+    issued,
+    {
+      operation: "payment",
+      expectedRevision: 1,
+      id: invWrite!.id,
+      amountKobo: "97500",
+      whtWithheldKobo: "10000",
+      whtCreditRef: "WHT-2026-884",
+      paymentMethod: "transfer",
+      paidOn: "2026-02-05",
+      reference: "NIP-00921",
+    },
+    today,
+  );
+  const paidBook = GetSalesBookResponse.parse({ ...issued, payments: [payWrite!.details] });
+  assert.equal(paidBook.payments[0]!.balanceAfterKobo, "0");
+  assert.equal(paidBook.payments[0]!.paymentMethod, "transfer");
+  assert.equal(paidBook.payments[0]!.whtWithheldKobo, "10000");
+  assert.equal(paidBook.payments[0]!.whtCreditRef, "WHT-2026-884");
+
+  // Reject WHT credit ref without WHT amount
+  assert.throws(
+    () =>
+      planSalesChange(
+        issued,
+        {
+          operation: "payment",
+          expectedRevision: 1,
+          id: invWrite!.id,
+          amountKobo: "50000",
+          whtCreditRef: "WHT-ORPHAN",
+          paidOn: "2026-02-05",
+          reference: "NIP-00922",
+        },
+        today,
+      ),
+    /withholding tax/,
+  );
+
+  // Add and void supplier expense
+  const [expWrite] = planSalesChange(
+    paidBook,
+    {
+      operation: "add_expense",
+      expectedRevision: 1,
+      vendorId: supplierId,
+      expenseCategory: "inventory",
+      expenseDate: "2026-02-06",
+      amountKobo: "40000",
+      taxAmountKobo: "3000",
+      notes: "50kg bags",
+    },
+    today,
+  );
+  const withExpense = GetSalesBookResponse.parse({ ...paidBook, expenses: [expWrite!.details] });
+  assert.equal(withExpense.expenses![0]!.reference, "EXP-2026-0001");
+  assert.equal(withExpense.expenses![0]!.vendorName, "Synthetic Flour Mill");
+  assert.equal(withExpense.expenses![0]!.totalKobo, "43000");
+
+  const summary = salesSummary(withExpense, today, "2026-02");
+  assert.equal(summary.outstandingKobo, "0");
+  assert.equal(summary.receivedKobo, "97500");
+  assert.equal(summary.whtWithheldKobo, "10000");
+  assert.equal(summary.taxCollectedKobo, "7500");
+  assert.equal(summary.expensesKobo, "43000");
+  assert.equal(summary.expenseCount, 1);
+
+  const [voidExp] = planSalesChange(
+    withExpense,
+    { operation: "void_expense", expectedRevision: 1, id: expWrite!.id, reason: "Duplicate bill" },
+    today,
+  );
+  const voidedExpenseBook = GetSalesBookResponse.parse({ ...paidBook, expenses: [voidExp!.details] });
+  const afterVoid = salesSummary(voidedExpenseBook, today, "2026-02");
+  assert.equal(afterVoid.expensesKobo, "0");
+  assert.equal(afterVoid.expenseCount, 0);
+});

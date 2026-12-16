@@ -8,8 +8,10 @@
 import type { BusinessLine } from './businessLine';
 import type { DocumentStationery } from './documentStationery';
 import type { SalesChangeContactType } from './salesChangeContactType';
+import type { SalesChangeExpenseCategory } from './salesChangeExpenseCategory';
 import type { SalesChangeItemType } from './salesChangeItemType';
 import type { SalesChangeOperation } from './salesChangeOperation';
+import type { SalesChangePaymentMethod } from './salesChangePaymentMethod';
 
 export interface SalesChange {
   operation: SalesChangeOperation;
@@ -42,9 +44,28 @@ export interface SalesChange {
      */
   lines?: BusinessLine[];
   /** @pattern ^(0|[1-9][0-9]{0,17})$ */
+  discountKobo?: string;
+  /** @maxLength 40 */
+  taxLabel?: string;
+  /** @pattern ^(0|[1-9][0-9]{0,17})$ */
+  taxAmountKobo?: string;
+  /** @maxLength 500 */
+  notes?: string;
+  /** @pattern ^(0|[1-9][0-9]{0,17})$ */
   amountKobo?: string;
   /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
   paidOn?: string;
+  paymentMethod?: SalesChangePaymentMethod;
+  /** @pattern ^(0|[1-9][0-9]{0,17})$ */
+  whtWithheldKobo?: string;
+  /** @maxLength 80 */
+  whtCreditRef?: string;
+  vendorId?: string;
+  /** @maxLength 160 */
+  vendorName?: string;
+  expenseCategory?: SalesChangeExpenseCategory;
+  /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
+  expenseDate?: string;
   /** @maxLength 300 */
   reason?: string;
   stationery?: DocumentStationery;

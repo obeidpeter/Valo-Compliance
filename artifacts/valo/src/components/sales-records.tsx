@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import type { BusinessPayment, BusinessSale, SalesBook, SalesChange } from "@workspace/api-client-react";
-import { paymentTotals, saleBalance } from "@workspace/valo-core/sales";
+import { paymentBreakdown, paymentTotals, saleBalance } from "@workspace/valo-core/sales";
 import { lineTotal } from "@workspace/valo-core/money";
 import { formatNaira, formatDay, lagosToday } from "@/lib/format";
+import { downloadCsv, PAYMENT_METHOD_LABELS, paymentsToCsv, salesToCsv } from "@/lib/sales-csv";
 import { ReviewMessage } from "./review-message";
 import { verbs } from "./sales-forms";
 
@@ -79,6 +80,8 @@ export function SalesRecords({
   issuer,
   edit,
   create,
+  createReminder,
+  createFollowUpTask,
   statement,
   outstanding,
   resume,
@@ -88,6 +91,8 @@ export function SalesRecords({
   issuer: string;
   edit: EditSales;
   create: Draft;
+  createReminder?: (sale: BusinessSale) => void;
+  createFollowUpTask?: (sale: BusinessSale, balance: bigint) => void;
   statement: (id: string) => void;
   outstanding: boolean;
   resume: string;
@@ -102,6 +107,7 @@ export function SalesRecords({
   );
   const contactById = useMemo(() => new Map(book.contacts.map((c) => [c.id, c])), [book.contacts]);
   const totals = useMemo(() => paymentTotals(book.payments), [book.payments]);
+  const breakdown = useMemo(() => paymentBreakdown(book.payments), [book.payments]);
   const byInvoice = useMemo(() => {
     const map = new Map<string, BusinessPayment[]>();
     for (const p of book.payments) {
@@ -160,39 +166,59 @@ export function SalesRecords({
   return (
     <div className="mt-5 min-w-0">
       {book.sales.length > 0 && (
-        <div className="no-print mb-4 grid gap-3 sm:grid-cols-[1fr_14rem]">
-          <label className="min-w-0">
-            <span className="label">Search sales</span>
-            <input
-              type="search"
-              className="field"
-              placeholder="Customer, item, invoice or receipt"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                page.reset();
-              }}
-            />
-          </label>
-          <label className="min-w-0">
-            <span className="label">Show</span>
-            <select
-              className="field"
-              value={filter}
-              onChange={(e) => {
-                setFilter(e.target.value);
-                page.reset();
-              }}
+        <div className="no-print mb-4 grid gap-3">
+          <div className="grid gap-3 sm:grid-cols-[1fr_14rem]">
+            <label className="min-w-0">
+              <span className="label">Search sales</span>
+              <input
+                type="search"
+                className="field"
+                placeholder="Customer, item, invoice or receipt"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  page.reset();
+                }}
+              />
+            </label>
+            <label className="min-w-0">
+              <span className="label">Show</span>
+              <select
+                className="field"
+                value={filter}
+                onChange={(e) => {
+                  setFilter(e.target.value);
+                  page.reset();
+                }}
+              >
+                <option value="all">All records</option>
+                <option value="draft">Drafts</option>
+                <option value="quotation">Quotations</option>
+                <option value="invoice">Invoices</option>
+                <option value="open">Unpaid or part paid</option>
+                <option value="overdue">Overdue</option>
+                <option value="paid">Paid in full</option>
+              </select>
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm min-h-11"
+              onClick={() => downloadCsv(`valo-sales-${today}.csv`, salesToCsv(book, today))}
             >
-              <option value="all">All records</option>
-              <option value="draft">Drafts</option>
-              <option value="quotation">Quotations</option>
-              <option value="invoice">Invoices</option>
-              <option value="open">Unpaid or part paid</option>
-              <option value="overdue">Overdue</option>
-              <option value="paid">Paid in full</option>
-            </select>
-          </label>
+              Export sales CSV
+            </button>
+            {book.payments.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm min-h-11"
+                onClick={() => downloadCsv(`valo-payments-${today}.csv`, paymentsToCsv(book))}
+              >
+                Export payments & WHT CSV
+              </button>
+            )}
+          </div>
         </div>
       )}
       {!book.sales.length ? (
@@ -323,13 +349,53 @@ export function SalesRecords({
                     </li>
                   ))}
                 </ul>
-                {issued && (
-                  <div className="my-3 flex flex-wrap justify-between gap-2 rounded-md bg-secondary p-3 text-sm">
-                    <span>Total {formatNaira(s.totalKobo)}</span>
-                    <span>Received {formatNaira(received)}</span>
-                    <strong>Outstanding {formatNaira(balance)}</strong>
-                  </div>
+                {(s.discountKobo || s.taxAmountKobo) && (
+                  <dl className="mt-2 grid gap-1 border-t border-border pt-2 text-sm">
+                    {s.subtotalKobo && (
+                      <div className="flex justify-between gap-2 text-muted-foreground">
+                        <dt>Subtotal</dt>
+                        <dd className="tabular-nums">{formatNaira(s.subtotalKobo)}</dd>
+                      </div>
+                    )}
+                    {s.discountKobo && BigInt(s.discountKobo) > 0n && (
+                      <div className="flex justify-between gap-2 text-muted-foreground">
+                        <dt>Discount</dt>
+                        <dd className="tabular-nums">−{formatNaira(s.discountKobo)}</dd>
+                      </div>
+                    )}
+                    {s.taxAmountKobo && BigInt(s.taxAmountKobo) > 0n && (
+                      <div className="flex justify-between gap-2 text-muted-foreground">
+                        <dt>{s.taxLabel || "Tax"}</dt>
+                        <dd className="tabular-nums">{formatNaira(s.taxAmountKobo)}</dd>
+                      </div>
+                    )}
+                    <div className="flex justify-between gap-2 font-medium">
+                      <dt>Total</dt>
+                      <dd className="tabular-nums">{formatNaira(s.totalKobo)}</dd>
+                    </div>
+                  </dl>
                 )}
+                {s.notes && (
+                  <p className="mt-3 whitespace-pre-line text-sm text-muted-foreground">Notes: {s.notes}</p>
+                )}
+                {issued &&
+                  (() => {
+                    const parts = breakdown.get(s.id);
+                    const whtTotal = parts?.wht ?? 0n;
+                    const cashTotal = parts?.cash ?? 0n;
+                    return (
+                      <div className="my-3 flex flex-wrap justify-between gap-2 rounded-md bg-secondary p-3 text-sm">
+                        <span>Total {formatNaira(s.totalKobo)}</span>
+                        <span>
+                          {whtTotal > 0n
+                            ? `Cash ${formatNaira(cashTotal)}`
+                            : `Received ${formatNaira(received)}`}
+                        </span>
+                        {whtTotal > 0n && <span>WHT {formatNaira(whtTotal)}</span>}
+                        <strong>Outstanding {formatNaira(balance)}</strong>
+                      </div>
+                    );
+                  })()}
                 {s.voidReason && <p className="mt-3 text-sm">Voided · {s.voidReason}</p>}
                 <div className="no-print mt-4 flex flex-wrap gap-2">
                   {ops.map((op) => (
@@ -342,6 +408,15 @@ export function SalesRecords({
                       {verbs[op]}
                     </button>
                   ))}
+                  {s.status === "draft" && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => edit("edit_sale", s.id)}
+                    >
+                      Edit draft
+                    </button>
+                  )}
                   {available && <DraftAction kind={s.kind} id={s.documentId} create={() => create(s)} />}
                   {available && (
                     <button
@@ -385,13 +460,40 @@ export function SalesRecords({
                       </p>
                     )}
                     <ReviewMessage text={note} label="Prepare payment reminder" />
+                    {overdue && (createReminder || createFollowUpTask) && (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {createReminder && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm min-h-11"
+                            onClick={() => createReminder(s)}
+                          >
+                            Create reminder letter
+                          </button>
+                        )}
+                        {createFollowUpTask && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm min-h-11"
+                            onClick={() => createFollowUpTask(s, balance)}
+                          >
+                            Add follow-up task
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
                 {!!payments.length && <h3 className="mt-4 font-semibold">Payment history</h3>}
                 {payments.map((p) => (
                   <div className="mt-3 border-t border-border pt-3 text-sm" key={p.id}>
                     <p>
-                      {formatDay(p.paidOn)} · {p.reference} · <strong>{formatNaira(p.amountKobo)}</strong>
+                      {formatDay(p.paidOn)} · {p.reference}
+                      {p.paymentMethod ? ` · ${PAYMENT_METHOD_LABELS[p.paymentMethod]}` : ""} ·{" "}
+                      <strong>{formatNaira(p.amountKobo)}</strong>
+                      {p.whtWithheldKobo && BigInt(p.whtWithheldKobo) > 0n
+                        ? ` + WHT ${formatNaira(p.whtWithheldKobo)}${p.whtCreditRef ? ` (${p.whtCreditRef})` : ""}`
+                        : ""}
                     </p>
                     <p className="mt-1">
                       Receipt {p.receipt}

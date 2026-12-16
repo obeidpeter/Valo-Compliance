@@ -10,7 +10,7 @@ import {
 import { documentComplete, documentGaps } from "@workspace/valo-core/document-completeness";
 import { anotherLike, anotherTitle } from "./document-copy";
 import { convertGuidedDocument } from "./document-conversions";
-import { salesDraft } from "./sales-drafts";
+import { paymentReminderDraft, salesDraft } from "./sales-drafts";
 
 const style: DocumentStationery = {
   heading: "Example Studio",
@@ -124,4 +124,47 @@ test("converting a signed quotation or invoice preserves the design and leaves t
     assert.deepEqual(converted.content.formatting.stationery, { ...style, signatory: "" });
     assert.deepEqual(content.formatting.stationery, style);
   }
+});
+
+test("user-supplied discount, tax, notes, payment method and WHT flow into guided drafts", () => {
+  const adjustedInvoice: BusinessSale = {
+    ...invoice,
+    subtotalKobo: "75002",
+    discountKobo: "5000",
+    taxLabel: "VAT",
+    taxAmountKobo: "5250",
+    totalKobo: "75252",
+    notes: "Deliver to Ikeja store.",
+  };
+  const invDraft = salesDraft(adjustedInvoice, undefined, style.heading, style);
+  const invGuided = guidedDataFromBlocks(invDraft.content.blocks)!;
+  assert.equal(invGuided.values.discountMode, "supplied");
+  assert.equal(invGuided.values.discountKobo, "5000");
+  assert.equal(invGuided.values.taxMode, "supplied");
+  assert.equal(invGuided.values.taxLabel, "VAT");
+  assert.equal(invGuided.values.taxAmountKobo, "5250");
+  assert.equal(invGuided.values.notes, "Deliver to Ikeja store.");
+
+  const whtPayment: BusinessPayment = {
+    ...deposit,
+    paymentMethod: "transfer",
+    whtWithheldKobo: "7500",
+    whtCreditRef: "WHT-2026-09",
+    balanceAfterKobo: "17752",
+  };
+  const rcptDraft = salesDraft(adjustedInvoice, whtPayment, style.heading, style);
+  const rcptGuided = guidedDataFromBlocks(rcptDraft.content.blocks)!;
+  assert.equal(rcptGuided.values.paymentMethod, "transfer");
+  assert.match(rcptGuided.values.notes!, /Withholding tax deducted by customer: ₦75\.00/);
+  assert.match(rcptGuided.values.notes!, /WHT-2026-09/);
+
+  const reminder = paymentReminderDraft(adjustedInvoice, [whtPayment], style.heading, "2027-01-05", style);
+  assert.equal(guidedContentConsistent(reminder.content), true);
+  const remGuided = guidedDataFromBlocks(reminder.content.blocks)!;
+  assert.equal(remGuided.templateId, "TPL-12");
+  assert.equal(remGuided.values.documentNumber, "REM-INV-7");
+  assert.equal(remGuided.values.invoiceAmountKobo, "75252");
+  assert.equal(remGuided.values.paymentsKnown, "listed");
+  assert.equal(remGuided.tables.payments!.length, 2);
+  assert.equal(reminder.content.formatting.stationery?.signatory, "");
 });

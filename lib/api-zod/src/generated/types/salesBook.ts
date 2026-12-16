@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { BusinessContact } from './businessContact';
+import type { BusinessExpense } from './businessExpense';
 import type { BusinessItem } from './businessItem';
 import type { BusinessPayment } from './businessPayment';
 import type { BusinessSale } from './businessSale';
@@ -21,5 +22,6 @@ export interface SalesBook {
   items: BusinessItem[];
   sales: BusinessSale[];
   payments: BusinessPayment[];
+  expenses?: BusinessExpense[];
   stationery?: DocumentStationery;
 }

@@ -167,7 +167,8 @@
         "20261215075933_dec15_dispute_policy_and_hotpath_indexes",
         "20261215094002_business_records",
         "20261216070304_dec16_page_timings_and_sales_indexes",
-        "20261216121911_probe_and_workspace_indexes"
+        "20261216121911_probe_and_workspace_indexes",
+        "20261216162548_business_records_expense_kind"
       ],
       "file": "artifacts/api-server/src/lib/valo-release-record.integration.test.ts",
       "tests": [

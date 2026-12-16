@@ -11,23 +11,49 @@ import { live } from "@/lib/checker";
 
 export function SalesTotals({ numbers }: { numbers: SalesSummary }) {
   const label = formatDay(numbers.month + "-01").slice(2);
+  const expensesKobo = numbers.expensesKobo ? BigInt(numbers.expensesKobo) : 0n;
+  const taxKobo = numbers.taxCollectedKobo ? BigInt(numbers.taxCollectedKobo) : 0n;
+  const whtKobo = numbers.whtWithheldKobo ? BigInt(numbers.whtWithheldKobo) : 0n;
+  const showExtended = expensesKobo > 0n || taxKobo > 0n || whtKobo > 0n;
   return (
-    <dl className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4" data-testid="sales-totals">
-      {[
-        ["Outstanding", numbers.outstandingKobo, numbers.unpaid + " unpaid"],
-        ["Overdue", numbers.overdueKobo, numbers.overdue + " past due"],
-        ["Invoiced", numbers.invoicedKobo, label],
-        ["Received", numbers.receivedKobo, label],
-      ].map(([title, amount, caption]) => (
-        <div key={title} className="min-w-0">
-          <dt className="text-sm font-medium">{title}</dt>
-          <dd className="font-display mt-1 text-2xl tabular-nums text-primary [overflow-wrap:anywhere] sm:text-3xl">
-            {formatNaira(amount!)}
-          </dd>
-          <dd className="mt-1 text-xs text-muted-foreground">{caption}</dd>
+    <div>
+      <dl className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4" data-testid="sales-totals">
+        {[
+          ["Outstanding", numbers.outstandingKobo, numbers.unpaid + " unpaid"],
+          ["Overdue", numbers.overdueKobo, numbers.overdue + " past due"],
+          ["Invoiced", numbers.invoicedKobo, label],
+          ["Received", numbers.receivedKobo, label],
+        ].map(([title, amount, caption]) => (
+          <div key={title} className="min-w-0">
+            <dt className="text-sm font-medium">{title}</dt>
+            <dd className="font-display mt-1 text-2xl tabular-nums text-primary [overflow-wrap:anywhere] sm:text-3xl">
+              {formatNaira(amount!)}
+            </dd>
+            <dd className="mt-1 text-xs text-muted-foreground">{caption}</dd>
+          </div>
+        ))}
+      </dl>
+      {showExtended && (
+        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-t border-border pt-3 text-xs text-muted-foreground tabular-nums">
+          {expensesKobo > 0n && (
+            <span>
+              Expenses ({label}): <strong className="text-foreground">{formatNaira(expensesKobo)}</strong>
+              {numbers.expenseCount ? ` (${numbers.expenseCount})` : ""}
+            </span>
+          )}
+          {taxKobo > 0n && (
+            <span>
+              Tax recorded ({label}): <strong className="text-foreground">{formatNaira(taxKobo)}</strong>
+            </span>
+          )}
+          {whtKobo > 0n && (
+            <span>
+              WHT withheld ({label}): <strong className="text-foreground">{formatNaira(whtKobo)}</strong>
+            </span>
+          )}
         </div>
-      ))}
-    </dl>
+      )}
+    </div>
   );
 }
 

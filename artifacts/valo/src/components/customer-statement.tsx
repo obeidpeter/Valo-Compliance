@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { SalesBook } from "@workspace/api-client-react";
 import { formatDay, formatNaira, lagosToday } from "@/lib/format";
+import { downloadCsv, statementToCsv } from "@/lib/sales-csv";
 import { ReviewMessage } from "./review-message";
 
 function previousMonthRange(today: string): [string, string] {
@@ -51,12 +52,27 @@ export function CustomerStatement({
     })),
     ...book.payments
       .filter((p) => !p.voidReason && invoices.has(p.invoiceId))
-      .map((p) => ({
-        day: p.paidOn,
-        label: "Receipt " + p.receipt + " · " + invoices.get(p.invoiceId)!.reference,
-        amount: -BigInt(p.amountKobo),
-        id: p.id,
-      })),
+      .flatMap((p) => {
+        const invRef = invoices.get(p.invoiceId)!.reference;
+        const items: { day: string; label: string; amount: bigint; id: string }[] = [];
+        if (BigInt(p.amountKobo) > 0n) {
+          items.push({
+            day: p.paidOn,
+            label: "Receipt " + p.receipt + " · " + invRef,
+            amount: -BigInt(p.amountKobo),
+            id: p.id,
+          });
+        }
+        if (p.whtWithheldKobo && BigInt(p.whtWithheldKobo) > 0n) {
+          items.push({
+            day: p.paidOn,
+            label: "WHT credit" + (p.whtCreditRef ? " " + p.whtCreditRef : "") + " · " + invRef,
+            amount: -BigInt(p.whtWithheldKobo),
+            id: p.id + ":wht",
+          });
+        }
+        return items;
+      }),
   ]
     .filter((e) => e.day <= end)
     .sort((a, b) => a.day.localeCompare(b.day) || Number(a.amount < 0n) - Number(b.amount < 0n));
@@ -179,9 +195,28 @@ export function CustomerStatement({
                   {formatDay(end)}
                 </p>
               </div>
-              <button type="button" className="no-print btn btn-ghost" onClick={() => window.print()}>
-                Print or save PDF
-              </button>
+              <div className="no-print flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => {
+                    const slug =
+                      name
+                        .toLowerCase()
+                        .replace(/[^a-z0-9]+/g, "-")
+                        .replace(/^-|-$/g, "") || "customer";
+                    downloadCsv(
+                      `valo-statement-${slug}-${end}.csv`,
+                      statementToCsv(name, from, end, opening, rows, balance),
+                    );
+                  }}
+                >
+                  Export CSV
+                </button>
+                <button type="button" className="btn btn-ghost" onClick={() => window.print()}>
+                  Print or save PDF
+                </button>
+              </div>
             </div>
             {from && (
               <div className="mt-5 flex flex-wrap justify-between gap-2 text-sm">

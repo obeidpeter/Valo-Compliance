@@ -20,10 +20,10 @@ type Book = z.infer<typeof GetSalesBookResponse>;
 type Change = z.infer<typeof ChangeSalesBookBody>;
 type Sale = Book["sales"][number];
 type Entry = Pick<typeof valoBusinessRecords.$inferSelect, "kind" | "id" | "revision" | "details">;
-type Kind = "contact" | "item" | "sale" | "payment" | "stationery";
+type Kind = "contact" | "item" | "sale" | "payment" | "stationery" | "expense";
 type Write = { kind: Kind; id: string; details: object };
-const maxEntries = 3000;
-const maxBytes = 6 * 1024 * 1024;
+const maxEntries = 15000;
+const maxBytes = 24 * 1024 * 1024;
 function todayInLagos() {
   return new Date(Date.now() + 3600000).toISOString().slice(0, 10);
 }
@@ -60,6 +60,7 @@ function decode(rows: Entry[]): Book {
     items: list("item"),
     sales: list("sale"),
     payments: list("payment"),
+    expenses: list("expense"),
     stationery: list("stationery")[0],
   });
 }
@@ -69,7 +70,10 @@ async function read(tx: Tx, actor: WorkspaceActor, summary = false) {
     .select({ kind: t.kind, id: t.id, revision: t.revision, details: t.details })
     .from(t)
     .where(
-      and(eq(t.workspaceId, actor.workspaceId), summary ? inArray(t.kind, ["sale", "payment"]) : undefined),
+      and(
+        eq(t.workspaceId, actor.workspaceId),
+        summary ? inArray(t.kind, ["sale", "payment", "expense"]) : undefined,
+      ),
     )
     .orderBy(asc(t.revision));
 }
@@ -91,17 +95,21 @@ export async function getSalesSummary(actor: WorkspaceActor) {
         saleKind: sql<string | null>`${t.details}->>'kind'`,
         status: sql<string | null>`${t.details}->>'status'`,
         totalKobo: sql<string | null>`${t.details}->>'totalKobo'`,
+        taxAmountKobo: sql<string | null>`${t.details}->>'taxAmountKobo'`,
         issueDate: sql<string | null>`${t.details}->>'issueDate'`,
         dueDate: sql<string | null>`${t.details}->>'dueDate'`,
         invoiceId: sql<string | null>`${t.details}->>'invoiceId'`,
         amountKobo: sql<string | null>`${t.details}->>'amountKobo'`,
+        whtWithheldKobo: sql<string | null>`${t.details}->>'whtWithheldKobo'`,
         paidOn: sql<string | null>`${t.details}->>'paidOn'`,
+        expenseDate: sql<string | null>`${t.details}->>'date'`,
         voidReason: sql<string | null>`${t.details}->>'voidReason'`,
       })
       .from(t)
-      .where(and(eq(t.workspaceId, actor.workspaceId), inArray(t.kind, ["sale", "payment"])));
+      .where(and(eq(t.workspaceId, actor.workspaceId), inArray(t.kind, ["sale", "payment", "expense"])));
     const sales: Parameters<typeof salesSummary>[0]["sales"][number][] = [];
     const payments: Parameters<typeof salesSummary>[0]["payments"][number][] = [];
+    const expenses: NonNullable<Parameters<typeof salesSummary>[0]["expenses"]>[number][] = [];
     for (const row of rows) {
       if (row.kind === "sale" && row.saleId && row.saleKind && row.status && row.totalKobo && row.issueDate) {
         sales.push({
@@ -109,6 +117,7 @@ export async function getSalesSummary(actor: WorkspaceActor) {
           kind: row.saleKind as "quotation" | "invoice",
           status: row.status as "draft" | "sent" | "accepted" | "declined" | "converted" | "void",
           totalKobo: row.totalKobo,
+          ...(row.taxAmountKobo ? { taxAmountKobo: row.taxAmountKobo } : {}),
           issueDate: row.issueDate,
           dueDate: row.dueDate ?? "",
         });
@@ -116,19 +125,42 @@ export async function getSalesSummary(actor: WorkspaceActor) {
         payments.push({
           invoiceId: row.invoiceId,
           amountKobo: row.amountKobo,
+          ...(row.whtWithheldKobo ? { whtWithheldKobo: row.whtWithheldKobo } : {}),
           paidOn: row.paidOn,
+        });
+      } else if (row.kind === "expense" && row.expenseDate && row.totalKobo && !row.voidReason) {
+        expenses.push({
+          date: row.expenseDate,
+          totalKobo: row.totalKobo,
         });
       }
     }
-    return salesSummary({ sales, payments }, todayInLagos());
+    return salesSummary({ sales, payments, expenses }, todayInLagos());
   });
 }
 
-function createSale(book: Book, c: Change, from?: Sale): Sale {
-  const kind = c.operation === "new_quote" ? "quotation" : "invoice";
+function takenReferences(book: Book, ignoreRef?: string) {
+  const taken = new Set<string>();
+  const skip = ignoreRef ? normalizeRef(ignoreRef) : null;
+  for (const s of book.sales) {
+    const norm = normalizeRef(s.reference);
+    if (norm !== skip) taken.add(norm);
+  }
+  for (const p of book.payments) taken.add(normalizeRef(p.receipt));
+  for (const e of book.expenses ?? []) taken.add(normalizeRef(e.reference));
+  return taken;
+}
+
+function createSale(book: Book, c: Change, from?: Sale, editing?: Sale): Sale {
+  const kind = editing ? editing.kind : c.operation === "new_quote" ? "quotation" : "invoice";
   const contact = from ?? exists(book.contacts.find((p) => p.id === c.contactId));
-  if ("archived" in contact)
-    check(!contact.archived && contact.contactType !== "supplier", "Choose an active customer.");
+  if ("archived" in contact) {
+    const keepingOriginal = Boolean(editing && contact.id === editing.contactId);
+    check(
+      (!contact.archived || keepingOriginal) && contact.contactType !== "supplier",
+      "Choose an active customer.",
+    );
+  }
   const issueDate = required(c.issueDate, "the issue date");
   const dueDate = c.dueDate ?? "";
   check(
@@ -139,27 +171,38 @@ function createSale(book: Book, c: Change, from?: Sale): Sale {
   const source = from?.lines ?? c.lines;
   check(source?.length, "Add an item to the sale.");
   const activeItems = from ? null : new Set(book.items.filter((i) => !i.archived).map((i) => i.id));
+  const editingItemIds = editing ? new Set(editing.lines.map((l) => l.itemId).filter(Boolean)) : null;
   const lines = source.map((line) => {
-    if (activeItems && line.itemId) check(activeItems.has(line.itemId), "Choose an active item.");
+    if (activeItems && line.itemId)
+      check(activeItems.has(line.itemId) || editingItemIds?.has(line.itemId), "Choose an active item.");
     return { ...line, description: required(line.description, "an item description") };
   });
-  let total = 0n;
+  let subtotal = 0n;
   try {
-    for (const line of lines) total += lineTotal(line.quantity, line.unitPriceKobo);
+    for (const line of lines) subtotal += lineTotal(line.quantity, line.unitPriceKobo);
   } catch {
     throw new ValoProblem(
       400,
       "Use positive quantities with up to three decimal places and check the prices.",
     );
   }
+  check(subtotal > 0n && subtotal < 10n ** 18n, "Enter a positive total below ₦10,000,000,000,000,000.");
+  const discountRaw = from ? from.discountKobo : c.discountKobo;
+  const discount = discountRaw ? BigInt(discountRaw) : 0n;
+  check(discount >= 0n && discount < subtotal, "Enter a discount below the item subtotal.");
+  const taxRaw = from ? from.taxAmountKobo : c.taxAmountKobo;
+  const taxAmount = taxRaw ? BigInt(taxRaw) : 0n;
+  check(taxAmount >= 0n, "Enter a non-negative tax amount.");
+  const taxLabel = (from ? from.taxLabel : c.taxLabel)?.trim() ?? "";
+  check(!taxAmount || taxLabel.length > 0, "Enter a label for the tax amount you supplied.");
+  const total = subtotal - discount + taxAmount;
   check(total > 0n && total < 10n ** 18n, "Enter a positive total below ₦10,000,000,000,000,000.");
+  const notes = (from ? (c.notes ?? from.notes) : c.notes)?.trim() ?? "";
   const prefix = kind === "quotation" ? "QUO" : "INV";
   let number = book.sales.filter((s) => s.kind === kind).length + 1;
-  const takenRefs = new Set<string>();
-  for (const s of book.sales) takenRefs.add(normalizeRef(s.reference));
-  for (const p of book.payments) takenRefs.add(normalizeRef(p.receipt));
+  const takenRefs = takenReferences(book, editing?.reference);
   const taken = (value: string) => takenRefs.has(normalizeRef(value));
-  let reference = c.reference?.trim();
+  let reference = c.reference?.trim() || (editing ? editing.reference : "");
   if (!reference) {
     do {
       reference = prefix + "-" + issueDate.slice(0, 4) + "-" + String(number++).padStart(4, "0");
@@ -170,7 +213,7 @@ function createSale(book: Book, c: Change, from?: Sale): Sale {
     "This reference is already in use. Choose another or leave it blank for automatic numbering.",
   );
   return {
-    id: randomUUID(),
+    id: editing ? editing.id : randomUUID(),
     kind,
     reference,
     contactId: "contactId" in contact ? contact.contactId : contact.id,
@@ -178,9 +221,14 @@ function createSale(book: Book, c: Change, from?: Sale): Sale {
     issueDate,
     dueDate,
     lines,
+    ...(discount > 0n || taxAmount > 0n ? { subtotalKobo: String(subtotal) } : {}),
+    ...(discount > 0n ? { discountKobo: String(discount) } : {}),
+    ...(taxAmount > 0n ? { taxLabel, taxAmountKobo: String(taxAmount) } : {}),
+    ...(notes ? { notes } : {}),
     totalKobo: String(total),
     status: "draft",
-    ...(from ? { quoteId: from.id } : {}),
+    ...(editing?.quoteId ? { quoteId: editing.quoteId } : from ? { quoteId: from.id } : {}),
+    ...(editing?.documentId ? { documentId: editing.documentId } : {}),
   };
 }
 
@@ -248,6 +296,60 @@ export function planSalesChange(
     return [{ kind: "stationery", id: stationeryId ?? randomUUID(), details: cleaned }];
   }
   if (operation === "new_invoice" || operation === "new_quote") return [entry("sale", createSale(book, c))];
+  if (operation === "add_expense") {
+    const expenses = book.expenses ?? [];
+    const date = required(c.expenseDate, "the expense date");
+    check(calendarDate(date) && date <= today, "Choose an expense date up to today.");
+    let vendorName: string;
+    if (c.vendorId) {
+      const vendor = exists(book.contacts.find((p) => p.id === c.vendorId));
+      check(!vendor.archived && vendor.contactType !== "customer", "Choose an active supplier.");
+      vendorName = vendor.name;
+    } else {
+      vendorName = required(c.vendorName, "the supplier or payee name");
+    }
+    check(c.expenseCategory, "Choose an expense category.");
+    const amountKobo = required(c.amountKobo, "the expense amount");
+    const amount = BigInt(amountKobo);
+    const taxAmount = c.taxAmountKobo ? BigInt(c.taxAmountKobo) : 0n;
+    const total = amount + taxAmount;
+    check(
+      amount > 0n && taxAmount >= 0n && total < 10n ** 18n,
+      "Enter a positive expense amount below ₦10,000,000,000,000,000.",
+    );
+    const takenRefs = takenReferences(book);
+    let reference = c.reference?.trim() ?? "";
+    let number = expenses.length + 1;
+    if (!reference) {
+      do {
+        reference = "EXP-" + date.slice(0, 4) + "-" + String(number++).padStart(4, "0");
+      } while (takenRefs.has(normalizeRef(reference)));
+    }
+    check(
+      !takenRefs.has(normalizeRef(reference)),
+      "This reference is already in use. Choose another or leave it blank for automatic numbering.",
+    );
+    const note = c.notes?.trim() ?? "";
+    const value = {
+      id: randomUUID(),
+      date,
+      ...(c.vendorId ? { vendorId: c.vendorId } : {}),
+      vendorName,
+      category: c.expenseCategory,
+      reference,
+      amountKobo: String(amount),
+      ...(taxAmount > 0n ? { taxAmountKobo: String(taxAmount) } : {}),
+      totalKobo: String(total),
+      ...(note ? { note } : {}),
+    };
+    return [entry("expense", value)];
+  }
+  if (operation === "void_expense") {
+    const expense = exists((book.expenses ?? []).find((e) => e.id === c.id));
+    check(!expense.voidReason, "This expense has already been voided.");
+    const value = { ...expense, voidReason: required(c.reason, "a reason for voiding the entry") };
+    return [entry("expense", value)];
+  }
   if (operation === "reverse") {
     const p = exists(payment);
     check(!p.voidReason, "This payment has already been reversed.");
@@ -270,6 +372,10 @@ export function planSalesChange(
     return [entry(payment ? "payment" : "sale", value)];
   }
   const sale = exists(book.sales.find((s) => s.id === c.id));
+  if (operation === "edit_sale") {
+    check(sale.status === "draft", "Only a draft quotation or invoice can be edited.");
+    return [entry("sale", createSale(book, c, undefined, sale))];
+  }
   function update(status: Sale["status"]) {
     const value = { ...sale, status };
     return entry("sale", value);
@@ -310,10 +416,15 @@ export function planSalesChange(
   }
   check(operation === "payment" && state.issued, "Mark the invoice as sent before recording payment.");
   const amountKobo = required(c.amountKobo, "the amount received");
+  const cash = BigInt(amountKobo);
+  const wht = c.whtWithheldKobo ? BigInt(c.whtWithheldKobo) : 0n;
+  const settled = cash + wht;
   check(
-    BigInt(amountKobo) > 0n && BigInt(amountKobo) <= state.balance,
-    "Enter a positive amount no higher than the unpaid balance.",
+    cash >= 0n && wht >= 0n && settled > 0n && settled <= state.balance,
+    "Enter a positive amount (including any withholding tax deducted) no higher than the unpaid balance.",
   );
+  const whtCreditRef = c.whtCreditRef?.trim() ?? "";
+  check(!whtCreditRef || wht > 0n, "Enter a withholding tax amount before adding a credit note reference.");
   const paidOn = required(c.paidOn, "the date received");
   check(
     calendarDate(paidOn) && paidOn >= sale.issueDate && paidOn <= today,
@@ -325,9 +436,7 @@ export function planSalesChange(
     "That reference is already recorded for this invoice.",
   );
   let n = book.payments.length + 1;
-  const takenReceipts = new Set<string>();
-  for (const s of book.sales) takenReceipts.add(normalizeRef(s.reference));
-  for (const p of book.payments) takenReceipts.add(normalizeRef(p.receipt));
+  const takenReceipts = takenReferences(book);
   let receipt: string;
   do {
     receipt = "RCT-" + paidOn.slice(0, 4) + "-" + String(n++).padStart(4, "0");
@@ -339,13 +448,17 @@ export function planSalesChange(
     paidOn,
     reference,
     receipt,
-    balanceAfterKobo: String(state.balance - BigInt(amountKobo)),
+    balanceAfterKobo: String(state.balance - settled),
+    ...(c.paymentMethod ? { paymentMethod: c.paymentMethod } : {}),
+    ...(wht > 0n ? { whtWithheldKobo: String(wht) } : {}),
+    ...(whtCreditRef ? { whtCreditRef } : {}),
   };
   return [entry("payment", value)];
 }
 
 const exemptFromByteCap = new Set<Change["operation"]>([
   "void_sale",
+  "void_expense",
   "reverse",
   "accept",
   "decline",
@@ -460,6 +573,7 @@ export async function changeSalesBook(actor: WorkspaceActor, raw: unknown) {
       items: list("item"),
       sales: list("sale"),
       payments: list("payment"),
+      expenses: list("expense"),
       ...(list("stationery")[0] ? { stationery: list("stationery")[0] } : {}),
     } as Book;
     if (!exemptFromByteCap.has(input.operation) && Buffer.byteLength(JSON.stringify(updated)) > maxBytes)

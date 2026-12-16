@@ -6785,13 +6785,35 @@ export interface BusinessSale {
      */
   lines: BusinessLine[];
   /** @pattern ^(0|[1-9][0-9]{0,17})$ */
+  subtotalKobo?: string;
+  /** @pattern ^(0|[1-9][0-9]{0,17})$ */
+  discountKobo?: string;
+  /** @maxLength 40 */
+  taxLabel?: string;
+  /** @pattern ^(0|[1-9][0-9]{0,17})$ */
+  taxAmountKobo?: string;
+  /** @pattern ^(0|[1-9][0-9]{0,17})$ */
   totalKobo: string;
+  /** @maxLength 500 */
+  notes?: string;
   status: BusinessSaleStatus;
   quoteId?: string;
   /** @maxLength 300 */
   voidReason?: string;
   documentId?: string;
 }
+
+export type BusinessPaymentPaymentMethod = typeof BusinessPaymentPaymentMethod[keyof typeof BusinessPaymentPaymentMethod];
+
+
+export const BusinessPaymentPaymentMethod = {
+  transfer: 'transfer',
+  cash: 'cash',
+  card: 'card',
+  pos: 'pos',
+  cheque: 'cheque',
+  other: 'other',
+} as const;
 
 export interface BusinessPayment {
   id: string;
@@ -6804,6 +6826,11 @@ export interface BusinessPayment {
   reference: string;
   /** @maxLength 160 */
   receipt: string;
+  paymentMethod?: BusinessPaymentPaymentMethod;
+  /** @pattern ^(0|[1-9][0-9]{0,17})$ */
+  whtWithheldKobo?: string;
+  /** @maxLength 80 */
+  whtCreditRef?: string;
   /**
      * Invoice balance when the payment was recorded. Later entries do not rewrite the receipt.
      * @pattern ^(0|[1-9][0-9]{0,17})$
@@ -6812,6 +6839,43 @@ export interface BusinessPayment {
   /** @maxLength 300 */
   voidReason?: string;
   documentId?: string;
+}
+
+export type BusinessExpenseCategory = typeof BusinessExpenseCategory[keyof typeof BusinessExpenseCategory];
+
+
+export const BusinessExpenseCategory = {
+  inventory: 'inventory',
+  supplies: 'supplies',
+  services: 'services',
+  rent: 'rent',
+  utilities: 'utilities',
+  transport: 'transport',
+  payroll: 'payroll',
+  marketing: 'marketing',
+  other: 'other',
+} as const;
+
+export interface BusinessExpense {
+  id: string;
+  /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
+  date: string;
+  vendorId?: string;
+  /** @maxLength 160 */
+  vendorName: string;
+  category: BusinessExpenseCategory;
+  /** @maxLength 80 */
+  reference: string;
+  /** @pattern ^(0|[1-9][0-9]{0,17})$ */
+  amountKobo: string;
+  /** @pattern ^(0|[1-9][0-9]{0,17})$ */
+  taxAmountKobo?: string;
+  /** @pattern ^(0|[1-9][0-9]{0,17})$ */
+  totalKobo: string;
+  /** @maxLength 300 */
+  note?: string;
+  /** @maxLength 300 */
+  voidReason?: string;
 }
 
 export interface SalesBook {
@@ -6824,6 +6888,7 @@ export interface SalesBook {
   items: BusinessItem[];
   sales: BusinessSale[];
   payments: BusinessPayment[];
+  expenses?: BusinessExpense[];
   stationery?: DocumentStationery;
 }
 
@@ -6837,6 +6902,7 @@ export const SalesChangeOperation = {
   restore: 'restore',
   new_quote: 'new_quote',
   new_invoice: 'new_invoice',
+  edit_sale: 'edit_sale',
   mark_sent: 'mark_sent',
   accept: 'accept',
   decline: 'decline',
@@ -6844,6 +6910,8 @@ export const SalesChangeOperation = {
   payment: 'payment',
   reverse: 'reverse',
   void_sale: 'void_sale',
+  add_expense: 'add_expense',
+  void_expense: 'void_expense',
   stationery: 'stationery',
   link_document: 'link_document',
 } as const;
@@ -6863,6 +6931,33 @@ export type SalesChangeItemType = typeof SalesChangeItemType[keyof typeof SalesC
 export const SalesChangeItemType = {
   product: 'product',
   service: 'service',
+} as const;
+
+export type SalesChangePaymentMethod = typeof SalesChangePaymentMethod[keyof typeof SalesChangePaymentMethod];
+
+
+export const SalesChangePaymentMethod = {
+  transfer: 'transfer',
+  cash: 'cash',
+  card: 'card',
+  pos: 'pos',
+  cheque: 'cheque',
+  other: 'other',
+} as const;
+
+export type SalesChangeExpenseCategory = typeof SalesChangeExpenseCategory[keyof typeof SalesChangeExpenseCategory];
+
+
+export const SalesChangeExpenseCategory = {
+  inventory: 'inventory',
+  supplies: 'supplies',
+  services: 'services',
+  rent: 'rent',
+  utilities: 'utilities',
+  transport: 'transport',
+  payroll: 'payroll',
+  marketing: 'marketing',
+  other: 'other',
 } as const;
 
 export interface SalesChange {
@@ -6896,9 +6991,28 @@ export interface SalesChange {
      */
   lines?: BusinessLine[];
   /** @pattern ^(0|[1-9][0-9]{0,17})$ */
+  discountKobo?: string;
+  /** @maxLength 40 */
+  taxLabel?: string;
+  /** @pattern ^(0|[1-9][0-9]{0,17})$ */
+  taxAmountKobo?: string;
+  /** @maxLength 500 */
+  notes?: string;
+  /** @pattern ^(0|[1-9][0-9]{0,17})$ */
   amountKobo?: string;
   /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
   paidOn?: string;
+  paymentMethod?: SalesChangePaymentMethod;
+  /** @pattern ^(0|[1-9][0-9]{0,17})$ */
+  whtWithheldKobo?: string;
+  /** @maxLength 80 */
+  whtCreditRef?: string;
+  vendorId?: string;
+  /** @maxLength 160 */
+  vendorName?: string;
+  expenseCategory?: SalesChangeExpenseCategory;
+  /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
+  expenseDate?: string;
   /** @maxLength 300 */
   reason?: string;
   stationery?: DocumentStationery;
@@ -6914,6 +7028,10 @@ export interface SalesSummary {
   unpaid: number;
   overdue: number;
   openQuotes: number;
+  expensesKobo?: string;
+  taxCollectedKobo?: string;
+  whtWithheldKobo?: string;
+  expenseCount?: number;
 }
 
 export type ProfileLegalForm = typeof ProfileLegalForm[keyof typeof ProfileLegalForm];

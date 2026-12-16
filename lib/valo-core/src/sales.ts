@@ -5,14 +5,46 @@ type Sale = {
   kind: "quotation" | "invoice";
   status: "draft" | "sent" | "accepted" | "declined" | "converted" | "void";
   totalKobo: string;
+  taxAmountKobo?: string | undefined;
   issueDate: string;
   dueDate: string;
 };
-type Payment = { invoiceId: string; amountKobo: string; paidOn: string; voidReason?: string | undefined };
+type Payment = {
+  invoiceId: string;
+  amountKobo: string;
+  whtWithheldKobo?: string | undefined;
+  paidOn: string;
+  voidReason?: string | undefined;
+};
+type Expense = {
+  date: string;
+  totalKobo: string;
+  voidReason?: string | undefined;
+};
+
+/** Cash received, WHT withheld, and combined settled total per invoice (excluding reversed entries). */
+export function paymentBreakdown(payments: readonly Payment[]) {
+  const breakdown = new Map<string, { cash: bigint; wht: bigint; settled: bigint }>();
+  for (const p of payments) {
+    if (p.voidReason) continue;
+    const cash = BigInt(p.amountKobo);
+    const wht = BigInt(p.whtWithheldKobo ?? "0");
+    const prev = breakdown.get(p.invoiceId) ?? { cash: 0n, wht: 0n, settled: 0n };
+    breakdown.set(p.invoiceId, {
+      cash: prev.cash + cash,
+      wht: prev.wht + wht,
+      settled: prev.settled + cash + wht,
+    });
+  }
+  return breakdown;
+}
+
+/** Combined settled total per invoice (cash received + user-recorded WHT withheld). */
 export function paymentTotals(payments: readonly Payment[]) {
   const totals = new Map<string, bigint>();
-  for (const p of payments)
-    if (!p.voidReason) totals.set(p.invoiceId, (totals.get(p.invoiceId) ?? 0n) + BigInt(p.amountKobo));
+  for (const [invoiceId, part] of paymentBreakdown(payments)) {
+    totals.set(invoiceId, part.settled);
+  }
   return totals;
 }
 export function saleBalance(sale: Sale, totals: ReadonlyMap<string, bigint>, today: string) {
@@ -39,7 +71,7 @@ export function saleBalance(sale: Sale, totals: ReadonlyMap<string, bigint>, tod
   return { issued, received, balance, overdue, label };
 }
 export function salesSummary(
-  book: { sales: readonly Sale[]; payments: readonly Payment[] },
+  book: { sales: readonly Sale[]; payments: readonly Payment[]; expenses?: readonly Expense[] | undefined },
   today: string,
   month = today.slice(0, 7),
 ) {
@@ -48,6 +80,10 @@ export function salesSummary(
     overdueAmount = 0n,
     invoiced = 0n,
     received = 0n,
+    taxCollected = 0n,
+    whtWithheld = 0n,
+    expensesTotal = 0n,
+    expenseCount = 0,
     unpaid = 0,
     overdue = 0,
     openQuotes = 0;
@@ -55,7 +91,10 @@ export function salesSummary(
     const state = saleBalance(sale, totals, today);
     if (sale.kind === "quotation" && (sale.status === "sent" || sale.status === "accepted")) openQuotes++;
     if (!state.issued) continue;
-    if (sale.issueDate.startsWith(month + "-")) invoiced += BigInt(sale.totalKobo);
+    if (sale.issueDate.startsWith(month + "-")) {
+      invoiced += BigInt(sale.totalKobo);
+      if (sale.taxAmountKobo) taxCollected += BigInt(sale.taxAmountKobo);
+    }
     if (state.balance > 0n) {
       outstanding += state.balance;
       unpaid++;
@@ -65,8 +104,18 @@ export function salesSummary(
       overdue++;
     }
   }
-  for (const p of book.payments)
-    if (!p.voidReason && p.paidOn.startsWith(month + "-")) received += BigInt(p.amountKobo);
+  for (const p of book.payments) {
+    if (p.voidReason || !p.paidOn.startsWith(month + "-")) continue;
+    received += BigInt(p.amountKobo);
+    if (p.whtWithheldKobo) whtWithheld += BigInt(p.whtWithheldKobo);
+  }
+  for (const e of book.expenses ?? []) {
+    if (e.voidReason || !e.date.startsWith(month + "-")) continue;
+    expensesTotal += BigInt(e.totalKobo);
+    expenseCount++;
+  }
+  const hasExtended =
+    book.expenses !== undefined || taxCollected > 0n || whtWithheld > 0n || expensesTotal > 0n;
   return {
     month,
     outstandingKobo: String(outstanding),
@@ -76,6 +125,14 @@ export function salesSummary(
     unpaid,
     overdue,
     openQuotes,
+    ...(hasExtended
+      ? {
+          expensesKobo: String(expensesTotal),
+          taxCollectedKobo: String(taxCollected),
+          whtWithheldKobo: String(whtWithheld),
+          expenseCount,
+        }
+      : {}),
   };
 }
 

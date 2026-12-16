@@ -35,7 +35,10 @@ export const valoBusinessRecords = pgTable(
       .on(t.workspaceId)
       .where(sql`${t.kind} = 'stationery'`),
     check("valo_business_record_revision_positive", sql`${t.revision} > 0`),
-    check("valo_business_record_kind", sql`${t.kind} IN ('contact','item','sale','payment','stationery')`),
+    check(
+      "valo_business_record_kind",
+      sql`${t.kind} IN ('contact','item','sale','payment','stationery','expense')`,
+    ),
     check(
       "valo_business_record_detail",
       sql`jsonb_typeof(${t.details}) = 'object' AND octet_length(${t.details}::text) <= 98304`,
