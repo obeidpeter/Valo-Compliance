@@ -710,9 +710,13 @@ test("product code puts no text into a page as HTML, and hands a browser HTML on
     ),
     [],
   );
-  // A reviewed file may hand a browser HTML, and the repository keeps the rule.
-  const renderer = Object.keys(RAW_HTML_ENTRIES)[0]!;
-  assert.deepEqual(rawHtmlViolations(renderer, "await page.setContent(html);\n"), []);
+  // No product file hands a browser raw HTML now (PDFs compile directly from the AST), and a
+  // reviewed entry still passes when explicitly granted.
+  assert.deepEqual(RAW_HTML_ENTRIES, {});
+  assert.deepEqual(
+    rawHtmlViolations(screen, "await page.setContent(html);\n", { [screen]: "synthetic review" }),
+    [],
+  );
   assert.deepEqual(rawHtmlReport(), []);
 });
 

@@ -121,8 +121,8 @@ test(
         await expect(page.getByLabel("Business heading")).toHaveValue("Synthetic producers");
         await expect(page.getByLabel("Typed sign-off")).toHaveValue("Example author");
         const files = page.getByTestId("private-exports");
-        await expect(files).toContainText("Making new PDF files in the background is paused.");
-        await expect(files.getByTestId("button-finished-pdf")).toHaveCount(0);
+        await expect(files).toContainText("Make a Word file or a PDF from your saved version below");
+        await expect(files.getByTestId("button-finished-pdf")).toBeVisible();
         await expect(files.getByTestId("button-print-preview")).toBeVisible();
         await files.getByTestId("button-finished-docx").click();
         const word = files.getByRole("link", { name: "Download the Word file" });
@@ -133,6 +133,18 @@ test(
         const bytes = await readFile(path);
         assertWordFileOpens(bytes);
         const xml = strFromU8(unzipSync(bytes)["word/document.xml"]!);
+        await files.getByTestId("button-finished-pdf").click();
+        const pdfLink = files.getByRole("link", { name: "Download the PDF file" });
+        await expect(pdfLink).toBeVisible({ timeout: 20000 });
+        const [pdfDownload] = await Promise.all([page.waitForEvent("download"), pdfLink.click()]);
+        const pdfPath = await pdfDownload.path();
+        assert.ok(pdfPath);
+        const pdfBytes = await readFile(pdfPath);
+        assert.equal(pdfBytes.subarray(0, 5).toString(), "%PDF-");
+        const exportedPdfText = execFileSync("pdftotext", ["-layout", "-", "-"], {
+          input: pdfBytes,
+          encoding: "utf8",
+        }).trim();
         await page.evaluate(
           "window.print = () => { document.documentElement.dataset.printRequested = 'yes' }",
         );
@@ -141,7 +153,9 @@ test(
         const printed = await browserPrint(page);
         assert.equal(printed.split("\f").length, 1, "The sign-off fits on the same page");
         assert.match(printed, /Prepared with Valo/);
+        assert.match(exportedPdfText, /Prepared with Valo/);
         assert.doesNotMatch(printed, /\bdraft\b|Your own document|From your answers|Added by Valo/i);
+        assert.doesNotMatch(exportedPdfText, /INCOMPLETE DRAFT/);
         for (const term of [
           "₦30,000.00",
           "₦45,001.50",
@@ -151,6 +165,7 @@ test(
         ]) {
           assert.ok(xml.includes(term), term);
           assert.ok(printed.replace(/\s+/g, "").includes(term.replace(/\s+/g, "")), term);
+          assert.ok(exportedPdfText.replace(/\s+/g, "").includes(term.replace(/\s+/g, "")), term);
         }
         assert.ok(!xml.includes("INCOMPLETE DRAFT"));
         assert.deepEqual([...desktop.errors, ...desktop.unknown, ...api.refused()], []);

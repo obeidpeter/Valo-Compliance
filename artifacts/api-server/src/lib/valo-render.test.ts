@@ -206,7 +206,7 @@ test("renderer rejects unknown formatting, arbitrary clause inputs and invalid d
   await assert.rejects(() => renderDocument(dates, "docx", 1));
 });
 
-test("PDFs share one browser, render in isolated contexts and never exceed five at once", async () => {
+test("PDFs render in isolated AST contexts without launching a browser and never exceed five at once", async () => {
   const { rendererStatistics, closeRenderer } = await import("./valo-render");
   const { execFile } = await import("node:child_process");
   const { mkdtemp, rm, writeFile } = await import("node:fs/promises");
@@ -239,7 +239,7 @@ test("PDFs share one browser, render in isolated contexts and never exceed five 
     await rm(directory, { recursive: true, force: true });
   }
   const after = rendererStatistics();
-  assert.equal(after.launches - before.launches, 1, "one browser served every render");
+  assert.equal(after.launches - before.launches, 0, "pure-Node AST renderer launches zero browsers");
   assert.ok(after.peakParallel <= 5, `peak ${after.peakParallel}`);
   await closeRenderer();
 });
@@ -506,6 +506,23 @@ test("the twelve question forms' printed HTML is pinned with the render version 
     assert.equal(createHash("sha256").update(html).digest("hex"), PRINTED_V1_HTML[id], id);
   }
   assert.equal(RENDER_VERSION, "manual-draft-8");
+});
+test("pure-Node AST PDF renderer produces valid PDF buffers for all twelve guided forms without launching a browser", async () => {
+  const { rendererStatistics } = await import("./valo-render");
+  const before = rendererStatistics();
+  for (const id of GUIDED_TEMPLATE_IDS) {
+    const pdf = await renderDocument(
+      { title: GUIDED_SPECS_V1[id].title, content: compileGuidedContent(completeGuidedTestData(id)) },
+      "pdf",
+      3,
+      "business_finished",
+    );
+    assert.equal(Buffer.from(pdf).subarray(0, 5).toString(), "%PDF-", `${id} PDF header`);
+    assert.ok(pdf.length > 1500, `${id} non-empty PDF (${pdf.length} bytes)`);
+    assert.ok(Buffer.from(pdf).includes(Buffer.from("%%EOF")), `${id} PDF EOF marker`);
+  }
+  const after = rendererStatistics();
+  assert.equal(after.launches - before.launches, 0, "zero browser launches");
 });
 test("a form's headings print as headings and its table's header row repeats on each page, in HTML and Word, with every text escaped", async () => {
   const blocks: PrintedBlock[] = [

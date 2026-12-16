@@ -14,7 +14,7 @@ import {
 } from "docx";
 import { STATIONERY_COLOURS, type Stationery } from "@workspace/valo-core/sales";
 import { logoPng } from "./stationery-logo";
-import { chromium, type Browser, type BrowserContext } from "playwright";
+import { renderAstPdf } from "./pdf-ast-renderer";
 import { documentInput } from "./valo-validation";
 import {
   DRAFT_NOTICE,
@@ -29,10 +29,9 @@ import {
   printedPage,
   usesFormLayout,
   type PrintedBlock,
+  type PrintedPage,
   type RenderMode,
 } from "@workspace/valo-core/printed-page";
-import { chromiumLaunchPath } from "../platform/chromium";
-import { allows } from "../platform/profile-capabilities";
 
 export {
   DRAFT_NOTICE,
@@ -308,7 +307,7 @@ export async function renderDocument(
       }),
     );
   }
-  return renderPdf(buildControlledHtml(content, page, mode), notice);
+  return renderPdf(page, content.formatting, mode);
 }
 /** The blocks as Word prints them: a heading in Word's own heading style, and a table's header row
  * marked to repeat at the top of each page. Two tables in a row are kept apart by an empty paragraph,
@@ -402,116 +401,47 @@ export function docxBlocks(
   }
   return children;
 }
-async function closeWithTimeout(close: () => Promise<void>, timeoutMs = 5_000) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    await Promise.race([
-      close(),
-      new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, timeoutMs);
-        timer.unref();
-      }),
-    ]);
-  } catch {
-    // Best-effort cleanup; ignore errors from already-closed or disconnected Chromium instances.
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
-}
-async function renderPdf(html: string, notice: string) {
+async function renderPdf(
+  page: PrintedPage,
+  formatting: { font: "sans" | "serif"; accent: "forest" | "charcoal" },
+  mode: RenderMode,
+) {
   await acquirePdfSlot();
-  let context: BrowserContext | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let timedOut = false;
-  // A hung render rejects, closes its context, and evicts any wedged shared browser;
-  // racing sharedBrowser/newContext against the timeout guarantees a wedged Chromium IPC
-  // can never leak a PDF slot or context.
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
-      timedOut = true;
-      void context?.close().catch(() => {
-        // Expected if the browser already closed or disconnected before the render timeout fired.
-      });
-      void evictRenderer();
       reject(new Error("PDF_RENDER_TIMEOUT"));
     }, RENDER_TIMEOUT_MS);
+    timer.unref();
   });
   const renderTask = (async () => {
-    const browser = await sharedBrowser();
-    if (timedOut) throw new Error("PDF_RENDER_TIMEOUT");
-    const created = await browser.newContext({ javaScriptEnabled: false, serviceWorkers: "block" });
-    if (timedOut) {
-      await closeWithTimeout(() => created.close());
-      throw new Error("PDF_RENDER_TIMEOUT");
-    }
-    context = created;
-    await created.route("**/*", (route) => route.abort("blockedbyclient"));
-    const page = await created.newPage();
-    await page.setContent(html, { waitUntil: "load", timeout: 15000 });
-    return await page.pdf({
-      format: "A4",
-      printBackground: true,
-      displayHeaderFooter: true,
-      headerTemplate: `<div style="font-size:7px;width:100%;text-align:center">${escapeHtml(notice)}</div>`,
-      footerTemplate:
-        '<div style="font-size:8px;width:100%;text-align:center">Valo · <span class="pageNumber"></span> / <span class="totalPages"></span></div>',
-      margin: { top: "25mm", bottom: "20mm", left: "18mm", right: "18mm" },
-    });
+    // Yield once before CPU-bound PDF stream serialization so concurrent requests stay responsive.
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    return renderAstPdf(page, formatting, mode);
   })();
   // Attach a catch handler so a late rejection after timeout never becomes an unhandledRejection.
-  renderTask.catch(() => {});
+  renderTask.catch(() => {
+    // Timeout already rejected the caller; ignore late settlement.
+  });
   try {
     return await Promise.race([renderTask, timeout]);
   } finally {
-    try {
-      clearTimeout(timer);
-      if (context) await closeWithTimeout(() => context!.close());
-    } finally {
-      releasePdfSlot();
-    }
+    if (timer) clearTimeout(timer);
+    releasePdfSlot();
   }
 }
 
 /*
- * One shared Chromium per process instead of one launch per PDF. Each PDF still gets
- * a fresh, isolated context with JavaScript disabled and all network blocked. At most
- * MAX_PARALLEL_PDF render at once. A crashed or disconnected browser is replaced on
- * the next render, and an idle browser closes itself so short-lived processes exit.
+ * Bounded pure-Node AST PDF rendering: at most MAX_PARALLEL_PDF documents serialize at once,
+ * with zero headless browser processes launched. Each render uses an isolated PDFDocument instance.
  */
 const MAX_PARALLEL_PDF = 5;
 const RENDER_TIMEOUT_MS = 45_000;
-let browserPromise: Promise<Browser> | undefined;
-let idleTimer: ReturnType<typeof setTimeout> | undefined;
 let renderingSlots = 0;
 const statistics = { launches: 0, peakParallel: 0 };
 const waitingForSlot: Array<() => void> = [];
 
-function sharedBrowser(): Promise<Browser> {
-  if (browserPromise) return browserPromise;
-  statistics.launches++;
-  const launching = chromium.launch({
-    ...chromiumLaunchPath(),
-    headless: true,
-    timeout: 15000,
-  });
-  browserPromise = launching;
-  launching.then(
-    (browser) =>
-      browser.on("disconnected", () => {
-        if (browserPromise === launching) browserPromise = undefined;
-      }),
-    () => {
-      if (browserPromise === launching) browserPromise = undefined;
-    },
-  );
-  return launching;
-}
-
 async function acquirePdfSlot(): Promise<void> {
-  if (idleTimer) {
-    clearTimeout(idleTimer);
-    idleTimer = undefined;
-  }
   if (renderingSlots < MAX_PARALLEL_PDF) {
     renderingSlots++;
     statistics.peakParallel = Math.max(statistics.peakParallel, renderingSlots);
@@ -525,63 +455,12 @@ function releasePdfSlot(): void {
   const next = waitingForSlot.shift();
   if (next) return next();
   renderingSlots--;
-  if (renderingSlots === 0) {
-    const idleCloseMs = allows("customer-features") && !allows("development-tooling") ? 30_000 : 1_000;
-    idleTimer = setTimeout(() => {
-      idleTimer = undefined;
-      void closeRenderer();
-    }, idleCloseMs);
-    idleTimer.unref();
-  }
 }
 
-function forceKillBrowser(browser: Browser) {
-  const maybe = browser as unknown as { process?: () => { kill?: (signal?: string) => void } | null };
-  try {
-    maybe.process?.()?.kill?.("SIGKILL");
-  } catch {
-    // Process already exited.
-  }
-}
-async function closeSharedBrowser(forceKillOnTimeout: boolean): Promise<void> {
-  const pending = browserPromise;
-  browserPromise = undefined;
-  if (!pending) return;
-  let browser: Browser | undefined;
-  try {
-    browser = await pending;
-  } catch {
-    return;
-  }
-  let closed = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    await Promise.race([
-      browser.close().then(() => {
-        closed = true;
-      }),
-      new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, 5_000);
-        timer.unref();
-      }),
-    ]);
-  } catch {
-    // Expected when the browser already exited or failed to launch.
-  } finally {
-    if (timer) clearTimeout(timer);
-    if (!closed && forceKillOnTimeout) forceKillBrowser(browser);
-  }
-}
-function evictRenderer(): Promise<void> {
-  return closeSharedBrowser(true);
-}
+/** No-op lifecycle hook retained for worker shutdown and test compatibility (zero browser processes). */
+export async function closeRenderer(): Promise<void> {}
 
-/** Closes the shared browser, for worker shutdown and idle processes. */
-export async function closeRenderer(): Promise<void> {
-  return closeSharedBrowser(false);
-}
-
-/** Browser launches and peak concurrent renders in this process, for tests and diagnostics. */
+/** Browser launches (always 0 with the AST renderer) and peak concurrent renders in this process. */
 export function rendererStatistics() {
   return { ...statistics };
 }

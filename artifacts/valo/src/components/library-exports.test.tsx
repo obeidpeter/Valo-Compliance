@@ -93,7 +93,7 @@ test("an empty business library says no export is ready yet", () => {
   assert.ok(!html.includes("Made from template"), html);
 });
 
-test("a paused web release keeps Word exports, ready downloads and printing available without offering background PDF or workspace exports", () => {
+test("a paused web release keeps Word and PDF exports, ready downloads and printing available without offering background workspace archive exports", () => {
   const previous = process.env.NEXT_PUBLIC_VALO_WORKER_PAUSED;
   try {
     const client = new QueryClient();
@@ -145,14 +145,16 @@ test("a paused web release keeps Word exports, ready downloads and printing avai
       );
     process.env.NEXT_PUBLIC_VALO_WORKER_PAUSED = "true";
     const paused = draw();
-    assert.match(paused, /Making new PDF files in the background is paused/);
+    assert.match(paused, /Make a Word file or a PDF from your saved version below/);
     assert.match(paused, /preparation paused/);
     assert.match(paused, /button-print-preview/);
     assert.match(paused, /button-finished-docx/);
     assert.match(paused, /button-draft-docx/);
-    assert.equal((paused.match(/Make it again/g) ?? []).length, 1);
+    assert.match(paused, /button-finished-pdf/);
+    assert.match(paused, /button-draft-pdf/);
+    assert.equal((paused.match(/Make it again/g) ?? []).length, 2);
     assert.ok(paused.includes(`href="${ready.downloadUrl}"`));
-    assert.doesNotMatch(paused, /button-(?:draft|finished)-pdf|button-request-workspace-export/);
+    assert.doesNotMatch(paused, /button-request-workspace-export/);
     assert.match(paused, /Preparing new workspace exports is paused/);
     process.env.NEXT_PUBLIC_VALO_WORKER_PAUSED = "false";
     const running = draw();

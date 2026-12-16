@@ -14,12 +14,12 @@ export function assertExportWorkerAvailable() {
     );
 }
 
-/** Word files render inline without Chromium; PDF files require the supervised background worker. */
+/** Word and AST-rendered PDF files both render inline without Chromium or a background worker. */
 export function assertDocumentExportFormatAvailable(format: string | undefined) {
-  if (workerPaused() && format !== "docx")
+  if (workerPaused() && format !== "docx" && format !== "pdf")
     throw new ValoProblem(
       503,
-      "Making new PDF files is paused while the background worker is off. Make a Word file instead, or use Print preview.",
+      "Choose a Word or PDF file to export directly while background jobs are paused.",
     );
 }
 

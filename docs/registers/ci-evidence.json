@@ -1202,8 +1202,8 @@
       "requirement": "NFR-004",
       "job": "foundation",
       "file": "artifacts/api-server/src/lib/valo-render.test.ts",
-      "test": "PDFs share one browser, render in isolated contexts and never exceed five at once",
-      "proves": "Seven PDFs rendered at once share one browser, each holds only its own content, and no more than five render at the same time."
+      "test": "PDFs render in isolated AST contexts without launching a browser and never exceed five at once",
+      "proves": "Seven PDFs rendered at once compile directly from the PrintedPage AST without launching a browser, each holds only its own content, and no more than five render at the same time."
     },
     {
       "requirement": "NFR-004",

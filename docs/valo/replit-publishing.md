@@ -139,7 +139,7 @@ In the source-only project open **Tools → Publishing → Advanced settings** a
 
 The launcher supplies `VALO_WORKER_TOPOLOGY=replit-autoscale-web` and `VALO_WORKER_REPLICAS=0`. Omit the worker health port and supervisor monitoring settings. Use the same restricted database logins, production storage, public and private sign-in settings, origin, proxy ranges and production identity checks as the rest of this runbook. The deployed API's health endpoint is the uptime probe. The private rehearsal keeps customer traffic closed until the recorded public launch approval and corresponding database identity pass verification.
 
-Test visitors browsing the published catalogue, authenticated customers creating a draft and downloading an inline Word (`.docx`) file or retrieving existing files, and the editor's print preview. With the worker paused, confirm that attempting a new background PDF or workspace archive export returns 503 without creating a queued worker job. Before choosing Public and pressing Publish, verify the account billing condition and the public launch checks in section 6.
+Test visitors browsing the published catalogue, authenticated customers creating a draft and downloading inline Word (`.docx`) and PDF (`.pdf`) files or retrieving existing files, and the editor's print preview. With the worker paused, confirm that attempting a new background workspace archive export returns 503 without creating a queued worker job. Before choosing Public and pressing Publish, verify the account billing condition and the public launch checks in section 6.
 
 ### Reserved VM with an active worker
 
