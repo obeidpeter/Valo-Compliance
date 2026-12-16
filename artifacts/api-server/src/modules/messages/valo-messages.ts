@@ -1,9 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { valoMessages, valoSafetySwitches, type db } from "@workspace/db";
 import { MESSAGE_KINDS, type MessageKind } from "./message-policy";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Whether a migration's tables are there: `probe` answers one row whose `present` says so, from
+ * `to_regclass`, which finds a table by the name a query would find it under. The module's readiness
+ * checks each pass their own probe.
+ */
+export async function tablesPresent(tx: Pick<Tx, "execute">, probe: SQL) {
+  const [row] = (await tx.execute<{ present: boolean }>(probe)).rows;
+  return row?.present === true;
+}
 
 /**
  * Whether the messages migration has reached this database: whether `valo_messages` is there, by the name a
@@ -12,10 +23,7 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
  * everything else carries on.
  */
 export async function messagesReady(tx: Pick<Tx, "execute">) {
-  const [table] = (
-    await tx.execute<{ present: boolean }>(sql`select to_regclass('valo_messages') is not null as present`)
-  ).rows;
-  return table?.present === true;
+  return tablesPresent(tx, sql`select to_regclass('valo_messages') is not null as present`);
 }
 
 /** Whether staff have paused every message (the safety switch `messages`): a paused message waits. */

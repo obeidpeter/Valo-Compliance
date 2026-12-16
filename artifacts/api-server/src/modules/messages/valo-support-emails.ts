@@ -14,12 +14,7 @@ import { trustedSiteOrigin } from "../../platform/site-origin";
 import { environment } from "../../platform/settings";
 import { ENQUIRY_WAIT_HOURS } from "../operations";
 import { activeStaffAssignment } from "../staff";
-import {
-  configuredMessageSender,
-  offerToSender,
-  STAND_IN_SENDER,
-  type MessageSender,
-} from "./message-sender";
+import { configuredMessageSender, logStatus, offerToSender, type MessageSender } from "./message-sender";
 import { accessReplyMessage, supportDigestMessage, type ComposedMessage } from "./message-text";
 import {
   accessRepliesAllowed,
@@ -30,7 +25,7 @@ import {
   messageRetryAt,
   supportDigestDay,
 } from "./message-policy";
-import { messagesPaused } from "./valo-messages";
+import { messagesPaused, tablesPresent } from "./valo-messages";
 import { isDelivery, type Delivery } from "./email-events";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -50,12 +45,7 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
  * reply is still saved on its case.
  */
 export async function supportEmailsReady(tx: Pick<Tx, "execute">) {
-  const [table] = (
-    await tx.execute<{ present: boolean }>(
-      sql`select to_regclass('valo_support_emails') is not null as present`,
-    )
-  ).rows;
-  return table?.present === true;
+  return tablesPresent(tx, sql`select to_regclass('valo_support_emails') is not null as present`);
 }
 
 /**
@@ -422,10 +412,7 @@ export async function supportEmailsOf(tx: Pick<Tx, "execute" | "select">, caseId
     // Every email on a case is a reply, which the table holds to its staff message.
     if (!row.supportMessageId) continue;
     states.set(row.supportMessageId, {
-      status:
-        row.status === "accepted" && row.sender === STAND_IN_SENDER
-          ? "recorded"
-          : (row.status as Exclude<SupportEmailState["status"], "recorded">),
+      status: logStatus(row) as SupportEmailState["status"],
       reason: row.reason,
       delivery: row.delivery && isDelivery(row.delivery) ? row.delivery : null,
       deliveryAt: row.deliveryReportedAt?.toISOString() ?? null,

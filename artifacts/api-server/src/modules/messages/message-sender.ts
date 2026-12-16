@@ -13,9 +13,9 @@ export type { MessageSender, OutgoingMessage, SenderAnswer } from "./sender-type
 export const STAND_IN_SENDER = "stand-in";
 
 /**
- * What a message's state is called in the workspace's log. A message a sender took is `accepted`, which
- * never means delivered: nothing here records a delivery. One the stand-in took was sent to no one, so the
- * log calls it `recorded`, and a reader cannot take it for an email that went.
+ * What a message's state is called in the workspace's log, and a support email's on its case. A message a
+ * sender took is `accepted`, which never means delivered: nothing here records a delivery. One the stand-in
+ * took was sent to no one, so it is called `recorded`, and a reader cannot take it for an email that went.
  */
 export function logStatus(row: { status: string; sender: string | null }) {
   return row.status === "accepted" && row.sender === STAND_IN_SENDER ? "recorded" : row.status;
