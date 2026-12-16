@@ -27,3 +27,4 @@ never edited after acceptance; a later record supersedes an earlier one.
 | [0020](0020-owner-signed-checker-rules.md) | Owner sign-off for requirements-checker rules | Accepted |
 | [0021](0021-standing-daily-drafting-allowance.md) | A standing daily allowance for customers' drafting | Accepted under the owner's delegation; no amount recorded |
 | [0022](0022-cached-read-routes-added-since-0019.md) | Eight more read routes reuse a passed sign-in check | Accepted, as the record of changes already made |
+| [0023](0023-pdfs-drawn-with-pdfkit.md) | PDFs are drawn in Node with PDFKit, not printed by Chromium | Accepted, as the record of a change already made |

@@ -48,7 +48,7 @@
       "bears_on": [
         "SEC-003"
       ],
-      "control": "Output is encoded where it is used: React escapes each text as it draws it, the API writes its answers as JSON, the database driver binds every value, and the PDF renderer escapes each text as it builds a page.",
+      "control": "Output is encoded where it is used: React escapes each text as it draws it, the API writes its answers as JSON, the database driver binds every value, and the PDF renderer draws each text as text, reading none of it as markup.",
       "code": [
         "artifacts/api-server/src/lib/valo-render.ts",
         "lib/db/src/index.ts"
@@ -75,7 +75,7 @@
       "bears_on": [
         "SEC-003"
       ],
-      "control": "The web app draws every text through React, which encodes it for HTML text and attributes. The API answers only in JSON. The PDF renderer escapes each text, and Word files are written through the docx library or, for a staff library entry made from text, with each text escaped. A header Valo writes, such as a download's file name, is made from its own identifiers.",
+      "control": "The web app draws every text through React, which encodes it for HTML text and attributes. The API answers only in JSON. The PDF renderer draws each text as text, reading none of it as markup, and Word files are written through the docx library or, for a staff library entry made from text, with each text escaped. A header Valo writes, such as a download's file name, is made from its own identifiers.",
       "code": [
         "artifacts/api-server/src/lib/valo-render.ts",
         "artifacts/api-server/src/platform/security-headers.ts#securityHeaders"
@@ -295,7 +295,7 @@
         "SEC-003",
         "SEC-004"
       ],
-      "control": "Text is limited before it reaches a context that could act on it: the schemas cap each text's length, a NUL character is refused, the renderer escapes text and loads nothing, and the SQL driver binds it.",
+      "control": "Text is limited before it reaches a context that could act on it: the schemas cap each text's length, a NUL character is refused, the PDF renderer draws text as text and loads nothing, and the SQL driver binds it.",
       "code": [
         "artifacts/api-server/src/platform/request-complexity.ts",
         "artifacts/api-server/src/lib/valo-render.ts"
@@ -350,7 +350,7 @@
         "SEC-003",
         "SEC-004"
       ],
-      "control": "Valo calls out only to addresses it chooses, among them the payment, email and AI providers' fixed addresses, the identity provider's frontend API through Valo's own proxy, private storage named in its settings, and official sources at https addresses on the policy's hosts. The PDF renderer refuses every request a document's text could make.",
+      "control": "Valo calls out only to addresses it chooses, among them the payment, email and AI providers' fixed addresses, the identity provider's frontend API through Valo's own proxy, private storage named in its settings, and official sources at https addresses on the policy's hosts. The PDF renderer makes no request: it draws a document's text as text.",
       "code": [
         "artifacts/api-server/src/modules/commerce/valo-paystack-contract.ts#PAYSTACK_API",
         "artifacts/api-server/src/middlewares/clerkProxyMiddleware.ts",
@@ -827,7 +827,7 @@
       "bears_on": [
         "SEC-003"
       ],
-      "control": "The web app draws every text through React. The linter refuses raw HTML in JSX, and a repository rule refuses HTML put into a page outside the two reviewed places. Markup saved through the API is drawn as text on every screen that shows it.",
+      "control": "The web app draws every text through React. The linter refuses raw HTML in JSX, and a repository rule refuses HTML put into a page anywhere in product code, where its list of reviewed places is now empty. Markup saved through the API is drawn as text on every screen that shows it.",
       "code": [
         ".oxlintrc.json",
         "scripts/src/valo/architecture-check.ts#RAW_HTML_ENTRIES"

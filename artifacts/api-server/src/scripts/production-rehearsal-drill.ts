@@ -27,7 +27,8 @@ const env: NodeJS.ProcessEnv = {
   DATABASE_URL: `postgresql://${user}@localhost:58464/valo_rehearsal?host=${encodeURIComponent(directory)}`,
 };
 const options = { env, cwd: root, maxBuffer: 2000000 };
-// The renderer's browser as this machine has it, and nothing else of the drill's own environment.
+// The Chromium this machine would launch, for the probe to name, and nothing else of the drill's own
+// environment. The renderer itself draws the PDF without a browser.
 const browserEnv = Object.fromEntries(
   ["CHROMIUM_EXECUTABLE_PATH", "PLAYWRIGHT_BROWSERS_PATH"].flatMap((name) =>
     process.env[name] ? [[name, process.env[name]]] : [],
@@ -250,8 +251,8 @@ try {
   report.owningLoginRefused = true;
   report.phase = "host-compatibility";
   // OPS-007's checks that need no network, by the built command on this machine, in this profile's own
-  // configuration and on the API's login (docs/architecture/host-compatibility.md): the renderer's browser
-  // prints a PDF, and the database's limit holds every connection the deployment may open.
+  // configuration and on the API's login (docs/architecture/host-compatibility.md): the renderer prints a
+  // PDF, and the database's limit holds every connection the deployment may open.
   const probe = await exec(
     process.execPath,
     [join(root, "artifacts/api-server/dist/host-compatibility.mjs"), "--only", "browser,database"],

@@ -265,7 +265,8 @@ export const SETTINGS = {
   },
   CHROMIUM_EXECUTABLE_PATH: {
     group: "Files and exports",
-    description: "Chromium used to render PDFs.",
+    description:
+      "Chromium that reads an official source's page served as HTML, and that the browser tests launch. PDFs are drawn without it.",
     example: "/repl/tools/bin/chromium",
   },
   VALO_EXPORT_RETENTION_DAYS: {

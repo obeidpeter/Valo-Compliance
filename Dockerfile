@@ -60,7 +60,8 @@ WORKDIR /repo/artifacts/api-server
 COPY --from=api-build /repo/node_modules /repo/node_modules
 COPY --from=api-build /repo/artifacts/api-server/package.json ./
 COPY --from=api-build /repo/artifacts/api-server/node_modules ./node_modules
-# Chromium and its system libraries for PDF rendering, matching the locked Playwright, installed before
+# Chromium and its system libraries, matching the locked Playwright, for reading an official source's page,
+# and Poppler for reading PDFs; the API draws its own PDFs in Node and needs neither. Installed before
 # copying compiled app bundles/migrations/docs so application code edits reuse this cached image layer.
 RUN node node_modules/playwright/cli.js install --with-deps chromium \
  && apt-get update && apt-get install -y --no-install-recommends poppler-utils \

@@ -66,7 +66,8 @@ export function escapeHtml(text: string) {
     (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!,
   );
 }
-/** The blocks' HTML, as the page and the PDF print them. Every text is escaped. */
+/** The blocks' HTML, which `controlledHtml` gives the tests; no file is printed from it, since the PDF is
+ * drawn from the page's description. Every text is escaped. */
 /**
  * A table's cell that holds only an amount in naira or another number, of a length a column can
  * hold: it prints whole, on one line, so that no reader takes part of it for all of it (EDT-006).

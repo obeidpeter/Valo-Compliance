@@ -304,7 +304,7 @@ test(
         },
       );
       await t.test(
-        "real Chromium PDF is A4, multipage and text-readable with the same revision and naira glyph",
+        "real PDF is A4, multipage and text-readable with the same revision and naira glyph",
         async () => {
           const job = await requestExport(a, doc.id, randomUUID(), { ...request, format: "pdf" });
           pdfId = job.id;
@@ -316,7 +316,8 @@ test(
           const { stdout: info } = await promisify(execFile)("pdfinfo", [pdfPath]);
           assert.match(info, /Page size:\s+[\d.]+\s+x\s+[\d.]+\s+pts \(A4\)/i);
           const dimensions = info.match(/Page size:\s+([\d.]+)\s+x\s+([\d.]+)/)!;
-          // Chromium's CSS-to-PDF point rounding is below 1.5pt; do not mistake it for a different paper size.
+          // The renderer draws A4 at 595.28 by 841.89 points; the margin allows for a reader's rounding and
+          // admits no other paper size.
           assert.ok(
             Math.abs(Number(dimensions[1]) - 595.28) < 1.5 && Math.abs(Number(dimensions[2]) - 841.89) < 1.5,
           );

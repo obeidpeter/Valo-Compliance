@@ -118,7 +118,7 @@
       "job": "foundation",
       "file": "scripts/src/valo/architecture-check.test.ts",
       "test": "product code puts no text into a page as HTML, and hands a browser HTML only where it is reviewed (SEC-003)",
-      "proves": "The raw-html repository rule fails on assigning innerHTML or outerHTML, insertAdjacentHTML, createContextualFragment, document.write, setContent and srcDoc in product code outside its two reviewed places, and the repository has none."
+      "proves": "The raw-html repository rule fails on assigning innerHTML or outerHTML, insertAdjacentHTML, createContextualFragment, document.write, setContent and srcDoc in product code, where its list of reviewed places is now empty, and the repository has none."
     },
     {
       "requirement": "SEC-003",
@@ -565,7 +565,7 @@
       "requirement": "EDP-008",
       "job": "foundation",
       "file": "artifacts/api-server/src/modules/publication/operational-export-inspection.test.ts",
-      "test": "actual DOCX and Chromium PDF preserve the complete exact candidate and required notices",
+      "test": "actual DOCX and PDF preserve the complete exact candidate and required notices",
       "proves": "A template's DOCX and PDF exports keep its complete text together with the AI-review disclosure, scope, limitations and source-check date, checked against the text read back from both files."
     },
     {
@@ -1209,7 +1209,7 @@
       "requirement": "NFR-004",
       "job": "foundation",
       "file": "artifacts/api-server/src/modules/publication/operational-export-inspection.test.ts",
-      "test": "actual DOCX and Chromium PDF preserve the complete exact candidate and required notices",
+      "test": "actual DOCX and PDF preserve the complete exact candidate and required notices",
       "proves": "Read back from each file, a template's DOCX and PDF exports both hold its complete text and required notices, so the two formats are compared with the source and each other."
     },
     {
@@ -3303,7 +3303,7 @@
       "job": "foundation",
       "file": "artifacts/api-server/src/lib/valo-render.test.ts",
       "test": "controlled HTML treats markup, local-file and metadata addresses as inert text",
-      "proves": "In the HTML that PDFs are printed from, script and image tags in a document's title and text, including ones aimed at a cloud metadata address and an outside URL, do not appear as tags, a script tag appears escaped, and the page's content security policy includes default-src 'none'."
+      "proves": "In the controlled HTML the renderer builds, which no PDF is printed from since pull request 384, script and image tags in a document's title and text, including ones aimed at a cloud metadata address and an outside URL, do not appear as tags, a script tag appears escaped, and the page's content security policy includes default-src 'none'."
     },
     {
       "requirement": "EDT-009",
@@ -4514,7 +4514,7 @@
       "job": "foundation",
       "file": "artifacts/api-server/src/lib/valo-render.test.ts",
       "test": "controlled HTML treats markup, local-file and metadata addresses as inert text",
-      "proves": "In the HTML the renderer builds for PDFs, script tags and an image tag pointing at the cloud metadata address in a document's title and text leave no <script> or <img markup, a script tag appears escaped, and the content security policy includes default-src 'none'."
+      "proves": "In the controlled HTML the renderer builds, which no PDF is printed from since pull request 384, script tags and an image tag pointing at the cloud metadata address in a document's title and text leave no <script> or <img markup, a script tag appears escaped, and the content security policy includes default-src 'none'."
     },
     {
       "requirement": "SEC-004",
@@ -7285,8 +7285,8 @@
       "requirement": "OPS-007",
       "job": "foundation",
       "file": "artifacts/api-server/src/modules/compatibility/host-compatibility.test.ts",
-      "test": "the browser check prints the synthetic page to PDF, says which browser it used, and reports a failure by its code alone",
-      "proves": "The probe's browser check passes only when the renderer returns a PDF for its synthetic page, tells the configured browser, Replit's and Playwright's apart, reports a failed render by its code or kind and never its message, and closes the renderer's browser after each check."
+      "test": "the browser check prints the synthetic page to PDF, names the Chromium this host would launch, and reports a failure by its code alone",
+      "proves": "The probe's browser check passes only when the renderer returns a PDF for its synthetic page, names which Chromium this host would launch for the source reader (the configured one, Replit's or Playwright's), which the PDF does not use, reports a failed render by its code or kind and never its message, and calls the renderer's close hook after each check."
     },
     {
       "requirement": "OPS-007",

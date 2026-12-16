@@ -58,8 +58,10 @@ generic scans are not independent security acceptance."
   - The web app draws every text through React. Nothing in it uses `dangerouslySetInnerHTML`,
     `innerHTML` or an HTML sanitiser.
   - A guide's links are made only from https addresses among its verified sources.
-  - The PDF is drawn from HTML in which every text is escaped, with scripts off and every request the
-    page makes refused. The Word file is built by a library that escapes its text.
+  - The PDF is drawn in Node by PDFKit from the page's description (since the owner's pull request 384
+    of 16 December 2026; before it, Chromium printed HTML in which every text was escaped, with scripts
+    off and every request the page made refused): it reads no HTML, runs no script and makes no request.
+    The Word file is built by a library that escapes its text.
   - Tested: the renderer's tests store markup, local-file and metadata addresses in a document, and
     find them inert in the PDF and the Word file.
   - Not tested: no test stores markup through the API and then draws it on a screen.
@@ -171,8 +173,9 @@ The payloads live in one test-support list. They cover:
   with the reason beside them.
 - **A repository rule, `raw-html`.** In product code, the run fails on assigning `innerHTML` or
   `outerHTML`, on calling `insertAdjacentHTML`, `document.write` or `createContextualFragment`, and
-  on a `srcdoc`. The API's PDF renderer, whose tests escape every text, is the one place allowed to
-  hand a browser HTML (`setContent`).
+  on a `srcdoc`. No place may hand a browser HTML (`setContent`): the API's PDF renderer, the last
+  place allowed to, draws its PDF in Node since pull request 384, and the rule's list of reviewed places
+  is empty.
 - **A repository rule, `raw-sql`.** The run fails on `sql.raw`, and on a database query whose text is
   built while the program runs (a template with substitutions, or a joined string). The exceptions
   are reviewed entries, each with the reason its text cannot come from a request.
@@ -238,9 +241,9 @@ The payloads live in one test-support list. They cover:
   elsewhere and passed by name is not read. Its review lists 25 files and the 43 texts they build, none
   of them a customer's route: the AI ledger's checked schema name, the recovery tools' fixed tables,
   development databases with random names, and operator commands that apply committed migrations.
-- **Slice 3: what the HTML rule reviews.** Two places hand a browser HTML: the PDF renderer, which
-  escapes every text, and the reader of an official source's page, with scripts off and every request
-  refused.
+- **Slice 3: what the HTML rule reviews.** Two places handed a browser HTML: the PDF renderer, which
+  escaped every text, and the reader of an official source's page, with scripts off and every request
+  refused. Both have left the list since, the renderer with pull request 384, and it is empty.
 - **Afterwards: a page closed in mid-answer.** The stored-markup test once stopped with "Route is
   already handled!", on a local run of a later change that touches neither the test nor its harness.
   Run again on the same commit, it passed.

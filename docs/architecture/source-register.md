@@ -208,8 +208,8 @@ Slice 4:
   what came of it. The database takes one only on open review work of a template or guide, only from an
   active Content editor, one at a time for a row, and dates it itself. It never changes who asked, for
   which row or when, never changes a finished request, and never removes one.
-- The worker runs the requests, one a minute, as its own scheduled task (`preparations`), because the
-  preparer renders the candidate's Word and PDF files and the worker is where the renderer runs. A run
+- The worker runs the requests, one a minute, as its own scheduled task (`preparations`); the preparer
+  renders the candidate's Word and PDF files there. A run
   takes a lease of 15 minutes and stops after 10 (`PREPARATION_TIMEOUT`), so a run that hangs neither
   holds the worker nor lets another run claim the request, and a request is tried at most three times.
 - Each run takes a fresh copy of the AI provider's terms, as the `capture-provider-terms` command does:

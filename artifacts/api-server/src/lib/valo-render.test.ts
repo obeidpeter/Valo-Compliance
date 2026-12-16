@@ -163,7 +163,8 @@ test("a customer's own document prints 'Saved version', its fields by the editor
     assert.ok(other.includes("<p>Valo · Saved revision 7</p>"), mode);
     assert.ok(!other.includes(DRAFT_NOTICE), mode);
   }
-  // The Word file says the same as the page the PDF is printed from.
+  // The Word file says the same as the controlled HTML; both come from the page's description, which the
+  // PDF is drawn from too.
   const xml = strFromU8(unzipSync(await renderDocument(input, "docx", 7))["word/document.xml"]!);
   const text = xml.replace(/<[^>]+>/g, "");
   for (const part of ["Issued by: Synthetic issuer", "Issue date: 21 Nov 2026", "Valo · Saved version 7"])
@@ -246,10 +247,11 @@ test("PDFs render in isolated AST contexts without launching a browser and never
 });
 
 test("no PDF line is cut in two at a page break", async () => {
-  // Chromium prints the part of a line that crosses a page's content edge again at the top of
-  // the next page, as a sliver of glyphs a reader extracts as text. With the font's own line
-  // height this happened at some breaks (TPL-22 among the operational forms). Each document here
-  // starts with one more short paragraph, so its page breaks fall somewhere else in its lines.
+  // Chromium, which printed the PDFs until pull request 384, printed the part of a line that crossed a
+  // page's content edge again at the top of the next page, as a sliver of glyphs a reader extracts as
+  // text. With the font's own line height this happened at some breaks (TPL-22 among the operational
+  // forms). The renderer that draws them now must not do the same. Each document here starts with one
+  // more short paragraph, so its page breaks fall somewhere else in its lines.
   const { closeRenderer } = await import("./valo-render");
   const { execFile } = await import("node:child_process");
   const { mkdtemp, rm, writeFile } = await import("node:fs/promises");
@@ -478,8 +480,8 @@ test("document text that tries to fetch a URL, read a local file or run script d
 
 // Forms v2, slice 3 (docs/architecture/forms-v2.md): the renderer prints a heading and a table's
 // header row for a form that fills a template's own wording. Each of the twelve v1 forms' HTML is
-// pinned here, with the RENDER_VERSION it prints under. A change to how one of them prints changes its
-// hash, and must come with a new RENDER_VERSION. Version 6 left them unchanged: their lists have no
+// pinned here, with the RENDER_VERSION. Until version 9 the PDF was printed from this HTML, so a change to
+// how one of them printed changed its hash, and came with a new RENDER_VERSION. Version 6 left them unchanged: their lists have no
 // blank line. Version 7 prints the first row of their tables and of their totals as a heading row
 // (docs/architecture/editor.md), so the eight with a table changed; the four without one did not.
 // Version 8 keeps an amount or a number alone in a table's cell whole, on one line (found by the
@@ -499,7 +501,7 @@ const PRINTED_V1_HTML: Record<string, string> = {
   "TPL-16": "2c7be59fd584c9849d2e2c8a05bf190228f3eaf32b2f2e5b82fc742e4ccfa114",
   "TPL-17": "7901009a98cc109edd89781463ed9164e48dd2e5d51d4a991b3ba767dc88ef72",
 };
-test("the twelve question forms' printed HTML is pinned with the render version it prints under", () => {
+test("the twelve question forms' controlled HTML is pinned with the render version", () => {
   for (const id of GUIDED_TEMPLATE_IDS) {
     const html = controlledHtml(
       { title: GUIDED_SPECS_V1[id].title, content: compileGuidedContent(completeGuidedTestData(id)) },

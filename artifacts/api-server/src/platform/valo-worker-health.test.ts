@@ -105,7 +105,7 @@ test("exportWorkerConcurrency budgets parallel exports against the worker pool a
   assert.equal(exportWorkerConcurrency(undefined, 10, 7), 1);
   // Raising the pool to 15 unlocks 5 parallel exports (15 - 7 ops - 3 reserved = 5).
   assert.equal(exportWorkerConcurrency(undefined, 15, 7), 5);
-  // Capped at Chromium's 5-PDF limit even with a large pool.
+  // Capped at the renderer's limit of five PDFs at once even with a large pool.
   assert.equal(exportWorkerConcurrency(undefined, 50, 7), 5);
   // Production rehearsal without scheduled operations unlocks 5 exports on a 10-connection pool.
   assert.equal(exportWorkerConcurrency(undefined, 10, 0), 5);

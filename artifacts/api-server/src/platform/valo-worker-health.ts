@@ -8,8 +8,8 @@ export const MAX_EXPORT_CONCURRENCY = 5;
 const WORKER_BASE_RESERVED_CONNECTIONS = 3;
 
 /**
- * Budgets document export concurrency (1-5, matching the Chromium PDF limit) against the worker's
- * PostgreSQL pool so parallel exports never starve scheduled operational jobs or heartbeats.
+ * Budgets document export concurrency (1-5, matching the renderer's limit of five PDFs at once) against
+ * the worker's PostgreSQL pool so parallel exports never starve scheduled operational jobs or heartbeats.
  */
 export function exportWorkerConcurrency(
   raw: string | undefined,
