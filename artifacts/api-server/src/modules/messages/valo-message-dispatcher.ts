@@ -16,7 +16,12 @@ import { trustedSiteOrigin } from "../../platform/site-origin";
 import { environment } from "../../platform/settings";
 import { allows } from "../../platform/profile-capabilities";
 import { businessDetails, sellerLine } from "../../platform/business-details";
-import { configuredMessageSender, offerToSender, type MessageSender } from "./message-sender";
+import {
+  configuredMessageSender,
+  offerToSender,
+  type MessageSender,
+  type OutgoingMessage,
+} from "./message-sender";
 import { noticesMessage, receiptMessage, refundMessage, type ComposedMessage } from "./message-text";
 import { MESSAGE_ATTEMPT_LIMIT, MESSAGE_HOLD_MS, MESSAGE_LEASE_MS, messageRetryAt } from "./message-policy";
 import { messagesPaused, messagesReady } from "./valo-messages";
@@ -39,9 +44,6 @@ const seller = () => {
 };
 
 type Stop = { status: "held" | "cancelled"; reason: string; retryAt?: Date };
-
-/** The provider idempotency key of a message: the same on every attempt, and naming nothing about it. */
-const providerKey = (id: string) => `valo-message-v1-${sha256(id)}`;
 
 /**
  * Everything that could stop a message now, read in the transaction that claims it, just before it is sent
@@ -164,6 +166,10 @@ export function dispatchMessage(
   return runInWorkspaceScope(workspaceId, () => offer(workspaceId, id, sender, now, env));
 }
 
+/**
+ * The message's own row, found by its workspace and its id, is claimed, offered and recorded by
+ * `offerLeased`; the message goes to its recipient's identity.
+ */
 async function offer(
   workspaceId: string,
   id: string,
@@ -173,29 +179,94 @@ async function offer(
 ): Promise<string> {
   const origin = trustedSiteOrigin(env) ?? null;
   const mine = and(eq(valoMessages.workspaceId, workspaceId), eq(valoMessages.id, id));
+  return offerLeased(sender, now, {
+    lock: (tx) => tx.select().from(valoMessages).where(mine).for("update"),
+    write: (tx, change) => tx.update(valoMessages).set(change).where(mine),
+    check: (tx, row) => check(tx, row, origin),
+    recipient: ({ row }) => ({ identityId: row.recipientIdentityId }),
+    notFound: "MESSAGE_NOT_FOUND",
+    keyPrefix: "valo-message-v1-",
+  });
+}
+
+/** The columns of an outbox's row that `offerLeased` reads. */
+type OutboxRow = {
+  id: string;
+  kind: string;
+  status: string;
+  attempts: number;
+  leaseToken: string | null;
+  leaseUntil: Date | null;
+  nextAttemptAt: Date | null;
+  firstAttemptAt: Date | null;
+};
+
+/**
+ * What `offerLeased` writes to an outbox's row: its state and the reason for it, its attempt and lease, and
+ * the sender's reference once one took it.
+ */
+type OutboxChange = {
+  status: string;
+  reason: string | null;
+  attempts?: number;
+  sender?: string;
+  providerMessageId?: string;
+  firstAttemptAt?: Date;
+  lastAttemptAt?: Date;
+  leaseToken: string | null;
+  leaseUntil: Date | null;
+  nextAttemptAt: Date | null;
+  acceptedAt?: Date;
+  updatedAt: Date;
+};
+
+/**
+ * Offers one due message of an outbox to `sender`: claims it, offers it, and records the result. The
+ * outbox's `lock` locks the message's row and its `write` changes it, each by the outbox's own filter and in
+ * the transaction it is given. Its `check` reads everything that could stop the message now, in the
+ * transaction that claims it, once the message's state and lease say it is due and before the sender is
+ * looked at; a message that may go comes back composed.
+ *
+ * The attempt is committed before the sender is called, so a process that dies cannot lose it, and the lease
+ * keeps other attempts away meanwhile. No transaction, lock or pooled connection is held while the sender
+ * works. The result is recorded in a transaction of its own.
+ */
+async function offerLeased<R extends OutboxRow, C extends Pick<OutgoingMessage, "subject" | "text">>(
+  sender: MessageSender | null,
+  now: Date,
+  outbox: {
+    lock: (tx: Tx) => Promise<R[]>;
+    write: (tx: Tx, change: OutboxChange) => Promise<unknown>;
+    check: (tx: Tx, row: R) => Promise<Stop | C>;
+    /** Who the sender is told the message is for. */
+    recipient: (claim: { row: R; composed: C }) => OutgoingMessage["recipient"];
+    /** What is thrown when the message's row is not there. */
+    notFound: string;
+    /** The outbox's own start of its messages' idempotency keys. */
+    keyPrefix: string;
+  },
+): Promise<string> {
+  /** The provider idempotency key of a message: the same on every attempt, and naming nothing about it. */
+  const providerKey = (id: string) => `${outbox.keyPrefix}${sha256(id)}`;
   const claim = await db.transaction(async (tx) => {
-    const [row] = await tx.select().from(valoMessages).where(mine).for("update");
-    if (!row) throw Error("MESSAGE_NOT_FOUND");
+    const [row] = await outbox.lock(tx);
+    if (!row) throw Error(outbox.notFound);
     if (["accepted", "failed", "cancelled"].includes(row.status)) return row.status;
     if (
       row.status === "sending" ? (row.leaseUntil ?? now) > now : row.nextAttemptAt && row.nextAttemptAt > now
     )
       return row.status;
     const stop = async (to: Stop) => {
-      await tx
-        .update(valoMessages)
-        .set({
-          status: to.status,
-          reason: to.reason,
-          ...unleased,
-          nextAttemptAt:
-            to.status === "held" ? (to.retryAt ?? new Date(+now + MESSAGE_HOLD_MS.paused)) : null,
-          updatedAt: now,
-        })
-        .where(mine);
+      await outbox.write(tx, {
+        status: to.status,
+        reason: to.reason,
+        ...unleased,
+        nextAttemptAt: to.status === "held" ? (to.retryAt ?? new Date(+now + MESSAGE_HOLD_MS.paused)) : null,
+        updatedAt: now,
+      });
       return to.status;
     };
-    const composed = await check(tx, row, origin);
+    const composed = await outbox.check(tx, row);
     if ("status" in composed) return stop(composed);
     if (!sender)
       return stop({
@@ -204,10 +275,7 @@ async function offer(
         retryAt: new Date(+now + MESSAGE_HOLD_MS.noSender),
       });
     const fail = async (reason: string) => {
-      await tx
-        .update(valoMessages)
-        .set({ status: "failed", reason, ...unleased, nextAttemptAt: null, updatedAt: now })
-        .where(mine);
+      await outbox.write(tx, { status: "failed", reason, ...unleased, nextAttemptAt: null, updatedAt: now });
       return "failed";
     };
     // The last attempt's process stopped before it recorded a result.
@@ -222,20 +290,17 @@ async function offer(
       return fail("REPLAY_WINDOW_PASSED");
     const token = randomUUID(),
       attempt = row.attempts + 1;
-    await tx
-      .update(valoMessages)
-      .set({
-        status: "sending",
-        reason: null,
-        attempts: attempt,
-        firstAttemptAt: row.firstAttemptAt ?? now,
-        lastAttemptAt: now,
-        leaseToken: token,
-        leaseUntil: new Date(+now + MESSAGE_LEASE_MS),
-        nextAttemptAt: null,
-        updatedAt: now,
-      })
-      .where(mine);
+    await outbox.write(tx, {
+      status: "sending",
+      reason: null,
+      attempts: attempt,
+      firstAttemptAt: row.firstAttemptAt ?? now,
+      lastAttemptAt: now,
+      leaseToken: token,
+      leaseUntil: new Date(+now + MESSAGE_LEASE_MS),
+      nextAttemptAt: null,
+      updatedAt: now,
+    });
     return { token, attempt, row, composed };
   });
   if (typeof claim === "string") return claim;
@@ -247,57 +312,52 @@ async function offer(
     messageId: claim.row.id,
     idempotencyKey: providerKey(claim.row.id),
     kind: claim.row.kind,
-    recipient: { identityId: claim.row.recipientIdentityId },
+    recipient: outbox.recipient(claim),
     subject: claim.composed.subject,
     text: claim.composed.text,
   });
   return db.transaction(async (tx) => {
-    const [row] = await tx.select().from(valoMessages).where(mine).for("update");
-    if (!row) throw Error("MESSAGE_NOT_FOUND");
+    const [row] = await outbox.lock(tx);
+    if (!row) throw Error(outbox.notFound);
     if (row.status === "accepted") return "accepted";
     if (providerMessageId) {
       // A message the sender took is recorded as taken even if it was held or cancelled during the call:
       // it has gone. A later attempt that took over an expired lease records its own result.
       if (row.leaseToken !== null && row.leaseToken !== claim.token) return row.status;
-      await tx
-        .update(valoMessages)
-        .set({
-          status: "accepted",
-          reason: null,
-          sender: sender.name,
-          providerMessageId,
-          acceptedAt: now,
-          ...unleased,
-          nextAttemptAt: null,
-          updatedAt: now,
-        })
-        .where(mine);
+      await outbox.write(tx, {
+        status: "accepted",
+        reason: null,
+        sender: sender.name,
+        providerMessageId,
+        acceptedAt: now,
+        ...unleased,
+        nextAttemptAt: null,
+        updatedAt: now,
+      });
       return "accepted";
     }
     // An attempt not taken is recorded only if nothing changed the message since the claim. A retry checks
     // everything again before it calls the sender.
     if (row.leaseToken !== claim.token || row.status !== "sending") return row.status;
     const retryAt = messageRetryAt(claim.attempt, now);
-    await tx
-      .update(valoMessages)
-      .set(
-        retryAt
-          ? {
-              status: "queued",
-              reason: "SENDER_DID_NOT_TAKE",
-              ...unleased,
-              nextAttemptAt: retryAt,
-              updatedAt: now,
-            }
-          : {
-              status: "failed",
-              reason: "ATTEMPT_LIMIT_REACHED",
-              ...unleased,
-              nextAttemptAt: null,
-              updatedAt: now,
-            },
-      )
-      .where(mine);
+    await outbox.write(
+      tx,
+      retryAt
+        ? {
+            status: "queued",
+            reason: "SENDER_DID_NOT_TAKE",
+            ...unleased,
+            nextAttemptAt: retryAt,
+            updatedAt: now,
+          }
+        : {
+            status: "failed",
+            reason: "ATTEMPT_LIMIT_REACHED",
+            ...unleased,
+            nextAttemptAt: null,
+            updatedAt: now,
+          },
+    );
     return retryAt ? "queued" : "failed";
   });
 }
