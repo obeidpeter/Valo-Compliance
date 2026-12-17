@@ -51,7 +51,7 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { DocumentEditionNotice, useDocumentEditions } from "@/components/document-edition";
 import { DocumentExports } from "@/components/document-exports";
 import { BlockEditor, SaveIndicator, type SaveState } from "@/components/document-editor-blocks";
-import { ConflictNotice, StillNeededCard } from "@/components/document-editor-panels";
+import { ConflictNotice, MobileEditorBar, StillNeededCard } from "@/components/document-editor-panels";
 import { DocumentTools } from "@/components/document-tools";
 import { ReviewMessage } from "@/components/review-message";
 import { DocPreview } from "@/components/document-preview";
@@ -1676,44 +1676,14 @@ export default function DocumentEditor({ id }: { id: string }) {
           <MakeAnother saved={doc.data} unsaved={unsaved} onSaveNow={() => saveEverything()} />
         </aside>
       </div>
-      <div
-        className="held-actions sticky bottom-[calc(env(safe-area-inset-bottom)+4.25rem)] z-20 mt-6 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2.5 shadow-[var(--shadow-md)] lg:hidden"
-        aria-label="Quick document actions"
-        data-testid="bar-mobile-editor"
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => setTab(tab === "edit" ? "preview" : "edit")}
-            data-testid="button-mobile-toggle-preview"
-          >
-            {tab === "edit" ? "Preview" : "Back to edit"}
-          </button>
-          {finDirty ? (
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={applyFinancial}
-              data-testid="button-mobile-apply-financial"
-            >
-              Apply totals
-            </button>
-          ) : state === "dirty" ? (
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => saveEverything()}
-              data-testid="button-mobile-save"
-            >
-              <Save className="h-4 w-4" aria-hidden="true" /> Save
-            </button>
-          ) : null}
-        </div>
-        <a href="#private-exports" className="btn btn-ink btn-sm" data-testid="link-mobile-export">
-          <Download className="h-4 w-4" aria-hidden="true" /> Download
-        </a>
-      </div>
+      <MobileEditorBar
+        tab={tab}
+        onToggleTab={() => setTab(tab === "edit" ? "preview" : "edit")}
+        finDirty={finDirty}
+        state={state}
+        onApplyFinancial={applyFinancial}
+        onSave={() => saveEverything()}
+      />
     </div>
   );
 }
