@@ -78,9 +78,6 @@ export const hasEditorialCasePair = (id: string) =>
   isControlledFailureEditorialCase(id) ||
   editorialCasePrerequisite(id) !== null;
 
-/** The package preparer name that admits these pairs (decision 0015, point 4). */
-export const editorialCasePreparer = "editorial-case-pair-v1";
-
 // The retained notes each base's rights and authoring come from, in their own words where they
 // state the point.
 const regulatoryRights = {
