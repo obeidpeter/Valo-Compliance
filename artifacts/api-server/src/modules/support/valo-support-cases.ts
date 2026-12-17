@@ -9,7 +9,6 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { canonical } from "@workspace/valo-core";
 import {
-  db,
   valoSupportCases,
   valoSupportActions,
   valoSupportEvents,
@@ -17,6 +16,7 @@ import {
   valoStaffAccessAudit,
   valoWorkspaces,
   valoPrivacyTombstones,
+  type DbTransaction as Tx,
 } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
 import {
@@ -25,7 +25,6 @@ import {
   requireFreshStaffSession,
   type StaffActor,
 } from "../staff";
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Case = typeof valoSupportCases.$inferSelect;
 export const pageValue = (v: unknown) => z.coerce.number().int().min(1).max(10000).default(1).parse(v);
 export const hash = (v: unknown) => createHash("sha256").update(canonical(v)).digest("hex");

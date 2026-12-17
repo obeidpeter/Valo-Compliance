@@ -1,8 +1,6 @@
 import { sql } from "drizzle-orm";
-import type { db } from "@workspace/db";
+import type { DbTransaction as Tx } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * Whether the privacy holds migration has reached this database (PRV-003;

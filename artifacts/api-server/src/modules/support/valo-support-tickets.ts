@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { db } from "@workspace/db";
+import type { DbTransaction as Tx } from "@workspace/db";
 import { ticketInput } from "../../lib/valo-validation";
 import {
   authorizeWorkspaceWrite,
@@ -7,7 +7,6 @@ import {
   recordWorkspaceEvent,
   type WorkspaceActor,
 } from "../workspaces";
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export async function createTicket(actor: WorkspaceActor, raw: unknown) {
   const { db } = await import("@workspace/db");
   return db.transaction((tx) => createTicketInTransaction(tx, actor, raw));

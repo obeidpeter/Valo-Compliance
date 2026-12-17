@@ -1,9 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, eq, gt, isNull, or, sql } from "drizzle-orm";
-import type { db } from "@workspace/db";
+import type { DbTransaction as Tx } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * The owner's commercial settings (docs/architecture/commercial-settings.md, slice 3; ADM-006). Each key

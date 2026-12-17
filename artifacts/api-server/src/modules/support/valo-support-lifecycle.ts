@@ -12,6 +12,7 @@ import {
   valoStaffAssignments,
   valoContentVersions,
   valoRuleReleases,
+  type DbTransaction as Tx,
 } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
 import {
@@ -46,7 +47,6 @@ import {
   runContentSupportEscalation,
 } from "./valo-support-triage";
 export { contentTriageSchema, requireSupportStaff };
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Case = typeof valoSupportCases.$inferSelect;
 export type SupportStaffActor = StaffActor;
 const body = z

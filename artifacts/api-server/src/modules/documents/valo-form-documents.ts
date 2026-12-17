@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { CreateDocumentBody } from "@workspace/api-zod";
-import type { db } from "@workspace/db";
+import type { DbTransaction as Tx } from "@workspace/db";
 import { baselineTemplates, sha256 } from "@workspace/valo-core";
 import { documentGaps } from "@workspace/valo-core/document-completeness";
 import { FormTextError, parseFormText } from "@workspace/valo-core/form-text";
@@ -19,7 +19,6 @@ import { verifiedEditions, type WorkspaceActor } from "../workspaces";
  * that edition when it starts, and every save is checked here: its blocks, its chosen passages and
  * its own fields are exactly what its answers make from that edition's text.
  */
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Content = z.infer<typeof CreateDocumentBody>["content"];
 
 const formTextOf = (source: string) => {

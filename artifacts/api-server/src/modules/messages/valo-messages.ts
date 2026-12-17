@@ -1,10 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import { valoMessages, valoSafetySwitches, type db } from "@workspace/db";
+import { valoMessages, valoSafetySwitches, type DbTransaction as Tx } from "@workspace/db";
 import { MESSAGE_KINDS, type MessageKind } from "./message-policy";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * Whether a migration's tables are there: `probe` answers one row whose `present` says so, from

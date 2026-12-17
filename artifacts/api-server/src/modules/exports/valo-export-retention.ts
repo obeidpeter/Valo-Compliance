@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, lte, sql } from "drizzle-orm";
-import { db, valoExportJobs, valoExportObjects, valoFileAssets, valoEvents } from "@workspace/db";
+import {
+  db,
+  valoExportJobs,
+  valoExportObjects,
+  valoFileAssets,
+  valoEvents,
+  type DbTransaction as Tx,
+} from "@workspace/db";
 import {
   assertApplicationRuntime,
   assertRuntimeObjectScope,
@@ -9,7 +16,6 @@ import {
 import { privateCleanupAuthority } from "../privacy";
 import { environment } from "../../platform/settings";
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Job = typeof valoExportJobs.$inferSelect;
 type Asset = typeof valoFileAssets.$inferSelect;
 export const EXPORT_EXPIRED = "EXPORT_EXPIRED";

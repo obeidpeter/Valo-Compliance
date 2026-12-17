@@ -7,12 +7,11 @@ import {
 } from "@workspace/api-zod";
 import { registeredManualGuidance, checkManualRegulatorySources } from "./regulatory-evidence";
 import { guidancePolicy } from "../publication";
-import type { db, valoManualRegulatoryChecks } from "@workspace/db";
+import type { DbTransaction as Tx, valoManualRegulatoryChecks } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
 import { postgresCode } from "../../platform/postgres-errors";
 import { asDevelopmentOwner, type StaffActor } from "../staff";
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Check = typeof valoManualRegulatoryChecks.$inferSelect;
 const conflict = () =>
   new ValoProblem(409, "The draft or its source check changed. Reopen the article before signing.");

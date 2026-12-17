@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { db } from "@workspace/db";
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+import type { DbTransaction as Tx } from "@workspace/db";
 /** Atomic with its already-authorized source intake. Case creation has no
  * dependency on staff operations, source controls or outbound services. */
 export async function openSupportCase(

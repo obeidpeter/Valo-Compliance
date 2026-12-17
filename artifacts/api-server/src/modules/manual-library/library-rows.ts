@@ -1,13 +1,13 @@
 import { getTableColumns, sql } from "drizzle-orm";
 import { baselineTemplates, coveragePlan } from "@workspace/valo-core";
-import type { db, valoManualLibrary } from "@workspace/db";
+import type { DbTransaction, valoManualLibrary } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
 
 export type Revision = typeof valoManualLibrary.$inferSelect;
 export type RevisionMeta = Omit<Revision, "fileBytes">;
 export const isManualTemplate = (kind: Revision["kind"]) =>
   kind === "template" || kind === "premium_template";
-export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type Tx = DbTransaction;
 export const sectors = new Set(coveragePlan().industries.map((i) => i.slug));
 export const missing = () => new ValoProblem(404, "This library item is unavailable.");
 export const conflict = () =>

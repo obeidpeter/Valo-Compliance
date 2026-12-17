@@ -1,11 +1,10 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { db } from "@workspace/db";
+import type { DbTransaction as Tx } from "@workspace/db";
 import { privacyKey, privacySigner } from "../../lib/valo-privacy-keys";
 export const removedPrivateText = "[Private content removed by verified workspace erasure]";
 export const erasureProgressReason =
   "Verified synthetic workspace erasure; per-system exclusions remain recorded.";
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type SourceRow = { id: string; workspace_id: string; [key: string]: unknown };
 type Table = "valo_privacy_events" | "valo_refund_transitions" | "valo_dispute_actions";
 function canonical(value: unknown): unknown {

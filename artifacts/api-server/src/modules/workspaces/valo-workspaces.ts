@@ -1,6 +1,6 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, lte, sql, inArray } from "drizzle-orm";
-import type { db } from "@workspace/db";
+import type { db, DbTransaction as Tx } from "@workspace/db";
 import { profileAnswersToCheckAgain, sha256, type ProfileCheckAnswer } from "@workspace/valo-core";
 import { privacyNotice } from "@workspace/valo-core/privacy-notice";
 import { profileInput } from "../../lib/valo-validation";
@@ -13,7 +13,6 @@ import { workspaceActorFromMembership, type WorkspaceActor } from "../../platfor
 import { singleRow } from "../../platform/rows";
 import { recordConsentChange } from "./consent-changes";
 export type { WorkspaceActor };
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 /** Read authorization must not retain a membership SHARE lock during a long
  * snapshot. Call using a current, separate transaction at each page boundary. */
 export async function authorizeWorkspaceRead(tx: Tx, actor: WorkspaceActor) {

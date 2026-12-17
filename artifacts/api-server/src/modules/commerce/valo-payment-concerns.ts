@@ -7,6 +7,7 @@ import {
   valoPaymentConcerns,
   valoConcernMessages,
   valoPaymentConcernEvents,
+  type DbTransaction as Tx,
 } from "@workspace/db";
 import {
   CreatePaymentConcernBody,
@@ -23,7 +24,6 @@ import { ValoProblem } from "../../platform/valo-problem";
 import { assertFinanceActor, requireFinance, type FinanceActor } from "./valo-refunds";
 import { orderLock } from "./valo-order-lock";
 import { singleRow } from "../../platform/rows";
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Order = typeof valoOrders.$inferSelect;
 type Concern = typeof valoPaymentConcerns.$inferSelect;
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");

@@ -1,7 +1,7 @@
 import { serializeRevision } from "./valo-revision-codec";
 import { randomUUID } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
-import type { db, valoDocumentRevisions, valoDocuments } from "@workspace/db";
+import type { DbTransaction as Tx, valoDocumentRevisions, valoDocuments } from "@workspace/db";
 import { sha256 } from "@workspace/valo-core";
 import { documentInput, documentUpdate } from "../../lib/valo-validation";
 import { z } from "zod";
@@ -35,7 +35,6 @@ import {
   savedBusinessName,
   type WorkspaceActor,
 } from "../workspaces";
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 function serialize(
   document: typeof valoDocuments.$inferSelect,
   revision: typeof valoDocumentRevisions.$inferSelect,

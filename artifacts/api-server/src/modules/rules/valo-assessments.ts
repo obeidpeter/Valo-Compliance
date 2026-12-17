@@ -7,6 +7,7 @@ import {
   valoProfileVersions,
   valoRuleReleases,
   valoEvents,
+  type DbTransaction,
 } from "@workspace/db";
 import {
   CreateAssessmentBody,
@@ -47,7 +48,7 @@ import { lockSourceState, sourceTargetsAllowed } from "../sources";
 import { guidancePolicy } from "../publication";
 import { singleRow } from "../../platform/rows";
 
-export type WorkspaceTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type WorkspaceTx = DbTransaction;
 /** Read-only workspace transaction: verifies current membership and tombstone status without
  * acquiring an exclusive workspace row lock. Set `lockSources: true` when reading live rules. */
 export async function workspaceReadTransaction<T>(

@@ -1,9 +1,7 @@
-import type { db } from "@workspace/db";
+import type { DbTransaction as Tx } from "@workspace/db";
 import { privacyNotice } from "@workspace/valo-core/privacy-notice";
 import { ValoProblem } from "../../platform/valo-problem";
 import { postgresCode } from "../../platform/postgres-errors";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * Records a change to one of a workspace's optional choices: marketing messages or task reminders

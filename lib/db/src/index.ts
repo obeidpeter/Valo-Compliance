@@ -182,6 +182,8 @@ export function createPool(options: pg.PoolConfig = {}, customerOptions: pg.Pool
 
 export const pool = createPool();
 export const db = drizzle(pool, { schema });
+/** A transaction handle from db.transaction. */
+export type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const loginDbs = new WeakMap<pg.Pool, ReturnType<typeof drizzle<typeof schema>>>();
 function drizzleFor(target: pg.Pool) {
   let instance = loginDbs.get(target);

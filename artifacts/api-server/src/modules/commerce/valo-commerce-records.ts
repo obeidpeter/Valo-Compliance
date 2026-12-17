@@ -1,6 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { db, valoOrders, valoRefundRequests, valoEvents, valoPaymentDisputes } from "@workspace/db";
+import {
+  valoOrders,
+  valoRefundRequests,
+  valoEvents,
+  valoPaymentDisputes,
+  type DbTransaction as Tx,
+} from "@workspace/db";
 import { authorizeWorkspaceWrite, type WorkspaceActor } from "../workspaces";
 import { ValoProblem } from "../../platform/valo-problem";
 import { consumeQuotas, quotaLimit, quotaSubjectHash } from "../../lib/valo-quota";
@@ -11,7 +17,6 @@ import { orderVat } from "./sale-vat";
 import { refundPolicyWordsInEffect } from "./refund-policy";
 import { setting } from "../../platform/settings";
 import { orderLineEditions } from "./checkout-editions";
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const originalReceiptActions = ["payment.verified_success", "payment.synthetic_receipt_recovered"];
 function audit(tx: Tx, workspaceId: string, actorId: string, action: string, id: string) {
   return tx.insert(valoEvents).values({ id: randomUUID(), workspaceId, actorId, action, entityId: id });

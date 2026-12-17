@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, desc, sql } from "drizzle-orm";
-import type { db } from "@workspace/db";
+import type { DbTransaction as Tx } from "@workspace/db";
 import { publicationSchema } from "@workspace/valo-core";
 import {
   authorizeWorkspaceRead,
@@ -21,7 +21,6 @@ import { liveLibraryTemplates } from "../manual-library";
 import { developmentPublicationOnly } from "../publication";
 import { assertCapability } from "../../platform/profile-capabilities";
 import { singleRow } from "../../platform/rows";
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 async function owner(tx: Tx, actor: WorkspaceActor, lock = true) {
   const { valoMemberships, valoWorkspaces } = await import("@workspace/db");
   // Workspace lock serializes capacity/idempotency on writes; membership lock is taken

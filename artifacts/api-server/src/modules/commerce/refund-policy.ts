@@ -1,11 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
-import type { db } from "@workspace/db";
+import type { DbTransaction as Tx } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
 import { assertTermsStart } from "../commercial-settings";
 import { approvedTermsReference, startIn } from "./valo-commerce-owner-terms";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * Valo's refund policy (docs/architecture/live-payments.md, slice 2c; PAY-008): the words the owner approves, as

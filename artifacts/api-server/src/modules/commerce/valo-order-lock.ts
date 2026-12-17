@@ -1,8 +1,6 @@
 import { and, eq } from "drizzle-orm";
-import { valoOrders, type db } from "@workspace/db";
+import { valoOrders, type DbTransaction as Tx } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * The order, locked for update in the caller's transaction, and found only in the workspace when one is

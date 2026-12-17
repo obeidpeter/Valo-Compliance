@@ -1,9 +1,7 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { lte, sql } from "drizzle-orm";
-import { db, valoEmailSuppressions } from "@workspace/db";
+import { db, valoEmailSuppressions, type DbTransaction as Tx } from "@workspace/db";
 import { privacyKeys, privacySigner } from "../../lib/valo-privacy-keys";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * How long an address stays suppressed after the last report about it (docs/architecture/messages.md,

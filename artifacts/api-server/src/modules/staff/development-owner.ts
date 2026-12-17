@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import type { db } from "@workspace/db";
+import type { DbTransaction as Tx } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
 import { assertCapability } from "../../platform/profile-capabilities";
 import {
@@ -8,8 +8,6 @@ import {
   requireFreshStaffSession,
   type StaffActor,
 } from "./valo-staff-authority";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * Runs `work` in a transaction as the designated development owner: development only, a sign-in

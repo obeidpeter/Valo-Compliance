@@ -12,6 +12,7 @@ import {
   valoStaffAssignments,
   valoStaffAccessAudit,
   valoPaymentDisputes,
+  type DbTransaction as Tx,
 } from "@workspace/db";
 import { RequestCommerceRefundBody, DecideFinanceRefundBody } from "@workspace/api-zod";
 import { authorizeWorkspaceWrite, type WorkspaceActor } from "../workspaces";
@@ -34,7 +35,6 @@ import { singleRow } from "../../platform/rows";
 import { queueMessage } from "../messages";
 import { allows } from "../../platform/profile-capabilities";
 import { refundPolicyInEffect, refundPolicyRecorded, refundPolicyWordsInEffect } from "./refund-policy";
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Refund = typeof valoRefundRequests.$inferSelect;
 export type FinanceActor = { identityId: string; recentMfa: boolean; verifiedAt: number };
 function freshMfa(actor: FinanceActor) {

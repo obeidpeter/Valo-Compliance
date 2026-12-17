@@ -1,6 +1,6 @@
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { publicSummary } from "./summary";
-import type { db, valoContentVersions } from "@workspace/db";
+import type { DbTransaction, valoContentVersions } from "@workspace/db";
 import {
   baselineTemplates,
   evaluatePublication,
@@ -617,10 +617,7 @@ export async function checkReleaseEvidence(id: string): Promise<CheckedRelease> 
 }
 /** The database checks for a released version, under the shared source-state lock so a
  * hold, withdrawal or later release committed first wins. Storage evidence comes from `release`. */
-export async function lockedLiveVersion(
-  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
-  release: CheckedRelease,
-) {
+export async function lockedLiveVersion(tx: DbTransaction, release: CheckedRelease) {
   const { valoContentVersions, valoPublicationPolicies } = await import("@workspace/db");
   await lockSourceState(tx);
   const [row] = await tx
@@ -666,7 +663,7 @@ export async function lockedLiveVersion(
 }
 /** Exported for the entitlement isolation test. */
 export async function requirePurchaseForPricedMaster(
-  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  tx: DbTransaction,
   actor: WorkspaceActor,
   row: typeof valoContentVersions.$inferSelect,
 ) {

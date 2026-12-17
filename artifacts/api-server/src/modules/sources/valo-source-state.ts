@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
-import type { db } from "@workspace/db";
+import type { DbTransaction } from "@workspace/db";
 import { releaseEvidence } from "@workspace/valo-core";
 import { ValoProblem } from "../../platform/valo-problem";
-export type SourceTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type SourceTx = DbTransaction;
 export type SourceReader = Pick<SourceTx, "execute">;
 export const sourceTime = (value: unknown) =>
   value instanceof Date ? value.getTime() : Date.parse(String(value));
