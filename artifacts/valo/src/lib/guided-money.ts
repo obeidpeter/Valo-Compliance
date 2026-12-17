@@ -1,6 +1,6 @@
 import type { GuidedField } from "@workspace/valo-core/guided";
 import { guidedFieldIssue } from "@workspace/valo-core/guided-runtime";
-import { koboToNaira, nairaToKobo } from "./checker";
+import { koboToNaira, nairaToKobo } from "./naira-text";
 
 /**
  * A money question as the editor asks it. The questions' definitions ask for whole kobo, which is

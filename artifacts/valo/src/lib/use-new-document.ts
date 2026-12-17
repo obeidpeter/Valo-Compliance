@@ -7,7 +7,7 @@ import {
   getListDocumentsQueryKey,
 } from "@workspace/api-client-react";
 import { blankContent } from "@/lib/api";
-import { live } from "@/lib/checker";
+import { live } from "@/lib/query-options";
 import { savedBusinessName } from "@/lib/guided-prefill";
 
 /** Starts a blank document and opens its editor. `pending` and `error` are the request's own. */

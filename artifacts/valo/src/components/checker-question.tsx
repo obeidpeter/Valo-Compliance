@@ -6,7 +6,8 @@ import {
   type QuestionGroupId,
 } from "@workspace/valo-core/checker-questionnaire";
 import { AnswerOr, Choice, ListOr, PickOrList, type Change } from "@/components/checker-controls";
-import { koboToNaira, type Marker } from "@/lib/checker";
+import type { Marker } from "@/lib/checker";
+import { koboToNaira } from "@/lib/naira-text";
 import { cn } from "@/lib/utils";
 
 /** Pairs of questions shown side by side on a wide screen. */

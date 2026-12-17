@@ -19,7 +19,7 @@ import {
 } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 import { useOnlineStatus } from "@/hooks/use-online-status";
-import { useAccountEpoch } from "@/components/account-state-boundary";
+import { useAccountEpoch } from "@/components/account-epoch-context";
 import { ErrorState, Notice, Skel } from "@/components/states";
 import { describeError } from "@/lib/describe-error";
 import { valueLabel } from "@/lib/checker";

@@ -17,7 +17,7 @@ import { DeadlineMonth } from "@/components/deadline-month";
 import { TaskCalendar } from "@/components/task-calendar";
 import { completeTasks } from "@/lib/complete-tasks";
 import { refreshTaskViews } from "@/lib/task-queries";
-import { live } from "@/lib/checker";
+import { live } from "@/lib/query-options";
 import {
   TASK_FOCUS_LABELS,
   matchesTaskFocus,

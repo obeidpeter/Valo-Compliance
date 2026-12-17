@@ -4,7 +4,7 @@ import { getListTasksPageQueryKey } from "@workspace/api-client-react";
 import { completeTasks } from "@/lib/complete-tasks";
 import { addCalendarDays } from "@/lib/date-shortcuts";
 import { formatDay, lagosToday } from "@/lib/format";
-import { live } from "@/lib/checker";
+import { live } from "@/lib/query-options";
 
 function move(first: string, offset: number) {
   return addCalendarDays(first, offset < 0 ? -1 : 32).slice(0, 7) + "-01";

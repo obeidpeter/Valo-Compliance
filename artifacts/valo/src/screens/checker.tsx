@@ -55,18 +55,17 @@ import {
   asked,
   factsFromProfile,
   finaliseFacts,
-  nairaToKobo,
-  koboToNaira,
-  live,
   progressOf,
   stepOf,
   factLabel,
 } from "@/lib/checker";
+import { nairaToKobo, koboToNaira } from "@/lib/naira-text";
+import { live } from "@/lib/query-options";
 import { lagosToday } from "@/lib/format";
 import { followedResult } from "@/lib/recheck";
 import { formatRequirementsBrief } from "@/lib/requirements-brief";
 import { cn } from "@/lib/utils";
-import { useAccountEpoch } from "@/components/account-state-boundary";
+import { useAccountEpoch } from "@/components/account-epoch-context";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import {
   checkerExampleForPage,

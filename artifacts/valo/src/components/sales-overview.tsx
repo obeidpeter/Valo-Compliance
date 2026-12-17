@@ -7,7 +7,7 @@ import {
   type WorkspaceTask,
 } from "@workspace/api-client-react";
 import { formatNaira, formatDay } from "@/lib/format";
-import { live } from "@/lib/checker";
+import { live } from "@/lib/query-options";
 
 export function SalesTotals({ numbers }: { numbers: SalesSummary }) {
   const label = formatDay(numbers.month + "-01").slice(2);
