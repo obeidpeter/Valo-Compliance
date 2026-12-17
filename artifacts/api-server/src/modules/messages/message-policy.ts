@@ -59,12 +59,7 @@ const lagosCalendar = new Intl.DateTimeFormat("en-GB", {
  * has ended and reached its morning. Until the hour above, that is still the day before.
  */
 export function noticesOpenDay(now: Date) {
-  const part = Object.fromEntries(
-    lagosCalendar
-      .formatToParts(new Date(+now - NOTICES_MESSAGE_HOUR * 60 * 60_000))
-      .map((p) => [p.type, p.value]),
-  );
-  return `${part.year}-${part.month}-${part.day}`;
+  return lagosDay(new Date(+now - NOTICES_MESSAGE_HOUR * 60 * 60_000));
 }
 /** The Lagos day it is at `now`, as YYYY-MM-DD. */
 export function lagosDay(now: Date) {

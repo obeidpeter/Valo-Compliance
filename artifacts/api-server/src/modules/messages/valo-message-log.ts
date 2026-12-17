@@ -1,21 +1,12 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db, valoMessages, valoNoticeDigests, valoOrders, valoRefundRequests } from "@workspace/db";
 import { authorizeWorkspaceRead, type WorkspaceActor } from "../workspaces";
-import { STAND_IN_SENDER } from "./message-sender";
+import { logStatus, STAND_IN_SENDER } from "./message-sender";
 import { deliveriesOf } from "./valo-email-events";
 import { messagesReady } from "./valo-messages";
 
 /** How many of a workspace's latest messages its log lists. */
 const LOG_LIMIT = 200;
-
-/**
- * What a message's state is called in the workspace's log. A message a sender took is `accepted`, which
- * never means delivered: nothing here records a delivery. One the stand-in took was sent to no one, so the
- * log calls it `recorded`, and a reader cannot take it for an email that went.
- */
-export function logStatus(row: { status: string; sender: string | null }) {
-  return row.status === "accepted" && row.sender === STAND_IN_SENDER ? "recorded" : row.status;
-}
 
 /**
  * The workspace's delivery log (docs/architecture/messages.md, part 1): each message Valo owes the

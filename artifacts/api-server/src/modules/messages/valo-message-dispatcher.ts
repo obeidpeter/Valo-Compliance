@@ -1,5 +1,4 @@
 import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
-import { randomUUID } from "node:crypto";
 import {
   db,
   runInWorkspaceScope,
@@ -11,14 +10,13 @@ import {
   valoRefundRequests,
   type ValoMessage,
 } from "@workspace/db";
-import { sha256 } from "@workspace/valo-core";
 import { trustedSiteOrigin } from "../../platform/site-origin";
 import { environment } from "../../platform/settings";
 import { allows } from "../../platform/profile-capabilities";
 import { businessDetails, sellerLine } from "../../platform/business-details";
-import { configuredMessageSender, offerToSender, type MessageSender } from "./message-sender";
+import { configuredMessageSender, type MessageSender } from "./message-sender";
 import { noticesMessage, receiptMessage, refundMessage, type ComposedMessage } from "./message-text";
-import { MESSAGE_ATTEMPT_LIMIT, MESSAGE_HOLD_MS, MESSAGE_LEASE_MS, messageRetryAt } from "./message-policy";
+import { offerLeased, type Stop } from "./leased-offer";
 import { messagesPaused, messagesReady } from "./valo-messages";
 import { dayNotices } from "./valo-notice-digests";
 
@@ -37,11 +35,6 @@ const seller = () => {
   const details = businessDetails();
   return details ? sellerLine(details, false) : null;
 };
-
-type Stop = { status: "held" | "cancelled"; reason: string; retryAt?: Date };
-
-/** The provider idempotency key of a message: the same on every attempt, and naming nothing about it. */
-const providerKey = (id: string) => `valo-message-v1-${sha256(id)}`;
 
 /**
  * Everything that could stop a message now, read in the transaction that claims it, just before it is sent
@@ -143,8 +136,6 @@ async function check(tx: Tx, row: ValoMessage, origin: string | null): Promise<S
   );
 }
 
-const unleased = { leaseToken: null, leaseUntil: null } as const;
-
 /**
  * Offers one due message of `workspaceId` to `sender`. It runs in that workspace's database scope: the
  * message, its recipient's membership and the record it is about are the workspace's own rows, and
@@ -164,6 +155,10 @@ export function dispatchMessage(
   return runInWorkspaceScope(workspaceId, () => offer(workspaceId, id, sender, now, env));
 }
 
+/**
+ * The message's own row, found by its workspace and its id, is claimed, offered and recorded by
+ * `offerLeased`; the message goes to its recipient's identity.
+ */
 async function offer(
   workspaceId: string,
   id: string,
@@ -173,132 +168,13 @@ async function offer(
 ): Promise<string> {
   const origin = trustedSiteOrigin(env) ?? null;
   const mine = and(eq(valoMessages.workspaceId, workspaceId), eq(valoMessages.id, id));
-  const claim = await db.transaction(async (tx) => {
-    const [row] = await tx.select().from(valoMessages).where(mine).for("update");
-    if (!row) throw Error("MESSAGE_NOT_FOUND");
-    if (["accepted", "failed", "cancelled"].includes(row.status)) return row.status;
-    if (
-      row.status === "sending" ? (row.leaseUntil ?? now) > now : row.nextAttemptAt && row.nextAttemptAt > now
-    )
-      return row.status;
-    const stop = async (to: Stop) => {
-      await tx
-        .update(valoMessages)
-        .set({
-          status: to.status,
-          reason: to.reason,
-          ...unleased,
-          nextAttemptAt:
-            to.status === "held" ? (to.retryAt ?? new Date(+now + MESSAGE_HOLD_MS.paused)) : null,
-          updatedAt: now,
-        })
-        .where(mine);
-      return to.status;
-    };
-    const composed = await check(tx, row, origin);
-    if ("status" in composed) return stop(composed);
-    if (!sender)
-      return stop({
-        status: "held",
-        reason: "SENDER_NOT_CONFIGURED",
-        retryAt: new Date(+now + MESSAGE_HOLD_MS.noSender),
-      });
-    const fail = async (reason: string) => {
-      await tx
-        .update(valoMessages)
-        .set({ status: "failed", reason, ...unleased, nextAttemptAt: null, updatedAt: now })
-        .where(mine);
-      return "failed";
-    };
-    // The last attempt's process stopped before it recorded a result.
-    if (row.attempts >= MESSAGE_ATTEMPT_LIMIT) return fail("ATTEMPT_LIMIT_REACHED");
-    // A sender deduplicates retries only for so long. Past that, an earlier attempt it may have taken is
-    // never made again, since the message could arrive twice; it fails, for staff to see.
-    if (
-      sender.replayWindowMs &&
-      row.attempts > 0 &&
-      (!row.firstAttemptAt || +now - +row.firstAttemptAt >= sender.replayWindowMs)
-    )
-      return fail("REPLAY_WINDOW_PASSED");
-    const token = randomUUID(),
-      attempt = row.attempts + 1;
-    await tx
-      .update(valoMessages)
-      .set({
-        status: "sending",
-        reason: null,
-        attempts: attempt,
-        firstAttemptAt: row.firstAttemptAt ?? now,
-        lastAttemptAt: now,
-        leaseToken: token,
-        leaseUntil: new Date(+now + MESSAGE_LEASE_MS),
-        nextAttemptAt: null,
-        updatedAt: now,
-      })
-      .where(mine);
-    return { token, attempt, row, composed };
-  });
-  if (typeof claim === "string") return claim;
-  // Unreachable: without a sender the claim above holds the message instead.
-  if (!sender) throw Error("MESSAGE_SENDER_MISSING");
-  // A refusal, a timeout or no answer: the sender may still have taken the message, so a retry offers it
-  // with the same idempotency key, and it is never called taken without the sender's reference.
-  const providerMessageId = await offerToSender(sender, {
-    messageId: claim.row.id,
-    idempotencyKey: providerKey(claim.row.id),
-    kind: claim.row.kind,
-    recipient: { identityId: claim.row.recipientIdentityId },
-    subject: claim.composed.subject,
-    text: claim.composed.text,
-  });
-  return db.transaction(async (tx) => {
-    const [row] = await tx.select().from(valoMessages).where(mine).for("update");
-    if (!row) throw Error("MESSAGE_NOT_FOUND");
-    if (row.status === "accepted") return "accepted";
-    if (providerMessageId) {
-      // A message the sender took is recorded as taken even if it was held or cancelled during the call:
-      // it has gone. A later attempt that took over an expired lease records its own result.
-      if (row.leaseToken !== null && row.leaseToken !== claim.token) return row.status;
-      await tx
-        .update(valoMessages)
-        .set({
-          status: "accepted",
-          reason: null,
-          sender: sender.name,
-          providerMessageId,
-          acceptedAt: now,
-          ...unleased,
-          nextAttemptAt: null,
-          updatedAt: now,
-        })
-        .where(mine);
-      return "accepted";
-    }
-    // An attempt not taken is recorded only if nothing changed the message since the claim. A retry checks
-    // everything again before it calls the sender.
-    if (row.leaseToken !== claim.token || row.status !== "sending") return row.status;
-    const retryAt = messageRetryAt(claim.attempt, now);
-    await tx
-      .update(valoMessages)
-      .set(
-        retryAt
-          ? {
-              status: "queued",
-              reason: "SENDER_DID_NOT_TAKE",
-              ...unleased,
-              nextAttemptAt: retryAt,
-              updatedAt: now,
-            }
-          : {
-              status: "failed",
-              reason: "ATTEMPT_LIMIT_REACHED",
-              ...unleased,
-              nextAttemptAt: null,
-              updatedAt: now,
-            },
-      )
-      .where(mine);
-    return retryAt ? "queued" : "failed";
+  return offerLeased(sender, now, {
+    lock: (tx) => tx.select().from(valoMessages).where(mine).for("update"),
+    write: (tx, change) => tx.update(valoMessages).set(change).where(mine),
+    check: (tx, row) => check(tx, row, origin),
+    recipient: ({ row }) => ({ identityId: row.recipientIdentityId }),
+    notFound: "MESSAGE_NOT_FOUND",
+    keyPrefix: "valo-message-v1-",
   });
 }
 

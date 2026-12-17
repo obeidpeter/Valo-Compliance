@@ -119,7 +119,8 @@ Built (slice 1a), for a workspace's messages to a member's verified address:
 
   A message stopped for good is `cancelled`, with the reason. One stopped for now is `held`, and looked at
   again later. Otherwise it commits the attempt, calls the sender with nothing held, and records the
-  result in a transaction of its own.
+  result in a transaction of its own. The claim, the call and the record are one routine,
+  `modules/messages/leased-offer.ts`, which support's emails go through too (part 6).
 - **Retries.** An attempt the sender does not take is offered again after 1, 2, 4 and 8 minutes, five
   attempts in all, each with the same idempotency key, then the message is `failed`. An attempt whose
   process stopped is offered again once its 30-second lease ends. Past a sender's own window for telling
@@ -573,7 +574,8 @@ Built (slice 4b), a reply by email to someone who cannot sign in, behind the own
   it is never sent many.
 - **The dispatcher** (`modules/messages/valo-support-emails.ts`) offers each reply as the outbox's
   dispatcher offers a message, with the same pause, attempts, lease and replay window, and records the
-  result the same way, outside any workspace's scope. Just before each email it reads the pause, the
+  result the same way, outside any workspace's scope: both dispatchers claim, offer and record through
+  `modules/messages/leased-offer.ts`. Just before each email it reads the pause, the
   switch, and that the request and the reply are still there. It runs in the worker's messages task each
   minute. The sender is handed the address the request gave, which is the one exception to part 2: the
   stand-in keeps it in a test, and the reminders' development mailer refuses it, since it sends only to an

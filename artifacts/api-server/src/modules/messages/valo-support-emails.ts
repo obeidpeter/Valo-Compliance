@@ -9,28 +9,15 @@ import {
   valoSupportMessages,
   type ValoSupportEmail,
 } from "@workspace/db";
-import { sha256 } from "@workspace/valo-core";
 import { trustedSiteOrigin } from "../../platform/site-origin";
 import { environment } from "../../platform/settings";
 import { ENQUIRY_WAIT_HOURS } from "../operations";
 import { activeStaffAssignment } from "../staff";
-import {
-  configuredMessageSender,
-  offerToSender,
-  STAND_IN_SENDER,
-  type MessageSender,
-} from "./message-sender";
+import { configuredMessageSender, logStatus, type MessageSender } from "./message-sender";
 import { accessReplyMessage, supportDigestMessage, type ComposedMessage } from "./message-text";
-import {
-  accessRepliesAllowed,
-  lagosDay,
-  MESSAGE_ATTEMPT_LIMIT,
-  MESSAGE_HOLD_MS,
-  MESSAGE_LEASE_MS,
-  messageRetryAt,
-  supportDigestDay,
-} from "./message-policy";
-import { messagesPaused } from "./valo-messages";
+import { accessRepliesAllowed, lagosDay, supportDigestDay } from "./message-policy";
+import { offerLeased, type Stop } from "./leased-offer";
+import { messagesPaused, tablesPresent } from "./valo-messages";
 import { isDelivery, type Delivery } from "./email-events";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -50,12 +37,7 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
  * reply is still saved on its case.
  */
 export async function supportEmailsReady(tx: Pick<Tx, "execute">) {
-  const [table] = (
-    await tx.execute<{ present: boolean }>(
-      sql`select to_regclass('valo_support_emails') is not null as present`,
-    )
-  ).rows;
-  return table?.present === true;
+  return tablesPresent(tx, sql`select to_regclass('valo_support_emails') is not null as present`);
 }
 
 /**
@@ -69,7 +51,6 @@ export async function queueAccessReply(
   await tx.insert(valoSupportEmails).values({ id: randomUUID(), kind: "access_reply", ...reply });
 }
 
-type Stop = { status: "held" | "cancelled"; reason: string; retryAt?: Date };
 type Composed = ComposedMessage & { recipient: { address: string } | { identityId: string } };
 
 /**
@@ -161,9 +142,6 @@ async function digestCheck(
   };
 }
 
-/** The provider idempotency key of a support email: the same on every attempt, and naming nothing about it. */
-const providerKey = (id: string) => `valo-support-email-v1-${sha256(id)}`;
-
 /**
  * Everything that could stop a support email now, read in the transaction that claims it, just before it is
  * sent: the messages' pause, and then what stops its kind. For the daily message to support staff, that is
@@ -203,15 +181,14 @@ async function check(
   };
 }
 
-const unleased = { leaseToken: null, leaseUntil: null } as const;
-
 /**
- * Offers one due support email to `sender`, as the workspaces' messages are offered (valo-message-dispatcher.ts):
- * the attempt is committed before the sender is called, so a process that dies cannot lose it, and its lease
- * keeps other attempts away meanwhile. No transaction, lock or pooled connection is held while the sender
- * works, and the result is recorded in a transaction of its own. A support email belongs to no workspace, so
- * this runs outside any workspace's scope. `waiting` lets a test say what waits for the daily message to
- * support staff.
+ * Offers one due support email to `sender` through the routine that offers the workspaces' messages
+ * (leased-offer.ts), on the email's own row: the attempt is committed before the sender is called, so a
+ * process that dies cannot lose it, and its lease keeps other attempts away meanwhile. No transaction, lock
+ * or pooled connection is held while the sender works, and the result is recorded in a transaction of its
+ * own. A support email belongs to no workspace, so this runs outside any workspace's scope, and it goes to
+ * the recipient its check composed. `waiting` lets a test say what waits for the daily message to support
+ * staff.
  */
 export async function dispatchSupportEmail(
   id: string,
@@ -222,129 +199,13 @@ export async function dispatchSupportEmail(
 ): Promise<string> {
   const origin = trustedSiteOrigin(env) ?? null;
   const mine = eq(valoSupportEmails.id, id);
-  const claim = await db.transaction(async (tx) => {
-    const [row] = await tx.select().from(valoSupportEmails).where(mine).for("update");
-    if (!row) throw Error("SUPPORT_EMAIL_NOT_FOUND");
-    if (["accepted", "failed", "cancelled"].includes(row.status)) return row.status;
-    if (
-      row.status === "sending" ? (row.leaseUntil ?? now) > now : row.nextAttemptAt && row.nextAttemptAt > now
-    )
-      return row.status;
-    const stop = async (to: Stop) => {
-      await tx
-        .update(valoSupportEmails)
-        .set({
-          status: to.status,
-          reason: to.reason,
-          ...unleased,
-          nextAttemptAt:
-            to.status === "held" ? (to.retryAt ?? new Date(+now + MESSAGE_HOLD_MS.paused)) : null,
-          updatedAt: now,
-        })
-        .where(mine);
-      return to.status;
-    };
-    const composed = await check(tx, row, origin, env, now, waiting);
-    if ("status" in composed) return stop(composed);
-    if (!sender)
-      return stop({
-        status: "held",
-        reason: "SENDER_NOT_CONFIGURED",
-        retryAt: new Date(+now + MESSAGE_HOLD_MS.noSender),
-      });
-    const fail = async (reason: string) => {
-      await tx
-        .update(valoSupportEmails)
-        .set({ status: "failed", reason, ...unleased, nextAttemptAt: null, updatedAt: now })
-        .where(mine);
-      return "failed";
-    };
-    // The last attempt's process stopped before it recorded a result.
-    if (row.attempts >= MESSAGE_ATTEMPT_LIMIT) return fail("ATTEMPT_LIMIT_REACHED");
-    // Past the sender's window for telling a retry from a second email, an attempt it may have taken is never
-    // made again; the reply fails, for staff to see.
-    if (
-      sender.replayWindowMs &&
-      row.attempts > 0 &&
-      (!row.firstAttemptAt || +now - +row.firstAttemptAt >= sender.replayWindowMs)
-    )
-      return fail("REPLAY_WINDOW_PASSED");
-    const token = randomUUID(),
-      attempt = row.attempts + 1;
-    await tx
-      .update(valoSupportEmails)
-      .set({
-        status: "sending",
-        reason: null,
-        attempts: attempt,
-        firstAttemptAt: row.firstAttemptAt ?? now,
-        lastAttemptAt: now,
-        leaseToken: token,
-        leaseUntil: new Date(+now + MESSAGE_LEASE_MS),
-        nextAttemptAt: null,
-        updatedAt: now,
-      })
-      .where(mine);
-    return { token, attempt, row, composed };
-  });
-  if (typeof claim === "string") return claim;
-  // Unreachable: without a sender the claim above holds the email instead.
-  if (!sender) throw Error("MESSAGE_SENDER_MISSING");
-  const providerMessageId = await offerToSender(sender, {
-    messageId: claim.row.id,
-    idempotencyKey: providerKey(claim.row.id),
-    kind: claim.row.kind,
-    recipient: claim.composed.recipient,
-    subject: claim.composed.subject,
-    text: claim.composed.text,
-  });
-  return db.transaction(async (tx) => {
-    const [row] = await tx.select().from(valoSupportEmails).where(mine).for("update");
-    if (!row) throw Error("SUPPORT_EMAIL_NOT_FOUND");
-    if (row.status === "accepted") return "accepted";
-    if (providerMessageId) {
-      // An email the sender took is recorded as taken even if it was held or cancelled during the call: it
-      // has gone. A later attempt that took over an expired lease records its own result.
-      if (row.leaseToken !== null && row.leaseToken !== claim.token) return row.status;
-      await tx
-        .update(valoSupportEmails)
-        .set({
-          status: "accepted",
-          reason: null,
-          sender: sender.name,
-          providerMessageId,
-          acceptedAt: now,
-          ...unleased,
-          nextAttemptAt: null,
-          updatedAt: now,
-        })
-        .where(mine);
-      return "accepted";
-    }
-    // An attempt not taken is recorded only if nothing changed the email since the claim.
-    if (row.leaseToken !== claim.token || row.status !== "sending") return row.status;
-    const retryAt = messageRetryAt(claim.attempt, now);
-    await tx
-      .update(valoSupportEmails)
-      .set(
-        retryAt
-          ? {
-              status: "queued",
-              reason: "SENDER_DID_NOT_TAKE",
-              ...unleased,
-              nextAttemptAt: retryAt,
-              updatedAt: now,
-            }
-          : {
-              status: "failed",
-              reason: "ATTEMPT_LIMIT_REACHED",
-              ...unleased,
-              nextAttemptAt: null,
-              updatedAt: now,
-            },
-      )
-      .where(mine);
-    return retryAt ? "queued" : "failed";
+  return offerLeased(sender, now, {
+    lock: (tx) => tx.select().from(valoSupportEmails).where(mine).for("update"),
+    write: (tx, change) => tx.update(valoSupportEmails).set(change).where(mine),
+    check: (tx, row) => check(tx, row, origin, env, now, waiting),
+    recipient: ({ composed }) => composed.recipient,
+    notFound: "SUPPORT_EMAIL_NOT_FOUND",
+    keyPrefix: "valo-support-email-v1-",
   });
 }
 
@@ -422,10 +283,7 @@ export async function supportEmailsOf(tx: Pick<Tx, "execute" | "select">, caseId
     // Every email on a case is a reply, which the table holds to its staff message.
     if (!row.supportMessageId) continue;
     states.set(row.supportMessageId, {
-      status:
-        row.status === "accepted" && row.sender === STAND_IN_SENDER
-          ? "recorded"
-          : (row.status as Exclude<SupportEmailState["status"], "recorded">),
+      status: logStatus(row) as SupportEmailState["status"],
       reason: row.reason,
       delivery: row.delivery && isDelivery(row.delivery) ? row.delivery : null,
       deliveryAt: row.deliveryReportedAt?.toISOString() ?? null,

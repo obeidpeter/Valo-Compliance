@@ -17,6 +17,7 @@ import {
   suppressAddress,
   suppresses,
 } from "./valo-email-suppression";
+import { tablesPresent } from "./valo-messages";
 import { supportEmailsReady } from "./valo-support-emails";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -42,14 +43,12 @@ const REMINDERS_PROVIDER = "resend";
  * report is taken or recorded, and everything else carries on.
  */
 export async function emailEventsReady(tx: Pick<Tx, "execute">) {
-  const [tables] = (
-    await tx.execute<{ present: boolean }>(
-      sql`select to_regclass('valo_email_events') is not null
+  return tablesPresent(
+    tx,
+    sql`select to_regclass('valo_email_events') is not null
         and to_regclass('valo_message_deliveries') is not null
         and to_regclass('valo_messages') is not null as present`,
-    )
-  ).rows;
-  return tables?.present === true;
+  );
 }
 
 /**
@@ -58,15 +57,13 @@ export async function emailEventsReady(tx: Pick<Tx, "execute">) {
  * without what it should have stopped; what was recorded before it is still read (`emailEventsReady`).
  */
 export async function reportsCanBeTaken(tx: Pick<Tx, "execute">) {
-  const [tables] = (
-    await tx.execute<{ present: boolean }>(
-      sql`select to_regclass('valo_email_events') is not null
+  return tablesPresent(
+    tx,
+    sql`select to_regclass('valo_email_events') is not null
         and to_regclass('valo_message_deliveries') is not null
         and to_regclass('valo_messages') is not null
         and to_regclass('valo_email_suppressions') is not null as present`,
-    )
-  ).rows;
-  return tables?.present === true;
+  );
 }
 
 /**
