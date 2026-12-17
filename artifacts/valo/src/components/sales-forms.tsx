@@ -9,7 +9,7 @@ import type {
 import { lineTotal } from "@workspace/valo-core/money";
 import { hasCashPayment, paymentTotals, saleBalance } from "@workspace/valo-core/sales";
 import { formatDay, formatNaira, lagosToday } from "@/lib/format";
-import { nairaToKobo, koboToNaira } from "@/lib/checker";
+import { nairaToKobo, koboToNaira } from "@/lib/naira-text";
 import { EXPENSE_CATEGORY_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/sales-csv";
 
 export type SalesEdit = {

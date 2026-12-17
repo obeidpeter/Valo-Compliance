@@ -20,11 +20,6 @@ import {
 } from "@workspace/valo-core/checker-questionnaire";
 import { formatNaira } from "./format";
 
-// The shared query options and the naira text helpers have their own modules. These re-exports are
-// for components/sales-forms.tsx and components/sales-overview.tsx, which still import them from here.
-export { live } from "./query-options";
-export { nairaToKobo, koboToNaira } from "./naira-text";
-
 export const MARKERS = ["unknown", "unanswered", "not_applicable"] as const;
 export type Marker = (typeof MARKERS)[number];
 export const isMarker = (v: unknown): v is Marker =>
