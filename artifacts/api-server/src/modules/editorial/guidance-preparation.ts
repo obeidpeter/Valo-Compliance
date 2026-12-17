@@ -5,9 +5,11 @@ import { assertCapability } from "../../platform/profile-capabilities";
 import { singleRow } from "../../platform/rows";
 import {
   assembleGuideBundle,
+  assembleLawTemplateBundle,
   assertDrafterCanLogIn,
   assertPermissionRoute,
   buildGuideCandidate,
+  buildLawTemplateCandidate,
   capturedGuidePassages,
   developmentPublicationOnly,
   guidancePolicy,
@@ -15,13 +17,17 @@ import {
   guidePassageIds,
   guideSourceSnapshots,
   inspectOperationalExports,
+  lawTemplatePassageIds,
   loadChatGPTPermission,
   mappedGuideIds,
+  mappedLawTemplateIds,
   passageLead,
   putPublicationArtifact,
   retainedGuidePassages,
   savePreparedCandidate,
+  templateLawPolicy,
   type GuideCapture,
+  type GuidePassages,
   type ReleaseAttestations,
 } from "../publication";
 import { currentSourceCaptures } from "../sources";
@@ -55,27 +61,127 @@ export const guideSlug = (title: string) =>
 export async function prepareGuideCandidateRelease(
   id: string,
   snapshotPath: string,
-  options: GuidePreparationOptions = {},
+  options: SourceBackedOptions = {},
 ) {
-  return prepareGuide(id, termsFile(snapshotPath), options);
+  return prepareSourceBacked("guide", id, termsFile(snapshotPath), options);
 }
 /** The same, with the provider-terms copy given as a value rather than a file. */
-export async function prepareGuideCandidate(
-  id: string,
-  terms: unknown,
-  options: GuidePreparationOptions = {},
-) {
-  return prepareGuide(id, termsInHand(terms), options);
+export async function prepareGuideCandidate(id: string, terms: unknown, options: SourceBackedOptions = {}) {
+  return prepareSourceBacked("guide", id, termsInHand(terms), options);
 }
-type GuidePreparationOptions = { captures?: readonly GuideCapture[]; now?: Date };
-async function prepareGuide(id: string, terms: TermsCopy, options: GuidePreparationOptions) {
+type SourceBackedOptions = { captures?: readonly GuideCapture[]; now?: Date };
+
+/**
+ * The kinds prepared from today's captures of their sources: a guide, and a template that states the
+ * law (law-template-preparation.ts). For each, what its builder and its assembler give, the policy it
+ * is prepared under, and the key its outcome names it by.
+ */
+type SourceBacked = {
+  guide: {
+    built: Awaited<ReturnType<typeof buildGuideCandidate>>;
+    assembled: Awaited<ReturnType<typeof assembleGuideBundle>>;
+    policy: typeof guidancePolicy;
+    label: { guide: string };
+  };
+  law_template: {
+    built: Awaited<ReturnType<typeof buildLawTemplateCandidate>>;
+    assembled: Awaited<ReturnType<typeof assembleLawTemplateBundle>>;
+    policy: typeof templateLawPolicy;
+    label: { template: string };
+  };
+};
+/** What an assembler is given: the candidate built, and the same evidence for either kind. */
+type AssembleInput<Built> = Omit<Parameters<typeof assembleGuideBundle>[0], "built"> & { built: Built };
+/** One kind's own parts, which are only ever used together. */
+type SourceBackedKind<K extends keyof SourceBacked> = {
+  /** The ids with a claim map, and the code that refuses any other. */
+  mappedIds: readonly string[];
+  claimMapMissing: string;
+  passageIds: (id: string) => readonly string[];
+  build: (
+    id: string,
+    version: number,
+    passages: GuidePassages,
+    now: Date,
+  ) => Promise<SourceBacked[K]["built"]>;
+  /** The code the build stops with, followed by the id, when no passage is supplied. */
+  noBoundSource: string;
+  policy: SourceBacked[K]["policy"];
+  renderMode: "guidance" | "template_sample";
+  assemble: (input: AssembleInput<SourceBacked[K]["built"]>) => Promise<SourceBacked[K]["assembled"]>;
+  /** The id under the kind's own key, which comes first in the outcome. */
+  label: (id: string) => SourceBacked[K]["label"];
+  /** The page address the candidate is kept under. */
+  slug: (id: string, built: SourceBacked[K]["built"]) => string;
+};
+
+/**
+ * Each kind bound to its own claim maps, builder, policy and assembler: a guide only under the
+ * guidance policy, a template that states the law only under the policy for such templates (AGENTS.md,
+ * section 4). The kinds are closed: a caller names one, and cannot pair one kind's builder with
+ * another kind's policy.
+ */
+const sourceBackedKinds: { [K in keyof SourceBacked]: SourceBackedKind<K> } = {
+  guide: {
+    mappedIds: mappedGuideIds,
+    claimMapMissing: "GUIDE_CLAIM_MAP_MISSING",
+    passageIds: guidePassageIds,
+    build: buildGuideCandidate,
+    noBoundSource: "GUIDE_HAS_NO_BOUND_SOURCE",
+    policy: guidancePolicy,
+    renderMode: "guidance",
+    assemble: assembleGuideBundle,
+    label: (id) => ({ guide: id }),
+    slug: (_id, built) => guideSlug((JSON.parse(built.candidate.body) as { title: string }).title),
+  },
+  law_template: {
+    mappedIds: mappedLawTemplateIds,
+    claimMapMissing: "TEMPLATE_CLAIM_MAP_MISSING",
+    passageIds: lawTemplatePassageIds,
+    build: buildLawTemplateCandidate,
+    noBoundSource: "TEMPLATE_HAS_NO_BOUND_SOURCE",
+    policy: templateLawPolicy,
+    renderMode: "template_sample",
+    assemble: assembleLawTemplateBundle,
+    label: (id) => ({ template: id }),
+    slug: (id) => id.toLowerCase(),
+  },
+};
+
+/**
+ * Prepares a guide, or a template that states the law, for its two reviews, as each kind's own
+ * preparer says (prepareGuideCandidateRelease, prepareLawTemplateCandidateRelease): the same steps
+ * and checks for both, with the kind's own claim maps, builder, policy and assembler. What passes is
+ * kept as a candidate on drafting's own connection.
+ */
+export async function prepareSourceBacked<K extends keyof SourceBacked>(
+  kind: K,
+  id: string,
+  terms: TermsCopy,
+  options: SourceBackedOptions,
+) {
   assertCapability("content-tools");
   developmentPublicationOnly();
-  if (!mappedGuideIds.includes(id)) throw Error("GUIDE_CLAIM_MAP_MISSING");
+  // The kind's parts are called as plain functions, as each preparer called its own, so none of them
+  // is handed the record that pairs it with the others.
+  const {
+    mappedIds,
+    claimMapMissing,
+    passageIds,
+    build,
+    noBoundSource,
+    policy: readPolicy,
+    renderMode,
+    assemble,
+    label,
+    slug,
+  } = sourceBackedKinds[kind];
+  if (!mappedIds.includes(id)) throw Error(claimMapMissing);
   const { db, drafterDb, valoContentVersions, valoPublicationPolicies, valoPreparedCandidates } =
     await import("@workspace/db");
-  // A guide that passes is kept as a candidate, which only drafting's own login may add. The
-  // preparation finds out now, before anything is read, rendered or saved, whether drafting can log in.
+  // A guide or template that passes is kept as a candidate, which only drafting's own login may add.
+  // The preparation finds out now, before anything is read, rendered or saved, whether drafting can
+  // log in.
   await assertDrafterCanLogIn();
   const now = options.now ?? new Date();
   const snapshot = await terms();
@@ -92,26 +198,23 @@ async function prepareGuide(id: string, terms: TermsCopy, options: GuidePreparat
   const versions = await db.select().from(valoContentVersions).where(eq(valoContentVersions.templateId, id));
   const version = Math.max(0, ...versions.map((r) => r.version)) + 1;
   // The passages come from the captures the daily check holds, read before anything else is done.
-  // Only the addresses this guide's own passages are read from are asked for.
+  // Only the addresses its own passages are read from are asked for.
   const retained = retainedGuidePassages();
-  const leads = [...new Set(guidePassageIds(id).flatMap((passage) => passageLead(passage, retained) ?? []))];
+  const leads = [...new Set(passageIds(id).flatMap((passage) => passageLead(passage, retained) ?? []))];
   const captures = options.captures ?? (await currentSourceCaptures(leads, now));
-  // With no passage supplied the build stops, naming the guide. The operator's command prints a
-  // reason only when it is a plain code, so the guide's ID, which the operator gave, is left off.
-  const built = await buildGuideCandidate(id, version, capturedGuidePassages(captures), now).catch(
-    (error: unknown) => {
-      if (error instanceof Error && error.message === `GUIDE_HAS_NO_BOUND_SOURCE:${id}`)
-        throw Error("GUIDE_HAS_NO_BOUND_SOURCE");
-      throw error;
-    },
-  );
-  const { policy, authority } = await guidancePolicy();
+  // With no passage supplied the build stops, naming the guide or template. The operator's command
+  // prints a reason only when it is a plain code, so the ID, which the operator gave, is left off.
+  const built = await build(id, version, capturedGuidePassages(captures), now).catch((error: unknown) => {
+    if (error instanceof Error && error.message === `${noBoundSource}:${id}`) throw Error(noBoundSource);
+    throw error;
+  });
+  const { policy, authority } = await readPolicy();
   const applicability = await loadChatGPTPermission(snapshot, built.provenance);
   assertPermissionRoute(applicability.record, false);
 
   const files = {
-    docx: await renderDocument(built.document, "docx", version, "guidance"),
-    pdf: await renderDocument(built.document, "pdf", version, "guidance"),
+    docx: await renderDocument(built.document, "docx", version, renderMode),
+    pdf: await renderDocument(built.document, "pdf", version, renderMode),
   };
   const exportReport = await inspectOperationalExports(built.candidate, files);
   const provenance = await putPublicationArtifact(Buffer.from(JSON.stringify(built.provenance)), "json");
@@ -120,7 +223,7 @@ async function prepareGuide(id: string, terms: TermsCopy, options: GuidePreparat
     docx: await putPublicationArtifact(files.docx, "docx"),
     pdf: await putPublicationArtifact(files.pdf, "pdf"),
   };
-  const assembled = await assembleGuideBundle({
+  const assembled = await assemble({
     built,
     policy,
     termsSnapshot: snapshot,
@@ -136,7 +239,7 @@ async function prepareGuide(id: string, terms: TermsCopy, options: GuidePreparat
     ...(exportReport.passed ? [] : ["export_inspection_failed"]),
   ];
   const outcome = {
-    guide: id,
+    ...label(id),
     version,
     candidateHash: built.candidate.hash,
     policyHash: policy.hash,
@@ -172,13 +275,12 @@ async function prepareGuide(id: string, terms: TermsCopy, options: GuidePreparat
     claimScope: scopeRef,
   };
   const versionId = randomUUID();
-  const title = (JSON.parse(built.candidate.body) as { title: string }).title;
   const candidateArtifact = await savePreparedCandidate({
     kind: "valo-prepared-candidate-v1",
     versionId,
     templateId: id,
     version,
-    slug: guideSlug(title),
+    slug: slug(id, built),
     policyId: policy.version,
     candidateHash: built.candidate.hash,
     bundle: assembled.bundle,
