@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect } from "react";
 import { ArrowRight, BookOpen, FileText, Scale, Search, X } from "lucide-react";
 import {
   useGetPublicCoverage,
@@ -27,6 +26,7 @@ import { fromServer } from "@/lib/server-data";
 import { SEARCH_LENGTH } from "@/lib/page-filters";
 import { useAddressFilters } from "@/lib/use-address-filters";
 import { useSearchInput } from "@/lib/use-search-input";
+import { useSlashFocus } from "@/lib/use-slash-focus";
 import { ANY_DOCUMENT, signUpFor } from "@/lib/start";
 
 const JUMP_LINK = "inline-flex min-h-11 items-center rounded-sm underline underline-offset-4";
@@ -55,18 +55,7 @@ export function Industries({ initial }: { initial: IndustryReads }) {
         matchesClientSearch(`${industryName(ind.title)} ${ind.slug.replaceAll("-", " ")}`, trimmed),
       )
     : allIndustries;
-  useEffect(() => {
-    if (allIndustries.length <= 1) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
-      if (target && /INPUT|TEXTAREA|SELECT/.test(target.tagName)) return;
-      event.preventDefault();
-      searchRef.current?.focus();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [allIndustries.length, searchRef]);
+  useSlashFocus(searchRef, { enabled: allIndustries.length > 1 });
   return (
     <div className="mx-auto max-w-7xl px-5 py-14 lg:px-8">
       <GuidanceTabs current="/industries" />

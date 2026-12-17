@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useBrowseOnly } from "@/islands/public-providers";
 import { useSearchParams } from "next/navigation";
 import { ArrowRight, BookOpen, Clock, ExternalLink, FileX, Printer, Scale, Search, X } from "lucide-react";
@@ -42,6 +42,7 @@ import { fromServer } from "@/lib/server-data";
 import { SEARCH_LENGTH, filteredHref, pickedFilter, typedSearch } from "@/lib/page-filters";
 import { useAddressFilters } from "@/lib/use-address-filters";
 import { useSearchInput } from "@/lib/use-search-input";
+import { useSlashFocus } from "@/lib/use-slash-focus";
 import { ANY_DOCUMENT, signUpFor } from "@/lib/start";
 import { updatedLine } from "@/lib/library-change";
 import { pageHeadings, relatedTemplatesHint, sourceLine } from "@/lib/guidance-record";
@@ -87,18 +88,7 @@ export function Resources({ initial }: { initial?: ResourceSummary[] | undefined
     }
     return true;
   });
-  useEffect(() => {
-    if (items.length === 0) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
-      if (target && /INPUT|TEXTAREA|SELECT/.test(target.tagName)) return;
-      event.preventDefault();
-      searchRef.current?.focus();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [items.length, searchRef]);
+  useSlashFocus(searchRef, { enabled: items.length > 0 });
   const hasActiveFilter = Boolean(selected || selectedKind || trimmedSearch);
   return (
     <div className="mx-auto max-w-7xl px-5 py-7 sm:py-14 lg:px-8">

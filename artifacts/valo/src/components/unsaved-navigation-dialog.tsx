@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef } from "react";
+import { useId } from "react";
+import { useModalDialog } from "@/hooks/use-modal-dialog";
 export function UnsavedNavigationDialog({
   open,
   busy,
@@ -20,20 +21,8 @@ export function UnsavedNavigationDialog({
   saveLabel?: string;
   description?: string;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const previousFocus = useRef<HTMLElement | null>(null);
+  const dialog = useModalDialog(open);
   const titleId = useId();
-  useEffect(() => {
-    if (open && !dialog.current?.open) {
-      previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      dialog.current?.showModal();
-    } else if (!open && dialog.current?.open) {
-      dialog.current.close();
-      const prev = previousFocus.current;
-      previousFocus.current = null;
-      if (prev?.isConnected) prev.focus();
-    }
-  }, [open]);
   return (
     <dialog
       ref={dialog}

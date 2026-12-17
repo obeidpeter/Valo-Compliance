@@ -27,8 +27,6 @@ import {
   getGetWorkspaceQueryKey,
   getCompareAssessmentsQueryKey,
   getListTasksQueryKey,
-  getListTasksPageQueryKey,
-  getListRemindersQueryKey,
   type AssessmentItem,
   type SavedAssessment,
 } from "@workspace/api-client-react";
@@ -51,7 +49,10 @@ import { reviewFacts, displayFact, factLabel, isMarker, live } from "@/lib/check
 import { formatRequirementsBrief } from "@/lib/requirements-brief";
 import { RESULT_LABELS, RESULT_TONES, factAtPath, canCreateSourceTask } from "@/lib/rich-checker";
 import { savedRuleChangeWords, shortRulesVersion } from "@/lib/result-words";
+import { refreshTaskViews } from "@/lib/task-queries";
+import { useSlashFocus } from "@/lib/use-slash-focus";
 import { cn } from "@/lib/utils";
+import { useCopiedFlag } from "@/hooks/use-copied-flag";
 import { useToast } from "@/hooks/use-toast";
 
 function counts(a: SavedAssessment) {
@@ -80,18 +81,7 @@ export function AssessmentsList() {
   const shown = useMemo(() => filterSavedAssessments(sorted, query, filter), [sorted, query, filter]);
   const showFilterBar = sorted.length > 1 || Boolean(query.trim()) || filter !== "all";
   const hasFilter = Boolean(query.trim()) || filter !== "all";
-  useEffect(() => {
-    if (!showFilterBar) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
-      if (target && /INPUT|TEXTAREA|SELECT/.test(target.tagName)) return;
-      event.preventDefault();
-      searchInputRef.current?.focus();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [showFilterBar]);
+  useSlashFocus(searchInputRef, { enabled: showFilterBar });
   const FILTERS: { id: AssessmentListFilter; label: string }[] = [
     { id: "all", label: "All" },
     { id: "likely_relevant", label: "Has likely relevant" },
@@ -292,7 +282,7 @@ export function AssessmentDetail({ id }: { id: string }) {
   const [prevId, setPrevId] = useState(() => new URLSearchParams(search).get("compare") ?? "");
   const [taskFor, setTaskFor] = useState<string | null>(null);
   const [batchOpen, setBatchOpen] = useState(false);
-  const [copiedBrief, setCopiedBrief] = useState(false);
+  const [copiedBrief, markCopiedBrief] = useCopiedFlag();
   const others = useMemo(
     () => (list.data ?? []).filter((x) => x.id !== id).sort((x, y) => y.createdAt.localeCompare(x.createdAt)),
     [list.data, id],
@@ -365,8 +355,7 @@ export function AssessmentDetail({ id }: { id: string }) {
               });
               try {
                 await navigator.clipboard.writeText(brief);
-                setCopiedBrief(true);
-                setTimeout(() => setCopiedBrief(false), 2500);
+                markCopiedBrief();
               } catch {
                 // Clipboard access may be blocked in restricted contexts; print remains available.
               }
@@ -709,9 +698,7 @@ function TaskFromItem({
       },
       {
         onSuccess: () => {
-          void qc.invalidateQueries({ queryKey: getListTasksQueryKey() });
-          void qc.invalidateQueries({ queryKey: getListTasksPageQueryKey() });
-          void qc.invalidateQueries({ queryKey: getListRemindersQueryKey() });
+          void refreshTaskViews(qc);
           toast({ title: "Task added", description: "Find it under Tasks." });
           onDone();
         },
@@ -819,11 +806,7 @@ function BatchTasksPanel({
       setSelected((prev) => prev.filter((id) => !succeededRuleIds.has(id)));
     }
     const failedTitles = [...failedByIndex.entries()].sort((a, b) => a[0] - b[0]).map(([, title]) => title);
-    await Promise.all([
-      qc.invalidateQueries({ queryKey: getListTasksQueryKey() }),
-      qc.invalidateQueries({ queryKey: getListTasksPageQueryKey() }),
-      qc.invalidateQueries({ queryKey: getListRemindersQueryKey() }),
-    ]);
+    await refreshTaskViews(qc);
     setSaving(false);
     if (failedTitles.length > 0) {
       setError(

@@ -47,6 +47,7 @@ import {
 } from "@/lib/document-list-helpers";
 import { FILE_FORMAT_NAMES } from "@/lib/file-formats";
 import { formatDateTime } from "@/lib/format";
+import { useSlashFocus } from "@/lib/use-slash-focus";
 import { cn } from "@/lib/utils";
 
 /**
@@ -136,18 +137,7 @@ export function DocumentList({
     return filtered.slice(0, limit);
   }, [all, hiddenIds, kindFilter, limit, query, searchable, status]);
   const showSearch = searchable && (all.length > 1 || hiddenCount > 0);
-  useEffect(() => {
-    if (!showSearch) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
-      if (target && /INPUT|TEXTAREA|SELECT/.test(target.tagName)) return;
-      event.preventDefault();
-      searchInputRef.current?.focus();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [showSearch]);
+  useSlashFocus(searchInputRef, { enabled: showSearch });
   const hasFilter = Boolean(trimmed || status !== "all" || kindFilter !== "all");
   const STATUS_FILTERS: { id: DocumentStatusFilter; label: string }[] = [
     { id: "all", label: "All" },

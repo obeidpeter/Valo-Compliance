@@ -5,8 +5,6 @@ import { ArrowUpDown, ListTodo, Plus, Search, X } from "lucide-react";
 import {
   listTasksPage,
   useCreateTask,
-  getListTasksQueryKey,
-  getListRemindersQueryKey,
   getListTasksPageQueryKey,
   type WorkspaceTask,
 } from "@workspace/api-client-react";
@@ -18,6 +16,7 @@ import { describeError } from "@/lib/describe-error";
 import { DeadlineMonth } from "@/components/deadline-month";
 import { TaskCalendar } from "@/components/task-calendar";
 import { completeTasks } from "@/lib/complete-tasks";
+import { refreshTaskViews } from "@/lib/task-queries";
 import { live } from "@/lib/checker";
 import {
   TASK_FOCUS_LABELS,
@@ -32,6 +31,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
+import { useSlashFocus } from "@/lib/use-slash-focus";
 import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 
@@ -146,18 +146,7 @@ export default function TasksPage() {
     filter !== "done" &&
     (focus !== "all" || focusCounts.overdue > 0 || focusCounts.review > 0 || focusCounts.due_soon > 0);
   const showTaskSearch = (tasks.data?.filteredTotal ?? rows.length) > 2 || Boolean(taskQuery);
-  useEffect(() => {
-    if (!showTaskSearch) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
-      if (target && /INPUT|TEXTAREA|SELECT/.test(target.tagName)) return;
-      event.preventDefault();
-      searchRef.current?.focus();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [showTaskSearch]);
+  useSlashFocus(searchRef, { enabled: showTaskSearch });
   function changeView(nextFilter: Filter, nextPage: number) {
     if (Object.keys(pinnedRef.current).length) setLeaving({ filter: nextFilter, page: nextPage });
     else changeViewNow(nextFilter, nextPage);
@@ -185,9 +174,7 @@ export default function TasksPage() {
       },
       {
         onSuccess: () => {
-          void qc.invalidateQueries({ queryKey: getListTasksQueryKey() });
-          void qc.invalidateQueries({ queryKey: getListTasksPageQueryKey() });
-          void qc.invalidateQueries({ queryKey: getListRemindersQueryKey() });
+          void refreshTaskViews(qc);
           setNewDraft(emptyDraft());
           setNewOpen(false);
           create.reset();

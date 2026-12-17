@@ -6,7 +6,6 @@ import {
   useUpdateTask,
   useDeleteTask,
   getListTasksQueryKey,
-  getListRemindersQueryKey,
   getListTasksPageQueryKey,
   TaskState,
   type WorkspaceTask,
@@ -19,6 +18,7 @@ import { buildTasksIcs, downloadIcsFile } from "@/lib/calendar-export";
 import { dueDateUrgency } from "@/lib/date-shortcuts";
 import { formatDateTime, formatDay } from "@/lib/format";
 import { savedRuleChangeWords } from "@/lib/result-words";
+import { refreshTaskViews } from "@/lib/task-queries";
 import { cn } from "@/lib/utils";
 
 const STATE_LABEL: Record<TaskState, string> = {
@@ -46,12 +46,7 @@ export function TaskRow({
   onEditing: (editing: boolean, task: WorkspaceTask) => void;
 }) {
   const qc = useQueryClient();
-  const refresh = () =>
-    Promise.all([
-      qc.invalidateQueries({ queryKey: getListTasksQueryKey() }),
-      qc.invalidateQueries({ queryKey: getListTasksPageQueryKey() }),
-      qc.invalidateQueries({ queryKey: getListRemindersQueryKey() }),
-    ]);
+  const refresh = () => refreshTaskViews(qc);
   const update = useUpdateTask({
     mutation: {
       onMutate: () => qc.cancelQueries({ queryKey: getListTasksQueryKey() }),

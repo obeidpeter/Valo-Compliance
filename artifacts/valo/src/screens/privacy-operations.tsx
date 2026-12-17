@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "wouter";
 import {
   useListStaffPrivacyCases,
@@ -13,6 +13,7 @@ import {
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ErrorState, Skel } from "@/components/states";
+import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
 import { formatDateTime, formatDay } from "@/lib/format";
 import { privacyStepStatusWords, privacyStepWords } from "@/lib/privacy-words";
@@ -54,31 +55,8 @@ export default function PrivacyOperations() {
     [outcome, setOutcome] = useState<PrivacyStaffActionOutcome>("confirmed");
   const [holdDraft, setHoldDraft] = useState<HoldDraft>(emptyHoldDraft);
   const dirty = !!reason.trim() || !!profileVersionId.trim() || ack;
-  const nav = useUnsavedNavigation(() => dirty || holdDraftDirty(holdDraft)),
-    dialog = useRef<HTMLDialogElement>(null),
-    previousFocus = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    const el = dialog.current;
-    if (!el) return;
-    if (nav.blocked) {
-      if (!el.open) {
-        previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        el.showModal();
-      }
-    } else if (el.open) {
-      el.close();
-      const prev = previousFocus.current;
-      previousFocus.current = null;
-      if (prev?.isConnected) prev.focus();
-    }
-  }, [nav.blocked]);
-  useEffect(() => {
-    return () => {
-      const prev = previousFocus.current;
-      previousFocus.current = null;
-      if (prev?.isConnected && document.activeElement === document.body) prev.focus();
-    };
-  }, []);
+  const nav = useUnsavedNavigation(() => dirty || holdDraftDirty(holdDraft));
+  const dialog = useModalDialog(nav.blocked, { restoreFocusOnUnmount: true });
   const q = useListStaffPrivacyCases({ page }, { query: { retry: false, refetchOnWindowFocus: !dirty } });
   const qStatus = (q.error as { status?: number } | null)?.status;
   const qErrData = (q.error as { data?: { error?: string; code?: string } } | null)?.data;

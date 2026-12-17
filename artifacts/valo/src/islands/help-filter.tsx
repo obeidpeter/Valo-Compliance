@@ -6,6 +6,7 @@ import { matchesClientSearch } from "@/lib/client-search";
 import { SEARCH_LENGTH } from "@/lib/page-filters";
 import { useAddressFilters } from "@/lib/use-address-filters";
 import { useSearchInput } from "@/lib/use-search-input";
+import { useSlashFocus } from "@/lib/use-slash-focus";
 
 /**
  * Progressive client-side filter for the server-rendered Help questions. Operates directly on the
@@ -21,17 +22,7 @@ export function HelpFilter({ total }: { total: number }) {
   const autoOpenedRef = useRef<Set<HTMLDetailsElement>>(new Set());
   const inputRef = useSearchInput(address.setDraft);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
-      if (target && /INPUT|TEXTAREA|SELECT/.test(target.tagName)) return;
-      event.preventDefault();
-      inputRef.current?.focus();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [inputRef]);
+  useSlashFocus(inputRef);
 
   useEffect(() => {
     const groups = document.querySelectorAll<HTMLElement>("[data-help-group]");
