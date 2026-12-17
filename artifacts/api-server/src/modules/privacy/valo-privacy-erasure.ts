@@ -45,7 +45,7 @@ import { cancelUnsentDisputeWork } from "../commerce";
 import { emailEventsReady, messagesReady, noticeDigestsReady } from "../messages";
 import { retireWorkspaceExports, workspaceExportScratch } from "./valo-workspace-export-jobs";
 import { copyPhases, erasePrivateCopyPhase, fencePrivateCopies } from "./valo-private-copy-inventory";
-import { erasureProgressReason } from "./valo-privacy-redactions";
+import { erasureProgressReason, removedPrivateText } from "./valo-privacy-redactions";
 import { assertWorkspaceNotHeld } from "./valo-workspace-hold";
 import { assertPrivacyVersion } from "../../lib/valo-privacy-state";
 import {
@@ -106,7 +106,6 @@ const isV3Scope = (value: ErasureScope) =>
   value === "staging-application-content-erasure-v3" ||
   value === "production-application-content-erasure-v3";
 const phasesFor = (seal: ErasureSeal) => (isV3Scope(seal.scope) ? phases : legacyPhases);
-const removedMessage = "[Private content removed by verified workspace erasure]";
 const ERASURE_SCOPES = {
   development: "development-application-content-erasure-v3",
   staging: "staging-application-content-erasure-v3",
@@ -264,15 +263,15 @@ export async function holdUnsentPrivacyNotifications(tx: Tx, workspaceId: string
 export async function eraseSupportContentBatch(tx: Tx, workspaceId: string) {
   let count = 0;
   const support =
-    await tx.execute(sql`UPDATE valo_support_tickets SET scope=${removedMessage},contact_email='erased@invalid'
+    await tx.execute(sql`UPDATE valo_support_tickets SET scope=${removedPrivateText},contact_email='erased@invalid'
   WHERE ctid IN (SELECT ctid FROM valo_support_tickets WHERE workspace_id=${workspaceId}::uuid
-    AND (scope<>${removedMessage} OR contact_email<>'erased@invalid') LIMIT 100)`);
+    AND (scope<>${removedPrivateText} OR contact_email<>'erased@invalid') LIMIT 100)`);
   count += support.rowCount ?? 0;
   if (count < 100) {
     const concerns =
-      await tx.execute(sql`UPDATE valo_payment_concerns SET message=${removedMessage},latest_reply=NULL
+      await tx.execute(sql`UPDATE valo_payment_concerns SET message=${removedPrivateText},latest_reply=NULL
   WHERE ctid IN (SELECT ctid FROM valo_payment_concerns WHERE workspace_id=${workspaceId}::uuid
-    AND (message<>${removedMessage} OR latest_reply IS NOT NULL) LIMIT ${100 - count})`);
+    AND (message<>${removedPrivateText} OR latest_reply IS NOT NULL) LIMIT ${100 - count})`);
     count += concerns.rowCount ?? 0;
   }
   if (count < 100) {
@@ -283,16 +282,16 @@ export async function eraseSupportContentBatch(tx: Tx, workspaceId: string) {
   // Support case conversations and content referrals keep their case and audit
   // references; only the private text is replaced, within the same row budget.
   if (count < 100) {
-    const replies = await tx.execute(sql`UPDATE valo_support_messages SET body=${removedMessage},
+    const replies = await tx.execute(sql`UPDATE valo_support_messages SET body=${removedPrivateText},
   author_id=CASE WHEN author_kind='customer' THEN 'erased' ELSE author_id END
   WHERE id IN (SELECT id FROM valo_support_messages WHERE workspace_id=${workspaceId}::uuid
-    AND (body<>${removedMessage} OR (author_kind='customer' AND author_id<>'erased')) LIMIT ${100 - count})`);
+    AND (body<>${removedPrivateText} OR (author_kind='customer' AND author_id<>'erased')) LIMIT ${100 - count})`);
     count += replies.rowCount ?? 0;
   }
   if (count < 100) {
-    const referrals = await tx.execute(sql`UPDATE valo_support_escalations SET reason=${removedMessage}
+    const referrals = await tx.execute(sql`UPDATE valo_support_escalations SET reason=${removedPrivateText}
   WHERE id IN (SELECT e.id FROM valo_support_escalations e JOIN valo_support_cases c ON c.id=e.case_id
-    WHERE c.workspace_id=${workspaceId}::uuid AND e.reason<>${removedMessage} LIMIT ${100 - count})`);
+    WHERE c.workspace_id=${workspaceId}::uuid AND e.reason<>${removedPrivateText} LIMIT ${100 - count})`);
     count += referrals.rowCount ?? 0;
   }
   return { rowCount: count };
@@ -343,7 +342,7 @@ async function eraseSection(
         and(
           eq(valoPrivacyCases.workspaceId, workspaceId),
           ne(valoPrivacyCases.id, currentCaseId),
-          sql`(${valoPrivacyCases.message}<>${removedMessage} OR ${valoPrivacyCases.resultJson} IS NOT NULL)`,
+          sql`(${valoPrivacyCases.message}<>${removedPrivateText} OR ${valoPrivacyCases.resultJson} IS NOT NULL)`,
         ),
       )
       .limit(100 - used)
@@ -357,10 +356,10 @@ async function eraseSection(
         "private_content_removed",
         "Verified workspace erasure removed request text and prepared data; historical signed audit evidence is retained.",
         {
-          message: removedMessage,
+          message: removedPrivateText,
           resultJson: null,
           resultScope: "Private prepared content removed by verified workspace erasure.",
-          steps: checked.steps.map((s) => ({ ...s, detail: removedMessage })),
+          steps: checked.steps.map((s) => ({ ...s, detail: removedPrivateText })),
         },
       );
     }
@@ -627,7 +626,7 @@ async function processErasure(actor: PrivacyStaffActor, id: string, input: Input
       "erasure_batch_recorded",
       erasureProgressReason,
       {
-        ...(start.phase === "privacy_content" ? { message: removedMessage, resultJson: null } : {}),
+        ...(start.phase === "privacy_content" ? { message: removedPrivateText, resultJson: null } : {}),
         erasurePhase: next,
         status: done ? "partially_fulfilled" : "in_progress",
         resultScope: done
