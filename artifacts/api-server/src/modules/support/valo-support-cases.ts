@@ -21,7 +21,7 @@ import {
 import { ValoProblem } from "../../platform/valo-problem";
 import {
   activeStaffAssignment,
-  assertStaffAssignmentCurrent,
+  lockCurrentAssignment,
   requireFreshStaffSession,
   type StaffActor,
 } from "../staff";
@@ -43,6 +43,8 @@ export async function currentSupportStaff(tx: Tx, actor: StaffActor, role: "supp
     );
   if (!row) throw new ValoProblem(403, "An active, unexpired staff assignment for this area is required.");
 }
+/** What a member of staff without a current support or content assignment is told. */
+const NO_ASSIGNMENT = "An active staff assignment for this area is required.";
 /** Checks the actor's live support or content role and records the access, naming its object (ADM-009). */
 export async function requireSupportStaff(
   tx: Tx,
@@ -50,22 +52,7 @@ export async function requireSupportStaff(
   role: "support" | "content",
   object: string,
 ) {
-  requireFreshStaffSession(actor);
-  const [row] = await tx
-    .select()
-    .from(valoStaffAssignments)
-    .where(
-      and(
-        eq(valoStaffAssignments.identityId, actor.identityId),
-        eq(valoStaffAssignments.role, role),
-        activeStaffAssignment(),
-      ),
-    )
-    .for("share");
-  if (!row) throw new ValoProblem(403, "An active staff assignment for this area is required.");
-  // A row-lock wait must not extend wall-clock authority or session freshness.
-  await assertStaffAssignmentCurrent(tx, row.id);
-  requireFreshStaffSession(actor);
+  const row = await lockCurrentAssignment(tx, actor, role, NO_ASSIGNMENT);
   await tx.insert(valoStaffAccessAudit).values({
     id: randomUUID(),
     assignmentId: row.id,

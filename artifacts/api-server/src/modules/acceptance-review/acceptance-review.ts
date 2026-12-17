@@ -1,14 +1,9 @@
-import { and, eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { RecordAcceptanceDecisionBody } from "@workspace/api-zod";
 import { ValoProblem } from "../../platform/valo-problem";
 import { assertCapability } from "../../platform/profile-capabilities";
 import { postgresCode } from "../../platform/postgres-errors";
-import {
-  activeStaffAssignment,
-  assertStaffAssignmentCurrent,
-  requireFreshStaffSession,
-  type StaffActor,
-} from "../staff";
+import { lockCurrentAssignment, type StaffActor } from "../staff";
 import {
   confirmationClaim,
   corpusCases,
@@ -25,27 +20,12 @@ export type Tx = Parameters<Parameters<Awaited<typeof import("@workspace/db")>["
 
 /** The active reviewer assignment of the caller, under a shared lock until the transaction ends. */
 export async function requireReviewer(tx: Tx, actor: StaffActor) {
-  const { valoStaffAssignments } = await import("@workspace/db");
-  requireFreshStaffSession(actor);
-  const [role] = await tx
-    .select()
-    .from(valoStaffAssignments)
-    .where(
-      and(
-        eq(valoStaffAssignments.identityId, actor.identityId),
-        eq(valoStaffAssignments.role, "reviewer"),
-        activeStaffAssignment(),
-      ),
-    )
-    .for("share");
-  if (!role)
-    throw new ValoProblem(
-      403,
-      "An active reviewer assignment is required. Other staff roles cannot record acceptance decisions.",
-    );
-  await assertStaffAssignmentCurrent(tx, role.id);
-  requireFreshStaffSession(actor);
-  return role;
+  return lockCurrentAssignment(
+    tx,
+    actor,
+    "reviewer",
+    "An active reviewer assignment is required. Other staff roles cannot record acceptance decisions.",
+  );
 }
 
 export const iso = (value: unknown) =>
