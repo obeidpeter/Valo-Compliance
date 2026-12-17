@@ -1,7 +1,14 @@
 // What a recovery bundle records of its database, and what a restored database is compared with
 // (recovery_rebuild.mjs): the schema, grants, row-level security and roles, and each table's row count
 // and digest. Read-only queries only.
-const ident = (x) => '"' + x.replaceAll('"', '""') + '"';
+export const ident = (x) => '"' + x.replaceAll('"', '""') + '"';
+// The tables a capture counts and digests; the same query as recovery_capture.mjs.
+export const TABLES =
+  "SELECT n.nspname AS schema,c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN('public','valo_jobs','drizzle') AND c.relkind IN('r','p') ORDER BY n.nspname,c.relname";
+export const ROLES =
+  "SELECT rolname,rolinherit,rolsuper,rolcreaterole,rolcreatedb,rolcanlogin,rolbypassrls FROM pg_roles WHERE rolname NOT LIKE 'pg_%' ORDER BY rolname";
+export const MEMBERSHIPS =
+  "SELECT r.rolname AS role,m.rolname AS member,a.admin_option FROM pg_auth_members a JOIN pg_roles r ON r.oid=a.roleid JOIN pg_roles m ON m.oid=a.member WHERE r.rolname NOT LIKE 'pg_%' AND m.rolname NOT LIKE 'pg_%' ORDER BY r.rolname,m.rolname";
 export async function snapshot(c, ownerNames) {
   const sql = {
     columns: `SELECT table_name,column_name,ordinal_position,data_type,udt_name,is_nullable,column_default,is_identity,is_generated FROM information_schema.columns WHERE table_schema='public' ORDER BY table_name,ordinal_position`,

@@ -21,25 +21,17 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, readdir, writeFile, stat, realpath } from "node:fs/promises";
 import { join, resolve, dirname } from "node:path";
 import assert from "node:assert/strict";
-import { rows, snapshot } from "./recovery_inventory.mjs";
+import { ident, MEMBERSHIPS, ROLES, rows, snapshot, TABLES } from "./recovery_inventory.mjs";
 const exec = promisify(execFile),
   root = resolve(process.env.VALO_RECOVERY_SOURCE_ROOT || ".");
 const require = createRequire(join(root, "artifacts/api-server/package.json")),
   { Client } = require("pg");
 const hash = (x) => createHash("sha256").update(x).digest("hex");
-const ident = (x) => '"' + x.replaceAll('"', '""') + '"';
 const safeEnv = Object.fromEntries(
   Object.entries(process.env).filter(([k]) => /^(PATH|LANG|LC_ALL|TMP|TEMP|LD_LIBRARY_PATH)$/.test(k)),
 );
 const objectPattern =
   /^valo\/development\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.(docx|pdf|json)$/;
-// The tables a capture counts and digests; the same query as recovery_capture.mjs.
-const TABLES =
-  "SELECT n.nspname AS schema,c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN('public','valo_jobs','drizzle') AND c.relkind IN('r','p') ORDER BY n.nspname,c.relname";
-const ROLES =
-  "SELECT rolname,rolinherit,rolsuper,rolcreaterole,rolcreatedb,rolcanlogin,rolbypassrls FROM pg_roles WHERE rolname NOT LIKE 'pg_%' ORDER BY rolname";
-const MEMBERSHIPS =
-  "SELECT r.rolname AS role,m.rolname AS member,a.admin_option FROM pg_auth_members a JOIN pg_roles r ON r.oid=a.roleid JOIN pg_roles m ON m.oid=a.member WHERE r.rolname NOT LIKE 'pg_%' AND m.rolname NOT LIKE 'pg_%' ORDER BY r.rolname,m.rolname";
 const since = (start) => Math.round(performance.now() - start);
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
