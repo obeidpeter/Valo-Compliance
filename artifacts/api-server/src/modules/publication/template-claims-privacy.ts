@@ -1,6 +1,13 @@
-import type { GuideSupport } from "./guidance-claim-map";
+import {
+  q,
+  templateLimit as limit,
+  templateNone as none,
+  templatePractice as practice,
+  templateReading as reading,
+  templateTerm as term,
+} from "./claim-sentences";
 import { gaid, s29 } from "./guidance-claims-privacy";
-import type { TemplateClaimMap, TemplateSentence } from "./template-claim-map";
+import type { TemplateClaimMap } from "./template-claim-map";
 
 /**
  * The claim maps of the privacy templates, starting with TPL-31, the data processing agreement
@@ -18,21 +25,6 @@ import type { TemplateClaimMap, TemplateSentence } from "./template-claim-map";
  * These maps are a drafter's work, for the two reviews to check: nothing here is a review or an
  * approval.
  */
-const reading = (text: string, ...support: GuideSupport[]): TemplateSentence => ({
-  kind: "interpretation",
-  text,
-  support,
-});
-const term = (text: string): TemplateSentence => ({ kind: "party_term", text });
-const practice = (text: string): TemplateSentence => ({ kind: "optional_practice", text });
-const limit = (text: string): TemplateSentence => ({ kind: "template_limit", text });
-const none = (text: string): TemplateSentence => ({ kind: "not_a_claim", text });
-const q = (passage: string, from: string, to: string, locator: string): GuideSupport => ({
-  passage,
-  from,
-  to,
-  locator,
-});
 
 /** The engaging party's duty under section 29(1) and the directive's Article 34, as GUD-14 quotes them. */
 const accountable = q(

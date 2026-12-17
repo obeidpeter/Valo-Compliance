@@ -1,5 +1,11 @@
-import type { GuideSupport } from "./guidance-claim-map";
-import type { TemplateClaimMap, TemplateSentence } from "./template-claim-map";
+import {
+  q,
+  templateLimit as limit,
+  templateNone as none,
+  templatePractice as practice,
+  templateReading as reading,
+} from "./claim-sentences";
+import type { TemplateClaimMap } from "./template-claim-map";
 
 /**
  * The claim maps of the food templates, starting with TPL-36, the product recall plan
@@ -17,20 +23,6 @@ import type { TemplateClaimMap, TemplateSentence } from "./template-claim-map";
  * These maps are a drafter's work, for the two reviews to check: nothing here is a review or an
  * approval.
  */
-const reading = (text: string, ...support: GuideSupport[]): TemplateSentence => ({
-  kind: "interpretation",
-  text,
-  support,
-});
-const practice = (text: string): TemplateSentence => ({ kind: "optional_practice", text });
-const limit = (text: string): TemplateSentence => ({ kind: "template_limit", text });
-const none = (text: string): TemplateSentence => ({ kind: "not_a_claim", text });
-const q = (passage: string, from: string, to: string, locator: string): GuideSupport => ({
-  passage,
-  from,
-  to,
-  locator,
-});
 
 /** Recalled products are held securely until a decision on them is made, section 32.1(e), as GUD-23 quotes it. */
 const heldProducts = q(

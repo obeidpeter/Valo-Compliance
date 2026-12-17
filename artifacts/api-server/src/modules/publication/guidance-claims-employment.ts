@@ -1,4 +1,5 @@
-import type { GuideClaimMap, GuideSentence, GuideSupport } from "./guidance-claim-map";
+import { limit, link, practice, q, reading, s } from "./claim-sentences";
+import type { GuideClaimMap } from "./guidance-claim-map";
 
 /**
  * The claim maps of the four employment guides, GUD-27 to GUD-30.
@@ -17,26 +18,6 @@ import type { GuideClaimMap, GuideSentence, GuideSupport } from "./guidance-clai
  * it on 22 November 2026. They are a drafter's work, for the two reviews to check: nothing here is
  * a review or an approval.
  */
-const s = (text: string, ...support: GuideSupport[]): GuideSentence => ({
-  kind: "source_statement",
-  text,
-  support,
-});
-const reading = (text: string, ...support: GuideSupport[]): GuideSentence => ({
-  kind: "interpretation",
-  text,
-  support,
-});
-const practice = (text: string, ...support: GuideSupport[]): GuideSentence =>
-  support.length ? { kind: "optional_practice", text, support } : { kind: "optional_practice", text };
-const limit = (text: string): GuideSentence => ({ kind: "guide_limit", text });
-const link = (text: string): GuideSentence => ({ kind: "not_a_claim", text });
-const q = (passage: string, from: string, to: string, locator: string): GuideSupport => ({
-  passage,
-  from,
-  to,
-  locator,
-});
 
 // This copy of the Act numbers two section headings wrongly, so a place in those sections is given
 // by the heading's words, which the passage holds.

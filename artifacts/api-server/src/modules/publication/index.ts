@@ -11,7 +11,8 @@
  * `module-boundary`); tests may import the module's files directly.
  *
  * Used only inside the module, and not re-exported: claim-locator.ts, claim-scope-checks.ts,
- * operational-restrictions.ts, publication-final-check.ts, reviewed-bundle-assembly.ts.
+ * claim-sentences.ts, operational-restrictions.ts, publication-final-check.ts,
+ * reviewed-bundle-assembly.ts.
  */
 export * from "./bundle-manifest";
 export * from "./candidate-arithmetic";

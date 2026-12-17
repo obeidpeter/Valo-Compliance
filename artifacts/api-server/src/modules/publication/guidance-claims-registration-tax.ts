@@ -1,4 +1,5 @@
-import type { GuideClaimMap, GuideSentence, GuideSupport } from "./guidance-claim-map";
+import { limit, link, practice, q, reading, s } from "./claim-sentences";
+import type { GuideClaimMap } from "./guidance-claim-map";
 
 /**
  * The claim maps of the ten registration, company-record and tax guides, GUD-01 to GUD-10.
@@ -13,26 +14,6 @@ import type { GuideClaimMap, GuideSentence, GuideSupport } from "./guidance-clai
  * (GUD-05) and the Tax ID site's explanation page (GUD-08). Sentences that rest on them are bound
  * only when a capture of the page is supplied.
  */
-const s = (text: string, ...support: GuideSupport[]): GuideSentence => ({
-  kind: "source_statement",
-  text,
-  support,
-});
-const reading = (text: string, ...support: GuideSupport[]): GuideSentence => ({
-  kind: "interpretation",
-  text,
-  support,
-});
-const practice = (text: string, ...support: GuideSupport[]): GuideSentence =>
-  support.length ? { kind: "optional_practice", text, support } : { kind: "optional_practice", text };
-const limit = (text: string): GuideSentence => ({ kind: "guide_limit", text });
-const link = (text: string): GuideSentence => ({ kind: "not_a_claim", text });
-const q = (passage: string, from: string, to: string, locator: string): GuideSupport => ({
-  passage,
-  from,
-  to,
-  locator,
-});
 
 // Quotations several sentences rest on.
 const s814 = {
