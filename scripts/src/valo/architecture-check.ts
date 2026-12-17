@@ -32,6 +32,19 @@ function lineOf(source: ts.SourceFile, position: number) {
   return source.getLineAndCharacterOfPosition(position).line + 1;
 }
 
+/** Parses a source text as TSX, whatever its extension. */
+const parseTsx = (path: string, text: string) =>
+  ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+/** Parses a source text as TSX or TS, by its extension. */
+const parse = (path: string, text: string) =>
+  ts.createSourceFile(
+    path,
+    text,
+    ts.ScriptTarget.Latest,
+    true,
+    path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+
 function commentsIn(source: ts.SourceFile, node: ts.Node): string {
   const text = source.getFullText();
   const ranges = [
@@ -59,7 +72,7 @@ function enclosingStatement(node: ts.Node): ts.Node {
 
 /** Returns silent-catch violations for one source text. */
 export function silentCatchViolations(path: string, text: string): string[] {
-  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const source = parseTsx(path, text);
   const violations: string[] = [];
   const visit = (node: ts.Node) => {
     if (ts.isCatchClause(node)) {
@@ -129,6 +142,27 @@ const isProductSource = (path: string) =>
   !/\.test\.tsx?$/.test(path) &&
   (!posixPath(path).includes("/test-support/") ||
     READ_FIXTURES.some((fixture) => `/${posixPath(path)}`.endsWith(`/${fixture}`)));
+
+/** Runs a rule over each product source file of the API. */
+function apiProductReport(root: string, violations: (path: string, text: string) => string[]): string[] {
+  return sourceFiles(join(root, "artifacts/api-server/src"), isProductSource).flatMap((file) =>
+    violations(posixRelative(root, file), readFileSync(file, "utf8")),
+  );
+}
+
+/**
+ * The folders whose product source the silent-catch and history-reseed rules read. Each must exist:
+ * sourceFiles throws on a missing one, so a moved folder fails the check instead of going unread.
+ */
+const SOURCE_ROOTS = [
+  "artifacts/api-server/src",
+  "artifacts/valo/src",
+  "artifacts/valo/app",
+  "lib/valo-core/src",
+  "lib/valo-records/src",
+  "lib/db/src",
+  "scripts/src",
+];
 
 /** Import graph of API server product source, keyed by repository-relative path. */
 export function apiImportGraph(root = repositoryRoot): Map<string, Set<string>> {
@@ -225,7 +259,7 @@ export const WORKSPACE_SCOPE_SERVICE_EXIT_ENTRY = "artifacts/api-server/src/modu
  */
 export function workspaceActorViolations(path: string, text: string): string[] {
   if (!/\.tsx?$/.test(path) || /\.test\.tsx?$/.test(path)) return [];
-  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const source = parseTsx(path, text);
   const violations: string[] = [];
   const http = isHttpSource(path);
   const report = (node: ts.Node, message: string) =>
@@ -277,9 +311,7 @@ export function workspaceActorViolations(path: string, text: string): string[] {
 }
 
 export function workspaceActorReport(root = repositoryRoot): string[] {
-  return sourceFiles(join(root, "artifacts/api-server/src"), isProductSource).flatMap((file) =>
-    workspaceActorViolations(posixRelative(root, file), readFileSync(file, "utf8")),
-  );
+  return apiProductReport(root, workspaceActorViolations);
 }
 
 export function cycleViolations(graph = apiImportGraph()): string[] {
@@ -306,7 +338,7 @@ export function inferenceBindingViolations(path: string, text: string): string[]
   if (!/\.tsx?$/.test(path) || /\.test\.tsx?$/.test(path) || !text.includes("provideFiniteWorkBindings"))
     return [];
   if (path === "artifacts/api-server/src/modules/ai/managed-inference.ts") return [];
-  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const source = parseTsx(path, text);
   const violations: string[] = [];
   const report = (node: ts.Node, message: string) =>
     violations.push(`${path}:${lineOf(source, node.getStart(source))} inference-bindings ${message}`);
@@ -340,9 +372,7 @@ export function inferenceBindingViolations(path: string, text: string): string[]
 }
 
 export function inferenceBindingReport(root = repositoryRoot): string[] {
-  return sourceFiles(join(root, "artifacts/api-server/src"), isProductSource).flatMap((file) =>
-    inferenceBindingViolations(posixRelative(root, file), readFileSync(file, "utf8")),
-  );
+  return apiProductReport(root, inferenceBindingViolations);
 }
 
 /** The one file that releases a content version, on the publisher's own database connection. */
@@ -356,25 +386,16 @@ export const PUBLISHER_CONNECTION_ENTRY =
  * may name it, to stand in for it or to check the boundary.
  */
 export function publisherConnectionViolations(path: string, text: string): string[] {
-  if (!/\.tsx?$/.test(path) || /\.test\.tsx?$/.test(path) || !text.includes("publisherDb")) return [];
-  if (path === PUBLISHER_CONNECTION_ENTRY) return [];
-  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const violations: string[] = [];
-  const visit = (node: ts.Node) => {
-    if (ts.isIdentifier(node) && node.text === "publisherDb")
-      violations.push(
-        `${path}:${lineOf(source, node.getStart(source))} publisher-connection only the publisher may use the publisher's database connection`,
-      );
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-  return violations;
+  return serviceConnectionViolations(path, text, {
+    rule: "publisher-connection",
+    names: ["publisherDb"],
+    entries: [PUBLISHER_CONNECTION_ENTRY],
+    message: "only the publisher may use the publisher's database connection",
+  });
 }
 
 export function publisherConnectionReport(root = repositoryRoot): string[] {
-  return sourceFiles(join(root, "artifacts/api-server/src"), isProductSource).flatMap((file) =>
-    publisherConnectionViolations(posixRelative(root, file), readFileSync(file, "utf8")),
-  );
+  return apiProductReport(root, publisherConnectionViolations);
 }
 
 /**
@@ -411,7 +432,7 @@ function serviceConnectionViolations(
   if (!/\.tsx?$/.test(path) || /\.test\.tsx?$/.test(path) || !service.names.some((n) => text.includes(n)))
     return [];
   if (service.entries.includes(path)) return [];
-  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const source = parseTsx(path, text);
   const violations: string[] = [];
   const visit = (node: ts.Node) => {
     if (ts.isIdentifier(node) && service.names.includes(node.text))
@@ -440,9 +461,7 @@ export function drafterConnectionViolations(path: string, text: string): string[
 }
 
 export function drafterConnectionReport(root = repositoryRoot): string[] {
-  return sourceFiles(join(root, "artifacts/api-server/src"), isProductSource).flatMap((file) =>
-    drafterConnectionViolations(posixRelative(root, file), readFileSync(file, "utf8")),
-  );
+  return apiProductReport(root, drafterConnectionViolations);
 }
 
 /**
@@ -462,9 +481,7 @@ export function reviewerConnectionViolations(path: string, text: string): string
 }
 
 export function reviewerConnectionReport(root = repositoryRoot): string[] {
-  return sourceFiles(join(root, "artifacts/api-server/src"), isProductSource).flatMap((file) =>
-    reviewerConnectionViolations(posixRelative(root, file), readFileSync(file, "utf8")),
-  );
+  return apiProductReport(root, reviewerConnectionViolations);
 }
 
 /**
@@ -493,9 +510,7 @@ export function draftingAllowanceViolations(path: string, text: string): string[
 }
 
 export function draftingAllowanceReport(root = repositoryRoot): string[] {
-  return sourceFiles(join(root, "artifacts/api-server/src"), isProductSource).flatMap((file) =>
-    draftingAllowanceViolations(posixRelative(root, file), readFileSync(file, "utf8")),
-  );
+  return apiProductReport(root, draftingAllowanceViolations);
 }
 
 const MODULES = "artifacts/api-server/src/modules/";
@@ -532,13 +547,7 @@ function webFiles(root: string): Map<string, WebFile> {
   for (const dir of ["src", "app"])
     for (const full of sourceFiles(join(root, WEB, dir), isProductSource)) {
       const path = posixRelative(root, full);
-      const source = ts.createSourceFile(
-        path,
-        readFileSync(full, "utf8"),
-        ts.ScriptTarget.Latest,
-        true,
-        path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-      );
+      const source = parse(path, readFileSync(full, "utf8"));
       const first = source.statements[0];
       const client =
         !!first &&
@@ -578,16 +587,20 @@ function webFiles(root: string): Map<string, WebFile> {
   return files;
 }
 
-/** Where the server code of the public pages starts: the server-only folder, the public routes, the
- * root layout and the sitemap. */
-export function publicServerEntries(root = repositoryRoot): string[] {
-  return [...webFiles(root).keys()].filter(
+/** The files of a walk of the web app where the server code of the public pages starts. */
+const entriesOf = (files: Map<string, WebFile>) =>
+  [...files.keys()].filter(
     (path) =>
       path.startsWith(`${WEB}src/server/`) ||
       path.startsWith(`${WEB}app/(public)/`) ||
       path === `${WEB}app/layout.tsx` ||
       path === `${WEB}app/sitemap.ts`,
   );
+
+/** Where the server code of the public pages starts: the server-only folder, the public routes, the
+ * root layout and the sitemap. */
+export function publicServerEntries(root = repositoryRoot): string[] {
+  return entriesOf(webFiles(root));
 }
 
 /**
@@ -642,7 +655,7 @@ export function publicServerViolations(root = repositoryRoot): string[] {
       visit(target, files.get(target)!.client ? "island" : mode);
     }
   };
-  for (const entry of publicServerEntries(root)) visit(entry, files.get(entry)!.client ? "island" : "server");
+  for (const entry of entriesOf(files)) visit(entry, files.get(entry)!.client ? "island" : "server");
   return [...violations].sort();
 }
 
@@ -660,13 +673,7 @@ const INTL_FORMATS = new Set(["DateTimeFormat", "NumberFormat", "RelativeTimeFor
  */
 export function webFormattingViolations(path: string, text: string): string[] {
   if (path === WEB_FORMATTER) return [];
-  const source = ts.createSourceFile(
-    path,
-    text,
-    ts.ScriptTarget.Latest,
-    true,
-    path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-  );
+  const source = parse(path, text);
   const violations: string[] = [];
   const flag = (node: ts.Node, what: string) =>
     violations.push(
@@ -714,16 +721,7 @@ export function historyReseedViolations(path: string, text: string): string[] {
 }
 
 export function historyReseedReport(root = repositoryRoot): string[] {
-  const roots = [
-    "artifacts/api-server/src",
-    "artifacts/valo/src",
-    "artifacts/valo/app",
-    "lib/valo-core/src",
-    "lib/valo-records/src",
-    "lib/db/src",
-    "scripts/src",
-  ];
-  return roots.flatMap((dir) =>
+  return SOURCE_ROOTS.flatMap((dir) =>
     sourceFiles(join(root, dir), isProductSource).flatMap((file) =>
       historyReseedViolations(posixRelative(root, file), readFileSync(file, "utf8")),
     ),
@@ -748,7 +746,7 @@ export const DEPLOYMENT_MARKER_ENTRIES = [
  */
 export function deploymentMarkerViolations(path: string, text: string): string[] {
   if (DEPLOYMENT_MARKER_ENTRIES.includes(path) || !text.includes("REPLIT_DEPLOYMENT")) return [];
-  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const source = parseTsx(path, text);
   const violations: string[] = [];
   const marker = /^REPLIT_DEPLOYMENT(_[A-Z0-9_]*)?$/;
   const visit = (node: ts.Node) => {
@@ -765,11 +763,15 @@ export function deploymentMarkerViolations(path: string, text: string): string[]
   return violations;
 }
 
+/** Product source outside the operator scripts in src/scripts, which keep their own checks (AGENTS.md,
+ * section 8): the deployment-marker and profile-capability reports do not read them. */
+const isProductSourceOutsideScripts = (path: string) =>
+  isProductSource(path) && !posixPath(path).includes("/src/scripts/");
+
 export function deploymentMarkerReport(root = repositoryRoot): string[] {
-  return sourceFiles(
-    join(root, "artifacts/api-server/src"),
-    (path) => isProductSource(path) && !posixPath(path).includes("/src/scripts/"),
-  ).flatMap((file) => deploymentMarkerViolations(posixRelative(root, file), readFileSync(file, "utf8")));
+  return sourceFiles(join(root, "artifacts/api-server/src"), isProductSourceOutsideScripts).flatMap((file) =>
+    deploymentMarkerViolations(posixRelative(root, file), readFileSync(file, "utf8")),
+  );
 }
 
 /** The files of the API that may read the profile itself, each with why. Every other guard asks
@@ -808,7 +810,7 @@ export function profileCheckViolations(path: string, text: string): string[] {
 /** Where a file reads the profile itself, whether or not PROFILE_CHECK_ENTRIES lets it. */
 export function profileReads(path: string, text: string): string[] {
   if (!/DevelopmentRuntime|runtimeProfile|NODE_ENV|VALO_ENVIRONMENT/.test(text)) return [];
-  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const source = parseTsx(path, text);
   const violations: string[] = [];
   const checks = new Set(["assertDevelopmentRuntime", "isDevelopmentRuntime", "runtimeProfile"]);
   const names = new Set(["NODE_ENV", "VALO_ENVIRONMENT"]);
@@ -831,10 +833,9 @@ export function profileReads(path: string, text: string): string[] {
 }
 
 export function profileCheckReport(root = repositoryRoot): string[] {
-  return sourceFiles(
-    join(root, "artifacts/api-server/src"),
-    (path) => isProductSource(path) && !posixPath(path).includes("/src/scripts/"),
-  ).flatMap((file) => profileCheckViolations(posixRelative(root, file), readFileSync(file, "utf8")));
+  return sourceFiles(join(root, "artifacts/api-server/src"), isProductSourceOutsideScripts).flatMap((file) =>
+    profileCheckViolations(posixRelative(root, file), readFileSync(file, "utf8")),
+  );
 }
 
 /** The functions that take the owner's approval of the launch, each with the place of that parameter. Product
@@ -969,8 +970,7 @@ export function launchApprovalViolations(path: string, text: string): string[] {
   const names = [...new Set(OWNER_APPROVALS.flatMap((approval) => Object.keys(approval.parameters)))];
   const types = OWNER_APPROVALS.map((approval) => approval.type);
   if (!new RegExp(`checklistSha256|${types.join("|")}|\\b(${names.join("|")})\\(`).test(text)) return [];
-  const kind = path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
-  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, kind);
+  const source = parse(path, text);
   const violations: string[] = [];
   const flag = (node: ts.Node, what: string) =>
     violations.push(`${path}:${lineOf(source, node.getStart(source))} launch-approval ${what}`);
@@ -1030,8 +1030,7 @@ export function launchApprovalDeclarations(
   for (const file of launchApprovalFiles(root)) {
     const text = readFileSync(file, "utf8");
     if (!text.includes(approval.type)) continue;
-    const kind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
-    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
+    const source = parse(file, text);
     const visit = (node: ts.Node) => {
       if (ts.isParameter(node) && node.type && mentionsApproval(node.type, approval.type)) {
         const name = declaredName(node.parent);
@@ -1060,16 +1059,7 @@ export function launchApprovalReport(root = repositoryRoot): string[] {
 }
 
 export function silentCatchReport(root = repositoryRoot): string[] {
-  const roots = [
-    "artifacts/api-server/src",
-    "artifacts/valo/src",
-    "artifacts/valo/app",
-    "lib/valo-core/src",
-    "lib/valo-records/src",
-    "lib/db/src",
-    "scripts/src",
-  ];
-  return roots.flatMap((dir) =>
+  return SOURCE_ROOTS.flatMap((dir) =>
     sourceFiles(join(root, dir), isProductSource).flatMap((file) =>
       silentCatchViolations(posixRelative(root, file), readFileSync(file, "utf8")),
     ),
@@ -1087,14 +1077,6 @@ const libraryDirs = (root: string) =>
   readdirSync(join(root, "lib"))
     .map((name) => `lib/${name}/src`)
     .filter((dir) => statSync(join(root, dir), { throwIfNoEntry: false })?.isDirectory());
-const parse = (path: string, text: string) =>
-  ts.createSourceFile(
-    path,
-    text,
-    ts.ScriptTarget.Latest,
-    true,
-    path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-  );
 
 /**
  * The places that hand a browser HTML, each with why what it hands over cannot run (SEC-003,
@@ -1423,16 +1405,17 @@ export function noShellReport(root = repositoryRoot): string[] {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  const graph = apiImportGraph();
   const violations = [
     ...silentCatchReport(),
-    ...cycleViolations(),
+    ...cycleViolations(graph),
     ...workspaceActorReport(),
     ...inferenceBindingReport(),
     ...publisherConnectionReport(),
     ...drafterConnectionReport(),
     ...reviewerConnectionReport(),
     ...draftingAllowanceReport(),
-    ...moduleBoundaryViolations(),
+    ...moduleBoundaryViolations(graph),
     ...publicServerViolations(),
     ...webFormattingReport(),
     ...historyReseedReport(),
