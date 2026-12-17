@@ -2,6 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import type { db } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
+import { assertTermsStart } from "../commercial-settings";
+import { approvedTermsReference, startIn } from "./valo-commerce-owner-terms";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -21,9 +23,6 @@ const LABEL = /^[a-z0-9][a-z0-9.-]{1,62}$/;
 const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/;
 
 const policyLock = sql`hashtextextended(${"sale-policy:" + REFUND_POLICY}, 0)`;
-
-const oneLine = (value: string, min: number, max: number) =>
-  value.length >= min && value.length <= max && !/[\r\n\t]/.test(value);
 
 export type RefundPolicyTerms = {
   /** The version's label, such as refunds-2026-12. */
@@ -59,17 +58,7 @@ export function refundPolicyTerms(input: {
       "Write the refund policy's words in 20 to 20,000 characters, with no control characters but line breaks and tabs.",
     );
   const from = input.from ?? "now";
-  if (
-    from !== "now" &&
-    !(
-      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(from) &&
-      Number.isFinite(Date.parse(from))
-    )
-  )
-    throw new ValoProblem(
-      422,
-      "Give the start as now, or as a time with its offset, such as 2026-12-01T00:00:00+01:00.",
-    );
+  assertTermsStart(from);
   return { version, words, from };
 }
 
@@ -92,26 +81,18 @@ export type RefundPolicyApproval = { approvedBy: string; reference: string; conf
  * already.
  */
 export async function recordRefundPolicyIn(tx: Tx, terms: RefundPolicyTerms, approval: RefundPolicyApproval) {
-  if (approval.confirm !== refundPolicyTermsId(terms))
-    throw new ValoProblem(
-      409,
-      "The confirmation is not the checksum of these terms. Preview them again and confirm that.",
-    );
-  const approvedBy = approval.approvedBy.trim(),
-    reference = approval.reference.trim();
-  if (!oneLine(approvedBy, 2, 120)) throw new ValoProblem(422, "Name who approved the policy, on one line.");
-  if (!oneLine(reference, 3, 160))
-    throw new ValoProblem(422, "Say where the approval is written, on one line.");
+  const approvalReference = approvedTermsReference(
+    approval,
+    refundPolicyTermsId(terms),
+    "Name who approved the policy, on one line.",
+  );
   const { valoSalePolicies: p } = await import("@workspace/db");
   await tx.execute(sql`select pg_advisory_xact_lock(${policyLock})`);
-  const { rows } = await tx.execute<{ now: Date | string }>(sql`select now() as now`);
-  const now = new Date(rows[0]!.now);
-  const from = terms.from === "now" ? now : new Date(terms.from);
-  if (+from < +now)
-    throw new ValoProblem(
-      409,
-      "This version would start in the past. Preview it again with now or a later start.",
-    );
+  const { from, start } = await startIn(
+    tx,
+    terms.from,
+    "This version would start in the past. Preview it again with now or a later start.",
+  );
   const [named] = await tx
     .select({ id: p.id })
     .from(p)
@@ -121,9 +102,6 @@ export async function recordRefundPolicyIn(tx: Tx, terms: RefundPolicyTerms, app
       409,
       "A version of the refund policy has this label already. Give the new one a label of its own.",
     );
-  // A version that starts now starts at the transaction's own time, as the database holds it: a copy read back
-  // keeps only milliseconds, and closing a version a fraction before now() is refused.
-  const start = terms.from === "now" ? sql`now()` : from;
   const open = await tx
     .select()
     .from(p)
@@ -152,7 +130,7 @@ export async function recordRefundPolicyIn(tx: Tx, terms: RefundPolicyTerms, app
       version: terms.version,
       words: terms.words,
       wordsSha256: refundPolicyWordsSha256(terms.words),
-      approvalReference: `${reference} (approved by ${approvedBy})`,
+      approvalReference,
       effectiveFrom: start,
     })
     .returning({ effectiveFrom: p.effectiveFrom });

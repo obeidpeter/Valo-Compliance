@@ -92,8 +92,30 @@ export type CommercialSettingTerms = {
   from: string;
 };
 
-const oneLine = (value: string, min: number, max: number) =>
+/**
+ * Whether a value is min to max characters on one line, with no line break or tab. The owner's other terms,
+ * in `commerce`, are checked with it too.
+ */
+export const oneLine = (value: string, min: number, max: number) =>
   value.length >= min && value.length <= max && !/[\r\n\t]/.test(value);
+
+/**
+ * Refuses a start that is neither "now" nor an ISO 8601 time with its offset, the start that a setting's
+ * value, a price, a bundle and a version of the refund policy each take.
+ */
+export function assertTermsStart(from: string) {
+  if (
+    from !== "now" &&
+    !(
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(from) &&
+      Number.isFinite(Date.parse(from))
+    )
+  )
+    throw new ValoProblem(
+      422,
+      "Give the start as now, or as a time with its offset, such as 2026-12-01T00:00:00+01:00.",
+    );
+}
 
 const isKey = (key: string): key is CommercialSettingKey => COMMERCIAL_SETTING_KEYS.includes(key as never);
 
@@ -122,17 +144,7 @@ export function commercialSettingTerms(input: {
       );
   }
   const from = (input.from ?? "now").trim();
-  if (
-    from !== "now" &&
-    !(
-      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(from) &&
-      Number.isFinite(Date.parse(from))
-    )
-  )
-    throw new ValoProblem(
-      422,
-      "Give the start as now, or as a time with its offset, such as 2026-12-01T00:00:00+01:00.",
-    );
+  assertTermsStart(from);
   return { key, value, from };
 }
 

@@ -5,7 +5,8 @@
  * (repository rule `module-boundary`); tests may import the module's files directly.
  *
  * The merchant transports (valo-dispute-provider.ts, valo-refund-provider.ts), the dispute schema,
- * the crash-test child and the test fixtures are internal and are not re-exported.
+ * the checks the owner's prices, bundles and refund policy share (valo-commerce-owner-terms.ts), the
+ * crash-test child and the test fixtures are internal and are not re-exported.
  */
 export * from "./valo-commerce";
 export * from "./valo-payment-reconciliation";

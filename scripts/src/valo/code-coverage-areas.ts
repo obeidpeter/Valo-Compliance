@@ -27,6 +27,8 @@ export const COVERAGE_AREAS = {
       api("modules/commerce/valo-commerce.ts"),
       api("modules/commerce/checkout-editions.ts"),
       api("modules/commerce/premium-prices.ts"),
+      // The checks that the owner's prices, bundles and refund policy share.
+      api("modules/commerce/valo-commerce-owner-terms.ts"),
       api("modules/commerce/valo-dispute-actions.ts"),
       api("modules/commerce/valo-dispute-provider.ts"),
       api("modules/commerce/valo-dispute-schema.ts"),
