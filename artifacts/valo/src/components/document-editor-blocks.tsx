@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -98,6 +98,7 @@ export function BlockEditor({
   onDelete: () => void;
 }) {
   const [confirmTrim, setConfirmTrim] = useState<"row" | "column" | null>(null);
+  const captionId = useId();
   const Icon = block.type === "list" ? List : block.type === "table" ? Table2 : Pilcrow;
   const locked = FINANCIAL_BLOCK_IDS.includes(block.id);
   const lastRowHasText =
@@ -111,11 +112,17 @@ export function BlockEditor({
   if (locked) {
     return (
       <li className="rounded-xl border border-dashed border-border p-3" data-testid={"block-" + index}>
-        <p className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+        <p id={captionId} className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground">
           <Table2 className="h-3.5 w-3.5" />
           {block.text || "Financial table"} · change it in Financial details above
         </p>
-        <div className="overflow-x-auto">
+        {/* A table wider than a phone scrolls within its box, so the keyboard can reach it to scroll. */}
+        <div
+          className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          role="region"
+          aria-labelledby={captionId}
+          tabIndex={0}
+        >
           <table className="w-full border-collapse text-sm">
             <tbody>
               {block.rows.map((r, i) => (

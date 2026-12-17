@@ -7355,6 +7355,59 @@ test("on a phone, the editor's bar switches between editing and the preview and 
   }
 });
 
+// NFR-007: "Latest and preceding major Chrome, Edge, Firefox and Safari at release; Android Chrome/iOS
+// Safari; no horizontal page overflow at 360px." Once an invoice's amounts are applied, its financial
+// tables are drawn among its text and tables.
+test("on a phone, an invoice's editor still fits the screen once its amounts are applied, and its bar's Save button can be pressed", async () => {
+  const server = documentServer();
+  const { page, errors, unknown, close } = await phone(`/workspace/documents/${DOCUMENT}`, server.serve);
+  try {
+    await ready(page);
+    const bar = page.getByTestId("bar-mobile-editor"),
+      save = bar.getByTestId("button-mobile-save"),
+      status = page.getByTestId("status-save"),
+      title = page.getByTestId("input-title");
+    await page.getByTestId("input-doc-price-0").fill("250");
+    await bar.getByTestId("button-mobile-apply-financial").click();
+    await expect(status).toHaveText("Saved · version 4", { timeout: 15_000 });
+    // Each table is a region named by the line above it, which the keyboard can reach, and a table
+    // wider than the screen scrolls within it.
+    const tables = page.getByRole("region", { name: /change it in Financial details above$/ });
+    await expect(tables).not.toHaveCount(0);
+    const boxes = await tables.evaluateAll((all) =>
+      all.map((box) => ({
+        inside: box.clientWidth,
+        whole: box.scrollWidth,
+        tab: box.getAttribute("tabindex"),
+      })),
+    );
+    assert.ok(
+      boxes.some((box) => box.whole > box.inside),
+      JSON.stringify(boxes),
+    );
+    assert.ok(
+      boxes.every((box) => box.tab === "0"),
+      JSON.stringify(boxes),
+    );
+    // A change typed after them is saved by the bar's button, which nothing on the page covers. Motion
+    // is not reduced, as on most phones. The page's clock stands still until that save is on its way,
+    // so only the button can send it.
+    await page.clock.install();
+    await page.clock.pauseAt(Date.now() + 1000);
+    await title.fill("Synthetic invoice, with its amounts");
+    await save.click();
+    await expect.poll(() => server.sent.length).toBe(2);
+    await page.clock.resume();
+    await expect(status).toHaveText("Saved · version 5", { timeout: 15_000 });
+    assert.equal(server.sent.at(-1)!.title, "Synthetic invoice, with its amounts");
+    assert.deepEqual(await phoneProblems(page, "an invoice's editor with its amounts applied"), []);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unknown, []);
+  } finally {
+    await close();
+  }
+});
+
 // docs/architecture/library-holds.md, slice 2 (ADM-007): a Content editor's hold on a published regulatory
 // guide shows on the owner's panel, which alone lifts it, and only with why.
 test("the owner's panel shows a Content editor's hold on a published guide and lifts it only with why", async () => {

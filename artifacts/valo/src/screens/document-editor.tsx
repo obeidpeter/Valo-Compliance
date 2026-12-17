@@ -1438,7 +1438,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                   ) : (
                     <>
                       <p className="eyebrow mb-4 mt-10">Text and tables</p>
-                      <ol className="grid gap-3">
+                      <ol className="grid grid-cols-1 gap-3">
                         {manualBlocks.map((b, i) => (
                           <BlockEditor
                             key={b.id}
