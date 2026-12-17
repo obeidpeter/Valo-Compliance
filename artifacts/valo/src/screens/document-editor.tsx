@@ -45,6 +45,7 @@ import {
   formatDocumentPlainText,
   formatDocumentShareSummary,
 } from "@/lib/guided-prefill";
+import { reusableCustomerChoices, reusableIssuerSources } from "@/lib/guided-reuse";
 import { cn } from "@/lib/utils";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { DocumentEditionNotice, useDocumentEditions } from "@/components/document-edition";
@@ -186,39 +187,12 @@ export default function DocumentEditor({ id }: { id: string }) {
   const reusableSources = useMemo(() => {
     const sample = activeAnsweringRef.current;
     if (!answeringTemplateKey || !sample) return [];
-    return reusableDocCandidates
-      .map(({ doc: candidate, issuer }) => ({
-        doc: candidate,
-        details: issuer,
-        applicable: applyIssuerDetailsToGuided(sample, issuer).appliedLabels,
-      }))
-      .filter((entry) => entry.applicable.length > 0);
+    return reusableIssuerSources(sample, reusableDocCandidates);
   }, [reusableDocCandidates, answeringTemplateKey]);
   const reusableCustomers = useMemo(() => {
     const sample = activeAnsweringRef.current;
     if (!answeringTemplateKey || !sample) return [];
-    const seen = new Set<string>();
-    const out: {
-      key: string;
-      label: string;
-      details: ReturnType<typeof extractReusableCustomerDetails>;
-    }[] = [];
-    for (const { customer: details } of reusableDocCandidates) {
-      const applicable = applyCustomerDetailsToGuided(sample, details).appliedLabels;
-      const name = details.recipientName?.trim();
-      if (!applicable.length || !name) continue;
-      const key = `${name.toLowerCase()}|${(details.recipientAddress ?? "").trim().toLowerCase()}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push({
-        key,
-        label: details.recipientAddress
-          ? `${name} — ${details.recipientAddress.split("\n")[0]!.slice(0, 40)}`
-          : name,
-        details,
-      });
-    }
-    return out;
+    return reusableCustomerChoices(sample, reusableDocCandidates);
   }, [reusableDocCandidates, answeringTemplateKey]);
   const [tab, setTab] = useState<"edit" | "preview">("edit");
   const [splitPreview, setSplitPreview] = useState(false);
