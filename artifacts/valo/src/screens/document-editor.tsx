@@ -51,7 +51,12 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { DocumentEditionNotice, useDocumentEditions } from "@/components/document-edition";
 import { DocumentExports } from "@/components/document-exports";
 import { BlockEditor, SaveIndicator, type SaveState } from "@/components/document-editor-blocks";
-import { ConflictNotice, MobileEditorBar, StillNeededCard } from "@/components/document-editor-panels";
+import {
+  ConflictNotice,
+  MobileEditorBar,
+  ReuseDetailsBar,
+  StillNeededCard,
+} from "@/components/document-editor-panels";
 import { DocumentTools } from "@/components/document-tools";
 import { ReviewMessage } from "@/components/review-message";
 import { DocPreview } from "@/components/document-preview";
@@ -1260,79 +1265,17 @@ export default function DocumentEditor({ id }: { id: string }) {
                     />
                   )}
                   {(reusableSources.length > 0 || reusableCustomers.length > 0) && !guidedError && (
-                    <div
-                      className="mb-6 grid gap-4 rounded-md border border-border bg-secondary/50 p-4"
-                      data-testid="bar-reuse-issuer"
-                    >
-                      <div>
-                        <p className="text-sm font-medium">Reuse saved details</p>
-                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                          Fill your sender details or a repeat customer from earlier documents without
-                          retyping. References, dates, and amounts stay untouched.
-                        </p>
-                      </div>
-                      {reusableSources.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-2">
-                          <label className="sr-only" htmlFor="select-reuse-issuer">
-                            Choose a previous document for sender details
-                          </label>
-                          <select
-                            id="select-reuse-issuer"
-                            className="field min-w-[12rem] flex-1 !min-h-9 !py-1.5 text-sm"
-                            value={selectedSource?.doc.id ?? ""}
-                            onChange={(e) => setReuseDocId(e.target.value)}
-                            data-testid="select-reuse-issuer"
-                          >
-                            {reusableSources.map((entry) => (
-                              <option key={entry.doc.id} value={entry.doc.id}>
-                                {entry.doc.title}
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={applySelectedIssuerDetails}
-                            data-testid="button-apply-reuse-issuer"
-                          >
-                            Fill sender details
-                          </button>
-                        </div>
-                      )}
-                      {reusableCustomers.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-2" data-testid="bar-reuse-customer">
-                          <label className="sr-only" htmlFor="select-reuse-customer">
-                            Choose a repeat customer
-                          </label>
-                          <select
-                            id="select-reuse-customer"
-                            className="field min-w-[12rem] flex-1 !min-h-9 !py-1.5 text-sm"
-                            value={selectedCustomer?.key ?? ""}
-                            onChange={(e) => setReuseCustomerKey(e.target.value)}
-                            data-testid="select-reuse-customer"
-                          >
-                            {reusableCustomers.map((entry) => (
-                              <option key={entry.key} value={entry.key}>
-                                {entry.label}
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={applySelectedCustomerDetails}
-                            data-testid="button-apply-reuse-customer"
-                          >
-                            Fill customer details
-                          </button>
-                        </div>
-                      )}
-                      {reuseNotice && (
-                        <p role="status" className="text-xs text-primary" data-testid="status-reuse-issuer">
-                          {reuseNotice}
-                        </p>
-                      )}
-                    </div>
+                    <ReuseDetailsBar
+                      sources={reusableSources}
+                      customers={reusableCustomers}
+                      selectedSource={selectedSource}
+                      selectedCustomer={selectedCustomer}
+                      onSelectSource={setReuseDocId}
+                      onSelectCustomer={setReuseCustomerKey}
+                      onApplyIssuer={applySelectedIssuerDetails}
+                      onApplyCustomer={applySelectedCustomerDetails}
+                      notice={reuseNotice}
+                    />
                   )}
                   {formAnswers ? (
                     formView && formText ? (

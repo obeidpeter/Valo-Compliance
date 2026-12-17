@@ -2,6 +2,7 @@ import { Check, Download, Save } from "lucide-react";
 import { Notice } from "@/components/states";
 import type { SaveState } from "@/components/document-editor-blocks";
 import type { MissingFieldItem } from "@/lib/api";
+import type { ReusableCustomerChoice, ReusableIssuerSource } from "@/lib/guided-reuse";
 
 /**
  * The document editor's card of the details a document still needs. Each one the editor can take
@@ -176,6 +177,112 @@ export function MobileEditorBar({
       <a href="#private-exports" className="btn btn-ink btn-sm" data-testid="link-mobile-export">
         <Download className="h-4 w-4" aria-hidden="true" /> Download
       </a>
+    </div>
+  );
+}
+
+/** An earlier document whose sender details the reuse bar offers; the bar needs only its id and title. */
+type ReuseSource = ReusableIssuerSource<{ id: string; title: string }>;
+
+/**
+ * The document editor's bar for filling a form's sender details, or a repeat customer, from earlier
+ * documents: a choice of each that the form can take, a button that fills each, and what the last
+ * fill did. The editor works out the choices, keeps what is chosen and fills the answers.
+ */
+export function ReuseDetailsBar({
+  sources,
+  customers,
+  selectedSource,
+  selectedCustomer,
+  onSelectSource,
+  onSelectCustomer,
+  onApplyIssuer,
+  onApplyCustomer,
+  notice,
+}: {
+  sources: readonly ReuseSource[];
+  customers: readonly ReusableCustomerChoice[];
+  selectedSource: ReuseSource | null;
+  selectedCustomer: ReusableCustomerChoice | null;
+  onSelectSource: (documentId: string) => void;
+  onSelectCustomer: (key: string) => void;
+  onApplyIssuer: () => void;
+  onApplyCustomer: () => void;
+  notice: string;
+}) {
+  return (
+    <div
+      className="mb-6 grid gap-4 rounded-md border border-border bg-secondary/50 p-4"
+      data-testid="bar-reuse-issuer"
+    >
+      <div>
+        <p className="text-sm font-medium">Reuse saved details</p>
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+          Fill your sender details or a repeat customer from earlier documents without retyping. References,
+          dates, and amounts stay untouched.
+        </p>
+      </div>
+      {sources.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="sr-only" htmlFor="select-reuse-issuer">
+            Choose a previous document for sender details
+          </label>
+          <select
+            id="select-reuse-issuer"
+            className="field min-w-[12rem] flex-1 !min-h-9 !py-1.5 text-sm"
+            value={selectedSource?.doc.id ?? ""}
+            onChange={(e) => onSelectSource(e.target.value)}
+            data-testid="select-reuse-issuer"
+          >
+            {sources.map((entry) => (
+              <option key={entry.doc.id} value={entry.doc.id}>
+                {entry.doc.title}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={onApplyIssuer}
+            data-testid="button-apply-reuse-issuer"
+          >
+            Fill sender details
+          </button>
+        </div>
+      )}
+      {customers.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2" data-testid="bar-reuse-customer">
+          <label className="sr-only" htmlFor="select-reuse-customer">
+            Choose a repeat customer
+          </label>
+          <select
+            id="select-reuse-customer"
+            className="field min-w-[12rem] flex-1 !min-h-9 !py-1.5 text-sm"
+            value={selectedCustomer?.key ?? ""}
+            onChange={(e) => onSelectCustomer(e.target.value)}
+            data-testid="select-reuse-customer"
+          >
+            {customers.map((entry) => (
+              <option key={entry.key} value={entry.key}>
+                {entry.label}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={onApplyCustomer}
+            data-testid="button-apply-reuse-customer"
+          >
+            Fill customer details
+          </button>
+        </div>
+      )}
+      {notice && (
+        <p role="status" className="text-xs text-primary" data-testid="status-reuse-issuer">
+          {notice}
+        </p>
+      )}
     </div>
   );
 }
