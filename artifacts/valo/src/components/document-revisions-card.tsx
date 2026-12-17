@@ -1,9 +1,10 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Eye, History, Loader2, RotateCcw, X } from "lucide-react";
 import type { BusinessDocument, CanonicalDocument } from "@workspace/api-client-react";
 import type { FormText } from "@workspace/valo-core/form-text";
 import { DocPreview } from "@/components/document-preview";
 import { ErrorState, Skel } from "@/components/states";
+import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { summarizeDocumentDiff } from "@/lib/document-diff";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -34,31 +35,8 @@ export function DocumentRevisionsCard({
   onRestore: (revision: BusinessDocument) => void;
 }) {
   const [inspecting, setInspecting] = useState<BusinessDocument | null>(null);
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const dialogRef = useModalDialog(inspecting !== null, { restoreFocusOnUnmount: true });
   const dialogTitleId = useId();
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (inspecting && !dialog.open) {
-      previousFocusRef.current =
-        document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      dialog.showModal();
-    } else if (!inspecting && dialog.open) {
-      dialog.close();
-      const prev = previousFocusRef.current;
-      previousFocusRef.current = null;
-      if (prev?.isConnected) prev.focus();
-    }
-  }, [inspecting]);
-  useEffect(() => {
-    return () => {
-      const prev = previousFocusRef.current;
-      previousFocusRef.current = null;
-      if (prev?.isConnected && document.activeElement === document.body) prev.focus();
-    };
-  }, []);
 
   const diff = useMemo(
     () => (inspecting && currentDoc ? summarizeDocumentDiff(currentDoc, inspecting) : []),

@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
+import { useModalDialog } from "@/hooks/use-modal-dialog";
 
 /**
  * Asks before an action that discards something the customer entered. The button that keeps
@@ -25,27 +26,8 @@ export function ConfirmDialog({
   onConfirm: () => void;
   testId?: string;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const previousFocus = useRef<HTMLElement | null>(null);
+  const dialog = useModalDialog(open, { restoreFocusOnUnmount: true });
   const id = useId();
-  useEffect(() => {
-    if (open && !dialog.current?.open) {
-      previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      dialog.current?.showModal();
-    } else if (!open && dialog.current?.open) {
-      dialog.current.close();
-      const prev = previousFocus.current;
-      previousFocus.current = null;
-      if (prev?.isConnected) prev.focus();
-    }
-  }, [open]);
-  useEffect(() => {
-    return () => {
-      const prev = previousFocus.current;
-      previousFocus.current = null;
-      if (prev?.isConnected && document.activeElement === document.body) prev.focus();
-    };
-  }, []);
   return (
     <dialog
       ref={dialog}

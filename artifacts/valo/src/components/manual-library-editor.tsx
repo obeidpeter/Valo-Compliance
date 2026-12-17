@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import {
   actOnManualLibrary,
@@ -24,6 +24,7 @@ import {
 } from "@workspace/api-client-react";
 import { libraryTemplateStatement } from "@workspace/valo-core/library-statement";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { describeError } from "@/lib/describe-error";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
 import { industryName } from "@/lib/library-filters";
@@ -277,32 +278,10 @@ export function ManualLibraryEditor({
   const [publishing, setPublishing] = useState(false);
   const [changeNote, setChangeNote] = useState("");
   const nav = useUnsavedNavigation(() => dirty);
-  const leaveDialogRef = useRef<HTMLDialogElement>(null);
-  const leavePrevFocusRef = useRef<HTMLElement | null>(null);
+  // While paused, the editor renders only its ConfirmDialog, so the leave dialog below is rendered
+  // afresh when the pause ends.
+  const leaveDialogRef = useModalDialog(nav.blocked, { restoreFocusOnUnmount: true, remountedBy: paused });
   const leaveHeadingId = useId();
-  useEffect(() => {
-    const dialog = leaveDialogRef.current;
-    if (!dialog) return;
-    if (nav.blocked) {
-      if (!dialog.open) {
-        leavePrevFocusRef.current =
-          document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        dialog.showModal();
-      }
-    } else if (dialog.open) {
-      dialog.close();
-      const prev = leavePrevFocusRef.current;
-      leavePrevFocusRef.current = null;
-      if (prev?.isConnected) prev.focus();
-    }
-  }, [nav.blocked, paused]);
-  useEffect(() => {
-    return () => {
-      const prev = leavePrevFocusRef.current;
-      leavePrevFocusRef.current = null;
-      if (prev?.isConnected && document.activeElement === document.body) prev.focus();
-    };
-  }, []);
   useEffect(
     () => () => {
       onDirtyChange(false);
