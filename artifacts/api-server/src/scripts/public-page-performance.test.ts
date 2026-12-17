@@ -1,12 +1,8 @@
 import test, { before } from "node:test";
 import { resourceSummaries } from "../modules/catalogue/industry-selection";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { appendFileSync } from "node:fs";
-import { createServer } from "node:net";
-import { once } from "node:events";
-import { createRequire } from "node:module";
-import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium, devices, type Route } from "playwright";
 import {
@@ -19,6 +15,7 @@ import {
 } from "@workspace/api-zod";
 import { coveragePlan } from "@workspace/valo-core";
 import { startSyntheticApi } from "../test-support/synthetic-api";
+import { startCompiledWebApp } from "../test-support/web-server";
 
 /**
  * NFR-002: "Mobile p75 LCP ≤2.5s, INP ≤200ms, CLS ≤0.1 on representative supported
@@ -289,10 +286,8 @@ let serverUnknown = new Set<string>();
 // One measurement for both tests below: five fresh loads of each page.
 before(
   async () => {
-    const root = resolve(import.meta.dirname, "../../../..");
-    const front = resolve(root, "artifacts/valo");
     let origin = deployed ? new URL(deployed).origin : "";
-    let server: ReturnType<typeof spawn> | undefined;
+    let server: ChildProcess | undefined;
     const data = fixtures();
     // The web server's own reads, answered at once: it and the API sit side by side.
     const api = deployed
@@ -302,38 +297,12 @@ before(
           return body === undefined ? undefined : { status: 200, body };
         });
     if (api) serverUnknown = api.unknown;
-    if (!deployed) {
-      // Pass only OS essentials; never inherit provider or database credentials.
-      const env = Object.fromEntries(
-        Object.entries(process.env).filter(([key]) => /^(PATH|HOME|LANG|LC_ALL|TMPDIR)$/i.test(key)),
-      );
-      const reservation = createServer().listen(0, "127.0.0.1");
-      await once(reservation, "listening");
-      const port = (reservation.address() as { port: number }).port;
-      await new Promise<void>((r) => reservation.close(() => r()));
-      origin = `http://127.0.0.1:${port}`;
-      const next = createRequire(resolve(front, "package.json")).resolve("next/dist/bin/next");
-      server = spawn(process.execPath, [next, "start", "--hostname", "127.0.0.1", "--port", String(port)], {
-        cwd: front,
-        env: {
-          ...env,
-          NODE_ENV: "production",
-          NEXT_TELEMETRY_DISABLED: "1",
-          VALO_API_INTERNAL_ORIGIN: api!.origin,
-        },
-        stdio: "ignore",
-      });
-      let ready = false;
-      for (let attempt = 0; attempt < 120 && !ready; attempt++) {
-        assert.equal(server.exitCode, null, "the compiled web app started");
-        ready = await fetch(origin + "/library").then(
-          (r) => r.ok,
-          () => false,
-        );
-        if (!ready) await delay(250);
-      }
-      assert.ok(ready, "the compiled web app answers");
-    }
+    if (!deployed)
+      ({ origin, server } = await startCompiledWebApp({
+        readyPath: "/library",
+        env: { VALO_API_INTERNAL_ORIGIN: api!.origin },
+        notReady: "the compiled web app answers",
+      }));
     const answer = async (route: Route) => {
       const url = new URL(route.request().url());
       const path = url.pathname.replace(/^\/api/, "");
