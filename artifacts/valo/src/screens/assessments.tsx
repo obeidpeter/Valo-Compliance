@@ -27,8 +27,6 @@ import {
   getGetWorkspaceQueryKey,
   getCompareAssessmentsQueryKey,
   getListTasksQueryKey,
-  getListTasksPageQueryKey,
-  getListRemindersQueryKey,
   type AssessmentItem,
   type SavedAssessment,
 } from "@workspace/api-client-react";
@@ -51,6 +49,7 @@ import { reviewFacts, displayFact, factLabel, isMarker, live } from "@/lib/check
 import { formatRequirementsBrief } from "@/lib/requirements-brief";
 import { RESULT_LABELS, RESULT_TONES, factAtPath, canCreateSourceTask } from "@/lib/rich-checker";
 import { savedRuleChangeWords, shortRulesVersion } from "@/lib/result-words";
+import { refreshTaskViews } from "@/lib/task-queries";
 import { useSlashFocus } from "@/lib/use-slash-focus";
 import { cn } from "@/lib/utils";
 import { useCopiedFlag } from "@/hooks/use-copied-flag";
@@ -699,9 +698,7 @@ function TaskFromItem({
       },
       {
         onSuccess: () => {
-          void qc.invalidateQueries({ queryKey: getListTasksQueryKey() });
-          void qc.invalidateQueries({ queryKey: getListTasksPageQueryKey() });
-          void qc.invalidateQueries({ queryKey: getListRemindersQueryKey() });
+          void refreshTaskViews(qc);
           toast({ title: "Task added", description: "Find it under Tasks." });
           onDone();
         },
@@ -809,11 +806,7 @@ function BatchTasksPanel({
       setSelected((prev) => prev.filter((id) => !succeededRuleIds.has(id)));
     }
     const failedTitles = [...failedByIndex.entries()].sort((a, b) => a[0] - b[0]).map(([, title]) => title);
-    await Promise.all([
-      qc.invalidateQueries({ queryKey: getListTasksQueryKey() }),
-      qc.invalidateQueries({ queryKey: getListTasksPageQueryKey() }),
-      qc.invalidateQueries({ queryKey: getListRemindersQueryKey() }),
-    ]);
+    await refreshTaskViews(qc);
     setSaving(false);
     if (failedTitles.length > 0) {
       setError(

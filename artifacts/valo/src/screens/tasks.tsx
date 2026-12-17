@@ -5,8 +5,6 @@ import { ArrowUpDown, ListTodo, Plus, Search, X } from "lucide-react";
 import {
   listTasksPage,
   useCreateTask,
-  getListTasksQueryKey,
-  getListRemindersQueryKey,
   getListTasksPageQueryKey,
   type WorkspaceTask,
 } from "@workspace/api-client-react";
@@ -18,6 +16,7 @@ import { describeError } from "@/lib/describe-error";
 import { DeadlineMonth } from "@/components/deadline-month";
 import { TaskCalendar } from "@/components/task-calendar";
 import { completeTasks } from "@/lib/complete-tasks";
+import { refreshTaskViews } from "@/lib/task-queries";
 import { live } from "@/lib/checker";
 import {
   TASK_FOCUS_LABELS,
@@ -175,9 +174,7 @@ export default function TasksPage() {
       },
       {
         onSuccess: () => {
-          void qc.invalidateQueries({ queryKey: getListTasksQueryKey() });
-          void qc.invalidateQueries({ queryKey: getListTasksPageQueryKey() });
-          void qc.invalidateQueries({ queryKey: getListRemindersQueryKey() });
+          void refreshTaskViews(qc);
           setNewDraft(emptyDraft());
           setNewOpen(false);
           create.reset();
