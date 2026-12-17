@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import {
   actOnManualLibrary,
@@ -214,6 +214,80 @@ function EntryDetailsPreview({ revision }: { revision: ManualLibraryRevision }) 
         </p>
       )}
     </section>
+  );
+}
+/**
+ * A reason the editor writes before publishing a version that follows a released one, recording a
+ * review, holding or lifting a hold, or withdrawing: 20 to 1,000 characters, counted beside the hint
+ * without the spaces at either end, and the submit button waits for 20. `dirty`, the editor's unsaved
+ * edits, also holds back a publication. Declared here, outside the editor, so that its text box keeps
+ * its place and focus while the editor renders.
+ */
+function ReasonForm({
+  formLabel,
+  id,
+  label,
+  hint,
+  value,
+  onValue,
+  busy,
+  dirty = false,
+  submit,
+  cancel,
+  onSubmit,
+  onCancel,
+}: {
+  formLabel: string;
+  id: string;
+  label: ReactNode;
+  hint: ReactNode;
+  value: string;
+  onValue: (value: string) => void;
+  busy: boolean;
+  dirty?: boolean;
+  submit: ReactNode;
+  cancel: ReactNode;
+  onSubmit: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <form
+      className="mt-4 grid gap-2"
+      aria-label={formLabel}
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit();
+      }}
+    >
+      <label className="text-sm font-medium" htmlFor={id}>
+        {label}
+      </label>
+      <p id={id + "-help"} className="text-sm text-muted-foreground">
+        {hint} ({value.trim().length}/20 min)
+      </p>
+      <textarea
+        id={id}
+        className="field min-h-24"
+        aria-describedby={id + "-help"}
+        minLength={20}
+        maxLength={1000}
+        required
+        value={value}
+        onChange={(e) => onValue(e.target.value)}
+      />
+      <div className="flex flex-wrap gap-3">
+        <button
+          type="submit"
+          className="btn btn-primary btn-sm"
+          disabled={busy || dirty || value.trim().length < 20}
+        >
+          {submit}
+        </button>
+        <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={onCancel}>
+          {cancel}
+        </button>
+      </div>
+    </form>
   );
 }
 export function ManualLibraryEditor({
@@ -1117,48 +1191,20 @@ export function ManualLibraryEditor({
                 )}
               </div>
               {snapshot.state === "draft" && snapshot.previousRelease !== null && publishing && (
-                <form
-                  className="mt-4 grid gap-2"
-                  aria-label="Say what changed, then publish this version"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void work(() => act("publish"));
-                  }}
-                >
-                  <label className="text-sm font-medium" htmlFor="manual-change-note">
-                    {changeLabel}
-                  </label>
-                  <p id="manual-change-note-help" className="text-sm text-muted-foreground">
-                    {changeHint(snapshot.previousRelease)} ({changeNote.trim().length}/20 min)
-                  </p>
-                  <textarea
-                    id="manual-change-note"
-                    className="field min-h-24"
-                    aria-describedby="manual-change-note-help"
-                    minLength={20}
-                    maxLength={1000}
-                    required
-                    value={changeNote}
-                    onChange={(e) => setChangeNote(e.target.value)}
-                  />
-                  <div className="flex flex-wrap gap-3">
-                    <button
-                      type="submit"
-                      className="btn btn-primary btn-sm"
-                      disabled={busy || dirty || changeNote.trim().length < 20}
-                    >
-                      Publish this version
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      disabled={busy}
-                      onClick={() => setPublishing(false)}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </form>
+                <ReasonForm
+                  formLabel="Say what changed, then publish this version"
+                  id="manual-change-note"
+                  label={changeLabel}
+                  hint={changeHint(snapshot.previousRelease)}
+                  value={changeNote}
+                  onValue={setChangeNote}
+                  busy={busy}
+                  dirty={dirty}
+                  submit="Publish this version"
+                  cancel="Cancel"
+                  onSubmit={() => void work(() => act("publish"))}
+                  onCancel={() => setPublishing(false)}
+                />
               )}
               {review && snapshot.live && !reviewing && (
                 <div className="mt-4 grid gap-2">
@@ -1177,48 +1223,19 @@ export function ManualLibraryEditor({
                 </div>
               )}
               {review && snapshot.live && reviewing && (
-                <form
-                  className="mt-4 grid gap-2"
-                  aria-label="Record a review of the published version"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void work(recordReview);
-                  }}
-                >
-                  <label className="text-sm font-medium" htmlFor="manual-review-note">
-                    {reviewNoteLabel}
-                  </label>
-                  <p id="manual-review-note-help" className="text-sm text-muted-foreground">
-                    {reviewNoteHint} ({reviewNote.trim().length}/20 min)
-                  </p>
-                  <textarea
-                    id="manual-review-note"
-                    className="field min-h-24"
-                    aria-describedby="manual-review-note-help"
-                    minLength={20}
-                    maxLength={1000}
-                    required
-                    value={reviewNote}
-                    onChange={(e) => setReviewNote(e.target.value)}
-                  />
-                  <div className="flex flex-wrap gap-3">
-                    <button
-                      type="submit"
-                      className="btn btn-primary btn-sm"
-                      disabled={busy || reviewNote.trim().length < 20}
-                    >
-                      Record review
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      disabled={busy}
-                      onClick={() => setReviewing(false)}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </form>
+                <ReasonForm
+                  formLabel="Record a review of the published version"
+                  id="manual-review-note"
+                  label={reviewNoteLabel}
+                  hint={reviewNoteHint}
+                  value={reviewNote}
+                  onValue={setReviewNote}
+                  busy={busy}
+                  submit="Record review"
+                  cancel="Cancel"
+                  onSubmit={() => void work(recordReview)}
+                  onCancel={() => setReviewing(false)}
+                />
               )}
               {snapshot.live && snapshot.hold && (
                 <p className="mt-4 text-sm font-medium text-destructive" data-testid="text-held">
@@ -1257,93 +1274,34 @@ export function ManualLibraryEditor({
                 </div>
               )}
               {snapshot.live && holding && (
-                <form
-                  className="mt-4 grid gap-2"
-                  aria-label={holding === "hold" ? "Hold the published version" : "Lift the hold"}
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void work(() => changeHold(holding));
-                  }}
-                >
-                  <label className="text-sm font-medium" htmlFor="manual-hold-reason">
-                    {holding === "hold" ? holdLabel : liftLabel}
-                  </label>
-                  <p id="manual-hold-reason-help" className="text-sm text-muted-foreground">
-                    {holding === "hold" ? holdHint : liftHint} ({holdReason.trim().length}/20 min)
-                  </p>
-                  <textarea
-                    id="manual-hold-reason"
-                    className="field min-h-24"
-                    aria-describedby="manual-hold-reason-help"
-                    minLength={20}
-                    maxLength={1000}
-                    required
-                    value={holdReason}
-                    onChange={(e) => setHoldReason(e.target.value)}
-                  />
-                  <div className="flex flex-wrap gap-3">
-                    <button
-                      type="submit"
-                      className="btn btn-primary btn-sm"
-                      disabled={busy || holdReason.trim().length < 20}
-                    >
-                      {holding === "hold" ? "Hold this version" : "Lift the hold"}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      disabled={busy}
-                      onClick={() => setHolding(null)}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </form>
+                <ReasonForm
+                  formLabel={holding === "hold" ? "Hold the published version" : "Lift the hold"}
+                  id="manual-hold-reason"
+                  label={holding === "hold" ? holdLabel : liftLabel}
+                  hint={holding === "hold" ? holdHint : liftHint}
+                  value={holdReason}
+                  onValue={setHoldReason}
+                  busy={busy}
+                  submit={holding === "hold" ? "Hold this version" : "Lift the hold"}
+                  cancel="Cancel"
+                  onSubmit={() => void work(() => changeHold(holding))}
+                  onCancel={() => setHolding(null)}
+                />
               )}
               {snapshot.live && withdrawing && (
-                <form
-                  className="mt-4 grid gap-2"
-                  aria-label="Withdraw the live version"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void work(() => act("withdraw"));
-                  }}
-                >
-                  <label className="text-sm font-medium" htmlFor="manual-withdraw-reason">
-                    Why is it withdrawn?
-                  </label>
-                  <p id="manual-withdraw-reason-help" className="text-sm text-muted-foreground">
-                    {withdrawalHelp(snapshot.live.version, isTemplate(snapshot.kind), snapshot.reach)} (
-                    {reason.trim().length}/20 min)
-                  </p>
-                  <textarea
-                    id="manual-withdraw-reason"
-                    className="field min-h-24"
-                    aria-describedby="manual-withdraw-reason-help"
-                    minLength={20}
-                    maxLength={1000}
-                    required
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
-                  />
-                  <div className="flex flex-wrap gap-3">
-                    <button
-                      type="submit"
-                      className="btn btn-primary btn-sm"
-                      disabled={busy || reason.trim().length < 20}
-                    >
-                      Withdraw this version
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      disabled={busy}
-                      onClick={() => setWithdrawing(false)}
-                    >
-                      Keep it
-                    </button>
-                  </div>
-                </form>
+                <ReasonForm
+                  formLabel="Withdraw the live version"
+                  id="manual-withdraw-reason"
+                  label="Why is it withdrawn?"
+                  hint={withdrawalHelp(snapshot.live.version, isTemplate(snapshot.kind), snapshot.reach)}
+                  value={reason}
+                  onValue={setReason}
+                  busy={busy}
+                  submit="Withdraw this version"
+                  cancel="Keep it"
+                  onSubmit={() => void work(() => act("withdraw"))}
+                  onCancel={() => setWithdrawing(false)}
+                />
               )}
             </section>
           )}
