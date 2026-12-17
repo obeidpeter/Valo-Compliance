@@ -6,6 +6,15 @@ import { MESSAGE_ATTEMPT_LIMIT, MESSAGE_HOLD_MS, MESSAGE_LEASE_MS, messageRetryA
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+/**
+ * How a message waiting in an outbox is offered to a sender (docs/architecture/messages.md, parts 1 and 6).
+ * A workspace's message in `valo_messages` (valo-message-dispatcher.ts) and a support email in
+ * `valo_support_emails` (valo-support-emails.ts) are each claimed, offered and recorded by `offerLeased`, on
+ * their own table's row, with the same attempts, lease, replay window and retries. Each outbox's own check
+ * says what stops its messages, the pause among them.
+ */
+
+/** What stops a message now: for good (`cancelled`), or for now (`held`) until `retryAt`, if given. */
 export type Stop = { status: "held" | "cancelled"; reason: string; retryAt?: Date };
 
 const unleased = { leaseToken: null, leaseUntil: null } as const;
