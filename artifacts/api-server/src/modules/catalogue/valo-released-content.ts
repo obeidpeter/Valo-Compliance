@@ -241,14 +241,22 @@ export function projectReleasedResource(row: typeof valoContentVersions.$inferSe
     sources: guideReferences(b),
   };
 }
-export async function releasedResources() {
-  const [existing, manual] = await Promise.all([liveReleasedVersions(), releasedManualEntries()]);
+/** The released resources: the reviewed route's guides and guidance, then the staff library's entries
+ * other than its templates. */
+function resourceList(
+  existing: Awaited<ReturnType<typeof liveReleasedVersions>>,
+  manual: Awaited<ReturnType<typeof releasedManualEntries>>,
+) {
   return [
     ...existing
       .filter((r) => parsedBundleOf(r).candidate.contentClass !== "general_template")
       .map(projectReleasedResource),
     ...manual.filter((row) => !isManualTemplate(row.kind)).map((row) => manualResource(row, manual)),
   ];
+}
+export async function releasedResources() {
+  const [existing, manual] = await Promise.all([liveReleasedVersions(), releasedManualEntries()]);
+  return resourceList(existing, manual);
 }
 /** Lightweight resource list omitting full manual article/template bodies while keeping change notes
  * and the requested industry's full introduction text for summary endpoints. */
@@ -257,12 +265,7 @@ export async function releasedResourceSummaries(industry?: string) {
     liveReleasedVersions(),
     releasedManualEntries({ summaryOnly: true, includeChanges: true, fullIntroIndustry: industry }),
   ]);
-  return [
-    ...existing
-      .filter((r) => parsedBundleOf(r).candidate.contentClass !== "general_template")
-      .map(projectReleasedResource),
-    ...manual.filter((row) => !isManualTemplate(row.kind)).map((row) => manualResource(row, manual)),
-  ];
+  return resourceList(existing, manual);
 }
 export async function releasedResource(slug: string) {
   if (slug.startsWith("manual-")) {
@@ -287,7 +290,7 @@ export async function publishedTemplateCount() {
   ]);
   return existing.length + manual.filter((row) => isManualTemplate(row.kind)).length;
 }
-export function operationalPresentation(templateId: string) {
+function operationalPresentation(templateId: string) {
   return { summary: templateSummary(templateId) };
 }
 function buildCoverage(
@@ -410,6 +413,13 @@ export function directorySearchItems(): ReleasedLibraryItem[] {
   ];
   return [...cachedDirectoryItems];
 }
+/** The listed items with the approved price of each premium template, and each item's public summary. */
+async function withPremiumPrices<T extends ReleasedLibraryItem>(items: readonly T[]) {
+  const prices = await approvedPricesForEditions(
+    items.filter((item) => item.type === "template" && item.access === "premium").map((item) => item.id),
+  );
+  return items.map((item) => ({ ...item, ...prices.get(item.id), summary: publicSummary(item.summary) }));
+}
 export async function releasedCatalogue(query: CatalogueQuery = {}) {
   const [all, manual] = await Promise.all([
     liveReleasedVersions(),
@@ -421,15 +431,10 @@ export async function releasedCatalogue(query: CatalogueQuery = {}) {
     manual.filter((row) => isManualTemplate(row.kind)).map((row) => row.title.toLowerCase()),
   );
   const page = paginateReleasedItems([...items, ...directorySearchItems()], query);
-  const prices = await approvedPricesForEditions(
-    page.items.filter((item) => item.type === "template" && item.access === "premium").map((item) => item.id),
-  );
+  const priced = await withPremiumPrices(page.items);
   return {
     ...page,
-    items: page.items.map((item) => {
-      const price = prices.get(item.id);
-      return { ...item, ...price, summary: publicSummary(item.summary) };
-    }),
+    items: priced,
     heldTemplates: baselineTemplates.filter(
       (entry) => !reviewedIds.has(entry.id) && !manualTitles.has(entry.title.toLowerCase()),
     ).length,
@@ -489,16 +494,7 @@ export async function publicHomeData() {
     templateIds: FEATURED_HOME_NUMBERS.join(","),
     sort: "recently_checked",
   });
-  const featuredPrices = await approvedPricesForEditions(
-    featuredPage.items
-      .filter((item) => item.type === "template" && item.access === "premium")
-      .map((item) => item.id),
-  );
-  const featuredItems = featuredPage.items.map((item) => ({
-    ...item,
-    ...featuredPrices.get(item.id),
-    summary: publicSummary(item.summary),
-  }));
+  const featuredItems = await withPremiumPrices(featuredPage.items);
   const featuredTemplates = (
     await Promise.all(
       FEATURED_HOME_NUMBERS.map(async (number) => {
