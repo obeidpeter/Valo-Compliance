@@ -29,6 +29,7 @@ export const valoDocuments = pgTable(
     currentRevision: integer("current_revision").notNull().default(1),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
     /**
      * The form a document was started with (forms v2, docs/architecture/forms-v2.md): the form's
      * version, the staff-library edition whose form text its answers fill, and that text's SHA-256.
@@ -52,6 +53,7 @@ export const valoDocuments = pgTable(
   (t) => [
     index("valo_documents_workspace_idx").on(t.workspaceId),
     index("valo_documents_workspace_updated_idx").on(t.workspaceId, t.updatedAt),
+    index("valo_documents_workspace_archived_updated_idx").on(t.workspaceId, t.archivedAt, t.updatedAt),
     uniqueIndex("valo_document_workspace_unique").on(t.id, t.workspaceId),
     check(
       "valo_document_form",

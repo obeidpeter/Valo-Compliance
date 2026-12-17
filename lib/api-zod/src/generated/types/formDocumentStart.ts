@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { DocumentStationery } from './documentStationery';
 import type { FormAnswers } from './formAnswers';
 
 export interface FormDocumentStart {
@@ -19,4 +20,5 @@ export interface FormDocumentStart {
      */
   title?: string;
   formAnswers?: FormAnswers;
+  stationery?: DocumentStationery;
 }

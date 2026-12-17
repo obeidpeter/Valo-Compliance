@@ -12,7 +12,7 @@ import {
   PageNumber,
   WidthType,
 } from "docx";
-import { STATIONERY_COLOURS, type Stationery } from "@workspace/valo-core/sales";
+import { STATIONERY_COLOURS, stationeryDetailsLine, type Stationery } from "@workspace/valo-core/sales";
 import { logoPng } from "./stationery-logo";
 import { renderAstPdf } from "./pdf-ast-renderer";
 import { documentInput } from "./valo-validation";
@@ -125,7 +125,9 @@ function buildControlledHtml(
       ? "#214d3b"
       : "#292724";
   const brandHeading = brand?.heading.trim() ?? "";
-  const brandAddress = brand?.address.trim() ?? "";
+  const brandAddress = brand
+    ? [brand.address.trim(), stationeryDetailsLine(brand)].filter(Boolean).join("\n")
+    : "";
   const brandSignatory = brand?.signatory.trim() ?? "";
   const hasBrandHeader = Boolean(brand && (brand.logoRgb || brandHeading || brandAddress));
   const presentation =
@@ -174,7 +176,7 @@ export function controlledHtml(raw: unknown, revision: number, mode: RenderMode 
 }
 function wordLetterhead(brand: Stationery) {
   const heading = brand.heading.trim();
-  const address = brand.address.trim();
+  const address = [brand.address.trim(), stationeryDetailsLine(brand)].filter(Boolean).join("\n");
   if (!brand.logoRgb && !heading && !address) return null;
   const colour = STATIONERY_COLOURS[brand.colour];
   const colourText = brand.layout === "band" ? "FFFFFF" : colour;

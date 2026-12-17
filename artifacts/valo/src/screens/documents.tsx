@@ -40,6 +40,9 @@ export default function DocumentsPage() {
           {ws.data && (
             <p className="mt-3 text-sm text-muted-foreground" data-testid="text-document-count">
               {formatCount(ws.data.documentCount)} saved
+              {ws.data.archivedDocumentCount
+                ? ` · ${formatCount(ws.data.archivedDocumentCount)} archived`
+                : ""}
             </p>
           )}
         </div>

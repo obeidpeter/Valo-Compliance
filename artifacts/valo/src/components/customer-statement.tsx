@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import type { SalesBook } from "@workspace/api-client-react";
-import { hasCashPayment } from "@workspace/valo-core/sales";
+import { hasCashPayment, stationeryDetailsLine } from "@workspace/valo-core/sales";
+import { basePath } from "@/lib/env";
+import { downloadAuthenticatedPost, fetchAuthenticatedPostFile } from "@/lib/download-file";
 import { formatDay, formatNaira, lagosToday } from "@/lib/format";
 import { downloadCsv, statementToCsv } from "@/lib/sales-csv";
+import { canUseWebShare } from "@/lib/share-file";
 import { ReviewMessage } from "./review-message";
 
 function previousMonthRange(today: string): [string, string] {
@@ -28,6 +31,8 @@ export function CustomerStatement({
   const [customer, setCustomer] = useState(initial);
   const [from, setFrom] = useState("");
   const [until, setUntil] = useState(today);
+  const [pdfBusy, setPdfBusy] = useState<"download" | "share" | null>(null);
+  const [pdfError, setPdfError] = useState("");
   useEffect(() => {
     setCustomer(initial);
   }, [initial]);
@@ -106,6 +111,59 @@ export function CustomerStatement({
     ". Please let us know if a payment is missing." +
     (sender ? " Thank you, " + sender + "." : "");
   const [prevStart, prevEnd] = previousMonthRange(today);
+  const canShare = canUseWebShare();
+  const statementPayload = {
+    customerId: customer,
+    ...(from ? { from } : {}),
+    until: end,
+  };
+  const slug =
+    (name ?? "customer")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "customer";
+  async function downloadPdf() {
+    if (!customer || pdfBusy) return;
+    setPdfError("");
+    setPdfBusy("download");
+    const result = await downloadAuthenticatedPost(
+      `${basePath}/api/workspace/sales/statement/pdf`,
+      statementPayload,
+      `statement-${slug}-${end}.pdf`,
+    );
+    setPdfBusy(null);
+    if (!result.ok) setPdfError(result.message);
+  }
+  async function sharePdf() {
+    if (!customer || pdfBusy || !canShare) return;
+    setPdfError("");
+    setPdfBusy("share");
+    const result = await fetchAuthenticatedPostFile(
+      `${basePath}/api/workspace/sales/statement/pdf`,
+      statementPayload,
+      `statement-${slug}-${end}.pdf`,
+    );
+    if (!result.ok) {
+      setPdfBusy(null);
+      setPdfError(result.message);
+      return;
+    }
+    try {
+      const file = new File([result.blob], result.filename, { type: "application/pdf" });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ title: `Statement for ${name ?? "customer"}`, files: [file] });
+      } else {
+        setPdfError("Sharing PDF files is not supported in this browser. Use Download PDF instead.");
+      }
+    } catch (err) {
+      if (!(err instanceof Error && err.name === "AbortError")) {
+        setPdfError("Could not share the PDF. Use Download PDF instead.");
+      }
+    } finally {
+      setPdfBusy(null);
+    }
+  }
+  const brandDetails = book.stationery ? stationeryDetailsLine(book.stationery) : "";
   return (
     <div className="mt-5 min-w-0">
       <div className="no-print grid gap-4 sm:grid-cols-3">
@@ -193,6 +251,7 @@ export function CustomerStatement({
                     {book.stationery.address.trim()}
                   </p>
                 )}
+                {brandDetails && <p className="mt-0.5 text-xs text-muted-foreground">{brandDetails}</p>}
                 <h2 className="font-display mt-2 text-3xl">Statement for {name}</h2>
                 {(selected?.contact || selected?.address) && (
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -207,13 +266,27 @@ export function CustomerStatement({
               <div className="no-print flex flex-wrap gap-2">
                 <button
                   type="button"
+                  className="btn btn-primary"
+                  disabled={pdfBusy !== null}
+                  onClick={() => void downloadPdf()}
+                  data-testid="button-statement-download-pdf"
+                >
+                  {pdfBusy === "download" ? "Preparing PDF…" : "Download PDF"}
+                </button>
+                {canShare && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    disabled={pdfBusy !== null}
+                    onClick={() => void sharePdf()}
+                  >
+                    {pdfBusy === "share" ? "Preparing…" : "Share PDF"}
+                  </button>
+                )}
+                <button
+                  type="button"
                   className="btn btn-ghost"
                   onClick={() => {
-                    const slug =
-                      name
-                        .toLowerCase()
-                        .replace(/[^a-z0-9]+/g, "-")
-                        .replace(/^-|-$/g, "") || "customer";
                     downloadCsv(
                       `valo-statement-${slug}-${end}.csv`,
                       statementToCsv(name, from, end, opening, rows, balance),
@@ -227,6 +300,11 @@ export function CustomerStatement({
                 </button>
               </div>
             </div>
+            {pdfError && (
+              <p role="alert" className="no-print mt-3 text-sm text-destructive">
+                {pdfError}
+              </p>
+            )}
             {from && (
               <div className="mt-5 flex flex-wrap justify-between gap-2 text-sm">
                 <span>Opening balance</span>

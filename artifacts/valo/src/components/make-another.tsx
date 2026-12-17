@@ -76,11 +76,17 @@ export function MakeAnother({
     const carriedFormatting = withoutSignatory(saved.content).formatting;
     const carriedNotes = preserveNotes ? saved.content.fields.notes : "";
     startForm.mutate(
-      { data: { templateId: formAnswers.templateId, title, formAnswers } },
+      {
+        data: {
+          templateId: formAnswers.templateId,
+          title,
+          formAnswers,
+          ...(carriedFormatting.stationery ? { stationery: carriedFormatting.stationery } : {}),
+        },
+      },
       {
         onSuccess: (made) => {
           const needsStyleCarry =
-            Boolean(carriedFormatting.stationery) ||
             carriedFormatting.font !== made.content.formatting.font ||
             carriedFormatting.accent !== made.content.formatting.accent ||
             Boolean(carriedNotes && carriedNotes !== made.content.fields.notes);

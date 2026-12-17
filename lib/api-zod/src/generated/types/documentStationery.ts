@@ -15,6 +15,16 @@ export interface DocumentStationery {
   heading: string;
   /** @maxLength 300 */
   address: string;
+  /** @maxLength 60 */
+  phone?: string;
+  /** @maxLength 160 */
+  email?: string;
+  /** @maxLength 80 */
+  registrationNumber?: string;
+  /** @maxLength 80 */
+  taxId?: string;
+  /** @maxLength 500 */
+  bankInstructions?: string;
   /** @maxLength 160 */
   signatory: string;
   /**

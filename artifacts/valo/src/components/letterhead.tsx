@@ -1,5 +1,10 @@
 import { useEffect, useRef } from "react";
-import { STATIONERY_COLOURS, validLogoPixels, type Stationery } from "@workspace/valo-core/sales";
+import {
+  STATIONERY_COLOURS,
+  stationeryDetailsLine,
+  validLogoPixels,
+  type Stationery,
+} from "@workspace/valo-core/sales";
 
 export async function readLogo(file: File): Promise<string> {
   const mime = file.type.toLowerCase();
@@ -63,7 +68,8 @@ export function Letterhead({ style }: { style: Stationery }) {
   const ink = "#" + STATIONERY_COLOURS[style.colour];
   const heading = style.heading.trim();
   const address = style.address.trim();
-  if (!style.logoRgb && !heading && !address) return null;
+  const details = stationeryDetailsLine(style);
+  if (!style.logoRgb && !heading && !address && !details) return null;
   return (
     <div
       data-testid="letterhead-preview"
@@ -81,6 +87,7 @@ export function Letterhead({ style }: { style: Stationery }) {
       {style.logoRgb && <Logo pixels={style.logoRgb} />}
       {heading && <p className="font-display text-2xl leading-snug">{heading}</p>}
       {address && <p className="whitespace-pre-line text-sm">{address}</p>}
+      {details && <p className="text-xs opacity-90">{details}</p>}
     </div>
   );
 }

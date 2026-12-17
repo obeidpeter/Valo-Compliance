@@ -305,6 +305,16 @@ export interface DocumentStationery {
   heading: string;
   /** @maxLength 300 */
   address: string;
+  /** @maxLength 60 */
+  phone?: string;
+  /** @maxLength 160 */
+  email?: string;
+  /** @maxLength 80 */
+  registrationNumber?: string;
+  /** @maxLength 80 */
+  taxId?: string;
+  /** @maxLength 500 */
+  bankInstructions?: string;
   /** @maxLength 160 */
   signatory: string;
   /**
@@ -424,6 +434,8 @@ export interface BusinessDocument {
   contentHash: string;
   createdAt: string;
   updatedAt: string;
+  /** @nullable */
+  archivedAt?: string | null;
   status: BusinessDocumentStatus;
   /** @nullable */
   templateVersion: string | null;
@@ -2587,6 +2599,18 @@ export interface FormDocumentStart {
      */
   title?: string;
   formAnswers?: FormAnswers;
+  stationery?: DocumentStationery;
+}
+
+export interface DocumentSearchPage {
+  items: BusinessDocument[];
+  /** @minimum 0 */
+  total: number;
+  /** @minimum 0 */
+  activeCount: number;
+  /** @minimum 0 */
+  archivedCount: number;
+  hasMore: boolean;
 }
 
 export type FormTemplatesTemplatesItem = {
@@ -6738,6 +6762,20 @@ export const BusinessItemItemType = {
   service: 'service',
 } as const;
 
+export type BusinessItemDefaultUnit = typeof BusinessItemDefaultUnit[keyof typeof BusinessItemDefaultUnit];
+
+
+export const BusinessItemDefaultUnit = {
+  each: 'each',
+  kg: 'kg',
+  g: 'g',
+  litre: 'litre',
+  ml: 'ml',
+  hour: 'hour',
+  day: 'day',
+  other: 'other',
+} as const;
+
 export interface BusinessItem {
   id: string;
   /** @maxLength 160 */
@@ -6745,6 +6783,9 @@ export interface BusinessItem {
   itemType: BusinessItemItemType;
   /** @pattern ^(0|[1-9][0-9]{0,17})$ */
   unitPriceKobo: string;
+  defaultUnit?: BusinessItemDefaultUnit;
+  /** @maxLength 40 */
+  defaultOtherUnit?: string;
   archived: boolean;
 }
 
@@ -6933,6 +6974,20 @@ export const SalesChangeItemType = {
   service: 'service',
 } as const;
 
+export type SalesChangeDefaultUnit = typeof SalesChangeDefaultUnit[keyof typeof SalesChangeDefaultUnit];
+
+
+export const SalesChangeDefaultUnit = {
+  each: 'each',
+  kg: 'kg',
+  g: 'g',
+  litre: 'litre',
+  ml: 'ml',
+  hour: 'hour',
+  day: 'day',
+  other: 'other',
+} as const;
+
 export type SalesChangePaymentMethod = typeof SalesChangePaymentMethod[keyof typeof SalesChangePaymentMethod];
 
 
@@ -6979,6 +7034,9 @@ export interface SalesChange {
   itemType?: SalesChangeItemType;
   /** @pattern ^(0|[1-9][0-9]{0,17})$ */
   unitPriceKobo?: string;
+  defaultUnit?: SalesChangeDefaultUnit;
+  /** @maxLength 40 */
+  defaultOtherUnit?: string;
   /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
   issueDate?: string;
   /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
@@ -7206,9 +7264,19 @@ export interface Workspace {
   profileRevision: number;
   profile: Profile | null;
   documentCount: number;
+  archivedDocumentCount?: number;
   hasBusinessRecords?: boolean;
+  stationery?: DocumentStationery;
   /** Present when a new requirements check is offered (PRO-003). The business profile has changed an answer the check reads since the latest saved result, and that result was not worked out from the new answer. A change to the business name or the marketing choice alone offers nothing. */
   recheck?: ProfileRecheck;
+}
+
+export interface CustomerStatementRequest {
+  customerId: string;
+  /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
+  from?: string;
+  /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
+  until?: string;
 }
 
 export type WriteLimitResponseCode = typeof WriteLimitResponseCode[keyof typeof WriteLimitResponseCode];
@@ -7350,6 +7418,31 @@ export type RequestCommerceRefund201 = {
   reference: string;
   status: string;
 };
+
+export type SearchDocumentsParams = {
+  archived?: SearchDocumentsArchived;
+  /** @maxLength 120 */
+  q?: string;
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: number;
+  /**
+   * @minimum 0
+   * @maximum 100000
+   */
+  offset?: number;
+};
+
+export type SearchDocumentsArchived = typeof SearchDocumentsArchived[keyof typeof SearchDocumentsArchived];
+
+
+export const SearchDocumentsArchived = {
+  active: 'active',
+  archived: 'archived',
+  all: 'all',
+} as const;
 
 export type GetSourceControlsParams = {
   area: GetSourceControlsArea;

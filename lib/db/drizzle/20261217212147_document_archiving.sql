@@ -1,0 +1,2 @@
+ALTER TABLE "valo_documents" ADD COLUMN "archived_at" timestamp with time zone;--> statement-breakpoint
+CREATE INDEX "valo_documents_workspace_archived_updated_idx" ON "valo_documents" USING btree ("workspace_id","archived_at","updated_at");

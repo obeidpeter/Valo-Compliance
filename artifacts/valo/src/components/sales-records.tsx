@@ -614,7 +614,12 @@ export function Directory({
               <p className="text-sm text-muted-foreground">
                 {"contact" in e
                   ? [directoryRole(e.contactType), e.contact, e.address].filter(Boolean).join(" · ")
-                  : directoryItemType(e.itemType) + " · " + formatNaira(e.unitPriceKobo)}
+                  : directoryItemType(e.itemType) +
+                    " · " +
+                    formatNaira(e.unitPriceKobo) +
+                    (e.defaultUnit
+                      ? " / " + (e.defaultUnit === "other" ? e.defaultOtherUnit || "unit" : e.defaultUnit)
+                      : "")}
               </p>
             </div>
             <div className="no-print flex flex-wrap gap-2">

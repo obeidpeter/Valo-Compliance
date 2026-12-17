@@ -455,6 +455,16 @@ export const createCustomerAIDraftResponseContentFormattingStationeryHeadingMax 
 
 export const createCustomerAIDraftResponseContentFormattingStationeryAddressMax = 300;
 
+export const createCustomerAIDraftResponseContentFormattingStationeryPhoneMax = 60;
+
+export const createCustomerAIDraftResponseContentFormattingStationeryEmailMax = 160;
+
+export const createCustomerAIDraftResponseContentFormattingStationeryRegistrationNumberMax = 80;
+
+export const createCustomerAIDraftResponseContentFormattingStationeryTaxIdMax = 80;
+
+export const createCustomerAIDraftResponseContentFormattingStationeryBankInstructionsMax = 500;
+
 export const createCustomerAIDraftResponseContentFormattingStationerySignatoryMax = 160;
 
 export const createCustomerAIDraftResponseContentFormattingStationeryLogoRgbMax = 20736;
@@ -535,6 +545,11 @@ export const CreateCustomerAIDraftResponse = zod.object({
   "colour": zod.enum(['forest', 'ink', 'navy', 'plum', 'terracotta', 'teal']),
   "heading": zod.string().max(createCustomerAIDraftResponseContentFormattingStationeryHeadingMax),
   "address": zod.string().max(createCustomerAIDraftResponseContentFormattingStationeryAddressMax),
+  "phone": zod.string().max(createCustomerAIDraftResponseContentFormattingStationeryPhoneMax).optional(),
+  "email": zod.string().max(createCustomerAIDraftResponseContentFormattingStationeryEmailMax).optional(),
+  "registrationNumber": zod.string().max(createCustomerAIDraftResponseContentFormattingStationeryRegistrationNumberMax).optional(),
+  "taxId": zod.string().max(createCustomerAIDraftResponseContentFormattingStationeryTaxIdMax).optional(),
+  "bankInstructions": zod.string().max(createCustomerAIDraftResponseContentFormattingStationeryBankInstructionsMax).optional(),
   "signatory": zod.string().max(createCustomerAIDraftResponseContentFormattingStationerySignatoryMax),
   "logoRgb": zod.string().max(createCustomerAIDraftResponseContentFormattingStationeryLogoRgbMax).describe('Empty or 72 by 72 raw RGB pixels in base64. No user file is stored.')
 }).optional()
@@ -633,6 +648,16 @@ export const getCustomerAIDraftResponseContentFormattingStationeryHeadingMax = 1
 
 export const getCustomerAIDraftResponseContentFormattingStationeryAddressMax = 300;
 
+export const getCustomerAIDraftResponseContentFormattingStationeryPhoneMax = 60;
+
+export const getCustomerAIDraftResponseContentFormattingStationeryEmailMax = 160;
+
+export const getCustomerAIDraftResponseContentFormattingStationeryRegistrationNumberMax = 80;
+
+export const getCustomerAIDraftResponseContentFormattingStationeryTaxIdMax = 80;
+
+export const getCustomerAIDraftResponseContentFormattingStationeryBankInstructionsMax = 500;
+
 export const getCustomerAIDraftResponseContentFormattingStationerySignatoryMax = 160;
 
 export const getCustomerAIDraftResponseContentFormattingStationeryLogoRgbMax = 20736;
@@ -713,6 +738,11 @@ export const GetCustomerAIDraftResponse = zod.object({
   "colour": zod.enum(['forest', 'ink', 'navy', 'plum', 'terracotta', 'teal']),
   "heading": zod.string().max(getCustomerAIDraftResponseContentFormattingStationeryHeadingMax),
   "address": zod.string().max(getCustomerAIDraftResponseContentFormattingStationeryAddressMax),
+  "phone": zod.string().max(getCustomerAIDraftResponseContentFormattingStationeryPhoneMax).optional(),
+  "email": zod.string().max(getCustomerAIDraftResponseContentFormattingStationeryEmailMax).optional(),
+  "registrationNumber": zod.string().max(getCustomerAIDraftResponseContentFormattingStationeryRegistrationNumberMax).optional(),
+  "taxId": zod.string().max(getCustomerAIDraftResponseContentFormattingStationeryTaxIdMax).optional(),
+  "bankInstructions": zod.string().max(getCustomerAIDraftResponseContentFormattingStationeryBankInstructionsMax).optional(),
   "signatory": zod.string().max(getCustomerAIDraftResponseContentFormattingStationerySignatoryMax),
   "logoRgb": zod.string().max(getCustomerAIDraftResponseContentFormattingStationeryLogoRgbMax).describe('Empty or 72 by 72 raw RGB pixels in base64. No user file is stored.')
 }).optional()
@@ -813,6 +843,16 @@ export const acceptCustomerAIDraftBodyContentFormattingStationeryHeadingMax = 16
 
 export const acceptCustomerAIDraftBodyContentFormattingStationeryAddressMax = 300;
 
+export const acceptCustomerAIDraftBodyContentFormattingStationeryPhoneMax = 60;
+
+export const acceptCustomerAIDraftBodyContentFormattingStationeryEmailMax = 160;
+
+export const acceptCustomerAIDraftBodyContentFormattingStationeryRegistrationNumberMax = 80;
+
+export const acceptCustomerAIDraftBodyContentFormattingStationeryTaxIdMax = 80;
+
+export const acceptCustomerAIDraftBodyContentFormattingStationeryBankInstructionsMax = 500;
+
 export const acceptCustomerAIDraftBodyContentFormattingStationerySignatoryMax = 160;
 
 export const acceptCustomerAIDraftBodyContentFormattingStationeryLogoRgbMax = 20736;
@@ -890,6 +930,11 @@ export const AcceptCustomerAIDraftBody = zod.object({
   "colour": zod.enum(['forest', 'ink', 'navy', 'plum', 'terracotta', 'teal']),
   "heading": zod.string().max(acceptCustomerAIDraftBodyContentFormattingStationeryHeadingMax),
   "address": zod.string().max(acceptCustomerAIDraftBodyContentFormattingStationeryAddressMax),
+  "phone": zod.string().max(acceptCustomerAIDraftBodyContentFormattingStationeryPhoneMax).optional(),
+  "email": zod.string().max(acceptCustomerAIDraftBodyContentFormattingStationeryEmailMax).optional(),
+  "registrationNumber": zod.string().max(acceptCustomerAIDraftBodyContentFormattingStationeryRegistrationNumberMax).optional(),
+  "taxId": zod.string().max(acceptCustomerAIDraftBodyContentFormattingStationeryTaxIdMax).optional(),
+  "bankInstructions": zod.string().max(acceptCustomerAIDraftBodyContentFormattingStationeryBankInstructionsMax).optional(),
   "signatory": zod.string().max(acceptCustomerAIDraftBodyContentFormattingStationerySignatoryMax),
   "logoRgb": zod.string().max(acceptCustomerAIDraftBodyContentFormattingStationeryLogoRgbMax).describe('Empty or 72 by 72 raw RGB pixels in base64. No user file is stored.')
 }).optional()
@@ -977,6 +1022,16 @@ export const acceptCustomerAIDraftResponseContentFormattingStationeryHeadingMax 
 
 export const acceptCustomerAIDraftResponseContentFormattingStationeryAddressMax = 300;
 
+export const acceptCustomerAIDraftResponseContentFormattingStationeryPhoneMax = 60;
+
+export const acceptCustomerAIDraftResponseContentFormattingStationeryEmailMax = 160;
+
+export const acceptCustomerAIDraftResponseContentFormattingStationeryRegistrationNumberMax = 80;
+
+export const acceptCustomerAIDraftResponseContentFormattingStationeryTaxIdMax = 80;
+
+export const acceptCustomerAIDraftResponseContentFormattingStationeryBankInstructionsMax = 500;
+
 export const acceptCustomerAIDraftResponseContentFormattingStationerySignatoryMax = 160;
 
 export const acceptCustomerAIDraftResponseContentFormattingStationeryLogoRgbMax = 20736;
@@ -1058,6 +1113,11 @@ export const AcceptCustomerAIDraftResponse = zod.object({
   "colour": zod.enum(['forest', 'ink', 'navy', 'plum', 'terracotta', 'teal']),
   "heading": zod.string().max(acceptCustomerAIDraftResponseContentFormattingStationeryHeadingMax),
   "address": zod.string().max(acceptCustomerAIDraftResponseContentFormattingStationeryAddressMax),
+  "phone": zod.string().max(acceptCustomerAIDraftResponseContentFormattingStationeryPhoneMax).optional(),
+  "email": zod.string().max(acceptCustomerAIDraftResponseContentFormattingStationeryEmailMax).optional(),
+  "registrationNumber": zod.string().max(acceptCustomerAIDraftResponseContentFormattingStationeryRegistrationNumberMax).optional(),
+  "taxId": zod.string().max(acceptCustomerAIDraftResponseContentFormattingStationeryTaxIdMax).optional(),
+  "bankInstructions": zod.string().max(acceptCustomerAIDraftResponseContentFormattingStationeryBankInstructionsMax).optional(),
   "signatory": zod.string().max(acceptCustomerAIDraftResponseContentFormattingStationerySignatoryMax),
   "logoRgb": zod.string().max(acceptCustomerAIDraftResponseContentFormattingStationeryLogoRgbMax).describe('Empty or 72 by 72 raw RGB pixels in base64. No user file is stored.')
 }).optional()
@@ -1066,6 +1126,7 @@ export const AcceptCustomerAIDraftResponse = zod.object({
   "contentHash": zod.string(),
   "createdAt": zod.string(),
   "updatedAt": zod.string(),
+  "archivedAt": zod.string().nullish(),
   "status": zod.enum(['business_draft']),
   "templateVersion": zod.string().nullable(),
   "form": zod.union([zod.object({
@@ -1788,6 +1849,16 @@ export const createTemplateDraftResponseContentFormattingStationeryHeadingMax = 
 
 export const createTemplateDraftResponseContentFormattingStationeryAddressMax = 300;
 
+export const createTemplateDraftResponseContentFormattingStationeryPhoneMax = 60;
+
+export const createTemplateDraftResponseContentFormattingStationeryEmailMax = 160;
+
+export const createTemplateDraftResponseContentFormattingStationeryRegistrationNumberMax = 80;
+
+export const createTemplateDraftResponseContentFormattingStationeryTaxIdMax = 80;
+
+export const createTemplateDraftResponseContentFormattingStationeryBankInstructionsMax = 500;
+
 export const createTemplateDraftResponseContentFormattingStationerySignatoryMax = 160;
 
 export const createTemplateDraftResponseContentFormattingStationeryLogoRgbMax = 20736;
@@ -1869,6 +1940,11 @@ export const CreateTemplateDraftResponse = zod.object({
   "colour": zod.enum(['forest', 'ink', 'navy', 'plum', 'terracotta', 'teal']),
   "heading": zod.string().max(createTemplateDraftResponseContentFormattingStationeryHeadingMax),
   "address": zod.string().max(createTemplateDraftResponseContentFormattingStationeryAddressMax),
+  "phone": zod.string().max(createTemplateDraftResponseContentFormattingStationeryPhoneMax).optional(),
+  "email": zod.string().max(createTemplateDraftResponseContentFormattingStationeryEmailMax).optional(),
+  "registrationNumber": zod.string().max(createTemplateDraftResponseContentFormattingStationeryRegistrationNumberMax).optional(),
+  "taxId": zod.string().max(createTemplateDraftResponseContentFormattingStationeryTaxIdMax).optional(),
+  "bankInstructions": zod.string().max(createTemplateDraftResponseContentFormattingStationeryBankInstructionsMax).optional(),
   "signatory": zod.string().max(createTemplateDraftResponseContentFormattingStationerySignatoryMax),
   "logoRgb": zod.string().max(createTemplateDraftResponseContentFormattingStationeryLogoRgbMax).describe('Empty or 72 by 72 raw RGB pixels in base64. No user file is stored.')
 }).optional()
@@ -1877,6 +1953,7 @@ export const CreateTemplateDraftResponse = zod.object({
   "contentHash": zod.string(),
   "createdAt": zod.string(),
   "updatedAt": zod.string(),
+  "archivedAt": zod.string().nullish(),
   "status": zod.enum(['business_draft']),
   "templateVersion": zod.string().nullable(),
   "form": zod.union([zod.object({
@@ -3706,6 +3783,16 @@ export const listDocumentsResponseContentFormattingStationeryHeadingMax = 160;
 
 export const listDocumentsResponseContentFormattingStationeryAddressMax = 300;
 
+export const listDocumentsResponseContentFormattingStationeryPhoneMax = 60;
+
+export const listDocumentsResponseContentFormattingStationeryEmailMax = 160;
+
+export const listDocumentsResponseContentFormattingStationeryRegistrationNumberMax = 80;
+
+export const listDocumentsResponseContentFormattingStationeryTaxIdMax = 80;
+
+export const listDocumentsResponseContentFormattingStationeryBankInstructionsMax = 500;
+
 export const listDocumentsResponseContentFormattingStationerySignatoryMax = 160;
 
 export const listDocumentsResponseContentFormattingStationeryLogoRgbMax = 20736;
@@ -3787,6 +3874,11 @@ export const ListDocumentsResponseItem = zod.object({
   "colour": zod.enum(['forest', 'ink', 'navy', 'plum', 'terracotta', 'teal']),
   "heading": zod.string().max(listDocumentsResponseContentFormattingStationeryHeadingMax),
   "address": zod.string().max(listDocumentsResponseContentFormattingStationeryAddressMax),
+  "phone": zod.string().max(listDocumentsResponseContentFormattingStationeryPhoneMax).optional(),
+  "email": zod.string().max(listDocumentsResponseContentFormattingStationeryEmailMax).optional(),
+  "registrationNumber": zod.string().max(listDocumentsResponseContentFormattingStationeryRegistrationNumberMax).optional(),
+  "taxId": zod.string().max(listDocumentsResponseContentFormattingStationeryTaxIdMax).optional(),
+  "bankInstructions": zod.string().max(listDocumentsResponseContentFormattingStationeryBankInstructionsMax).optional(),
   "signatory": zod.string().max(listDocumentsResponseContentFormattingStationerySignatoryMax),
   "logoRgb": zod.string().max(listDocumentsResponseContentFormattingStationeryLogoRgbMax).describe('Empty or 72 by 72 raw RGB pixels in base64. No user file is stored.')
 }).optional()
@@ -3795,6 +3887,7 @@ export const ListDocumentsResponseItem = zod.object({
   "contentHash": zod.string(),
   "createdAt": zod.string(),
   "updatedAt": zod.string(),
+  "archivedAt": zod.string().nullish(),
   "status": zod.enum(['business_draft']),
   "templateVersion": zod.string().nullable(),
   "form": zod.union([zod.object({
@@ -3887,6 +3980,16 @@ export const createDocumentBodyContentFormattingStationeryHeadingMax = 160;
 
 export const createDocumentBodyContentFormattingStationeryAddressMax = 300;
 
+export const createDocumentBodyContentFormattingStationeryPhoneMax = 60;
+
+export const createDocumentBodyContentFormattingStationeryEmailMax = 160;
+
+export const createDocumentBodyContentFormattingStationeryRegistrationNumberMax = 80;
+
+export const createDocumentBodyContentFormattingStationeryTaxIdMax = 80;
+
+export const createDocumentBodyContentFormattingStationeryBankInstructionsMax = 500;
+
 export const createDocumentBodyContentFormattingStationerySignatoryMax = 160;
 
 export const createDocumentBodyContentFormattingStationeryLogoRgbMax = 20736;
@@ -3964,6 +4067,11 @@ export const CreateDocumentBody = zod.object({
   "colour": zod.enum(['forest', 'ink', 'navy', 'plum', 'terracotta', 'teal']),
   "heading": zod.string().max(createDocumentBodyContentFormattingStationeryHeadingMax),
   "address": zod.string().max(createDocumentBodyContentFormattingStationeryAddressMax),
+  "phone": zod.string().max(createDocumentBodyContentFormattingStationeryPhoneMax).optional(),
+  "email": zod.string().max(createDocumentBodyContentFormattingStationeryEmailMax).optional(),
+  "registrationNumber": zod.string().max(createDocumentBodyContentFormattingStationeryRegistrationNumberMax).optional(),
+  "taxId": zod.string().max(createDocumentBodyContentFormattingStationeryTaxIdMax).optional(),
+  "bankInstructions": zod.string().max(createDocumentBodyContentFormattingStationeryBankInstructionsMax).optional(),
   "signatory": zod.string().max(createDocumentBodyContentFormattingStationerySignatoryMax),
   "logoRgb": zod.string().max(createDocumentBodyContentFormattingStationeryLogoRgbMax).describe('Empty or 72 by 72 raw RGB pixels in base64. No user file is stored.')
 }).optional()
@@ -4050,6 +4158,16 @@ export const createDocumentResponseContentFormattingStationeryHeadingMax = 160;
 
 export const createDocumentResponseContentFormattingStationeryAddressMax = 300;
 
+export const createDocumentResponseContentFormattingStationeryPhoneMax = 60;
+
+export const createDocumentResponseContentFormattingStationeryEmailMax = 160;
+
+export const createDocumentResponseContentFormattingStationeryRegistrationNumberMax = 80;
+
+export const createDocumentResponseContentFormattingStationeryTaxIdMax = 80;
+
+export const createDocumentResponseContentFormattingStationeryBankInstructionsMax = 500;
+
 export const createDocumentResponseContentFormattingStationerySignatoryMax = 160;
 
 export const createDocumentResponseContentFormattingStationeryLogoRgbMax = 20736;
@@ -4131,6 +4249,11 @@ export const CreateDocumentResponse = zod.object({
   "colour": zod.enum(['forest', 'ink', 'navy', 'plum', 'terracotta', 'teal']),
   "heading": zod.string().max(createDocumentResponseContentFormattingStationeryHeadingMax),
   "address": zod.string().max(createDocumentResponseContentFormattingStationeryAddressMax),
+  "phone": zod.string().max(createDocumentResponseContentFormattingStationeryPhoneMax).optional(),
+  "email": zod.string().max(createDocumentResponseContentFormattingStationeryEmailMax).optional(),
+  "registrationNumber": zod.string().max(createDocumentResponseContentFormattingStationeryRegistrationNumberMax).optional(),
+  "taxId": zod.string().max(createDocumentResponseContentFormattingStationeryTaxIdMax).optional(),
+  "bankInstructions": zod.string().max(createDocumentResponseContentFormattingStationeryBankInstructionsMax).optional(),
   "signatory": zod.string().max(createDocumentResponseContentFormattingStationerySignatoryMax),
   "logoRgb": zod.string().max(createDocumentResponseContentFormattingStationeryLogoRgbMax).describe('Empty or 72 by 72 raw RGB pixels in base64. No user file is stored.')
 }).optional()
@@ -4139,6 +4262,7 @@ export const CreateDocumentResponse = zod.object({
   "contentHash": zod.string(),
   "createdAt": zod.string(),
   "updatedAt": zod.string(),
+  "archivedAt": zod.string().nullish(),
   "status": zod.enum(['business_draft']),
   "templateVersion": zod.string().nullable(),
   "form": zod.union([zod.object({
@@ -4146,6 +4270,231 @@ export const CreateDocumentResponse = zod.object({
   "edition": zod.uuid(),
   "digest": zod.string().regex(createDocumentResponseFormOneDigestRegExp)
 }).describe('The form a document was started with: its version, the released edition whose form text it fills, and that text\'s SHA-256. It never changes.'),zod.null()])
+})
+
+
+/**
+ * Paginated, server-filtered document list supporting active and archived documents beyond the initial 200-document list.
+ */
+export const searchDocumentsQueryQMax = 120;
+
+export const searchDocumentsQueryLimitMax = 200;
+
+export const searchDocumentsQueryOffsetMin = 0;
+export const searchDocumentsQueryOffsetMax = 100000;
+
+
+
+export const SearchDocumentsQueryParams = zod.object({
+  "archived": zod.enum(['active', 'archived', 'all']).optional(),
+  "q": zod.coerce.string().max(searchDocumentsQueryQMax).optional(),
+  "limit": zod.coerce.number().int().min(1).max(searchDocumentsQueryLimitMax).optional(),
+  "offset": zod.coerce.number().int().min(searchDocumentsQueryOffsetMin).max(searchDocumentsQueryOffsetMax).optional()
+})
+
+export const searchDocumentsResponseItemsItemContentFieldsIssuerNameMax = 160;
+
+export const searchDocumentsResponseItemsItemContentFieldsRecipientNameMax = 160;
+
+export const searchDocumentsResponseItemsItemContentFieldsDocumentNumberMax = 80;
+
+export const searchDocumentsResponseItemsItemContentFieldsIssueDateMax = 10;
+
+export const searchDocumentsResponseItemsItemContentFieldsDueDateMax = 10;
+
+export const searchDocumentsResponseItemsItemContentFieldsNotesMax = 5000;
+
+export const searchDocumentsResponseItemsItemContentBlocksItemIdMax = 80;
+
+export const searchDocumentsResponseItemsItemContentBlocksItemTextMax = 8000;
+
+export const searchDocumentsResponseItemsItemContentBlocksItemRowsItemItemMax = 1000;
+
+export const searchDocumentsResponseItemsItemContentBlocksItemRowsItemMax = 10;
+
+export const searchDocumentsResponseItemsItemContentBlocksItemRowsMax = 100;
+
+export const searchDocumentsResponseItemsItemContentBlocksMax = 100;
+
+export const searchDocumentsResponseItemsItemContentSelectedClausesItemMax = 120;
+
+
+export const searchDocumentsResponseItemsItemContentSelectedClausesItemRegExp = new RegExp('^[a-z][A-Za-z0-9]*=[a-z0-9_]+$');
+export const searchDocumentsResponseItemsItemContentSelectedClausesMax = 40;
+
+export const searchDocumentsResponseItemsItemContentFormAnswersTemplateIdRegExp = new RegExp('^TPL-[0-9]{2}$');
+export const searchDocumentsResponseItemsItemContentFormAnswersValuesMaxOne = 4400;
+
+export const searchDocumentsResponseItemsItemContentFormAnswersTablesItemMaxOne = 4400;
+
+export const searchDocumentsResponseItemsItemContentFormAnswersTablesMaxOne = 100;
+
+export const searchDocumentsResponseItemsItemContentFinancialInputLinesItemDescriptionMax = 200;
+
+export const searchDocumentsResponseItemsItemContentFinancialInputLinesItemQuantityRegExp = new RegExp('^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,3})?$');
+export const searchDocumentsResponseItemsItemContentFinancialInputLinesItemUnitPriceKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const searchDocumentsResponseItemsItemContentFinancialInputLinesItemCurrencyMin = 3;
+export const searchDocumentsResponseItemsItemContentFinancialInputLinesItemCurrencyMax = 3;
+
+export const searchDocumentsResponseItemsItemContentFinancialInputLinesMax = 40;
+
+export const searchDocumentsResponseItemsItemContentFinancialInputTaxAmountKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const searchDocumentsResponseItemsItemContentFinancialInputTaxLabelMax = 80;
+
+export const searchDocumentsResponseItemsItemContentFinancialInputDiscountKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const searchDocumentsResponseItemsItemContentFinancialInputDeliveryKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const searchDocumentsResponseItemsItemContentFinancialInputDiscountPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const searchDocumentsResponseItemsItemContentFinancialInputTaxPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const searchDocumentsResponseItemsItemContentFinancialInputTaxBaseKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const searchDocumentsResponseItemsItemContentFinancialInputCurrencyMin = 3;
+export const searchDocumentsResponseItemsItemContentFinancialInputCurrencyMax = 3;
+
+export const searchDocumentsResponseItemsItemContentFinancialInputRequestedTotalKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const searchDocumentsResponseItemsItemContentFinancialInputDisputedKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const searchDocumentsResponseItemsItemContentFinancialInputContingencyPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const searchDocumentsResponseItemsItemContentFinancialInputCustomerBudgetCeilingKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const searchDocumentsResponseItemsItemContentFinancialInputOptionalLinesItemDescriptionMax = 240;
+
+export const searchDocumentsResponseItemsItemContentFinancialInputOptionalLinesItemQuantityRegExp = new RegExp('^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,3})?$');
+export const searchDocumentsResponseItemsItemContentFinancialInputOptionalLinesItemUnitPriceKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const searchDocumentsResponseItemsItemContentFinancialInputOptionalLinesItemCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const searchDocumentsResponseItemsItemContentFinancialInputOptionalLinesMax = 40;
+
+export const searchDocumentsResponseItemsItemContentFinancialInputAmountDueKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const searchDocumentsResponseItemsItemContentFinancialInputPaymentRecordInvoiceAmountKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const searchDocumentsResponseItemsItemContentFinancialInputPaymentRecordPaymentsItemReferenceMax = 80;
+
+export const searchDocumentsResponseItemsItemContentFinancialInputPaymentRecordPaymentsItemAmountKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const searchDocumentsResponseItemsItemContentFinancialInputPaymentRecordPaymentsMax = 40;
+
+export const searchDocumentsResponseItemsItemContentFormattingStationeryHeadingMax = 160;
+
+export const searchDocumentsResponseItemsItemContentFormattingStationeryAddressMax = 300;
+
+export const searchDocumentsResponseItemsItemContentFormattingStationeryPhoneMax = 60;
+
+export const searchDocumentsResponseItemsItemContentFormattingStationeryEmailMax = 160;
+
+export const searchDocumentsResponseItemsItemContentFormattingStationeryRegistrationNumberMax = 80;
+
+export const searchDocumentsResponseItemsItemContentFormattingStationeryTaxIdMax = 80;
+
+export const searchDocumentsResponseItemsItemContentFormattingStationeryBankInstructionsMax = 500;
+
+export const searchDocumentsResponseItemsItemContentFormattingStationerySignatoryMax = 160;
+
+export const searchDocumentsResponseItemsItemContentFormattingStationeryLogoRgbMax = 20736;
+
+export const searchDocumentsResponseItemsItemFormOneDigestRegExp = new RegExp('^[0-9a-f]{64}$');
+export const searchDocumentsResponseTotalMin = 0;
+
+export const searchDocumentsResponseActiveCountMin = 0;
+
+export const searchDocumentsResponseArchivedCountMin = 0;
+
+
+
+export const SearchDocumentsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "revisionId": zod.uuid(),
+  "id": zod.string(),
+  "title": zod.string(),
+  "revision": zod.int(),
+  "content": zod.object({
+  "fields": zod.object({
+  "issuerName": zod.string().max(searchDocumentsResponseItemsItemContentFieldsIssuerNameMax),
+  "recipientName": zod.string().max(searchDocumentsResponseItemsItemContentFieldsRecipientNameMax),
+  "documentNumber": zod.string().max(searchDocumentsResponseItemsItemContentFieldsDocumentNumberMax),
+  "issueDate": zod.string().max(searchDocumentsResponseItemsItemContentFieldsIssueDateMax),
+  "dueDate": zod.string().max(searchDocumentsResponseItemsItemContentFieldsDueDateMax),
+  "notes": zod.string().max(searchDocumentsResponseItemsItemContentFieldsNotesMax)
+}),
+  "blocks": zod.array(zod.object({
+  "id": zod.string().min(1).max(searchDocumentsResponseItemsItemContentBlocksItemIdMax),
+  "type": zod.enum(['paragraph', 'list', 'table', 'heading']),
+  "text": zod.string().max(searchDocumentsResponseItemsItemContentBlocksItemTextMax),
+  "rows": zod.array(zod.array(zod.string().max(searchDocumentsResponseItemsItemContentBlocksItemRowsItemItemMax)).max(searchDocumentsResponseItemsItemContentBlocksItemRowsItemMax)).max(searchDocumentsResponseItemsItemContentBlocksItemRowsMax),
+  "level": zod.union([zod.literal(2),zod.literal(3)]).optional().describe('A heading\'s level. Only a form document (forms v2) has headings.'),
+  "headerRows": zod.literal(1).optional().describe('A table\'s first row is its heading row, repeated at the top of each page. Only a table has one.')
+})).max(searchDocumentsResponseItemsItemContentBlocksMax),
+  "selectedClauses": zod.array(zod.string().max(searchDocumentsResponseItemsItemContentSelectedClausesItemMax).regex(searchDocumentsResponseItemsItemContentSelectedClausesItemRegExp)).max(searchDocumentsResponseItemsItemContentSelectedClausesMax).describe('The passages a form document\'s answers keep, as question=option. Empty for every other document.'),
+  "formAnswers": zod.object({
+  "schemaVersion": zod.literal(2),
+  "templateId": zod.string().regex(searchDocumentsResponseItemsItemContentFormAnswersTemplateIdRegExp),
+  "values": zod.record(zod.string(), zod.string().max(searchDocumentsResponseItemsItemContentFormAnswersValuesMaxOne)),
+  "tables": zod.record(zod.string(), zod.array(zod.record(zod.string(), zod.string().max(searchDocumentsResponseItemsItemContentFormAnswersTablesItemMaxOne))).max(searchDocumentsResponseItemsItemContentFormAnswersTablesMaxOne))
+}).optional().describe('A form document\'s answers (forms v2). Its blocks are exactly what these answers make from the form text of the edition it was started with.'),
+  "financialInput": zod.object({
+  "kind": zod.enum(['invoice', 'quotation', 'payment_reminder', 'business_proposal']),
+  "lines": zod.array(zod.object({
+  "description": zod.string().min(1).max(searchDocumentsResponseItemsItemContentFinancialInputLinesItemDescriptionMax),
+  "quantity": zod.string().regex(searchDocumentsResponseItemsItemContentFinancialInputLinesItemQuantityRegExp),
+  "unitPriceKobo": zod.string().regex(searchDocumentsResponseItemsItemContentFinancialInputLinesItemUnitPriceKoboRegExp),
+  "currency": zod.string().min(searchDocumentsResponseItemsItemContentFinancialInputLinesItemCurrencyMin).max(searchDocumentsResponseItemsItemContentFinancialInputLinesItemCurrencyMax).optional()
+})).max(searchDocumentsResponseItemsItemContentFinancialInputLinesMax),
+  "taxAmountKobo": zod.string().regex(searchDocumentsResponseItemsItemContentFinancialInputTaxAmountKoboRegExp).nullable(),
+  "taxLabel": zod.string().max(searchDocumentsResponseItemsItemContentFinancialInputTaxLabelMax),
+  "discountKobo": zod.string().regex(searchDocumentsResponseItemsItemContentFinancialInputDiscountKoboRegExp).nullable(),
+  "deliveryKobo": zod.string().regex(searchDocumentsResponseItemsItemContentFinancialInputDeliveryKoboRegExp).optional(),
+  "discountPercent": zod.string().regex(searchDocumentsResponseItemsItemContentFinancialInputDiscountPercentRegExp).optional(),
+  "taxPercent": zod.string().regex(searchDocumentsResponseItemsItemContentFinancialInputTaxPercentRegExp).optional(),
+  "taxBaseKobo": zod.string().regex(searchDocumentsResponseItemsItemContentFinancialInputTaxBaseKoboRegExp).optional(),
+  "currency": zod.string().min(searchDocumentsResponseItemsItemContentFinancialInputCurrencyMin).max(searchDocumentsResponseItemsItemContentFinancialInputCurrencyMax).optional(),
+  "requestedTotalKobo": zod.string().regex(searchDocumentsResponseItemsItemContentFinancialInputRequestedTotalKoboRegExp).optional(),
+  "disputedKobo": zod.string().regex(searchDocumentsResponseItemsItemContentFinancialInputDisputedKoboRegExp).optional(),
+  "contingencyPercent": zod.string().regex(searchDocumentsResponseItemsItemContentFinancialInputContingencyPercentRegExp).optional(),
+  "customerBudgetCeilingKobo": zod.string().regex(searchDocumentsResponseItemsItemContentFinancialInputCustomerBudgetCeilingKoboRegExp).optional(),
+  "optionalLines": zod.array(zod.object({
+  "description": zod.string().min(1).max(searchDocumentsResponseItemsItemContentFinancialInputOptionalLinesItemDescriptionMax),
+  "quantity": zod.string().regex(searchDocumentsResponseItemsItemContentFinancialInputOptionalLinesItemQuantityRegExp),
+  "unitPriceKobo": zod.string().regex(searchDocumentsResponseItemsItemContentFinancialInputOptionalLinesItemUnitPriceKoboRegExp),
+  "selected": zod.boolean(),
+  "currency": zod.string().regex(searchDocumentsResponseItemsItemContentFinancialInputOptionalLinesItemCurrencyRegExp).optional()
+})).max(searchDocumentsResponseItemsItemContentFinancialInputOptionalLinesMax).optional(),
+  "amountDueKobo": zod.string().regex(searchDocumentsResponseItemsItemContentFinancialInputAmountDueKoboRegExp).nullable(),
+  "paymentRecord": zod.object({
+  "invoiceAmountKobo": zod.string().regex(searchDocumentsResponseItemsItemContentFinancialInputPaymentRecordInvoiceAmountKoboRegExp),
+  "duplicatesConfirmed": zod.boolean().optional(),
+  "payments": zod.array(zod.object({
+  "reference": zod.string().min(1).max(searchDocumentsResponseItemsItemContentFinancialInputPaymentRecordPaymentsItemReferenceMax),
+  "amountKobo": zod.string().regex(searchDocumentsResponseItemsItemContentFinancialInputPaymentRecordPaymentsItemAmountKoboRegExp)
+})).max(searchDocumentsResponseItemsItemContentFinancialInputPaymentRecordPaymentsMax)
+}).optional()
+}).optional(),
+  "formatting": zod.object({
+  "font": zod.enum(['sans', 'serif']),
+  "accent": zod.enum(['forest', 'charcoal']),
+  "stationery": zod.object({
+  "layout": zod.enum(['classic', 'band', 'letterhead']),
+  "colour": zod.enum(['forest', 'ink', 'navy', 'plum', 'terracotta', 'teal']),
+  "heading": zod.string().max(searchDocumentsResponseItemsItemContentFormattingStationeryHeadingMax),
+  "address": zod.string().max(searchDocumentsResponseItemsItemContentFormattingStationeryAddressMax),
+  "phone": zod.string().max(searchDocumentsResponseItemsItemContentFormattingStationeryPhoneMax).optional(),
+  "email": zod.string().max(searchDocumentsResponseItemsItemContentFormattingStationeryEmailMax).optional(),
+  "registrationNumber": zod.string().max(searchDocumentsResponseItemsItemContentFormattingStationeryRegistrationNumberMax).optional(),
+  "taxId": zod.string().max(searchDocumentsResponseItemsItemContentFormattingStationeryTaxIdMax).optional(),
+  "bankInstructions": zod.string().max(searchDocumentsResponseItemsItemContentFormattingStationeryBankInstructionsMax).optional(),
+  "signatory": zod.string().max(searchDocumentsResponseItemsItemContentFormattingStationerySignatoryMax),
+  "logoRgb": zod.string().max(searchDocumentsResponseItemsItemContentFormattingStationeryLogoRgbMax).describe('Empty or 72 by 72 raw RGB pixels in base64. No user file is stored.')
+}).optional()
+})
+}),
+  "contentHash": zod.string(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string(),
+  "archivedAt": zod.string().nullish(),
+  "status": zod.enum(['business_draft']),
+  "templateVersion": zod.string().nullable(),
+  "form": zod.union([zod.object({
+  "version": zod.literal(2),
+  "edition": zod.uuid(),
+  "digest": zod.string().regex(searchDocumentsResponseItemsItemFormOneDigestRegExp)
+}).describe('The form a document was started with: its version, the released edition whose form text it fills, and that text\'s SHA-256. It never changes.'),zod.null()])
+})),
+  "total": zod.int().min(searchDocumentsResponseTotalMin),
+  "activeCount": zod.int().min(searchDocumentsResponseActiveCountMin),
+  "archivedCount": zod.int().min(searchDocumentsResponseArchivedCountMin),
+  "hasMore": zod.boolean()
 })
 
 
@@ -4232,6 +4581,16 @@ export const getDocumentResponseContentFormattingStationeryHeadingMax = 160;
 
 export const getDocumentResponseContentFormattingStationeryAddressMax = 300;
 
+export const getDocumentResponseContentFormattingStationeryPhoneMax = 60;
+
+export const getDocumentResponseContentFormattingStationeryEmailMax = 160;
+
+export const getDocumentResponseContentFormattingStationeryRegistrationNumberMax = 80;
+
+export const getDocumentResponseContentFormattingStationeryTaxIdMax = 80;
+
+export const getDocumentResponseContentFormattingStationeryBankInstructionsMax = 500;
+
 export const getDocumentResponseContentFormattingStationerySignatoryMax = 160;
 
 export const getDocumentResponseContentFormattingStationeryLogoRgbMax = 20736;
@@ -4313,6 +4672,11 @@ export const GetDocumentResponse = zod.object({
   "colour": zod.enum(['forest', 'ink', 'navy', 'plum', 'terracotta', 'teal']),
   "heading": zod.string().max(getDocumentResponseContentFormattingStationeryHeadingMax),
   "address": zod.string().max(getDocumentResponseContentFormattingStationeryAddressMax),
+  "phone": zod.string().max(getDocumentResponseContentFormattingStationeryPhoneMax).optional(),
+  "email": zod.string().max(getDocumentResponseContentFormattingStationeryEmailMax).optional(),
+  "registrationNumber": zod.string().max(getDocumentResponseContentFormattingStationeryRegistrationNumberMax).optional(),
+  "taxId": zod.string().max(getDocumentResponseContentFormattingStationeryTaxIdMax).optional(),
+  "bankInstructions": zod.string().max(getDocumentResponseContentFormattingStationeryBankInstructionsMax).optional(),
   "signatory": zod.string().max(getDocumentResponseContentFormattingStationerySignatoryMax),
   "logoRgb": zod.string().max(getDocumentResponseContentFormattingStationeryLogoRgbMax).describe('Empty or 72 by 72 raw RGB pixels in base64. No user file is stored.')
 }).optional()
@@ -4321,6 +4685,7 @@ export const GetDocumentResponse = zod.object({
   "contentHash": zod.string(),
   "createdAt": zod.string(),
   "updatedAt": zod.string(),
+  "archivedAt": zod.string().nullish(),
   "status": zod.enum(['business_draft']),
   "templateVersion": zod.string().nullable(),
   "form": zod.union([zod.object({
@@ -4417,6 +4782,16 @@ export const saveDocumentBodyContentFormattingStationeryHeadingMax = 160;
 
 export const saveDocumentBodyContentFormattingStationeryAddressMax = 300;
 
+export const saveDocumentBodyContentFormattingStationeryPhoneMax = 60;
+
+export const saveDocumentBodyContentFormattingStationeryEmailMax = 160;
+
+export const saveDocumentBodyContentFormattingStationeryRegistrationNumberMax = 80;
+
+export const saveDocumentBodyContentFormattingStationeryTaxIdMax = 80;
+
+export const saveDocumentBodyContentFormattingStationeryBankInstructionsMax = 500;
+
 export const saveDocumentBodyContentFormattingStationerySignatoryMax = 160;
 
 export const saveDocumentBodyContentFormattingStationeryLogoRgbMax = 20736;
@@ -4495,6 +4870,11 @@ export const SaveDocumentBody = zod.object({
   "colour": zod.enum(['forest', 'ink', 'navy', 'plum', 'terracotta', 'teal']),
   "heading": zod.string().max(saveDocumentBodyContentFormattingStationeryHeadingMax),
   "address": zod.string().max(saveDocumentBodyContentFormattingStationeryAddressMax),
+  "phone": zod.string().max(saveDocumentBodyContentFormattingStationeryPhoneMax).optional(),
+  "email": zod.string().max(saveDocumentBodyContentFormattingStationeryEmailMax).optional(),
+  "registrationNumber": zod.string().max(saveDocumentBodyContentFormattingStationeryRegistrationNumberMax).optional(),
+  "taxId": zod.string().max(saveDocumentBodyContentFormattingStationeryTaxIdMax).optional(),
+  "bankInstructions": zod.string().max(saveDocumentBodyContentFormattingStationeryBankInstructionsMax).optional(),
   "signatory": zod.string().max(saveDocumentBodyContentFormattingStationerySignatoryMax),
   "logoRgb": zod.string().max(saveDocumentBodyContentFormattingStationeryLogoRgbMax).describe('Empty or 72 by 72 raw RGB pixels in base64. No user file is stored.')
 }).optional()
@@ -4581,6 +4961,16 @@ export const saveDocumentResponseContentFormattingStationeryHeadingMax = 160;
 
 export const saveDocumentResponseContentFormattingStationeryAddressMax = 300;
 
+export const saveDocumentResponseContentFormattingStationeryPhoneMax = 60;
+
+export const saveDocumentResponseContentFormattingStationeryEmailMax = 160;
+
+export const saveDocumentResponseContentFormattingStationeryRegistrationNumberMax = 80;
+
+export const saveDocumentResponseContentFormattingStationeryTaxIdMax = 80;
+
+export const saveDocumentResponseContentFormattingStationeryBankInstructionsMax = 500;
+
 export const saveDocumentResponseContentFormattingStationerySignatoryMax = 160;
 
 export const saveDocumentResponseContentFormattingStationeryLogoRgbMax = 20736;
@@ -4662,6 +5052,11 @@ export const SaveDocumentResponse = zod.object({
   "colour": zod.enum(['forest', 'ink', 'navy', 'plum', 'terracotta', 'teal']),
   "heading": zod.string().max(saveDocumentResponseContentFormattingStationeryHeadingMax),
   "address": zod.string().max(saveDocumentResponseContentFormattingStationeryAddressMax),
+  "phone": zod.string().max(saveDocumentResponseContentFormattingStationeryPhoneMax).optional(),
+  "email": zod.string().max(saveDocumentResponseContentFormattingStationeryEmailMax).optional(),
+  "registrationNumber": zod.string().max(saveDocumentResponseContentFormattingStationeryRegistrationNumberMax).optional(),
+  "taxId": zod.string().max(saveDocumentResponseContentFormattingStationeryTaxIdMax).optional(),
+  "bankInstructions": zod.string().max(saveDocumentResponseContentFormattingStationeryBankInstructionsMax).optional(),
   "signatory": zod.string().max(saveDocumentResponseContentFormattingStationerySignatoryMax),
   "logoRgb": zod.string().max(saveDocumentResponseContentFormattingStationeryLogoRgbMax).describe('Empty or 72 by 72 raw RGB pixels in base64. No user file is stored.')
 }).optional()
@@ -4670,12 +5065,415 @@ export const SaveDocumentResponse = zod.object({
   "contentHash": zod.string(),
   "createdAt": zod.string(),
   "updatedAt": zod.string(),
+  "archivedAt": zod.string().nullish(),
   "status": zod.enum(['business_draft']),
   "templateVersion": zod.string().nullable(),
   "form": zod.union([zod.object({
   "version": zod.literal(2),
   "edition": zod.uuid(),
   "digest": zod.string().regex(saveDocumentResponseFormOneDigestRegExp)
+}).describe('The form a document was started with: its version, the released edition whose form text it fills, and that text\'s SHA-256. It never changes.'),zod.null()])
+})
+
+
+/**
+ * Archives a workspace document without deleting its revisions or sales links.
+ */
+export const ArchiveDocumentParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const archiveDocumentResponseContentFieldsIssuerNameMax = 160;
+
+export const archiveDocumentResponseContentFieldsRecipientNameMax = 160;
+
+export const archiveDocumentResponseContentFieldsDocumentNumberMax = 80;
+
+export const archiveDocumentResponseContentFieldsIssueDateMax = 10;
+
+export const archiveDocumentResponseContentFieldsDueDateMax = 10;
+
+export const archiveDocumentResponseContentFieldsNotesMax = 5000;
+
+export const archiveDocumentResponseContentBlocksItemIdMax = 80;
+
+export const archiveDocumentResponseContentBlocksItemTextMax = 8000;
+
+export const archiveDocumentResponseContentBlocksItemRowsItemItemMax = 1000;
+
+export const archiveDocumentResponseContentBlocksItemRowsItemMax = 10;
+
+export const archiveDocumentResponseContentBlocksItemRowsMax = 100;
+
+export const archiveDocumentResponseContentBlocksMax = 100;
+
+export const archiveDocumentResponseContentSelectedClausesItemMax = 120;
+
+
+export const archiveDocumentResponseContentSelectedClausesItemRegExp = new RegExp('^[a-z][A-Za-z0-9]*=[a-z0-9_]+$');
+export const archiveDocumentResponseContentSelectedClausesMax = 40;
+
+export const archiveDocumentResponseContentFormAnswersTemplateIdRegExp = new RegExp('^TPL-[0-9]{2}$');
+export const archiveDocumentResponseContentFormAnswersValuesMaxOne = 4400;
+
+export const archiveDocumentResponseContentFormAnswersTablesItemMaxOne = 4400;
+
+export const archiveDocumentResponseContentFormAnswersTablesMaxOne = 100;
+
+export const archiveDocumentResponseContentFinancialInputLinesItemDescriptionMax = 200;
+
+export const archiveDocumentResponseContentFinancialInputLinesItemQuantityRegExp = new RegExp('^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,3})?$');
+export const archiveDocumentResponseContentFinancialInputLinesItemUnitPriceKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const archiveDocumentResponseContentFinancialInputLinesItemCurrencyMin = 3;
+export const archiveDocumentResponseContentFinancialInputLinesItemCurrencyMax = 3;
+
+export const archiveDocumentResponseContentFinancialInputLinesMax = 40;
+
+export const archiveDocumentResponseContentFinancialInputTaxAmountKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const archiveDocumentResponseContentFinancialInputTaxLabelMax = 80;
+
+export const archiveDocumentResponseContentFinancialInputDiscountKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const archiveDocumentResponseContentFinancialInputDeliveryKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const archiveDocumentResponseContentFinancialInputDiscountPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const archiveDocumentResponseContentFinancialInputTaxPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const archiveDocumentResponseContentFinancialInputTaxBaseKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const archiveDocumentResponseContentFinancialInputCurrencyMin = 3;
+export const archiveDocumentResponseContentFinancialInputCurrencyMax = 3;
+
+export const archiveDocumentResponseContentFinancialInputRequestedTotalKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const archiveDocumentResponseContentFinancialInputDisputedKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const archiveDocumentResponseContentFinancialInputContingencyPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const archiveDocumentResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const archiveDocumentResponseContentFinancialInputOptionalLinesItemDescriptionMax = 240;
+
+export const archiveDocumentResponseContentFinancialInputOptionalLinesItemQuantityRegExp = new RegExp('^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,3})?$');
+export const archiveDocumentResponseContentFinancialInputOptionalLinesItemUnitPriceKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const archiveDocumentResponseContentFinancialInputOptionalLinesItemCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const archiveDocumentResponseContentFinancialInputOptionalLinesMax = 40;
+
+export const archiveDocumentResponseContentFinancialInputAmountDueKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const archiveDocumentResponseContentFinancialInputPaymentRecordInvoiceAmountKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const archiveDocumentResponseContentFinancialInputPaymentRecordPaymentsItemReferenceMax = 80;
+
+export const archiveDocumentResponseContentFinancialInputPaymentRecordPaymentsItemAmountKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const archiveDocumentResponseContentFinancialInputPaymentRecordPaymentsMax = 40;
+
+export const archiveDocumentResponseContentFormattingStationeryHeadingMax = 160;
+
+export const archiveDocumentResponseContentFormattingStationeryAddressMax = 300;
+
+export const archiveDocumentResponseContentFormattingStationeryPhoneMax = 60;
+
+export const archiveDocumentResponseContentFormattingStationeryEmailMax = 160;
+
+export const archiveDocumentResponseContentFormattingStationeryRegistrationNumberMax = 80;
+
+export const archiveDocumentResponseContentFormattingStationeryTaxIdMax = 80;
+
+export const archiveDocumentResponseContentFormattingStationeryBankInstructionsMax = 500;
+
+export const archiveDocumentResponseContentFormattingStationerySignatoryMax = 160;
+
+export const archiveDocumentResponseContentFormattingStationeryLogoRgbMax = 20736;
+
+export const archiveDocumentResponseFormOneDigestRegExp = new RegExp('^[0-9a-f]{64}$');
+
+
+export const ArchiveDocumentResponse = zod.object({
+  "revisionId": zod.uuid(),
+  "id": zod.string(),
+  "title": zod.string(),
+  "revision": zod.int(),
+  "content": zod.object({
+  "fields": zod.object({
+  "issuerName": zod.string().max(archiveDocumentResponseContentFieldsIssuerNameMax),
+  "recipientName": zod.string().max(archiveDocumentResponseContentFieldsRecipientNameMax),
+  "documentNumber": zod.string().max(archiveDocumentResponseContentFieldsDocumentNumberMax),
+  "issueDate": zod.string().max(archiveDocumentResponseContentFieldsIssueDateMax),
+  "dueDate": zod.string().max(archiveDocumentResponseContentFieldsDueDateMax),
+  "notes": zod.string().max(archiveDocumentResponseContentFieldsNotesMax)
+}),
+  "blocks": zod.array(zod.object({
+  "id": zod.string().min(1).max(archiveDocumentResponseContentBlocksItemIdMax),
+  "type": zod.enum(['paragraph', 'list', 'table', 'heading']),
+  "text": zod.string().max(archiveDocumentResponseContentBlocksItemTextMax),
+  "rows": zod.array(zod.array(zod.string().max(archiveDocumentResponseContentBlocksItemRowsItemItemMax)).max(archiveDocumentResponseContentBlocksItemRowsItemMax)).max(archiveDocumentResponseContentBlocksItemRowsMax),
+  "level": zod.union([zod.literal(2),zod.literal(3)]).optional().describe('A heading\'s level. Only a form document (forms v2) has headings.'),
+  "headerRows": zod.literal(1).optional().describe('A table\'s first row is its heading row, repeated at the top of each page. Only a table has one.')
+})).max(archiveDocumentResponseContentBlocksMax),
+  "selectedClauses": zod.array(zod.string().max(archiveDocumentResponseContentSelectedClausesItemMax).regex(archiveDocumentResponseContentSelectedClausesItemRegExp)).max(archiveDocumentResponseContentSelectedClausesMax).describe('The passages a form document\'s answers keep, as question=option. Empty for every other document.'),
+  "formAnswers": zod.object({
+  "schemaVersion": zod.literal(2),
+  "templateId": zod.string().regex(archiveDocumentResponseContentFormAnswersTemplateIdRegExp),
+  "values": zod.record(zod.string(), zod.string().max(archiveDocumentResponseContentFormAnswersValuesMaxOne)),
+  "tables": zod.record(zod.string(), zod.array(zod.record(zod.string(), zod.string().max(archiveDocumentResponseContentFormAnswersTablesItemMaxOne))).max(archiveDocumentResponseContentFormAnswersTablesMaxOne))
+}).optional().describe('A form document\'s answers (forms v2). Its blocks are exactly what these answers make from the form text of the edition it was started with.'),
+  "financialInput": zod.object({
+  "kind": zod.enum(['invoice', 'quotation', 'payment_reminder', 'business_proposal']),
+  "lines": zod.array(zod.object({
+  "description": zod.string().min(1).max(archiveDocumentResponseContentFinancialInputLinesItemDescriptionMax),
+  "quantity": zod.string().regex(archiveDocumentResponseContentFinancialInputLinesItemQuantityRegExp),
+  "unitPriceKobo": zod.string().regex(archiveDocumentResponseContentFinancialInputLinesItemUnitPriceKoboRegExp),
+  "currency": zod.string().min(archiveDocumentResponseContentFinancialInputLinesItemCurrencyMin).max(archiveDocumentResponseContentFinancialInputLinesItemCurrencyMax).optional()
+})).max(archiveDocumentResponseContentFinancialInputLinesMax),
+  "taxAmountKobo": zod.string().regex(archiveDocumentResponseContentFinancialInputTaxAmountKoboRegExp).nullable(),
+  "taxLabel": zod.string().max(archiveDocumentResponseContentFinancialInputTaxLabelMax),
+  "discountKobo": zod.string().regex(archiveDocumentResponseContentFinancialInputDiscountKoboRegExp).nullable(),
+  "deliveryKobo": zod.string().regex(archiveDocumentResponseContentFinancialInputDeliveryKoboRegExp).optional(),
+  "discountPercent": zod.string().regex(archiveDocumentResponseContentFinancialInputDiscountPercentRegExp).optional(),
+  "taxPercent": zod.string().regex(archiveDocumentResponseContentFinancialInputTaxPercentRegExp).optional(),
+  "taxBaseKobo": zod.string().regex(archiveDocumentResponseContentFinancialInputTaxBaseKoboRegExp).optional(),
+  "currency": zod.string().min(archiveDocumentResponseContentFinancialInputCurrencyMin).max(archiveDocumentResponseContentFinancialInputCurrencyMax).optional(),
+  "requestedTotalKobo": zod.string().regex(archiveDocumentResponseContentFinancialInputRequestedTotalKoboRegExp).optional(),
+  "disputedKobo": zod.string().regex(archiveDocumentResponseContentFinancialInputDisputedKoboRegExp).optional(),
+  "contingencyPercent": zod.string().regex(archiveDocumentResponseContentFinancialInputContingencyPercentRegExp).optional(),
+  "customerBudgetCeilingKobo": zod.string().regex(archiveDocumentResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp).optional(),
+  "optionalLines": zod.array(zod.object({
+  "description": zod.string().min(1).max(archiveDocumentResponseContentFinancialInputOptionalLinesItemDescriptionMax),
+  "quantity": zod.string().regex(archiveDocumentResponseContentFinancialInputOptionalLinesItemQuantityRegExp),
+  "unitPriceKobo": zod.string().regex(archiveDocumentResponseContentFinancialInputOptionalLinesItemUnitPriceKoboRegExp),
+  "selected": zod.boolean(),
+  "currency": zod.string().regex(archiveDocumentResponseContentFinancialInputOptionalLinesItemCurrencyRegExp).optional()
+})).max(archiveDocumentResponseContentFinancialInputOptionalLinesMax).optional(),
+  "amountDueKobo": zod.string().regex(archiveDocumentResponseContentFinancialInputAmountDueKoboRegExp).nullable(),
+  "paymentRecord": zod.object({
+  "invoiceAmountKobo": zod.string().regex(archiveDocumentResponseContentFinancialInputPaymentRecordInvoiceAmountKoboRegExp),
+  "duplicatesConfirmed": zod.boolean().optional(),
+  "payments": zod.array(zod.object({
+  "reference": zod.string().min(1).max(archiveDocumentResponseContentFinancialInputPaymentRecordPaymentsItemReferenceMax),
+  "amountKobo": zod.string().regex(archiveDocumentResponseContentFinancialInputPaymentRecordPaymentsItemAmountKoboRegExp)
+})).max(archiveDocumentResponseContentFinancialInputPaymentRecordPaymentsMax)
+}).optional()
+}).optional(),
+  "formatting": zod.object({
+  "font": zod.enum(['sans', 'serif']),
+  "accent": zod.enum(['forest', 'charcoal']),
+  "stationery": zod.object({
+  "layout": zod.enum(['classic', 'band', 'letterhead']),
+  "colour": zod.enum(['forest', 'ink', 'navy', 'plum', 'terracotta', 'teal']),
+  "heading": zod.string().max(archiveDocumentResponseContentFormattingStationeryHeadingMax),
+  "address": zod.string().max(archiveDocumentResponseContentFormattingStationeryAddressMax),
+  "phone": zod.string().max(archiveDocumentResponseContentFormattingStationeryPhoneMax).optional(),
+  "email": zod.string().max(archiveDocumentResponseContentFormattingStationeryEmailMax).optional(),
+  "registrationNumber": zod.string().max(archiveDocumentResponseContentFormattingStationeryRegistrationNumberMax).optional(),
+  "taxId": zod.string().max(archiveDocumentResponseContentFormattingStationeryTaxIdMax).optional(),
+  "bankInstructions": zod.string().max(archiveDocumentResponseContentFormattingStationeryBankInstructionsMax).optional(),
+  "signatory": zod.string().max(archiveDocumentResponseContentFormattingStationerySignatoryMax),
+  "logoRgb": zod.string().max(archiveDocumentResponseContentFormattingStationeryLogoRgbMax).describe('Empty or 72 by 72 raw RGB pixels in base64. No user file is stored.')
+}).optional()
+})
+}),
+  "contentHash": zod.string(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string(),
+  "archivedAt": zod.string().nullish(),
+  "status": zod.enum(['business_draft']),
+  "templateVersion": zod.string().nullable(),
+  "form": zod.union([zod.object({
+  "version": zod.literal(2),
+  "edition": zod.uuid(),
+  "digest": zod.string().regex(archiveDocumentResponseFormOneDigestRegExp)
+}).describe('The form a document was started with: its version, the released edition whose form text it fills, and that text\'s SHA-256. It never changes.'),zod.null()])
+})
+
+
+/**
+ * Restores an archived workspace document back to the active list.
+ */
+export const RestoreDocumentParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const restoreDocumentResponseContentFieldsIssuerNameMax = 160;
+
+export const restoreDocumentResponseContentFieldsRecipientNameMax = 160;
+
+export const restoreDocumentResponseContentFieldsDocumentNumberMax = 80;
+
+export const restoreDocumentResponseContentFieldsIssueDateMax = 10;
+
+export const restoreDocumentResponseContentFieldsDueDateMax = 10;
+
+export const restoreDocumentResponseContentFieldsNotesMax = 5000;
+
+export const restoreDocumentResponseContentBlocksItemIdMax = 80;
+
+export const restoreDocumentResponseContentBlocksItemTextMax = 8000;
+
+export const restoreDocumentResponseContentBlocksItemRowsItemItemMax = 1000;
+
+export const restoreDocumentResponseContentBlocksItemRowsItemMax = 10;
+
+export const restoreDocumentResponseContentBlocksItemRowsMax = 100;
+
+export const restoreDocumentResponseContentBlocksMax = 100;
+
+export const restoreDocumentResponseContentSelectedClausesItemMax = 120;
+
+
+export const restoreDocumentResponseContentSelectedClausesItemRegExp = new RegExp('^[a-z][A-Za-z0-9]*=[a-z0-9_]+$');
+export const restoreDocumentResponseContentSelectedClausesMax = 40;
+
+export const restoreDocumentResponseContentFormAnswersTemplateIdRegExp = new RegExp('^TPL-[0-9]{2}$');
+export const restoreDocumentResponseContentFormAnswersValuesMaxOne = 4400;
+
+export const restoreDocumentResponseContentFormAnswersTablesItemMaxOne = 4400;
+
+export const restoreDocumentResponseContentFormAnswersTablesMaxOne = 100;
+
+export const restoreDocumentResponseContentFinancialInputLinesItemDescriptionMax = 200;
+
+export const restoreDocumentResponseContentFinancialInputLinesItemQuantityRegExp = new RegExp('^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,3})?$');
+export const restoreDocumentResponseContentFinancialInputLinesItemUnitPriceKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const restoreDocumentResponseContentFinancialInputLinesItemCurrencyMin = 3;
+export const restoreDocumentResponseContentFinancialInputLinesItemCurrencyMax = 3;
+
+export const restoreDocumentResponseContentFinancialInputLinesMax = 40;
+
+export const restoreDocumentResponseContentFinancialInputTaxAmountKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const restoreDocumentResponseContentFinancialInputTaxLabelMax = 80;
+
+export const restoreDocumentResponseContentFinancialInputDiscountKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const restoreDocumentResponseContentFinancialInputDeliveryKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const restoreDocumentResponseContentFinancialInputDiscountPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const restoreDocumentResponseContentFinancialInputTaxPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const restoreDocumentResponseContentFinancialInputTaxBaseKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const restoreDocumentResponseContentFinancialInputCurrencyMin = 3;
+export const restoreDocumentResponseContentFinancialInputCurrencyMax = 3;
+
+export const restoreDocumentResponseContentFinancialInputRequestedTotalKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const restoreDocumentResponseContentFinancialInputDisputedKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const restoreDocumentResponseContentFinancialInputContingencyPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const restoreDocumentResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const restoreDocumentResponseContentFinancialInputOptionalLinesItemDescriptionMax = 240;
+
+export const restoreDocumentResponseContentFinancialInputOptionalLinesItemQuantityRegExp = new RegExp('^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,3})?$');
+export const restoreDocumentResponseContentFinancialInputOptionalLinesItemUnitPriceKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const restoreDocumentResponseContentFinancialInputOptionalLinesItemCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const restoreDocumentResponseContentFinancialInputOptionalLinesMax = 40;
+
+export const restoreDocumentResponseContentFinancialInputAmountDueKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const restoreDocumentResponseContentFinancialInputPaymentRecordInvoiceAmountKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const restoreDocumentResponseContentFinancialInputPaymentRecordPaymentsItemReferenceMax = 80;
+
+export const restoreDocumentResponseContentFinancialInputPaymentRecordPaymentsItemAmountKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const restoreDocumentResponseContentFinancialInputPaymentRecordPaymentsMax = 40;
+
+export const restoreDocumentResponseContentFormattingStationeryHeadingMax = 160;
+
+export const restoreDocumentResponseContentFormattingStationeryAddressMax = 300;
+
+export const restoreDocumentResponseContentFormattingStationeryPhoneMax = 60;
+
+export const restoreDocumentResponseContentFormattingStationeryEmailMax = 160;
+
+export const restoreDocumentResponseContentFormattingStationeryRegistrationNumberMax = 80;
+
+export const restoreDocumentResponseContentFormattingStationeryTaxIdMax = 80;
+
+export const restoreDocumentResponseContentFormattingStationeryBankInstructionsMax = 500;
+
+export const restoreDocumentResponseContentFormattingStationerySignatoryMax = 160;
+
+export const restoreDocumentResponseContentFormattingStationeryLogoRgbMax = 20736;
+
+export const restoreDocumentResponseFormOneDigestRegExp = new RegExp('^[0-9a-f]{64}$');
+
+
+export const RestoreDocumentResponse = zod.object({
+  "revisionId": zod.uuid(),
+  "id": zod.string(),
+  "title": zod.string(),
+  "revision": zod.int(),
+  "content": zod.object({
+  "fields": zod.object({
+  "issuerName": zod.string().max(restoreDocumentResponseContentFieldsIssuerNameMax),
+  "recipientName": zod.string().max(restoreDocumentResponseContentFieldsRecipientNameMax),
+  "documentNumber": zod.string().max(restoreDocumentResponseContentFieldsDocumentNumberMax),
+  "issueDate": zod.string().max(restoreDocumentResponseContentFieldsIssueDateMax),
+  "dueDate": zod.string().max(restoreDocumentResponseContentFieldsDueDateMax),
+  "notes": zod.string().max(restoreDocumentResponseContentFieldsNotesMax)
+}),
+  "blocks": zod.array(zod.object({
+  "id": zod.string().min(1).max(restoreDocumentResponseContentBlocksItemIdMax),
+  "type": zod.enum(['paragraph', 'list', 'table', 'heading']),
+  "text": zod.string().max(restoreDocumentResponseContentBlocksItemTextMax),
+  "rows": zod.array(zod.array(zod.string().max(restoreDocumentResponseContentBlocksItemRowsItemItemMax)).max(restoreDocumentResponseContentBlocksItemRowsItemMax)).max(restoreDocumentResponseContentBlocksItemRowsMax),
+  "level": zod.union([zod.literal(2),zod.literal(3)]).optional().describe('A heading\'s level. Only a form document (forms v2) has headings.'),
+  "headerRows": zod.literal(1).optional().describe('A table\'s first row is its heading row, repeated at the top of each page. Only a table has one.')
+})).max(restoreDocumentResponseContentBlocksMax),
+  "selectedClauses": zod.array(zod.string().max(restoreDocumentResponseContentSelectedClausesItemMax).regex(restoreDocumentResponseContentSelectedClausesItemRegExp)).max(restoreDocumentResponseContentSelectedClausesMax).describe('The passages a form document\'s answers keep, as question=option. Empty for every other document.'),
+  "formAnswers": zod.object({
+  "schemaVersion": zod.literal(2),
+  "templateId": zod.string().regex(restoreDocumentResponseContentFormAnswersTemplateIdRegExp),
+  "values": zod.record(zod.string(), zod.string().max(restoreDocumentResponseContentFormAnswersValuesMaxOne)),
+  "tables": zod.record(zod.string(), zod.array(zod.record(zod.string(), zod.string().max(restoreDocumentResponseContentFormAnswersTablesItemMaxOne))).max(restoreDocumentResponseContentFormAnswersTablesMaxOne))
+}).optional().describe('A form document\'s answers (forms v2). Its blocks are exactly what these answers make from the form text of the edition it was started with.'),
+  "financialInput": zod.object({
+  "kind": zod.enum(['invoice', 'quotation', 'payment_reminder', 'business_proposal']),
+  "lines": zod.array(zod.object({
+  "description": zod.string().min(1).max(restoreDocumentResponseContentFinancialInputLinesItemDescriptionMax),
+  "quantity": zod.string().regex(restoreDocumentResponseContentFinancialInputLinesItemQuantityRegExp),
+  "unitPriceKobo": zod.string().regex(restoreDocumentResponseContentFinancialInputLinesItemUnitPriceKoboRegExp),
+  "currency": zod.string().min(restoreDocumentResponseContentFinancialInputLinesItemCurrencyMin).max(restoreDocumentResponseContentFinancialInputLinesItemCurrencyMax).optional()
+})).max(restoreDocumentResponseContentFinancialInputLinesMax),
+  "taxAmountKobo": zod.string().regex(restoreDocumentResponseContentFinancialInputTaxAmountKoboRegExp).nullable(),
+  "taxLabel": zod.string().max(restoreDocumentResponseContentFinancialInputTaxLabelMax),
+  "discountKobo": zod.string().regex(restoreDocumentResponseContentFinancialInputDiscountKoboRegExp).nullable(),
+  "deliveryKobo": zod.string().regex(restoreDocumentResponseContentFinancialInputDeliveryKoboRegExp).optional(),
+  "discountPercent": zod.string().regex(restoreDocumentResponseContentFinancialInputDiscountPercentRegExp).optional(),
+  "taxPercent": zod.string().regex(restoreDocumentResponseContentFinancialInputTaxPercentRegExp).optional(),
+  "taxBaseKobo": zod.string().regex(restoreDocumentResponseContentFinancialInputTaxBaseKoboRegExp).optional(),
+  "currency": zod.string().min(restoreDocumentResponseContentFinancialInputCurrencyMin).max(restoreDocumentResponseContentFinancialInputCurrencyMax).optional(),
+  "requestedTotalKobo": zod.string().regex(restoreDocumentResponseContentFinancialInputRequestedTotalKoboRegExp).optional(),
+  "disputedKobo": zod.string().regex(restoreDocumentResponseContentFinancialInputDisputedKoboRegExp).optional(),
+  "contingencyPercent": zod.string().regex(restoreDocumentResponseContentFinancialInputContingencyPercentRegExp).optional(),
+  "customerBudgetCeilingKobo": zod.string().regex(restoreDocumentResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp).optional(),
+  "optionalLines": zod.array(zod.object({
+  "description": zod.string().min(1).max(restoreDocumentResponseContentFinancialInputOptionalLinesItemDescriptionMax),
+  "quantity": zod.string().regex(restoreDocumentResponseContentFinancialInputOptionalLinesItemQuantityRegExp),
+  "unitPriceKobo": zod.string().regex(restoreDocumentResponseContentFinancialInputOptionalLinesItemUnitPriceKoboRegExp),
+  "selected": zod.boolean(),
+  "currency": zod.string().regex(restoreDocumentResponseContentFinancialInputOptionalLinesItemCurrencyRegExp).optional()
+})).max(restoreDocumentResponseContentFinancialInputOptionalLinesMax).optional(),
+  "amountDueKobo": zod.string().regex(restoreDocumentResponseContentFinancialInputAmountDueKoboRegExp).nullable(),
+  "paymentRecord": zod.object({
+  "invoiceAmountKobo": zod.string().regex(restoreDocumentResponseContentFinancialInputPaymentRecordInvoiceAmountKoboRegExp),
+  "duplicatesConfirmed": zod.boolean().optional(),
+  "payments": zod.array(zod.object({
+  "reference": zod.string().min(1).max(restoreDocumentResponseContentFinancialInputPaymentRecordPaymentsItemReferenceMax),
+  "amountKobo": zod.string().regex(restoreDocumentResponseContentFinancialInputPaymentRecordPaymentsItemAmountKoboRegExp)
+})).max(restoreDocumentResponseContentFinancialInputPaymentRecordPaymentsMax)
+}).optional()
+}).optional(),
+  "formatting": zod.object({
+  "font": zod.enum(['sans', 'serif']),
+  "accent": zod.enum(['forest', 'charcoal']),
+  "stationery": zod.object({
+  "layout": zod.enum(['classic', 'band', 'letterhead']),
+  "colour": zod.enum(['forest', 'ink', 'navy', 'plum', 'terracotta', 'teal']),
+  "heading": zod.string().max(restoreDocumentResponseContentFormattingStationeryHeadingMax),
+  "address": zod.string().max(restoreDocumentResponseContentFormattingStationeryAddressMax),
+  "phone": zod.string().max(restoreDocumentResponseContentFormattingStationeryPhoneMax).optional(),
+  "email": zod.string().max(restoreDocumentResponseContentFormattingStationeryEmailMax).optional(),
+  "registrationNumber": zod.string().max(restoreDocumentResponseContentFormattingStationeryRegistrationNumberMax).optional(),
+  "taxId": zod.string().max(restoreDocumentResponseContentFormattingStationeryTaxIdMax).optional(),
+  "bankInstructions": zod.string().max(restoreDocumentResponseContentFormattingStationeryBankInstructionsMax).optional(),
+  "signatory": zod.string().max(restoreDocumentResponseContentFormattingStationerySignatoryMax),
+  "logoRgb": zod.string().max(restoreDocumentResponseContentFormattingStationeryLogoRgbMax).describe('Empty or 72 by 72 raw RGB pixels in base64. No user file is stored.')
+}).optional()
+})
+}),
+  "contentHash": zod.string(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string(),
+  "archivedAt": zod.string().nullish(),
+  "status": zod.enum(['business_draft']),
+  "templateVersion": zod.string().nullable(),
+  "form": zod.union([zod.object({
+  "version": zod.literal(2),
+  "edition": zod.uuid(),
+  "digest": zod.string().regex(restoreDocumentResponseFormOneDigestRegExp)
 }).describe('The form a document was started with: its version, the released edition whose form text it fills, and that text\'s SHA-256. It never changes.'),zod.null()])
 })
 
@@ -4792,6 +5590,24 @@ export const startFormDocumentBodyFormAnswersTablesItemMaxOne = 4400;
 
 export const startFormDocumentBodyFormAnswersTablesMaxOne = 100;
 
+export const startFormDocumentBodyStationeryHeadingMax = 160;
+
+export const startFormDocumentBodyStationeryAddressMax = 300;
+
+export const startFormDocumentBodyStationeryPhoneMax = 60;
+
+export const startFormDocumentBodyStationeryEmailMax = 160;
+
+export const startFormDocumentBodyStationeryRegistrationNumberMax = 80;
+
+export const startFormDocumentBodyStationeryTaxIdMax = 80;
+
+export const startFormDocumentBodyStationeryBankInstructionsMax = 500;
+
+export const startFormDocumentBodyStationerySignatoryMax = 160;
+
+export const startFormDocumentBodyStationeryLogoRgbMax = 20736;
+
 
 
 export const StartFormDocumentBody = zod.object({
@@ -4803,7 +5619,20 @@ export const StartFormDocumentBody = zod.object({
   "templateId": zod.string().regex(startFormDocumentBodyFormAnswersTemplateIdRegExp),
   "values": zod.record(zod.string(), zod.string().max(startFormDocumentBodyFormAnswersValuesMaxOne)),
   "tables": zod.record(zod.string(), zod.array(zod.record(zod.string(), zod.string().max(startFormDocumentBodyFormAnswersTablesItemMaxOne))).max(startFormDocumentBodyFormAnswersTablesMaxOne))
-}).optional().describe('A form document\'s answers (forms v2). Its blocks are exactly what these answers make from the form text of the edition it was started with.')
+}).optional().describe('A form document\'s answers (forms v2). Its blocks are exactly what these answers make from the form text of the edition it was started with.'),
+  "stationery": zod.object({
+  "layout": zod.enum(['classic', 'band', 'letterhead']),
+  "colour": zod.enum(['forest', 'ink', 'navy', 'plum', 'terracotta', 'teal']),
+  "heading": zod.string().max(startFormDocumentBodyStationeryHeadingMax),
+  "address": zod.string().max(startFormDocumentBodyStationeryAddressMax),
+  "phone": zod.string().max(startFormDocumentBodyStationeryPhoneMax).optional(),
+  "email": zod.string().max(startFormDocumentBodyStationeryEmailMax).optional(),
+  "registrationNumber": zod.string().max(startFormDocumentBodyStationeryRegistrationNumberMax).optional(),
+  "taxId": zod.string().max(startFormDocumentBodyStationeryTaxIdMax).optional(),
+  "bankInstructions": zod.string().max(startFormDocumentBodyStationeryBankInstructionsMax).optional(),
+  "signatory": zod.string().max(startFormDocumentBodyStationerySignatoryMax),
+  "logoRgb": zod.string().max(startFormDocumentBodyStationeryLogoRgbMax).describe('Empty or 72 by 72 raw RGB pixels in base64. No user file is stored.')
+}).optional()
 })
 
 export const startFormDocumentResponseContentFieldsIssuerNameMax = 160;
@@ -4884,6 +5713,16 @@ export const startFormDocumentResponseContentFinancialInputPaymentRecordPayments
 export const startFormDocumentResponseContentFormattingStationeryHeadingMax = 160;
 
 export const startFormDocumentResponseContentFormattingStationeryAddressMax = 300;
+
+export const startFormDocumentResponseContentFormattingStationeryPhoneMax = 60;
+
+export const startFormDocumentResponseContentFormattingStationeryEmailMax = 160;
+
+export const startFormDocumentResponseContentFormattingStationeryRegistrationNumberMax = 80;
+
+export const startFormDocumentResponseContentFormattingStationeryTaxIdMax = 80;
+
+export const startFormDocumentResponseContentFormattingStationeryBankInstructionsMax = 500;
 
 export const startFormDocumentResponseContentFormattingStationerySignatoryMax = 160;
 
@@ -4966,6 +5805,11 @@ export const StartFormDocumentResponse = zod.object({
   "colour": zod.enum(['forest', 'ink', 'navy', 'plum', 'terracotta', 'teal']),
   "heading": zod.string().max(startFormDocumentResponseContentFormattingStationeryHeadingMax),
   "address": zod.string().max(startFormDocumentResponseContentFormattingStationeryAddressMax),
+  "phone": zod.string().max(startFormDocumentResponseContentFormattingStationeryPhoneMax).optional(),
+  "email": zod.string().max(startFormDocumentResponseContentFormattingStationeryEmailMax).optional(),
+  "registrationNumber": zod.string().max(startFormDocumentResponseContentFormattingStationeryRegistrationNumberMax).optional(),
+  "taxId": zod.string().max(startFormDocumentResponseContentFormattingStationeryTaxIdMax).optional(),
+  "bankInstructions": zod.string().max(startFormDocumentResponseContentFormattingStationeryBankInstructionsMax).optional(),
   "signatory": zod.string().max(startFormDocumentResponseContentFormattingStationerySignatoryMax),
   "logoRgb": zod.string().max(startFormDocumentResponseContentFormattingStationeryLogoRgbMax).describe('Empty or 72 by 72 raw RGB pixels in base64. No user file is stored.')
 }).optional()
@@ -4974,6 +5818,7 @@ export const StartFormDocumentResponse = zod.object({
   "contentHash": zod.string(),
   "createdAt": zod.string(),
   "updatedAt": zod.string(),
+  "archivedAt": zod.string().nullish(),
   "status": zod.enum(['business_draft']),
   "templateVersion": zod.string().nullable(),
   "form": zod.union([zod.object({
@@ -5079,6 +5924,16 @@ export const listDocumentRevisionsResponseContentFormattingStationeryHeadingMax 
 
 export const listDocumentRevisionsResponseContentFormattingStationeryAddressMax = 300;
 
+export const listDocumentRevisionsResponseContentFormattingStationeryPhoneMax = 60;
+
+export const listDocumentRevisionsResponseContentFormattingStationeryEmailMax = 160;
+
+export const listDocumentRevisionsResponseContentFormattingStationeryRegistrationNumberMax = 80;
+
+export const listDocumentRevisionsResponseContentFormattingStationeryTaxIdMax = 80;
+
+export const listDocumentRevisionsResponseContentFormattingStationeryBankInstructionsMax = 500;
+
 export const listDocumentRevisionsResponseContentFormattingStationerySignatoryMax = 160;
 
 export const listDocumentRevisionsResponseContentFormattingStationeryLogoRgbMax = 20736;
@@ -5160,6 +6015,11 @@ export const ListDocumentRevisionsResponseItem = zod.object({
   "colour": zod.enum(['forest', 'ink', 'navy', 'plum', 'terracotta', 'teal']),
   "heading": zod.string().max(listDocumentRevisionsResponseContentFormattingStationeryHeadingMax),
   "address": zod.string().max(listDocumentRevisionsResponseContentFormattingStationeryAddressMax),
+  "phone": zod.string().max(listDocumentRevisionsResponseContentFormattingStationeryPhoneMax).optional(),
+  "email": zod.string().max(listDocumentRevisionsResponseContentFormattingStationeryEmailMax).optional(),
+  "registrationNumber": zod.string().max(listDocumentRevisionsResponseContentFormattingStationeryRegistrationNumberMax).optional(),
+  "taxId": zod.string().max(listDocumentRevisionsResponseContentFormattingStationeryTaxIdMax).optional(),
+  "bankInstructions": zod.string().max(listDocumentRevisionsResponseContentFormattingStationeryBankInstructionsMax).optional(),
   "signatory": zod.string().max(listDocumentRevisionsResponseContentFormattingStationerySignatoryMax),
   "logoRgb": zod.string().max(listDocumentRevisionsResponseContentFormattingStationeryLogoRgbMax).describe('Empty or 72 by 72 raw RGB pixels in base64. No user file is stored.')
 }).optional()
@@ -5168,6 +6028,7 @@ export const ListDocumentRevisionsResponseItem = zod.object({
   "contentHash": zod.string(),
   "createdAt": zod.string(),
   "updatedAt": zod.string(),
+  "archivedAt": zod.string().nullish(),
   "status": zod.enum(['business_draft']),
   "templateVersion": zod.string().nullable(),
   "form": zod.union([zod.object({
@@ -11726,6 +12587,8 @@ export const getSalesBookResponseContactsItemContactMax = 160;
 export const getSalesBookResponseItemsItemNameMax = 160;
 
 export const getSalesBookResponseItemsItemUnitPriceKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
+export const getSalesBookResponseItemsItemDefaultOtherUnitMax = 40;
+
 export const getSalesBookResponseSalesItemReferenceMax = 160;
 
 export const getSalesBookResponseSalesItemCustomerMax = 160;
@@ -11775,6 +12638,16 @@ export const getSalesBookResponseStationeryHeadingMax = 160;
 
 export const getSalesBookResponseStationeryAddressMax = 300;
 
+export const getSalesBookResponseStationeryPhoneMax = 60;
+
+export const getSalesBookResponseStationeryEmailMax = 160;
+
+export const getSalesBookResponseStationeryRegistrationNumberMax = 80;
+
+export const getSalesBookResponseStationeryTaxIdMax = 80;
+
+export const getSalesBookResponseStationeryBankInstructionsMax = 500;
+
 export const getSalesBookResponseStationerySignatoryMax = 160;
 
 export const getSalesBookResponseStationeryLogoRgbMax = 20736;
@@ -11796,6 +12669,8 @@ export const GetSalesBookResponse = zod.object({
   "name": zod.string().max(getSalesBookResponseItemsItemNameMax),
   "itemType": zod.enum(['product', 'service']),
   "unitPriceKobo": zod.string().regex(getSalesBookResponseItemsItemUnitPriceKoboRegExp),
+  "defaultUnit": zod.enum(['each', 'kg', 'g', 'litre', 'ml', 'hour', 'day', 'other']).optional(),
+  "defaultOtherUnit": zod.string().max(getSalesBookResponseItemsItemDefaultOtherUnitMax).optional(),
   "archived": zod.boolean()
 })),
   "sales": zod.array(zod.object({
@@ -11855,6 +12730,11 @@ export const GetSalesBookResponse = zod.object({
   "colour": zod.enum(['forest', 'ink', 'navy', 'plum', 'terracotta', 'teal']),
   "heading": zod.string().max(getSalesBookResponseStationeryHeadingMax),
   "address": zod.string().max(getSalesBookResponseStationeryAddressMax),
+  "phone": zod.string().max(getSalesBookResponseStationeryPhoneMax).optional(),
+  "email": zod.string().max(getSalesBookResponseStationeryEmailMax).optional(),
+  "registrationNumber": zod.string().max(getSalesBookResponseStationeryRegistrationNumberMax).optional(),
+  "taxId": zod.string().max(getSalesBookResponseStationeryTaxIdMax).optional(),
+  "bankInstructions": zod.string().max(getSalesBookResponseStationeryBankInstructionsMax).optional(),
   "signatory": zod.string().max(getSalesBookResponseStationerySignatoryMax),
   "logoRgb": zod.string().max(getSalesBookResponseStationeryLogoRgbMax).describe('Empty or 72 by 72 raw RGB pixels in base64. No user file is stored.')
 }).optional()
@@ -11871,6 +12751,8 @@ export const changeSalesBookBodyContactMax = 160;
 export const changeSalesBookBodyAddressMax = 300;
 
 export const changeSalesBookBodyUnitPriceKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
+export const changeSalesBookBodyDefaultOtherUnitMax = 40;
+
 export const changeSalesBookBodyIssueDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
 export const changeSalesBookBodyDueDateRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
 export const changeSalesBookBodyReferenceMax = 80;
@@ -11901,6 +12783,16 @@ export const changeSalesBookBodyStationeryHeadingMax = 160;
 
 export const changeSalesBookBodyStationeryAddressMax = 300;
 
+export const changeSalesBookBodyStationeryPhoneMax = 60;
+
+export const changeSalesBookBodyStationeryEmailMax = 160;
+
+export const changeSalesBookBodyStationeryRegistrationNumberMax = 80;
+
+export const changeSalesBookBodyStationeryTaxIdMax = 80;
+
+export const changeSalesBookBodyStationeryBankInstructionsMax = 500;
+
 export const changeSalesBookBodyStationerySignatoryMax = 160;
 
 export const changeSalesBookBodyStationeryLogoRgbMax = 20736;
@@ -11918,6 +12810,8 @@ export const ChangeSalesBookBody = zod.object({
   "contactType": zod.enum(['customer', 'supplier', 'both']).optional(),
   "itemType": zod.enum(['product', 'service']).optional(),
   "unitPriceKobo": zod.string().regex(changeSalesBookBodyUnitPriceKoboRegExp).optional(),
+  "defaultUnit": zod.enum(['each', 'kg', 'g', 'litre', 'ml', 'hour', 'day', 'other']).optional(),
+  "defaultOtherUnit": zod.string().max(changeSalesBookBodyDefaultOtherUnitMax).optional(),
   "issueDate": zod.string().regex(changeSalesBookBodyIssueDateRegExp).optional(),
   "dueDate": zod.string().regex(changeSalesBookBodyDueDateRegExp).optional(),
   "reference": zod.string().max(changeSalesBookBodyReferenceMax).optional(),
@@ -11946,6 +12840,11 @@ export const ChangeSalesBookBody = zod.object({
   "colour": zod.enum(['forest', 'ink', 'navy', 'plum', 'terracotta', 'teal']),
   "heading": zod.string().max(changeSalesBookBodyStationeryHeadingMax),
   "address": zod.string().max(changeSalesBookBodyStationeryAddressMax),
+  "phone": zod.string().max(changeSalesBookBodyStationeryPhoneMax).optional(),
+  "email": zod.string().max(changeSalesBookBodyStationeryEmailMax).optional(),
+  "registrationNumber": zod.string().max(changeSalesBookBodyStationeryRegistrationNumberMax).optional(),
+  "taxId": zod.string().max(changeSalesBookBodyStationeryTaxIdMax).optional(),
+  "bankInstructions": zod.string().max(changeSalesBookBodyStationeryBankInstructionsMax).optional(),
   "signatory": zod.string().max(changeSalesBookBodyStationerySignatoryMax),
   "logoRgb": zod.string().max(changeSalesBookBodyStationeryLogoRgbMax).describe('Empty or 72 by 72 raw RGB pixels in base64. No user file is stored.')
 }).optional(),
@@ -11964,6 +12863,8 @@ export const changeSalesBookResponseContactsItemContactMax = 160;
 export const changeSalesBookResponseItemsItemNameMax = 160;
 
 export const changeSalesBookResponseItemsItemUnitPriceKoboRegExp = new RegExp('^(0|[1-9][0-9]{0,17})$');
+export const changeSalesBookResponseItemsItemDefaultOtherUnitMax = 40;
+
 export const changeSalesBookResponseSalesItemReferenceMax = 160;
 
 export const changeSalesBookResponseSalesItemCustomerMax = 160;
@@ -12013,6 +12914,16 @@ export const changeSalesBookResponseStationeryHeadingMax = 160;
 
 export const changeSalesBookResponseStationeryAddressMax = 300;
 
+export const changeSalesBookResponseStationeryPhoneMax = 60;
+
+export const changeSalesBookResponseStationeryEmailMax = 160;
+
+export const changeSalesBookResponseStationeryRegistrationNumberMax = 80;
+
+export const changeSalesBookResponseStationeryTaxIdMax = 80;
+
+export const changeSalesBookResponseStationeryBankInstructionsMax = 500;
+
 export const changeSalesBookResponseStationerySignatoryMax = 160;
 
 export const changeSalesBookResponseStationeryLogoRgbMax = 20736;
@@ -12034,6 +12945,8 @@ export const ChangeSalesBookResponse = zod.object({
   "name": zod.string().max(changeSalesBookResponseItemsItemNameMax),
   "itemType": zod.enum(['product', 'service']),
   "unitPriceKobo": zod.string().regex(changeSalesBookResponseItemsItemUnitPriceKoboRegExp),
+  "defaultUnit": zod.enum(['each', 'kg', 'g', 'litre', 'ml', 'hour', 'day', 'other']).optional(),
+  "defaultOtherUnit": zod.string().max(changeSalesBookResponseItemsItemDefaultOtherUnitMax).optional(),
   "archived": zod.boolean()
 })),
   "sales": zod.array(zod.object({
@@ -12093,6 +13006,11 @@ export const ChangeSalesBookResponse = zod.object({
   "colour": zod.enum(['forest', 'ink', 'navy', 'plum', 'terracotta', 'teal']),
   "heading": zod.string().max(changeSalesBookResponseStationeryHeadingMax),
   "address": zod.string().max(changeSalesBookResponseStationeryAddressMax),
+  "phone": zod.string().max(changeSalesBookResponseStationeryPhoneMax).optional(),
+  "email": zod.string().max(changeSalesBookResponseStationeryEmailMax).optional(),
+  "registrationNumber": zod.string().max(changeSalesBookResponseStationeryRegistrationNumberMax).optional(),
+  "taxId": zod.string().max(changeSalesBookResponseStationeryTaxIdMax).optional(),
+  "bankInstructions": zod.string().max(changeSalesBookResponseStationeryBankInstructionsMax).optional(),
   "signatory": zod.string().max(changeSalesBookResponseStationerySignatoryMax),
   "logoRgb": zod.string().max(changeSalesBookResponseStationeryLogoRgbMax).describe('Empty or 72 by 72 raw RGB pixels in base64. No user file is stored.')
 }).optional()
@@ -12115,6 +13033,22 @@ export const GetSalesSummaryResponse = zod.object({
 })
 
 
+/**
+ * Renders a branded A4 PDF customer statement from the workspace's recorded invoices, cash receipts and withholding tax credits.
+ */
+export const exportCustomerStatementPdfBodyFromRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+export const exportCustomerStatementPdfBodyUntilRegExp = new RegExp('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+
+
+export const ExportCustomerStatementPdfBody = zod.object({
+  "customerId": zod.uuid(),
+  "from": zod.string().regex(exportCustomerStatementPdfBodyFromRegExp).optional(),
+  "until": zod.string().regex(exportCustomerStatementPdfBodyUntilRegExp).optional()
+})
+
+export const ExportCustomerStatementPdfResponse = zod.unknown()
+
+
 export const getWorkspaceResponseProfileOneBusinessNameMax = 160;
 
 export const getWorkspaceResponseProfileOneActivitiesItemMax = 120;
@@ -12125,6 +13059,24 @@ export const getWorkspaceResponseProfileOneLgaMax = 100;
 
 export const getWorkspaceResponseProfileOneEmployeesRegExp = new RegExp('^(unknown|unanswered|not_applicable|[0-9]{1,7})$');
 export const getWorkspaceResponseProfileOneTurnoverYearRegExp = new RegExp('^(unknown|[0-9]{4})$');
+export const getWorkspaceResponseStationeryHeadingMax = 160;
+
+export const getWorkspaceResponseStationeryAddressMax = 300;
+
+export const getWorkspaceResponseStationeryPhoneMax = 60;
+
+export const getWorkspaceResponseStationeryEmailMax = 160;
+
+export const getWorkspaceResponseStationeryRegistrationNumberMax = 80;
+
+export const getWorkspaceResponseStationeryTaxIdMax = 80;
+
+export const getWorkspaceResponseStationeryBankInstructionsMax = 500;
+
+export const getWorkspaceResponseStationerySignatoryMax = 160;
+
+export const getWorkspaceResponseStationeryLogoRgbMax = 20736;
+
 export const getWorkspaceResponseRecheckChangedMax = 14;
 
 
@@ -12151,7 +13103,21 @@ export const GetWorkspaceResponse = zod.object({
   "marketingConsent": zod.boolean()
 }),zod.null()]),
   "documentCount": zod.int(),
+  "archivedDocumentCount": zod.int().optional(),
   "hasBusinessRecords": zod.boolean().optional(),
+  "stationery": zod.object({
+  "layout": zod.enum(['classic', 'band', 'letterhead']),
+  "colour": zod.enum(['forest', 'ink', 'navy', 'plum', 'terracotta', 'teal']),
+  "heading": zod.string().max(getWorkspaceResponseStationeryHeadingMax),
+  "address": zod.string().max(getWorkspaceResponseStationeryAddressMax),
+  "phone": zod.string().max(getWorkspaceResponseStationeryPhoneMax).optional(),
+  "email": zod.string().max(getWorkspaceResponseStationeryEmailMax).optional(),
+  "registrationNumber": zod.string().max(getWorkspaceResponseStationeryRegistrationNumberMax).optional(),
+  "taxId": zod.string().max(getWorkspaceResponseStationeryTaxIdMax).optional(),
+  "bankInstructions": zod.string().max(getWorkspaceResponseStationeryBankInstructionsMax).optional(),
+  "signatory": zod.string().max(getWorkspaceResponseStationerySignatoryMax),
+  "logoRgb": zod.string().max(getWorkspaceResponseStationeryLogoRgbMax).describe('Empty or 72 by 72 raw RGB pixels in base64. No user file is stored.')
+}).optional(),
   "recheck": zod.object({
   "assessmentId": zod.uuid().describe('The workspace\'s latest saved result, which a new check would follow. It is kept as it was saved.'),
   "savedAt": zod.coerce.date().describe('When that result was saved.'),
@@ -12206,6 +13172,24 @@ export const saveBusinessProfileResponseProfileOneLgaMax = 100;
 
 export const saveBusinessProfileResponseProfileOneEmployeesRegExp = new RegExp('^(unknown|unanswered|not_applicable|[0-9]{1,7})$');
 export const saveBusinessProfileResponseProfileOneTurnoverYearRegExp = new RegExp('^(unknown|[0-9]{4})$');
+export const saveBusinessProfileResponseStationeryHeadingMax = 160;
+
+export const saveBusinessProfileResponseStationeryAddressMax = 300;
+
+export const saveBusinessProfileResponseStationeryPhoneMax = 60;
+
+export const saveBusinessProfileResponseStationeryEmailMax = 160;
+
+export const saveBusinessProfileResponseStationeryRegistrationNumberMax = 80;
+
+export const saveBusinessProfileResponseStationeryTaxIdMax = 80;
+
+export const saveBusinessProfileResponseStationeryBankInstructionsMax = 500;
+
+export const saveBusinessProfileResponseStationerySignatoryMax = 160;
+
+export const saveBusinessProfileResponseStationeryLogoRgbMax = 20736;
+
 export const saveBusinessProfileResponseRecheckChangedMax = 14;
 
 
@@ -12232,7 +13216,21 @@ export const SaveBusinessProfileResponse = zod.object({
   "marketingConsent": zod.boolean()
 }),zod.null()]),
   "documentCount": zod.int(),
+  "archivedDocumentCount": zod.int().optional(),
   "hasBusinessRecords": zod.boolean().optional(),
+  "stationery": zod.object({
+  "layout": zod.enum(['classic', 'band', 'letterhead']),
+  "colour": zod.enum(['forest', 'ink', 'navy', 'plum', 'terracotta', 'teal']),
+  "heading": zod.string().max(saveBusinessProfileResponseStationeryHeadingMax),
+  "address": zod.string().max(saveBusinessProfileResponseStationeryAddressMax),
+  "phone": zod.string().max(saveBusinessProfileResponseStationeryPhoneMax).optional(),
+  "email": zod.string().max(saveBusinessProfileResponseStationeryEmailMax).optional(),
+  "registrationNumber": zod.string().max(saveBusinessProfileResponseStationeryRegistrationNumberMax).optional(),
+  "taxId": zod.string().max(saveBusinessProfileResponseStationeryTaxIdMax).optional(),
+  "bankInstructions": zod.string().max(saveBusinessProfileResponseStationeryBankInstructionsMax).optional(),
+  "signatory": zod.string().max(saveBusinessProfileResponseStationerySignatoryMax),
+  "logoRgb": zod.string().max(saveBusinessProfileResponseStationeryLogoRgbMax).describe('Empty or 72 by 72 raw RGB pixels in base64. No user file is stored.')
+}).optional(),
   "recheck": zod.object({
   "assessmentId": zod.uuid().describe('The workspace\'s latest saved result, which a new check would follow. It is kept as it was saved.'),
   "savedAt": zod.coerce.date().describe('When that result was saved.'),

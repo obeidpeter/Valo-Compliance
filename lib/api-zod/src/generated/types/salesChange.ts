@@ -8,6 +8,7 @@
 import type { BusinessLine } from './businessLine';
 import type { DocumentStationery } from './documentStationery';
 import type { SalesChangeContactType } from './salesChangeContactType';
+import type { SalesChangeDefaultUnit } from './salesChangeDefaultUnit';
 import type { SalesChangeExpenseCategory } from './salesChangeExpenseCategory';
 import type { SalesChangeItemType } from './salesChangeItemType';
 import type { SalesChangeOperation } from './salesChangeOperation';
@@ -32,6 +33,9 @@ export interface SalesChange {
   itemType?: SalesChangeItemType;
   /** @pattern ^(0|[1-9][0-9]{0,17})$ */
   unitPriceKobo?: string;
+  defaultUnit?: SalesChangeDefaultUnit;
+  /** @maxLength 40 */
+  defaultOtherUnit?: string;
   /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */
   issueDate?: string;
   /** @pattern ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ */

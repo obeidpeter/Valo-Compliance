@@ -159,6 +159,31 @@ export type Stationery = {
   colour: keyof typeof STATIONERY_COLOURS;
   heading: string;
   address: string;
+  phone?: string | undefined;
+  email?: string | undefined;
+  registrationNumber?: string | undefined;
+  taxId?: string | undefined;
+  bankInstructions?: string | undefined;
   signatory: string;
   logoRgb: string;
 };
+
+/** Optional contact and registration line printed beneath a letterhead's address when present. */
+export function stationeryDetailsLine(
+  style: Pick<Stationery, "phone" | "email" | "registrationNumber" | "taxId">,
+) {
+  return [
+    style.phone?.trim(),
+    style.email?.trim(),
+    style.registrationNumber?.trim() ? `Reg: ${style.registrationNumber.trim()}` : "",
+    style.taxId?.trim() ? `TIN: ${style.taxId.trim()}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Combined address + contact details used to prefill guided document issuer address fields. */
+export function stationeryIssuerAddress(style: Pick<Stationery, "address" | "phone" | "email">) {
+  const contact = [style.phone?.trim(), style.email?.trim()].filter(Boolean).join(" · ");
+  return [style.address.trim(), contact].filter(Boolean).join("\n");
+}

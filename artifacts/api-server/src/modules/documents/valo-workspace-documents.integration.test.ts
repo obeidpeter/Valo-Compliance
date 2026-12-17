@@ -18,6 +18,9 @@ import {
 import { createTicket } from "../support";
 import {
   listDocuments,
+  searchDocuments,
+  archiveDocument,
+  restoreDocument,
   getDocument,
   getDocumentForm,
   listRevisions,
@@ -158,6 +161,34 @@ test(
         assert.equal(restored.contentHash, original.contentHash);
         assert.equal((await listRevisions(a, document.id)).length, 3);
       });
+      await t.test(
+        "archiving hides documents from active list without rewriting revisions and supports search",
+        async () => {
+          const archived = await archiveDocument(a, document.id);
+          assert.ok(archived.archivedAt);
+          assert.equal(archived.revision, 3);
+          assert.deepEqual(await listDocuments(a), []);
+          assert.equal((await getWorkspace(a)).documentCount, 0);
+          assert.equal((await getWorkspace(a)).archivedDocumentCount, 1);
+          await assert.rejects(archiveDocument(b, document.id), { status: 404 });
+          const archivedPage = await searchDocuments(a, { archived: "archived", limit: 10, offset: 0 });
+          assert.equal(archivedPage.total, 1);
+          assert.equal(archivedPage.archivedCount, 1);
+          assert.equal(archivedPage.items[0]!.id, document.id);
+          const restoredDoc = await restoreDocument(a, document.id);
+          assert.equal(restoredDoc.archivedAt, null);
+          assert.equal((await listDocuments(a)).length, 1);
+          assert.equal((await getWorkspace(a)).documentCount, 1);
+          const searchHit = await searchDocuments(a, {
+            archived: "active",
+            q: syntheticDocument.title.slice(0, 6),
+          });
+          assert.equal(
+            searchHit.items.some((item) => item.id === document.id),
+            true,
+          );
+        },
+      );
       await t.test(
         "enquiry acknowledgement follows a durable save, not an appointment or email claim",
         async () => {

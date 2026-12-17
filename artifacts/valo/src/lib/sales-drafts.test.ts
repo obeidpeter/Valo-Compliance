@@ -10,7 +10,12 @@ import {
 import { documentComplete, documentGaps } from "@workspace/valo-core/document-completeness";
 import { anotherLike, anotherTitle } from "./document-copy";
 import { convertGuidedDocument } from "./document-conversions";
-import { paymentReminderDraft, salesDraft } from "./sales-drafts";
+import {
+  paymentReminderDraft,
+  paymentReminderFormAnswers,
+  salesDraft,
+  salesFormAnswers,
+} from "./sales-drafts";
 
 const style: DocumentStationery = {
   heading: "Example Studio",
@@ -179,4 +184,24 @@ test("user-supplied discount, tax, notes, payment method and WHT flow into guide
   assert.equal(remGuided.values.paymentsKnown, "listed");
   assert.equal(remGuided.tables.payments!.length, 2);
   assert.equal(reminder.content.formatting.stationery?.signatory, "");
+
+  const v2Receipt = salesFormAnswers(adjustedInvoice, whtPayment, style.heading, {
+    ...style,
+    phone: "0803 000 0000",
+    bankInstructions: "GTBank 0123456789",
+  });
+  assert.ok(v2Receipt);
+  assert.equal(v2Receipt!.templateId, "TPL-03");
+  assert.equal(v2Receipt!.formAnswers.values.relatedReference, adjustedInvoice.reference);
+  assert.match(v2Receipt!.formAnswers.values.issuerAddress ?? "", /0803 000 0000/);
+
+  const v2Reminder = paymentReminderFormAnswers(adjustedInvoice, [whtPayment], style.heading, "2027-01-05", {
+    ...style,
+    email: "accounts@example.test",
+    bankInstructions: "GTBank 0123456789",
+  });
+  assert.ok(v2Reminder);
+  assert.equal(v2Reminder!.formAnswers.values.invoiceReference, adjustedInvoice.reference);
+  assert.equal(v2Reminder!.formAnswers.values.replyContact, "accounts@example.test");
+  assert.equal(v2Reminder!.formAnswers.values.paymentInstructions, "GTBank 0123456789");
 });

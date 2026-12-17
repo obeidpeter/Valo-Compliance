@@ -3,14 +3,18 @@ import { Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetSalesBookQueryKey,
+  getGetSalesSummaryQueryKey,
   getGetWorkspaceQueryKey,
+  getListDocumentsQueryKey,
   useGetSalesBook,
   useChangeSalesBook,
+  type BusinessDocument,
+  type BusinessLine,
   type CanonicalDocument,
   type DocumentStationery,
 } from "@workspace/api-client-react";
 import { STATIONERY_COLOURS } from "@workspace/valo-core/sales";
-import { formatNaira } from "@/lib/format";
+import { formatNaira, lagosToday } from "@/lib/format";
 import { applyCustomerDetailsToGuided } from "@/lib/guided-prefill";
 import { describeError } from "@/lib/describe-error";
 import type { documentAnswers } from "@/lib/form-view";
@@ -173,17 +177,42 @@ function Tools({ content, id, form, update, answer }: Props) {
     rows[empty < 0 ? rows.length : empty] = {
       description: item.name,
       quantity: "1",
+      unit: item.defaultUnit ?? "each",
+      otherUnit: item.defaultUnit === "other" ? (item.defaultOtherUnit ?? "") : "",
       unitPriceKobo: item.unitPriceKobo,
     };
     answer({ ...form.value, tables: { ...form.value.tables, items: rows } });
-    say("Item added. Check the quantity and choose its unit in the form.");
+    say("Item added with its unit and saved price. Check the quantity in the form.");
   }
   function number() {
+    const templateId = form?.value.templateId ?? "";
     const prefix =
-      ({ "TPL-01": "INV", "TPL-02": "QUO", "TPL-03": "RCT" } as Record<string, string>)[
-        form?.value.templateId ?? ""
-      ] ?? "DOC";
-    const documentNumber = prefix + "-" + id.replaceAll("-", "").slice(0, 12).toUpperCase();
+      (
+        {
+          "TPL-01": "INV",
+          "TPL-02": "QUO",
+          "TPL-03": "RCT",
+          "TPL-04": "PO",
+          "TPL-05": "DN",
+          "TPL-12": "REM",
+        } as Record<string, string>
+      )[templateId] ?? "DOC";
+    const year = lagosToday().slice(0, 4);
+    const taken = new Set<string>();
+    for (const s of book?.sales ?? []) taken.add(s.reference.trim().toLowerCase());
+    for (const p of book?.payments ?? []) taken.add(p.receipt.trim().toLowerCase());
+    const cachedDocs = qc.getQueryData<BusinessDocument[]>(getListDocumentsQueryKey()) ?? [];
+    for (const d of cachedDocs) {
+      const ref = d.content.fields.documentNumber?.trim().toLowerCase();
+      if (ref) taken.add(ref);
+    }
+    const basePrefix = `${prefix}-${year}-`;
+    let seq = 1;
+    let documentNumber = `${basePrefix}${String(seq).padStart(4, "0")}`;
+    while (taken.has(documentNumber.toLowerCase()) && seq < 99999) {
+      seq++;
+      documentNumber = `${basePrefix}${String(seq).padStart(4, "0")}`;
+    }
     if (form) answer({ ...form.value, values: { ...form.value.values, documentNumber } });
     else update({ ...content, fields: { ...content.fields, documentNumber } });
     say("Added reference " + documentNumber + ". You can change it below.");
@@ -194,6 +223,113 @@ function Tools({ content, id, form, update, answer }: Props) {
         salesLinkRef.current;
       refInput?.focus();
     });
+  }
+  const salesTemplate =
+    form?.value.templateId === "TPL-01" || form?.value.templateId === "TPL-02" ? form.value.templateId : null;
+  const linkedSale = book?.sales.find((s) => s.documentId === id);
+  const canRecordInSalesBook = Boolean(
+    book &&
+    salesTemplate &&
+    !linkedSale &&
+    form?.value.values.recipientName?.trim() &&
+    /^\d{4}-\d{2}-\d{2}$/.test(form.value.values.issueDate?.trim() ?? "") &&
+    form.value.values.documentNumber?.trim() &&
+    (form.value.tables.items ?? []).some(
+      (row) => row.description?.trim() && row.quantity?.trim() && /^[0-9]+$/.test(row.unitPriceKobo ?? ""),
+    ),
+  );
+  async function recordInSalesBook() {
+    if (!book || !form || !salesTemplate || save.isPending) return;
+    fail("");
+    const values = form.value.values;
+    const customerName = values.recipientName?.trim() ?? "";
+    const issueDate = values.issueDate?.trim() ?? "";
+    const dueDate = (salesTemplate === "TPL-02" ? values.validUntil : values.dueDate)?.trim() ?? "";
+    const reference = values.documentNumber?.trim() ?? "";
+    const validLines: BusinessLine[] = (form.value.tables.items ?? [])
+      .filter(
+        (row) => row.description?.trim() && row.quantity?.trim() && /^[0-9]+$/.test(row.unitPriceKobo ?? ""),
+      )
+      .slice(0, 25)
+      .map((row) => ({
+        description: row.description!.trim().slice(0, 160),
+        quantity: row.quantity!.trim(),
+        unitPriceKobo: row.unitPriceKobo!.trim(),
+      }));
+    if (!customerName || !issueDate || !reference || !validLines.length) {
+      fail("Fill in the customer name, document reference, issue date and at least one priced item first.");
+      return;
+    }
+    try {
+      let currentBook = book;
+      let existingContact = currentBook.contacts.find(
+        (c) =>
+          !c.archived &&
+          c.contactType !== "supplier" &&
+          c.name.trim().toLowerCase() === customerName.toLowerCase(),
+      );
+      if (!existingContact) {
+        currentBook = await save.mutateAsync({
+          data: {
+            operation: "save_contact",
+            expectedRevision: currentBook.revision,
+            name: customerName.slice(0, 160),
+            contactType: "customer",
+            address: (values.recipientAddress?.trim() ?? "").slice(0, 300),
+            contact: "",
+          },
+        });
+        if (!current()) return;
+        existingContact = currentBook.contacts.at(-1);
+      }
+      if (!existingContact) return;
+      const saleBook = await save.mutateAsync({
+        data: {
+          operation: salesTemplate === "TPL-02" ? "new_quote" : "new_invoice",
+          expectedRevision: currentBook.revision,
+          contactId: existingContact.id,
+          issueDate,
+          ...(dueDate && dueDate >= issueDate ? { dueDate } : {}),
+          reference: reference.slice(0, 80),
+          lines: validLines,
+          ...(values.discountMode === "supplied" && /^[1-9][0-9]*$/.test(values.discountKobo ?? "")
+            ? { discountKobo: values.discountKobo }
+            : {}),
+          ...(values.taxMode === "supplied" &&
+          /^[1-9][0-9]*$/.test(values.taxAmountKobo ?? "") &&
+          values.taxLabel?.trim()
+            ? { taxLabel: values.taxLabel.trim().slice(0, 40), taxAmountKobo: values.taxAmountKobo }
+            : {}),
+          ...(values.notes?.trim() ? { notes: values.notes.trim().slice(0, 500) } : {}),
+        },
+      });
+      if (!current()) return;
+      const createdSale = saleBook.sales.at(-1);
+      let finalBook = saleBook;
+      if (createdSale) {
+        try {
+          finalBook = await save.mutateAsync({
+            data: {
+              operation: "link_document",
+              expectedRevision: saleBook.revision,
+              id: createdSale.id,
+              documentId: id,
+            },
+          });
+        } catch {
+          // Document link requires the latest saved revision to carry the same reference; the sale record is still created.
+        }
+      }
+      if (!current()) return;
+      qc.setQueryData(getGetSalesBookQueryKey(), finalBook);
+      void qc.invalidateQueries({ queryKey: getGetSalesSummaryQueryKey() });
+      void qc.invalidateQueries({ queryKey: getGetWorkspaceQueryKey() });
+      say(`Recorded ${reference} in your Sales Book.`);
+    } catch (err) {
+      if (!current()) return;
+      fail(describeError(err).message);
+      void query.refetch();
+    }
   }
   const contacts = book?.contacts.filter((p) => !p.archived) ?? [],
     items = book?.items.filter((i) => !i.archived) ?? [];
@@ -221,6 +357,21 @@ function Tools({ content, id, form, update, answer }: Props) {
         <Link ref={salesLinkRef} className="btn btn-ghost btn-sm" href="/workspace/sales">
           Manage sales and contacts
         </Link>
+        {linkedSale ? (
+          <Link className="btn btn-ghost btn-sm" href="/workspace/sales">
+            Linked in Sales Book ({linkedSale.reference})
+          </Link>
+        ) : canRecordInSalesBook ? (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            disabled={save.isPending}
+            onClick={() => void recordInSalesBook()}
+            data-testid="button-record-in-sales-book"
+          >
+            {save.isPending ? "Recording…" : "Record in Sales Book"}
+          </button>
+        ) : null}
       </div>
       {supported("recipientName") && contacts.length > 0 && (
         <label className="min-w-0">
@@ -316,6 +467,62 @@ function Tools({ content, id, form, update, answer }: Props) {
           onChange={(e) => setBrand({ address: e.target.value })}
         />
       </label>
+      <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+        <label className="min-w-0">
+          <span className="label">Phone (optional)</span>
+          <input
+            className="field"
+            value={base.phone ?? ""}
+            maxLength={60}
+            placeholder="0803 000 0000"
+            onChange={(e) => setBrand({ phone: e.target.value })}
+          />
+        </label>
+        <label className="min-w-0">
+          <span className="label">Email (optional)</span>
+          <input
+            className="field"
+            value={base.email ?? ""}
+            maxLength={160}
+            placeholder="billing@yourbusiness.ng"
+            onChange={(e) => setBrand({ email: e.target.value })}
+          />
+        </label>
+        <label className="min-w-0">
+          <span className="label">Registration number (RC / BN, optional)</span>
+          <input
+            className="field"
+            value={base.registrationNumber ?? ""}
+            maxLength={80}
+            placeholder="RC-000000"
+            onChange={(e) => setBrand({ registrationNumber: e.target.value })}
+          />
+        </label>
+        <label className="min-w-0">
+          <span className="label">Tax ID (TIN, optional)</span>
+          <input
+            className="field"
+            value={base.taxId ?? ""}
+            maxLength={80}
+            placeholder="00000000-0001"
+            onChange={(e) => setBrand({ taxId: e.target.value })}
+          />
+        </label>
+      </div>
+      <label className="min-w-0">
+        <span className="label">Default bank payment details (optional)</span>
+        <textarea
+          className="field min-h-20"
+          value={base.bankInstructions ?? ""}
+          maxLength={500}
+          placeholder="Bank name, account number and account name for invoices and statements"
+          onChange={(e) => setBrand({ bankInstructions: e.target.value })}
+        />
+      </label>
+      <p className="text-xs text-muted-foreground">
+        Saved letterhead details prefill new documents automatically and stay separate from your regulatory
+        profile answers.
+      </p>
       <label className="min-w-0">
         <span className="label">Business logo (optional)</span>
         <input
