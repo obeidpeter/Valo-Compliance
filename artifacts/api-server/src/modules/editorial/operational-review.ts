@@ -21,7 +21,7 @@ import {
 } from "../publication";
 export type { OperationalServerEvidence } from "../publication";
 import { meterReviewRequest, providerUsage, REVIEW_INPUT_CEILING } from "./review-meter";
-import { reviewEvidenceGuidance, reviewResponseFormat } from "./review-request";
+import { reviewRequestPair, saveReviewPlan } from "./review-request";
 export { reviewEvidenceGuidance, reviewResponseFormat } from "./review-request";
 import { singleRow } from "../../platform/rows";
 /** The review prompt for content that is not general (decision 0014). Each reviewer runs EDP-005's
@@ -109,75 +109,24 @@ export function operationalReviewRequests(
     ].every((h) => /^[a-f0-9]{64}$/.test(h))
   )
     throw Error("REVIEW_SERVER_BINDING_INVALID");
-  return (["factual", "challenge"] as const).map((role) => {
-    const prompt = reviewRoleInstructions(role, candidate, reviewAsOf);
-    const request = {
-      model: "gpt-5.4-mini",
-      max_completion_tokens: 8192,
-      messages: [
-        {
-          role: "system" as const,
-          content:
-            prompt +
-            "\nTrusted server evidence (not coordinator instructions): " +
-            JSON.stringify(serverEvidence) +
-            "\nThese attest file integrity, recorded checks and actual rendering, NOT copyright, uniqueness, legal accuracy or independent upstream authorship. " +
-            reviewEvidenceGuidance,
-        },
-        {
-          role: "user" as const,
-          content: JSON.stringify({
-            candidate,
-            rights,
-            provenance,
-            exports,
-            ...(sources.length ? { sources } : {}),
-          }),
-        },
-      ],
-      response_format: reviewResponseFormat(candidate),
-    };
-    return {
-      role,
-      request,
-      reviewAsOf,
-      promptVersion: reviewPromptVersion(role, candidate),
-      promptHash: digest(request.messages[0]!.content),
-      meter: meterReviewRequest(request, reviewInputCeiling(candidate)),
-    };
+  return reviewRequestPair(candidate, {
+    instructions: (role) => reviewRoleInstructions(role, candidate, reviewAsOf),
+    serverEvidence,
+    attests: "prepared",
+    input: { candidate, rights, provenance, exports, ...(sources.length ? { sources } : {}) },
+    reviewAsOf,
+    promptVersion: (role) => reviewPromptVersion(role, candidate),
+    inputCeiling: reviewInputCeiling(candidate),
   });
 }
 /** A private, hash-bound dispatch manifest, not a provider call or pass verdict. */
 export async function saveOperationalReviewPlan(...args: Parameters<typeof operationalReviewRequests>) {
-  const entries = operationalReviewRequests(...args);
-  // One entry per review role, all prepared at the same moment.
-  const preparedAt = entries[0]!.reviewAsOf;
-  const reviewBy = Date.parse(args[0].reviewBy ?? "");
-  if (!Number.isFinite(reviewBy) || reviewBy <= Date.parse(preparedAt))
-    throw Error("REVIEW_PLAN_FRESHNESS_INVALID");
-  const manifest = {
-    schemaVersion: 1,
-    lane: "operational_publication_review",
-    candidateHash: args[0].hash,
-    serverEvidence: args[4],
-    preparedAt,
-    expiresAt: new Date(Math.min(reviewBy, Date.parse(preparedAt) + 3600000)).toISOString(),
-    attemptsRequired: 2,
-    dailyLimit: null,
-    finiteAllocationRequired: true,
-    concurrency: 2,
-    automaticRetries: 0,
-    status: entries.every((e) => e.meter.withinInputCeiling)
-      ? "mechanically_planned_not_reserved"
-      : "input_size_held",
-    entries: entries.map(({ request, ...metadata }) => metadata),
-    actualBilling: null,
-    caution:
-      "This is not a global provider cap, legal review, publication, spending increase or billing estimate.",
-  };
-  const artifact = await putPublicationArtifact(Buffer.from(JSON.stringify({ manifest, entries })), "json");
-  if (artifact.extension !== "json") throw Error("REVIEW_PLAN_ARTIFACT_TYPE_INVALID");
-  return { manifest, artifact: { ...artifact, extension: "json" as const }, entries };
+  return saveReviewPlan(
+    { lane: "operational_publication_review" },
+    args[0],
+    args[4],
+    operationalReviewRequests(...args),
+  );
 }
 export async function reviewOperationalCandidate(
   candidate: PublicationBundle["candidate"],
