@@ -11,6 +11,7 @@ import {
   conflict,
   escapeLikePattern,
   isManualTemplate,
+  lockLibraryEntry,
   metadataColumns,
   missing,
   sectors,
@@ -136,7 +137,7 @@ export async function withEditor<T>(
   const [{ db }, { requireSourceStaff }] = await Promise.all([import("@workspace/db"), import("../sources")]);
   try {
     return await db.transaction(async (tx) => {
-      if (itemId) await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${itemId}::text,811))`);
+      if (itemId) await lockLibraryEntry(tx, itemId);
       const assignmentId = await requireSourceStaff(tx, actor, "content");
       return work(tx, assignmentId);
     });

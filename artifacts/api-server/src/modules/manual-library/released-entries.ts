@@ -45,21 +45,21 @@ export async function freeLibraryEdition(tx: Pick<Tx, "execute">, id: string) {
   );
   return rows[0] ?? null;
 }
+/** An entry's slug, or which entries releasedManualEntries reads and how much of each. */
+type ReleasedEntriesQuery =
+  | string
+  | {
+      slug?: string | undefined;
+      summaryOnly?: boolean | undefined;
+      includeChanges?: boolean | undefined;
+      fullIntroIndustry?: string | undefined;
+    };
 /**
  * The published entries the public library shows, each with the change note of its published version when
  * that version followed an earlier release (docs/architecture/guidance-currency.md, slice 3). A summary
  * reads no notes.
  */
-export async function releasedManualEntries(
-  slugOrOptions?:
-    | string
-    | {
-        slug?: string | undefined;
-        summaryOnly?: boolean | undefined;
-        includeChanges?: boolean | undefined;
-        fullIntroIndustry?: string | undefined;
-      },
-) {
+export async function releasedManualEntries(slugOrOptions?: ReleasedEntriesQuery) {
   const rows = await releasedManualRows(slugOrOptions);
   const skipChanges =
     typeof slugOrOptions === "object" &&
@@ -86,16 +86,7 @@ export async function releasedManualEntries(
   return rows.map((row) => ({ ...row, change: notes.get(row.id) ?? null }));
 }
 /** Existing readers may still run against the schema preceding the additive migration. */
-async function releasedManualRows(
-  slugOrOptions?:
-    | string
-    | {
-        slug?: string | undefined;
-        summaryOnly?: boolean | undefined;
-        includeChanges?: boolean | undefined;
-        fullIntroIndustry?: string | undefined;
-      },
-) {
+async function releasedManualRows(slugOrOptions?: ReleasedEntriesQuery) {
   if (!allows("customer-features")) return [];
   const options = typeof slugOrOptions === "string" ? { slug: slugOrOptions } : (slugOrOptions ?? {});
   const { guidancePolicy } = await import("../publication");
