@@ -25,7 +25,15 @@ import {
   type inspectOperationalExports,
 } from "../publication";
 import type { OwnerRuleCandidate } from "./owner-rule-candidates";
-import { bindRuleSources, OWNER_RULE_QUOTE_WORDS, type RuleSourceCapture } from "./rule-sources";
+import {
+  bindRuleSources,
+  OWNER_RULE_QUOTE_WORDS,
+  ruleBundleSourceFields,
+  ruleSnapshotIds,
+  ruleSourceReferences,
+  wordCount,
+  type RuleSourceCapture,
+} from "./rule-sources";
 
 /**
  * A requirements-check rule prepared in the repository, built for the reviewed route
@@ -56,7 +64,6 @@ const DAY = 86_400_000;
 /** Words a rule may never use of itself (EDP-008). */
 const professionalClaim =
   /lawyer.approved|professionally (?:verified|reviewed|certified)|guaranteed (?:compliant|valid)|reviewed by (?:a|our) (?:lawyer|solicitor|tax adviser|accountant|regulator)/i;
-const wordCount = (text: string) => text.trim().split(/\s+/u).filter(Boolean).length;
 /** Why a rule with no rights record for this route is held. */
 export const REVIEWED_ROUTE_RIGHTS_MISSING =
   "No rights record covers this rule on the reviewed route: its record adopts each version's wording by the development owner's signature, and this route has none. The owner chooses whether a version released here is adopted, and on what basis.";
@@ -460,8 +467,8 @@ export function ruleMechanicalChecks(input: {
  * come once the sheet has been rendered (`reviewedRuleBundle`). Nothing is read or written.
  */
 export function buildReviewedRule(prepared: OwnerRuleCandidate, input: ReviewedRuleInput) {
-  const { parts, holds, checkedAt, freshUntil, passageText } = bindRuleSources(prepared, input);
-  const url = (p: (typeof parts)[number]) => p.lead?.url ?? "https://invalid.invalid/";
+  const binding = bindRuleSources(prepared, input);
+  const { parts, holds, checkedAt, freshUntil } = binding;
   const rule: ReviewedRuleContent = {
     ...prepared.rule,
     version: input.version,
@@ -469,27 +476,10 @@ export function buildReviewedRule(prepared: OwnerRuleCandidate, input: ReviewedR
     reviewBy: freshUntil,
     status: "published",
     provenance: "editorial_release",
-    sources: parts.map((p) => ({
-      id: p.source.id,
-      url: url(p),
-      title: p.title,
-      locator: p.source.locator,
-      quote: p.source.quote,
-      snapshotHash: sha256(passageText(p)),
-    })),
+    sources: ruleSourceReferences(binding),
   };
   const sources: PublicationBundle["sources"] = parts.map((p) => ({
-    id: p.source.id,
-    url: url(p),
-    title: p.title,
-    issuingBody: p.passage?.instrument.issuingBody ?? p.lead?.title ?? "Unknown",
-    text: passageText(p),
-    hash: sha256(passageText(p)),
-    jurisdiction: "NG",
-    retrievedAt: p.capture?.checkedAt ?? checkedAt.toISOString(),
-    freshUntil,
-    effectiveFrom: p.passage?.instrument.effectiveFrom ?? checkedAt.toISOString(),
-    effectiveTo: null,
+    ...ruleBundleSourceFields(p, binding),
     status: p.decision?.status === "approved" ? "approved" : "held",
     operativeTextConfirmed: Boolean(p.decision?.operativeTextConfirmed),
     amendmentsResolved: Boolean(p.decision?.amendmentsResolved),
@@ -529,9 +519,7 @@ export function buildReviewedRule(prepared: OwnerRuleCandidate, input: ReviewedR
     trustedPolicy: input.policy,
     now: input.now,
   });
-  const snapshotIds = Object.fromEntries(
-    parts.flatMap((p) => (p.capture && p.passage ? [[p.source.id, p.capture.snapshotId]] : [])),
-  );
+  const snapshotIds = ruleSnapshotIds(binding);
   // Where each source's passage was read from, so that the rule can be built again from its own
   // sources for its reviews.
   const passages = parts.flatMap((p) =>

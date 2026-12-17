@@ -11,7 +11,6 @@ import {
   ownerRuleDisclosure,
   ownerRuleManifest,
   ruleSchema,
-  sha256,
   type OwnerConfirmedCheck,
   type OwnerRuleBundle,
   type PublicationBundle,
@@ -46,7 +45,13 @@ import { ownerRuleReferrals } from "../support";
 import { ValoProblem } from "../../platform/valo-problem";
 import { planStoredRuleRelease, recordRuleChanges, ruleChangeReason } from "./valo-rule-release";
 import { ownerRuleCandidates, type OwnerRuleCandidate } from "./owner-rule-candidates";
-import { bindRuleSources, unique } from "./rule-sources";
+import {
+  bindRuleSources,
+  ruleBundleSourceFields,
+  ruleSnapshotIds,
+  ruleSourceReferences,
+  unique,
+} from "./rule-sources";
 import { ruleAmendmentRecords } from "./rule-amendments";
 
 /**
@@ -210,7 +215,8 @@ export function prepareOwnerRule(
     now: Date;
   },
 ) {
-  const { parts, holds, explained, checkedAt, freshUntil, passageText } = bindRuleSources(candidate, input);
+  const binding = bindRuleSources(candidate, input);
+  const { parts, holds, explained, checkedAt, freshUntil } = binding;
   const has = (check: OwnerConfirmedCheck) => input.confirmed.includes(check);
   const content = {
     ...candidate.rule,
@@ -219,14 +225,7 @@ export function prepareOwnerRule(
     reviewBy: freshUntil,
     status: "published" as const,
     provenance: "owner_signoff" as const,
-    sources: parts.map((p) => ({
-      id: p.source.id,
-      url: p.lead?.url ?? "https://invalid.invalid/",
-      title: p.title,
-      locator: p.source.locator,
-      quote: p.source.quote,
-      snapshotHash: sha256(passageText(p)),
-    })),
+    sources: ruleSourceReferences(binding),
   };
   const bundleCandidate = {
     id: candidate.rule.requirementVersionId,
@@ -258,17 +257,7 @@ export function prepareOwnerRule(
         Boolean(p.decision?.operativeTextConfirmed) && has("controlling_text") && has("effective_dates");
       const resolved = Boolean(p.decision?.amendmentsResolved) && has("amendments");
       return {
-        id: p.source.id,
-        url: p.lead?.url ?? "https://invalid.invalid/",
-        title: p.title,
-        issuingBody: p.passage?.instrument.issuingBody ?? p.lead?.title ?? "Unknown",
-        text: passageText(p),
-        hash: sha256(passageText(p)),
-        jurisdiction: "NG",
-        retrievedAt: p.capture?.checkedAt ?? checkedAt.toISOString(),
-        freshUntil,
-        effectiveFrom: p.passage?.instrument.effectiveFrom ?? checkedAt.toISOString(),
-        effectiveTo: null,
+        ...ruleBundleSourceFields(p, binding),
         status:
           p.decision?.status === "approved" && operative && resolved
             ? ("approved" as const)
@@ -283,9 +272,7 @@ export function prepareOwnerRule(
   };
   const bundle: OwnerRuleBundle = { ...unbound, manifest: ownerRuleManifest(unbound) };
   const rule = ruleSchema.parse({ ...content, manifestHash: digest(bundle.manifest) });
-  const snapshotIds = Object.fromEntries(
-    parts.flatMap((p) => (p.capture && p.passage ? [[p.source.id, p.capture.snapshotId]] : [])),
-  );
+  const snapshotIds = ruleSnapshotIds(binding);
   const evidence = parts.map((p) => ({
     passage: p.passage?.text ?? null,
     recordedLocator: p.passage?.recordedLocator ?? null,
