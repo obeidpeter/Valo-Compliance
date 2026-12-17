@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { claimReasons, sourceReasons } from "./evidence-reasons";
 
 export const disclosure =
   "AI drafted and reviewed; not reviewed by a Nigerian legal, tax or sector specialist";
@@ -300,40 +301,8 @@ export function evaluatePublication(input: unknown, now = new Date()) {
   fail(b.rights.status !== "cleared" || !b.rights.commercialUse, "rights_not_cleared");
   fail(b.manifest.status !== "eligible", "manifest_not_eligible");
 
-  const sourceIds = b.sources.map((s) => s.id);
-  fail(new Set(sourceIds).size !== sourceIds.length, "duplicate_source_id");
-  for (const s of b.sources) {
-    const url = new URL(s.url);
-    fail(
-      url.protocol !== "https:" ||
-        url.username !== "" ||
-        url.password !== "" ||
-        (url.port !== "" && url.port !== "443") ||
-        !b.policy.officialHosts.includes(url.hostname),
-      `source_not_allowlisted:${s.id}`,
-    );
-    fail(s.hash !== sha256(s.text), `source_hash_mismatch:${s.id}`);
-    fail(
-      s.status !== "approved" || !s.operativeTextConfirmed || !s.amendmentsResolved,
-      `source_unresolved:${s.id}`,
-    );
-    fail(s.jurisdiction !== c.jurisdiction, `source_jurisdiction_mismatch:${s.id}`);
-    fail(
-      Date.parse(s.retrievedAt) > timestamp ||
-        Date.parse(s.freshUntil) <= timestamp ||
-        Date.parse(s.effectiveFrom) > timestamp ||
-        (s.effectiveTo !== null && Date.parse(s.effectiveTo) <= timestamp),
-      `source_not_current:${s.id}`,
-    );
-  }
-  for (const claim of c.claims) {
-    const source = b.sources.find((s) => s.id === claim.sourceId);
-    fail(!source || !source.text.includes(claim.quote), `unsupported_claim:${claim.locator}`);
-    fail(
-      claim.numbers.some((n) => !claim.quote.includes(n)),
-      `unsupported_number:${claim.locator}`,
-    );
-  }
+  for (const reason of sourceReasons(b, timestamp, sha256)) reasons.push(reason);
+  for (const reason of claimReasons(b)) reasons.push(reason);
   fail(c.risk !== "general" && c.claims.length === 0, "enhanced_content_has_no_claim_mapping");
   const runs = [b.draftRun, ...b.reviews];
   fail(new Set(runs.map((r) => r.runId)).size !== runs.length, "runs_not_separate");

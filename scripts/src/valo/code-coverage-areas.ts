@@ -130,11 +130,13 @@ export const COVERAGE_AREAS = {
       // A rule version's release plan (ADM-004) and its owner-signed bundle (decision 0020).
       "lib/valo-core/src/rule-release.ts",
       "lib/valo-core/src/owner-rule-release.ts",
+      // The source and claim checks the owner-signed bundle's gate shares with the reviewed route's.
+      "lib/valo-core/src/evidence-reasons.ts",
       api("modules/rules/valo-assessments.ts"),
     ],
     excluded: {},
     pattern:
-      /^(lib\/valo-core\/src\/(?:checker[a-z0-9-]*|rule-release|owner-rule-release)|artifacts\/api-server\/src\/modules\/rules\/valo-assessments)\.ts$/,
+      /^(lib\/valo-core\/src\/(?:checker[a-z0-9-]*|rule-release|owner-rule-release|evidence-reasons)|artifacts\/api-server\/src\/modules\/rules\/valo-assessments)\.ts$/,
     tests: [
       api("modules/editorial/valo-rule-release.test.ts"),
       api("modules/rules/owner-rule-release.test.ts"),
