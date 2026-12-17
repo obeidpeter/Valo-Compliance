@@ -67,39 +67,62 @@ export function RequirementDocuments({
           const canStart = Boolean(onStartDocument && canStartDocument?.(document));
           const isStarting = startingDocumentId === document.id;
           return (
-            <li key={document.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-              <div className="min-w-0">
-                <Link
-                  href={libraryPath(document)}
-                  className="font-medium text-primary underline underline-offset-2"
-                  data-testid={`link-document-${ruleId}-${document.slug}`}
-                >
-                  {document.title}
-                </Link>
-                {document.access === "premium" && (
-                  <span className="text-muted-foreground">
-                    {" · Premium"}
-                    {typeof document.amountKobo === "number" && document.amountKobo > 0
-                      ? ` · ${formatNaira(document.amountKobo)}`
-                      : ""}
-                  </span>
-                )}
-              </div>
-              {canStart && (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm shrink-0"
-                  disabled={Boolean(startingDocumentId)}
-                  onClick={() => onStartDocument?.(document)}
-                  data-testid={`button-start-document-${ruleId}-${document.slug}`}
-                >
-                  {isStarting ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <li
+              key={document.id}
+              className={canStart ? "flex min-w-0 flex-wrap items-center justify-between gap-2" : "min-w-0"}
+            >
+              {canStart ? (
+                <>
+                  <div className="min-w-0">
+                    <Link
+                      href={libraryPath(document)}
+                      className="font-medium text-primary underline underline-offset-2"
+                      data-testid={`link-document-${ruleId}-${document.slug}`}
+                    >
+                      {document.title}
+                    </Link>
+                    {document.access === "premium" && (
+                      <span className="text-muted-foreground">
+                        {" · Premium"}
+                        {typeof document.amountKobo === "number" && document.amountKobo > 0
+                          ? ` · ${formatNaira(document.amountKobo)}`
+                          : ""}
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm shrink-0"
+                    disabled={Boolean(startingDocumentId)}
+                    onClick={() => onStartDocument?.(document)}
+                    data-testid={`button-start-document-${ruleId}-${document.slug}`}
+                  >
+                    {isStarting ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    {isStarting ? "Starting…" : "Start document"}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link
+                    href={libraryPath(document)}
+                    className="font-medium text-primary underline underline-offset-2"
+                    data-testid={`link-document-${ruleId}-${document.slug}`}
+                  >
+                    {document.title}
+                  </Link>
+                  {document.access === "premium" && (
+                    <span className="text-muted-foreground">
+                      {" · Premium"}
+                      {typeof document.amountKobo === "number" && document.amountKobo > 0
+                        ? ` · ${formatNaira(document.amountKobo)}`
+                        : ""}
+                    </span>
                   )}
-                  {isStarting ? "Starting…" : "Start document"}
-                </button>
+                </>
               )}
             </li>
           );

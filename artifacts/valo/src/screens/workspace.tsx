@@ -283,7 +283,7 @@ export default function WorkspaceHome() {
                 key={step.id}
                 className={cn(
                   "flex flex-col justify-between rounded-md border p-3.5 text-sm",
-                  step.done ? "border-border bg-sidebar/30 opacity-80" : "border-border bg-background",
+                  step.done ? "border-border bg-card" : "border-border bg-background",
                 )}
                 data-testid={"setup-step-" + step.id}
               >
