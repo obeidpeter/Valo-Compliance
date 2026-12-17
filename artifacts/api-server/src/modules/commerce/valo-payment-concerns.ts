@@ -21,6 +21,7 @@ import {
 } from "../workspaces";
 import { ValoProblem } from "../../platform/valo-problem";
 import { assertFinanceActor, requireFinance, type FinanceActor } from "./valo-refunds";
+import { orderLock } from "./valo-order-lock";
 import { singleRow } from "../../platform/rows";
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Order = typeof valoOrders.$inferSelect;
@@ -28,15 +29,6 @@ type Concern = typeof valoPaymentConcerns.$inferSelect;
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const notice =
   "A customer payment concern does not create a bank dispute. Lists and threads show the latest 100 records; earlier saved messages remain in your workspace export. No messages are emailed from this workflow.";
-async function orderLock(tx: Tx, id: string, workspaceId?: string) {
-  const [o] = await tx
-    .select()
-    .from(valoOrders)
-    .where(and(eq(valoOrders.id, id), ...(workspaceId ? [eq(valoOrders.workspaceId, workspaceId)] : [])))
-    .for("update");
-  if (!o) throw new ValoProblem(404, "Order not found.");
-  return o;
-}
 async function audit(
   tx: Tx,
   o: Order,

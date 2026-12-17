@@ -253,7 +253,8 @@ its index loads no database client, model SDK or provider transport, and
 reconciliation, receipts and their recovery, refunds, payment concerns, disputes and the Paystack
 contract. Its `index.ts` re-exports what the routes, the worker and the privacy code use; the
 merchant transports, the dispute schema, the checks that the owner's prices, bundles and refund
-policy share, and the test fixtures stay internal. The routes stay in `src/routes`.
+policy share, the order lock that refunds and payment concerns share, and the test fixtures stay
+internal. The routes stay in `src/routes`.
 The database takes a new order only with the amount and the line of a price or a
 bundle's version in effect, and once an order is made it keeps its amount, its line and the price
 or bundle it names, whoever asks to change them ([order safety](order-safety.md)). The daily
