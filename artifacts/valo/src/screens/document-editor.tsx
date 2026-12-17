@@ -51,6 +51,7 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { DocumentEditionNotice, useDocumentEditions } from "@/components/document-edition";
 import { DocumentExports } from "@/components/document-exports";
 import { BlockEditor, SaveIndicator, type SaveState } from "@/components/document-editor-blocks";
+import { StillNeededCard } from "@/components/document-editor-panels";
 import { DocumentTools } from "@/components/document-tools";
 import { ReviewMessage } from "@/components/review-message";
 import { DocPreview } from "@/components/document-preview";
@@ -1653,52 +1654,7 @@ export default function DocumentEditor({ id }: { id: string }) {
         </div>
 
         <aside className="no-print grid h-fit min-w-0 gap-4">
-          <div
-            className="scroll-mt-24 rounded-md border border-border bg-card p-5"
-            id="still-needed-card"
-            data-testid="card-missing"
-          >
-            <p className="eyebrow">Still needed</p>
-            {missing.length ? (
-              <ul className="mt-3 grid gap-1.5 text-sm">
-                {missing.map((m) => (
-                  <li key={m.label}>
-                    {m.selector ? (
-                      <button
-                        type="button"
-                        className="flex w-full items-start gap-2 rounded-md text-left transition-colors hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                        onClick={() => focusEditorTarget(m.selector!)}
-                      >
-                        <span
-                          className="mt-[0.45rem] h-1.5 w-1.5 shrink-0 rounded-full bg-[hsl(var(--ochre))]"
-                          aria-hidden="true"
-                        />
-                        {m.label}
-                      </button>
-                    ) : (
-                      <span className="flex items-start gap-2">
-                        <span
-                          className="mt-[0.45rem] h-1.5 w-1.5 shrink-0 rounded-full bg-[hsl(var(--ochre))]"
-                          aria-hidden="true"
-                        />
-                        {m.label}
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-3 flex items-center gap-2 text-sm">
-                <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" /> Nothing is missing from
-                the details Valo checks. Read the whole document before you use it.
-              </p>
-            )}
-            <p className="hint mt-3">
-              {missing.length
-                ? "Select any item above to jump straight to it. A document saves with details missing; Valo fills nothing in for you."
-                : "A document saves with details missing. Valo fills nothing in for you."}
-            </p>
-          </div>
+          <StillNeededCard missing={missing} onJump={focusEditorTarget} />
           <DocumentRevisionsCard
             revisions={revs.data}
             isLoading={revs.isLoading}
