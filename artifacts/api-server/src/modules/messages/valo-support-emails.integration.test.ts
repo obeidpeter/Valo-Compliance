@@ -10,6 +10,7 @@ import {
   valoSupportEmails,
   valoSupportMessages,
 } from "@workspace/db";
+import { sha256 } from "@workspace/valo-core";
 import { messagesFixture } from "../../test-support/messages-fixture";
 import { guardNestedConnections } from "../../test-support/nested-connection-guard";
 import { readinessQueries } from "../operations/valo-operations";
@@ -159,6 +160,9 @@ test(
           assert.deepEqual(ran, { checked: 1, offered: 1 });
           assert.equal(sender.kept.length, 1);
           const kept = sender.kept[0]!;
+          // The provider's key for an attempt is the email's own, the same on every retry of it.
+          assert.equal(kept.messageId, email!.id);
+          assert.equal(kept.idempotencyKey, `valo-support-email-v1-${sha256(email!.id)}`);
           assert.deepEqual(kept.recipient, { address: typed });
           assert.equal(kept.kind, "access_reply");
           assert.equal(kept.subject, `A reply from Valo support (${first.ack.reference})`);
@@ -432,6 +436,8 @@ test(
           );
           assert.equal(sender.kept.length, 1);
           const kept = sender.kept[0]!;
+          assert.equal(kept.messageId, row.id);
+          assert.equal(kept.idempotencyKey, `valo-support-email-v1-${sha256(row.id)}`);
           assert.deepEqual(kept.recipient, { identityId: first });
           assert.equal(kept.kind, "support_digest");
           assert.equal(kept.subject, "Enquiries waiting for Valo support on 10 Mar 2031");
