@@ -82,7 +82,7 @@ export function reopenedRequest(p: Pick<CustomerAIPreview, "task" | "content">):
   const manualNotes = p.content.blocks
     .filter((block) => /^draft-manual-\d+$/.test(block.id) && block.text.trim())
     .map((block) => ({ text: block.text, send: true }));
-  const hasManualBlocks = p.content.blocks.some((block) => /^draft-manual-/.test(block.id));
+  const hasManualBlocks = p.content.blocks.some((block) => block.id.startsWith("draft-manual-"));
   const notes =
     manualNotes.length > 0 || hasManualBlocks
       ? manualNotes
