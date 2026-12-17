@@ -106,6 +106,7 @@ const REQUEST_FIELD_CASES = [
   "POST /workspace/sales body.contactId",
   "POST /workspace/sales body.lines[].itemId",
   "POST /workspace/sales body.documentId",
+  "POST /workspace/sales body.vendorId",
   "GET /workspace/data-exports query.cursor",
 ] as const;
 
@@ -210,6 +211,7 @@ const PRIVATE_TABLES: Record<string, { cases: readonly string[] } | { reason: st
       "POST /workspace/sales body.contactId",
       "POST /workspace/sales body.lines[].itemId",
       "POST /workspace/sales body.documentId",
+      "POST /workspace/sales body.vendorId",
     ],
   },
   valo_concern_messages: { cases: ["POST /workspace/concerns/{id}/respond"] },
@@ -899,7 +901,11 @@ test(
           return json(reply) as Record<string, { id: string }[]>;
         }
         const contactId = (
-          await save(0, { operation: "save_contact", name: "Synthetic buyer", contactType: "customer" })
+          await save(0, {
+            operation: "save_contact",
+            name: "Synthetic buyer and supplier",
+            contactType: "both",
+          })
         ).contacts![0]!.id;
         const itemId = (
           await save(1, {
@@ -1070,6 +1076,18 @@ test(
               ownerStatus: 200,
               request: (caller, documentId) =>
                 salesRequest(caller, 6, { operation: "link_document", id: saleFor(caller).id, documentId }),
+            },
+            "POST /workspace/sales body.vendorId": {
+              reference: ownerSale.contactId,
+              ownerStatus: 200,
+              request: (caller, vendorId) =>
+                salesRequest(caller, 7, {
+                  operation: "add_expense",
+                  vendorId,
+                  expenseDate: "2025-01-02",
+                  expenseCategory: "supplies",
+                  amountKobo: "50000",
+                }),
             },
             "GET /workspace/data-exports query.cursor": {
               reference: dataExport.id,

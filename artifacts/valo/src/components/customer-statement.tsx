@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { SalesBook } from "@workspace/api-client-react";
+import { hasCashPayment } from "@workspace/valo-core/sales";
 import { formatDay, formatNaira, lagosToday } from "@/lib/format";
 import { downloadCsv, statementToCsv } from "@/lib/sales-csv";
 import { ReviewMessage } from "./review-message";
@@ -45,6 +46,7 @@ export function CustomerStatement({
   const end = until || today;
   const entries = [
     ...[...invoices.values()].map((s) => ({
+      kind: "invoice" as const,
       day: s.issueDate,
       label: "Invoice " + s.reference,
       amount: BigInt(s.totalKobo),
@@ -54,9 +56,10 @@ export function CustomerStatement({
       .filter((p) => !p.voidReason && invoices.has(p.invoiceId))
       .flatMap((p) => {
         const invRef = invoices.get(p.invoiceId)!.reference;
-        const items: { day: string; label: string; amount: bigint; id: string }[] = [];
-        if (BigInt(p.amountKobo) > 0n) {
+        const items: { kind: "cash" | "wht"; day: string; label: string; amount: bigint; id: string }[] = [];
+        if (hasCashPayment(p)) {
           items.push({
+            kind: "cash",
             day: p.paidOn,
             label: "Receipt " + p.receipt + " · " + invRef,
             amount: -BigInt(p.amountKobo),
@@ -64,9 +67,11 @@ export function CustomerStatement({
           });
         }
         if (p.whtWithheldKobo && BigInt(p.whtWithheldKobo) > 0n) {
+          const creditRef = p.whtCreditRef || (!hasCashPayment(p) ? p.receipt : "");
           items.push({
+            kind: "wht",
             day: p.paidOn,
-            label: "WHT credit" + (p.whtCreditRef ? " " + p.whtCreditRef : "") + " · " + invRef,
+            label: "WHT credit" + (creditRef ? " " + creditRef : "") + " · " + invRef,
             amount: -BigInt(p.whtWithheldKobo),
             id: p.id + ":wht",
           });
@@ -79,12 +84,16 @@ export function CustomerStatement({
   const opening = entries.filter((e) => e.day < from).reduce((n, e) => n + e.amount, 0n);
   const periodEntries = entries.filter((e) => e.day >= from);
   let running = opening;
+  let periodInvoiced = 0n,
+    periodReceived = 0n,
+    periodWithheld = 0n;
   const rows = periodEntries.map((e) => {
+    if (e.kind === "invoice") periodInvoiced += e.amount;
+    else if (e.kind === "cash") periodReceived -= e.amount;
+    else periodWithheld -= e.amount;
     running += e.amount;
     return { ...e, running };
   });
-  const periodInvoiced = periodEntries.reduce((n, e) => (e.amount > 0n ? n + e.amount : n), 0n);
-  const periodReceived = periodEntries.reduce((n, e) => (e.amount < 0n ? n - e.amount : n), 0n);
   const balance = running;
   const sender = book.stationery?.heading?.trim() || issuer;
   const note =
@@ -244,6 +253,7 @@ export function CustomerStatement({
               <div className="mt-4 flex flex-wrap justify-between gap-3 text-xs text-muted-foreground">
                 <span>Invoiced {formatNaira(periodInvoiced)}</span>
                 <span>Received {formatNaira(periodReceived)}</span>
+                {periodWithheld > 0n && <span>WHT withheld {formatNaira(periodWithheld)}</span>}
               </div>
             )}
             <div className="mt-4 flex flex-wrap justify-between gap-2 font-semibold">

@@ -68,6 +68,14 @@ test("salesToCsv, paymentsToCsv, expensesToCsv and statementToCsv emit structure
   assert.match(salesCsv, /,1000\.00,100\.00,VAT,67\.50,967\.50,967\.50,0\.00,Net 10,/);
 
   const payCsv = paymentsToCsv({ sales: [sale], payments: [payment] });
+  assert.match(payCsv, /Receipt or WHT credit number/);
+  const creditCsv = paymentsToCsv({
+    sales: [sale],
+    payments: [{ ...payment, receipt: "WHT-2026-0001", amountKobo: "0" }],
+  });
+  assert.match(creditCsv, /WHT-2026-0001,/);
+  assert.match(creditCsv, /,,0\.00,90\.00,WHT-88,/);
+  assert.doesNotMatch(creditCsv, /Bank transfer/);
   assert.match(payCsv, /Bank transfer,877\.50,90\.00,WHT-88,NIP-100,0\.00,Active/);
 
   const expCsv = expensesToCsv([expense]);

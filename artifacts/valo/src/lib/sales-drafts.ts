@@ -7,6 +7,7 @@ import type {
   DocumentInput,
 } from "@workspace/api-client-react";
 import { compileGuidedContent, emptyGuidedData } from "@workspace/valo-core/guided-runtime";
+import { hasCashPayment } from "@workspace/valo-core/sales";
 import { formatNaira } from "./format";
 
 /**
@@ -21,6 +22,9 @@ export function salesDraft(
   style?: DocumentStationery,
   contact?: Pick<BusinessContact, "contact" | "address">,
 ): DocumentInput {
+  if (payment && !hasCashPayment(payment)) {
+    throw new Error("A withholding tax credit alone cannot have a payment receipt.");
+  }
   const reference = payment?.receipt ?? sale.reference;
   const type = payment ? "Payment receipt" : sale.kind === "invoice" ? "Invoice" : "Quotation";
   const data = emptyGuidedData(payment ? "TPL-03" : sale.kind === "invoice" ? "TPL-01" : "TPL-02");
@@ -127,7 +131,7 @@ export function paymentReminderDraft(
   const active = payments.filter((p) => !p.voidReason && p.invoiceId === sale.id);
   const allocations: { reference: string; amountKobo: string }[] = [];
   for (const p of active) {
-    if (BigInt(p.amountKobo) > 0n) {
+    if (hasCashPayment(p)) {
       allocations.push({
         reference: `Receipt ${p.receipt} (${p.reference})`,
         amountKobo: p.amountKobo,

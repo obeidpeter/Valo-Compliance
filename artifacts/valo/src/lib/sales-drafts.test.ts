@@ -126,6 +126,18 @@ test("converting a signed quotation or invoice preserves the design and leaves t
   }
 });
 
+test("WHT alone is a credit in a reminder and cannot generate a receipt, including legacy records", () => {
+  for (const receipt of ["WHT-2026-01", "RCT-2026-01"]) {
+    const credit = { ...deposit, receipt, amountKobo: "0", whtWithheldKobo: "7500", whtCreditRef: "Note-1" };
+    assert.throws(() => salesDraft(invoice, credit, style.heading), /cannot have a payment receipt/);
+    const reminder = paymentReminderDraft(invoice, [credit], style.heading, "2027-01-05", style);
+    const data = guidedDataFromBlocks(reminder.content.blocks)!;
+    assert.deepEqual(data.tables.payments, [
+      { reference: `WHT credit Note-1 (${receipt})`, amountKobo: "7500" },
+    ]);
+  }
+});
+
 test("user-supplied discount, tax, notes, payment method and WHT flow into guided drafts", () => {
   const adjustedInvoice: BusinessSale = {
     ...invoice,

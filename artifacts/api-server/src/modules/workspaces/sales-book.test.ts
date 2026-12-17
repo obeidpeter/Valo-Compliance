@@ -249,6 +249,103 @@ test("draft sales support editing, user-supplied discount/tax/notes, and quote-t
   assert.equal(inv.notes, "Updated tray size.");
 });
 
+test("draft edits require the exact old document link and leave the updated sale ready for a new document", () => {
+  for (const operation of ["new_invoice", "new_quote"]) {
+    const [created] = planSalesChange(book, { ...invoice, operation }, today);
+    const documentId = randomUUID();
+    const linked = GetSalesBookResponse.parse({ ...book, sales: [{ ...created!.details, documentId }] });
+    const edit = {
+      ...invoice,
+      operation: "edit_sale",
+      id: created!.id,
+      reference: "Updated",
+      notes: "New terms",
+    };
+    assert.throws(() => planSalesChange(linked, edit, today), /unlink/);
+    assert.throws(() => planSalesChange(linked, { ...edit, documentId: randomUUID() }, today), /unlink/);
+    const writes = planSalesChange(linked, { ...edit, documentId }, today);
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0]!.kind, "sale");
+    const updated = GetSalesBookResponse.parse({ ...book, sales: [writes[0]!.details] });
+    assert.equal(updated.sales[0]!.id, created!.id);
+    assert.equal(updated.sales[0]!.reference, "Updated");
+    assert.equal(updated.sales[0]!.notes, "New terms");
+    assert.equal(updated.sales[0]!.documentId, undefined);
+    const replacement = randomUUID();
+    const [relink] = planSalesChange(
+      updated,
+      { operation: "link_document", expectedRevision: 1, id: created!.id, documentId: replacement },
+      today,
+    );
+    assert.deepEqual(relink!.details, { ...updated.sales[0], documentId: replacement });
+  }
+});
+
+test("an edited converted invoice keeps its quotation date floor and its own line items", () => {
+  const [quote] = planSalesChange(book, { ...invoice, operation: "new_quote" }, today);
+  const accepted = GetSalesBookResponse.parse({
+    ...book,
+    sales: [{ ...quote!.details, status: "accepted" }],
+  });
+  const convert = { operation: "invoice_quote", expectedRevision: 1, id: quote!.id };
+  assert.throws(() => planSalesChange(accepted, { ...convert, issueDate: "2026-01-30" }, today), /predate/);
+  const writes = planSalesChange(accepted, { ...convert, issueDate: "2026-02-04" }, today);
+  const converted = GetSalesBookResponse.parse({ ...book, sales: writes.map((w) => w.details) });
+  const edit = {
+    ...invoice,
+    operation: "edit_sale",
+    id: writes[1]!.id,
+    lines: [{ description: "More cartons", quantity: "2", unitPriceKobo: "501" }],
+  };
+  assert.throws(() => planSalesChange(converted, { ...edit, issueDate: "2026-01-30" }, today), /predate/);
+  const [updated] = planSalesChange(converted, edit, today);
+  const result = GetSalesBookResponse.parse({ ...book, sales: [updated!.details] }).sales[0]!;
+  assert.equal(result.issueDate, invoice.issueDate);
+  assert.equal(result.quoteId, quote!.id);
+  assert.deepEqual(result.lines, edit.lines);
+  assert.equal(result.totalKobo, "1002");
+});
+
+test("a WHT-only credit settles the balance without issuing or linking a cash receipt and can be reversed", () => {
+  const [write] = planSalesChange(book, { ...invoice, reference: "WHT-2026-0001" }, today);
+  const issued = GetSalesBookResponse.parse({ ...book, sales: [{ ...write!.details, status: "sent" }] });
+  const credit = {
+    operation: "payment",
+    expectedRevision: 1,
+    id: write!.id,
+    reference: "Credit only",
+    amountKobo: "0",
+    whtWithheldKobo: "752",
+    paidOn: today,
+  };
+  assert.throws(() => planSalesChange(issued, { ...credit, paymentMethod: "cash" }, today), /payment method/);
+  assert.throws(() => planSalesChange(issued, { ...credit, whtWithheldKobo: "0" }, today), /positive amount/);
+  const [entry] = planSalesChange(issued, credit, today);
+  const credited = GetSalesBookResponse.parse({ ...issued, payments: [entry!.details] });
+  assert.equal(credited.payments[0]!.receipt, "WHT-2026-0002");
+  const summary = salesSummary(credited, today);
+  assert.equal(summary.outstandingKobo, "0");
+  assert.equal(summary.receivedKobo, "0");
+  assert.equal(summary.whtWithheldKobo, "752");
+  assert.throws(
+    () =>
+      planSalesChange(
+        credited,
+        { operation: "link_document", expectedRevision: 1, id: entry!.id, documentId: randomUUID() },
+        today,
+      ),
+    /cannot have a payment receipt/,
+  );
+  const [reversed] = planSalesChange(
+    credited,
+    { operation: "reverse", expectedRevision: 1, id: entry!.id, reason: "Correction" },
+    today,
+  );
+  const corrected = GetSalesBookResponse.parse({ ...issued, payments: [reversed!.details] });
+  assert.equal(salesSummary(corrected, today).outstandingKobo, "752");
+  assert.equal(salesSummary(corrected, today).receivedKobo, "0");
+});
+
 test("B2B payments with paymentMethod and WHT withheld settle invoices cleanly alongside supplier expenses", () => {
   const supplierId = randomUUID();
   const baseBook = GetSalesBookResponse.parse({

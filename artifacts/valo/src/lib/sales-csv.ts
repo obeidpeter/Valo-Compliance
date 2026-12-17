@@ -1,5 +1,5 @@
 import type { BusinessExpense, BusinessPayment, BusinessSale, SalesBook } from "@workspace/api-client-react";
-import { paymentTotals, saleBalance } from "@workspace/valo-core/sales";
+import { hasCashPayment, paymentTotals, saleBalance } from "@workspace/valo-core/sales";
 
 const FORMULA_TRIGGER = /^[ \t\r\n]*[=+\-@\t\r]/;
 
@@ -116,7 +116,7 @@ export function paymentsToCsv(book: Pick<SalesBook, "sales" | "payments">): stri
       p.receipt,
       sale?.reference ?? "",
       sale?.customer ?? "",
-      p.paymentMethod ? PAYMENT_METHOD_LABELS[p.paymentMethod] : "",
+      hasCashPayment(p) && p.paymentMethod ? PAYMENT_METHOD_LABELS[p.paymentMethod] : "",
       koboDecimal(p.amountKobo),
       koboDecimal(p.whtWithheldKobo ?? "0"),
       p.whtCreditRef ?? "",
@@ -129,7 +129,7 @@ export function paymentsToCsv(book: Pick<SalesBook, "sales" | "payments">): stri
   return csvRows(
     [
       "Date Paid",
-      "Receipt",
+      "Receipt or WHT credit number",
       "Invoice",
       "Customer",
       "Payment Method",

@@ -7,8 +7,8 @@ import type {
   BusinessPaymentPaymentMethod,
 } from "@workspace/api-client-react";
 import { lineTotal } from "@workspace/valo-core/money";
-import { paymentTotals, saleBalance } from "@workspace/valo-core/sales";
-import { formatNaira, lagosToday } from "@/lib/format";
+import { hasCashPayment, paymentTotals, saleBalance } from "@workspace/valo-core/sales";
+import { formatDay, formatNaira, lagosToday } from "@/lib/format";
 import { nairaToKobo, koboToNaira } from "@/lib/checker";
 import { EXPENSE_CATEGORY_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/sales-csv";
 
@@ -103,6 +103,13 @@ export function SalesForm({
   const expense = (book.expenses ?? []).find((e) => e.id === id);
   const newSale = op === "new_invoice" || op === "new_quote";
   const editingSale = op === "edit_sale";
+  const linkedDocument = editingSale ? sale?.documentId : undefined;
+  const sourceQuote =
+    op === "invoice_quote"
+      ? sale
+      : editingSale && sale?.quoteId
+        ? book.sales.find((s) => s.id === sale.quoteId && s.kind === "quotation")
+        : undefined;
   const saleEditor = newSale || editingSale;
   const [lines, setLines] = useState<Line[]>(() =>
     saleEditor && sale && sale.lines.length > 0
@@ -126,6 +133,7 @@ export function SalesForm({
   const [notesInput, setNotesInput] = useState(saleEditor && sale?.notes ? sale.notes : "");
   const [amount, setAmount] = useState("");
   const [whtAmount, setWhtAmount] = useState("");
+  const creditOnly = BigInt(price(whtAmount) ?? "0") > 0n && BigInt(price(amount) ?? "0") === 0n;
   const [expenseAmount, setExpenseAmount] = useState("");
   const [expenseTax, setExpenseTax] = useState("");
   const [expenseVendorId, setExpenseVendorId] = useState("");
@@ -214,7 +222,14 @@ export function SalesForm({
       if (!cost) return fail("Enter a price in naira, using at most two decimal places.");
       change.unitPriceKobo = cost;
     } else if (saleEditor || op === "invoice_quote") {
+      if (linkedDocument) {
+        if (field("unlinkDocument") !== linkedDocument)
+          return fail("Confirm that you want to unlink the previous document.");
+        change.documentId = linkedDocument;
+      }
       change.issueDate = field("issueDate");
+      if (sourceQuote && change.issueDate < sourceQuote.issueDate)
+        return fail("The invoice cannot predate its quotation.");
       const due = field("dueDate");
       if (due && change.issueDate && due < change.issueDate)
         return fail("Choose a due date on or after the issue date.");
@@ -261,7 +276,7 @@ export function SalesForm({
       if (BigInt(wht) > 0n) change.whtWithheldKobo = wht;
       if (whtCreditRef) change.whtCreditRef = whtCreditRef;
       const method = field("paymentMethod");
-      if (method) change.paymentMethod = method as BusinessPaymentPaymentMethod;
+      if (method && BigInt(cash) > 0n) change.paymentMethod = method as BusinessPaymentPaymentMethod;
       change.reference = field("reference");
       change.paidOn = field("paidOn");
     } else if (op === "add_expense") {
@@ -304,9 +319,26 @@ export function SalesForm({
             {sale.customer} · {sale.reference} · {formatNaira(sale.totalKobo)}
           </p>
         )}
+        {linkedDocument && (
+          <label className="flex items-start gap-3 rounded-md border border-border p-3 text-sm">
+            <input className="mt-1" type="checkbox" name="unlinkDocument" value={linkedDocument} required />
+            <span>
+              Unlink the previous document when I save. It will stay in Documents unchanged. I can create a
+              new document from this edited sale.
+            </span>
+          </label>
+        )}
+        {sourceQuote && (
+          <p className="text-sm">
+            The invoice date must be on or after {formatDay(sourceQuote.issueDate)}, the date of quotation{" "}
+            {sourceQuote.reference}.
+          </p>
+        )}
         {payment && (
           <p>
-            {payment.receipt} · {formatNaira(payment.amountKobo)}
+            {payment.receipt}
+            {hasCashPayment(payment) && <> · {formatNaira(payment.amountKobo)} received</>}
+            {payment.whtWithheldKobo && <> · WHT {formatNaira(payment.whtWithheldKobo)}</>}
           </p>
         )}
         {expense && (
@@ -421,7 +453,7 @@ export function SalesForm({
                 required
                 name="issueDate"
                 value={issueDate}
-                min={op === "invoice_quote" ? sale?.issueDate : undefined}
+                min={sourceQuote?.issueDate}
                 onChange={(e) => setIssueDate(e.target.value)}
               />
             </Field>
@@ -689,7 +721,7 @@ export function SalesForm({
                 />
               </Field>
               <Field label="Payment method (optional)">
-                <select name="paymentMethod" className="field" defaultValue="">
+                <select name="paymentMethod" className="field" defaultValue="" disabled={creditOnly}>
                   <option value="">Choose a method</option>
                   {(Object.keys(PAYMENT_METHOD_LABELS) as BusinessPaymentPaymentMethod[]).map((key) => (
                     <option key={key} value={key}>
@@ -730,8 +762,8 @@ export function SalesForm({
               </p>
             </details>
             <p className="text-sm text-muted-foreground">
-              A receipt number is assigned when you save. Recording this will neither collect money nor notify
-              your customer.
+              Money received gets a receipt number. If your customer only deducted withholding tax, leave the
+              amount received blank to record a WHT credit. Valo won’t collect money or notify your customer.
             </p>
           </>
         )}

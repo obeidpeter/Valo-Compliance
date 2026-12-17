@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import type { BusinessPayment, BusinessSale, SalesBook, SalesChange } from "@workspace/api-client-react";
-import { paymentBreakdown, paymentTotals, saleBalance } from "@workspace/valo-core/sales";
+import { hasCashPayment, paymentBreakdown, paymentTotals, saleBalance } from "@workspace/valo-core/sales";
 import { lineTotal } from "@workspace/valo-core/money";
 import { formatNaira, formatDay, lagosToday } from "@/lib/format";
 import { downloadCsv, PAYMENT_METHOD_LABELS, paymentsToCsv, salesToCsv } from "@/lib/sales-csv";
@@ -227,8 +227,8 @@ export function SalesRecords({
             {ready ? "Ready for your first sale" : "Start with a customer"}
           </h2>
           <p className="mt-2 max-w-xl text-muted-foreground">
-            Create a quotation or invoice, record the response and enter payments as they come in. Each
-            payment gets a receipt number.
+            Create a quotation or invoice, record the response and enter payments as they come in. You can
+            also record withholding tax credits.
           </p>
           <button
             type="button"
@@ -489,19 +489,25 @@ export function SalesRecords({
                   <div className="mt-3 border-t border-border pt-3 text-sm" key={p.id}>
                     <p>
                       {formatDay(p.paidOn)} · {p.reference}
-                      {p.paymentMethod ? ` · ${PAYMENT_METHOD_LABELS[p.paymentMethod]}` : ""} ·{" "}
-                      <strong>{formatNaira(p.amountKobo)}</strong>
+                      {hasCashPayment(p) && (
+                        <>
+                          {p.paymentMethod ? ` · ${PAYMENT_METHOD_LABELS[p.paymentMethod]}` : ""} ·{" "}
+                          <strong>{formatNaira(p.amountKobo)}</strong>
+                        </>
+                      )}
                       {p.whtWithheldKobo && BigInt(p.whtWithheldKobo) > 0n
-                        ? ` + WHT ${formatNaira(p.whtWithheldKobo)}${p.whtCreditRef ? ` (${p.whtCreditRef})` : ""}`
+                        ? ` ${hasCashPayment(p) ? "+" : "·"} WHT ${formatNaira(p.whtWithheldKobo)}${p.whtCreditRef ? ` (${p.whtCreditRef})` : ""}`
                         : ""}
                     </p>
                     <p className="mt-1">
-                      Receipt {p.receipt}
+                      {hasCashPayment(p) ? "Receipt" : "WHT credit"} {p.receipt}
                       {p.voidReason ? " · Reversed · " + p.voidReason : ""}
                     </p>
                     {!p.voidReason && (
                       <div className="no-print mt-3 flex flex-wrap gap-2">
-                        <DraftAction kind="receipt" id={p.documentId} create={() => create(s, p)} />
+                        {hasCashPayment(p) && (
+                          <DraftAction kind="receipt" id={p.documentId} create={() => create(s, p)} />
+                        )}
                         <button
                           type="button"
                           className="btn btn-ghost btn-sm"

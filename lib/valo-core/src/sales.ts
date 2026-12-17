@@ -22,6 +22,11 @@ type Expense = {
   voidReason?: string | undefined;
 };
 
+/** Older WHT-only entries may have a receipt number. Only money received can support a receipt. */
+export function hasCashPayment(payment: Pick<Payment, "amountKobo">) {
+  return BigInt(payment.amountKobo) > 0n;
+}
+
 /** Cash received, WHT withheld, and combined settled total per invoice (excluding reversed entries). */
 export function paymentBreakdown(payments: readonly Payment[]) {
   const breakdown = new Map<string, { cash: bigint; wht: bigint; settled: bigint }>();

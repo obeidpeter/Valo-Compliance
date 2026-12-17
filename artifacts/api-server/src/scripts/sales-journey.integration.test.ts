@@ -173,6 +173,44 @@ test(
       } finally {
         await api.closePage(desktop.close);
       }
+      const statementView = await open(390);
+      try {
+        const page = statementView.page;
+        await ready(page);
+        const row = page.getByTestId("sales-record");
+        await row.locator(":scope > summary").click();
+        const form = page.getByTestId("sales-form");
+        const record = async (cash: string, withheld: string, ref: string) => {
+          await row.getByRole("button", { name: "Record payment", exact: true }).click();
+          if (cash) await form.getByLabel("Amount received").fill(cash);
+          await form.getByLabel("Payment reference").fill(ref);
+          await form.getByText("Withholding tax (WHT) deducted by customer", { exact: false }).click();
+          await form.getByLabel("WHT deducted").fill(withheld);
+          if (!cash) await expect(form.getByLabel("Payment method")).toBeDisabled();
+          await form.getByTestId("sales-save").click();
+          await expect(row).toContainText(ref);
+        };
+        await record("10000", "1000", "Mixed deposit");
+        await record("", "4000", "Withholding only");
+        await expect(row).toContainText("WHT credit WHT-");
+        await expect(row).toContainText("Outstanding ₦30,001.50");
+        await expect(row.getByRole("link", { name: "Open receipt" })).toHaveCount(1);
+        await expect(row.getByRole("button", { name: "Create editable receipt" })).toHaveCount(1);
+        await expect(row.getByRole("button", { name: "Reverse entry" })).toHaveCount(3);
+        await row.getByRole("button", { name: "Customer statement" }).click();
+        const statement = page.getByTestId("customer-statement");
+        await expect(statement.getByText("Received ₦40,000.00", { exact: true })).toBeVisible();
+        await expect(statement.getByText("WHT withheld ₦5,000.00", { exact: true })).toBeVisible();
+        await expect(statement.getByText("Outstanding", { exact: true }).locator("..")).toContainText(
+          "₦30,001.50",
+        );
+        await expect(statement.getByText(/^WHT credit/)).toHaveCount(2);
+        await expect(statement.getByText(/^Receipt /)).toHaveCount(2);
+        assert.deepEqual([...statementView.errors, ...statementView.unknown, ...api.refused()], []);
+        assert.equal(api.made.length, 0);
+      } finally {
+        await api.closePage(statementView.close);
+      }
     } finally {
       if (previous === undefined) delete process.env.VALO_TRUSTED_ORIGIN;
       else process.env.VALO_TRUSTED_ORIGIN = previous;

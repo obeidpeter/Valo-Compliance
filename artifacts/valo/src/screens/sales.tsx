@@ -246,7 +246,9 @@ export default function SalesPage() {
       dismiss(record);
       setNotice(
         payload.operation === "payment"
-          ? "Payment recorded. The receipt is in the invoice’s payment history."
+          ? payload.amountKobo === "0"
+            ? "WHT credit recorded in the invoice’s payment history. No receipt was issued."
+            : "Payment recorded. The receipt is in the invoice’s payment history."
           : payload.operation === "save_contact"
             ? "Contact saved. You can use it in a new document."
             : payload.operation === "add_expense"
@@ -254,7 +256,9 @@ export default function SalesPage() {
               : payload.operation === "void_expense"
                 ? "Expense voided and removed from totals."
                 : payload.operation === "edit_sale"
-                  ? "Draft changes saved."
+                  ? payload.documentId
+                    ? "Draft changes saved. The previous document was unlinked and remains in Documents."
+                    : "Draft changes saved."
                   : "Saved to your sales records.",
       );
       if (payload.operation === "save_item") setView("items");

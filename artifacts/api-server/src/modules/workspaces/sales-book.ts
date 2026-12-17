@@ -4,7 +4,13 @@ import type { z } from "zod";
 import type { db, valoBusinessRecords } from "@workspace/db";
 import { ChangeSalesBookBody, GetSalesBookResponse } from "@workspace/api-zod";
 import { lineTotal } from "@workspace/valo-core/money";
-import { paymentTotals, saleBalance, salesSummary, validLogoPixels } from "@workspace/valo-core/sales";
+import {
+  hasCashPayment,
+  paymentTotals,
+  saleBalance,
+  salesSummary,
+  validLogoPixels,
+} from "@workspace/valo-core/sales";
 import { calendarDate } from "../../lib/valo-validation";
 import { ValoProblem } from "../../platform/valo-problem";
 import {
@@ -167,7 +173,13 @@ function createSale(book: Book, c: Change, from?: Sale, editing?: Sale): Sale {
     calendarDate(issueDate) && (!dueDate || (calendarDate(dueDate) && dueDate >= issueDate)),
     "Check the dates. A due date cannot come before the issue date.",
   );
-  check(!from || issueDate >= from.issueDate, "The invoice cannot predate its quotation.");
+  // When editing, check the same quotation without overwriting the user's new line items.
+  const sourceQuote =
+    from ??
+    (editing?.quoteId
+      ? exists(book.sales.find((s) => s.id === editing.quoteId && s.kind === "quotation"))
+      : undefined);
+  check(!sourceQuote || issueDate >= sourceQuote.issueDate, "The invoice cannot predate its quotation.");
   const source = from?.lines ?? c.lines;
   check(source?.length, "Add an item to the sale.");
   const activeItems = from ? null : new Set(book.items.filter((i) => !i.archived).map((i) => i.id));
@@ -228,7 +240,6 @@ function createSale(book: Book, c: Change, from?: Sale, editing?: Sale): Sale {
     totalKobo: String(total),
     status: "draft",
     ...(editing?.quoteId ? { quoteId: editing.quoteId } : from ? { quoteId: from.id } : {}),
-    ...(editing?.documentId ? { documentId: editing.documentId } : {}),
   };
 }
 
@@ -360,6 +371,10 @@ export function planSalesChange(
     const record = exists(payment ?? book.sales.find((s) => s.id === c.id));
     check(c.documentId && !record.documentId, "Choose an unlinked record and a saved document.");
     check(
+      !payment || hasCashPayment(payment),
+      "A withholding tax credit alone cannot have a payment receipt.",
+    );
+    check(
       !record.voidReason && (!("status" in record) || record.status !== "void"),
       "Voided records cannot be linked.",
     );
@@ -374,6 +389,12 @@ export function planSalesChange(
   const sale = exists(book.sales.find((s) => s.id === c.id));
   if (operation === "edit_sale") {
     check(sale.status === "draft", "Only a draft quotation or invoice can be edited.");
+    // An edit creates a new snapshot. The caller must acknowledge the exact link being removed.
+    // The saved document and its revision history are independent of this sales record.
+    check(
+      c.documentId === sale.documentId,
+      "Confirm that you want to unlink the previous document before editing this draft.",
+    );
     return [entry("sale", createSale(book, c, undefined, sale))];
   }
   function update(status: Sale["status"]) {
@@ -424,6 +445,7 @@ export function planSalesChange(
     "Enter a positive amount (including any withholding tax deducted) no higher than the unpaid balance.",
   );
   const whtCreditRef = c.whtCreditRef?.trim() ?? "";
+  check(cash > 0n || !c.paymentMethod, "Choose a payment method only when money was received.");
   check(!whtCreditRef || wht > 0n, "Enter a withholding tax amount before adding a credit note reference.");
   const paidOn = required(c.paidOn, "the date received");
   check(
@@ -439,7 +461,7 @@ export function planSalesChange(
   const takenReceipts = takenReferences(book);
   let receipt: string;
   do {
-    receipt = "RCT-" + paidOn.slice(0, 4) + "-" + String(n++).padStart(4, "0");
+    receipt = (cash > 0n ? "RCT-" : "WHT-") + paidOn.slice(0, 4) + "-" + String(n++).padStart(4, "0");
   } while (takenReceipts.has(normalizeRef(receipt)));
   const value = {
     id: randomUUID(),
