@@ -836,6 +836,37 @@ async function checkoutOrder(
     return order;
   });
 }
+/** The order's purchase receipt in the outbox, if it has one. */
+async function receiptOutbox(tx: Tx, orderId: string) {
+  const [receipt] = await tx
+    .select()
+    .from(valoPurchaseOutbox)
+    .where(and(eq(valoPurchaseOutbox.orderId, orderId), eq(valoPurchaseOutbox.kind, "purchase_receipt")));
+  return receipt;
+}
+/** PAY-005: the order's grant of each of these editions, once. A settlement and a repair grant alike. */
+function grantEditions(tx: Tx, order: typeof valoOrders.$inferSelect, editions: string[]) {
+  return tx
+    .insert(valoEntitlements)
+    .values(
+      editions.map((edition) => ({
+        id: randomUUID(),
+        workspaceId: order.workspaceId,
+        orderId: order.id,
+        contentVersionId: edition,
+      })),
+    )
+    .onConflictDoNothing();
+}
+/** Owes the order's receipt message to whoever placed it, in the caller's transaction. */
+function oweReceiptMessage(tx: Tx, order: typeof valoOrders.$inferSelect) {
+  return queueMessage(tx, {
+    workspaceId: order.workspaceId,
+    kind: "purchase_receipt",
+    recipientIdentityId: order.requestedBy,
+    subjectId: order.id,
+  });
+}
 /** Called ONLY with schema-validated data obtained by the server's verify API adapter.
  * Callback/status and durable webhook workers converge on this locked transaction. */
 export async function settleVerifiedOrder(id: string, data: VerifiedTransaction, actor?: WorkspaceActor) {
@@ -888,28 +919,13 @@ export async function settleVerifiedOrder(id: string, data: VerifiedTransaction,
     );
     if (status === "verified_success") {
       // PAY-005: one grant for each edition the order grants, a bundle's for each of its templates, once.
-      await tx
-        .insert(valoEntitlements)
-        .values(
-          orderEditions(order.line).map((edition) => ({
-            id: randomUUID(),
-            workspaceId: order.workspaceId,
-            orderId: id,
-            contentVersionId: edition,
-          })),
-        )
-        .onConflictDoNothing();
+      await grantEditions(tx, order, orderEditions(order.line));
       await tx
         .insert(valoPurchaseOutbox)
         .values({ id: randomUUID(), workspaceId: order.workspaceId, orderId: id })
         .onConflictDoNothing();
       // The receipt message, to whoever placed the order (docs/architecture/messages.md, part 5).
-      await queueMessage(tx, {
-        workspaceId: order.workspaceId,
-        kind: "purchase_receipt",
-        recipientIdentityId: order.requestedBy,
-        subjectId: id,
-      });
+      await oweReceiptMessage(tx, order);
     }
     if (status === "reversed")
       await tx.update(valoEntitlements).set({ status: "suspended" }).where(eq(valoEntitlements.orderId, id));
@@ -955,10 +971,7 @@ export async function purchaseReceiptOrder(actor: WorkspaceActor, id: string) {
 export async function purchaseReceipt(actor: WorkspaceActor, id: string) {
   return db.transaction(async (tx) => {
     const order = await receiptOrder(tx, actor, id);
-    const [delivery] = await tx
-      .select()
-      .from(valoPurchaseOutbox)
-      .where(and(eq(valoPurchaseOutbox.orderId, id), eq(valoPurchaseOutbox.kind, "purchase_receipt")));
+    const delivery = await receiptOutbox(tx, id);
     return {
       ...(await presentOrder(tx, order)),
       notice: orderWords(testOrders()).receiptNotice,
@@ -981,10 +994,7 @@ async function repairVerifiedFulfilment(
   const missing = orderEditions(order.line).filter(
     (edition) => !grants.some((grant) => grant.edition === edition),
   );
-  const [receipt] = await tx
-    .select()
-    .from(valoPurchaseOutbox)
-    .where(and(eq(valoPurchaseOutbox.orderId, order.id), eq(valoPurchaseOutbox.kind, "purchase_receipt")));
+  const receipt = await receiptOutbox(tx, order.id);
   let repaired = false;
   if (missing.length) {
     const [refund] = await tx
@@ -998,17 +1008,7 @@ async function repairVerifiedFulfilment(
       .where(eq(valoPaymentDisputes.orderId, order.id))
       .limit(1);
     if (!refund && !dispute) {
-      await tx
-        .insert(valoEntitlements)
-        .values(
-          missing.map((edition) => ({
-            id: randomUUID(),
-            workspaceId: order.workspaceId,
-            orderId: order.id,
-            contentVersionId: edition,
-          })),
-        )
-        .onConflictDoNothing();
+      await grantEditions(tx, order, missing);
       repaired = true;
     }
   }
@@ -1024,13 +1024,7 @@ async function repairVerifiedFulfilment(
       })
       .onConflictDoNothing();
     // A recovered synthetic receipt stays held, so it owes no message.
-    if (receiptStatus === "pending")
-      await queueMessage(tx, {
-        workspaceId: order.workspaceId,
-        kind: "purchase_receipt",
-        recipientIdentityId: order.requestedBy,
-        subjectId: order.id,
-      });
+    if (receiptStatus === "pending") await oweReceiptMessage(tx, order);
     repaired = true;
   }
   if (repaired) await audit(tx, order.workspaceId, actorId, "payment.fulfilment_repaired", order.id);
@@ -1085,10 +1079,7 @@ export async function recoverSyntheticPurchaseReceipt(id: string) {
         ),
         { code: "SYNTHETIC_RECEIPT_INELIGIBLE", blockers },
       );
-    const [prior] = await tx
-      .select()
-      .from(valoPurchaseOutbox)
-      .where(and(eq(valoPurchaseOutbox.orderId, id), eq(valoPurchaseOutbox.kind, "purchase_receipt")));
+    const prior = await receiptOutbox(tx, id);
     if (prior)
       return {
         repaired: false,
@@ -1102,10 +1093,7 @@ export async function recoverSyntheticPurchaseReceipt(id: string) {
       "service:synthetic-receipt-recovery",
       "held_synthetic_recovery",
     );
-    const [receipt] = await tx
-      .select()
-      .from(valoPurchaseOutbox)
-      .where(and(eq(valoPurchaseOutbox.orderId, id), eq(valoPurchaseOutbox.kind, "purchase_receipt")));
+    const receipt = await receiptOutbox(tx, id);
     if (!receipt) throw Error("PURCHASE_RECEIPT_MISSING_AFTER_SHARED_REPAIR");
     await audit(
       tx,
