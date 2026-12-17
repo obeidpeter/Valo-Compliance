@@ -26,10 +26,10 @@ The requirements, verbatim from the specification:
   refuses to start.
 - **The production gate** (`platform/production-gate.ts`) is switched by `NODE_ENV=production` alone: it answers
   `GET /api/healthz` and 503 to everything else, before identity, the webhooks and every router.
-- **152 files guard on the runtime**: 83 in the API's own code, 57 operator scripts (none of them in the
-  API image), 5 in the web app, 6 host scripts and 1 in `lib/valo-core`. Most call
-  `assertDevelopmentRuntime` (`platform/valo-development-runtime.ts`) when used; a few wrap it, and a few
-  compare `NODE_ENV` themselves.
+- **152 files guard on the runtime**: 83 in the API's own code, 57 operator scripts (one of them, the
+  export retention inventory, in the API image), 5 in the web app, 6 host scripts and 1 in
+  `lib/valo-core`. Most call `assertDevelopmentRuntime` (`platform/valo-development-runtime.ts`) when
+  used; a few wrap it, and a few compare `NODE_ENV` themselves.
 - **Nothing can be published outside development.** The publisher (`developmentPublicationOnly`), the
   staff library, the owner's sign-offs (`asDevelopmentOwner`) and the three publication policies are each
   limited to development, and the database's publication roles are the development ones
@@ -83,7 +83,7 @@ keeps everything it has today.
 
 | Capability | What it covers | Development | Staging | Production |
 | --- | --- | --- | --- | --- |
-| Development tooling | the 57 operator scripts, the schema push, the development backup cycle, the development migration appliers, the crash harness, `/api/development/*` | yes | no | no |
+| Development tooling | the operator scripts outside the API image, the schema push, the development backup cycle, the development migration appliers, the crash harness, `/api/development/*` | yes | no | no |
 | Customer features | reading the catalogue, saved templates, documents, files and exports, the workspace's data download, tasks and reminders, support, the requirements check | yes | yes | after the launch change |
 | Privacy | starting, resuming and reconciling an erasure | yes | the owner's decision (below) | from the launch change, before any customer signs up |
 | Payments | checkout, payment events, refunds, disputes and reconciliation | test mode | test mode | live, only after the owner approves live payments |
@@ -238,7 +238,11 @@ built preflight's refusal of the other profile; the supervisor's modes and gates
   guards that read `NODE_ENV` as they always have until slice 2b gives each its capability: the
   development pages, the reconciliation of erased files, the operational jobs' schedule, the stand-in
   sender and the development site's address over http. A listed file that no longer reads the profile
-  comes off the list. The operator scripts, outside the API image, and the web app keep their own checks.
+  comes off the list. The operator scripts and the web app keep their own checks. (This said the scripts
+  were all outside the API image, but the image holds some of them. Since 17 December 2026 this rule and
+  `deployment-marker` also read the operator commands the image holds, as its build names them, and the
+  list names the four that check their own profile: the empty database's bootstrap, the preflight, the
+  host's checks and the export retention inventory.)
 
 Tests: the table's (development keeps every capability and production none; until staging is given
 one, each is allowed exactly where development's own check allows it; settings that name no profile

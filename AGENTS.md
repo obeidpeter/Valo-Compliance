@@ -384,8 +384,9 @@ A citation never accepts a requirement.
   asks for a capability of the profile (`allows` or `assertCapability`,
   `platform/profile-capabilities.ts`), whose table says which profile has each, and production none but
   the launch capabilities, and those only once the owner has approved the launch; the
-  `profile-capability` repository rule refuses any other check of the profile there; the operator
-  scripts and the web app keep their own checks. Production mode serves only `/api/healthz` until the
+  `profile-capability` repository rule refuses any other check of the profile there, the operator
+  commands the API image holds included; the other operator scripts and the web app keep their own
+  checks. Production mode serves only `/api/healthz` until the
   owner approves the launch (`docs/architecture/launch-change.md`): `LAUNCH_APPROVAL`
   (`lib/valo-core/src/launch-approval.ts`) stays null until the owner approves the exact text of
   `docs/valo/launch-checklist.md`, and then names the day and that file's SHA-256, which a test checks.
