@@ -25,6 +25,12 @@ export const COVERAGE_AREAS = {
     title: "payment",
     sources: [
       api("modules/commerce/valo-commerce.ts"),
+      // Split from valo-commerce.ts, which re-exports their public names: the order records the others
+      // share, the catalogue and purchases, settlement and receipts, and the payment events.
+      api("modules/commerce/valo-commerce-records.ts"),
+      api("modules/commerce/valo-commerce-catalogue.ts"),
+      api("modules/commerce/valo-commerce-settlement.ts"),
+      api("modules/commerce/valo-commerce-events.ts"),
       api("modules/commerce/checkout-editions.ts"),
       api("modules/commerce/premium-prices.ts"),
       // The checks that the owner's prices, bundles and refund policy share.
