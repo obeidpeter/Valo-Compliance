@@ -1,5 +1,6 @@
 import { Client } from "pg";
 import { inspectExportRetention, proposeExportRetention } from "../lib/valo-export-retention-inventory";
+import { deploymentMarked } from "../platform/valo-development-runtime";
 import { environment, setting } from "../platform/settings";
 let client: Client | undefined;
 try {
@@ -11,10 +12,7 @@ try {
     !["development", "production"].includes(setting("NODE_ENV") ?? "")
   )
     throw Error("RETENTION_INSPECTION_USAGE_REQUIRED");
-  if (
-    setting("NODE_ENV") === "development" &&
-    Object.entries(environment()).some(([key, value]) => key.startsWith("REPLIT_DEPLOYMENT") && value)
-  )
+  if (setting("NODE_ENV") === "development" && deploymentMarked(environment()))
     throw Error("RETENTION_INSPECTION_CONTEXT_INVALID");
   if (!setting("DATABASE_URL")) throw Error("RETENTION_DATABASE_REQUIRED");
   client = new Client({
