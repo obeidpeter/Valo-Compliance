@@ -83,6 +83,7 @@ const groups = [
     ],
     paths: [
       "artifacts/valo/src/screens/document-editor.tsx",
+      "artifacts/valo/src/components/document-editor-panels.tsx",
       "artifacts/valo/src/components/financial-fields.tsx",
       "artifacts/valo/src/lib/use-unsaved-navigation.ts",
       "artifacts/valo/src/components/unsaved-navigation-dialog.tsx",
@@ -440,6 +441,7 @@ const groups = [
       "artifacts/valo/src/screens/contact.tsx",
       "artifacts/valo/src/screens/account.tsx",
       "artifacts/valo/src/public-screens/resources.tsx",
+      "artifacts/valo/src/public-screens/resource-detail.tsx",
       "artifacts/valo/src/screens/staff.tsx",
     ],
     record: customerExperience,
