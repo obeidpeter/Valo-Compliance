@@ -2962,6 +2962,35 @@ test("an invoice started from its questions lists what it still needs by each qu
 });
 
 // EDT-005: "Highlight unresolved fields, inconsistent dates and missing party details."
+test("each line of what a document still needs goes to its answer: pressing a question's line, or a table's row and column, puts the focus in that answer, and from the preview goes back to editing first", async () => {
+  const spec = GUIDED_SPECS_V1["TPL-01"];
+  const field = spec.fields.find((f) => f.required && !f.when)!;
+  const table = spec.tables[0]!;
+  const column = table.columns.find((c) => c.required && !c.when)!;
+  const cell = `${table.label}, row 1: ${column.label.replace("whole kobo", "naira")}`;
+  const { page, errors, unknown, close } = await desktop(`/workspace/documents/${DOCUMENT}`, unanswered);
+  try {
+    await ready(page);
+    const needed = page.getByTestId("card-missing");
+    await needed.getByRole("button", { name: field.label, exact: true }).click();
+    await expect(page.locator(`#g-${field.id}`)).toBeFocused();
+    await needed.getByRole("button", { name: cell, exact: true }).click();
+    await expect(page.locator(`#gt-${table.id}-0-${column.id}`)).toBeFocused();
+    // The list stays beside the preview, and a line pressed there opens the questions again.
+    const edit = page.getByRole("tab", { name: "Edit", exact: true });
+    await page.getByRole("tab", { name: "Preview", exact: true }).click();
+    await expect(edit).toHaveAttribute("aria-selected", "false");
+    await needed.getByRole("button", { name: field.label, exact: true }).click();
+    await expect(edit).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator(`#g-${field.id}`)).toBeFocused();
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unknown, []);
+  } finally {
+    await close();
+  }
+});
+
+// EDT-005: "Highlight unresolved fields, inconsistent dates and missing party details."
 test("a new form is not marked as wrong: each unanswered question is marked as still needed, shown as a mistake only once the customer has been to it and left it empty, and a wrong answer is shown as soon as it is given", async () => {
   const spec = GUIDED_SPECS_V1["TPL-01"];
   const sent: { title: string; content: unknown }[] = [];
@@ -3872,6 +3901,153 @@ test("'Make another like this' starts a new document with the saved one's detail
     await expect(page.locator("#g-issuerName")).toHaveValue("Synthetic Trading Ltd");
     await expect(page.locator("#g-documentNumber")).toHaveValue("");
     await expect(page.getByTestId("mark-needed-g-documentNumber")).toHaveText("Still needed");
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unknown, []);
+  } finally {
+    await close();
+  }
+});
+
+// The details of the customer's earlier documents are offered for reuse and filled in only when
+// chosen: a sender's details into the sender's questions, a repeat customer's into the customer's.
+test("an invoice started from its questions offers the sender and customer details of earlier documents: the chosen sender fills the sender's questions and says so, the chosen customer fills the customer's, and the save sends them as the invoice's answers", async () => {
+  const spec = GUIDED_SPECS_V1["TPL-01"];
+  const named = (...ids: string[]) => ids.map((id) => spec.fields.find((f) => f.id === id)!.label).join(", ");
+  /** An earlier invoice made from its questions, saved with these answers. */
+  const earlier = (n: number, title: string, values: Record<string, string>) => {
+    const data = emptyGuidedData("TPL-01");
+    Object.assign(data.values, values);
+    return {
+      ...invoice(2),
+      id: `00000000-0000-4000-8000-00000000d00${n}`,
+      revisionId: `00000000-0000-4000-8000-00000000f1${n}0`,
+      title,
+      content: compileGuidedContent(data),
+    };
+  };
+  const first = earlier(3, "Synthetic invoice for Synthetic Customer Enterprises", {
+    issuerName: "Synthetic Trading Ltd",
+    issuerAddress: "14 Synthetic Way, Ikeja, Lagos",
+    paymentInstructions: "Bank transfer to Synthetic Bank, 0000000000",
+    recipientName: "Synthetic Customer Enterprises",
+    recipientAddress: "9 Sample Crescent, Yaba, Lagos",
+    documentNumber: "INV-0005",
+  });
+  const second = earlier(4, "Synthetic invoice for Beta Logistics", {
+    issuerName: "Synthetic Studio Ltd",
+    issuerAddress: "2 Example Close, Lekki, Lagos",
+    paymentInstructions: "Bank transfer to Synthetic Bank, 1111111111",
+    recipientName: "Beta Logistics Ltd",
+    recipientAddress: "5 Fixture Road, Apapa, Lagos",
+    documentNumber: "INV-0006",
+  });
+  // No sender's details, and the first one's customer again, written in capitals.
+  const third = earlier(5, "Synthetic invoice with no sender", {
+    recipientName: "SYNTHETIC CUSTOMER ENTERPRISES",
+    recipientAddress: "9 Sample Crescent, Yaba, Lagos",
+  });
+  type Sent = { title: string; content: { blocks: Parameters<typeof guidedDataFromBlocks>[0] } };
+  const sent: Sent[] = [];
+  const stubs = except({
+    [`GET /workspace/documents`]: api.ListDocumentsResponse.parse([invoice(3), first, second, third]),
+    [`GET /workspace/documents/${DOCUMENT}`]: api.GetDocumentResponse.parse(invoice(3)),
+    [`GET /workspace/documents/${DOCUMENT}/revisions`]: api.ListDocumentRevisionsResponse.parse([
+      invoice(3),
+      invoice(2),
+    ]),
+  });
+  const saving: Api = async (route, method, path, query) => {
+    if (method === "PATCH" && path === `/workspace/documents/${DOCUMENT}`) {
+      sent.push(route.request().postDataJSON() as Sent);
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(
+          api.SaveDocumentResponse.parse({ ...invoice(3 + sent.length), ...sent.at(-1), id: DOCUMENT }),
+        ),
+      });
+    } else await stubs(route, method, path, query);
+  };
+  const { page, errors, unknown, close } = await desktop(`/workspace/documents/${DOCUMENT}`, saving);
+  try {
+    await ready(page);
+    const bar = page.getByTestId("bar-reuse-issuer"),
+      senders = page.getByTestId("select-reuse-issuer"),
+      customers = page.getByTestId("select-reuse-customer"),
+      notice = page.getByTestId("status-reuse-issuer");
+    await expect(bar).toContainText("Reuse saved details");
+    await expect(bar).toContainText(
+      "Fill your sender details or a repeat customer from earlier documents without retyping. References, dates, and amounts stay untouched.",
+    );
+    // Each earlier document with a sender's details is offered by its title, the first chosen; one
+    // with none is not offered. A repeat customer is offered once, with the first line of the address.
+    await expect(senders.locator("option")).toHaveText([first.title, second.title]);
+    await expect(senders).toHaveValue(first.id);
+    await expect(page.getByTestId("bar-reuse-customer")).toBeVisible();
+    await expect(customers.locator("option")).toHaveText([
+      "Synthetic Customer Enterprises — 9 Sample Crescent, Yaba, Lagos",
+      "Beta Logistics Ltd — 5 Fixture Road, Apapa, Lagos",
+    ]);
+    // Nothing is filled until the customer asks.
+    await expect(page.locator("#g-issuerName")).toHaveValue("");
+    await expect(page.locator("#g-recipientName")).toHaveValue("");
+    await expect(notice).toHaveCount(0);
+
+    // The chosen sender fills the sender's questions and no other, and the bar says what it filled.
+    await senders.selectOption({ label: second.title });
+    await expect(senders).toHaveValue(second.id);
+    await page.getByTestId("button-apply-reuse-issuer").click();
+    await expect(page.locator("#g-issuerName")).toHaveValue("Synthetic Studio Ltd");
+    await expect(page.locator("#g-issuerAddress")).toHaveValue("2 Example Close, Lekki, Lagos");
+    await expect(page.locator("#g-paymentInstructions")).toHaveValue(
+      "Bank transfer to Synthetic Bank, 1111111111",
+    );
+    await expect(page.locator("#g-recipientName")).toHaveValue("");
+    await expect(page.locator("#g-documentNumber")).toHaveValue("");
+    await expect(notice).toHaveText(
+      `Filled ${named("issuerName", "issuerAddress", "paymentInstructions")} from "${second.title}". Review these details before downloading.`,
+    );
+
+    // The chosen customer fills the customer's questions, and the sender's stay as they were.
+    await customers.selectOption({ label: "Beta Logistics Ltd — 5 Fixture Road, Apapa, Lagos" });
+    await page.getByTestId("button-apply-reuse-customer").click();
+    await expect(page.locator("#g-recipientName")).toHaveValue("Beta Logistics Ltd");
+    await expect(page.locator("#g-recipientAddress")).toHaveValue("5 Fixture Road, Apapa, Lagos");
+    await expect(page.locator("#g-issuerName")).toHaveValue("Synthetic Studio Ltd");
+    await expect(notice).toHaveText(
+      `Filled ${named("recipientName", "recipientAddress")} for "Beta Logistics Ltd". Review before downloading.`,
+    );
+
+    // The save sends them as the invoice's own answers; its reference and its dates stay empty.
+    const answered = (): Record<string, string> =>
+      sent.length ? guidedDataFromBlocks(sent.at(-1)!.content.blocks)!.values : {};
+    await expect.poll(() => answered().recipientName, { timeout: 15_000 }).toBe("Beta Logistics Ltd");
+    await expect(page.getByTestId("status-save")).toHaveText(`Saved · version ${3 + sent.length}`);
+    const values = answered();
+    assert.deepEqual(
+      Object.fromEntries(
+        [
+          "issuerName",
+          "issuerAddress",
+          "paymentInstructions",
+          "recipientName",
+          "recipientAddress",
+          "documentNumber",
+          "issueDate",
+          "dueDate",
+        ].map((id) => [id, values[id]]),
+      ),
+      {
+        issuerName: "Synthetic Studio Ltd",
+        issuerAddress: "2 Example Close, Lekki, Lagos",
+        paymentInstructions: "Bank transfer to Synthetic Bank, 1111111111",
+        recipientName: "Beta Logistics Ltd",
+        recipientAddress: "5 Fixture Road, Apapa, Lagos",
+        documentNumber: "",
+        issueDate: "",
+        dueDate: "",
+      },
+    );
     assert.deepEqual(errors, []);
     assert.deepEqual(unknown, []);
   } finally {
@@ -7061,6 +7237,120 @@ test("undo and redo step back and forward through the editor's changes, with the
     assert.deepEqual(errors, []);
     assert.deepEqual(unknown, []);
   } finally {
+    await close();
+  }
+});
+
+// EDT-003: "Support section-level text editing, undo, preview and a clear draft status." On a phone
+// the editor keeps a bar of its own at the foot of the screen.
+test("on a phone, the editor's bar switches between editing and the preview and says which, saves what is on the screen at once and once, and applies amounts typed and not applied", async () => {
+  const server = documentServer();
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  let saves = 0;
+  const { page, errors, unknown, close } = await phone(
+    `/workspace/documents/${DOCUMENT}`,
+    async (route, method, path, query) => {
+      // The first save, the one the bar's button sends, stays on its way until the test lets it finish.
+      if (method === "PATCH" && ++saves === 1) await held;
+      await server.serve(route, method, path, query);
+    },
+  );
+  try {
+    await ready(page);
+    // With motion reduced the site does not scroll smoothly, so the bar's buttons are pressed with the
+    // page at rest, not while it is still on its way to the box just typed in.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const bar = page.getByTestId("bar-mobile-editor"),
+      toggle = bar.getByTestId("button-mobile-toggle-preview"),
+      apply = bar.getByTestId("button-mobile-apply-financial"),
+      save = bar.getByTestId("button-mobile-save"),
+      status = page.getByTestId("status-save"),
+      title = page.getByTestId("input-title");
+    await expect(bar).toBeVisible();
+    await expect(bar).toHaveAttribute("aria-label", "Quick document actions");
+    await expect(bar.getByTestId("link-mobile-export")).toHaveAttribute("href", "#private-exports");
+    // With everything saved the bar offers neither to save nor to apply.
+    await expect(status).toHaveText("Saved · version 3");
+    await expect(save).toHaveCount(0);
+    await expect(apply).toHaveCount(0);
+
+    // Its first button opens the preview and then says it leads back; pressed again, it returns to
+    // editing.
+    await expect(toggle).toHaveText("Preview");
+    await toggle.click();
+    await expect(toggle).toHaveText("Back to edit");
+    await expect(page.getByTestId("tab-preview")).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#editor-preview-panel")).toBeVisible();
+    await expect(page.locator("#editor-edit-panel")).toBeHidden();
+    await expect(page.getByTestId("preview-doc")).toBeVisible();
+    await expect(page.getByTestId("input-field-notes")).toHaveCount(0);
+    await toggle.click();
+    await expect(toggle).toHaveText("Preview");
+    await expect(page.getByTestId("tab-edit")).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#editor-edit-panel")).toBeVisible();
+    await expect(page.locator("#editor-preview-panel")).toBeHidden();
+    await expect(page.getByTestId("input-field-notes")).toBeVisible();
+
+    // A change not saved: the bar's button saves what is on the screen at once, and while that save
+    // is on its way it is not offered again. What is typed meanwhile is saved after it, once.
+    // The page's clock stands still from the edit until that save is on its way, so the editor's
+    // autosave cannot send it in the button's place: only the button can. It stops a second ahead,
+    // as the clock moves only forward.
+    await page.clock.install();
+    await page.clock.pauseAt(Date.now() + 1000);
+    await title.fill("Synthetic invoice, typed on a phone");
+    await expect(save).toHaveText("Save");
+    await save.click();
+    await expect.poll(() => saves).toBe(1);
+    await expect(status).toHaveText("Saving");
+    await expect(save).toHaveCount(0);
+    await page.clock.resume();
+    await title.fill("Synthetic invoice, typed on a phone, and more");
+    release();
+    await expect(status).toHaveText("Saved · version 5", { timeout: 15_000 });
+    // Nothing more is saved. The wait is longer than the autosave's.
+    await page.waitForTimeout(2200);
+    assert.deepEqual(
+      server.sent.map(({ expectedRevision, title }) => [expectedRevision, title]),
+      [
+        [3, "Synthetic invoice, typed on a phone"],
+        [4, "Synthetic invoice, typed on a phone, and more"],
+      ],
+    );
+    await expect(save).toHaveCount(0);
+
+    // An amount typed and not applied: the bar offers to apply it in place of saving, and applying it
+    // puts it in the document's tables, which are then saved.
+    const price = page.getByTestId("input-doc-price-0");
+    await price.fill("250");
+    await expect(apply).toHaveText("Apply totals");
+    await expect(save).toHaveCount(0);
+    await apply.click();
+    await expect(apply).toHaveCount(0);
+    await expect(page.getByTestId("status-financial-unsaved")).toHaveCount(0);
+    await expect(price).toHaveValue("250");
+    await expect(status).toHaveText("Saved · version 6", { timeout: 15_000 });
+    assert.equal(server.sent.length, 3);
+    const applied = server.sent[2] as unknown as {
+      expectedRevision: number;
+      title: string;
+      content: {
+        financialInput: { lines: { unitPriceKobo: string }[] };
+        blocks: { id: string; rows: string[][] }[];
+      };
+    };
+    assert.equal(applied.expectedRevision, 5);
+    assert.equal(applied.title, "Synthetic invoice, typed on a phone, and more");
+    assert.equal(applied.content.financialInput.lines[0]!.unitPriceKobo, "25000");
+    assert.deepEqual(applied.content.blocks.find((b) => b.id === "financial-summary-v1")!.rows[1], [
+      "Subtotal",
+      "₦1,000.00",
+    ]);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unknown, []);
+  } finally {
+    release();
     await close();
   }
 });
