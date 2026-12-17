@@ -28,6 +28,7 @@ import { DocPreview } from "@/components/document-preview";
 import { FinancialFields, FINANCIAL_BLOCK_IDS } from "@/components/financial-fields";
 import { ErrorState, Notice, Skel } from "@/components/states";
 import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog";
+import { useCopiedFlag } from "@/hooks/use-copied-flag";
 import { describeError } from "@/lib/describe-error";
 import { followUpQuestions } from "@/lib/draft-follow-up";
 import { live } from "@/lib/checker";
@@ -52,7 +53,7 @@ export function AIDraftPreview({ id }: { id: string }) {
   const [finValid, setFinValid] = useState(true);
   const [confirm, setConfirm] = useState(false);
   const [viewMode, setViewMode] = useState<"edit" | "preview">("edit");
-  const [copiedText, setCopiedText] = useState(false);
+  const [copiedText, markCopiedText] = useCopiedFlag();
   const [copyError, setCopyError] = useState("");
   const [initFor, setInitFor] = useState<string | null>(null);
   const leavingRef = useRef(false);
@@ -252,8 +253,7 @@ export function AIDraftPreview({ id }: { id: string }) {
                       );
                       try {
                         await navigator.clipboard.writeText(plain);
-                        setCopiedText(true);
-                        setTimeout(() => setCopiedText(false), 2500);
+                        markCopiedText();
                       } catch {
                         setCopyError("Could not copy automatically on this browser.");
                       }

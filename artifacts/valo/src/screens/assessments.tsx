@@ -53,6 +53,7 @@ import { RESULT_LABELS, RESULT_TONES, factAtPath, canCreateSourceTask } from "@/
 import { savedRuleChangeWords, shortRulesVersion } from "@/lib/result-words";
 import { useSlashFocus } from "@/lib/use-slash-focus";
 import { cn } from "@/lib/utils";
+import { useCopiedFlag } from "@/hooks/use-copied-flag";
 import { useToast } from "@/hooks/use-toast";
 
 function counts(a: SavedAssessment) {
@@ -282,7 +283,7 @@ export function AssessmentDetail({ id }: { id: string }) {
   const [prevId, setPrevId] = useState(() => new URLSearchParams(search).get("compare") ?? "");
   const [taskFor, setTaskFor] = useState<string | null>(null);
   const [batchOpen, setBatchOpen] = useState(false);
-  const [copiedBrief, setCopiedBrief] = useState(false);
+  const [copiedBrief, markCopiedBrief] = useCopiedFlag();
   const others = useMemo(
     () => (list.data ?? []).filter((x) => x.id !== id).sort((x, y) => y.createdAt.localeCompare(x.createdAt)),
     [list.data, id],
@@ -355,8 +356,7 @@ export function AssessmentDetail({ id }: { id: string }) {
               });
               try {
                 await navigator.clipboard.writeText(brief);
-                setCopiedBrief(true);
-                setTimeout(() => setCopiedBrief(false), 2500);
+                markCopiedBrief();
               } catch {
                 // Clipboard access may be blocked in restricted contexts; print remains available.
               }

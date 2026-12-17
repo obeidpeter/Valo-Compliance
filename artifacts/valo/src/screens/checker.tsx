@@ -47,6 +47,7 @@ import { basePath } from "@/lib/env";
 import { describeError } from "@/lib/describe-error";
 import { clearCheckerHandoff, readCheckerHandoff, stashCheckerHandoff } from "@/lib/checker-handoff";
 import { CheckerAccountActions } from "@/components/checker-account-actions";
+import { useCopiedFlag } from "@/hooks/use-copied-flag";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
 import {
   CHECKER_STEPS,
@@ -131,7 +132,7 @@ function RequirementsCheck({
   const autoPrefilled = useRef(false);
   const loadedFromAssessment = useRef<string | null>(null);
   const [loadedPreviousCheck, setLoadedPreviousCheck] = useState(false);
-  const [copiedLiveBrief, setCopiedLiveBrief] = useState(false);
+  const [copiedLiveBrief, markCopiedLiveBrief, resetCopiedLiveBrief] = useCopiedFlag();
   const initialFacts = useMemo(
     () => ({
       ...EMPTY_FACTS,
@@ -323,7 +324,7 @@ function RequirementsCheck({
     setAmountError(null);
     setResult(null);
     setExploring(false);
-    setCopiedLiveBrief(false);
+    resetCopiedLiveBrief();
     setFilledIn(false);
     setPendingHandoff(null);
     if (!example) clearCheckerHandoff();
@@ -334,7 +335,7 @@ function RequirementsCheck({
 
   function run() {
     if (preview.isPending || amountError || rulesInUse.isFetching) return;
-    setCopiedLiveBrief(false);
+    resetCopiedLiveBrief();
     const body = { facts: final, asOfDate: lagosToday() };
     preview.mutate(
       { data: body },
@@ -944,8 +945,7 @@ function RequirementsCheck({
                       });
                       try {
                         await navigator.clipboard.writeText(brief);
-                        setCopiedLiveBrief(true);
-                        setTimeout(() => setCopiedLiveBrief(false), 2500);
+                        markCopiedLiveBrief();
                       } catch {
                         // Clipboard access may be unavailable; print stays available.
                       }

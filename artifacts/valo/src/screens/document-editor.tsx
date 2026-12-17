@@ -59,6 +59,7 @@ import { synchronizeFinancialBlocks } from "@workspace/valo-core/money";
 import type { FinancialInput } from "@workspace/api-client-react";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
 import { useOnlineStatus } from "@/hooks/use-online-status";
+import { useCopiedFlag } from "@/hooks/use-copied-flag";
 import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { GuidedFields } from "@/components/guided-fields";
@@ -252,8 +253,8 @@ export default function DocumentEditor({ id }: { id: string }) {
   const [reuseDocId, setReuseDocId] = useState("");
   const [reuseCustomerKey, setReuseCustomerKey] = useState("");
   const [reuseNotice, setReuseNotice] = useState("");
-  const [copiedPreview, setCopiedPreview] = useState(false);
-  const [copiedSummary, setCopiedSummary] = useState(false);
+  const [copiedPreview, markCopiedPreview] = useCopiedFlag();
+  const [copiedSummary, markCopiedSummary] = useCopiedFlag();
   const [copyError, setCopyError] = useState("");
   const [asking, setAsking] = useState<Asking | null>(null);
   const online = useOnlineStatus();
@@ -1162,8 +1163,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                       );
                       try {
                         await navigator.clipboard.writeText(plain);
-                        setCopiedPreview(true);
-                        setTimeout(() => setCopiedPreview(false), 2500);
+                        markCopiedPreview();
                       } catch {
                         setCopyError(
                           "Could not copy automatically on this browser. Select the text to copy it.",
@@ -1208,8 +1208,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                   );
                   try {
                     await navigator.clipboard.writeText(summary);
-                    setCopiedSummary(true);
-                    setTimeout(() => setCopiedSummary(false), 2500);
+                    markCopiedSummary();
                   } catch {
                     setCopyError(
                       "Could not copy summary automatically. Use Review a WhatsApp or email message below.",
