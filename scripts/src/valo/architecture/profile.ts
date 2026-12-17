@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { repositoryRoot } from "../repository";
-import { isProductSource, lineOf, parseTsx, posixPath, posixRelative, sourceFiles } from "./shared";
+import { apiImportGraph } from "./api-graph";
+import { isProductSource, lineOf, parse, parseTsx, posixRelative, sourceFiles } from "./shared";
 
 /** The files that may read the host's deployment markers by name: the helper that reads them all, the
  * settings registry, and the activation's fingerprint of the configuration. */
@@ -17,8 +18,8 @@ export const DEPLOYMENT_MARKER_ENTRIES = [
  * REPLIT_DEPLOYMENT_, so the API's code asks for a capability (`allows`, platform/profile-capabilities.ts)
  * or `deploymentMarked` (platform/valo-development-runtime.ts), which read them all, and never reads one
  * by its name: a check
- * of the exact name alone lets a deployment that sets only another of them pass as development. The
- * operator scripts in src/scripts are development tooling, outside the API image, and keep their own.
+ * of the exact name alone lets a deployment that sets only another of them pass as development. It reads
+ * the operator commands the API image holds as well; the other operator scripts keep their own.
  */
 export function deploymentMarkerViolations(path: string, text: string): string[] {
   if (DEPLOYMENT_MARKER_ENTRIES.includes(path) || !text.includes("REPLIT_DEPLOYMENT")) return [];
@@ -39,13 +40,69 @@ export function deploymentMarkerViolations(path: string, text: string): string[]
   return violations;
 }
 
-/** Product source outside the operator scripts in src/scripts, which keep their own checks (AGENTS.md,
- * section 8): the deployment-marker and profile-capability reports do not read them. */
-const isProductSourceOutsideScripts = (path: string) =>
-  isProductSource(path) && !posixPath(path).includes("/src/scripts/");
+const BUILD = "artifacts/api-server/build.mjs";
+
+/** The API image's entry points, as its build names them: each must be `path.resolve(artifactDir, "…")`,
+ * and a build the check cannot read that way fails it, so no entry goes unread. */
+export function apiImageEntries(root = repositoryRoot): string[] {
+  const source = parse(BUILD, readFileSync(join(root, BUILD), "utf8"));
+  const entries: string[] = [];
+  const visit = (node: ts.Node) => {
+    if (ts.isPropertyAssignment(node) && node.name.getText(source) === "entryPoints") {
+      if (!ts.isObjectLiteralExpression(node.initializer))
+        throw Error(`${BUILD}: entryPoints is not an object`);
+      for (const entry of node.initializer.properties) {
+        const call = ts.isPropertyAssignment(entry) ? entry.initializer : undefined;
+        const file =
+          call &&
+          ts.isCallExpression(call) &&
+          call.expression.getText(source) === "path.resolve" &&
+          call.arguments.length === 2 &&
+          call.arguments[0]!.getText(source) === "artifactDir"
+            ? call.arguments[1]
+            : undefined;
+        if (!file || !ts.isStringLiteral(file))
+          throw Error(`${BUILD}: an entry point the check cannot read: ${entry.getText(source)}`);
+        entries.push(`artifacts/api-server/${file.text}`);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  if (!entries.length) throw Error(`${BUILD}: no entry points`);
+  return entries;
+}
+
+/** The operator scripts in src/scripts that the API image holds: the commands its build names, and any
+ * script the image's code imports. The others are development tooling, outside the image, and keep
+ * their own checks (AGENTS.md, section 8). */
+export function imageOperatorScripts(root = repositoryRoot): Set<string> {
+  const graph = apiImportGraph(root);
+  const queue = apiImageEntries(root);
+  for (const entry of queue)
+    if (!graph.has(entry)) throw Error(`${BUILD} names ${entry}, which is not the API's product source`);
+  const reached = new Set<string>();
+  while (queue.length) {
+    const file = queue.pop()!;
+    if (reached.has(file)) continue;
+    reached.add(file);
+    for (const next of graph.get(file) ?? []) queue.push(next);
+  }
+  return new Set([...reached].filter((file) => file.includes("/src/scripts/")));
+}
+
+/** The API's product source in the image, which the deployment-marker and profile-capability reports
+ * read: all of it but the operator scripts outside the image. */
+function imageSource(root: string): string[] {
+  const image = imageOperatorScripts(root);
+  return sourceFiles(join(root, "artifacts/api-server/src"), isProductSource).filter((file) => {
+    const path = posixRelative(root, file);
+    return !path.includes("/src/scripts/") || image.has(path);
+  });
+}
 
 export function deploymentMarkerReport(root = repositoryRoot): string[] {
-  return sourceFiles(join(root, "artifacts/api-server/src"), isProductSourceOutsideScripts).flatMap((file) =>
+  return imageSource(root).flatMap((file) =>
     deploymentMarkerViolations(posixRelative(root, file), readFileSync(file, "utf8")),
   );
 }
@@ -68,6 +125,14 @@ export const PROFILE_CHECK_ENTRIES: Record<string, string> = {
     "the gate: a production build serves only the health check, unless it is staging",
   "artifacts/api-server/src/middlewares/clerkProxyMiddleware.ts":
     "the sign-in provider's proxy, which its production instances need, runs in a production build",
+  "artifacts/api-server/src/scripts/production-bootstrap.ts":
+    "the empty database's bootstrap runs only in the profile its command names",
+  "artifacts/api-server/src/scripts/production-preflight.ts":
+    "an activation's preflight runs only in the profile it is for: the rehearsal's or staging's",
+  "artifacts/api-server/src/scripts/host-compatibility.ts":
+    "only a deployed profile has a host to check, and each checks it in its own configuration",
+  "artifacts/api-server/src/scripts/export-retention-inventory.ts":
+    "the retention inventory runs in a development or a production build, and labels its target by which",
 };
 
 /**
@@ -76,8 +141,8 @@ export const PROFILE_CHECK_ENTRIES: Record<string, string> = {
  * `allows` or `assertCapability` for a capability and never checks for development itself: it calls
  * neither `assertDevelopmentRuntime`, `isDevelopmentRuntime` nor `runtimeProfile`, and reads neither
  * NODE_ENV nor VALO_ENVIRONMENT, outside the files in PROFILE_CHECK_ENTRIES. A guard that checked for
- * development alone would stay shut in staging, and open in production, whatever the table says. The
- * operator scripts in src/scripts are development tooling, outside the API image, and keep their own.
+ * development alone would stay shut in staging, and open in production, whatever the table says. It reads
+ * the operator commands the API image holds as well; the other operator scripts keep their own.
  */
 export function profileCheckViolations(path: string, text: string): string[] {
   return path in PROFILE_CHECK_ENTRIES ? [] : profileReads(path, text);
@@ -109,7 +174,7 @@ export function profileReads(path: string, text: string): string[] {
 }
 
 export function profileCheckReport(root = repositoryRoot): string[] {
-  return sourceFiles(join(root, "artifacts/api-server/src"), isProductSourceOutsideScripts).flatMap((file) =>
+  return imageSource(root).flatMap((file) =>
     profileCheckViolations(posixRelative(root, file), readFileSync(file, "utf8")),
   );
 }

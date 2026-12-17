@@ -262,7 +262,7 @@ export async function lawTemplateClaimScopeProblems(
     problems.push("the claim map has changed since the candidate was built");
   if (map.risk !== c.risk) problems.push("the candidate's risk class is not the claim map's");
   const { held, problems: unheld } = lawTemplateScopePassages(bundle, scope);
-  problems.push(...unheld);
+  for (const problem of unheld) problems.push(problem);
   if (problems.length) return problems;
 
   const intake = await readTemplateIntake(c.id, c.version);

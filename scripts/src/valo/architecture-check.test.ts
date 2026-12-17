@@ -7,8 +7,10 @@ import {
   FINITE_WORK_BINDING_ENTRIES,
   HISTORY_RESEED,
   DEPLOYMENT_MARKER_ENTRIES,
+  apiImageEntries,
   deploymentMarkerReport,
   deploymentMarkerViolations,
+  imageOperatorScripts,
   PROFILE_CHECK_ENTRIES,
   profileCheckReport,
   LAUNCH_APPROVAL_PARAMETERS,
@@ -539,6 +541,67 @@ test("the API's guards ask for a capability of the profile, never for the profil
     assert.ok(profileReads(entry, readFileSync(join(repositoryRoot, entry), "utf8")).length > 0, entry);
   }
   assert.deepEqual(profileCheckReport(), []);
+});
+
+test("the deployment and profile reports read the operator commands the API image holds, and no other script", () => {
+  // The repository's own image holds each command its build names, and no development script.
+  const image = imageOperatorScripts();
+  const commands = apiImageEntries().filter((entry) => entry.includes("/src/scripts/"));
+  for (const command of [
+    "artifacts/api-server/src/scripts/production-bootstrap.ts",
+    "artifacts/api-server/src/scripts/export-retention-inventory.ts",
+    "artifacts/api-server/src/scripts/synthetic-checks.ts",
+  ])
+    assert.ok(commands.includes(command), command);
+  for (const command of commands) assert.ok(image.has(command), command);
+  assert.ok(!image.has("artifacts/api-server/src/scripts/staging-rehearsal-drill.ts"));
+
+  const root = mkdtempSync(join(tmpdir(), "image-scripts-rule-"));
+  const write = (path: string, text: string) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  };
+  const api = "artifacts/api-server/";
+  const build = (entries: string) =>
+    write(`${api}build.mjs`, `await esbuild({\n  entryPoints: {\n${entries}\n  },\n});\n`);
+  try {
+    build(
+      '    index: path.resolve(artifactDir, "src/index.ts"),\n    bundled: path.resolve(artifactDir, "src/scripts/bundled.ts"),',
+    );
+    write(`${api}src/index.ts`, "export const ready = true;\n");
+    // A command the build names, and a script it imports, are read; a script outside the image is not.
+    write(
+      `${api}src/scripts/bundled.ts`,
+      'import { helper } from "./helper";\nif (setting("NODE_ENV") === "development") helper();\n',
+    );
+    write(`${api}src/scripts/helper.ts`, "export const helper = () => env.REPLIT_DEPLOYMENT_ID;\n");
+    write(
+      `${api}src/scripts/development.ts`,
+      'if (setting("NODE_ENV") === "development") run();\nconst id = env.REPLIT_DEPLOYMENT_ID;\n',
+    );
+    assert.deepEqual([...imageOperatorScripts(root)].sort(), [
+      `${api}src/scripts/bundled.ts`,
+      `${api}src/scripts/helper.ts`,
+    ]);
+    assert.deepEqual(
+      profileCheckReport(root).map((line) => line.split(" ")[0]),
+      [`${api}src/scripts/bundled.ts:2`],
+    );
+    assert.deepEqual(
+      deploymentMarkerReport(root).map((line) => line.split(" ")[0]),
+      [`${api}src/scripts/helper.ts:1`],
+    );
+    // A build the check cannot read, one that names a file the API does not hold, or one with no entry
+    // fails it, so no command goes unread.
+    build("    bundled: path.resolve(artifactDir, `src/scripts/${name}.ts`),");
+    assert.throws(() => imageOperatorScripts(root), /an entry point the check cannot read/);
+    build('    bundled: path.resolve(artifactDir, "src/scripts/missing.ts"),');
+    assert.throws(() => imageOperatorScripts(root), /names artifacts\/api-server\/src\/scripts\/missing\.ts/);
+    build("");
+    assert.throws(() => imageOperatorScripts(root), /no entry points/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("product code makes no approval of the launch and passes none, so production opens only on the one in the code", () => {

@@ -8,8 +8,6 @@ import type { FormText } from "@workspace/valo-core/form-text";
 import type { FormView } from "./form-view";
 import { askedAs, saidAs } from "./guided-money";
 
-export { describeError, type DescribedError, type ErrorKind } from "./describe-error";
-
 export function newBlockId(): string {
   return "b_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 }

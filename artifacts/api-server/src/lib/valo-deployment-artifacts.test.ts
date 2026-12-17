@@ -143,6 +143,18 @@ test("shipped retention inspector requires read-only intent before database acce
   assert.equal(missing.status, 1);
   assert.equal(missing.stdout, "");
   assert.equal(missing.stderr.trim(), "RETENTION_DATABASE_REQUIRED");
+  // A development build on a host that marks a deployment, by any of its markers, is refused before it
+  // connects.
+  for (const marker of ["REPLIT_DEPLOYMENT", "REPLIT_DEPLOYMENT_ID"]) {
+    const deployed = invoke(
+      "export-retention-inventory",
+      { NODE_ENV: "development", VALO_RETENTION_INSPECTION: "read-only", [marker]: "1" },
+      ["inventory", "11111111-1111-4111-8111-111111111111"],
+    );
+    assert.equal(deployed.status, 1, marker);
+    assert.equal(deployed.stdout, "", marker);
+    assert.equal(deployed.stderr.trim(), "RETENTION_INSPECTION_CONTEXT_INVALID", marker);
+  }
 });
 
 test("the built host probe runs only in a deployed profile's own configuration, and a failed check fails it, named by its code alone", async () => {

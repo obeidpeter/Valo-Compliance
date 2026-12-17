@@ -100,8 +100,10 @@ export {
 export {
   DEPLOYMENT_MARKER_ENTRIES,
   PROFILE_CHECK_ENTRIES,
+  apiImageEntries,
   deploymentMarkerReport,
   deploymentMarkerViolations,
+  imageOperatorScripts,
   profileCheckReport,
   profileCheckViolations,
   profileReads,

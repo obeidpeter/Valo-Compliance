@@ -620,11 +620,32 @@ test(
       });
       // Attach the rejection observer before releasing the waiter.
       const denied = assert.rejects(queued, /active role/);
-      await db.execute(
-        sql`update valo_staff_assignments set active=false where identity_id=${staff.identityId}`,
-      );
-      await blocker.query("COMMIT");
-      blocker.release();
+      // A step below that fails ends the case there; this only keeps the action's outcome from being left
+      // unhandled once the blocker lets it run. The case still awaits the denial itself.
+      void denied.catch(() => undefined);
+      try {
+        // The role is revoked only once the action has checked it and waits for the sources' lock. A
+        // waiting action holds no lock on the role, so the revocation does not wait for it.
+        for (let waited = 0; ; waited += 10) {
+          const [waiting] = (
+            await db.execute(
+              sql`select count(*)::int as n from pg_locks where locktype='advisory' and objid=7502601 and not granted`,
+            )
+          ).rows;
+          if (Number(waiting!.n) > 0) break;
+          assert.ok(waited < 10_000, "The action never waited for the sources' lock");
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        await db.transaction(async (tx) => {
+          await tx.execute(sql`set local lock_timeout = '5s'`);
+          await tx.execute(
+            sql`update valo_staff_assignments set active=false where identity_id=${staff.identityId}`,
+          );
+        });
+      } finally {
+        await blocker.query("COMMIT");
+        blocker.release();
+      }
       await denied;
       assert.equal(
         Number(

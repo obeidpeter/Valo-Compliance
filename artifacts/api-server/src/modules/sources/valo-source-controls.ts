@@ -86,6 +86,17 @@ export async function requireSourceStaff(
   area: "content" | "system",
   requirePermanent = false,
 ) {
+  return sourceStaffAssignment(tx, actor, area, requirePermanent, true);
+}
+/** The caller's assignment for the area, checked as requireSourceStaff checks it; its row stays under a
+ * shared lock until the transaction ends only when `lock` is set. */
+async function sourceStaffAssignment(
+  tx: SourceTx,
+  actor: SourceStaffActor,
+  area: "content" | "system",
+  requirePermanent: boolean,
+  lock: boolean,
+) {
   // The staff checks and the database schema load here, when a staff request runs, not with
   // every reader of the source code.
   const [
@@ -93,7 +104,7 @@ export async function requireSourceStaff(
     { valoStaffAssignments },
   ] = await Promise.all([import("../staff"), import("@workspace/db")]);
   requireFreshStaffSession(actor);
-  const [row] = await tx
+  const assignment = tx
     .select({ id: valoStaffAssignments.id })
     .from(valoStaffAssignments)
     .where(
@@ -103,8 +114,8 @@ export async function requireSourceStaff(
         activeStaffAssignment(),
         ...(requirePermanent ? [eq(valoStaffAssignments.grantMode, "permanent")] : []),
       ),
-    )
-    .for("share");
+    );
+  const [row] = lock ? await assignment.for("share") : await assignment;
   if (!row)
     throw new ValoProblem(
       403,
@@ -275,8 +286,14 @@ export async function actOnSourceControls(actor: SourceStaffActor, raw: unknown)
   const hash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
   const { db } = await import("@workspace/db");
   return db.transaction(async (tx) => {
-    const assignment = await requireSourceStaff(tx, actor, area, input.action === "withdraw_version");
+    const permanent = input.action === "withdraw_version";
+    // The role is checked before the action waits for the sources' lock, so a caller without it never
+    // waits for that lock, and again once the lock is held, with the assignment's row locked until the
+    // action ends. The first check locks nothing: a role revoked while the action waits is refused
+    // before anything changes, and its revocation does not wait for the action.
+    await sourceStaffAssignment(tx, actor, area, permanent, false);
     await lockSourceState(tx, true);
+    const assignment = await requireSourceStaff(tx, actor, area, permanent);
     const prior = (
       await tx.execute(
         sql`select id,actor_id,payload_hash,current from valo_safety_control_audit where request_key=${input.requestKey}::uuid`,

@@ -6,8 +6,9 @@
  * production answers only the health check, so the other journeys fail there.
  */
 import { checkJourneys } from "../lib/valo-availability";
+import { setting } from "../platform/settings";
 
-const base = process.env.VALO_SYNTHETIC_CHECK_URL;
+const base = setting("VALO_SYNTHETIC_CHECK_URL");
 if (!base) throw Error("VALO_SYNTHETIC_CHECK_URL is required");
 const url = new URL(base);
 if (

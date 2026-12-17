@@ -37,7 +37,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 2,
+      "ci_citations": 8,
       "implementation_paths": [
         "artifacts/valo/app/(public)/page.tsx",
         "artifacts/valo/src/components/site-shell.tsx",
@@ -49,9 +49,10 @@
         "artifacts/valo/src/screens/contact.tsx",
         "artifacts/valo/src/screens/account.tsx",
         "artifacts/valo/src/public-screens/resources.tsx",
+        "artifacts/valo/src/public-screens/resource-detail.tsx",
         "artifacts/valo/src/screens/staff.tsx"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -106,7 +107,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 4,
+      "ci_citations": 15,
       "implementation_paths": [
         "artifacts/valo/src/App.tsx",
         "artifacts/valo/src/public-screens/library.tsx",
@@ -119,10 +120,11 @@
         "artifacts/valo/src/screens/contact.tsx",
         "artifacts/valo/src/screens/account.tsx",
         "artifacts/valo/src/public-screens/resources.tsx",
+        "artifacts/valo/src/public-screens/resource-detail.tsx",
         "artifacts/valo/src/screens/staff.tsx",
         "artifacts/valo/src/components/support-records.tsx"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -164,9 +166,9 @@
       "implementation_status": "partial_development_with_ci_evidence",
       "test_status": "partial_development_evidence_not_full_acceptance",
       "evidence": [],
-      "ci_citations": 3,
+      "ci_citations": 10,
       "implementation_paths": [],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -208,9 +210,9 @@
       "implementation_status": "partial_development_with_ci_evidence",
       "test_status": "partial_development_evidence_not_full_acceptance",
       "evidence": [],
-      "ci_citations": 3,
+      "ci_citations": 9,
       "implementation_paths": [],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -277,7 +279,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 8,
       "implementation_paths": [
         "artifacts/valo/src/App.tsx",
         "artifacts/api-server/src/middlewares/valo-identity.ts",
@@ -289,6 +291,7 @@
         "artifacts/valo/src/screens/contact.tsx",
         "artifacts/valo/src/screens/account.tsx",
         "artifacts/valo/src/public-screens/resources.tsx",
+        "artifacts/valo/src/public-screens/resource-detail.tsx",
         "artifacts/valo/src/screens/staff.tsx",
         "artifacts/api-server/src/scripts/checker-customer-journey.ts",
         "artifacts/api-server/src/platform/valo-development-runtime.ts",
@@ -301,7 +304,7 @@
         "artifacts/valo/src/screens/profile.tsx",
         "artifacts/api-server/src/scripts/account-switch-browser.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -434,7 +437,7 @@
         "artifacts/api-server/src/scripts/isolated-recovery.ts",
         "lib/db/drizzle/0029_privacy_copy_redaction.sql"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -584,7 +587,7 @@
         "artifacts/valo/src/screens/profile.tsx",
         "artifacts/valo/src/screens/checker.tsx",
         "artifacts/api-server/src/scripts/account-switch-browser.ts",
-        "artifacts/api-server/src/lib/valo-site-origin.ts",
+        "artifacts/api-server/src/platform/site-origin.ts",
         "artifacts/api-server/src/modules/support/valo-support-tickets.ts",
         "artifacts/api-server/src/lib/valo-quota.ts",
         "artifacts/api-server/src/lib/valo-write-security.integration.test.ts",
@@ -638,7 +641,7 @@
         "artifacts/api-server/src/scripts/isolated-recovery.ts",
         "lib/db/drizzle/0029_privacy_copy_redaction.sql"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -730,7 +733,7 @@
         "artifacts/valo/src/components/account-state-boundary.tsx",
         "artifacts/api-server/src/scripts/account-switch-browser.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -840,7 +843,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 2,
+      "ci_citations": 7,
       "implementation_paths": [
         "lib/db/src/schema/valo-profiles.ts",
         "artifacts/api-server/src/modules/workspaces/valo-workspaces.ts",
@@ -857,6 +860,7 @@
         "artifacts/valo/src/screens/contact.tsx",
         "artifacts/valo/src/screens/account.tsx",
         "artifacts/valo/src/public-screens/resources.tsx",
+        "artifacts/valo/src/public-screens/resource-detail.tsx",
         "artifacts/valo/src/screens/staff.tsx",
         "artifacts/api-server/src/modules/privacy/valo-privacy.ts",
         "artifacts/api-server/src/modules/privacy/valo-privacy-processing.ts",
@@ -883,7 +887,7 @@
         "artifacts/api-server/src/scripts/isolated-recovery.ts",
         "lib/db/drizzle/0029_privacy_copy_redaction.sql"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -951,10 +955,10 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 2,
+      "ci_citations": 9,
       "implementation_paths": [
         "lib/db/src/schema/valo-profiles.ts",
-        "artifacts/api-server/src/lib/valo-site-origin.ts",
+        "artifacts/api-server/src/platform/site-origin.ts",
         "artifacts/api-server/src/modules/workspaces/valo-workspaces.ts",
         "artifacts/api-server/src/modules/documents/valo-documents.ts",
         "artifacts/api-server/src/modules/support/valo-support-tickets.ts",
@@ -967,7 +971,7 @@
         "artifacts/api-server/src/modules/tasks/valo-requirements.integration.test.ts",
         "artifacts/api-server/src/scripts/checker-customer-journey.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -1048,7 +1052,7 @@
           "result": "fail"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 4,
       "implementation_paths": [
         "lib/valo-core/src/catalogue.ts",
         "lib/valo-core/src/coverage.ts",
@@ -1075,7 +1079,7 @@
         "artifacts/api-server/src/modules/publication/operational-export-inspection.ts",
         "artifacts/api-server/src/modules/publication/operational-export-inspection.test.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -1162,12 +1166,13 @@
         "artifacts/valo/src/screens/contact.tsx",
         "artifacts/valo/src/screens/account.tsx",
         "artifacts/valo/src/public-screens/resources.tsx",
+        "artifacts/valo/src/public-screens/resource-detail.tsx",
         "artifacts/valo/src/screens/staff.tsx",
         "artifacts/api-server/src/modules/catalogue/valo-released-content.ts",
         "artifacts/api-server/src/modules/publication/rights-applicability.ts",
         "lib/valo-core/src/coverage.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -1231,7 +1236,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 2,
+      "ci_citations": 5,
       "implementation_paths": [
         "artifacts/api-server/src/modules/privacy/valo-customer-access.ts",
         "artifacts/api-server/src/routes/valo-customer-access.ts",
@@ -1241,9 +1246,10 @@
         "artifacts/valo/src/screens/contact.tsx",
         "artifacts/valo/src/screens/account.tsx",
         "artifacts/valo/src/public-screens/resources.tsx",
+        "artifacts/valo/src/public-screens/resource-detail.tsx",
         "artifacts/valo/src/screens/staff.tsx"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -1307,7 +1313,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 2,
+      "ci_citations": 4,
       "implementation_paths": [
         "artifacts/api-server/src/modules/privacy/valo-customer-access.ts",
         "artifacts/api-server/src/routes/valo-customer-access.ts",
@@ -1317,9 +1323,10 @@
         "artifacts/valo/src/screens/contact.tsx",
         "artifacts/valo/src/screens/account.tsx",
         "artifacts/valo/src/public-screens/resources.tsx",
+        "artifacts/valo/src/public-screens/resource-detail.tsx",
         "artifacts/valo/src/screens/staff.tsx"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -1389,7 +1396,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 14,
       "implementation_paths": [
         "artifacts/api-server/src/modules/commerce/valo-commerce.ts",
         "artifacts/api-server/src/modules/commerce/valo-paystack-contract.ts",
@@ -1409,9 +1416,10 @@
         "artifacts/valo/src/screens/contact.tsx",
         "artifacts/valo/src/screens/account.tsx",
         "artifacts/valo/src/public-screens/resources.tsx",
+        "artifacts/valo/src/public-screens/resource-detail.tsx",
         "artifacts/valo/src/screens/staff.tsx"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -1493,7 +1501,7 @@
           "result": "fail"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 4,
       "implementation_paths": [
         "artifacts/api-server/src/modules/commerce/valo-commerce.ts",
         "artifacts/api-server/src/modules/commerce/valo-paystack-contract.ts",
@@ -1518,7 +1526,7 @@
         "artifacts/api-server/src/modules/publication/operational-export-inspection.ts",
         "artifacts/api-server/src/modules/publication/operational-export-inspection.test.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -1575,7 +1583,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 2,
+      "ci_citations": 11,
       "implementation_paths": [
         "artifacts/api-server/src/modules/commerce/valo-commerce.ts",
         "artifacts/api-server/src/modules/commerce/valo-paystack-contract.ts",
@@ -1588,7 +1596,7 @@
         "artifacts/api-server/src/scripts/commerce-clean-migrations.ts",
         "lib/db/drizzle/0011_commerce_ledger.sql"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -1640,7 +1648,7 @@
       "evidence": [],
       "ci_citations": 1,
       "implementation_paths": [],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -1690,9 +1698,9 @@
       "implementation_status": "partial_development_with_ci_evidence",
       "test_status": "partial_development_evidence_not_full_acceptance",
       "evidence": [],
-      "ci_citations": 2,
+      "ci_citations": 6,
       "implementation_paths": [],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -1750,7 +1758,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 2,
+      "ci_citations": 7,
       "implementation_paths": [
         "lib/valo-core/src/guided-specs-v1.ts",
         "lib/valo-core/src/guided-runtime-v1.ts",
@@ -1760,7 +1768,7 @@
         "artifacts/api-server/src/lib/valo-guided.test.ts",
         "artifacts/api-server/src/scripts/customer-guided-journeys.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -1866,7 +1874,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 13,
       "implementation_paths": [
         "lib/db/src/schema/valo-document-revisions.ts",
         "artifacts/api-server/src/modules/ai-lanes/valo-customer-ai-domain.ts",
@@ -1904,7 +1912,7 @@
         "artifacts/api-server/src/modules/commerce/valo-paystack-contract.ts",
         "lib/api-spec/orval.config.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -2010,9 +2018,10 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 1,
+      "ci_citations": 7,
       "implementation_paths": [
         "artifacts/valo/src/screens/document-editor.tsx",
+        "artifacts/valo/src/components/document-editor-panels.tsx",
         "artifacts/valo/src/components/financial-fields.tsx",
         "artifacts/valo/src/lib/use-unsaved-navigation.ts",
         "artifacts/valo/src/components/unsaved-navigation-dialog.tsx",
@@ -2059,7 +2068,7 @@
         "artifacts/api-server/src/lib/valo-guided.test.ts",
         "artifacts/api-server/src/scripts/customer-guided-journeys.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -2153,10 +2162,11 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 2,
+      "ci_citations": 6,
       "implementation_paths": [
         "artifacts/api-server/src/modules/documents/valo-documents.ts",
         "artifacts/valo/src/screens/document-editor.tsx",
+        "artifacts/valo/src/components/document-editor-panels.tsx",
         "artifacts/valo/src/components/financial-fields.tsx",
         "artifacts/valo/src/lib/use-unsaved-navigation.ts",
         "artifacts/valo/src/components/unsaved-navigation-dialog.tsx",
@@ -2174,7 +2184,7 @@
         "artifacts/api-server/src/modules/operations/valo-operations-queue.test.ts",
         "artifacts/api-server/src/scripts/customer-experience-journey.ts",
         "scripts/src/valo/customer-safety-checkpoint.ts",
-        "artifacts/api-server/src/lib/valo-site-origin.ts",
+        "artifacts/api-server/src/platform/site-origin.ts",
         "artifacts/api-server/src/modules/workspaces/valo-workspaces.ts",
         "artifacts/api-server/src/modules/support/valo-support-tickets.ts",
         "artifacts/api-server/src/lib/valo-quota.ts",
@@ -2196,7 +2206,7 @@
         "artifacts/valo/src/screens/profile.tsx",
         "artifacts/api-server/src/scripts/account-switch-browser.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -2266,10 +2276,11 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 4,
+      "ci_citations": 14,
       "implementation_paths": [
         "artifacts/api-server/src/lib/valo-validation.ts",
         "artifacts/valo/src/screens/document-editor.tsx",
+        "artifacts/valo/src/components/document-editor-panels.tsx",
         "artifacts/valo/src/components/financial-fields.tsx",
         "artifacts/valo/src/lib/use-unsaved-navigation.ts",
         "artifacts/valo/src/components/unsaved-navigation-dialog.tsx",
@@ -2301,7 +2312,7 @@
         "artifacts/api-server/src/lib/valo-guided.test.ts",
         "artifacts/api-server/src/scripts/customer-guided-journeys.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -2425,7 +2436,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 4,
+      "ci_citations": 13,
       "implementation_paths": [
         "artifacts/api-server/src/lib/valo-render.ts",
         "artifacts/api-server/src/modules/exports/valo-exports.integration.test.ts",
@@ -2485,7 +2496,7 @@
         "artifacts/valo/src/components/account-state-boundary.tsx",
         "artifacts/api-server/src/scripts/account-switch-browser.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -2618,7 +2629,7 @@
         "artifacts/valo/src/components/account-state-boundary.tsx",
         "artifacts/api-server/src/scripts/account-switch-browser.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -2748,7 +2759,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 4,
       "implementation_paths": [
         "artifacts/api-server/src/routes/valo-exports.ts",
         "artifacts/api-server/src/platform/valo-private-storage.ts",
@@ -2796,7 +2807,7 @@
         "artifacts/api-server/src/scripts/isolated-recovery.ts",
         "lib/db/drizzle/0029_privacy_copy_redaction.sql"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -2860,7 +2871,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 4,
+      "ci_citations": 5,
       "implementation_paths": [
         "artifacts/api-server/src/lib/valo-render.ts",
         "artifacts/api-server/src/lib/valo-render.test.ts",
@@ -2872,7 +2883,7 @@
         "artifacts/api-server/src/lib/valo-guided.test.ts",
         "artifacts/api-server/src/scripts/customer-guided-journeys.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -2923,9 +2934,9 @@
       "implementation_status": "partial_development_with_ci_evidence",
       "test_status": "partial_development_evidence_not_full_acceptance",
       "evidence": [],
-      "ci_citations": 2,
+      "ci_citations": 6,
       "implementation_paths": [],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -3012,7 +3023,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 1,
+      "ci_citations": 11,
       "implementation_paths": [
         "artifacts/api-server/src/modules/ai-lanes/valo-customer-ai-domain.ts",
         "artifacts/api-server/src/modules/ai-lanes/valo-customer-ai-model.ts",
@@ -3035,7 +3046,7 @@
         "artifacts/api-server/src/modules/documents/valo-documents.ts",
         "artifacts/api-server/src/modules/exports/valo-exports.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -3116,7 +3127,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 4,
       "implementation_paths": [
         "artifacts/api-server/src/modules/ai-lanes/valo-customer-ai-domain.ts",
         "artifacts/api-server/src/modules/ai-lanes/valo-customer-ai-model.ts",
@@ -3139,7 +3150,7 @@
         "artifacts/api-server/src/modules/commerce/valo-paystack-contract.ts",
         "lib/api-spec/orval.config.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -3256,7 +3267,7 @@
         "artifacts/api-server/src/modules/documents/valo-documents.ts",
         "artifacts/api-server/src/modules/exports/valo-exports.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -3320,7 +3331,7 @@
         "artifacts/api-server/src/modules/ai-lanes/valo-customer-ai-domain.ts",
         "lib/valo-core/src/customer-document.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -3420,7 +3431,7 @@
         "artifacts/api-server/src/modules/ai-lanes/valo-customer-case-binding.ts",
         "artifacts/api-server/src/lib/valo-source-acceptance.test.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -3493,7 +3504,7 @@
         "artifacts/api-server/src/modules/ai-lanes/valo-customer-case-binding.ts",
         "artifacts/api-server/src/lib/valo-source-acceptance.test.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -3580,7 +3591,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 2,
+      "ci_citations": 10,
       "implementation_paths": [
         "artifacts/api-server/src/modules/publication/operational-intake.ts",
         "artifacts/api-server/src/modules/editorial/operational-review.ts",
@@ -3614,7 +3625,7 @@
         "lib/db/drizzle/0018_inference_budget.sql",
         "docs/valo/setup-and-disabled-inference-budget.md"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -3689,7 +3700,7 @@
           "result": "fail"
         }
       ],
-      "ci_citations": 1,
+      "ci_citations": 12,
       "implementation_paths": [
         "artifacts/api-server/src/modules/ai-lanes/valo-customer-ai-domain.ts",
         "artifacts/api-server/src/modules/ai-lanes/valo-customer-ai-model.ts",
@@ -3707,7 +3718,7 @@
         "artifacts/api-server/src/modules/ai-lanes/valo-customer-case-binding.ts",
         "artifacts/api-server/src/lib/valo-source-acceptance.test.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -3806,7 +3817,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 10,
       "implementation_paths": [
         "artifacts/api-server/src/modules/ai-lanes/valo-customer-ai-domain.ts",
         "artifacts/api-server/src/modules/ai-lanes/valo-customer-ai-model.ts",
@@ -3846,7 +3857,7 @@
         "artifacts/api-server/src/modules/commerce/valo-paystack-contract.ts",
         "lib/api-spec/orval.config.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -3895,9 +3906,9 @@
       "implementation_status": "partial_development_with_ci_evidence",
       "test_status": "partial_development_evidence_not_full_acceptance",
       "evidence": [],
-      "ci_citations": 3,
+      "ci_citations": 12,
       "implementation_paths": [],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -3959,7 +3970,7 @@
           "result": "fail"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 4,
       "implementation_paths": [
         "lib/valo-core/src/checker.ts",
         "artifacts/valo/src/screens/checker.tsx",
@@ -3974,7 +3985,7 @@
         "artifacts/api-server/src/modules/sources/source-review-clarifications.test.ts",
         "docs/valo/source-checker-challenges-v1.json"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -4036,7 +4047,7 @@
           "result": "fail"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 6,
       "implementation_paths": [
         "lib/valo-core/src/coverage.ts",
         "artifacts/valo/src/public-screens/industries.tsx",
@@ -4053,7 +4064,7 @@
         "artifacts/api-server/src/modules/sources/source-review-clarifications.test.ts",
         "docs/valo/source-checker-challenges-v1.json"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -4121,7 +4132,7 @@
           "result": "fail"
         }
       ],
-      "ci_citations": 4,
+      "ci_citations": 10,
       "implementation_paths": [
         "artifacts/api-server/src/modules/sources/business-name-evidence.ts",
         "artifacts/api-server/src/scripts/ingest-business-name.ts",
@@ -4142,7 +4153,7 @@
         "artifacts/api-server/src/modules/sources/source-review-clarifications.test.ts",
         "docs/valo/source-checker-challenges-v1.json"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -4191,9 +4202,9 @@
       "implementation_status": "partial_development_with_ci_evidence",
       "test_status": "partial_development_evidence_not_full_acceptance",
       "evidence": [],
-      "ci_citations": 2,
+      "ci_citations": 10,
       "implementation_paths": [],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -4249,12 +4260,12 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 2,
+      "ci_citations": 8,
       "implementation_paths": [
         "lib/valo-core/src/checker.ts",
         "artifacts/valo/src/screens/checker.tsx"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -4310,12 +4321,12 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 5,
+      "ci_citations": 16,
       "implementation_paths": [
         "lib/valo-core/src/checker.ts",
         "artifacts/valo/src/screens/checker.tsx"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -4364,9 +4375,9 @@
       "implementation_status": "partial_development_with_ci_evidence",
       "test_status": "partial_development_evidence_not_full_acceptance",
       "evidence": [],
-      "ci_citations": 3,
+      "ci_citations": 5,
       "implementation_paths": [],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -4417,7 +4428,7 @@
       "evidence": [],
       "ci_citations": 3,
       "implementation_paths": [],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -4487,7 +4498,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 28,
       "implementation_paths": [
         "lib/valo-core/src/checker.ts",
         "artifacts/valo/src/screens/checker.tsx",
@@ -4498,7 +4509,7 @@
         "lib/db/drizzle/0022_privacy_erasure_hardening.sql",
         "docs/valo/privacy-checker-reconciliation.md"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -4560,7 +4571,7 @@
           "result": "fail"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 5,
       "implementation_paths": [
         "lib/valo-core/src/checker.ts",
         "artifacts/valo/src/screens/checker.tsx",
@@ -4581,7 +4592,7 @@
         "artifacts/api-server/src/modules/sources/source-review-clarifications.test.ts",
         "docs/valo/source-checker-challenges-v1.json"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -4664,7 +4675,7 @@
         "artifacts/api-server/src/modules/sources/source-review-clarifications.test.ts",
         "docs/valo/source-checker-challenges-v1.json"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -4726,7 +4737,7 @@
           "result": "fail"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 4,
       "implementation_paths": [
         "lib/valo-core/src/checker.ts",
         "artifacts/valo/src/screens/checker.tsx",
@@ -4747,7 +4758,7 @@
         "artifacts/api-server/src/modules/sources/source-review-clarifications.test.ts",
         "docs/valo/source-checker-challenges-v1.json"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -4821,7 +4832,7 @@
         "lib/db/drizzle/0022_privacy_erasure_hardening.sql",
         "docs/valo/privacy-checker-reconciliation.md"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -4877,7 +4888,7 @@
           "result": "fail"
         }
       ],
-      "ci_citations": 5,
+      "ci_citations": 18,
       "implementation_paths": [
         "lib/valo-core/src/checker.ts",
         "artifacts/valo/src/screens/checker.tsx",
@@ -4892,7 +4903,7 @@
         "artifacts/api-server/src/modules/sources/source-review-clarifications.test.ts",
         "docs/valo/source-checker-challenges-v1.json"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -4968,7 +4979,7 @@
         "lib/db/drizzle/0022_privacy_erasure_hardening.sql",
         "docs/valo/privacy-checker-reconciliation.md"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -5024,7 +5035,7 @@
           "result": "fail"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 21,
       "implementation_paths": [
         "lib/valo-core/src/checker.ts",
         "artifacts/valo/src/screens/checker.tsx",
@@ -5039,7 +5050,7 @@
         "artifacts/api-server/src/modules/sources/source-review-clarifications.test.ts",
         "docs/valo/source-checker-challenges-v1.json"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -5102,7 +5113,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 2,
+      "ci_citations": 4,
       "implementation_paths": [
         "artifacts/api-server/src/modules/rules/valo-assessments.ts",
         "artifacts/api-server/src/modules/tasks/valo-tasks.ts",
@@ -5115,7 +5126,7 @@
         "lib/db/drizzle/0022_privacy_erasure_hardening.sql",
         "docs/valo/privacy-checker-reconciliation.md"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -5207,10 +5218,11 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 6,
       "implementation_paths": [
         "artifacts/valo/src/screens/workspace.tsx",
         "artifacts/valo/src/screens/document-editor.tsx",
+        "artifacts/valo/src/components/document-editor-panels.tsx",
         "artifacts/valo/src/components/financial-fields.tsx",
         "artifacts/valo/src/lib/use-unsaved-navigation.ts",
         "artifacts/valo/src/components/unsaved-navigation-dialog.tsx",
@@ -5258,7 +5270,7 @@
         "artifacts/valo/src/screens/profile.tsx",
         "artifacts/api-server/src/scripts/account-switch-browser.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -5330,6 +5342,7 @@
       "ci_citations": 2,
       "implementation_paths": [
         "artifacts/valo/src/screens/document-editor.tsx",
+        "artifacts/valo/src/components/document-editor-panels.tsx",
         "artifacts/valo/src/components/financial-fields.tsx",
         "artifacts/valo/src/lib/use-unsaved-navigation.ts",
         "artifacts/valo/src/components/unsaved-navigation-dialog.tsx",
@@ -5351,7 +5364,7 @@
         "artifacts/api-server/src/modules/tasks/valo-requirements.integration.test.ts",
         "artifacts/api-server/src/scripts/checker-customer-journey.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -5426,9 +5439,10 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 2,
+      "ci_citations": 17,
       "implementation_paths": [
         "artifacts/valo/src/screens/document-editor.tsx",
+        "artifacts/valo/src/components/document-editor-panels.tsx",
         "artifacts/valo/src/components/financial-fields.tsx",
         "artifacts/valo/src/lib/use-unsaved-navigation.ts",
         "artifacts/valo/src/components/unsaved-navigation-dialog.tsx",
@@ -5457,7 +5471,7 @@
         "artifacts/api-server/src/modules/tasks/valo-requirements.integration.test.ts",
         "artifacts/api-server/src/scripts/checker-customer-journey.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -5539,9 +5553,10 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 2,
+      "ci_citations": 12,
       "implementation_paths": [
         "artifacts/valo/src/screens/document-editor.tsx",
+        "artifacts/valo/src/components/document-editor-panels.tsx",
         "artifacts/valo/src/components/financial-fields.tsx",
         "artifacts/valo/src/lib/use-unsaved-navigation.ts",
         "artifacts/valo/src/components/unsaved-navigation-dialog.tsx",
@@ -5570,7 +5585,7 @@
         "artifacts/api-server/src/modules/tasks/valo-requirements.integration.test.ts",
         "artifacts/api-server/src/scripts/checker-customer-journey.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -5631,7 +5646,7 @@
       "implementation_paths": [
         "artifacts/valo/src/screens/workspace.tsx"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -5725,8 +5740,9 @@
         "artifacts/valo/src/screens/contact.tsx",
         "artifacts/valo/src/screens/account.tsx",
         "artifacts/valo/src/public-screens/resources.tsx",
+        "artifacts/valo/src/public-screens/resource-detail.tsx",
         "artifacts/valo/src/screens/staff.tsx",
-        "artifacts/api-server/src/lib/valo-site-origin.ts",
+        "artifacts/api-server/src/platform/site-origin.ts",
         "artifacts/api-server/src/modules/documents/valo-documents.ts",
         "artifacts/api-server/src/lib/valo-quota.ts",
         "artifacts/api-server/src/lib/valo-write-security.integration.test.ts",
@@ -5747,7 +5763,7 @@
         "lib/db/drizzle/0025_dispute_merchant.sql",
         "lib/db/drizzle/0026_dispute_category.sql"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -5815,7 +5831,7 @@
         "artifacts/valo/app/(public)/services/page.tsx",
         "artifacts/valo/src/public-screens/services.tsx"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -5864,13 +5880,13 @@
       "implementation_status": "partial_development_with_ci_evidence",
       "test_status": "partial_development_evidence_not_full_acceptance",
       "evidence": [],
-      "ci_citations": 4,
+      "ci_citations": 19,
       "implementation_paths": [
         "artifacts/valo/src/components/ticket-form.tsx",
         "artifacts/valo/src/components/ticket-form-parts.tsx",
         "lib/db/src/schema/valo-support.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -5921,7 +5937,7 @@
       "evidence": [],
       "ci_citations": 1,
       "implementation_paths": [],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -5972,7 +5988,7 @@
       "evidence": [],
       "ci_citations": 1,
       "implementation_paths": [],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -6022,7 +6038,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 2,
+      "ci_citations": 4,
       "implementation_paths": [
         "artifacts/api-server/src/modules/commerce/valo-commerce.ts",
         "artifacts/api-server/src/modules/commerce/valo-paystack-contract.ts",
@@ -6035,7 +6051,7 @@
         "artifacts/api-server/src/scripts/commerce-clean-migrations.ts",
         "lib/db/drizzle/0011_commerce_ledger.sql"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -6092,7 +6108,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 2,
+      "ci_citations": 18,
       "implementation_paths": [
         "artifacts/api-server/src/modules/commerce/valo-commerce.ts",
         "artifacts/api-server/src/modules/commerce/valo-paystack-contract.ts",
@@ -6105,7 +6121,7 @@
         "artifacts/api-server/src/scripts/commerce-clean-migrations.ts",
         "lib/db/drizzle/0011_commerce_ledger.sql"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -6175,7 +6191,7 @@
         "artifacts/api-server/src/scripts/commerce-clean-migrations.ts",
         "lib/db/drizzle/0011_commerce_ledger.sql"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -6238,7 +6254,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 2,
+      "ci_citations": 3,
       "implementation_paths": [
         "artifacts/api-server/src/modules/commerce/valo-refunds.ts",
         "artifacts/api-server/src/modules/commerce/valo-refund-provider.ts",
@@ -6259,7 +6275,7 @@
         "artifacts/api-server/src/scripts/commerce-clean-migrations.ts",
         "lib/db/drizzle/0011_commerce_ledger.sql"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -6334,9 +6350,10 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 1,
+      "ci_citations": 2,
       "implementation_paths": [
         "artifacts/valo/src/screens/document-editor.tsx",
+        "artifacts/valo/src/components/document-editor-panels.tsx",
         "artifacts/valo/src/components/financial-fields.tsx",
         "artifacts/valo/src/lib/use-unsaved-navigation.ts",
         "artifacts/valo/src/components/unsaved-navigation-dialog.tsx",
@@ -6379,7 +6396,7 @@
         "artifacts/api-server/src/modules/editorial/external-action-boundary.ts",
         "artifacts/api-server/src/scripts/editorial-source-suite.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -6442,7 +6459,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 1,
+      "ci_citations": 4,
       "implementation_paths": [
         "artifacts/api-server/src/modules/commerce/valo-refunds.ts",
         "artifacts/api-server/src/modules/commerce/valo-refund-provider.ts",
@@ -6463,7 +6480,7 @@
         "artifacts/api-server/src/scripts/commerce-clean-migrations.ts",
         "lib/db/drizzle/0011_commerce_ledger.sql"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -6550,9 +6567,10 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 1,
+      "ci_citations": 9,
       "implementation_paths": [
         "artifacts/valo/src/screens/document-editor.tsx",
+        "artifacts/valo/src/components/document-editor-panels.tsx",
         "artifacts/valo/src/components/financial-fields.tsx",
         "artifacts/valo/src/lib/use-unsaved-navigation.ts",
         "artifacts/valo/src/components/unsaved-navigation-dialog.tsx",
@@ -6603,7 +6621,7 @@
         "lib/db/drizzle/0025_dispute_merchant.sql",
         "lib/db/drizzle/0026_dispute_category.sql"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -6672,7 +6690,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 14,
       "implementation_paths": [
         "artifacts/api-server/src/modules/commerce/valo-refunds.ts",
         "artifacts/api-server/src/modules/commerce/valo-refund-provider.ts",
@@ -6700,7 +6718,7 @@
         "lib/db/drizzle/0025_dispute_merchant.sql",
         "lib/db/drizzle/0026_dispute_category.sql"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -6775,9 +6793,10 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 36,
       "implementation_paths": [
         "artifacts/valo/src/screens/document-editor.tsx",
+        "artifacts/valo/src/components/document-editor-panels.tsx",
         "artifacts/valo/src/components/financial-fields.tsx",
         "artifacts/valo/src/lib/use-unsaved-navigation.ts",
         "artifacts/valo/src/components/unsaved-navigation-dialog.tsx",
@@ -6820,7 +6839,7 @@
         "artifacts/api-server/src/modules/editorial/external-action-boundary.ts",
         "artifacts/api-server/src/scripts/editorial-source-suite.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -6870,9 +6889,9 @@
       "implementation_status": "partial_development_with_ci_evidence",
       "test_status": "partial_development_evidence_not_full_acceptance",
       "evidence": [],
-      "ci_citations": 3,
+      "ci_citations": 5,
       "implementation_paths": [],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -6989,7 +7008,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 2,
+      "ci_citations": 4,
       "implementation_paths": [
         "artifacts/api-server/src/modules/commerce/valo-refunds.ts",
         "artifacts/api-server/src/modules/commerce/valo-refund-provider.ts",
@@ -7017,6 +7036,7 @@
         "artifacts/valo/src/screens/contact.tsx",
         "artifacts/valo/src/screens/account.tsx",
         "artifacts/valo/src/public-screens/resources.tsx",
+        "artifacts/valo/src/public-screens/resource-detail.tsx",
         "artifacts/valo/src/screens/staff.tsx",
         "artifacts/api-server/src/modules/privacy/valo-privacy.ts",
         "artifacts/api-server/src/routes/valo-privacy-http.integration.test.ts",
@@ -7044,7 +7064,7 @@
         "artifacts/api-server/src/scripts/isolated-recovery.ts",
         "lib/db/drizzle/0029_privacy_copy_redaction.sql"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -7113,7 +7133,7 @@
         "artifacts/api-server/src/modules/publication/operational-publication.integration.test.ts",
         "lib/db/drizzle/0007_operational_publication.sql"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -7163,7 +7183,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 2,
+      "ci_citations": 19,
       "implementation_paths": [
         "artifacts/api-server/src/modules/sources/source-register.ts",
         "artifacts/valo/src/components/source-evidence.tsx",
@@ -7173,7 +7193,7 @@
         "artifacts/api-server/src/modules/sources/business-name-evidence.test.ts",
         "lib/valo-core/src/research-source-leads.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -7216,9 +7236,9 @@
       "implementation_status": "partial_development_with_ci_evidence",
       "test_status": "partial_development_evidence_not_full_acceptance",
       "evidence": [],
-      "ci_citations": 3,
+      "ci_citations": 6,
       "implementation_paths": [],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -7292,7 +7312,7 @@
           "result": "fail"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 12,
       "implementation_paths": [
         "artifacts/api-server/src/modules/publication/operational-mechanical.ts",
         "artifacts/api-server/src/modules/publication/operational-mechanical.test.ts",
@@ -7313,7 +7333,7 @@
         "artifacts/api-server/src/modules/publication/operational-export-inspection.ts",
         "artifacts/api-server/src/modules/publication/operational-export-inspection.test.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -7356,9 +7376,9 @@
       "implementation_status": "partial_development_with_ci_evidence",
       "test_status": "partial_development_evidence_not_full_acceptance",
       "evidence": [],
-      "ci_citations": 1,
+      "ci_citations": 11,
       "implementation_paths": [],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -7401,9 +7421,9 @@
       "implementation_status": "partial_development_with_ci_evidence",
       "test_status": "partial_development_evidence_not_full_acceptance",
       "evidence": [],
-      "ci_citations": 3,
+      "ci_citations": 14,
       "implementation_paths": [],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -7446,9 +7466,9 @@
       "implementation_status": "partial_development_with_ci_evidence",
       "test_status": "partial_development_evidence_not_full_acceptance",
       "evidence": [],
-      "ci_citations": 4,
+      "ci_citations": 14,
       "implementation_paths": [],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -7516,7 +7536,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 16,
       "implementation_paths": [
         "artifacts/api-server/src/modules/commerce/valo-refunds.ts",
         "artifacts/api-server/src/modules/commerce/valo-refund-provider.ts",
@@ -7535,6 +7555,7 @@
         "artifacts/valo/src/screens/contact.tsx",
         "artifacts/valo/src/screens/account.tsx",
         "artifacts/valo/src/public-screens/resources.tsx",
+        "artifacts/valo/src/public-screens/resource-detail.tsx",
         "artifacts/valo/src/screens/staff.tsx",
         "artifacts/api-server/src/modules/privacy/valo-privacy.ts",
         "artifacts/api-server/src/routes/valo-privacy-http.integration.test.ts",
@@ -7546,7 +7567,7 @@
         "artifacts/api-server/src/lib/valo-privacy-state.ts",
         "artifacts/api-server/src/scripts/privacy-case-proof.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -7597,7 +7618,7 @@
           "result": "fail"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 8,
       "implementation_paths": [
         "lib/valo-core/src/publication.ts",
         "artifacts/api-server/src/modules/publication/operational-policy.ts",
@@ -7606,7 +7627,7 @@
         "artifacts/api-server/src/modules/publication/operational-publication.integration.test.ts",
         "lib/db/drizzle/0007_operational_publication.sql"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -7663,7 +7684,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 13,
       "implementation_paths": [
         "artifacts/api-server/src/modules/sources/source-capture.ts",
         "docs/valo/evidence/part6-source-retrieval.json",
@@ -7677,7 +7698,7 @@
         "artifacts/api-server/src/modules/editorial/pipeline.ts",
         "artifacts/api-server/src/modules/editorial/model-adapter.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -7740,7 +7761,7 @@
           "result": "fail"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 15,
       "implementation_paths": [
         "artifacts/api-server/src/modules/editorial/pipeline.ts",
         "artifacts/api-server/src/modules/editorial/pipeline-contract.ts",
@@ -7757,7 +7778,7 @@
         "artifacts/api-server/src/modules/publication/operational-export-inspection.ts",
         "artifacts/api-server/src/modules/publication/operational-export-inspection.test.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -7844,7 +7865,7 @@
           "result": "fail"
         }
       ],
-      "ci_citations": 2,
+      "ci_citations": 10,
       "implementation_paths": [
         "artifacts/api-server/src/modules/editorial/model-adapter.ts",
         "artifacts/api-server/src/modules/editorial/pipeline-proof.integration.test.ts",
@@ -7885,7 +7906,7 @@
         "artifacts/api-server/src/modules/publication/operational-export-inspection.ts",
         "artifacts/api-server/src/modules/publication/operational-export-inspection.test.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -7936,7 +7957,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 7,
+      "ci_citations": 14,
       "implementation_paths": [
         "lib/valo-core/src/publication.ts",
         "artifacts/api-server/src/modules/sources/business-name-evidence.ts",
@@ -7945,7 +7966,7 @@
         "artifacts/api-server/src/modules/sources/business-name-evidence.test.ts",
         "lib/valo-core/src/research-source-leads.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -8038,7 +8059,7 @@
           "result": "fail"
         }
       ],
-      "ci_citations": 4,
+      "ci_citations": 15,
       "implementation_paths": [
         "artifacts/api-server/src/modules/editorial/pipeline-contract.ts",
         "artifacts/api-server/src/modules/editorial/pipeline-contract.test.ts",
@@ -8083,7 +8104,7 @@
         "artifacts/api-server/src/modules/publication/operational-export-inspection.ts",
         "artifacts/api-server/src/modules/publication/operational-export-inspection.test.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -8164,7 +8185,7 @@
           "result": "fail"
         }
       ],
-      "ci_citations": 8,
+      "ci_citations": 12,
       "implementation_paths": [
         "lib/valo-core/src/publication.ts",
         "artifacts/api-server/src/modules/publication/operational-intake.ts",
@@ -8201,7 +8222,7 @@
         "artifacts/api-server/src/modules/publication/operational-export-inspection.ts",
         "artifacts/api-server/src/modules/publication/operational-export-inspection.test.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -8245,11 +8266,11 @@
       "implementation_status": "partial_development_with_ci_evidence",
       "test_status": "partial_development_evidence_not_full_acceptance",
       "evidence": [],
-      "ci_citations": 3,
+      "ci_citations": 8,
       "implementation_paths": [
         "lib/valo-core/src/publication.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -8318,7 +8339,7 @@
           "result": "fail"
         }
       ],
-      "ci_citations": 5,
+      "ci_citations": 6,
       "implementation_paths": [
         "artifacts/api-server/src/modules/sources/source-fetch.ts",
         "artifacts/api-server/src/modules/sources/source-storage.ts",
@@ -8347,7 +8368,7 @@
         "artifacts/api-server/src/modules/publication/claim-locator.ts",
         "artifacts/api-server/src/modules/publication/operational-mechanical.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -8404,7 +8425,7 @@
           "result": "fail"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 21,
       "implementation_paths": [
         "lib/valo-core/src/publication.ts",
         "artifacts/api-server/src/routes/valo-customer-access.ts",
@@ -8420,7 +8441,7 @@
         "artifacts/api-server/src/modules/publication/claim-locator.ts",
         "artifacts/api-server/src/modules/publication/operational-mechanical.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -8464,11 +8485,11 @@
       "implementation_status": "partial_development_with_ci_evidence",
       "test_status": "partial_development_evidence_not_full_acceptance",
       "evidence": [],
-      "ci_citations": 7,
+      "ci_citations": 21,
       "implementation_paths": [
         "lib/valo-core/src/publication.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -8575,7 +8596,7 @@
         "artifacts/api-server/src/modules/publication/operational-export-inspection.ts",
         "artifacts/api-server/src/modules/publication/operational-export-inspection.test.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -8618,9 +8639,9 @@
       "implementation_status": "partial_development_with_ci_evidence",
       "test_status": "partial_development_evidence_not_full_acceptance",
       "evidence": [],
-      "ci_citations": 4,
+      "ci_citations": 32,
       "implementation_paths": [],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -8694,10 +8715,11 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 2,
+      "ci_citations": 8,
       "implementation_paths": [
         "artifacts/api-server/src/workers/export-worker.ts",
         "artifacts/valo/src/screens/document-editor.tsx",
+        "artifacts/valo/src/components/document-editor-panels.tsx",
         "artifacts/valo/src/components/financial-fields.tsx",
         "artifacts/valo/src/lib/use-unsaved-navigation.ts",
         "artifacts/valo/src/components/unsaved-navigation-dialog.tsx",
@@ -8730,7 +8752,7 @@
         "artifacts/valo/src/components/account-state-boundary.tsx",
         "artifacts/api-server/src/scripts/account-switch-browser.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -8834,7 +8856,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 1,
+      "ci_citations": 9,
       "implementation_paths": [
         "lib/db/drizzle/0002_fresh_alice.sql",
         "lib/db/drizzle/pg-boss-development.sql",
@@ -8886,7 +8908,7 @@
         "artifacts/api-server/src/routes/valo-privacy-http.integration.test.ts",
         "lib/db/drizzle/0029_privacy_copy_redaction.sql"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -8960,7 +8982,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 5,
       "implementation_paths": [
         "artifacts/api-server/src/lib/valo-privacy-keys.ts",
         "artifacts/api-server/src/modules/privacy/valo-privacy-erasure.ts",
@@ -8980,7 +9002,7 @@
         "artifacts/api-server/src/scripts/isolated-recovery.ts",
         "lib/db/drizzle/0029_privacy_copy_redaction.sql"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -9036,7 +9058,7 @@
           "result": "fail"
         }
       ],
-      "ci_citations": 1,
+      "ci_citations": 6,
       "implementation_paths": [
         "artifacts/api-server/src/platform/http-errors.ts",
         "artifacts/api-server/src/platform/http-logging.test.ts",
@@ -9047,7 +9069,7 @@
         "artifacts/api-server/src/platform/http-logging.ts",
         "artifacts/api-server/src/platform/logger.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -9092,7 +9114,7 @@
       "evidence": [],
       "ci_citations": 1,
       "implementation_paths": [],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -9172,7 +9194,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 0,
+      "ci_citations": 8,
       "implementation_paths": [
         "docs/valo/part5-architecture-and-exports.md",
         "artifacts/api-server/src/app.ts",
@@ -9198,7 +9220,7 @@
         "artifacts/valo/src/components/account-state-boundary.tsx",
         "artifacts/api-server/src/scripts/account-switch-browser.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -9278,7 +9300,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 2,
+      "ci_citations": 12,
       "implementation_paths": [
         "artifacts/api-server/src/scripts/isolated-recovery.ts",
         "artifacts/api-server/src/modules/recovery/valo-recovery-controls.ts",
@@ -9300,7 +9322,7 @@
         "artifacts/api-server/src/routes/valo-privacy-http.integration.test.ts",
         "lib/db/drizzle/0029_privacy_copy_redaction.sql"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -9476,7 +9498,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 11,
       "implementation_paths": [
         "artifacts/api-server/src/modules/exports/valo-exports.ts",
         "artifacts/api-server/src/modules/exports/valo-exports.integration.test.ts",
@@ -9517,8 +9539,9 @@
         "artifacts/valo/src/screens/contact.tsx",
         "artifacts/valo/src/screens/account.tsx",
         "artifacts/valo/src/public-screens/resources.tsx",
+        "artifacts/valo/src/public-screens/resource-detail.tsx",
         "artifacts/valo/src/screens/staff.tsx",
-        "artifacts/api-server/src/lib/valo-site-origin.ts",
+        "artifacts/api-server/src/platform/site-origin.ts",
         "artifacts/api-server/src/modules/workspaces/valo-workspaces.ts",
         "artifacts/api-server/src/modules/documents/valo-documents.ts",
         "artifacts/api-server/src/modules/support/valo-support-tickets.ts",
@@ -9577,7 +9600,7 @@
         "artifacts/api-server/src/routes/valo-privacy-http.integration.test.ts",
         "lib/db/drizzle/0029_privacy_copy_redaction.sql"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -9657,7 +9680,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 17,
       "implementation_paths": [
         "artifacts/api-server/src/scripts/dependency-storage-proof.ts",
         "pnpm-workspace.yaml",
@@ -9679,7 +9702,7 @@
         "artifacts/api-server/src/scripts/isolated-recovery.ts",
         "lib/db/drizzle/0029_privacy_copy_redaction.sql"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -9753,14 +9776,14 @@
           "result": "fail"
         }
       ],
-      "ci_citations": 1,
+      "ci_citations": 21,
       "implementation_paths": [
         "artifacts/api-server/src/app.ts",
         "artifacts/api-server/src/middlewares/valo-identity.ts",
         "artifacts/api-server/src/lib/valo-http.test.ts",
         "artifacts/api-server/src/platform/request-complexity.test.ts",
         "artifacts/api-server/src/scripts/parser-regression-checkpoint.ts",
-        "artifacts/api-server/src/lib/valo-site-origin.ts",
+        "artifacts/api-server/src/platform/site-origin.ts",
         "artifacts/api-server/src/modules/workspaces/valo-workspaces.ts",
         "artifacts/api-server/src/modules/documents/valo-documents.ts",
         "artifacts/api-server/src/modules/support/valo-support-tickets.ts",
@@ -9784,7 +9807,7 @@
         "artifacts/api-server/src/platform/http-logging.ts",
         "artifacts/api-server/src/platform/logger.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -9834,12 +9857,12 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 7,
       "implementation_paths": [
         "artifacts/api-server/src/lib/valo-render.ts",
         "artifacts/api-server/src/lib/valo-render.test.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -9913,7 +9936,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 20,
       "implementation_paths": [
         "artifacts/api-server/src/middlewares/valo-quota.ts",
         "artifacts/api-server/src/lib/valo-quota.ts",
@@ -9936,8 +9959,9 @@
         "artifacts/valo/src/screens/contact.tsx",
         "artifacts/valo/src/screens/account.tsx",
         "artifacts/valo/src/public-screens/resources.tsx",
+        "artifacts/valo/src/public-screens/resource-detail.tsx",
         "artifacts/valo/src/screens/staff.tsx",
-        "artifacts/api-server/src/lib/valo-site-origin.ts",
+        "artifacts/api-server/src/platform/site-origin.ts",
         "artifacts/api-server/src/modules/workspaces/valo-workspaces.ts",
         "artifacts/api-server/src/modules/documents/valo-documents.ts",
         "artifacts/api-server/src/modules/support/valo-support-tickets.ts",
@@ -9950,7 +9974,7 @@
         "lib/db/drizzle/0018_inference_budget.sql",
         "docs/valo/setup-and-disabled-inference-budget.md"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -10048,7 +10072,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 12,
       "implementation_paths": [
         "artifacts/api-server/src/modules/commerce/valo-refunds.ts",
         "artifacts/api-server/src/modules/commerce/valo-refund-provider.ts",
@@ -10102,7 +10126,7 @@
         "artifacts/api-server/src/scripts/isolated-recovery.ts",
         "lib/db/drizzle/0029_privacy_copy_redaction.sql"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -10170,7 +10194,7 @@
           "result": "fail"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 13,
       "implementation_paths": [
         "artifacts/api-server/src/app.ts",
         "artifacts/api-server/src/platform/request-complexity.test.ts",
@@ -10192,7 +10216,7 @@
         "artifacts/api-server/src/platform/http-logging.ts",
         "artifacts/api-server/src/platform/logger.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -10248,7 +10272,7 @@
           "result": "fail"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 12,
       "implementation_paths": [
         ".github/workflows/valo-foundation.yml",
         "scripts/src/valo/merge-security.ts",
@@ -10259,7 +10283,7 @@
         "artifacts/api-server/src/scripts/operations-probe.ts",
         "artifacts/api-server/src/workers/export-worker.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -10309,7 +10333,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 16,
       "implementation_paths": [
         "docs/registers/final-source-context.json",
         "docs/valo/part6-sources-and-retention.md",
@@ -10319,7 +10343,7 @@
         "artifacts/valo/src/screens/checker.tsx",
         "artifacts/api-server/src/scripts/account-switch-browser.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -10354,9 +10378,9 @@
       "implementation_status": "partial_development_with_ci_evidence",
       "test_status": "partial_development_evidence_not_full_acceptance",
       "evidence": [],
-      "ci_citations": 1,
+      "ci_citations": 3,
       "implementation_paths": [],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -10488,7 +10512,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 18,
       "implementation_paths": [
         "artifacts/api-server/src/modules/commerce/valo-commerce.ts",
         "artifacts/api-server/src/modules/commerce/valo-paystack-contract.ts",
@@ -10508,6 +10532,7 @@
         "artifacts/valo/src/screens/contact.tsx",
         "artifacts/valo/src/screens/account.tsx",
         "artifacts/valo/src/public-screens/resources.tsx",
+        "artifacts/valo/src/public-screens/resource-detail.tsx",
         "artifacts/valo/src/screens/staff.tsx",
         "artifacts/api-server/src/modules/workspaces/valo-workspaces.ts",
         "artifacts/api-server/src/modules/documents/valo-documents.ts",
@@ -10559,7 +10584,7 @@
         "artifacts/api-server/src/modules/privacy/valo-erasure-inventory-cache.ts",
         "lib/db/drizzle/0029_privacy_copy_redaction.sql"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -10609,9 +10634,9 @@
       "implementation_status": "partial_development_with_ci_evidence",
       "test_status": "partial_development_evidence_not_full_acceptance",
       "evidence": [],
-      "ci_citations": 3,
+      "ci_citations": 6,
       "implementation_paths": [],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -10654,9 +10679,9 @@
       "implementation_status": "partial_development_with_ci_evidence",
       "test_status": "partial_development_evidence_not_full_acceptance",
       "evidence": [],
-      "ci_citations": 2,
+      "ci_citations": 13,
       "implementation_paths": [],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -10699,9 +10724,9 @@
       "implementation_status": "partial_development_with_ci_evidence",
       "test_status": "partial_development_evidence_not_full_acceptance",
       "evidence": [],
-      "ci_citations": 1,
+      "ci_citations": 5,
       "implementation_paths": [],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -10746,7 +10771,7 @@
       "evidence": [],
       "ci_citations": 5,
       "implementation_paths": [],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -10820,7 +10845,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 4,
       "implementation_paths": [
         "artifacts/api-server/src/scripts/isolated-recovery.ts",
         "artifacts/api-server/src/modules/recovery/valo-recovery-controls.ts",
@@ -10836,7 +10861,7 @@
         "artifacts/api-server/src/routes/valo-privacy-http.integration.test.ts",
         "lib/db/drizzle/0029_privacy_copy_redaction.sql"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -10922,7 +10947,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 9,
+      "ci_citations": 25,
       "implementation_paths": [
         "artifacts/valo/src/components/account-state-boundary.tsx",
         "artifacts/valo/src/App.tsx",
@@ -10955,6 +10980,7 @@
         "artifacts/valo/src/screens/contact.tsx",
         "artifacts/valo/src/screens/account.tsx",
         "artifacts/valo/src/public-screens/resources.tsx",
+        "artifacts/valo/src/public-screens/resource-detail.tsx",
         "artifacts/valo/src/screens/staff.tsx",
         "lib/valo-core/src/guided-specs-v1.ts",
         "lib/valo-core/src/guided-runtime-v1.ts",
@@ -10964,7 +10990,7 @@
         "artifacts/api-server/src/scripts/customer-guided-journeys.ts",
         "artifacts/valo/src/components/support-records.tsx"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -11068,7 +11094,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 1,
+      "ci_citations": 14,
       "implementation_paths": [
         "artifacts/valo/src/components/account-state-boundary.tsx",
         "artifacts/valo/src/App.tsx",
@@ -11101,6 +11127,7 @@
         "artifacts/valo/src/screens/contact.tsx",
         "artifacts/valo/src/screens/account.tsx",
         "artifacts/valo/src/public-screens/resources.tsx",
+        "artifacts/valo/src/public-screens/resource-detail.tsx",
         "artifacts/valo/src/screens/staff.tsx",
         "artifacts/api-server/src/scripts/checker-customer-journey.ts",
         "lib/valo-core/src/guided-specs-v1.ts",
@@ -11115,7 +11142,7 @@
         "lib/api-client-react/src/request-scope.ts",
         "lib/api-client-react/src/custom-fetch.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -11189,7 +11216,7 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 4,
+      "ci_citations": 12,
       "implementation_paths": [
         "lib/valo-core/src/money.ts",
         "artifacts/api-server/src/lib/valo-reminder.test.ts",
@@ -11208,7 +11235,7 @@
         "artifacts/api-server/src/lib/valo-guided.test.ts",
         "artifacts/api-server/src/scripts/customer-guided-journeys.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -11378,9 +11405,10 @@
           "result": "pass"
         }
       ],
-      "ci_citations": 4,
+      "ci_citations": 8,
       "implementation_paths": [
         "artifacts/valo/src/screens/document-editor.tsx",
+        "artifacts/valo/src/components/document-editor-panels.tsx",
         "artifacts/valo/src/components/financial-fields.tsx",
         "artifacts/valo/src/lib/use-unsaved-navigation.ts",
         "artifacts/valo/src/components/unsaved-navigation-dialog.tsx",
@@ -11428,7 +11456,7 @@
         "artifacts/api-server/src/modules/exports/valo-export-recovery.integration.test.ts",
         "artifacts/api-server/src/modules/catalogue/valo-catalogue-pages.test.ts",
         "artifacts/valo/src/public-screens/library.tsx",
-        "artifacts/api-server/src/lib/valo-site-origin.ts",
+        "artifacts/api-server/src/platform/site-origin.ts",
         "artifacts/api-server/src/modules/workspaces/valo-workspaces.ts",
         "artifacts/api-server/src/modules/documents/valo-documents.ts",
         "artifacts/api-server/src/modules/support/valo-support-tickets.ts",
@@ -11487,7 +11515,7 @@
         "artifacts/api-server/src/scripts/isolated-recovery.ts",
         "lib/db/drizzle/0029_privacy_copy_redaction.sql"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -11549,7 +11577,7 @@
           "result": "fail"
         }
       ],
-      "ci_citations": 3,
+      "ci_citations": 10,
       "implementation_paths": [
         "artifacts/api-server/src/modules/ai/inference-budget.ts",
         "artifacts/api-server/src/modules/ai/inference-budget-store.ts",
@@ -11566,7 +11594,7 @@
         "artifacts/api-server/src/scripts/operations-probe.ts",
         "artifacts/api-server/src/workers/export-worker.ts"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -11638,7 +11666,7 @@
         "scripts/src/valo/merge-static.test.ts",
         ".github/workflows/valo-foundation.yml"
       ],
-      "evidence_code_revision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+      "evidence_code_revision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
       "acceptance_status": "blocked",
       "remaining_acceptance_blockers": [
         "Complete acceptance evidence and required operational approvals are not established"
@@ -11813,12 +11841,12 @@
   ],
   "specification_baseline_status": "implementation unverified",
   "execution_register": {
-    "generatedAt": "2026-11-20T16:46:25.741Z",
-    "codeRevision": "47d34eaf09d3a3be3cd1c8fea95be2665a80b566",
+    "generatedAt": "2026-12-17T20:26:28.150Z",
+    "codeRevision": "26e0caf8dff89ae8922972a68b62ef17515c4730",
     "formalRequirements": 127,
     "sourceRegister": "docs/registers/requirements.json",
     "rowsWithPartialExecutionEvidence": 99,
-    "rowsWithCiCitations": 126,
+    "rowsWithCiCitations": 127,
     "r1Accepted": false,
     "r2Accepted": false,
     "publicLaunchEnabled": false,

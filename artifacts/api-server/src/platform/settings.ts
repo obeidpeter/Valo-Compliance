@@ -561,6 +561,11 @@ export const SETTINGS = {
     group: "Operator commands",
     description: "Opt-in for the external monitoring delivery probe.",
   },
+  VALO_SYNTHETIC_CHECK_URL: {
+    group: "Operator commands",
+    description:
+      "The deployed origin the external synthetic checks visit (NFR-001): https, or http on this machine.",
+  },
 
   VALO_RUN_DB_TESTS: { group: "Test harness", description: "Opt-in for synthetic database tests." },
   VALO_RUN_DISPUTE_TESTS: { group: "Test harness", description: "Opt-in for dispute fault-injection tests." },
