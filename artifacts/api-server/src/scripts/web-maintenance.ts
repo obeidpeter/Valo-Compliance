@@ -59,18 +59,14 @@ try {
       }),
     );
     if (target.apply) {
-      const { expireGeneratedExports, reconcileExportOrphans } = await import("../modules/exports");
+      const { expireGeneratedExports, exportJobsDueForCleanup, reconcileExportOrphans } =
+        await import("../modules/exports");
       const expiration = await expireGeneratedExports();
       // Reconcile all document export objects marked for cleanup (including expired exports that were
       // later regenerated inline while workers are paused). Never run privacy erasure processing here.
-      const jobs = await pool.query<{ id: string }>(
-        `select o.job_id as id from valo_export_objects o
- where o.state='cleanup' and o.next_cleanup_at<=clock_timestamp()
- group by o.job_id order by min(o.next_cleanup_at),o.job_id limit 25`,
-      );
       const cleanup = { cleaned: 0, failed: 0, privacyHeld: 0 };
-      for (const job of jobs.rows) {
-        const result = await reconcileExportOrphans(job.id);
+      for (const job of await exportJobsDueForCleanup()) {
+        const result = await reconcileExportOrphans(job);
         cleanup.cleaned += result.cleaned;
         cleanup.failed += result.failed;
         cleanup.privacyHeld += result.privacyHeld;

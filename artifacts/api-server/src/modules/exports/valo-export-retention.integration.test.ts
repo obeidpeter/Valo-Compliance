@@ -68,7 +68,7 @@ mock.module(new URL("../../platform/valo-private-storage.ts", import.meta.url).h
 });
 const { requestExport, getExport, listExports, executeExport, downloadExport, retryExport } =
   await import("./valo-exports");
-const { reconcileExportOrphans } = await import("./valo-export-recovery");
+const { exportJobsDueForCleanup, reconcileExportOrphans } = await import("./valo-export-recovery");
 
 test("export expiry policy validates durations and denies the exact deadline", () => {
   const start = new Date("2026-01-01T00:00:00Z");
@@ -452,6 +452,58 @@ test(
           } finally {
             await lock.query("ROLLBACK");
             lock.release();
+          }
+        },
+      );
+      await t.test(
+        "the web-only cleanup takes each job whose files are due once, the one waiting longest first",
+        async () => {
+          const actor = await owner();
+          const [first, second, tiedA, tiedB, notDue, kept] = [
+            await seed(actor),
+            await seed(actor),
+            await seed(actor),
+            await seed(actor),
+            await seed(actor),
+            await seed(actor),
+          ];
+          const mine = new Set([first, second, tiedA, tiedB, notDue, kept].map((item) => item.job.id));
+          // Earlier than any time the application sets, so these jobs come before any other due work the
+          // database holds; each seeded file is kept, and only the files added here wait for cleanup.
+          const at = (seconds: number) => new Date(Date.UTC(1900, 0, 1, 0, 0, seconds));
+          const added: string[] = [];
+          const wait = async (job: { id: string; queueId: string }, nextCleanupAt: Date) => {
+            const objectKey = `valo/development/${actor.workspaceId}/${randomUUID()}.docx`;
+            added.push(objectKey);
+            await db.insert(objects).values({
+              objectKey,
+              workspaceId: actor.workspaceId,
+              jobId: job.id,
+              queueId: job.queueId,
+              state: "cleanup",
+              nextCleanupAt,
+            });
+          };
+          try {
+            await wait(second.job, at(3));
+            await wait(first.job, at(2));
+            // A job with two files due comes once, at its earlier one.
+            await wait(second.job, at(1));
+            // Two jobs due at the same moment come in the order of their identifiers.
+            await wait(tiedA.job, at(4));
+            await wait(tiedB.job, at(4));
+            await wait(notDue.job, new Date(Date.now() + 3_600_000));
+            const tied = [tiedA.job.id, tiedB.job.id].sort();
+            const due = await exportJobsDueForCleanup();
+            assert.ok(due.length <= 25);
+            assert.equal(new Set(due).size, due.length, "each job once");
+            assert.deepEqual(
+              due.filter((id) => mine.has(id)),
+              [second.job.id, first.job.id, ...tied],
+            );
+            assert.deepEqual(await exportJobsDueForCleanup(3), [second.job.id, first.job.id, tied[0]]);
+          } finally {
+            await db.delete(objects).where(inArray(objects.objectKey, added));
           }
         },
       );

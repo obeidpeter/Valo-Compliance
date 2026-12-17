@@ -83,6 +83,20 @@ export async function recoverAbandonedExports(jobId?: string) {
   });
 }
 
+/**
+ * The export jobs with files due for cleanup, each once, the one whose file has waited longest first and
+ * then by identifier, up to `limit`. The web-only maintenance command retries each job's cleanup in turn
+ * while the worker is paused (docs/valo/web-only-review.md).
+ */
+export async function exportJobsDueForCleanup(limit = 25): Promise<string[]> {
+  const { rows } = await db.execute<{ id: string }>(
+    sql`select o.job_id as id from valo_export_objects o
+ where o.state='cleanup' and o.next_cleanup_at<=clock_timestamp()
+ group by o.job_id order by min(o.next_cleanup_at),o.job_id limit ${limit}`,
+  );
+  return rows.map((row) => row.id);
+}
+
 /** Bounded batches, persisted backoff and retained tombstones. Re-delete hourly
  * after success so an upload accepted before process death cannot resurrect an
  * untracked object after an earlier ignore-not-found deletion.
