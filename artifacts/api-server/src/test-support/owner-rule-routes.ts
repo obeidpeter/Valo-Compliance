@@ -1,15 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
 import { ListOwnerRulesResponse } from "@workspace/api-zod";
-import { ownerConfirmedChecks, sha256 } from "@workspace/valo-core";
-
-type Call = (
-  path: string,
-  body?: unknown,
-  actor?: string,
-  headers?: Record<string, string>,
-) => Promise<Response>;
+import { ownerConfirmedChecks } from "@workspace/valo-core";
+import type { RouteCall } from "./route-call";
+import { grantSyntheticOwner } from "./synthetic-owner";
 
 /**
  * The checker rule sign-off routes behind the staff gate (decision 0020): only the recently verified
@@ -18,36 +12,13 @@ type Call = (
  * sources, so none can be signed through the routes here; the service's own test signs synthetic
  * rules.
  */
-export async function exerciseOwnerRuleRoutes(call: Call, editor: string) {
-  const { db, valoStaffAssignments: roles, valoStaffRoleChanges: audit } = await import("@workspace/db");
-  const id = randomUUID(),
-    owner = "synthetic-rule-route-owner-" + id,
-    system = "synthetic-rule-route-system-" + id,
-    assignment = randomUUID();
-  await db.insert(roles).values(
-    [
-      { id: assignment, identityId: owner },
-      { id: randomUUID(), identityId: system },
-    ].map((row) => ({
-      ...row,
-      role: "system" as const,
-      grantedBy: "synthetic operator",
-      reason: "Synthetic rule route test",
-    })),
-  );
-  await db.insert(audit).values({
+export async function exerciseOwnerRuleRoutes(call: RouteCall, editor: string) {
+  const { owner, system, revoke } = await grantSyntheticOwner({
     id: randomUUID(),
-    requestKey: randomUUID(),
-    inputHash: sha256("synthetic"),
-    actorId: "operator-bootstrap:synthetic",
-    actorAssignmentId: assignment,
-    assignmentId: assignment,
-    targetIdentityId: owner,
-    action: "grant",
-    role: "system",
-    reason: "Synthetic rule owner fixture",
-    after: { active: true },
-    targetVerifiedAt: new Date(),
+    ownerPrefix: "synthetic-rule-route-owner-",
+    systemPrefix: "synthetic-rule-route-system-",
+    assignmentReason: "Synthetic rule route test",
+    auditReason: "Synthetic rule owner fixture",
   });
   try {
     const path = "/admin/owner-rules";
@@ -118,7 +89,6 @@ export async function exerciseOwnerRuleRoutes(call: Call, editor: string) {
     );
     assert.equal((await watch("synthetic-not-prepared", { watch: "everything" })).status, 422);
   } finally {
-    for (const identity of [owner, system])
-      await db.update(roles).set({ active: false }).where(eq(roles.identityId, identity));
+    await revoke();
   }
 }

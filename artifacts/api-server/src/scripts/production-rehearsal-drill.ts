@@ -9,6 +9,7 @@ import { Client } from "pg";
 import assert from "node:assert/strict";
 import { rehearsalConfiguration, verifyRehearsalDatabase } from "../platform/valo-runtime-activation";
 import { assignEmptyRehearsalDatabase, prepareEmptyRehearsalQueue } from "../lib/valo-production-bootstrap";
+import { exited, stop, within } from "../test-support/runtime-processes";
 const exec = promisify(execFile),
   root = resolve(import.meta.dirname, "../../../..");
 assert.equal(process.platform, "linux");
@@ -53,45 +54,6 @@ async function child(name: string, vars: NodeJS.ProcessEnv) {
     env: vars,
     stdio: ["ignore", log.fd, log.fd],
   });
-}
-/** The process's exit code, once it has exited. */
-async function exited(child: ChildProcess) {
-  if (child.exitCode !== null) return child.exitCode;
-  return new Promise<number | null>((done) => child.once("exit", (code) => done(code)));
-}
-/** The promise's value, or "timed-out" once `ms` have passed. */
-async function within<T>(promise: Promise<T>, ms: number): Promise<T | "timed-out"> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      promise,
-      new Promise<"timed-out">((done) => {
-        timer = setTimeout(() => done("timed-out"), ms);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-async function stop(child: ChildProcess | undefined) {
-  if (!child || child.exitCode !== null) return;
-  child.kill("SIGTERM");
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    await Promise.race([
-      new Promise<void>((done) => child.once("exit", () => done())),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => {
-          child.kill("SIGKILL");
-          reject(Error("RUNTIME_DRAIN_FAILED"));
-        }, 85000);
-        timer.unref();
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
-  assert.equal(child.exitCode, 0);
 }
 async function ready(port: number, path: string, process: ChildProcess) {
   for (let n = 0; n < 120; n++) {

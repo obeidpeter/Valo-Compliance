@@ -7,16 +7,10 @@ import {
   PreviewOwnerPriceResponse,
   RecordOwnerPriceResponse,
 } from "@workspace/api-zod";
-import { sha256 } from "@workspace/valo-core";
 import { wordFromText } from "../modules/manual-library/files";
+import type { RouteCall } from "./route-call";
+import { grantSyntheticOwner } from "./synthetic-owner";
 import { libraryAction, templateDetails } from "./template-details";
-
-type Call = (
-  path: string,
-  body?: unknown,
-  actor?: string,
-  headers?: Record<string, string>,
-) => Promise<Response>;
 
 /**
  * The owner's price screen (docs/architecture/commercial-settings.md, slice 1; ADM-006) over HTTP:
@@ -27,47 +21,17 @@ type Call = (
  * with the same terms and approval reference, and the price in effect then closes; one that does not
  * carry leaves the new edition unpriced.
  */
-export async function exerciseOwnerPriceRoutes(call: Call, editor: string) {
-  const {
-    db,
-    runInWorkspaceScope,
-    valoOrders,
-    valoPriceChanges,
-    valoPrices,
-    valoStaffAssignments: roles,
-    valoStaffRoleChanges: audit,
-  } = await import("@workspace/db");
+export async function exerciseOwnerPriceRoutes(call: RouteCall, editor: string) {
+  const { db, runInWorkspaceScope, valoOrders, valoPriceChanges, valoPrices } = await import("@workspace/db");
   const { resolveWorkspace } = await import("../modules/workspaces");
   const { createOrder } = await import("../modules/commerce");
-  const id = randomUUID(),
-    owner = "synthetic-price-route-owner-" + id,
-    system = "synthetic-price-route-system-" + id,
-    assignment = randomUUID();
-  await db.insert(roles).values(
-    [
-      { id: assignment, identityId: owner },
-      { id: randomUUID(), identityId: system },
-    ].map((row) => ({
-      ...row,
-      role: "system" as const,
-      grantedBy: "synthetic operator",
-      reason: "Synthetic price route test",
-    })),
-  );
-  // The development owner is the identity the operator bootstrap granted (decision 0018).
-  await db.insert(audit).values({
-    id: randomUUID(),
-    requestKey: randomUUID(),
-    inputHash: sha256("synthetic"),
-    actorId: "operator-bootstrap:synthetic",
-    actorAssignmentId: assignment,
-    assignmentId: assignment,
-    targetIdentityId: owner,
-    action: "grant",
-    role: "system",
-    reason: "Synthetic price owner fixture",
-    after: { active: true },
-    targetVerifiedAt: new Date(),
+  const id = randomUUID();
+  const { owner, system, revoke } = await grantSyntheticOwner({
+    id,
+    ownerPrefix: "synthetic-price-route-owner-",
+    systemPrefix: "synthetic-price-route-system-",
+    assignmentReason: "Synthetic price route test",
+    auditReason: "Synthetic price owner fixture",
   });
   try {
     const itemId = randomUUID(),
@@ -431,7 +395,6 @@ export async function exerciseOwnerPriceRoutes(call: Call, editor: string) {
     const [stillEnding] = await db.select().from(valoPrices).where(eq(valoPrices.id, onSale.priceId));
     assert.equal(+stillEnding!.effectiveTo!, +startsLater);
   } finally {
-    for (const identity of [owner, system])
-      await db.update(roles).set({ active: false }).where(eq(roles.identityId, identity));
+    await revoke();
   }
 }

@@ -8,27 +8,13 @@ import {
 } from "@workspace/api-zod";
 import { eq } from "drizzle-orm";
 import { deadlinesSql, reviewWindow, type Deadline } from "../lib/maintenance-report";
-
-type Call = (
-  path: string,
-  body?: unknown,
-  actor?: string,
-  headers?: Record<string, string>,
-) => Promise<Response>;
+import type { RouteCall } from "./route-call";
+import { grantSyntheticOwner } from "./synthetic-owner";
 
 /** Synthetic inputs for the HTTP release boundary. Provider access is unnecessary for this test. */
-export async function exerciseManualRegulatoryOwner(call: Call, editor: string) {
-  const {
-    db,
-    pool,
-    valoManualRegulatoryChecks: checks,
-    valoStaffAssignments: roles,
-    valoStaffRoleChanges: audit,
-  } = await import("@workspace/db");
+export async function exerciseManualRegulatoryOwner(call: RouteCall, editor: string) {
+  const { db, pool, valoManualRegulatoryChecks: checks } = await import("@workspace/db");
   const id = randomUUID(),
-    owner = "synthetic-source-owner-" + id,
-    system = "synthetic-ordinary-system-" + id;
-  const assignment = randomUUID(),
     title = "Synthetic source sign-off " + id,
     body = "An exact synthetic regulatory article.";
   // The article's record, which the owner signs with its text (docs/architecture/guidance-record.md).
@@ -49,30 +35,12 @@ export async function exerciseManualRegulatoryOwner(call: Call, editor: string) 
   };
   const path = "/admin/owner-guidance",
     page = "/public/resources/manual-" + id;
-  await db.insert(roles).values(
-    [
-      { id: assignment, identityId: owner },
-      { id: randomUUID(), identityId: system },
-    ].map((row) => ({
-      ...row,
-      role: "system" as const,
-      grantedBy: "synthetic operator",
-      reason: "Synthetic owner workflow test",
-    })),
-  );
-  await db.insert(audit).values({
-    id: randomUUID(),
-    requestKey: randomUUID(),
-    inputHash: sha256("synthetic"),
-    actorId: "operator-bootstrap:synthetic",
-    actorAssignmentId: assignment,
-    assignmentId: assignment,
-    targetIdentityId: owner,
-    action: "grant",
-    role: "system",
-    reason: "Synthetic owner fixture",
-    after: { active: true },
-    targetVerifiedAt: new Date(),
+  const { owner, system, revoke } = await grantSyntheticOwner({
+    id,
+    ownerPrefix: "synthetic-source-owner-",
+    systemPrefix: "synthetic-ordinary-system-",
+    assignmentReason: "Synthetic owner workflow test",
+    auditReason: "Synthetic owner fixture",
   });
   try {
     const res = await call("/admin/manual-library/" + id + "/drafts", draft, editor);
@@ -338,7 +306,6 @@ export async function exerciseManualRegulatoryOwner(call: Call, editor: string) 
     assert.equal((await list()).libraryHold, null);
     assert.equal(GetReleasedResourceResponse.parse(await (await call(page)).json()).body, corrected);
   } finally {
-    for (const identity of [owner, system])
-      await db.update(roles).set({ active: false }).where(eq(roles.identityId, identity));
+    await revoke();
   }
 }

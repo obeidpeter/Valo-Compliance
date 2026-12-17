@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { db, valoStaffAssignments, valoStaffRoleChanges } from "@workspace/db";
+import { db } from "@workspace/db";
 import { allSourceLeads, ownerConfirmedChecks, sha256 } from "@workspace/valo-core";
 import {
   decideOwnerRule,
@@ -9,6 +9,7 @@ import {
   type OwnerRuleCandidate,
 } from "../modules/editorial/owner-rule-signoff";
 import { guidancePolicy } from "../modules/publication";
+import { grantSyntheticOwner } from "./synthetic-owner";
 
 /**
  * Releases one rule into this disposable database on a synthetic development owner's sign-off
@@ -117,28 +118,12 @@ export async function signRuleForTest(
   };
   const options = { candidates: [candidate], readText, evidence };
 
-  const owner = `synthetic-signing-owner-${id}`,
-    assignment = randomUUID();
-  await db.insert(valoStaffAssignments).values({
-    id: assignment,
-    identityId: owner,
-    role: "system",
-    grantedBy: "synthetic operator",
-    reason: "Synthetic rule signing for a test",
-  });
-  await db.insert(valoStaffRoleChanges).values({
-    id: randomUUID(),
-    requestKey: randomUUID(),
-    inputHash: sha256("synthetic"),
-    actorId: "operator-bootstrap:synthetic",
-    actorAssignmentId: assignment,
-    assignmentId: assignment,
-    targetIdentityId: owner,
-    action: "grant",
-    role: "system",
-    reason: "Synthetic rule owner fixture",
-    after: { active: true },
-    targetVerifiedAt: new Date(),
+  // Never revoked here: `withdraw` below decides as the owner, so the assignment stays active.
+  const { owner } = await grantSyntheticOwner({
+    id,
+    ownerPrefix: "synthetic-signing-owner-",
+    assignmentReason: "Synthetic rule signing for a test",
+    auditReason: "Synthetic rule owner fixture",
   });
   const actor = () => ({ identityId: owner, recentMfa: true, verifiedAt: Date.now() });
 

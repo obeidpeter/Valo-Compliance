@@ -10,9 +10,8 @@ import {
   ListPublicCatalogueResponse,
 } from "@workspace/api-zod";
 import { wordFromText } from "../modules/manual-library/files";
+import type { RouteCall } from "./route-call";
 import { changeNote, libraryAction, templateDetails, withdrawalReason } from "./template-details";
-
-type Call = (path: string, body?: unknown, actor?: string) => Promise<Response>;
 
 /**
  * Runs `check` with all AI and the drafting assistant paused through the system area's own control, as
@@ -49,7 +48,7 @@ async function withAIPaused(tag: string, check: () => Promise<void>) {
   }
 }
 
-export async function exercisePremiumManualTemplate(call: Call, editor: string) {
+export async function exercisePremiumManualTemplate(call: RouteCall, editor: string) {
   const { db, valoOrders, valoPrices, runInWorkspaceScope } = await import("@workspace/db");
   const { resolveWorkspace } = await import("../modules/workspaces");
   const { commerceProducts, createOrder, settleVerifiedOrder } = await import("../modules/commerce");
@@ -511,7 +510,7 @@ export async function exercisePremiumManualTemplate(call: Call, editor: string) 
  * questions-only form, and one that holds none is told to buy the template first. A reversal closes
  * new starts; the document already made stays its owner's, saves and reads its wording.
  */
-export async function exercisePremiumFormDocument(call: Call, editor: string) {
+export async function exercisePremiumFormDocument(call: RouteCall, editor: string) {
   const { db, valoDocuments, valoPrices, runInWorkspaceScope } = await import("@workspace/db");
   const { resolveWorkspace } = await import("../modules/workspaces");
   const { createOrder, settleVerifiedOrder } = await import("../modules/commerce");
