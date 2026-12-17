@@ -5,10 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { parse } from "yaml";
-import { repositoryRoot } from "./architecture-check";
+import { WORKFLOW, repositoryRoot } from "./repository";
 import { COVERAGE_AREAS } from "./code-coverage-areas";
 import { coverageProblems, percent, runCoverage, summarize } from "./code-coverage";
-import { WORKFLOW } from "./database-tests";
 
 test("every area lists existing product files and tests, and owns every file named like it", () => {
   const tracked = execFileSync("git", ["ls-files"], { cwd: repositoryRoot, encoding: "utf8" }).split("\n");

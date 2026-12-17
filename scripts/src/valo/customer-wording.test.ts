@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
-import { repositoryRoot } from "./architecture-check";
+import { repositoryRoot } from "./repository";
 
 /** What R1 tells customers, checked in the source text itself. */
 const read = (path: string) => readFileSync(join(repositoryRoot, path), "utf8");

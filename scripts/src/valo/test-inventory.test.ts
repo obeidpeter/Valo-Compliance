@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { test } from "node:test";
-import { repositoryRoot } from "./architecture-check";
+import { repositoryRoot } from "./repository";
 
 /**
  * Keeps every test running somewhere. A test file must be referenced by a package

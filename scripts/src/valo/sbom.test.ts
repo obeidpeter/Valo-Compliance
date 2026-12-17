@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { parse } from "yaml";
-import { repositoryRoot } from "./architecture-check";
+import { repositoryRoot } from "./repository";
 import { billOfMaterials, packageUrl } from "./sbom";
 
 const lockText = readFileSync(join(repositoryRoot, "pnpm-lock.yaml"), "utf8");

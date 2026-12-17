@@ -2,6 +2,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { repositoryRoot } from "./repository";
 
 /**
  * Repository rules that the formatter and compiler cannot express. Each rule
@@ -26,7 +27,7 @@ import ts from "typescript";
  * - profile-capability: see profileCheckViolations.
  */
 
-export const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+export { repositoryRoot };
 
 function lineOf(source: ts.SourceFile, position: number) {
   return source.getLineAndCharacterOfPosition(position).line + 1;

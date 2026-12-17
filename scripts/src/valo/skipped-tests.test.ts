@@ -4,9 +4,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { parse } from "yaml";
-import { repositoryRoot } from "./architecture-check";
+import { WORKFLOW, repositoryRoot } from "./repository";
 import type { TestRecord } from "./ci-evidence";
-import { WORKFLOW } from "./database-tests";
 import {
   repositoryPath,
   SKIPPED_IN_CI,

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { repositoryRoot } from "./architecture-check";
+import { repositoryRoot } from "./repository";
 
 const SKIP_DIRS = new Set(["node_modules", ".next", "dist", "generated", "generated-artifacts", ".git"]);
 /** A synthetic fixture that came from the API's lib to its test-support, and is still read like the code. */

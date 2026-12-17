@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 import { sha256 } from "@workspace/valo-core";
-import { repositoryRoot } from "./architecture-check";
+import { repositoryRoot } from "./repository";
 
 const SKIP_DIRS = new Set(["node_modules", ".next", "dist", "generated", "generated-artifacts", ".git"]);
 const PRODUCT_ROOTS = [

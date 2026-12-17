@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { repositoryRoot } from "./architecture-check";
+import { repositoryRoot } from "./repository";
 import { readTestRecords, type TestRecord } from "./ci-evidence";
 
 /**

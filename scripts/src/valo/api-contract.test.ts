@@ -4,7 +4,7 @@ import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { repositoryRoot } from "./architecture-check";
+import { repositoryRoot } from "./repository";
 
 // The API contract is written as one file per module in lib/api-spec/src, and lib/api-spec/bundle.mjs
 // joins them into lib/api-spec/openapi.yaml, which code generation and the tests read.

@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { repositoryRoot } from "./architecture-check";
+import { repositoryRoot } from "./repository";
 
 // OPS-001: "Use development, staging and production with distinct databases, storage
 // namespaces/buckets, identity instances, PSP modes and secrets", accepted when "no live personal

@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { delimiter, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
-import { repositoryRoot } from "./architecture-check";
+import { WORKFLOW, repositoryRoot } from "./repository";
 import {
   EXPECTED_FAILURES,
   applicableFailures,
@@ -42,7 +42,7 @@ import {
  * The workflow is the only list of database groups: a step added there runs here too.
  */
 
-export const WORKFLOW = ".github/workflows/valo-foundation.yml";
+export { WORKFLOW };
 export const DATABASE_JOB = "postgres";
 
 /** CI machine setup a local run does not repeat, by step name, with the reason. */

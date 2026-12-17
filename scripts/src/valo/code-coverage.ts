@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { repositoryRoot } from "./architecture-check";
+import { repositoryRoot } from "./repository";
 import { COVERAGE_AREAS, NFR_011_MINIMUM_BRANCH_PERCENT, type CoverageAreaName } from "./code-coverage-areas";
 import { currentResultFiles } from "./result-attempts";
 
