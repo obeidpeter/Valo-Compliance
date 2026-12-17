@@ -29,24 +29,32 @@ import { repositoryRoot } from "./repository";
 /**
  * Repository rules that the formatter and compiler cannot express. Each rule
  * returns violations as "path:line rule message" strings so CI output is stable.
+ * This file runs every rule and holds the two that exempt it by its own path,
+ * history-reseed and launch-approval; the others live by family in ./architecture,
+ * in the file named beside each rule.
  *
- * - silent-catch: an empty catch block, or a `.catch()` handler that does
- *   nothing, must carry a comment explaining why the error is ignored. A catch
- *   that records, returns or rethrows a failure is handling it.
- * - import-cycle: no import cycles between API source files, counting type-only
- *   and lazy imports.
- * - workspace-actor: see workspaceActorViolations.
- * - inference-bindings: see inferenceBindingViolations.
- * - publisher-connection: see publisherConnectionViolations.
- * - drafter-connection: see drafterConnectionViolations.
- * - reviewer-connection: see reviewerConnectionViolations.
- * - drafting-allowance: see draftingAllowanceViolations.
- * - module-boundary: see moduleBoundaryViolations.
- * - public-server: see publicServerViolations.
- * - web-formatting: see webFormattingViolations.
- * - history-reseed: see historyReseedViolations.
- * - deployment-marker: see deploymentMarkerViolations.
- * - profile-capability: see profileCheckViolations.
+ * - silent-catch (architecture/hostile-input.ts): an empty catch block, or a
+ *   `.catch()` handler that does nothing, must carry a comment explaining why the
+ *   error is ignored. A catch that records, returns or rethrows a failure is
+ *   handling it.
+ * - import-cycle (architecture/api-graph.ts): no import cycles between API source
+ *   files, counting type-only and lazy imports.
+ * - workspace-actor (architecture/connections.ts): see workspaceActorViolations.
+ * - inference-bindings (architecture/connections.ts): see inferenceBindingViolations.
+ * - publisher-connection (architecture/connections.ts): see publisherConnectionViolations.
+ * - drafter-connection (architecture/connections.ts): see drafterConnectionViolations.
+ * - reviewer-connection (architecture/connections.ts): see reviewerConnectionViolations.
+ * - drafting-allowance (architecture/connections.ts): see draftingAllowanceViolations.
+ * - module-boundary (architecture/api-graph.ts): see moduleBoundaryViolations.
+ * - public-server (architecture/web.ts): see publicServerViolations.
+ * - web-formatting (architecture/web.ts): see webFormattingViolations.
+ * - history-reseed (this file): see historyReseedViolations.
+ * - deployment-marker (architecture/profile.ts): see deploymentMarkerViolations.
+ * - profile-capability (architecture/profile.ts): see profileCheckViolations.
+ * - launch-approval (this file): see launchApprovalViolations.
+ * - raw-html (architecture/hostile-input.ts): see rawHtmlViolations.
+ * - raw-sql (architecture/hostile-input.ts): see rawSqlViolations.
+ * - no-shell (architecture/hostile-input.ts): see noShellViolations.
  */
 
 export {

@@ -76,7 +76,10 @@ export const SOURCE_ROOTS = [
 
 export const WEB = "artifacts/valo/";
 
-/** Product source of the API, the web app and the shared libraries, where the two rules below read. */
+/**
+ * Product source under the folders given, where the launch-approval, raw-html and raw-sql rules read.
+ * Unlike sourceFiles, it skips a folder that is not there.
+ */
 export function productSourceUnder(root: string, dirs: string[]) {
   return dirs.flatMap((dir) => {
     const full = join(root, dir);

@@ -79,9 +79,9 @@ Two migrations, the first made from the Drizzle schema and the second written by
   reservation.
 - **A second attempt** follows a refused answer, as before, after the service has read the three
   pauses again; the ledger reserves it only once the first has settled.
-- **The repository rule `drafting-allowance`** (`scripts/src/valo/architecture-check.ts`) lets only
-  `modules/ai/standing-drafting.ts`, where the call is defined, and the drafting service name it. Tests
-  may.
+- **The repository rule `drafting-allowance`** (`scripts/src/valo/architecture/connections.ts`) lets
+  only `modules/ai/standing-drafting.ts`, where the call is defined, and the drafting service name it.
+  Tests may.
 
 ## Slice 3: the owner's setting and what customers read (built)
 
