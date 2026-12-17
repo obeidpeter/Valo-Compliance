@@ -9,7 +9,7 @@ import { mkdir, readFile, writeFile, chmod, stat, realpath } from "node:fs/promi
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
 import { signJournal, privacyTable } from "./recovery_contract.mjs";
-import { rows, snapshot } from "./recovery_inventory.mjs";
+import { ident, MEMBERSHIPS, ROLES, rows, snapshot, TABLES } from "./recovery_inventory.mjs";
 import { captureExportRetention } from "./export_retention_contract.mjs";
 const exec = promisify(execFile),
   root = resolve(process.env.VALO_RECOVERY_SOURCE_ROOT || ".");
@@ -24,7 +24,6 @@ async function hashFileStream(filePath) {
   for await (const chunk of createReadStream(filePath)) digest.update(chunk);
   return digest.digest("hex");
 }
-const ident = (x) => '"' + x.replaceAll('"', '""') + '"';
 const safeEnv = Object.fromEntries(
   Object.entries(process.env).filter(([k]) => /^(PATH|LANG|LC_ALL|TMP|TEMP|LD_LIBRARY_PATH)$/.test(k)),
 );
@@ -287,11 +286,7 @@ try {
       "SELECT pg_export_snapshot() AS id,clock_timestamp() AS cutoff,pg_current_wal_lsn() AS lsn",
     )
   ).rows[0];
-  const tables = (
-    await client.query(
-      "SELECT n.nspname AS schema,c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN('public','valo_jobs','drizzle') AND c.relkind IN('r','p') ORDER BY n.nspname,c.relname",
-    )
-  ).rows;
+  const tables = (await client.query(TABLES)).rows;
   const controlTables = tables.filter((t) => t.schema === "public" && privacyTable(t.name)),
     controls = {};
   for (const t of controlTables) {
@@ -352,17 +347,9 @@ try {
     const bundle = join(out, "bundle"),
       sourceSchema = await snapshot(client, [identity.actor]),
       sourceRows = await rows(client, tables);
-    const sourceRoles = (
-      await client.query(
-        "SELECT rolname,rolinherit,rolsuper,rolcreaterole,rolcreatedb,rolcanlogin,rolbypassrls FROM pg_roles WHERE rolname NOT LIKE 'pg_%' ORDER BY rolname",
-      )
-    ).rows;
+    const sourceRoles = (await client.query(ROLES)).rows;
     // Which role is granted to which: global, so not in the dump, and what a restored login needs to act.
-    const sourceRoleMemberships = (
-      await client.query(
-        "SELECT r.rolname AS role,m.rolname AS member,a.admin_option FROM pg_auth_members a JOIN pg_roles r ON r.oid=a.roleid JOIN pg_roles m ON m.oid=a.member WHERE r.rolname NOT LIKE 'pg_%' AND m.rolname NOT LIKE 'pg_%' ORDER BY r.rolname,m.rolname",
-      )
-    ).rows;
+    const sourceRoleMemberships = (await client.query(MEMBERSHIPS)).rows;
     const store =
       objectSource === "synthetic-portable" ? await syntheticObjectStore(client) : nativeObjectStore(scope);
     const captured = await capturePrivateObjects(client, boundary, bundle, store),

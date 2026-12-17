@@ -2,7 +2,8 @@
 // (recovery_rebuild.mjs): the schema, grants, row-level security and roles, and each table's row count
 // and digest. Read-only queries only.
 export const ident = (x) => '"' + x.replaceAll('"', '""') + '"';
-// The tables a capture counts and digests; the same query as recovery_capture.mjs.
+// The catalog queries the capture records and the rebuild compares, so both run the same text: the
+// tables a capture counts and digests, the roles, and which role is granted to which.
 export const TABLES =
   "SELECT n.nspname AS schema,c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN('public','valo_jobs','drizzle') AND c.relkind IN('r','p') ORDER BY n.nspname,c.relname";
 export const ROLES =
