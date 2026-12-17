@@ -1202,43 +1202,7 @@ export const RAW_SQL_ENTRIES: Record<string, { texts: number; reason: string }> 
     reason:
       "names tables from a fixed list, and columns read from pg_attribute and checked against ^[a-z_]+$",
   },
-  "artifacts/api-server/src/scripts/apply-dispute-development.ts": {
-    texts: 1,
-    reason: "an operator command that applies the SQL of a committed migration file",
-  },
-  "artifacts/api-server/src/scripts/apply-editorial-meter.ts": {
-    texts: 1,
-    reason: "an operator command that applies the SQL of a committed migration file",
-  },
-  "artifacts/api-server/src/scripts/apply-erasure-development.ts": {
-    texts: 1,
-    reason: "an operator command that applies the SQL of a committed migration file",
-  },
-  "artifacts/api-server/src/scripts/apply-erasure-hardening-development.ts": {
-    texts: 1,
-    reason: "an operator command that applies the SQL of a committed migration file",
-  },
-  "artifacts/api-server/src/scripts/apply-privacy-information-development.ts": {
-    texts: 1,
-    reason: "an operator command that applies the SQL of a committed migration file",
-  },
-  "artifacts/api-server/src/scripts/apply-privacy-keys-development.ts": {
-    texts: 1,
-    reason: "an operator command that applies the SQL of a committed migration file",
-  },
   "artifacts/api-server/src/scripts/apply-refund-lifecycle.ts": {
-    texts: 1,
-    reason: "an operator command that applies the SQL of a committed migration file",
-  },
-  "artifacts/api-server/src/scripts/apply-reminder-retry.ts": {
-    texts: 1,
-    reason: "an operator command that applies the SQL of a committed migration file",
-  },
-  "artifacts/api-server/src/scripts/apply-reminder-window.ts": {
-    texts: 1,
-    reason: "an operator command that applies the SQL of a committed migration file",
-  },
-  "artifacts/api-server/src/scripts/apply-workspace-export-development.ts": {
     texts: 1,
     reason: "an operator command that applies the SQL of a committed migration file",
   },
@@ -1257,10 +1221,6 @@ export const RAW_SQL_ENTRIES: Record<string, { texts: number; reason: string }> 
   "artifacts/api-server/src/scripts/privacy-case-proof.ts": {
     texts: 1,
     reason: "removes a synthetic workspace's rows over a fixed list of tables",
-  },
-  "artifacts/api-server/src/scripts/privacy-copy-migration.ts": {
-    texts: 2,
-    reason: "names an isolated schema made from a random UUID",
   },
   "artifacts/api-server/src/scripts/zod-upgrade-proof.ts": {
     texts: 1,

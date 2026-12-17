@@ -6,7 +6,6 @@ export type AnswerState = (typeof ANSWER_STATES)[number];
 export type RichMarker = { status: AnswerState; value: null };
 export type RichValue = string | boolean | RichMarker | RichValue[] | { [key: string]: RichValue };
 export type RichSection = "businessName" | "privacy" | "tax" | "product";
-export type RichPartner = Record<string, RichValue>;
 export type RichSectionAnswers = Record<string, RichValue>;
 export type RichAnswers = RichFactGroups;
 export type RichCheckerFacts = CheckerFacts;
@@ -242,10 +241,6 @@ export function richQuestionTarget(path: string): RichQuestionTarget | undefined
   )
     return undefined;
   return target(`rich-${section}-${key}-state`);
-}
-
-export function richStep(path: string): number {
-  return richQuestionTarget(path)?.step ?? 0;
 }
 
 /** Omitted fields remain omitted. Only an explicit selection creates a marker. */

@@ -44,7 +44,7 @@ order entries were released in, so a result that depends on it is not counted.
 ## What a search reads now
 
 A search finds the items that have every word that says what is wanted. What changed first is how a
-word is read (`modules/catalogue/search-words.ts`, `valo-catalogue.ts`). What a search lists when no
+word is read (`lib/valo-core/src/search-words.ts`, `valo-catalogue.ts`). What a search lists when no
 item has every word came second, and is under "The closest items" below.
 
 - **A plural is its singular**, in the search and in the item: "invoices" finds "Invoice", and

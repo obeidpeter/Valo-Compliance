@@ -180,7 +180,7 @@
       "bears_on": [
         "SEC-003"
       ],
-      "control": "Queries go through Drizzle, which binds every value. A repository rule refuses SQL built from text outside 25 reviewed files, each of whose texts cannot come from a request, and SQL text saved through the API comes back as it was sent.",
+      "control": "Queries go through Drizzle, which binds every value. A repository rule refuses SQL built from text outside 14 reviewed files, each of whose texts cannot come from a request, and SQL text saved through the API comes back as it was sent.",
       "code": [
         "lib/db/src/index.ts",
         "scripts/src/valo/architecture-check.ts#RAW_SQL_ENTRIES"
