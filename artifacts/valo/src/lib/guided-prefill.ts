@@ -86,7 +86,7 @@ export function savedBusinessName(profile: Pick<Profile, "businessName"> | null 
 export function prefillGuidedData(
   templateId: GuidedTemplateId,
   profile: Pick<Profile, "businessName"> | null | undefined,
-  stationery?: DocumentStationery | null | undefined,
+  stationery?: DocumentStationery | null,
 ): GuidedData {
   const data = emptyGuidedData(templateId);
   const fields = GUIDED_SPECS_V1[templateId].fields;
