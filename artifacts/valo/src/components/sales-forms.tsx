@@ -4,6 +4,7 @@ import type {
   SalesChange,
   BusinessLine,
   BusinessExpenseCategory,
+  BusinessItemDefaultUnit,
   BusinessPaymentPaymentMethod,
 } from "@workspace/api-client-react";
 import { lineTotal } from "@workspace/valo-core/money";
@@ -142,6 +143,7 @@ export function SalesForm({
   const descriptionRefs = useRef(new Map<number, HTMLInputElement | null>());
   const contact = book.contacts.find((c) => c.id === id);
   const item = book.items.find((x) => x.id === id);
+  const [itemUnit, setItemUnit] = useState<string>(() => item?.defaultUnit ?? "");
   const payment = book.payments.find((p) => p.id === id);
   const state = sale && saleBalance(sale, paymentTotals(book.payments), today);
   const customers = book.contacts
@@ -221,6 +223,15 @@ export function SalesForm({
       const cost = price(field("price"));
       if (!cost) return fail("Enter a price in naira, using at most two decimal places.");
       change.unitPriceKobo = cost;
+      const defaultUnit = field("defaultUnit") as BusinessItemDefaultUnit | "";
+      if (defaultUnit) {
+        change.defaultUnit = defaultUnit;
+        if (defaultUnit === "other") {
+          const custom = field("defaultOtherUnit");
+          if (!custom) return fail("Enter the custom unit name.");
+          change.defaultOtherUnit = custom;
+        }
+      }
     } else if (saleEditor || op === "invoice_quote") {
       if (linkedDocument) {
         if (field("unlinkDocument") !== linkedDocument)
@@ -392,6 +403,36 @@ export function SalesForm({
                 defaultValue={koboToNaira(item?.unitPriceKobo)}
               />
             </Field>
+            <Field label="Default unit (optional)">
+              <select
+                className="field"
+                name="defaultUnit"
+                value={itemUnit}
+                onChange={(e) => setItemUnit(e.target.value)}
+              >
+                <option value="">Each (default)</option>
+                <option value="each">Each</option>
+                <option value="kg">Kilograms</option>
+                <option value="g">Grams</option>
+                <option value="litre">Litres</option>
+                <option value="ml">Millilitres</option>
+                <option value="hour">Hours</option>
+                <option value="day">Days</option>
+                <option value="other">Other</option>
+              </select>
+            </Field>
+            {itemUnit === "other" && (
+              <Field label="Custom unit name">
+                <input
+                  className="field"
+                  name="defaultOtherUnit"
+                  maxLength={40}
+                  required
+                  placeholder="e.g. carton, bag, session"
+                  defaultValue={item?.defaultOtherUnit ?? ""}
+                />
+              </Field>
+            )}
           </div>
         )}
         {saleEditor && (

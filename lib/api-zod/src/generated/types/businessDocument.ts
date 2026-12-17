@@ -18,6 +18,8 @@ export interface BusinessDocument {
   contentHash: string;
   createdAt: string;
   updatedAt: string;
+  /** @nullable */
+  archivedAt?: string | null;
   status: BusinessDocumentStatus;
   /** @nullable */
   templateVersion: string | null;

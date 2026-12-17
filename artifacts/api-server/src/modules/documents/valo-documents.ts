@@ -1,6 +1,6 @@
 import { serializeRevision } from "./valo-revision-codec";
 import { randomUUID } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { DbTransaction as Tx, valoDocumentRevisions, valoDocuments } from "@workspace/db";
 import { sha256 } from "@workspace/valo-core";
 import { documentInput, documentUpdate } from "../../lib/valo-validation";
@@ -12,9 +12,10 @@ import {
   guidedFieldIssue,
 } from "@workspace/valo-core/guided-runtime";
 import { GUIDED_SPECS_V1 } from "@workspace/valo-core/guided-specs";
-import type { GuidedTemplateId } from "@workspace/valo-core/guided";
+import type { GuidedField, GuidedTemplateId } from "@workspace/valo-core/guided";
 import { emptyFormData, formDocumentContent } from "@workspace/valo-core/guided-runtime-v2";
-import { StartFormDocumentBody } from "@workspace/api-zod";
+import { stationeryIssuerAddress, type Stationery } from "@workspace/valo-core/sales";
+import { SearchDocumentsQueryParams, StartFormDocumentBody } from "@workspace/api-zod";
 import { ValoProblem } from "../../platform/valo-problem";
 import {
   assertFormAvailable,
@@ -33,6 +34,7 @@ import {
   limitWorkspaceWrite,
   recordWorkspaceEvent,
   savedBusinessName,
+  savedWorkspaceStationery,
   type WorkspaceActor,
 } from "../workspaces";
 function serialize(
@@ -48,6 +50,7 @@ function serialize(
     contentHash: revision.contentHash,
     createdAt: document.createdAt.toISOString(),
     updatedAt: revision.createdAt.toISOString(),
+    archivedAt: document.archivedAt ? document.archivedAt.toISOString() : null,
     status: "business_draft" as const,
     templateVersion: document.templateVersionId ?? null,
     // The form a document was started with, which never changes (forms v2).
@@ -56,6 +59,26 @@ function serialize(
         ? { version: 2 as const, edition: document.formEdition, digest: document.formDigest }
         : null,
   };
+}
+function applyIdentityDefaults(
+  values: Record<string, string>,
+  fields: readonly GuidedField[],
+  businessName: string,
+  stationery: Stationery | undefined,
+) {
+  const assign = (fieldId: string, candidate: string | undefined) => {
+    const trimmed = candidate?.trim() ?? "";
+    if (!trimmed) return;
+    const field = fields.find((f) => f.id === fieldId);
+    if (field && !guidedFieldIssue(field, trimmed)) values[fieldId] = trimmed;
+  };
+  assign("issuerName", businessName || stationery?.heading);
+  if (stationery) {
+    assign("issuerAddress", stationeryIssuerAddress(stationery));
+    assign("issuerRegistration", stationery.registrationNumber);
+    assign("paymentInstructions", stationery.bankInstructions);
+    assign("replyContact", [stationery.email?.trim(), stationery.phone?.trim()].filter(Boolean).join(" · "));
+  }
 }
 export async function listDocuments(actor: WorkspaceActor) {
   const { db, valoDocumentRevisions, valoDocuments } = await import("@workspace/db");
@@ -72,11 +95,132 @@ export async function listDocuments(actor: WorkspaceActor) {
           eq(valoDocumentRevisions.revision, valoDocuments.currentRevision),
         ),
       )
-      .where(eq(valoDocuments.workspaceId, actor.workspaceId))
+      .where(and(eq(valoDocuments.workspaceId, actor.workspaceId), isNull(valoDocuments.archivedAt)))
       .orderBy(desc(valoDocuments.updatedAt))
       .limit(200);
     return rows.map(({ document, revision }) => serialize(document, revision));
   });
+}
+export async function searchDocuments(actor: WorkspaceActor, rawQuery: unknown) {
+  const query = SearchDocumentsQueryParams.strict().parse(rawQuery);
+  const archivedMode = query.archived ?? "active";
+  const limit = query.limit ?? 50;
+  const offset = query.offset ?? 0;
+  const term = query.q?.trim() ?? "";
+  const { db, valoDocumentRevisions, valoDocuments } = await import("@workspace/db");
+  return db.transaction(async (tx) => {
+    await authorizeWorkspaceRead(tx, actor);
+    const archiveCondition =
+      archivedMode === "archived"
+        ? isNotNull(valoDocuments.archivedAt)
+        : archivedMode === "all"
+          ? undefined
+          : isNull(valoDocuments.archivedAt);
+    const escapedTerm = term ? `%${term.replace(/[\\%_]/g, "\\$&")}%` : "";
+    const searchCondition = term
+      ? or(
+          sql`${valoDocumentRevisions.title} ILIKE ${escapedTerm} ESCAPE '\\'`,
+          sql`COALESCE(${valoDocumentRevisions.content}->'fields'->>'recipientName', '') ILIKE ${escapedTerm} ESCAPE '\\'`,
+          sql`COALESCE(${valoDocumentRevisions.content}->'fields'->>'documentNumber', '') ILIKE ${escapedTerm} ESCAPE '\\'`,
+        )
+      : undefined;
+    const whereClause = and(
+      eq(valoDocuments.workspaceId, actor.workspaceId),
+      archiveCondition,
+      searchCondition,
+    );
+    const [counts] = await tx
+      .select({
+        activeCount: sql<number>`count(*) FILTER (WHERE ${valoDocuments.archivedAt} IS NULL)::int`,
+        archivedCount: sql<number>`count(*) FILTER (WHERE ${valoDocuments.archivedAt} IS NOT NULL)::int`,
+      })
+      .from(valoDocuments)
+      .where(eq(valoDocuments.workspaceId, actor.workspaceId));
+    const [matched] = await tx
+      .select({ total: sql<number>`count(*)::int` })
+      .from(valoDocuments)
+      .innerJoin(
+        valoDocumentRevisions,
+        and(
+          eq(valoDocumentRevisions.documentId, valoDocuments.id),
+          eq(valoDocumentRevisions.workspaceId, actor.workspaceId),
+          eq(valoDocumentRevisions.revision, valoDocuments.currentRevision),
+        ),
+      )
+      .where(whereClause);
+    const rows = await tx
+      .select({ document: valoDocuments, revision: valoDocumentRevisions })
+      .from(valoDocuments)
+      .innerJoin(
+        valoDocumentRevisions,
+        and(
+          eq(valoDocumentRevisions.documentId, valoDocuments.id),
+          eq(valoDocumentRevisions.workspaceId, actor.workspaceId),
+          eq(valoDocumentRevisions.revision, valoDocuments.currentRevision),
+        ),
+      )
+      .where(whereClause)
+      .orderBy(desc(valoDocuments.updatedAt), desc(valoDocuments.id))
+      .limit(limit + 1)
+      .offset(offset);
+    const hasMore = rows.length > limit;
+    const pageRows = hasMore ? rows.slice(0, limit) : rows;
+    return {
+      items: pageRows.map(({ document, revision }) => serialize(document, revision)),
+      total: matched?.total ?? 0,
+      activeCount: counts?.activeCount ?? 0,
+      archivedCount: counts?.archivedCount ?? 0,
+      hasMore,
+    };
+  });
+}
+async function setDocumentArchiveState(actor: WorkspaceActor, id: string, archive: boolean) {
+  const { db, valoDocumentRevisions, valoDocuments } = await import("@workspace/db");
+  const { document, revision } = await db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(valoDocuments)
+      .where(and(eq(valoDocuments.id, id), eq(valoDocuments.workspaceId, actor.workspaceId)))
+      .for("update");
+    if (!existing) throw new ValoProblem(404, "This document was not found in your workspace.");
+    await authorizeWorkspaceWrite(tx, actor);
+    await limitWorkspaceWrite(tx, actor, "document");
+    const nextArchivedAt = archive ? (existing.archivedAt ?? new Date()) : null;
+    const updated = singleRow(
+      await tx
+        .update(valoDocuments)
+        .set({ archivedAt: nextArchivedAt })
+        .where(and(eq(valoDocuments.id, id), eq(valoDocuments.workspaceId, actor.workspaceId)))
+        .returning(),
+    );
+    const revision = singleRow(
+      await tx
+        .select()
+        .from(valoDocumentRevisions)
+        .where(
+          and(
+            eq(valoDocumentRevisions.documentId, id),
+            eq(valoDocumentRevisions.workspaceId, actor.workspaceId),
+            eq(valoDocumentRevisions.revision, updated.currentRevision),
+          ),
+        ),
+    );
+    await recordWorkspaceEvent(
+      tx,
+      actor,
+      archive ? "document.archived" : "document.restored",
+      id,
+      updated.currentRevision,
+    );
+    return { document: updated, revision };
+  });
+  return serialize(document, revision);
+}
+export async function archiveDocument(actor: WorkspaceActor, id: string) {
+  return setDocumentArchiveState(actor, id, true);
+}
+export async function restoreDocument(actor: WorkspaceActor, id: string) {
+  return setDocumentArchiveState(actor, id, false);
 }
 export async function getDocument(actor: WorkspaceActor, id: string) {
   const { db, valoDocumentRevisions, valoDocuments } = await import("@workspace/db");
@@ -266,11 +410,22 @@ export async function saveDocument(actor: WorkspaceActor, id: string, raw: unkno
  * edition and its text's SHA-256, which never change.
  */
 export async function startFormDocument(actor: WorkspaceActor, raw: unknown) {
-  const { templateId, title, formAnswers, ownedEdition } = StartFormDocumentBody.strict().parse(raw);
+  const {
+    templateId,
+    title,
+    formAnswers,
+    ownedEdition,
+    stationery: requestedStationery,
+  } = StartFormDocumentBody.strict().parse(raw);
   const { db, valoDocuments } = await import("@workspace/db");
   const { document, revision } = await db.transaction(async (tx) => {
     await authorizeWorkspaceWrite(tx, actor);
     if (ownedEdition) await assertOwnedFormEdition(tx, actor, templateId, ownedEdition);
+    const savedStationery = await savedWorkspaceStationery(tx, actor);
+    const appliedStationery = requestedStationery ?? savedStationery;
+    const stationeryWithoutSignatory = appliedStationery
+      ? { ...appliedStationery, signatory: "" }
+      : undefined;
     let form;
     try {
       form = await formEdition(tx, templateId, ownedEdition);
@@ -282,26 +437,33 @@ export async function startFormDocument(actor: WorkspaceActor, raw: unknown) {
       const id = templateId as GuidedTemplateId;
       const data = emptyGuidedData(id);
       const name = await savedBusinessName(tx, actor);
-      const issuer = GUIDED_SPECS_V1[id].fields.find((field) => field.id === "issuerName");
-      if (name && issuer && !guidedFieldIssue(issuer, name)) data.values.issuerName = name;
+      applyIdentityDefaults(data.values, GUIDED_SPECS_V1[id].fields, name, savedStationery);
+      const compiled = compileGuidedContent(data);
       return createDocumentRecordInTransaction(tx, actor, {
         title: title ?? GUIDED_SPECS_V1[id].title,
-        content: compileGuidedContent(data),
+        content: stationeryWithoutSignatory
+          ? {
+              ...compiled,
+              formatting: { ...compiled.formatting, stationery: stationeryWithoutSignatory },
+            }
+          : compiled,
       });
     }
     await limitWorkspaceWrite(tx, actor, "document");
     let answers;
     if (formAnswers) answers = startingAnswers(form.spec, formAnswers);
     else {
-      // The saved business name is filled in as the issuing business, as the questions-only form's
-      // starter fills it in, and only when it is a valid answer. Nothing else is assumed.
+      // Saved business name and letterhead identity details fill matching issuer fields when valid.
+      // Legal assumptions, dates, amounts and typed sign-off stay explicit per document.
       answers = emptyFormData(form.spec);
       const name = await savedBusinessName(tx, actor);
-      const issuer = form.spec.fields.find((field) => field.id === "issuerName");
-      if (name && issuer && !guidedFieldIssue(issuer, name)) answers.values.issuerName = name;
+      applyIdentityDefaults(answers.values, form.spec.fields, name, savedStationery);
     }
     const { unfilled: _unfilled, ...content } = formDocumentContent(form.spec, form.text, answers);
-    const input = documentInput.parse({ title: title ?? form.spec.title, content });
+    const contentWithStationery = stationeryWithoutSignatory
+      ? { ...content, formatting: { ...content.formatting, stationery: stationeryWithoutSignatory } }
+      : content;
+    const input = documentInput.parse({ title: title ?? form.spec.title, content: contentWithStationery });
     const id = randomUUID();
     const document = singleRow(
       await tx

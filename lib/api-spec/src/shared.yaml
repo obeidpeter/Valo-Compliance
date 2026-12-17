@@ -167,6 +167,11 @@ schemas:
       colour: { type: string, enum: [forest, ink, navy, plum, terracotta, teal] }
       heading: { type: string, maxLength: 160 }
       address: { type: string, maxLength: 300 }
+      phone: { type: string, maxLength: 60 }
+      email: { type: string, maxLength: 160 }
+      registrationNumber: { type: string, maxLength: 80 }
+      taxId: { type: string, maxLength: 80 }
+      bankInstructions: { type: string, maxLength: 500 }
       signatory: { type: string, maxLength: 160 }
       logoRgb: { type: string, maxLength: 20736, description: "Empty or 72 by 72 raw RGB pixels in base64. No user file is stored." }
   CanonicalDocument:
@@ -237,6 +242,7 @@ schemas:
       contentHash: { type: string }
       createdAt: { type: string }
       updatedAt: { type: string }
+      archivedAt: { type: ["string", "null"] }
       status: { type: string, enum: [business_draft] }
       templateVersion: { type: ["string", "null"] }
       form:

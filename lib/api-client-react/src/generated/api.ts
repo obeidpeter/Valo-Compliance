@@ -57,6 +57,7 @@ import type {
   CustomerAIUsage,
   CustomerAccount,
   CustomerPurchases,
+  CustomerStatementRequest,
   CustomerSupportCaseDetail,
   CustomerSupportCaseList,
   DisputeControlInput,
@@ -67,6 +68,7 @@ import type {
   DocumentEditions,
   DocumentFormText,
   DocumentInput,
+  DocumentSearchPage,
   DocumentUpdate,
   DownloadPrivacyCaseResult200,
   EditionNotices,
@@ -194,6 +196,7 @@ import type {
   SavedAssessment,
   SavedAssessmentInput,
   SavedTemplates,
+  SearchDocumentsParams,
   SessionMfaVerification,
   SourceControlAction,
   SourceControlResult,
@@ -6531,6 +6534,114 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getCreateDocumentMutationOptions(options), queryClient);
     }
 
+export const getSearchDocumentsUrl = (params?: SearchDocumentsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/workspace/documents/search?${stringifiedParams}` : `/api/workspace/documents/search`
+}
+
+/**
+ * Paginated, server-filtered document list supporting active and archived documents beyond the initial 200-document list.
+ */
+export const searchDocuments = async (params?: SearchDocumentsParams, options?: Parameters<typeof customFetch>[1]): Promise<DocumentSearchPage> => {
+
+  return customFetch<DocumentSearchPage>(getSearchDocumentsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getSearchDocumentsQueryKey = (params?: SearchDocumentsParams,) => {
+    return [
+    "searchDocuments", ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getSearchDocumentsQueryOptions = <TData = Awaited<ReturnType<typeof searchDocuments>>, TError = ErrorType<AuthErrorResponse | QuotaErrorResponse>>(params?: SearchDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchDocuments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSearchDocumentsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof searchDocuments>>> = ({ signal }) => searchDocuments(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof searchDocuments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type SearchDocumentsQueryResult = NonNullable<Awaited<ReturnType<typeof searchDocuments>>>
+export type SearchDocumentsQueryError = ErrorType<AuthErrorResponse | QuotaErrorResponse>
+
+
+/** Paginated, server-filtered document list supporting active and archived documents beyond the initial 200-document list. */
+export function useSearchDocuments<TData = Awaited<ReturnType<typeof searchDocuments>>, TError = ErrorType<AuthErrorResponse | QuotaErrorResponse>>(
+ params: undefined |  SearchDocumentsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchDocuments>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof searchDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Paginated, server-filtered document list supporting active and archived documents beyond the initial 200-document list. */
+export function useSearchDocuments<TData = Awaited<ReturnType<typeof searchDocuments>>, TError = ErrorType<AuthErrorResponse | QuotaErrorResponse>>(
+ params?: SearchDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchDocuments>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof searchDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Paginated, server-filtered document list supporting active and archived documents beyond the initial 200-document list. */
+export function useSearchDocuments<TData = Awaited<ReturnType<typeof searchDocuments>>, TError = ErrorType<AuthErrorResponse | QuotaErrorResponse>>(
+ params?: SearchDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchDocuments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Paginated, server-filtered document list supporting active and archived documents beyond the initial 200-document list. */
+export function useSearchDocuments<TData = Awaited<ReturnType<typeof searchDocuments>>, TError = ErrorType<AuthErrorResponse | QuotaErrorResponse>>(
+ params?: SearchDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchDocuments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSearchDocumentsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getGetDocumentUrl = (id: string,) => {
 
 
@@ -6706,6 +6817,150 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getSaveDocumentMutationOptions(options), queryClient);
+    }
+
+export const getArchiveDocumentUrl = (id: string,) => {
+
+
+
+
+  return `/api/workspace/documents/${encodeURIComponent(String(id))}/archive`
+}
+
+/**
+ * Archives a workspace document without deleting its revisions or sales links.
+ */
+export const archiveDocument = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<BusinessDocument> => {
+
+  return customFetch<BusinessDocument>(getArchiveDocumentUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getArchiveDocumentMutationKey = () => ['archiveDocument'] as const;
+
+export const getArchiveDocumentMutationOptions = <TError = ErrorType<AuthErrorResponse | WriteLimitResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archiveDocument>>, TError,ArchiveDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof archiveDocument>>, TError,ArchiveDocumentMutationVariables, TContext> => {
+
+const mutationKey = getArchiveDocumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof archiveDocument>>, ArchiveDocumentMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  archiveDocument(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ArchiveDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof archiveDocument>>>
+
+    export type ArchiveDocumentMutationError = ErrorType<AuthErrorResponse | WriteLimitResponse>
+    export type ArchiveDocumentMutationVariables = {id: string}
+
+    /** Archives a workspace document without deleting its revisions or sales links. */
+export const useArchiveDocument = <TError = ErrorType<AuthErrorResponse | WriteLimitResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archiveDocument>>, TError,ArchiveDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof archiveDocument>>,
+        TError,
+        ArchiveDocumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getArchiveDocumentMutationOptions(options), queryClient);
+    }
+
+export const getRestoreDocumentUrl = (id: string,) => {
+
+
+
+
+  return `/api/workspace/documents/${encodeURIComponent(String(id))}/restore`
+}
+
+/**
+ * Restores an archived workspace document back to the active list.
+ */
+export const restoreDocument = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<BusinessDocument> => {
+
+  return customFetch<BusinessDocument>(getRestoreDocumentUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRestoreDocumentMutationKey = () => ['restoreDocument'] as const;
+
+export const getRestoreDocumentMutationOptions = <TError = ErrorType<AuthErrorResponse | WriteLimitResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreDocument>>, TError,RestoreDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof restoreDocument>>, TError,RestoreDocumentMutationVariables, TContext> => {
+
+const mutationKey = getRestoreDocumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restoreDocument>>, RestoreDocumentMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  restoreDocument(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RestoreDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof restoreDocument>>>
+
+    export type RestoreDocumentMutationError = ErrorType<AuthErrorResponse | WriteLimitResponse>
+    export type RestoreDocumentMutationVariables = {id: string}
+
+    /** Restores an archived workspace document back to the active list. */
+export const useRestoreDocument = <TError = ErrorType<AuthErrorResponse | WriteLimitResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreDocument>>, TError,RestoreDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof restoreDocument>>,
+        TError,
+        RestoreDocumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRestoreDocumentMutationOptions(options), queryClient);
     }
 
 export const getListDocumentEditionsUrl = () => {
@@ -16934,6 +17189,92 @@ export function useGetSalesSummary<TData = Awaited<ReturnType<typeof getSalesSum
 
 
 
+
+export const getExportCustomerStatementPdfUrl = () => {
+
+
+
+
+  return `/api/workspace/sales/statement/pdf`
+}
+
+/**
+ * Renders a branded A4 PDF customer statement from the workspace's recorded invoices, cash receipts and withholding tax credits.
+ */
+export const exportCustomerStatementPdf = async (customerStatementRequest: CustomerStatementRequest, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Blob>(getExportCustomerStatementPdfUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(customerStatementRequest)
+  }
+);}
+
+
+
+
+
+export const getExportCustomerStatementPdfMutationKey = () => ['exportCustomerStatementPdf'] as const;
+
+export const getExportCustomerStatementPdfMutationOptions = <TError = ErrorType<AuthErrorResponse | QuotaErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportCustomerStatementPdf>>, TError,ExportCustomerStatementPdfMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof exportCustomerStatementPdf>>, TError,ExportCustomerStatementPdfMutationVariables, TContext> => {
+
+const mutationKey = getExportCustomerStatementPdfMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof exportCustomerStatementPdf>>, ExportCustomerStatementPdfMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  exportCustomerStatementPdf(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExportCustomerStatementPdfMutationResult = NonNullable<Awaited<ReturnType<typeof exportCustomerStatementPdf>>>
+    export type ExportCustomerStatementPdfMutationBody = BodyType<CustomerStatementRequest>
+    export type ExportCustomerStatementPdfMutationError = ErrorType<AuthErrorResponse | QuotaErrorResponse>
+    export type ExportCustomerStatementPdfMutationVariables = {data: BodyType<CustomerStatementRequest>}
+
+    /** Renders a branded A4 PDF customer statement from the workspace's recorded invoices, cash receipts and withholding tax credits. */
+export const useExportCustomerStatementPdf = <TError = ErrorType<AuthErrorResponse | QuotaErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportCustomerStatementPdf>>, TError,ExportCustomerStatementPdfMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof exportCustomerStatementPdf>>,
+        TError,
+        ExportCustomerStatementPdfMutationVariables,
+        TContext
+      > => {
+      return useMutation(getExportCustomerStatementPdfMutationOptions(options), queryClient);
+    }
 
 export const getGetWorkspaceUrl = () => {
 

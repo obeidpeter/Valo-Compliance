@@ -54,17 +54,25 @@ export function useStartGuided(opened: (doc: BusinessDocument) => void, ownedEdi
       );
       return;
     }
-    const questionsOnly = () =>
+    const questionsOnly = () => {
+      const savedStyle = ws.data?.stationery;
+      const content = compileGuidedContent(
+        prefillGuidedData(id, ws.data?.profile, savedStyle),
+      ) as CanonicalDocument;
+      if (savedStyle) {
+        content.formatting.stationery = { ...savedStyle, signatory: "" };
+      }
       create.mutate(
         {
           data: {
             // The title is printed as the document's heading, so it starts as the kind's own name.
             title: GUIDED_SPECS_V1[id].title,
-            content: compileGuidedContent(prefillGuidedData(id, ws.data?.profile)) as CanonicalDocument,
+            content,
           },
         },
         { onSuccess: open, onError: () => setStarting(null) },
       );
+    };
     if (!GUIDED_SPECS_V2[id]) return questionsOnly();
     // A kind whose template's wording is released with a form that fills it starts as that form
     // (forms v2), with the saved business name filled in by the server. A click before the list of

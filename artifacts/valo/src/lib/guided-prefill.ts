@@ -1,4 +1,9 @@
-import type { BusinessDocument, CanonicalDocument, Profile } from "@workspace/api-client-react";
+import type {
+  BusinessDocument,
+  CanonicalDocument,
+  DocumentStationery,
+  Profile,
+} from "@workspace/api-client-react";
 import type { GuidedData, GuidedTemplateId } from "@workspace/valo-core/guided";
 import { GUIDED_SPECS_V1 } from "@workspace/valo-core/guided-specs";
 import { GUIDED_SPECS_V2 } from "@workspace/valo-core/guided-specs-v2";
@@ -7,6 +12,7 @@ import type { GuidedDataV2 } from "@workspace/valo-core/guided-v2";
 import { formatKobo } from "@workspace/valo-core/money";
 import type { FormText } from "@workspace/valo-core/form-text";
 import { printedPage, printedPageText } from "@workspace/valo-core/printed-page";
+import { stationeryIssuerAddress } from "@workspace/valo-core/sales";
 import { finishedFileState } from "./api";
 import { formatCount, formatDay } from "./format";
 import type { FormValue } from "./form-view";
@@ -80,13 +86,24 @@ export function savedBusinessName(profile: Pick<Profile, "businessName"> | null 
 export function prefillGuidedData(
   templateId: GuidedTemplateId,
   profile: Pick<Profile, "businessName"> | null | undefined,
+  stationery?: DocumentStationery | null,
 ): GuidedData {
   const data = emptyGuidedData(templateId);
-  const name = savedBusinessName(profile);
-  if (!name) return data;
-  const issuerField = GUIDED_SPECS_V1[templateId].fields.find((field) => field.id === "issuerName");
-  if (issuerField && !guidedFieldIssue(issuerField, name)) {
-    data.values.issuerName = name;
+  const fields = GUIDED_SPECS_V1[templateId].fields;
+  const assign = (fieldId: string, raw: string | undefined) => {
+    const candidate = raw?.trim() ?? "";
+    if (!candidate) return;
+    const field = fields.find((item) => item.id === fieldId);
+    if (field && !guidedFieldIssue(field, candidate)) {
+      data.values[fieldId] = candidate;
+    }
+  };
+  assign("issuerName", savedBusinessName(profile) || stationery?.heading);
+  if (stationery) {
+    assign("issuerAddress", stationeryIssuerAddress(stationery));
+    assign("issuerRegistration", stationery.registrationNumber);
+    assign("paymentInstructions", stationery.bankInstructions);
+    assign("replyContact", [stationery.email?.trim(), stationery.phone?.trim()].filter(Boolean).join(" · "));
   }
   return data;
 }

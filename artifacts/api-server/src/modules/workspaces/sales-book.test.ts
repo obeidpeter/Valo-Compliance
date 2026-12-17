@@ -3,7 +3,9 @@ import { test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { GetSalesBookResponse } from "@workspace/api-zod";
 import { salesSummary, validLogoPixels } from "@workspace/valo-core/sales";
+import { renderDocument } from "../../lib/valo-render";
 import { planSalesChange } from "./sales-book";
+import { buildCustomerStatementDocument } from "./sales-statement-pdf";
 
 const today = "2026-02-11",
   contactId = randomUUID();
@@ -458,4 +460,114 @@ test("B2B payments with paymentMethod and WHT withheld settle invoices cleanly a
   const afterVoid = salesSummary(voidedExpenseBook, today, "2026-02");
   assert.equal(afterVoid.expensesKobo, "0");
   assert.equal(afterVoid.expenseCount, 0);
+});
+
+test("extended stationery identity fields, item default units, and branded customer statement PDF render cleanly", async () => {
+  const [itemWrite] = planSalesChange(
+    book,
+    {
+      operation: "save_item",
+      expectedRevision: 1,
+      itemType: "service",
+      name: "Advisory hour",
+      unitPriceKobo: "2500000",
+      defaultUnit: "hour",
+    },
+    today,
+  );
+  const [otherItemWrite] = planSalesChange(
+    book,
+    {
+      operation: "save_item",
+      expectedRevision: 1,
+      itemType: "product",
+      name: "Cement bags",
+      unitPriceKobo: "950000",
+      defaultUnit: "other",
+      defaultOtherUnit: "50kg bag",
+    },
+    today,
+  );
+  assert.throws(
+    () =>
+      planSalesChange(
+        book,
+        {
+          operation: "save_item",
+          expectedRevision: 1,
+          itemType: "product",
+          name: "Missing custom unit",
+          unitPriceKobo: "100",
+          defaultUnit: "other",
+        },
+        today,
+      ),
+    /custom unit/,
+  );
+
+  const [brandWrite] = planSalesChange(
+    book,
+    {
+      operation: "stationery",
+      expectedRevision: 1,
+      stationery: {
+        layout: "band",
+        colour: "navy",
+        heading: "  Abena Foods Ltd  ",
+        address: "  14 Broad St, Lagos  ",
+        phone: "  0803 000 0000 ",
+        email: " billing@abena.example ",
+        registrationNumber: " RC-123456 ",
+        taxId: " 12345678-0001 ",
+        bankInstructions: " First Bank · 0123456789 ",
+        signatory: " A. Okafor ",
+        logoRgb: "",
+      },
+    },
+    today,
+  );
+  const [invWrite] = planSalesChange(book, invoice, today);
+  const issuedBook = GetSalesBookResponse.parse({
+    ...book,
+    items: [itemWrite!.details, otherItemWrite!.details],
+    sales: [{ ...invWrite!.details, status: "sent" }],
+    stationery: brandWrite!.details,
+  });
+  assert.equal(issuedBook.items[0]!.defaultUnit, "hour");
+  assert.equal(issuedBook.items[1]!.defaultOtherUnit, "50kg bag");
+  assert.equal(issuedBook.stationery!.registrationNumber, "RC-123456");
+
+  const [payWrite] = planSalesChange(
+    issuedBook,
+    {
+      operation: "payment",
+      expectedRevision: 1,
+      id: invWrite!.id,
+      amountKobo: "500",
+      whtWithheldKobo: "100",
+      whtCreditRef: "WHT-55",
+      paidOn: "2026-02-05",
+      reference: "NIP-10",
+    },
+    today,
+  );
+  const settledBook = GetSalesBookResponse.parse({ ...issuedBook, payments: [payWrite!.details] });
+  const model = buildCustomerStatementDocument(
+    settledBook,
+    "Abena Foods Ltd",
+    { customerId: contactId, from: "2026-01-01", until: today },
+    today,
+  );
+  assert.equal(model.filename, "statement-synthetic-bakery-2026-02-11.pdf");
+  assert.equal(model.content.formatting.stationery?.signatory, "");
+  assert.ok(JSON.stringify(model.content.blocks).includes("WHT credit WHT-55"));
+  assert.ok(JSON.stringify(model.content.blocks).includes("First Bank"));
+  const pdf = await renderDocument(
+    { title: model.title, content: model.content },
+    "pdf",
+    1,
+    "business_finished",
+  );
+  assert.equal(pdf.subarray(0, 5).toString("latin1"), "%PDF-");
+  assert.ok(pdf.length > 5000);
 });

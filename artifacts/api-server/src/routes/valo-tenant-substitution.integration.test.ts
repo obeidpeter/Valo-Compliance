@@ -73,6 +73,8 @@ const CASE_KEYS = [
   "PATCH /workspace/documents/{id}",
   "GET /workspace/documents/{id}/revisions",
   "GET /workspace/documents/{id}/form",
+  "POST /workspace/documents/{id}/archive",
+  "POST /workspace/documents/{id}/restore",
   "POST /workspace/edition-notices/{id}/read",
   "POST /workspace/orders/{id}/checkout",
   "GET /workspace/orders/{id}/dispute-information",
@@ -107,6 +109,7 @@ const REQUEST_FIELD_CASES = [
   "POST /workspace/sales body.lines[].itemId",
   "POST /workspace/sales body.documentId",
   "POST /workspace/sales body.vendorId",
+  "POST /workspace/sales/statement/pdf body.customerId",
   "GET /workspace/data-exports query.cursor",
 ] as const;
 
@@ -136,6 +139,16 @@ const REQUEST_FIELDS_NOT_WORKSPACE_OWNED: Record<string, string> = {
     "The public catalogue template a document's own answers belong to; the save is checked against the edition the document records.",
   "POST /workspace/ai-drafts/{id}/accept body.content.formAnswers.templateId":
     "The public catalogue template a draft's own answers belong to; a form document starts only from its form, which records its edition.",
+  "POST /workspace/ai-drafts/{id}/accept body.content.formatting.stationery.taxId":
+    "Free-text tax identification number printed on the caller's own stationery; never references another workspace's record.",
+  "POST /workspace/documents body.content.formatting.stationery.taxId":
+    "Free-text tax identification number printed on the caller's own stationery; never references another workspace's record.",
+  "PATCH /workspace/documents/{id} body.content.formatting.stationery.taxId":
+    "Free-text tax identification number printed on the caller's own stationery; never references another workspace's record.",
+  "POST /workspace/form-documents body.stationery.taxId":
+    "Free-text tax identification number printed on the caller's own stationery; never references another workspace's record.",
+  "POST /workspace/sales body.stationery.taxId":
+    "Free-text tax identification number printed on the caller's own stationery; never references another workspace's record.",
 };
 
 /**
@@ -212,6 +225,7 @@ const PRIVATE_TABLES: Record<string, { cases: readonly string[] } | { reason: st
       "POST /workspace/sales body.lines[].itemId",
       "POST /workspace/sales body.documentId",
       "POST /workspace/sales body.vendorId",
+      "POST /workspace/sales/statement/pdf body.customerId",
     ],
   },
   valo_concern_messages: { cases: ["POST /workspace/concerns/{id}/respond"] },
@@ -241,6 +255,8 @@ const PRIVATE_TABLES: Record<string, { cases: readonly string[] } | { reason: st
     cases: [
       "GET /workspace/documents/{id}",
       "PATCH /workspace/documents/{id}",
+      "POST /workspace/documents/{id}/archive",
+      "POST /workspace/documents/{id}/restore",
       "GET /v1/documents/{id}/exports",
       "POST /v1/documents/{id}/exports",
     ],
@@ -767,6 +783,16 @@ test(
         },
         "GET /workspace/documents/{id}/revisions": { params: { id: document.id }, ownerStatus: 200 },
         "GET /workspace/documents/{id}/form": { params: { id: formDocument.id }, ownerStatus: 200 },
+        "POST /workspace/documents/{id}/archive": {
+          params: { id: document.id },
+          body: {},
+          ownerStatus: 200,
+        },
+        "POST /workspace/documents/{id}/restore": {
+          params: { id: document.id },
+          body: {},
+          ownerStatus: 200,
+        },
         "POST /workspace/edition-notices/{id}/read": {
           params: { id: editionNoticeId },
           body: {},
@@ -1089,6 +1115,15 @@ test(
                   amountKobo: "50000",
                 }),
             },
+            "POST /workspace/sales/statement/pdf body.customerId": {
+              reference: ownerSale.contactId,
+              ownerStatus: 200,
+              request: (_caller, customerId) => ({
+                method: "POST",
+                path: "/workspace/sales/statement/pdf",
+                body: { customerId },
+              }),
+            },
             "GET /workspace/data-exports query.cursor": {
               reference: dataExport.id,
               ownerStatus: 200,
@@ -1320,6 +1355,7 @@ test(
           "GET /workspace/edition-notices": {},
           "GET /workspace/rule-notices": {},
           "GET /workspace/documents": {},
+          "GET /workspace/documents/search": {},
           "POST /workspace/form-documents": { body: () => ({ templateId: "TPL-01" }) },
           "GET /workspace/form-templates": {},
           "GET /workspace/messages": {},
@@ -1330,6 +1366,9 @@ test(
           "GET /workspace/reminders": {},
           "GET /workspace/sales": {},
           "GET /workspace/sales/summary": {},
+          "POST /workspace/sales/statement/pdf": {
+            body: () => ({ customerId: ownerSale.contactId }),
+          },
           "POST /workspace/sales": {
             body: async () => ({
               operation: "save_item",

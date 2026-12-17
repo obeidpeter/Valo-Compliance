@@ -17,11 +17,16 @@ export function useNewDocument() {
   const ws = useGetWorkspace({ query: { queryKey: getGetWorkspaceQueryKey(), ...live } });
   const create = useCreateDocument();
   function start() {
+    const savedStyle = ws.data?.stationery;
+    const content = blankContent(savedBusinessName(ws.data?.profile) || savedStyle?.heading?.trim() || "");
+    if (savedStyle) {
+      content.formatting.stationery = { ...savedStyle, signatory: "" };
+    }
     create.mutate(
       {
         data: {
           title: "Untitled document",
-          content: blankContent(savedBusinessName(ws.data?.profile)),
+          content,
         },
       },
       {

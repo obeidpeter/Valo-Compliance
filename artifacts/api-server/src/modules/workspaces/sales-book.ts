@@ -82,11 +82,14 @@ async function read(tx: Tx, actor: WorkspaceActor, summary = false) {
     )
     .orderBy(asc(t.revision));
 }
+export async function getSalesBookInTx(tx: Tx, actor: WorkspaceActor) {
+  return decode(await read(tx, actor));
+}
 export async function getSalesBook(actor: WorkspaceActor) {
   const { db } = await import("@workspace/db");
   return db.transaction(async (tx) => {
     await authorizeWorkspaceRead(tx, actor);
-    return decode(await read(tx, actor));
+    return getSalesBookInTx(tx, actor);
   });
 }
 export async function getSalesSummary(actor: WorkspaceActor) {
@@ -279,11 +282,16 @@ export function planSalesChange(
   if (operation === "save_item") {
     if (c.id) exists(item);
     check(c.itemType && c.unitPriceKobo, "Choose product or service and enter its price.");
+    const defaultUnit = c.defaultUnit;
+    const defaultOtherUnit = defaultUnit === "other" ? (c.defaultOtherUnit?.trim() ?? "") : "";
+    check(defaultUnit !== "other" || defaultOtherUnit.length > 0, "Enter the custom unit name.");
     const value = {
       id: c.id ?? randomUUID(),
       itemType: c.itemType,
       name: required(c.name, "the item name"),
       unitPriceKobo: c.unitPriceKobo,
+      ...(defaultUnit ? { defaultUnit } : {}),
+      ...(defaultOtherUnit ? { defaultOtherUnit } : {}),
       archived: item?.archived ?? false,
     };
     return [entry("item", value)];
@@ -297,11 +305,23 @@ export function planSalesChange(
       c.stationery && validLogoPixels(c.stationery.logoRgb),
       "Choose a valid business logo or clear the logo.",
     );
+    const phone = c.stationery.phone?.trim() ?? "";
+    const email = c.stationery.email?.trim() ?? "";
+    const registrationNumber = c.stationery.registrationNumber?.trim() ?? "";
+    const taxId = c.stationery.taxId?.trim() ?? "";
+    const bankInstructions = c.stationery.bankInstructions?.trim() ?? "";
     const cleaned = {
-      ...c.stationery,
+      layout: c.stationery.layout,
+      colour: c.stationery.colour,
       heading: c.stationery.heading.trim(),
       address: c.stationery.address.trim(),
+      ...(phone ? { phone } : {}),
+      ...(email ? { email } : {}),
+      ...(registrationNumber ? { registrationNumber } : {}),
+      ...(taxId ? { taxId } : {}),
+      ...(bankInstructions ? { bankInstructions } : {}),
       signatory: c.stationery.signatory.trim(),
+      logoRgb: c.stationery.logoRgb,
     };
     return [{ kind: "stationery", id: stationeryId ?? randomUUID(), details: cleaned }];
   }

@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { BusinessItemDefaultUnit } from './businessItemDefaultUnit';
 import type { BusinessItemItemType } from './businessItemItemType';
 
 export interface BusinessItem {
@@ -14,5 +15,8 @@ export interface BusinessItem {
   itemType: BusinessItemItemType;
   /** @pattern ^(0|[1-9][0-9]{0,17})$ */
   unitPriceKobo: string;
+  defaultUnit?: BusinessItemDefaultUnit;
+  /** @maxLength 40 */
+  defaultOtherUnit?: string;
   archived: boolean;
 }

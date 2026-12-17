@@ -287,6 +287,24 @@ export async function savedBusinessName(tx: Tx, actor: WorkspaceActor): Promise<
   return typeof name === "string" ? name.trim() : "";
 }
 /**
+ * The workspace's saved letterhead / brand identity defaults (isolated from compliance profile answers
+ * so editing logo, address, phone, email, RC/BN, TIN or bank instructions never triggers profile recheck).
+ */
+export async function savedWorkspaceStationery(tx: Tx, actor: WorkspaceActor) {
+  const { valoBusinessRecords } = await import("@workspace/db");
+  const { GetSalesBookResponse } = await import("@workspace/api-zod");
+  const [row] = await tx
+    .select({ details: valoBusinessRecords.details })
+    .from(valoBusinessRecords)
+    .where(
+      and(eq(valoBusinessRecords.workspaceId, actor.workspaceId), eq(valoBusinessRecords.kind, "stationery")),
+    )
+    .limit(1);
+  if (!row) return undefined;
+  const parsed = GetSalesBookResponse.shape.stationery.safeParse(row.details);
+  return parsed.success ? parsed.data : undefined;
+}
+/**
  * PRO-003: "Version relevant profile changes and offer a new requirements assessment without
  * overwriting the prior result." The offer is made when the profile has changed an answer the check
  * reads since the workspace's latest saved result, and that result was not worked out from the new
@@ -353,6 +371,12 @@ export async function getWorkspace(actor: WorkspaceActor) {
         documentCount: sql<number>`(
           SELECT count(*)::int FROM ${valoDocuments}
           WHERE ${valoDocuments.workspaceId} = ${actor.workspaceId}
+            AND ${valoDocuments.archivedAt} IS NULL
+        )`,
+        archivedDocumentCount: sql<number>`(
+          SELECT count(*)::int FROM ${valoDocuments}
+          WHERE ${valoDocuments.workspaceId} = ${actor.workspaceId}
+            AND ${valoDocuments.archivedAt} IS NOT NULL
         )`,
       })
       .from(valoWorkspaces)
@@ -366,12 +390,15 @@ export async function getWorkspace(actor: WorkspaceActor) {
       .where(eq(valoWorkspaces.id, actor.workspaceId));
     if (!row) throw new ValoProblem(404, "Your workspace was not found.");
     const version = row.profile ? { profile: row.profile } : undefined;
+    const stationery = row.hasBusinessRecords ? await savedWorkspaceStationery(tx, actor) : undefined;
     return {
       id: row.id,
       profileRevision: row.profileRevision,
       profile: row.profile ?? null,
       documentCount: row.documentCount,
+      ...(row.archivedDocumentCount > 0 ? { archivedDocumentCount: row.archivedDocumentCount } : {}),
       ...(row.hasBusinessRecords ? { hasBusinessRecords: true } : {}),
+      ...(stationery ? { stationery } : {}),
       ...(await profileRecheck(tx, actor, version)),
     };
   });
@@ -435,18 +462,22 @@ export async function saveProfile(actor: WorkspaceActor, raw: unknown) {
     const count = singleRow(
       await tx
         .select({
-          total: sql<number>`count(*)::int`,
+          total: sql<number>`count(*) FILTER (WHERE ${valoDocuments.archivedAt} IS NULL)::int`,
+          archived: sql<number>`count(*) FILTER (WHERE ${valoDocuments.archivedAt} IS NOT NULL)::int`,
           hasBusinessRecords: sql<boolean>`EXISTS (SELECT 1 FROM ${valoBusinessRecords} WHERE ${valoBusinessRecords.workspaceId}=${actor.workspaceId})`,
         })
         .from(valoDocuments)
         .where(eq(valoDocuments.workspaceId, actor.workspaceId)),
     );
+    const stationery = count.hasBusinessRecords ? await savedWorkspaceStationery(tx, actor) : undefined;
     return {
       id: actor.workspaceId,
       profileRevision: revision,
       profile: input.profile,
       documentCount: count.total,
+      ...(count.archived > 0 ? { archivedDocumentCount: count.archived } : {}),
       ...(count.hasBusinessRecords ? { hasBusinessRecords: true } : {}),
+      ...(stationery ? { stationery } : {}),
       // Said with the save, so that the profile's page can offer the check at once.
       ...(await profileRecheck(tx, actor, { profile: input.profile })),
     };

@@ -2,15 +2,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  ApiError,
   useGetSalesBook,
   getGetSalesBookQueryKey,
   useChangeSalesBook,
   getGetSalesSummaryQueryKey,
   useCreateDocument,
+  useStartFormDocument,
+  useListFormTemplates,
+  getListFormTemplatesQueryKey,
   useCreateTask,
   getListDocumentsQueryKey,
-  getListTasksQueryKey,
-  getListTasksPageQueryKey,
   useGetWorkspace,
   getGetWorkspaceQueryKey,
   type BusinessPayment,
@@ -28,7 +30,13 @@ import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
 import { formatDay, formatNaira, lagosToday } from "@/lib/format";
 import { describeError } from "@/lib/describe-error";
 import { launchedSite } from "@/lib/launch";
-import { paymentReminderDraft, salesDraft } from "@/lib/sales-drafts";
+import {
+  paymentReminderDraft,
+  paymentReminderFormAnswers,
+  salesDraft,
+  salesFormAnswers,
+} from "@/lib/sales-drafts";
+import { refreshTaskViews } from "@/lib/task-queries";
 import { SalesForm, type SalesEdit } from "@/components/sales-forms";
 import { Directory, SalesRecords, type EditSales } from "@/components/sales-records";
 import { SalesExpenses } from "@/components/sales-expenses";
@@ -89,10 +97,14 @@ export default function SalesPage() {
     },
   });
   const workspace = useGetWorkspace({ query: { queryKey: getGetWorkspaceQueryKey() } });
+  const formTemplates = useListFormTemplates({
+    query: { queryKey: getListFormTemplatesQueryKey(), staleTime: 60_000 },
+  });
   const change = useChangeSalesBook();
   const doc = useCreateDocument();
+  const startForm = useStartFormDocument();
   const createTask = useCreateTask();
-  const busy = change.isPending || doc.isPending || createTask.isPending;
+  const busy = change.isPending || doc.isPending || startForm.isPending || createTask.isPending;
   const navigation = useUnsavedNavigation(() => !leaving.current && (dirty || busy));
   const book = sales.data;
 
@@ -303,9 +315,28 @@ export default function SalesPage() {
     setError("");
     try {
       const contact = book.contacts.find((c) => c.id === sale.contactId);
-      const result = await doc.mutateAsync({
-        data: salesDraft(sale, payment, issuer, book.stationery, contact),
-      });
+      const v2 = salesFormAnswers(sale, payment, issuer, book.stationery, contact);
+      const hasV2 = Boolean(v2 && formTemplates.data?.templates.some((t) => t.templateId === v2.templateId));
+      let result: { id: string } | undefined;
+      if (hasV2 && v2) {
+        try {
+          result = await startForm.mutateAsync({
+            data: {
+              templateId: v2.templateId,
+              title: v2.title,
+              formAnswers: v2.formAnswers,
+              ...(book.stationery ? { stationery: { ...book.stationery, signatory: "" } } : {}),
+            },
+          });
+        } catch (err) {
+          if (!(err instanceof ApiError && (err.status === 404 || err.status === 409))) throw err;
+        }
+      }
+      if (!result) {
+        result = await doc.mutateAsync({
+          data: salesDraft(sale, payment, issuer, book.stationery, contact),
+        });
+      }
       if (!current()) return;
       void qc.invalidateQueries({ queryKey: getListDocumentsQueryKey() });
       void qc.invalidateQueries({ queryKey: getGetWorkspaceQueryKey() });
@@ -322,9 +353,28 @@ export default function SalesPage() {
     setError("");
     try {
       const contact = book.contacts.find((c) => c.id === sale.contactId);
-      const result = await doc.mutateAsync({
-        data: paymentReminderDraft(sale, book.payments, issuer, today, book.stationery, contact),
-      });
+      const v2 = paymentReminderFormAnswers(sale, book.payments, issuer, today, book.stationery, contact);
+      const hasV2 = Boolean(v2 && formTemplates.data?.templates.some((t) => t.templateId === v2.templateId));
+      let result: { id: string } | undefined;
+      if (hasV2 && v2) {
+        try {
+          result = await startForm.mutateAsync({
+            data: {
+              templateId: v2.templateId,
+              title: v2.title,
+              formAnswers: v2.formAnswers,
+              ...(book.stationery ? { stationery: { ...book.stationery, signatory: "" } } : {}),
+            },
+          });
+        } catch (err) {
+          if (!(err instanceof ApiError && (err.status === 404 || err.status === 409))) throw err;
+        }
+      }
+      if (!result) {
+        result = await doc.mutateAsync({
+          data: paymentReminderDraft(sale, book.payments, issuer, today, book.stationery, contact),
+        });
+      }
       if (!current()) return;
       void qc.invalidateQueries({ queryKey: getListDocumentsQueryKey() });
       void qc.invalidateQueries({ queryKey: getGetWorkspaceQueryKey() });
@@ -355,8 +405,7 @@ export default function SalesPage() {
         },
       });
       if (!current()) return;
-      void qc.invalidateQueries({ queryKey: getListTasksQueryKey() });
-      void qc.invalidateQueries({ queryKey: getListTasksPageQueryKey() });
+      void refreshTaskViews(qc);
       void qc.invalidateQueries({ queryKey: getGetWorkspaceQueryKey() });
       setNotice(`Follow-up task added for ${sale.reference}. Open Tasks to set a date if needed.`);
       focusArea("messages");

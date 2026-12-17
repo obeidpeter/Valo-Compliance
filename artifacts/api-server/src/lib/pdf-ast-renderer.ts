@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import PDFDocument from "pdfkit";
-import { STATIONERY_COLOURS } from "@workspace/valo-core/sales";
+import { STATIONERY_COLOURS, stationeryDetailsLine } from "@workspace/valo-core/sales";
 import {
   guidePart,
   letterheadAnswer,
@@ -383,7 +383,7 @@ export async function renderAstPdf(
   // 2. Branded stationery letterhead / band (if configured).
   if (brand) {
     const heading = brand.heading.trim();
-    const address = brand.address.trim();
+    const address = [brand.address.trim(), stationeryDetailsLine(brand)].filter(Boolean).join("\n");
     if (brand.logoRgb || heading || address) {
       const pad = 10;
       const logoSize = 44;

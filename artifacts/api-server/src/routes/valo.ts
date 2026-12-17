@@ -26,6 +26,9 @@ import {
   ChangeSalesBookResponse,
   SaveBusinessProfileResponse,
   ListDocumentsResponse,
+  SearchDocumentsResponse,
+  ArchiveDocumentResponse,
+  RestoreDocumentResponse,
   CreateDocumentResponse,
   GetDocumentResponse,
   SaveDocumentResponse,
@@ -43,6 +46,9 @@ import { safeAttachmentDisposition } from "../lib/safe-attachment";
 import { createTicket } from "../modules/support";
 import {
   listDocuments,
+  searchDocuments,
+  archiveDocument,
+  restoreDocument,
   getDocument,
   getDocumentForm,
   listFormTemplates,
@@ -57,6 +63,7 @@ import {
   getSalesBook,
   changeSalesBook,
   getSalesSummary,
+  exportCustomerStatementPdf,
 } from "../modules/workspaces";
 import requirementsRouter from "./valo-requirements";
 import customerAIRouter from "./valo-customer-ai";
@@ -322,11 +329,25 @@ router.post("/workspace/sales", async (req, res) => {
   res.set("Cache-Control", "private, no-store");
   res.json(ChangeSalesBookResponse.parse(await changeSalesBook(res.locals.valoActor, req.body)));
 });
+router.post("/workspace/sales/statement/pdf", async (req, res) => {
+  const result = await exportCustomerStatementPdf(res.locals.valoActor, req.body);
+  res.set({
+    "Content-Type": exportMime.pdf,
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Disposition": safeAttachmentDisposition(result.filename),
+  });
+  res.send(result.bytes);
+});
 router.put("/workspace/profile", async (req, res) => {
   res.json(SaveBusinessProfileResponse.parse(await saveProfile(res.locals.valoActor, req.body)));
 });
 router.get("/workspace/documents", async (_req, res) => {
   res.json(ListDocumentsResponse.parse(await listDocuments(res.locals.valoActor)));
+});
+router.get("/workspace/documents/search", async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  res.json(SearchDocumentsResponse.parse(await searchDocuments(res.locals.valoActor, req.query)));
 });
 router.post("/workspace/documents", async (req, res) => {
   res.status(201).json(CreateDocumentResponse.parse(await createDocument(res.locals.valoActor, req.body)));
@@ -375,6 +396,22 @@ router.patch("/workspace/documents/:id", async (req, res) => {
   res.json(
     SaveDocumentResponse.parse(
       await saveDocument(res.locals.valoActor, z.string().uuid().parse(req.params.id), req.body),
+    ),
+  );
+});
+router.post("/workspace/documents/:id/archive", async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  res.json(
+    ArchiveDocumentResponse.parse(
+      await archiveDocument(res.locals.valoActor, z.string().uuid().parse(req.params.id)),
+    ),
+  );
+});
+router.post("/workspace/documents/:id/restore", async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  res.json(
+    RestoreDocumentResponse.parse(
+      await restoreDocument(res.locals.valoActor, z.string().uuid().parse(req.params.id)),
     ),
   );
 });

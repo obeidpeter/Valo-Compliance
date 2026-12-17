@@ -9,7 +9,11 @@ import {
 } from "@workspace/valo-core/guided-runtime";
 import { emptyFormData } from "@workspace/valo-core/guided-runtime-v2";
 import { GUIDED_SPECS_V2 } from "@workspace/valo-core/guided-specs-v2";
-import { availableConversions, convertGuidedDocument } from "./document-conversions";
+import {
+  availableConversions,
+  convertGuidedDocument,
+  convertGuidedFormAnswers,
+} from "./document-conversions";
 
 test("Quotation converts cleanly into an Invoice with items copied and dates/ref blank", () => {
   const quote = emptyGuidedData("TPL-02");
@@ -62,7 +66,7 @@ test("Invoice converts cleanly into a Receipt while keeping payment confirmation
   const options = availableConversions(invoiceDoc);
   assert.deepEqual(
     options.map((o) => o.targetId),
-    ["TPL-03"],
+    ["TPL-03", "TPL-12", "TPL-05"],
   );
 
   const converted = convertGuidedDocument(invoiceDoc, "TPL-03");
@@ -117,4 +121,82 @@ test("an invoice started from its form converts into a Receipt exactly as one st
     } as CanonicalDocument),
     [],
   );
+});
+
+test("expanded lifecycle conversions (TPL-01->03/12/05, TPL-04->05, TPL-17->16) carry facts in v1 and v2 without inventing confirmations", () => {
+  const invoice = emptyGuidedData("TPL-01");
+  invoice.values.issuerName = "Synthetic Trading Ltd";
+  invoice.values.issuerAddress = "14 Synthetic Way, Lagos";
+  invoice.values.recipientName = "Synthetic Payer Ltd";
+  invoice.values.recipientAddress = "9 Sample Close, Abuja";
+  invoice.values.documentNumber = "INV-2026-09";
+  invoice.values.issueDate = "2026-11-01";
+  invoice.values.dueDate = "2026-11-15";
+  invoice.values.billingBasis = "Supply of cartons";
+  invoice.values.discountMode = "none";
+  invoice.values.taxMode = "none";
+  invoice.tables.items = [
+    { description: "Cartons", quantity: "4", unit: "each", otherUnit: "", unitPriceKobo: "250000" },
+  ];
+  const invDoc = compileGuidedContent(invoice) as CanonicalDocument;
+
+  // TPL-01 -> TPL-03 v2 sets relatedReference
+  const v2Receipt = convertGuidedFormAnswers(invDoc, "TPL-03");
+  assert.ok(v2Receipt);
+  assert.equal(v2Receipt!.formAnswers.values.relatedReference, "INV-2026-09");
+  assert.equal(v2Receipt!.formAnswers.values.receivedKobo, "");
+
+  // TPL-01 -> TPL-12 (v1 & v2) carries invoice dates, reference and computed total
+  const v1Reminder = convertGuidedDocument(invDoc, "TPL-12");
+  assert.ok(v1Reminder);
+  const remData = guidedDataFromBlocks(v1Reminder!.content.blocks)!;
+  assert.equal(remData.templateId, "TPL-12");
+  assert.equal(remData.values.invoiceAmountKobo, "1000000");
+  assert.equal(remData.values.paymentsKnown, "");
+  const v2Reminder = convertGuidedFormAnswers(invDoc, "TPL-12");
+  assert.ok(v2Reminder);
+  assert.equal(v2Reminder!.formAnswers.values.invoiceReference, "INV-2026-09");
+  assert.equal(v2Reminder!.formAnswers.values.invoiceAmountKobo, "1000000");
+
+  // TPL-01 -> TPL-05 copies items and leaves deliveryStatus blank
+  const v2Dn = convertGuidedFormAnswers(invDoc, "TPL-05");
+  assert.ok(v2Dn);
+  assert.equal(v2Dn!.formAnswers.values.relatedOrder, "INV-2026-09");
+  assert.equal(v2Dn!.formAnswers.values.deliveryStatus, "");
+  assert.equal(v2Dn!.formAnswers.tables.deliveryItems?.[0]?.description, "Cartons");
+
+  // TPL-04 -> TPL-05 carries deliveryLocation into destination
+  const po = emptyGuidedData("TPL-04");
+  po.values.issuerName = "Buyer Ltd";
+  po.values.recipientName = "Supplier Ltd";
+  po.values.documentNumber = "PO-2026-03";
+  po.values.deliveryLocation = "Ikeja Warehouse";
+  po.tables.items = [
+    { description: "Flour sacks", quantity: "10", unit: "kg", otherUnit: "", unitPriceKobo: "50000" },
+  ];
+  const poDoc = compileGuidedContent(po) as CanonicalDocument;
+  assert.deepEqual(
+    availableConversions(poDoc).map((o) => o.targetId),
+    ["TPL-05"],
+  );
+  const poDn = convertGuidedFormAnswers(poDoc, "TPL-05")!;
+  assert.equal(poDn.formAnswers.values.destination, "Ikeja Warehouse");
+  assert.equal(poDn.formAnswers.values.relatedOrder, "PO-2026-03");
+
+  // TPL-17 -> TPL-16 copies agreed offer terms while leaving contract review/terms blank
+  const offer = emptyGuidedData("TPL-17");
+  offer.values.issuerName = "Employer Ltd";
+  offer.values.recipientName = "Candidate Name";
+  offer.values.role = "Operations Manager";
+  offer.values.grossPayKobo = "50000000";
+  offer.values.payPeriod = "month";
+  const offerDoc = compileGuidedContent(offer) as CanonicalDocument;
+  assert.deepEqual(
+    availableConversions(offerDoc).map((o) => o.targetId),
+    ["TPL-16"],
+  );
+  const contract = convertGuidedFormAnswers(offerDoc, "TPL-16")!;
+  assert.equal(contract.formAnswers.values.role, "Operations Manager");
+  assert.equal(contract.formAnswers.values.grossPayKobo, "50000000");
+  assert.equal(contract.formAnswers.values.termsReviewed, "");
 });

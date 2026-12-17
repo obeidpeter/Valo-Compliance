@@ -33,6 +33,25 @@ paths:
         "401": { $ref: "#/components/responses/AuthError" }
         "403": { $ref: "#/components/responses/AuthError" }
         "429": { $ref: "#/components/responses/WriteLimit" }
+  /workspace/documents/search:
+    get:
+      operationId: searchDocuments
+      description: "Paginated, server-filtered document list supporting active and archived documents beyond the initial 200-document list."
+      parameters:
+        - { in: query, name: archived, required: false, schema: { type: string, enum: [active, archived, all] } }
+        - { in: query, name: q, required: false, schema: { type: string, maxLength: 120 } }
+        - { in: query, name: limit, required: false, schema: { type: integer, minimum: 1, maximum: 200 } }
+        - { in: query, name: offset, required: false, schema: { type: integer, minimum: 0, maximum: 100000 } }
+      responses:
+        "200":
+          description: Paginated workspace documents
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentSearchPage" }
+        "400": { $ref: "#/components/responses/AuthError" }
+        "401": { $ref: "#/components/responses/AuthError" }
+        "403": { $ref: "#/components/responses/AuthError" }
+        "429": { $ref: "#/components/responses/QuotaError" }
   /workspace/documents/{id}:
     parameters:
       - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
@@ -67,6 +86,38 @@ paths:
         "403": { $ref: "#/components/responses/AuthError" }
         "404": { $ref: "#/components/responses/AuthError" }
         "409": { $ref: "#/components/responses/AuthError" }
+        "429": { $ref: "#/components/responses/WriteLimit" }
+  /workspace/documents/{id}/archive:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: archiveDocument
+      description: "Archives a workspace document without deleting its revisions or sales links."
+      responses:
+        "200":
+          description: Archived document
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BusinessDocument" }
+        "401": { $ref: "#/components/responses/AuthError" }
+        "403": { $ref: "#/components/responses/AuthError" }
+        "404": { $ref: "#/components/responses/AuthError" }
+        "429": { $ref: "#/components/responses/WriteLimit" }
+  /workspace/documents/{id}/restore:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: restoreDocument
+      description: "Restores an archived workspace document back to the active list."
+      responses:
+        "200":
+          description: Restored document
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BusinessDocument" }
+        "401": { $ref: "#/components/responses/AuthError" }
+        "403": { $ref: "#/components/responses/AuthError" }
+        "404": { $ref: "#/components/responses/AuthError" }
         "429": { $ref: "#/components/responses/WriteLimit" }
   /workspace/document-editions:
     get:
@@ -202,6 +253,19 @@ schemas:
         maxLength: 160
         description: "The document's title. The template's own name when it is not given."
       formAnswers: { $ref: "#/components/schemas/FormAnswers" }
+      stationery: { $ref: "#/components/schemas/DocumentStationery" }
+  DocumentSearchPage:
+    type: object
+    additionalProperties: false
+    required: [items, total, activeCount, archivedCount, hasMore]
+    properties:
+      items:
+        type: array
+        items: { $ref: "#/components/schemas/BusinessDocument" }
+      total: { type: integer, minimum: 0 }
+      activeCount: { type: integer, minimum: 0 }
+      archivedCount: { type: integer, minimum: 0 }
+      hasMore: { type: boolean }
   FormTemplates:
     type: object
     required: [templates, needsPurchase]
