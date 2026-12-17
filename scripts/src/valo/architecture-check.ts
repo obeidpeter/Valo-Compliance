@@ -380,7 +380,8 @@ export const DRAFTER_CONNECTION_ENTRIES = [
   "artifacts/api-server/src/modules/ai-lanes/inference-reviewed-publication.ts",
   "artifacts/api-server/src/modules/editorial/guidance-preparation.ts",
   // A template that states the law is kept as a candidate, as a guide is
-  // (docs/architecture/reviewed-route.md, part 4).
+  // (docs/architecture/reviewed-route.md, part 4): its preparer keeps the candidate on drafting's
+  // connection through guidance-preparation.ts, which prepares both.
   "artifacts/api-server/src/modules/editorial/law-template-preparation.ts",
   "artifacts/api-server/src/modules/editorial/operational-authoring.ts",
   "artifacts/api-server/src/modules/editorial/operational-preparation.ts",
