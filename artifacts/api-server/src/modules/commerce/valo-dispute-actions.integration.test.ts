@@ -20,6 +20,7 @@ import {
   valoPaymentConcerns,
   valoConcernMessages,
   valoPaymentConcernEvents,
+  valoPaymentEvents,
   valoSupportTickets,
 } from "@workspace/db";
 import { resolveWorkspace } from "../workspaces";
@@ -28,8 +29,10 @@ import { financeHeldFixture } from "./valo-finance-test-fixture";
 import { priceOrderTerms } from "./checkout-editions";
 import { singleRow } from "../../platform/rows";
 import { plantOrderLine } from "../../test-support/planted-order-line";
-import { storeVerifiedDispute } from "./valo-payment-disputes";
+import { disputeSnapshotHash, storeVerifiedDispute, verifiedDispute } from "./valo-payment-disputes";
 import { makeDisputeTransport } from "./valo-dispute-provider";
+import { processPaymentEvents } from "./valo-commerce-events";
+import { PAYSTACK_API } from "./valo-paystack-contract";
 import {
   saveDisputeInformation,
   orderDisputeInformation,
@@ -1143,6 +1146,164 @@ test(
           } finally {
             if (child.exitCode === null) child.kill("SIGKILL");
           }
+        },
+      );
+      // The event worker (processPaymentEvents) with a dispute event from Paystack: it asks Paystack for the dispute
+      // itself, stores what Paystack answers, and then finishes the event. Paystack is stood in for here, with its
+      // test merchant switched on for these subtests only; refunds stay off, so the worker takes no refund event.
+      async function withRecordingPaystack(
+        answer: (request: string) => Promise<unknown>,
+        run: (requests: string[]) => Promise<void>,
+      ) {
+        const settings: Record<string, string> = {
+          VALO_SANDBOX_CHECKOUT_ENABLED: "true",
+          PAYSTACK_SECRET_KEY: "sk_test_synthetic_fixture_not_a_key",
+        };
+        const before = Object.fromEntries(Object.keys(settings).map((name) => [name, process.env[name]]));
+        const realFetch = globalThis.fetch,
+          requests: string[] = [];
+        Object.assign(process.env, settings);
+        // Each request to Paystack is recorded, with its body, and answered here: none leaves this process.
+        globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+          const url = input instanceof Request ? input.url : String(input);
+          if (!url.startsWith(PAYSTACK_API + "/")) return realFetch(input, init);
+          const body = typeof init?.body === "string" ? ` ${init.body}` : "";
+          const request = `${init?.method ?? "GET"} ${url.slice(PAYSTACK_API.length)}${body}`;
+          requests.push(request);
+          const data = await answer(request);
+          return data === undefined
+            ? new Response("{}", { status: 502 })
+            : Response.json({ status: true, data });
+        }) as typeof fetch;
+        try {
+          await run(requests);
+        } finally {
+          globalThis.fetch = realFetch;
+          for (const [name, value] of Object.entries(before))
+            if (value === undefined) delete process.env[name];
+            else process.env[name] = value;
+        }
+      }
+      /** An event Paystack sent about `reference`, waiting as one tried once without an answer waits: due again now,
+       * its last lease over. */
+      const waitingEvent = async (eventType: string, reference: string) =>
+        singleRow(
+          await db
+            .insert(valoPaymentEvents)
+            .values({
+              id: randomUUID(),
+              eventKey: `test:${eventType}:${reference}`,
+              bodyHash: "synthetic-body-hash",
+              eventType,
+              reference,
+              status: "pending",
+              attempts: 1,
+              failure: "NO_ANSWER",
+              nextAttemptAt: new Date(Date.now() - 60_000),
+              leaseUntil: new Date(Date.now() - 60_000),
+            })
+            .returning(),
+        );
+      const eventRow = async (id: string) =>
+        (await db.select().from(valoPaymentEvents).where(eq(valoPaymentEvents.id, id)))[0];
+      /** Runs the event worker until `taken` says it has taken the event. It takes the waiting events of the whole
+       * database, twenty at a time and the oldest first, so another test's may come before this one. */
+      const untilTaken = async (
+        id: string,
+        taken: (event: typeof valoPaymentEvents.$inferSelect) => boolean,
+      ) => {
+        for (let run = 0; run < 12; run++) {
+          await processPaymentEvents();
+          const event = await eventRow(id);
+          assert.ok(event);
+          if (taken(event)) return;
+        }
+        assert.fail("The event worker did not take the event.");
+      };
+      /** A dispute Valo holds, and Paystack's later answer about it: it now waits for the bank's feedback. */
+      const disputeMovedOn = async () => {
+        const f = await fixture();
+        return {
+          ...f,
+          lookup: `GET /dispute/${f.d.providerId}`,
+          answer: {
+            ...f.raw,
+            status: "awaiting-bank-feedback",
+            updatedAt: new Date(Date.parse("2026-11-14T12:00:00Z") + ++stamp * 1000).toISOString(),
+          },
+        };
+      };
+      const storedDispute = async (providerId: string) =>
+        (
+          await db.select().from(valoPaymentDisputes).where(eq(valoPaymentDisputes.providerId, providerId))
+        )[0];
+      await t.test(
+        "the event worker asks Paystack for the dispute a dispute event names, stores the dispute as Paystack's answer says and finishes the event",
+        async () => {
+          const dispute = await disputeMovedOn();
+          const event = await waitingEvent("charge.dispute.remind", dispute.d.providerId);
+          await withRecordingPaystack(
+            async (request) => (request === dispute.lookup ? dispute.answer : undefined),
+            async (requests) => {
+              await untilTaken(event.id, (taken) => taken.status !== "pending");
+              assert.deepEqual(await eventRow(event.id), {
+                ...event,
+                status: "processed",
+                failure: null,
+                leaseUntil: null,
+                nextAttemptAt: null,
+              });
+              assert.deepEqual(
+                requests.filter((request) => request.includes(dispute.d.providerId)),
+                [dispute.lookup],
+              );
+              const stored = await storedDispute(dispute.d.providerId);
+              assert.deepEqual(
+                [stored?.id, stored?.status, stored?.providerUpdatedAt?.toISOString(), stored?.snapshotHash],
+                [
+                  dispute.d.id,
+                  "awaiting-bank-feedback",
+                  dispute.answer.updatedAt,
+                  disputeSnapshotHash(verifiedDispute.parse(dispute.answer)),
+                ],
+              );
+            },
+          );
+        },
+      );
+      await t.test(
+        "a dispute event that is left for review while the event worker asks Paystack about its dispute stays as it was left",
+        async () => {
+          const dispute = await disputeMovedOn();
+          const event = await waitingEvent("charge.dispute.remind", dispute.d.providerId);
+          let left: typeof event | undefined;
+          await withRecordingPaystack(
+            async (request) => {
+              if (request !== dispute.lookup) return undefined;
+              // While the worker waits for Paystack's answer, a direct update standing in for another worker or finance
+              // leaves the event for review: the update an erasure makes to each waiting event of its workspace
+              // (fencePrivateCopies), without the erasure's other changes.
+              left = singleRow(
+                await db
+                  .update(valoPaymentEvents)
+                  .set({ status: "needs_review", failure: "PRIVACY_ERASURE_FINANCE_REVIEW" })
+                  .where(and(eq(valoPaymentEvents.id, event.id), eq(valoPaymentEvents.status, "pending")))
+                  .returning(),
+              );
+              return dispute.answer;
+            },
+            async () => {
+              await untilTaken(event.id, (taken) => taken.status !== "pending");
+              // The worker stored Paystack's answer, and finishing the event did not overwrite the finding the update
+              // left.
+              assert.equal((await storedDispute(dispute.d.providerId))?.status, "awaiting-bank-feedback");
+              assert.deepEqual(
+                [left?.status, left?.failure],
+                ["needs_review", "PRIVACY_ERASURE_FINANCE_REVIEW"],
+              );
+              assert.deepEqual(await eventRow(event.id), left);
+            },
+          );
         },
       );
       console.log(
