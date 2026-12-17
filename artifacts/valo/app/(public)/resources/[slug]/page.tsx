@@ -10,7 +10,7 @@ import {
 import { catalogueQuery } from "@/lib/catalogue-requests";
 import { practicalGuideJourney, guideFileParams } from "@/lib/practical-guide-journey";
 import { metadataOrigin } from "@/lib/public-metadata";
-import { ResourceDetail } from "@/public-screens/resources";
+import { ResourceDetail } from "@/public-screens/resource-detail";
 import { readForPage } from "@/server/page-api";
 import { resourcePageMetadata } from "@/server/page-metadata";
 import { segment } from "@/server/public-api";

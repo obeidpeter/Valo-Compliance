@@ -37,6 +37,7 @@ import {
 import { AssessmentResultView } from "@/components/assessment-result";
 import { StepQuestions, type QuestionContext } from "@/components/checker-question";
 import { Review, SavePanel } from "@/components/checker-review";
+import { CHECK_TOPICS, CheckerSteps, CheckerTopics } from "@/components/checker-steps";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { NameQuestionsNeedSignIn, RuleQuestions } from "@/components/rule-questions";
 import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog";
@@ -79,13 +80,6 @@ const REVIEW = STEPS.length - 1;
 /** The step that asks about size and turnover, which holds the one box that can hold a mistake. */
 const TURNOVER = stepOf("turnoverAmountKobo");
 /** The steps that ask rules' questions. */
-const CHECK_TOPICS: Record<RuleFamily, { name: string; search: string }> = {
-  businessName: { name: "Business names", search: "business name" },
-  tax: { name: "Tax", search: "tax" },
-  product: { name: "Products", search: "NAFDAC" },
-  privacy: { name: "Data protection", search: "data protection" },
-};
-
 const RULE_STEP_NUMBERS: ReadonlySet<number> = new Set(Object.values(RULE_STEPS));
 /** The control a link to one of the check's own questions moves the focus to: its first answer. */
 const questionControl = (answer: string) => (checkerQuestion(answer)?.kind === "amount" ? "amount" : answer);
@@ -399,6 +393,20 @@ function RequirementsCheck({
     show(n, field);
   }
 
+  /** Shows a topic's step, from the topics above the check, and moves the focus to the heading of its
+   * questions, or of the sign-in they need. While the turnover step holds an amount that cannot be
+   * read, a topic on a later step goes through `go`, which stays there and moves the focus to the
+   * amount. */
+  function pickTopic(family: RuleFamily) {
+    const n = RULE_STEPS[family];
+    if (step === TURNOVER && n > TURNOVER && amountText && amountError) {
+      go(n);
+      return;
+    }
+    setStep(n);
+    focusFirst([families.has(family) ? "rich-" + family + "-summary" : "rule-businessName-sign-in"]);
+  }
+
   const err = preview.error ? describeError(preview.error) : null;
   const showQuestions =
     !rulesInUse.isPending && ((!empty && (!unavailable || !example)) || exploring || mine || !!result);
@@ -562,59 +570,13 @@ function RequirementsCheck({
                 aria-label="Topics and availability"
                 data-testid="checker-coverage"
               >
-                <div className="grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
-                  {RULE_FAMILIES.map((family) => {
-                    const { name, search } = CHECK_TOPICS[family];
-                    const active = !unavailable && inUse.has(family);
-                    const label = active
-                      ? families.has(family)
-                        ? "Go to questions"
-                        : "Sign-in needed"
-                      : unavailable
-                        ? "Browse guides"
-                        : "Guides only";
-                    const contents = (
-                      <>
-                        <span className="block font-semibold">{name}</span>
-                        <span className="mt-1 block text-xs underline underline-offset-2">{label}</span>
-                      </>
-                    );
-                    const style =
-                      "min-w-0 rounded-md border border-border p-3 text-left transition-colors hover:bg-secondary";
-                    return active ? (
-                      <button
-                        type="button"
-                        key={family}
-                        className={style + " bg-secondary/60 text-primary"}
-                        data-testid={"topic-" + family}
-                        onClick={() => {
-                          const n = RULE_STEPS[family];
-                          if (step === TURNOVER && n > TURNOVER && amountText && amountError) {
-                            go(n);
-                            return;
-                          }
-                          setStep(n);
-                          focusFirst([
-                            families.has(family)
-                              ? "rich-" + family + "-summary"
-                              : "rule-businessName-sign-in",
-                          ]);
-                        }}
-                      >
-                        {contents}
-                      </button>
-                    ) : (
-                      <a
-                        href={basePath + "/library?type=guidance&q=" + encodeURIComponent(search)}
-                        className={style}
-                        key={family}
-                        data-testid={"browse-topic-" + family}
-                      >
-                        {contents}
-                      </a>
-                    );
-                  })}
-                </div>
+                <CheckerTopics
+                  unavailable={unavailable}
+                  inUse={inUse}
+                  families={families}
+                  basePath={basePath}
+                  onPick={pickTopic}
+                />
                 {!!rules?.length && !unavailable && (
                   <p className="mt-2 text-sm text-muted-foreground">
                     The check adapts as you answer. Jump to a topic or start below. A topic may cover only
@@ -1026,38 +988,7 @@ function RequirementsCheck({
           className="min-w-0 scroll-mt-20 lg:col-start-1 lg:row-start-1 lg:row-span-2"
         >
           <h2 className="mb-2 font-semibold lg:sr-only">All steps</h2>
-          <ol className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:flex lg:flex-col" aria-label="Steps">
-            {STEPS.map((s, i) => {
-              const done = progress.stepsDone[i] ?? false;
-              return (
-                <li key={s}>
-                  <button
-                    type="button"
-                    onClick={() => go(i)}
-                    aria-current={i === step ? "step" : undefined}
-                    className={cn(
-                      "relative flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm transition-colors lg:gap-3 lg:px-3",
-                      i === step
-                        ? "bg-accent font-medium text-accent-foreground"
-                        : "text-muted-foreground hover:bg-secondary",
-                    )}
-                    data-testid={"button-step-" + i}
-                  >
-                    <span
-                      className={cn(
-                        "grid h-6 w-6 shrink-0 place-items-center rounded-full border font-mono text-[0.7rem]",
-                        done ? "border-primary bg-primary text-primary-foreground" : "border-border",
-                      )}
-                    >
-                      {done ? <Check className="h-3 w-3" /> : i + 1}
-                    </span>
-                    {s}
-                    {done && <span className="sr-only"> (answered)</span>}
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
+          <CheckerSteps steps={STEPS} step={step} stepsDone={progress.stepsDone} onPick={go} />
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
             {isSignedIn && !ws.isLoading && !profile && (
               <Link
