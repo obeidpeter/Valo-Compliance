@@ -9,9 +9,8 @@ import {
   ListSavedTemplatesResponse,
 } from "@workspace/api-zod";
 import { wordFromText } from "../modules/manual-library/files";
+import type { RouteCall } from "./route-call";
 import { libraryAction, templateDetails } from "./template-details";
-
-type Call = (path: string, body?: unknown, actor?: string) => Promise<Response>;
 
 /**
  * Holding, withdrawing and reporting staff-library entries, slice 2 (ADM-007, EDP-011): a Content editor
@@ -21,7 +20,7 @@ type Call = (path: string, body?: unknown, actor?: string) => Promise<Response>;
  * and purchases. Every other entry stays available, and the staff list shows held entries first. Lifted,
  * it comes back.
  */
-export async function exerciseLibraryHolds(call: Call, editor: string) {
+export async function exerciseLibraryHolds(call: RouteCall, editor: string) {
   const { db, valoDocuments, valoOrders, valoPrices, runInWorkspaceScope } = await import("@workspace/db");
   const { resolveWorkspace } = await import("../modules/workspaces");
   const { createReleasedTemplateDraft, savedTemplateList, saveTemplate } =

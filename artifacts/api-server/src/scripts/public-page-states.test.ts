@@ -1,10 +1,6 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn, type ChildProcess } from "node:child_process";
-import { createServer } from "node:net";
-import { once } from "node:events";
-import { createRequire } from "node:module";
-import { resolve } from "node:path";
+import type { ChildProcess } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium, devices, type Browser, type Page, type Route } from "playwright";
 import { expect } from "@playwright/test";
@@ -19,6 +15,7 @@ import {
 import { coveragePlan } from "@workspace/valo-core";
 import { chromiumLaunchPath } from "../platform/chromium";
 import { atRest } from "../test-support/app-in-browser";
+import { startCompiledWebApp } from "../test-support/web-server";
 
 /**
  * WEB-002: "keyboard, empty, loading, error and mobile states are covered for every primary route";
@@ -181,32 +178,15 @@ async function wcagFailures(page: Page) {
 }
 
 before(async () => {
-  const front = resolve(import.meta.dirname, "../../../valo");
-  // Pass only OS essentials; never inherit provider or database credentials.
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => /^(PATH|HOME|LANG|LC_ALL|TMPDIR)$/i.test(key)),
-  );
-  const reservation = createServer().listen(0, "127.0.0.1");
-  await once(reservation, "listening");
-  const port = (reservation.address() as { port: number }).port;
-  await new Promise<void>((done) => reservation.close(() => done()));
-  origin = `http://127.0.0.1:${port}`;
-  const next = createRequire(resolve(front, "package.json")).resolve("next/dist/bin/next");
-  server = spawn(process.execPath, [next, "start", "--hostname", "127.0.0.1", "--port", String(port)], {
-    cwd: front,
-    env: { ...env, NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1" },
-    stdio: "ignore",
+  // The process is kept as it starts, so `after` stops it even when it never answers.
+  const started = await startCompiledWebApp({
+    readyPath: "/library",
+    notReady: "the compiled web app answers; build it first: pnpm --filter @workspace/valo run build",
+    spawned: (child) => {
+      server = child;
+    },
   });
-  let ready = false;
-  for (let attempt = 0; attempt < 120 && !ready; attempt++) {
-    assert.equal(server.exitCode, null, "the compiled web app started");
-    ready = await fetch(origin + "/library").then(
-      (response) => response.ok,
-      () => false,
-    );
-    if (!ready) await delay(250);
-  }
-  assert.ok(ready, "the compiled web app answers; build it first: pnpm --filter @workspace/valo run build");
+  origin = started.origin;
   browser = await chromium.launch({
     ...chromiumLaunchPath(),
     args: ["--no-sandbox"],

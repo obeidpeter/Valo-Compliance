@@ -9,9 +9,8 @@ import {
   ListContentEscalationsResponse,
   ListPublicCatalogueResponse,
 } from "@workspace/api-zod";
+import type { RouteCall } from "./route-call";
 import { libraryAction, templateDetails } from "./template-details";
-
-type Call = (path: string, body?: unknown, actor?: string) => Promise<Response>;
 
 /**
  * Holding, withdrawing and reporting staff-library entries, slice 3 (ADM-008): support staff refer a
@@ -20,7 +19,7 @@ type Call = (path: string, body?: unknown, actor?: string) => Promise<Response>;
  * names the request and copies none of its text, or points the referral at the hold already on it. A
  * version no longer published is not held, and resolving a referral keeps its hold.
  */
-export async function exerciseLibraryReferrals(call: Call, editor: string, support: string) {
+export async function exerciseLibraryReferrals(call: RouteCall, editor: string, support: string) {
   const { db, valoManualHolds } = await import("@workspace/db");
   const { createTicket, customerSupportCases } = await import("../modules/support");
   const { resolveWorkspace } = await import("../modules/workspaces");

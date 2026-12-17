@@ -7,16 +7,10 @@ import {
   PreviewOwnerBundleResponse,
   RecordOwnerBundleResponse,
 } from "@workspace/api-zod";
-import { sha256 } from "@workspace/valo-core";
 import { wordFromText } from "../modules/manual-library/files";
+import type { RouteCall } from "./route-call";
+import { grantSyntheticOwner } from "./synthetic-owner";
 import { libraryAction, templateDetails } from "./template-details";
-
-type Call = (
-  path: string,
-  body?: unknown,
-  actor?: string,
-  headers?: Record<string, string>,
-) => Promise<Response>;
 
 /**
  * The owner's bundles (docs/architecture/commercial-settings.md, slice 4b; ADM-006) over HTTP: only the
@@ -25,43 +19,15 @@ type Call = (
  * preview's checksum of exactly those terms; and the next version closes the open one when it starts, once,
  * while the earlier version keeps its terms and the change log keeps both.
  */
-export async function exerciseOwnerBundleRoutes(call: Call, editor: string) {
-  const {
-    db,
-    valoBundleChanges,
-    valoBundles,
-    valoStaffAssignments: roles,
-    valoStaffRoleChanges: audit,
-  } = await import("@workspace/db");
-  const id = randomUUID(),
-    owner = "synthetic-bundle-route-owner-" + id,
-    system = "synthetic-bundle-route-system-" + id,
-    assignment = randomUUID();
-  await db.insert(roles).values(
-    [
-      { id: assignment, identityId: owner },
-      { id: randomUUID(), identityId: system },
-    ].map((row) => ({
-      ...row,
-      role: "system" as const,
-      grantedBy: "synthetic operator",
-      reason: "Synthetic bundle route test",
-    })),
-  );
-  // The development owner is the identity the operator bootstrap granted (decision 0018).
-  await db.insert(audit).values({
-    id: randomUUID(),
-    requestKey: randomUUID(),
-    inputHash: sha256("synthetic"),
-    actorId: "operator-bootstrap:synthetic",
-    actorAssignmentId: assignment,
-    assignmentId: assignment,
-    targetIdentityId: owner,
-    action: "grant",
-    role: "system",
-    reason: "Synthetic bundle owner fixture",
-    after: { active: true },
-    targetVerifiedAt: new Date(),
+export async function exerciseOwnerBundleRoutes(call: RouteCall, editor: string) {
+  const { db, valoBundleChanges, valoBundles } = await import("@workspace/db");
+  const id = randomUUID();
+  const { owner, system, revoke } = await grantSyntheticOwner({
+    id,
+    ownerPrefix: "synthetic-bundle-route-owner-",
+    systemPrefix: "synthetic-bundle-route-system-",
+    assignmentReason: "Synthetic bundle route test",
+    auditReason: "Synthetic bundle owner fixture",
   });
   try {
     // Two premium templates and a free one, released by a Content editor, and a premium draft never released.
@@ -284,7 +250,6 @@ export async function exerciseOwnerBundleRoutes(call: Call, editor: string) {
     }
     assert.equal((await rows()).length, 3);
   } finally {
-    for (const identity of [owner, system])
-      await db.update(roles).set({ active: false }).where(eq(roles.identityId, identity));
+    await revoke();
   }
 }

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
@@ -51,15 +51,19 @@ type Answer = (
 ) => SyntheticAnswer | undefined | Promise<SyntheticAnswer | undefined>;
 
 /**
- * The compiled web app (`next start`, production mode) pointed at a synthetic API on this machine
- * with VALO_API_INTERNAL_ORIGIN, for the checks of server-rendered public pages (decision 0011). The
- * browser's own API calls are answered in the page from the same answers. The web server gets only
- * the operating system's essentials, never provider or database credentials, and with `pageTiming` page
- * timing turned on (docs/architecture/page-timing.md). Build the web app first: pnpm --filter
- * @workspace/valo run build.
+ * Starts the compiled web app (`next start`, production mode) on a free port of this machine's loopback
+ * address, and waits until it answers `readyPath`, asking at most 120 times a quarter of a second apart;
+ * `notReady` is the failure's message when it never does. The web server gets only the operating system's
+ * essentials, never provider or database credentials, and the variables in `env`. `spawned` is handed the
+ * process as soon as it starts, for a caller that stops it even when it never answers. Build the web app
+ * first: pnpm --filter @workspace/valo run build.
  */
-export async function startWebServer(answer: Answer, options: { pageTiming?: boolean } = {}) {
-  const api = await startSyntheticApi((method, url) => answer(method, url, "server"));
+export async function startCompiledWebApp(options: {
+  readyPath: string;
+  env?: Record<string, string>;
+  notReady: string;
+  spawned?: (server: ChildProcess) => void;
+}) {
   const reservation = createServer().listen(0, "127.0.0.1");
   await once(reservation, "listening");
   const port = (reservation.address() as { port: number }).port;
@@ -71,25 +75,41 @@ export async function startWebServer(answer: Answer, options: { pageTiming?: boo
   const next = createRequire(resolve(front, "package.json")).resolve("next/dist/bin/next");
   const server = spawn(process.execPath, [next, "start", "--hostname", "127.0.0.1", "--port", String(port)], {
     cwd: front,
-    env: {
-      ...env,
-      NODE_ENV: "production",
-      NEXT_TELEMETRY_DISABLED: "1",
-      VALO_API_INTERNAL_ORIGIN: api.origin,
-      ...(options.pageTiming ? { VALO_PAGE_TIMING: "on" } : {}),
-    },
+    env: { ...env, NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1", ...options.env },
     stdio: "ignore",
   });
+  options.spawned?.(server);
   let ready = false;
   for (let attempt = 0; attempt < 120 && !ready; attempt++) {
     assert.equal(server.exitCode, null, "the compiled web app started");
-    ready = await fetch(origin + "/terms").then(
+    ready = await fetch(origin + options.readyPath).then(
       (response) => response.ok,
       () => false,
     );
     if (!ready) await delay(250);
   }
-  assert.ok(ready, "the compiled web app answers; build it first: pnpm --filter @workspace/valo run build");
+  assert.ok(ready, options.notReady);
+  return { origin, server };
+}
+
+/**
+ * The compiled web app (`next start`, production mode) pointed at a synthetic API on this machine
+ * with VALO_API_INTERNAL_ORIGIN, for the checks of server-rendered public pages (decision 0011). The
+ * browser's own API calls are answered in the page from the same answers. The web server gets only
+ * the operating system's essentials, never provider or database credentials, and with `pageTiming` page
+ * timing turned on (docs/architecture/page-timing.md). Build the web app first: pnpm --filter
+ * @workspace/valo run build.
+ */
+export async function startWebServer(answer: Answer, options: { pageTiming?: boolean } = {}) {
+  const api = await startSyntheticApi((method, url) => answer(method, url, "server"));
+  const { origin, server } = await startCompiledWebApp({
+    readyPath: "/terms",
+    env: {
+      VALO_API_INTERNAL_ORIGIN: api.origin,
+      ...(options.pageTiming ? { VALO_PAGE_TIMING: "on" } : {}),
+    },
+    notReady: "the compiled web app answers; build it first: pnpm --filter @workspace/valo run build",
+  });
   /** Each engine's browser, launched when a page first asks for it. */
   const browsers = new Map<Engine, Promise<Browser>>();
   const browserFor = (engine: Engine) => {

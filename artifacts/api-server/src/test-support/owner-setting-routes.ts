@@ -6,14 +6,8 @@ import {
   PreviewOwnerSettingResponse,
   RecordOwnerSettingResponse,
 } from "@workspace/api-zod";
-import { sha256 } from "@workspace/valo-core";
-
-type Call = (
-  path: string,
-  body?: unknown,
-  actor?: string,
-  headers?: Record<string, string>,
-) => Promise<Response>;
+import type { RouteCall } from "./route-call";
+import { grantSyntheticOwner } from "./synthetic-owner";
 
 /**
  * The owner's commercial settings (docs/architecture/commercial-settings.md, slice 3; ADM-006) over
@@ -22,46 +16,22 @@ type Call = (
  * when a new one starts, and the change log keeps both; and a customer request reads the value in
  * effect. The drafting allowance ends as its default, so the database's later tests read today's value.
  */
-export async function exerciseOwnerSettingRoutes(call: Call, editor: string) {
+export async function exerciseOwnerSettingRoutes(call: RouteCall, editor: string) {
   const {
     db,
     runInWorkspaceScope,
     valoCommercialSettingChanges: changes,
     valoCommercialSettings: settings,
-    valoStaffAssignments: roles,
-    valoStaffRoleChanges: audit,
   } = await import("@workspace/db");
   const { resolveWorkspace } = await import("../modules/workspaces");
   const { customerAIUsage } = await import("../modules/ai-lanes/valo-customer-ai");
-  const id = randomUUID(),
-    owner = "synthetic-setting-route-owner-" + id,
-    system = "synthetic-setting-route-system-" + id,
-    assignment = randomUUID();
-  await db.insert(roles).values(
-    [
-      { id: assignment, identityId: owner },
-      { id: randomUUID(), identityId: system },
-    ].map((row) => ({
-      ...row,
-      role: "system" as const,
-      grantedBy: "synthetic operator",
-      reason: "Synthetic setting route test",
-    })),
-  );
-  // The development owner is the identity the operator bootstrap granted (decision 0018).
-  await db.insert(audit).values({
-    id: randomUUID(),
-    requestKey: randomUUID(),
-    inputHash: sha256("synthetic"),
-    actorId: "operator-bootstrap:synthetic",
-    actorAssignmentId: assignment,
-    assignmentId: assignment,
-    targetIdentityId: owner,
-    action: "grant",
-    role: "system",
-    reason: "Synthetic setting owner fixture",
-    after: { active: true },
-    targetVerifiedAt: new Date(),
+  const id = randomUUID();
+  const { owner, system, revoke } = await grantSyntheticOwner({
+    id,
+    ownerPrefix: "synthetic-setting-route-owner-",
+    systemPrefix: "synthetic-setting-route-system-",
+    assignmentReason: "Synthetic setting route test",
+    auditReason: "Synthetic setting owner fixture",
   });
   try {
     const path = "/admin/owner-settings";
@@ -213,7 +183,6 @@ export async function exerciseOwnerSettingRoutes(call: Call, editor: string) {
       409,
     );
   } finally {
-    for (const identity of [owner, system])
-      await db.update(roles).set({ active: false }).where(eq(roles.identityId, identity));
+    await revoke();
   }
 }

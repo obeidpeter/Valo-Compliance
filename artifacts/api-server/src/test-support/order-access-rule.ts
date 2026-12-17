@@ -7,14 +7,8 @@ import {
   ListEditionNoticesResponse,
 } from "@workspace/api-zod";
 import { wordFromText } from "../modules/manual-library/files";
+import type { RouteCall } from "./route-call";
 import { libraryAction, templateDetails } from "./template-details";
-
-type Call = (
-  path: string,
-  body?: unknown,
-  actor?: string,
-  headers?: Record<string, string>,
-) => Promise<Response>;
 
 /**
  * The access rule each order records (docs/architecture/commercial-settings.md, slice 3b; ADM-006): a
@@ -24,7 +18,7 @@ type Call = (
  * edition's release what the purchase now gives. The rule ends as its default, yes, whatever happens, so
  * the database's later tests read today's rule.
  */
-export async function exerciseOrderAccessRule(call: Call, editor: string) {
+export async function exerciseOrderAccessRule(call: RouteCall, editor: string) {
   const { db, runInWorkspaceScope, valoOrders, valoPrices } = await import("@workspace/db");
   const { resolveWorkspace } = await import("../modules/workspaces");
   const { createOrder, settleVerifiedOrder } = await import("../modules/commerce");

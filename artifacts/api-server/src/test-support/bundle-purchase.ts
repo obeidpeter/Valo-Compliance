@@ -8,18 +8,12 @@ import {
   PreviewOwnerBundleResponse,
   RecordOwnerBundleResponse,
 } from "@workspace/api-zod";
-import { sha256 } from "@workspace/valo-core";
 import type { ValoOrderLine } from "@workspace/db";
 import { wordFromText } from "../modules/manual-library/files";
 import { withStandInPaystack } from "./manual-premium-template";
+import type { RouteCall } from "./route-call";
+import { grantSyntheticOwner } from "./synthetic-owner";
 import { libraryAction, templateDetails } from "./template-details";
-
-type Call = (
-  path: string,
-  body?: unknown,
-  actor?: string,
-  headers?: Record<string, string>,
-) => Promise<Response>;
 
 /**
  * Buying a bundle (docs/architecture/commercial-settings.md, slice 4c; ADM-006, PAY-005) against the real
@@ -36,45 +30,20 @@ type Call = (
  * PAY-007 (docs/architecture/reconciliation.md, slice 1): and the daily check's look at a paid order finds
  * the grant of each edition a bundle's order names.
  */
-export async function exerciseBundlePurchase(call: Call, editor: string) {
-  const {
-    db,
-    runInWorkspaceScope,
-    valoBundles,
-    valoEntitlements,
-    valoOrders,
-    valoStaffAssignments: roles,
-    valoStaffRoleChanges: audit,
-  } = await import("@workspace/db");
+export async function exerciseBundlePurchase(call: RouteCall, editor: string) {
+  const { db, runInWorkspaceScope, valoBundles, valoEntitlements, valoOrders } =
+    await import("@workspace/db");
   const { resolveWorkspace } = await import("../modules/workspaces");
   const { createOrder, settleVerifiedOrder } = await import("../modules/commerce");
   const { bundleOrderTerms } = await import("../modules/commerce/checkout-editions");
   const { paidOrderFindings } = await import("../modules/commerce/valo-payment-reconciliation");
   const id = randomUUID(),
-    mark = id.slice(0, 8),
-    owner = "synthetic-bundle-buy-owner-" + id,
-    assignment = randomUUID();
-  await db.insert(roles).values({
-    id: assignment,
-    identityId: owner,
-    role: "system",
-    grantedBy: "synthetic operator",
-    reason: "Synthetic bundle purchase test",
-  });
-  // The development owner is the identity the operator bootstrap granted (decision 0018).
-  await db.insert(audit).values({
-    id: randomUUID(),
-    requestKey: randomUUID(),
-    inputHash: sha256("synthetic"),
-    actorId: "operator-bootstrap:synthetic",
-    actorAssignmentId: assignment,
-    assignmentId: assignment,
-    targetIdentityId: owner,
-    action: "grant",
-    role: "system",
-    reason: "Synthetic bundle purchase owner fixture",
-    after: { active: true },
-    targetVerifiedAt: new Date(),
+    mark = id.slice(0, 8);
+  const { owner, revoke } = await grantSyntheticOwner({
+    id,
+    ownerPrefix: "synthetic-bundle-buy-owner-",
+    assignmentReason: "Synthetic bundle purchase test",
+    auditReason: "Synthetic bundle purchase owner fixture",
   });
   try {
     const library = (itemId: string) => "/admin/manual-library/" + itemId;
@@ -492,6 +461,6 @@ export async function exerciseBundlePurchase(call: Call, editor: string) {
       refused(/An order is made from a bundle whose templates each have a released edition/),
     );
   } finally {
-    await db.update(roles).set({ active: false }).where(eq(roles.identityId, owner));
+    await revoke();
   }
 }
