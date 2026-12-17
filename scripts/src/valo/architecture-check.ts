@@ -116,8 +116,14 @@ const posixJoin = (...parts: string[]) => posixPath(join(...parts));
 
 const isSource = (path: string) =>
   /\.(ts|tsx)$/.test(path) && !path.endsWith(".d.ts") && !path.endsWith(".generated.ts");
-/** A synthetic fixture that came from the API's lib to its test-support, and is still read like the code. */
-const READ_FIXTURES = ["artifacts/api-server/src/test-support/valo-test-fixtures.ts"];
+/**
+ * Test support that is still read like the code: the rehearsal drills' process helpers, which came from
+ * the API's operator scripts, and a synthetic fixture that came from its lib.
+ */
+const READ_FIXTURES = [
+  "artifacts/api-server/src/test-support/runtime-processes.ts",
+  "artifacts/api-server/src/test-support/valo-test-fixtures.ts",
+];
 const isProductSource = (path: string) =>
   isSource(path) &&
   !/\.test\.tsx?$/.test(path) &&

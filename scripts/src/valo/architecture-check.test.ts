@@ -830,4 +830,8 @@ test("the repository has no silent catches, no import cycles and no unreviewed b
     graph.has("artifacts/api-server/src/test-support/valo-test-fixtures.ts"),
     "the synthetic fixture that came from lib is still read like the code",
   );
+  assert.ok(
+    graph.has("artifacts/api-server/src/test-support/runtime-processes.ts"),
+    "the rehearsal drills' process helpers that came from src/scripts are still read like the code",
+  );
 });
