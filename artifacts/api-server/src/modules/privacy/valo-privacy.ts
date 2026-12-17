@@ -512,6 +512,10 @@ export async function respondPrivacyCase(actor: WorkspaceActor, id: string, raw:
     return privacyDetail(tx, row);
   });
 }
+export function erasureIdentityEligible(identityId: string): boolean {
+  if (allows("development-tooling")) return /^(synthetic-|privacy-fixture-)/.test(identityId);
+  return allows("privacy") && identityId.trim().length > 0;
+}
 export function availablePrivacyActions(row: PrivacyRow, identityId: string) {
   const actions: (
     | "claim"

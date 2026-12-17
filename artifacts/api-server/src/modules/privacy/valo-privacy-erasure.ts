@@ -17,7 +17,7 @@ import {
   valoExportObjects,
 } from "@workspace/db";
 import { ActOnStaffPrivacyCaseBody } from "@workspace/api-zod";
-import { allows, assertCapability } from "../../platform/profile-capabilities";
+import { assertCapability } from "../../platform/profile-capabilities";
 import { runtimeEnvironment } from "../../platform/valo-runtime-activation";
 import { deletePrivateFile } from "../../platform/valo-private-storage";
 import { privacyKey, privacySigner } from "../../lib/valo-privacy-keys";
@@ -49,6 +49,7 @@ import { erasureProgressReason } from "./valo-privacy-redactions";
 import { assertWorkspaceNotHeld } from "./valo-workspace-hold";
 import { assertPrivacyVersion } from "../../lib/valo-privacy-state";
 import {
+  erasureIdentityEligible,
   readPrivacyCase,
   requirePrivacyStaff,
   privacyChange,
@@ -113,10 +114,6 @@ const ERASURE_SCOPES = {
 } as const satisfies Record<ReturnType<typeof runtimeEnvironment>, ErasureScope>;
 function currentErasureScope(): ErasureScope {
   return ERASURE_SCOPES[runtimeEnvironment()];
-}
-function erasureIdentityEligible(identityId: string): boolean {
-  if (allows("development-tooling")) return /^(synthetic-|privacy-fixture-)/.test(identityId);
-  return allows("privacy") && identityId.trim().length > 0;
 }
 type Input = ReturnType<typeof ActOnStaffPrivacyCaseBody.parse>;
 type DeleteObject = (key: string) => Promise<void>;
