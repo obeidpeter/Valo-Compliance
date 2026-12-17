@@ -51,7 +51,14 @@ const REWORDED: (string | { file: string; only: string[] })[] = [
     file: "modules/support/valo-support-lifecycle.ts",
     // What a customer's own request for their support requests passes through. Every other
     // function in the file takes a member of staff.
-    only: ["privateWorkspace", "lockedCase", "source", "replay"],
+    only: ["source"],
+  },
+  {
+    file: "modules/support/valo-support-cases.ts",
+    // What a customer's own request for their support requests passes through, in the helpers the
+    // lifecycle shares with the content triage. The others check a member of staff, or send no
+    // sentence of their own.
+    only: ["privateWorkspace", "lockedCase", "replay"],
   },
 ];
 
@@ -196,15 +203,29 @@ test("a sentence the server sends ends as a sentence does, and never names a cod
 });
 
 test("in a file that also answers staff, only what a customer can be told is read", () => {
-  const file = "modules/support/valo-support-lifecycle.ts";
-  const read = customerSentences()
-    .filter((sentence) => sentence.file === file)
-    .map((sentence) => sentence.text);
-  assert.ok(read.includes("This support request was not found."));
-  // Staff are told this one, in the project's words, and it is not among what was read.
-  const staff = "Only resolved cases can be reopened.";
-  assert.ok(sentencesIn(file).some((sentence) => sentence.text === staff));
-  assert.ok(!read.includes(staff));
+  for (const { file, customer, staff } of [
+    {
+      file: "modules/support/valo-support-lifecycle.ts",
+      customer: "This support request can no longer be opened.",
+      staff: "Only resolved cases can be reopened.",
+    },
+    {
+      file: "modules/support/valo-support-cases.ts",
+      customer: "This support request was not found.",
+      staff: "An active staff assignment for this area is required.",
+    },
+  ]) {
+    const read = customerSentences()
+      .filter((sentence) => sentence.file === file)
+      .map((sentence) => sentence.text);
+    assert.ok(read.includes(customer), `${file}: ${customer}`);
+    // Staff are told this one, in the project's words, and it is not among what was read.
+    assert.ok(
+      sentencesIn(file).some((sentence) => sentence.text === staff),
+      `${file}: ${staff}`,
+    );
+    assert.ok(!read.includes(staff), `${file}: ${staff}`);
+  }
 });
 
 test("a failure the server did not expect tells a request that only reads to try again, and any other to check what was saved first", async () => {
