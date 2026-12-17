@@ -1,6 +1,7 @@
 import { randomUUID, createHash } from "node:crypto";
 import { createPrivacyCase } from "./valo-privacy";
-import { and, eq, desc, gt, like, sql } from "drizzle-orm";
+import { and, eq, desc, gt, like, sql, type SQL } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { setImmediate as yieldPreparation } from "node:timers/promises";
 import { abortable } from "./valo-abort";
 import {
@@ -270,6 +271,16 @@ async function snapshotExport(
       let bytes = 0;
       let sections = 0;
       const counts: Record<string, number> = {};
+      // With a sink, each section is read a page at a time. Without one, it is read at once, one row past
+      // what a download may hold, so that a section too large is refused rather than cut short.
+      const pageSize = sink ? 500 : 5001;
+      // The rows of a section that are this workspace's, past the cursor when there is one. A section's
+      // further conditions come after the workspace's and before the cursor's.
+      const ownRows = (
+        table: { workspaceId: AnyPgColumn; id: AnyPgColumn },
+        cursor: string | null,
+        ...also: SQL[]
+      ) => and(eq(table.workspaceId, actor.workspaceId), ...also, ...(cursor ? [gt(table.id, cursor)] : []));
       const collect = async <T extends Record<string, unknown>>(
         name: string,
         query: (cursor: string | null) => PromiseLike<T[]>,
@@ -303,7 +314,7 @@ async function snapshotExport(
           await abortable(signal, async () => {
             await onPage?.(name, counts[name]!);
           });
-          if (rows.length < 500) break;
+          if (rows.length < pageSize) break;
           const nextCursor = cursorOf(rows[rows.length - 1]!);
           if (nextCursor === null || nextCursor === cursor) break;
           cursor = nextCursor;
@@ -336,7 +347,7 @@ async function snapshotExport(
                 : eq(table.workspaceId, actor.workspaceId),
             )
             .orderBy(hasId ? table.id : table.workspaceId)
-            .limit(sink ? 500 : 5001),
+            .limit(pageSize),
         );
       }
       // Each message Valo owed the workspace and what became of it (docs/architecture/messages.md). Whom it
@@ -362,13 +373,9 @@ async function snapshotExport(
                 updatedAt: valoMessages.updatedAt,
               })
               .from(valoMessages)
-              .where(
-                cursor
-                  ? and(eq(valoMessages.workspaceId, actor.workspaceId), gt(valoMessages.id, cursor))
-                  : eq(valoMessages.workspaceId, actor.workspaceId),
-              )
+              .where(ownRows(valoMessages, cursor))
               .orderBy(valoMessages.id)
-              .limit(sink ? 500 : 5001),
+              .limit(pageSize),
       );
       // What the email service last reported about each message or reminder it took (part 3 of that
       // design): the record's id is a message's above, or a reminder delivery's. A database the delivery
@@ -390,16 +397,9 @@ async function snapshotExport(
                   updatedAt: valoMessageDeliveries.updatedAt,
                 })
                 .from(valoMessageDeliveries)
-                .where(
-                  cursor
-                    ? and(
-                        eq(valoMessageDeliveries.workspaceId, actor.workspaceId),
-                        gt(valoMessageDeliveries.id, cursor),
-                      )
-                    : eq(valoMessageDeliveries.workspaceId, actor.workspaceId),
-                )
+                .where(ownRows(valoMessageDeliveries, cursor))
                 .orderBy(valoMessageDeliveries.id)
-                .limit(sink ? 500 : 5001),
+                .limit(pageSize),
         (row) => row.id,
         ({ id: _id, ...rest }) => rest,
       );
@@ -418,16 +418,9 @@ async function snapshotExport(
                 createdAt: valoNoticeDigests.createdAt,
               })
               .from(valoNoticeDigests)
-              .where(
-                cursor
-                  ? and(
-                      eq(valoNoticeDigests.workspaceId, actor.workspaceId),
-                      gt(valoNoticeDigests.id, cursor),
-                    )
-                  : eq(valoNoticeDigests.workspaceId, actor.workspaceId),
-              )
+              .where(ownRows(valoNoticeDigests, cursor))
               .orderBy(valoNoticeDigests.id)
-              .limit(sink ? 500 : 5001),
+              .limit(pageSize),
       );
       // Payment concern text and public status/history only. Provider evidence,
       // private staff audit, receipt bytes, intent payloads and authority stay private.
@@ -444,16 +437,9 @@ async function snapshotExport(
             updatedAt: valoPaymentConcerns.updatedAt,
           })
           .from(valoPaymentConcerns)
-          .where(
-            cursor
-              ? and(
-                  eq(valoPaymentConcerns.workspaceId, actor.workspaceId),
-                  gt(valoPaymentConcerns.id, cursor),
-                )
-              : eq(valoPaymentConcerns.workspaceId, actor.workspaceId),
-          )
+          .where(ownRows(valoPaymentConcerns, cursor))
           .orderBy(valoPaymentConcerns.id)
-          .limit(sink ? 500 : 5001),
+          .limit(pageSize),
       );
       await collect("paymentConcernMessages", (cursor) =>
         tx
@@ -464,16 +450,9 @@ async function snapshotExport(
             createdAt: valoConcernMessages.createdAt,
           })
           .from(valoConcernMessages)
-          .where(
-            cursor
-              ? and(
-                  eq(valoConcernMessages.workspaceId, actor.workspaceId),
-                  gt(valoConcernMessages.id, cursor),
-                )
-              : eq(valoConcernMessages.workspaceId, actor.workspaceId),
-          )
+          .where(ownRows(valoConcernMessages, cursor))
           .orderBy(valoConcernMessages.id)
-          .limit(sink ? 500 : 5001),
+          .limit(pageSize),
       );
       await collect("paymentConcernHistory", (cursor) =>
         tx
@@ -488,14 +467,10 @@ async function snapshotExport(
           })
           .from(valoPaymentConcernEvents)
           .where(
-            and(
-              eq(valoPaymentConcernEvents.workspaceId, actor.workspaceId),
-              eq(valoPaymentConcernEvents.customerVisible, true),
-              ...(cursor ? [gt(valoPaymentConcernEvents.id, cursor)] : []),
-            ),
+            ownRows(valoPaymentConcernEvents, cursor, eq(valoPaymentConcernEvents.customerVisible, true)),
           )
           .orderBy(valoPaymentConcernEvents.id)
-          .limit(sink ? 500 : 5001),
+          .limit(pageSize),
       );
       await collect("disputeIntents", (cursor) =>
         tx
@@ -509,13 +484,9 @@ async function snapshotExport(
             updatedAt: valoDisputeActions.updatedAt,
           })
           .from(valoDisputeActions)
-          .where(
-            cursor
-              ? and(eq(valoDisputeActions.workspaceId, actor.workspaceId), gt(valoDisputeActions.id, cursor))
-              : eq(valoDisputeActions.workspaceId, actor.workspaceId),
-          )
+          .where(ownRows(valoDisputeActions, cursor))
           .orderBy(valoDisputeActions.id)
-          .limit(sink ? 500 : 5001),
+          .limit(pageSize),
       );
       await collect("paymentEvents", (cursor) =>
         tx
@@ -527,7 +498,7 @@ async function snapshotExport(
               : ownedPaymentEvent(actor.workspaceId),
           )
           .orderBy(valoPaymentEvents.id)
-          .limit(sink ? 500 : 5001),
+          .limit(pageSize),
       );
       await collect("privacyRequests", (cursor) =>
         tx
@@ -549,13 +520,9 @@ async function snapshotExport(
             updatedAt: valoPrivacyCases.updatedAt,
           })
           .from(valoPrivacyCases)
-          .where(
-            cursor
-              ? and(eq(valoPrivacyCases.workspaceId, actor.workspaceId), gt(valoPrivacyCases.id, cursor))
-              : eq(valoPrivacyCases.workspaceId, actor.workspaceId),
-          )
+          .where(ownRows(valoPrivacyCases, cursor))
           .orderBy(valoPrivacyCases.id)
-          .limit(sink ? 500 : 5001),
+          .limit(pageSize),
       );
       // Explicit projections: never include storage locators, queue identifiers or leases.
       await collect("workspaceDataExports", (cursor) =>
@@ -575,14 +542,10 @@ async function snapshotExport(
           })
           .from(valoWorkspaceExports)
           .where(
-            and(
-              eq(valoWorkspaceExports.workspaceId, actor.workspaceId),
-              eq(valoWorkspaceExports.requesterId, actor.identityId),
-              ...(cursor ? [gt(valoWorkspaceExports.id, cursor)] : []),
-            ),
+            ownRows(valoWorkspaceExports, cursor, eq(valoWorkspaceExports.requesterId, actor.identityId)),
           )
           .orderBy(valoWorkspaceExports.id)
-          .limit(sink ? 500 : 5001),
+          .limit(pageSize),
       );
       await collect("supportCases", (cursor) =>
         tx
@@ -596,13 +559,9 @@ async function snapshotExport(
             updatedAt: valoSupportCases.updatedAt,
           })
           .from(valoSupportCases)
-          .where(
-            cursor
-              ? and(eq(valoSupportCases.workspaceId, actor.workspaceId), gt(valoSupportCases.id, cursor))
-              : eq(valoSupportCases.workspaceId, actor.workspaceId),
-          )
+          .where(ownRows(valoSupportCases, cursor))
           .orderBy(valoSupportCases.id)
-          .limit(sink ? 500 : 5001),
+          .limit(pageSize),
       );
       await collect("supportReplies", (cursor) =>
         tx
@@ -615,15 +574,9 @@ async function snapshotExport(
             createdAt: valoSupportMessages.createdAt,
           })
           .from(valoSupportMessages)
-          .where(
-            and(
-              eq(valoSupportMessages.workspaceId, actor.workspaceId),
-              eq(valoSupportMessages.visibility, "customer"),
-              ...(cursor ? [gt(valoSupportMessages.id, cursor)] : []),
-            ),
-          )
+          .where(ownRows(valoSupportMessages, cursor, eq(valoSupportMessages.visibility, "customer")))
           .orderBy(valoSupportMessages.id)
-          .limit(sink ? 500 : 5001),
+          .limit(pageSize),
       );
       await collect("exportJobs", (cursor) =>
         tx
@@ -643,13 +596,9 @@ async function snapshotExport(
             updatedAt: valoExportJobs.updatedAt,
           })
           .from(valoExportJobs)
-          .where(
-            cursor
-              ? and(eq(valoExportJobs.workspaceId, actor.workspaceId), gt(valoExportJobs.id, cursor))
-              : eq(valoExportJobs.workspaceId, actor.workspaceId),
-          )
+          .where(ownRows(valoExportJobs, cursor))
           .orderBy(valoExportJobs.id)
-          .limit(sink ? 500 : 5001),
+          .limit(pageSize),
       );
       await collect("fileMetadata", (cursor) =>
         tx
@@ -664,27 +613,17 @@ async function snapshotExport(
             createdAt: valoFileAssets.createdAt,
           })
           .from(valoFileAssets)
-          .where(
-            cursor
-              ? and(eq(valoFileAssets.workspaceId, actor.workspaceId), gt(valoFileAssets.id, cursor))
-              : eq(valoFileAssets.workspaceId, actor.workspaceId),
-          )
+          .where(ownRows(valoFileAssets, cursor))
           .orderBy(valoFileAssets.id)
-          .limit(sink ? 500 : 5001),
+          .limit(pageSize),
       );
       await collect("yourActivity", (cursor) =>
         tx
           .select()
           .from(valoEvents)
-          .where(
-            and(
-              eq(valoEvents.workspaceId, actor.workspaceId),
-              eq(valoEvents.actorId, actor.identityId),
-              ...(cursor ? [gt(valoEvents.id, cursor)] : []),
-            ),
-          )
+          .where(ownRows(valoEvents, cursor, eq(valoEvents.actorId, actor.identityId)))
           .orderBy(valoEvents.id)
-          .limit(sink ? 500 : 5001),
+          .limit(pageSize),
       );
       signal?.throwIfAborted();
       await currentAccess();
