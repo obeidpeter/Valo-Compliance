@@ -512,6 +512,15 @@ export async function respondPrivacyCase(actor: WorkspaceActor, id: string, raw:
     return privacyDetail(tx, row);
   });
 }
+/** Whether erasure may go ahead for this identity: in development only a test identity (`synthetic-` or
+ * `privacy-fixture-`, AGENTS.md section 8), and otherwise any non-blank one while the profile has the
+ * privacy capability. Staff are offered start_erasure only where it holds for the requester, each erasure
+ * step goes ahead only where it holds for the workspace's owner, and a replay only where it holds for the
+ * requester. */
+export function erasureIdentityEligible(identityId: string): boolean {
+  if (allows("development-tooling")) return /^(synthetic-|privacy-fixture-)/.test(identityId);
+  return allows("privacy") && identityId.trim().length > 0;
+}
 export function availablePrivacyActions(row: PrivacyRow, identityId: string) {
   const actions: (
     | "claim"
@@ -565,12 +574,7 @@ export function availablePrivacyActions(row: PrivacyRow, identityId: string) {
     if (row.kind === "correction") actions.push("record_correction");
     try {
       assertCapability("privacy");
-      if (
-        row.kind === "deletion" &&
-        (allows("development-tooling")
-          ? /^(synthetic-|privacy-fixture-)/.test(row.requesterIdentityId)
-          : row.requesterIdentityId.trim().length > 0)
-      )
+      if (row.kind === "deletion" && erasureIdentityEligible(row.requesterIdentityId))
         actions.push("start_erasure");
     } catch {
       /* Erasure is not enabled in this runtime profile. */
