@@ -115,11 +115,6 @@ export async function prepareFiniteAllocationPackage(
 ): Promise<FiniteAllocationPackage> {
   const selected = preparerSet(preparers);
   if (!selected) throw Error("PACKAGE_PREPARERS_INVALID");
-  const editorialCases = selected === finitePackagePreparers.editorialCases;
-  const checkerChallenges = selected === finitePackagePreparers.checkerChallenges;
-  const guidePairs = selected === finitePackagePreparers.guidePairs;
-  const rulePairs = selected === finitePackagePreparers.rulePairs;
-  const lawTemplatePairs = selected === finitePackagePreparers.lawTemplatePairs;
   const practical = practicalReviewLimitsFor(selected);
   const sources = await Promise.all(
     scopePaths.map(async (path) => {
@@ -171,51 +166,58 @@ export async function prepareFiniteAllocationPackage(
     laneAttemptLimits: { publication: 216, editorial_evaluation: 68, checker_challenge: 80, customer: 94 },
     allowedRoles: ["factual", "challenge", "customer"],
     supportedPreparers: [...preparers] as unknown as FinitePackagePreparers,
-    holds: practical
-      ? [
-          `One factual review and one independent challenge per article, for ${practical.articleIds.join(" and ")} only.`,
-          "Four provider calls at most. Each article can be admitted once. No retries or other work are covered.",
-        ]
-      : checkerChallenges
-        ? [
-            "Supported checker challenges: one request for each frozen scenario of a requirements-check rule released on the owner's sign-off; each is rebuilt from that release at its own moment and rechecked before admission and dispatch.",
-            "An answer challenges a scenario's expected result. It accepts nothing and is not professional review.",
-            "Template review pairs, editorial cases, guides, customer cases and other content are outside this package.",
-            "The allocation is a maximum additional spend, not a guarantee of completing every permitted attempt.",
-          ]
-        : editorialCases
-          ? [
-              "Supported editorial case pairs: the case-bound editorial cases whose candidates are built from retained text; each pair is rebuilt from the pinned files and rechecked before admission and dispatch.",
-              "Template review pairs, customer cases, other content and other evaluation lanes are outside this package.",
-              "The allocation is a maximum additional spend, not a guarantee of completing every permitted attempt.",
-            ]
-          : lawTemplatePairs
-            ? [
-                `Supported review pairs of templates that state the law: ${mappedLawTemplateIds.join(", ")}; each requires a prepared candidate bound to current captures of its official sources, under the policy for templates that state the law as the owner approved it.`,
-                "Each pair is built again from the template's retained draft and its own sources, and its ten mechanical checks run again, before admission and dispatch. A review is an AI check, never legal, tax or regulatory review.",
-                "Template review pairs of original forms, guides, rules, editorial cases, checker challenges, customer cases and other content are outside this package.",
-                "The allocation is a maximum additional spend, not a guarantee of completing every permitted attempt.",
-              ]
-            : rulePairs
-              ? [
-                  `Supported rule review pairs: ${preparedRuleIds.join(", ")}; each requires a rule prepared in the repository and built for the reviewed route from current captures of its official sources, under the guidance policy as the owner approved it and with a rights record the owner chose for that route.`,
-                  "Each pair is built again from the rule's own sources and records and checked before admission and dispatch. A review is an AI check, never legal, tax or regulatory review.",
-                  "Template review pairs, guides, editorial cases, checker challenges, customer cases and other content are outside this package.",
-                  "The allocation is a maximum additional spend, not a guarantee of completing every permitted attempt.",
-                ]
-              : guidePairs
-                ? [
-                    `Supported guide review pairs: ${mappedGuideIds.join(", ")}; each requires a prepared candidate bound to current captures of its official sources, under the guidance policy as the owner approved it.`,
-                    guideReviewsNeedOwnerCheck,
-                    "Template review pairs, editorial cases, customer cases and other content are outside this package.",
-                    "The allocation is a maximum additional spend, not a guarantee of completing every permitted attempt.",
-                  ]
-                : [
-                    `Supported exact operational preparers: ${operationalInferenceTemplateIds.join(", ")}; each requires a saved candidate and verified private evidence.`,
-                    "Other content and all evaluation lanes require their real request preparers and eligibility checks before delegated admission.",
-                    "The allocation is a maximum additional spend, not a guarantee of completing every permitted attempt.",
-                  ],
+    holds: packageHolds(selected, practical),
   };
+}
+/** What a package holds to, by the one set of preparers it names. The package's id digests these words. */
+function packageHolds(
+  selected: FinitePackagePreparers | undefined,
+  practical: ReturnType<typeof practicalReviewLimitsFor>,
+): string[] {
+  if (practical)
+    return [
+      `One factual review and one independent challenge per article, for ${practical.articleIds.join(" and ")} only.`,
+      "Four provider calls at most. Each article can be admitted once. No retries or other work are covered.",
+    ];
+  if (selected === finitePackagePreparers.checkerChallenges)
+    return [
+      "Supported checker challenges: one request for each frozen scenario of a requirements-check rule released on the owner's sign-off; each is rebuilt from that release at its own moment and rechecked before admission and dispatch.",
+      "An answer challenges a scenario's expected result. It accepts nothing and is not professional review.",
+      "Template review pairs, editorial cases, guides, customer cases and other content are outside this package.",
+      "The allocation is a maximum additional spend, not a guarantee of completing every permitted attempt.",
+    ];
+  if (selected === finitePackagePreparers.editorialCases)
+    return [
+      "Supported editorial case pairs: the case-bound editorial cases whose candidates are built from retained text; each pair is rebuilt from the pinned files and rechecked before admission and dispatch.",
+      "Template review pairs, customer cases, other content and other evaluation lanes are outside this package.",
+      "The allocation is a maximum additional spend, not a guarantee of completing every permitted attempt.",
+    ];
+  if (selected === finitePackagePreparers.lawTemplatePairs)
+    return [
+      `Supported review pairs of templates that state the law: ${mappedLawTemplateIds.join(", ")}; each requires a prepared candidate bound to current captures of its official sources, under the policy for templates that state the law as the owner approved it.`,
+      "Each pair is built again from the template's retained draft and its own sources, and its ten mechanical checks run again, before admission and dispatch. A review is an AI check, never legal, tax or regulatory review.",
+      "Template review pairs of original forms, guides, rules, editorial cases, checker challenges, customer cases and other content are outside this package.",
+      "The allocation is a maximum additional spend, not a guarantee of completing every permitted attempt.",
+    ];
+  if (selected === finitePackagePreparers.rulePairs)
+    return [
+      `Supported rule review pairs: ${preparedRuleIds.join(", ")}; each requires a rule prepared in the repository and built for the reviewed route from current captures of its official sources, under the guidance policy as the owner approved it and with a rights record the owner chose for that route.`,
+      "Each pair is built again from the rule's own sources and records and checked before admission and dispatch. A review is an AI check, never legal, tax or regulatory review.",
+      "Template review pairs, guides, editorial cases, checker challenges, customer cases and other content are outside this package.",
+      "The allocation is a maximum additional spend, not a guarantee of completing every permitted attempt.",
+    ];
+  if (selected === finitePackagePreparers.guidePairs)
+    return [
+      `Supported guide review pairs: ${mappedGuideIds.join(", ")}; each requires a prepared candidate bound to current captures of its official sources, under the guidance policy as the owner approved it.`,
+      guideReviewsNeedOwnerCheck,
+      "Template review pairs, editorial cases, customer cases and other content are outside this package.",
+      "The allocation is a maximum additional spend, not a guarantee of completing every permitted attempt.",
+    ];
+  return [
+    `Supported exact operational preparers: ${operationalInferenceTemplateIds.join(", ")}; each requires a saved candidate and verified private evidence.`,
+    "Other content and all evaluation lanes require their real request preparers and eligibility checks before delegated admission.",
+    "The allocation is a maximum additional spend, not a guarantee of completing every permitted attempt.",
+  ];
 }
 export function allocationPackageId(value: FiniteAllocationPackage) {
   return `finite-package:${requestDigest(value)}`;
@@ -276,6 +278,19 @@ export function validateAllocationPackage(value: FiniteAllocationPackage) {
 function workContentId(work: FiniteWork) {
   return work.lane === "publication" ? (work.bindings.candidateArtifact?.templateId ?? null) : null;
 }
+/** A first attempt at one of a pair's two reviews of a prepared candidate: bound to the candidate's
+ * version and its saved review plan, and to no evaluation case or corpus. */
+function isPreparedPairReview(work: FiniteWork) {
+  return (
+    Boolean(work.pair) &&
+    ["factual", "challenge"].includes(work.role) &&
+    work.retryOf === undefined &&
+    Boolean(work.bindings.candidateVersionId) &&
+    Boolean(work.bindings.operationalPlan) &&
+    work.bindings.caseId === null &&
+    work.bindings.corpus === null
+  );
+}
 export function assertWorkPackageMembership(
   work: FiniteWork,
   pkg: FiniteAllocationPackage,
@@ -284,6 +299,7 @@ export function assertWorkPackageMembership(
   validateAllocationPackage(pkg);
   if (!pkg.allowedRoles.includes(work.role) || (work.role === "customer" && work.lane !== "customer"))
     throw Error("WORK_OUTSIDE_PACKAGE");
+  const selected = preparerSet(pkg.supportedPreparers);
   const practical = practicalReviewLimitsFor(pkg.supportedPreparers);
   if (practical) {
     const source = pkg.sourceFiles.find((file) => file.path === scopePaths[5]);
@@ -291,13 +307,7 @@ export function assertWorkPackageMembership(
       !contentId ||
       !practical.articleIds.includes(contentId) ||
       workContentId(work) !== contentId ||
-      !work.pair ||
-      !["factual", "challenge"].includes(work.role) ||
-      work.retryOf !== undefined ||
-      !work.bindings.candidateVersionId ||
-      !work.bindings.operationalPlan ||
-      work.bindings.caseId !== null ||
-      work.bindings.corpus !== null ||
+      !isPreparedPairReview(work) ||
       !source ||
       requestDigest(work.bindings.sourceFiles) !== requestDigest([source]) ||
       !pkg.namedContentSections.some(
@@ -314,20 +324,14 @@ export function assertWorkPackageMembership(
   // A rule package admits the review pairs of the rules prepared in the repository and nothing else, and
   // no other package admits a rule's pair. The binding checks build each pair again from the rule's own
   // sources and records before admission and dispatch (docs/architecture/reviewed-route.md, part 3).
-  const rulePairs = requestDigest(pkg.supportedPreparers) === requestDigest(finitePackagePreparers.rulePairs);
+  const rulePairs = selected === finitePackagePreparers.rulePairs;
   if (Boolean(contentId && isPreparedRuleId(contentId)) !== rulePairs) throw Error("WORK_OUTSIDE_PACKAGE");
   if (rulePairs) {
     if (
       work.lane !== "publication" ||
       !contentId ||
       workContentId(work) !== contentId ||
-      !work.pair ||
-      !["factual", "challenge"].includes(work.role) ||
-      work.retryOf !== undefined ||
-      !work.bindings.candidateVersionId ||
-      !work.bindings.operationalPlan ||
-      work.bindings.caseId !== null ||
-      work.bindings.corpus !== null
+      !isPreparedPairReview(work)
     )
       throw Error("WORK_OUTSIDE_PACKAGE");
     return;
@@ -337,8 +341,7 @@ export function assertWorkPackageMembership(
   // kind. The binding checks build each pair again from the template's draft and its own sources, and run
   // its mechanical checks again, before admission and dispatch (docs/architecture/reviewed-route.md,
   // part 4).
-  const lawTemplatePairs =
-    requestDigest(pkg.supportedPreparers) === requestDigest(finitePackagePreparers.lawTemplatePairs);
+  const lawTemplatePairs = selected === finitePackagePreparers.lawTemplatePairs;
   if (Boolean(contentId && mappedLawTemplateIds.includes(contentId)) !== lawTemplatePairs)
     throw Error("WORK_OUTSIDE_PACKAGE");
   if (lawTemplatePairs) {
@@ -347,31 +350,22 @@ export function assertWorkPackageMembership(
       !contentId ||
       !pkg.contentIds.includes(contentId) ||
       workContentId(work) !== contentId ||
-      !work.pair ||
-      !["factual", "challenge"].includes(work.role) ||
-      work.retryOf !== undefined ||
-      !work.bindings.candidateVersionId ||
-      !work.bindings.operationalPlan ||
-      work.bindings.caseId !== null ||
-      work.bindings.corpus !== null
+      !isPreparedPairReview(work)
     )
       throw Error("WORK_OUTSIDE_PACKAGE");
     return;
   }
   // An editorial-case package admits its case pairs and nothing else; no other package admits them.
   // The binding checks rebuild each pair from the case preparer before admission and dispatch.
-  const editorialCases =
-    requestDigest(pkg.supportedPreparers) === requestDigest(finitePackagePreparers.editorialCases);
+  const editorialCases = selected === finitePackagePreparers.editorialCases;
   if (editorialCases !== (work.lane === "editorial_evaluation")) throw Error("WORK_OUTSIDE_PACKAGE");
   // A checker-challenge package admits the challenges of the frozen scenarios and nothing else; no
   // other package admits them. The binding checks rebuild each from its release (RUL-008).
-  const checkerChallenges =
-    requestDigest(pkg.supportedPreparers) === requestDigest(finitePackagePreparers.checkerChallenges);
+  const checkerChallenges = selected === finitePackagePreparers.checkerChallenges;
   if (checkerChallenges !== (work.lane === "checker_challenge")) throw Error("WORK_OUTSIDE_PACKAGE");
   // A guide package admits the review pairs of guides and nothing else, and no other package
   // admits a guide: the owner approves spending on guides by approving a package of this kind.
-  const guidePairs =
-    requestDigest(pkg.supportedPreparers) === requestDigest(finitePackagePreparers.guidePairs);
+  const guidePairs = selected === finitePackagePreparers.guidePairs;
   if (guidePairs && work.lane !== "publication") throw Error("WORK_OUTSIDE_PACKAGE");
   if (work.bindings.corpus) {
     const corpus = pkg.corpora.find((c) => c.name === work.bindings.corpus),
@@ -492,21 +486,11 @@ export async function readApprovedFiniteAllocationPackage(
   schema = "public",
 ) {
   assertCapability("finite-ai");
-  if (!/^[a-z_][a-z0-9_]*$/.test(schema)) throw Error("INVALID_LEDGER_SCHEMA");
-  const c = await pool.connect();
+  ledgerSchema(schema);
   // PostgreSQL row locks require an ordinary transaction. This path performs
   // only reads; it neither writes approval nor modifies the package.
-  try {
-    await c.query("BEGIN");
-    const { pkg, row } = await packageRow(c, schema, id, true);
-    await c.query("COMMIT");
-    return { pkg, expiresAt: new Date(row.expires_at).toISOString() };
-  } catch (error) {
-    await c.query("ROLLBACK");
-    throw error;
-  } finally {
-    c.release();
-  }
+  const { pkg, row } = await inTransaction(pool, (c) => packageRow(c, schema, id, true));
+  return { pkg, expiresAt: new Date(row.expires_at).toISOString() };
 }
 function practicalPairId(pkg: FiniteAllocationPackage, works: FiniteWork[]) {
   if (!practicalReviewLimitsFor(pkg.supportedPreparers)) return null;
