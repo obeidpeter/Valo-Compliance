@@ -10,7 +10,8 @@
  * artifacts/api-server/src/modules/publication imports only this file (repository rule `module-boundary`);
  * tests may import the module's files directly.
  *
- * Used only inside the module, and not re-exported: claim-locator.ts, operational-restrictions.ts, publication-final-check.ts.
+ * Used only inside the module, and not re-exported: claim-locator.ts, operational-restrictions.ts,
+ * publication-final-check.ts, reviewed-bundle-assembly.ts.
  */
 export * from "./candidate-arithmetic";
 export * from "./drafting-login";
