@@ -15,7 +15,7 @@ import {
   type ReminderRecordStatus,
 } from "@workspace/api-client-react";
 import { WorkspaceNav } from "@/components/workspace-nav";
-import { useAccountEpoch } from "@/components/account-state-boundary";
+import { useAccountEpoch } from "@/components/account-epoch-context";
 import { EmptyState, ErrorState, Notice, Skel } from "@/components/states";
 import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog";
 import { describeError } from "@/lib/describe-error";

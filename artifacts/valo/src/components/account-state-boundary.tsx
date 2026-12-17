@@ -6,6 +6,9 @@ import { AccountEpoch } from "./account-epoch-context";
 import { resetAccountToasts } from "@/hooks/use-toast";
 import { clearCheckerHandoff } from "@/lib/checker-handoff";
 import { cancelFileDownloads } from "@/lib/file-session";
+// The support components (support-cases, staff-support-cases and content-escalations) import
+// useAccountEpoch from here: the support harnesses (valo-support-ui.test.ts and
+// support-case-browser.mjs in the API server) replace this module, by its path, with a stand-in.
 export { useAccountEpoch } from "./account-epoch-context";
 
 function AccountState({ children, onInvalidated }: { children: ReactNode; onInvalidated: () => void }) {

@@ -33,7 +33,8 @@ import {
   type DocumentBlockType,
 } from "@workspace/api-client-react";
 import { ErrorState, Notice, Skel } from "@/components/states";
-import { FIELD_LABELS, describeError, finishedFileState, missingFieldItems, newBlockId } from "@/lib/api";
+import { FIELD_LABELS, finishedFileState, missingFieldItems, newBlockId } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { suggestedDocumentTitle } from "@/lib/document-list-helpers";
 import { anotherFormLike, anotherLike } from "@/lib/document-copy";
 import {

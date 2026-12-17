@@ -26,7 +26,8 @@ import {
 } from "@workspace/api-client-react";
 import { EmptyState, ErrorState, Skel } from "@/components/states";
 import { editionMark, useDocumentEditions } from "@/components/document-edition";
-import { describeError, missingFields } from "@/lib/api";
+import { missingFields } from "@/lib/api";
+import { describeError } from "@/lib/describe-error";
 import { exportFileName } from "@/lib/share-file";
 import { downloadAuthenticatedFile } from "@/lib/download-file";
 import { anotherFormLike, anotherLike, anotherTitle } from "@/lib/document-copy";
