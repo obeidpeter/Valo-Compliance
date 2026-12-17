@@ -3,6 +3,7 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db, valoPrivacyHolds, valoStaffAccessAudit, valoWorkspaces } from "@workspace/db";
 import { PlacePrivacyHoldBody, ReleasePrivacyHoldBody } from "@workspace/api-zod";
 import { ValoProblem } from "../../platform/valo-problem";
+import { postgresError } from "../../platform/postgres-errors";
 import { requirePrivacyStaff, type PrivacyStaffActor } from "./valo-privacy";
 import { privacyHoldsReady } from "./valo-workspace-hold";
 
@@ -17,12 +18,6 @@ type HoldRow = typeof valoPrivacyHolds.$inferSelect;
 
 const NOT_READY =
   "Workspace holds cannot be placed or released yet: a database update is waiting to be applied. Nothing was changed.";
-
-/** A PostgreSQL error's code and constraint, through the driver's wrapper. */
-function pgError(error: unknown) {
-  const e = error as { cause?: { code?: string; constraint?: string }; code?: string; constraint?: string };
-  return e.cause ?? e;
-}
 
 /** What staff see of a hold. Who placed and released it is shown only as whether it was the reader. */
 function holdRecord(row: HoldRow, identityId: string) {
@@ -102,7 +97,7 @@ export async function placePrivacyHold(actor: PrivacyStaffActor, raw: unknown) {
       return holdRecord(row!, actor.identityId);
     } catch (error) {
       // Another hold placed on the same workspace at the same moment.
-      if (pgError(error).constraint === "valo_privacy_hold_standing") throw already;
+      if (postgresError(error).constraint === "valo_privacy_hold_standing") throw already;
       throw error;
     }
   });

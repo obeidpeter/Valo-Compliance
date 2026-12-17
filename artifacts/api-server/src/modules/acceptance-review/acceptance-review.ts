@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { RecordAcceptanceDecisionBody } from "@workspace/api-zod";
 import { ValoProblem } from "../../platform/valo-problem";
 import { assertCapability } from "../../platform/profile-capabilities";
+import { postgresCode } from "../../platform/postgres-errors";
 import {
   activeStaffAssignment,
   assertStaffAssignmentCurrent,
@@ -47,10 +48,6 @@ export async function requireReviewer(tx: Tx, actor: StaffActor) {
   return role;
 }
 
-function pgCode(error: unknown) {
-  const e = error as { cause?: { code?: string }; code?: string };
-  return (e.cause ?? e).code;
-}
 export const iso = (value: unknown) =>
   (value instanceof Date ? value : new Date(String(value))).toISOString();
 export function corpusOf(value: unknown): AcceptanceCorpus {
@@ -103,7 +100,7 @@ export async function asReviewer<T>(actor: StaffActor, work: (tx: Tx, assignment
     });
   } catch (error) {
     // A database the migration has not reached has no reviewer role and no record.
-    if (pgCode(error) === "42P01")
+    if (postgresCode(error) === "42P01")
       throw new ValoProblem(503, "Apply the acceptance review migration before recording decisions.");
     throw error;
   }

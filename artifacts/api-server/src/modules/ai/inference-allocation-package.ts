@@ -6,8 +6,8 @@ import {
   isPreparedRuleId,
   preparedRuleIds,
   reminderInventoryGuideIds,
+  sha256,
 } from "@workspace/valo-core";
-import { createHash } from "node:crypto";
 import {
   additionalInferenceAllocation,
   inferenceProposal,
@@ -29,7 +29,6 @@ import {
   type NamedContentSection,
 } from "../publication";
 const root = resolve(import.meta.dirname, "../../../../..");
-const sha = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 type SourceRef = { path: string; sha256: string };
 export type FiniteAllocationPackage = {
   version: 3;
@@ -127,7 +126,7 @@ export async function prepareFiniteAllocationPackage(
       const bytes = await readFile(resolve(root, path));
       return {
         path,
-        sha256: sha(bytes),
+        sha256: sha256(bytes),
         body: bytes.toString(),
         value: path.endsWith(".json") ? JSON.parse(bytes.toString()) : null,
       };
@@ -455,7 +454,7 @@ async function packageRow(c: import("pg").PoolClient, schema: string, id: string
     // its named identity; routine same-identity candidate revisions still need
     // full real readiness checks but do not require another spending approval.
     for (const { source, bytes } of actual.slice(2, 5))
-      if (sha(bytes) !== source.sha256) throw Error("ALLOCATION_PACKAGE_SOURCE_CHANGED");
+      if (sha256(bytes) !== source.sha256) throw Error("ALLOCATION_PACKAGE_SOURCE_CHANGED");
     const intake = JSON.parse(actual[1]!.bytes.toString()) as {
       templates: { id: string }[];
       guidance: { id: string }[];
@@ -466,7 +465,7 @@ async function packageRow(c: import("pg").PoolClient, schema: string, id: string
     const practical = practicalReviewLimitsFor(pkg.supportedPreparers);
     if (
       practical &&
-      (sha(actual[5]!.bytes) !== actual[5]!.source.sha256 ||
+      (sha256(actual[5]!.bytes) !== actual[5]!.source.sha256 ||
         practical.articleIds.some((id) => {
           const section = pkg.namedContentSections.find((s) => s.heading.startsWith(id + " — "));
           return (

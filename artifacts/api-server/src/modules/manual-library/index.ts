@@ -31,6 +31,7 @@ import type { db, valoManualLibrary } from "@workspace/db";
 import type { SourceStaffActor } from "../sources";
 import { ValoProblem } from "../../platform/valo-problem";
 import { allows, assertCapability, type Capability } from "../../platform/profile-capabilities";
+import { postgresError } from "../../platform/postgres-errors";
 import type { EditorialFile } from "./files";
 import { authorizeWorkspaceWrite, type WorkspaceActor } from "../workspaces";
 
@@ -359,10 +360,6 @@ async function detail(tx: Tx, row: RevisionMeta) {
     hold: live && (await holdsReady(tx)) ? holdRecord(await openHold(tx, live.id)) : null,
   };
 }
-function pgError(error: unknown) {
-  const e = error as { cause?: { code?: string; constraint?: string }; code?: string; constraint?: string };
-  return e.cause ?? e;
-}
 /**
  * What keeps a published version from new use, as far as this database has the migrations for it: a hold
  * placed by staff (docs/architecture/library-holds.md, slice 2) and an overdue review
@@ -375,7 +372,7 @@ async function underRules<T>(read: (rules: InUse) => Promise<T>) {
     try {
       return await read(rules);
     } catch (error) {
-      if (pgError(error).code !== "42883") throw error;
+      if (postgresError(error).code !== "42883") throw error;
     }
   }
   return read("none");
@@ -399,7 +396,7 @@ async function withEditor<T>(
       return work(tx, assignmentId);
     });
   } catch (error) {
-    const e = pgError(error);
+    const e = postgresError(error);
     if (e.code === "42P01" || e.code === "42703")
       throw new ValoProblem(503, "Apply the editorial library migration before using the publisher.");
     if (e.code === "23505")
@@ -446,7 +443,7 @@ async function reviewDates(tx: Tx, itemIds: string[]) {
       ]),
     );
   } catch (error) {
-    if (pgError(error).code !== "42883") throw error;
+    if (postgresError(error).code !== "42883") throw error;
     return new Map<string, { version: number; digest: string; due: string }>();
   }
 }
@@ -1074,7 +1071,7 @@ export async function releasedManualEntries(
     notes = new Map(found.map((row) => [row.edition, row.note]));
   } catch (error) {
     // A database the change notes migration has not reached keeps none.
-    if (pgError(error).code !== "42P01") throw error;
+    if (postgresError(error).code !== "42P01") throw error;
   }
   return rows.map((row) => ({ ...row, change: notes.get(row.id) ?? null }));
 }
@@ -1173,12 +1170,12 @@ async function releasedManualRows(
     try {
       return await underRules(current(fields));
     } catch (error) {
-      if (pgError(error).code !== "42703") throw error;
+      if (postgresError(error).code !== "42703") throw error;
       const rows = await underRules(current(withoutRecord));
       return rows.map((row) => ({ ...row, appliesTo: null, actionEvidence: null, relatedTemplates: null }));
     }
   } catch (error) {
-    if (!["42P01", "42703"].includes(pgError(error).code ?? "")) throw error;
+    if (!["42P01", "42703"].includes(postgresError(error).code ?? "")) throw error;
     try {
       // Before the entry-details migration (docs/architecture/library-entries.md) the table has none of
       // their columns; read the rest, and no details.
@@ -1209,7 +1206,7 @@ async function releasedManualRows(
         sourceCheckedAt: null,
       }));
     } catch (priorError) {
-      if (pgError(priorError).code === "42P01") return [];
+      if (postgresError(priorError).code === "42P01") return [];
       throw priorError;
     }
   }

@@ -1,8 +1,7 @@
-import { createHash } from "node:crypto";
 import { Client } from "@replit/object-storage";
+import { sha256 } from "@workspace/valo-core";
 import { setting } from "../../platform/settings";
 import { anonymousObjectStatus } from "../../platform/anonymous-object";
-const checksum = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 function sourceObject(snapshotId: string, kind: "raw" | "text") {
   if (!/^[a-f0-9-]{36}$/.test(snapshotId)) throw Error("SOURCE_STORAGE_INVALID_ID");
   if (kind !== "raw" && kind !== "text") throw Error("SOURCE_STORAGE_INVALID_KIND");
@@ -52,15 +51,14 @@ export async function storeSourceSnapshot(
   );
   if (!result.ok) throw Error("SOURCE_STORAGE_WRITE_FAILED");
   const check = await withSourceTimeout(client.downloadAsBytes(name), "SOURCE_STORAGE_CHECKSUM_FAILED");
-  if (!check.ok || checksum(check.value[0]) !== checksum(bytes))
-    throw Error("SOURCE_STORAGE_CHECKSUM_FAILED");
-  return { key, checksum: checksum(bytes) };
+  if (!check.ok || sha256(check.value[0]) !== sha256(bytes)) throw Error("SOURCE_STORAGE_CHECKSUM_FAILED");
+  return { key, checksum: sha256(bytes) };
 }
 /** Operator proof only; returns no bucket, object locator or source body. */
 export async function probePrivateSource(snapshotId: string, kind: "raw" | "text", expectedChecksum: string) {
   const { client, name, bucket } = sourceObject(snapshotId, kind);
   const stored = await withSourceTimeout(client.downloadAsBytes(name), "SOURCE_STORAGE_CHECKSUM_FAILED");
-  if (!stored.ok || checksum(stored.value[0]) !== expectedChecksum)
+  if (!stored.ok || sha256(stored.value[0]) !== expectedChecksum)
     throw Error("SOURCE_STORAGE_CHECKSUM_FAILED");
   return {
     anonymousStatus: await anonymousObjectStatus(bucket, name),
@@ -72,11 +70,7 @@ export async function probePrivateSource(snapshotId: string, kind: "raw" | "text
 export async function readSourceText(snapshotId: string, expectedChecksum: string) {
   const { client, name } = sourceObject(snapshotId, "text");
   const stored = await withSourceTimeout(client.downloadAsBytes(name), "SOURCE_STORAGE_CHECKSUM_FAILED");
-  if (
-    !stored.ok ||
-    stored.value[0].length > 8 * 1024 * 1024 ||
-    checksum(stored.value[0]) !== expectedChecksum
-  )
+  if (!stored.ok || stored.value[0].length > 8 * 1024 * 1024 || sha256(stored.value[0]) !== expectedChecksum)
     throw Error("SOURCE_STORAGE_CHECKSUM_FAILED");
   return stored.value[0].toString("utf8");
 }
