@@ -11,8 +11,16 @@ import {
   type OwnerPriceTerms,
 } from "@workspace/api-client-react";
 import { formatDateTime, formatNaira, formatPercent, lagosClockTime } from "@/lib/format";
-import { describeError } from "@/lib/describe-error";
 import { ErrorState } from "./states";
+import {
+  ChecksumRow,
+  PremiumTermsFields,
+  RecordWithReference,
+  StartFields,
+  StartsRow,
+  TermsOutcome,
+  useOwnerTerms,
+} from "./owner-terms";
 import { launchedSite } from "@/lib/launch";
 import { siteOrdersInTestMode } from "@/lib/order-status-words";
 
@@ -33,22 +41,23 @@ export function OwnerPrices() {
   const [licenceText, setLicenceText] = useState("");
   const [taxTreatment, setTaxTreatment] = useState("");
   const [vat, setVat] = useState("");
-  const [startsNow, setStartsNow] = useState(true);
-  const [startsAt, setStartsAt] = useState("");
   const [carries, setCarries] = useState(false);
-  const [reference, setReference] = useState("");
-  const [preview, setPreview] = useState<OwnerPricePreview | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
-  // Recording confirms only the terms previewed, so any change to them asks for a new preview.
-  const edit =
-    <T,>(set: (value: T) => void) =>
-    (value: T) => {
-      set(value);
-      setPreview(null);
-      setNotice("");
-    };
+  const {
+    startsNow,
+    setStartsNow,
+    startsAt,
+    setStartsAt,
+    reference,
+    setReference,
+    preview,
+    setPreview,
+    busy,
+    notice,
+    setNotice,
+    error,
+    edit,
+    act,
+  } = useOwnerTerms<OwnerPricePreview>();
   const terms = (): OwnerPriceTerms => ({
     edition,
     amount: amount.trim(),
@@ -59,18 +68,6 @@ export function OwnerPrices() {
     from: startsNow ? "now" : lagosClockTime(startsAt),
     carries,
   });
-  async function act(run: () => Promise<void>) {
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      await run();
-    } catch (e) {
-      setError(describeError(e).message);
-    } finally {
-      setBusy(false);
-    }
-  }
   const review = () =>
     act(async () => {
       setPreview(await previewOwnerPrice(terms()));
@@ -169,109 +166,30 @@ export function OwnerPrices() {
                 ))}
               </select>
             </div>
-            <div>
-              <label className="block text-sm font-medium" htmlFor={id + "-amount"}>
-                Amount in naira, such as 1500 or 1500.00
-              </label>
-              <input
-                id={id + "-amount"}
-                className={field}
-                inputMode="decimal"
-                value={amount}
-                onChange={(e) => edit(setAmount)(e.target.value)}
-                disabled={busy}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium" htmlFor={id + "-licence-version"}>
-                Licence version, such as premium-1
-              </label>
-              <input
-                id={id + "-licence-version"}
-                className={field}
-                value={licenceVersion}
-                onChange={(e) => edit(setLicenceVersion)(e.target.value)}
-                disabled={busy}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium" htmlFor={id + "-licence-text"}>
-                Licence text
-              </label>
-              <textarea
-                id={id + "-licence-text"}
-                className={field}
-                rows={6}
-                value={licenceText}
-                onChange={(e) => edit(setLicenceText)(e.target.value)}
-                disabled={busy}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium" htmlFor={id + "-tax"}>
-                Tax treatment, on one line
-              </label>
-              <input
-                id={id + "-tax"}
-                className={field}
-                value={taxTreatment}
-                onChange={(e) => edit(setTaxTreatment)(e.target.value)}
-                disabled={busy}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium" htmlFor={id + "-vat"}>
-                VAT the amount includes, as a percentage: 0 if none, such as 7.5
-              </label>
-              <input
-                id={id + "-vat"}
-                className={field}
-                inputMode="decimal"
-                value={vat}
-                onChange={(e) => edit(setVat)(e.target.value)}
-                disabled={busy}
-              />
-            </div>
-            <fieldset className="text-sm">
-              <legend className="font-medium">When it starts</legend>
-              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 py-2">
-                <input
-                  type="radio"
-                  className="h-4 w-4 shrink-0"
-                  name="owner-price-start"
-                  checked={startsNow}
-                  onChange={() => edit(setStartsNow)(true)}
-                  disabled={busy}
-                />
-                Now
-              </label>
-              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 py-2">
-                <input
-                  type="radio"
-                  className="h-4 w-4 shrink-0"
-                  name="owner-price-start"
-                  checked={!startsNow}
-                  onChange={() => edit(setStartsNow)(false)}
-                  disabled={busy}
-                />
-                At a time on the Lagos clock
-              </label>
-              {!startsNow && (
-                <div className="mt-2">
-                  <label className="block font-medium" htmlFor={id + "-start"}>
-                    Start time, Lagos
-                  </label>
-                  <input
-                    id={id + "-start"}
-                    className={field}
-                    type="datetime-local"
-                    value={startsAt}
-                    onChange={(e) => edit(setStartsAt)(e.target.value)}
-                    disabled={busy}
-                  />
-                </div>
-              )}
-            </fieldset>
+            <PremiumTermsFields
+              id={id}
+              licenceVersionLabel="Licence version, such as premium-1"
+              amount={amount}
+              onAmount={edit(setAmount)}
+              licenceVersion={licenceVersion}
+              onLicenceVersion={edit(setLicenceVersion)}
+              licenceText={licenceText}
+              onLicenceText={edit(setLicenceText)}
+              taxTreatment={taxTreatment}
+              onTaxTreatment={edit(setTaxTreatment)}
+              vat={vat}
+              onVat={edit(setVat)}
+              busy={busy}
+            />
+            <StartFields
+              id={id}
+              name="owner-price-start"
+              startsNow={startsNow}
+              onStartsNow={edit(setStartsNow)}
+              startsAt={startsAt}
+              onStartsAt={edit(setStartsAt)}
+              busy={busy}
+            />
             <label className="flex min-h-11 cursor-pointer items-start gap-2.5 py-2 text-sm">
               <input
                 type="checkbox"
@@ -318,22 +236,14 @@ export function OwnerPrices() {
                       : "None"}
                   </dd>
                 </div>
-                <div>
-                  <dt className="font-semibold">Starts</dt>
-                  <dd>
-                    {preview.terms.from === "now" ? "When you record it" : formatDateTime(preview.terms.from)}
-                  </dd>
-                </div>
+                <StartsRow preview={preview} />
                 <div>
                   <dt className="font-semibold">Later editions</dt>
                   <dd>
                     {preview.terms.carries ? "Carries to each one as it is released" : "Does not carry"}
                   </dd>
                 </div>
-                <div>
-                  <dt className="font-semibold">Checksum of these terms</dt>
-                  <dd className="break-all font-mono">{preview.checksum}</dd>
-                </div>
+                <ChecksumRow preview={preview} />
               </dl>
               <details>
                 <summary className="cursor-pointer text-sm">The licence text</summary>
@@ -341,38 +251,20 @@ export function OwnerPrices() {
                   {preview.terms.licenceText}
                 </p>
               </details>
-              <div>
-                <label className="block text-sm font-medium" htmlFor={id + "-reference"}>
-                  Where your approval is written, such as a decision's reference
-                </label>
-                <input
-                  id={id + "-reference"}
-                  className={field}
-                  value={reference}
-                  onChange={(e) => setReference(e.target.value)}
-                  disabled={busy}
-                />
-              </div>
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={busy || reference.trim().length < 3}
-                onClick={() => void record(preview)}
+              <RecordWithReference
+                id={id}
+                reference={reference}
+                onReference={setReference}
+                busy={busy}
+                onRecord={() => void record(preview)}
               >
                 Record this price
-              </button>
+              </RecordWithReference>
             </div>
           )}
         </>
       )}
-      <p role="status" aria-live="polite" className={notice ? "mt-4 text-sm" : "sr-only"}>
-        {notice}
-      </p>
-      {error && (
-        <p role="alert" className="mt-4 text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      <TermsOutcome notice={notice} error={error} />
     </section>
   );
 }

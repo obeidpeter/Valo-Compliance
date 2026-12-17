@@ -8,8 +8,15 @@ import {
   type OwnerSettingTerms,
 } from "@workspace/api-client-react";
 import { formatCount, formatDateTime, lagosClockTime } from "@/lib/format";
-import { describeError } from "@/lib/describe-error";
 import { ErrorState } from "./states";
+import {
+  ChecksumRow,
+  RecordWithReference,
+  StartFields,
+  StartsRow,
+  TermsOutcome,
+  useOwnerTerms,
+} from "./owner-terms";
 
 const field = "field mt-1";
 
@@ -31,38 +38,27 @@ export function OwnerSettings() {
   const id = useId();
   const [key, setKey] = useState<OwnerSettingKey | "">("");
   const [value, setValue] = useState("");
-  const [startsNow, setStartsNow] = useState(true);
-  const [startsAt, setStartsAt] = useState("");
-  const [reference, setReference] = useState("");
-  const [preview, setPreview] = useState<OwnerSettingPreview | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
-  // Recording confirms only the terms previewed, so any change to them asks for a new preview.
-  const edit =
-    <T,>(set: (next: T) => void) =>
-    (next: T) => {
-      set(next);
-      setPreview(null);
-      setNotice("");
-    };
+  const {
+    startsNow,
+    setStartsNow,
+    startsAt,
+    setStartsAt,
+    reference,
+    setReference,
+    preview,
+    setPreview,
+    busy,
+    notice,
+    setNotice,
+    error,
+    edit,
+    act,
+  } = useOwnerTerms<OwnerSettingPreview>();
   const terms = (): OwnerSettingTerms => ({
     key: key as OwnerSettingKey,
     value: value.trim(),
     from: startsNow ? "now" : lagosClockTime(startsAt),
   });
-  async function act(run: () => Promise<void>) {
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      await run();
-    } catch (e) {
-      setError(describeError(e).message);
-    } finally {
-      setBusy(false);
-    }
-  }
   const review = () =>
     act(async () => {
       setPreview(await previewOwnerSetting(terms()));
@@ -182,46 +178,15 @@ export function OwnerSettings() {
                 />
               </div>
             )}
-            <fieldset className="text-sm">
-              <legend className="font-medium">When it starts</legend>
-              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 py-2">
-                <input
-                  type="radio"
-                  className="h-4 w-4 shrink-0"
-                  name="owner-setting-start"
-                  checked={startsNow}
-                  onChange={() => edit(setStartsNow)(true)}
-                  disabled={busy}
-                />
-                Now
-              </label>
-              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 py-2">
-                <input
-                  type="radio"
-                  className="h-4 w-4 shrink-0"
-                  name="owner-setting-start"
-                  checked={!startsNow}
-                  onChange={() => edit(setStartsNow)(false)}
-                  disabled={busy}
-                />
-                At a time on the Lagos clock
-              </label>
-              {!startsNow && (
-                <div className="mt-2">
-                  <label className="block font-medium" htmlFor={id + "-start"}>
-                    Start time, Lagos
-                  </label>
-                  <input
-                    id={id + "-start"}
-                    className={field}
-                    type="datetime-local"
-                    value={startsAt}
-                    onChange={(e) => edit(setStartsAt)(e.target.value)}
-                    disabled={busy}
-                  />
-                </div>
-              )}
-            </fieldset>
+            <StartFields
+              id={id}
+              name="owner-setting-start"
+              startsNow={startsNow}
+              onStartsNow={edit(setStartsNow)}
+              startsAt={startsAt}
+              onStartsAt={edit(setStartsAt)}
+              busy={busy}
+            />
             <button
               type="button"
               className="btn btn-secondary"
@@ -243,49 +208,23 @@ export function OwnerSettings() {
                   <dt className="font-semibold">Value</dt>
                   <dd>{valueText(preview.terms.value, preview)}</dd>
                 </div>
-                <div>
-                  <dt className="font-semibold">Starts</dt>
-                  <dd>
-                    {preview.terms.from === "now" ? "When you record it" : formatDateTime(preview.terms.from)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="font-semibold">Checksum of these terms</dt>
-                  <dd className="break-all font-mono">{preview.checksum}</dd>
-                </div>
+                <StartsRow preview={preview} />
+                <ChecksumRow preview={preview} />
               </dl>
-              <div>
-                <label className="block text-sm font-medium" htmlFor={id + "-reference"}>
-                  Where your approval is written, such as a decision's reference
-                </label>
-                <input
-                  id={id + "-reference"}
-                  className={field}
-                  value={reference}
-                  onChange={(e) => setReference(e.target.value)}
-                  disabled={busy}
-                />
-              </div>
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={busy || reference.trim().length < 3}
-                onClick={() => void record(preview)}
+              <RecordWithReference
+                id={id}
+                reference={reference}
+                onReference={setReference}
+                busy={busy}
+                onRecord={() => void record(preview)}
               >
                 Record this value
-              </button>
+              </RecordWithReference>
             </div>
           )}
         </>
       )}
-      <p role="status" aria-live="polite" className={notice ? "mt-4 text-sm" : "sr-only"}>
-        {notice}
-      </p>
-      {error && (
-        <p role="alert" className="mt-4 text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      <TermsOutcome notice={notice} error={error} />
     </section>
   );
 }
