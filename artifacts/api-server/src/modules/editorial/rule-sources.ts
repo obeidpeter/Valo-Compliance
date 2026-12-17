@@ -1,4 +1,4 @@
-import { allSourceLeads } from "@workspace/valo-core";
+import { allSourceLeads, sha256 } from "@workspace/valo-core";
 import {
   AMENDMENT_RECORD_DAYS,
   guideSourceDecision,
@@ -17,7 +17,8 @@ export type RuleSourceCapture = Pick<CurrentSourceCapture, "leadId" | "url" | "s
 /** The guidance policy's point 7: no more than this many words in a row from a passage. */
 export const OWNER_RULE_QUOTE_WORDS = 20;
 export const unique = <T>(values: T[]) => [...new Set(values)];
-const wordCount = (text: string) => text.trim().split(/\s+/u).filter(Boolean).length;
+/** How many words a text has, as the quotation limit counts them. */
+export const wordCount = (text: string) => text.trim().split(/\s+/u).filter(Boolean).length;
 
 /**
  * A prepared rule's sources bound to today's captures, as both routes that release a rule bind them:
@@ -84,4 +85,62 @@ export function bindRuleSources(
   ).toISOString();
   const passageText = (p: (typeof parts)[number]) => p.passage?.text ?? p.source.quote;
   return { parts, holds, explained: [...explained], checkedAt, freshUntil, passageText };
+}
+
+/** What binding a rule's sources gives (`bindRuleSources`). */
+type RuleSourceBinding = ReturnType<typeof bindRuleSources>;
+/** One of a rule's sources, as binding gives it. */
+type BoundRuleSource = RuleSourceBinding["parts"][number];
+
+/**
+ * A source's registered official address. A source with none holds the rule, and is given an address
+ * that never resolves.
+ */
+const sourceUrl = (p: BoundRuleSource) => p.lead?.url ?? "https://invalid.invalid/";
+
+/**
+ * Each source as the rule itself names it, on both routes: its address, its title, the place and
+ * words it quotes, and the checksum of the passage it was read from (of the quoted words themselves
+ * where no passage was found, which holds the rule).
+ */
+export function ruleSourceReferences({ parts, passageText }: RuleSourceBinding) {
+  return parts.map((p) => ({
+    id: p.source.id,
+    url: sourceUrl(p),
+    title: p.title,
+    locator: p.source.locator,
+    quote: p.source.quote,
+    snapshotHash: sha256(passageText(p)),
+  }));
+}
+
+/**
+ * A source's record in the rule's bundle as both routes make it, all but its decision: its status,
+ * whether its text is confirmed as the operative text and whether its amendments are resolved, which
+ * each route gives in its own way after these fields.
+ */
+export function ruleBundleSourceFields(
+  p: BoundRuleSource,
+  { checkedAt, freshUntil, passageText }: RuleSourceBinding,
+) {
+  return {
+    id: p.source.id,
+    url: sourceUrl(p),
+    title: p.title,
+    issuingBody: p.passage?.instrument.issuingBody ?? p.lead?.title ?? "Unknown",
+    text: passageText(p),
+    hash: sha256(passageText(p)),
+    jurisdiction: "NG",
+    retrievedAt: p.capture?.checkedAt ?? checkedAt.toISOString(),
+    freshUntil,
+    effectiveFrom: p.passage?.instrument.effectiveFrom ?? checkedAt.toISOString(),
+    effectiveTo: null,
+  };
+}
+
+/** The snapshot each source was read from, for each source bound to a capture that holds its passage. */
+export function ruleSnapshotIds({ parts }: RuleSourceBinding) {
+  return Object.fromEntries(
+    parts.flatMap((p) => (p.capture && p.passage ? [[p.source.id, p.capture.snapshotId]] : [])),
+  );
 }

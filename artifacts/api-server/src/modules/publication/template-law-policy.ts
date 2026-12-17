@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 import { digest, sha256, type PublicationBundle } from "@workspace/valo-core";
 import { GUIDE_SHARED_WORDS_LIMIT } from "./guidance-copying";
 import { publicationWorkspaceRoot, readCachedPolicyFile } from "./operational-policy";
-import { operationalRestrictionsSchema } from "./operational-restrictions";
+import { OPERATIONAL_RESTRICTIONS_PATH, restrictSourceBackedPolicy } from "./operational-restrictions";
 import { guidanceOfficialHosts } from "../../platform/guidance-hosts";
 
 /**
@@ -15,8 +15,6 @@ import { guidanceOfficialHosts } from "../../platform/guidance-hosts";
  * byte for byte, a text the owner approved.
  */
 export const TEMPLATE_LAW_POLICY_PATH = "docs/valo/policies/template-law-publication-policy.md";
-/** The owner's optional narrowing of what may be published. It can only take permissions away. */
-const RESTRICTIONS_PATH = "docs/valo/policies/operational-publication-restrictions.json";
 
 /**
  * The SHA-256 of the policy file as the product owner approved it. Null: the owner has approved no
@@ -105,25 +103,11 @@ export async function templateLawPolicy(
   let restricted: typeof body = body;
   let restrictionText: string | undefined;
   try {
-    restrictionText = await read(RESTRICTIONS_PATH);
+    restrictionText = await read(OPERATIONAL_RESTRICTIONS_PATH);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
-  if (restrictionText !== undefined) {
-    const restrictions = operationalRestrictionsSchema.parse(JSON.parse(restrictionText));
-    restricted = {
-      ...body,
-      version: `${body.version}/restriction:${restrictions.version}`,
-      allowedClasses: restrictions.suspended
-        ? []
-        : body.allowedClasses.filter((x) => !restrictions.excludedClasses.includes(x)),
-      jurisdictions: body.jurisdictions.filter((x) => !restrictions.excludedJurisdictions.includes(x)),
-      authorityRefs: [
-        ...body.authorityRefs,
-        { path: RESTRICTIONS_PATH, hash: digest(restrictions), quote: restrictions.reason },
-      ],
-    };
-  }
+  if (restrictionText !== undefined) restricted = restrictSourceBackedPolicy(body, restrictionText);
   const policy: PublicationBundle["policy"] = { ...restricted, hash: digest(restricted) };
   return { policy, authority: [{ path: TEMPLATE_LAW_POLICY_PATH, hash: fileHash, text }] };
 }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { checkerFactsSchema, routeOnOfficialHost, ruleSchema, type ReleasedRule } from "./checker";
+import { claimReasons, sourceReasons } from "./evidence-reasons";
 import {
   canonical,
   digest,
@@ -138,46 +139,14 @@ export function evaluateOwnerRuleBundle(input: unknown, now = new Date()) {
   );
   fail(b.rights.status !== "cleared" || !b.rights.commercialUse, "rights_not_cleared");
 
-  const sourceIds = b.sources.map((s) => s.id);
-  fail(new Set(sourceIds).size !== sourceIds.length, "duplicate_source_id");
-  for (const s of b.sources) {
-    const url = new URL(s.url);
-    fail(
-      url.protocol !== "https:" ||
-        url.username !== "" ||
-        url.password !== "" ||
-        (url.port !== "" && url.port !== "443") ||
-        !b.policy.officialHosts.includes(url.hostname),
-      `source_not_allowlisted:${s.id}`,
-    );
-    fail(s.hash !== sha256(s.text), `source_hash_mismatch:${s.id}`);
-    fail(
-      s.status !== "approved" || !s.operativeTextConfirmed || !s.amendmentsResolved,
-      `source_unresolved:${s.id}`,
-    );
-    fail(s.jurisdiction !== c.jurisdiction, `source_jurisdiction_mismatch:${s.id}`);
-    fail(
-      Date.parse(s.retrievedAt) > timestamp ||
-        Date.parse(s.freshUntil) <= timestamp ||
-        Date.parse(s.effectiveFrom) > timestamp ||
-        (s.effectiveTo !== null && Date.parse(s.effectiveTo) <= timestamp),
-      `source_not_current:${s.id}`,
-    );
-  }
+  for (const reason of sourceReasons(b, timestamp, sha256)) reasons.push(reason);
   // The rule's own route is an official page, as its sources are (CMP-007). A body that is not a rule
   // is refused by the checks that match it to the rule.
   const route = z
     .object({ officialRoute: z.object({ url: z.string() }).optional() })
     .safeParse(safeJson(c.body));
   fail(route.success && !routeOnOfficialHost(route.data, b.policy.officialHosts), "route_not_allowlisted");
-  for (const claim of c.claims) {
-    const source = b.sources.find((s) => s.id === claim.sourceId);
-    fail(!source || !source.text.includes(claim.quote), `unsupported_claim:${claim.locator}`);
-    fail(
-      claim.numbers.some((n) => !claim.quote.includes(n)),
-      `unsupported_number:${claim.locator}`,
-    );
-  }
+  for (const reason of claimReasons(b)) reasons.push(reason);
   fail(c.risk !== "general" && c.claims.length === 0, "enhanced_content_has_no_claim_mapping");
   if (c.risk === "contracts") fail(c.assumptions.length === 0, "contract_assumptions_missing");
   const scenarioIds = b.scenarios.map((s) => s.id);

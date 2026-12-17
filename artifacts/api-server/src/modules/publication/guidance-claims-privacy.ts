@@ -1,4 +1,5 @@
-import type { GuideClaimMap, GuideSentence, GuideSupport } from "./guidance-claim-map";
+import { limit, practice, q, reading, s } from "./claim-sentences";
+import type { GuideClaimMap } from "./guidance-claim-map";
 
 /**
  * The claim maps of the five privacy guides, GUD-11 to GUD-15.
@@ -15,25 +16,6 @@ import type { GuideClaimMap, GuideSentence, GuideSupport } from "./guidance-clai
  * extractor read it on 21 November 2026. They are a drafter's work, for the two reviews to check:
  * nothing here is a review or an approval.
  */
-const s = (text: string, ...support: GuideSupport[]): GuideSentence => ({
-  kind: "source_statement",
-  text,
-  support,
-});
-const reading = (text: string, ...support: GuideSupport[]): GuideSentence => ({
-  kind: "interpretation",
-  text,
-  support,
-});
-const practice = (text: string, ...support: GuideSupport[]): GuideSentence =>
-  support.length ? { kind: "optional_practice", text, support } : { kind: "optional_practice", text };
-const limit = (text: string): GuideSentence => ({ kind: "guide_limit", text });
-const q = (passage: string, from: string, to: string, locator: string): GuideSupport => ({
-  passage,
-  from,
-  to,
-  locator,
-});
 
 // The directive's articles, as their headings name them. A locator that is a heading is checked
 // against the passage's own words. The templates' maps quote the same articles

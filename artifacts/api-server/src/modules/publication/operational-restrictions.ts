@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { digest, type PublicationBundle } from "@workspace/valo-core";
 
+/** The owner's optional narrowing of what may be published. It can only take permissions away. */
+export const OPERATIONAL_RESTRICTIONS_PATH = "docs/valo/policies/operational-publication-restrictions.json";
+
 /** An optional owner configuration may only remove permissions already present
  * in the master policy. No override accepts new classes, jurisdictions or risks. */
 export const operationalRestrictionsSchema = z
@@ -45,6 +48,35 @@ export function narrowOperationalPolicy(policy: PublicationBundle["policy"], raw
       originalGuidanceIds: guidance.filter((x) => !restrictions.excludedOriginalGuidanceIds.includes(x)),
     });
   return { ...narrowed, hash: digest(narrowed) } as PublicationBundle["policy"];
+}
+
+/**
+ * The body of a source-backed policy (the guidance policy, or the policy for templates that state the
+ * law) narrowed by the owner's restriction file, given as its text: a suspension takes every class
+ * away, an excluded class or jurisdiction is taken out, and the file is added to what the policy rests
+ * on. The policy's hash is then taken of what this returns.
+ */
+export function restrictSourceBackedPolicy<
+  T extends {
+    version: string;
+    allowedClasses: string[];
+    jurisdictions: string[];
+    authorityRefs: { path: string; hash: string; quote: string }[];
+  },
+>(body: T, restrictionText: string): T {
+  const restrictions = operationalRestrictionsSchema.parse(JSON.parse(restrictionText));
+  return {
+    ...body,
+    version: `${body.version}/restriction:${restrictions.version}`,
+    allowedClasses: restrictions.suspended
+      ? []
+      : body.allowedClasses.filter((x) => !restrictions.excludedClasses.includes(x)),
+    jurisdictions: body.jurisdictions.filter((x) => !restrictions.excludedJurisdictions.includes(x)),
+    authorityRefs: [
+      ...body.authorityRefs,
+      { path: OPERATIONAL_RESTRICTIONS_PATH, hash: digest(restrictions), quote: restrictions.reason },
+    ],
+  };
 }
 
 /** Validation clocks can only advance. No caller can make expired evidence fresh. */

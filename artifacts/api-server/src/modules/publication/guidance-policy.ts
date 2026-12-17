@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 import { digest, sha256, type PublicationBundle } from "@workspace/valo-core";
 import { GUIDE_SHARED_WORDS_LIMIT } from "./guidance-copying";
 import { publicationWorkspaceRoot, readCachedPolicyFile } from "./operational-policy";
-import { operationalRestrictionsSchema } from "./operational-restrictions";
+import { OPERATIONAL_RESTRICTIONS_PATH, restrictSourceBackedPolicy } from "./operational-restrictions";
 import { guidanceOfficialHosts } from "../../platform/guidance-hosts";
 
 /**
@@ -14,8 +14,6 @@ import { guidanceOfficialHosts } from "../../platform/guidance-hosts";
  * while the file is, byte for byte, the text the owner approved.
  */
 export const GUIDANCE_POLICY_PATH = "docs/valo/policies/guidance-publication-policy.md";
-/** The owner's optional narrowing of what may be published. It can only take permissions away. */
-const RESTRICTIONS_PATH = "docs/valo/policies/operational-publication-restrictions.json";
 
 /**
  * The SHA-256 of the policy file as the product owner approved it. Null would mean that the owner
@@ -90,7 +88,7 @@ export async function guidancePolicy(
     fileHash = policyFile.hash;
     try {
       const restrictionFile = await readCachedPolicyFile(
-        resolve(publicationWorkspaceRoot(), RESTRICTIONS_PATH),
+        resolve(publicationWorkspaceRoot(), OPERATIONAL_RESTRICTIONS_PATH),
       );
       restrictionText = restrictionFile.text;
       restrictionHash = restrictionFile.hash;
@@ -103,7 +101,7 @@ export async function guidancePolicy(
     text = await options.read(GUIDANCE_POLICY_PATH);
     fileHash = sha256(text);
     try {
-      restrictionText = await options.read(RESTRICTIONS_PATH);
+      restrictionText = await options.read(OPERATIONAL_RESTRICTIONS_PATH);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
@@ -144,21 +142,7 @@ export async function guidancePolicy(
   // The owner's restriction file stops guides as it stops templates: a suspension, or an exclusion
   // of the guides' class or of Nigeria, takes that permission out of this policy too.
   let restricted: typeof body = body;
-  if (restrictionText !== undefined) {
-    const restrictions = operationalRestrictionsSchema.parse(JSON.parse(restrictionText));
-    restricted = {
-      ...body,
-      version: `${body.version}/restriction:${restrictions.version}`,
-      allowedClasses: restrictions.suspended
-        ? []
-        : body.allowedClasses.filter((x) => !restrictions.excludedClasses.includes(x)),
-      jurisdictions: body.jurisdictions.filter((x) => !restrictions.excludedJurisdictions.includes(x)),
-      authorityRefs: [
-        ...body.authorityRefs,
-        { path: RESTRICTIONS_PATH, hash: digest(restrictions), quote: restrictions.reason },
-      ],
-    };
-  }
+  if (restrictionText !== undefined) restricted = restrictSourceBackedPolicy(body, restrictionText);
   const policy: PublicationBundle["policy"] = { ...restricted, hash: digest(restricted) };
   const result = { policy, authority: [{ path: GUIDANCE_POLICY_PATH, hash: fileHash, text }] };
   if (!options.read) {

@@ -1,7 +1,8 @@
 import { candidateDigest, digest, disclosure, type PublicationBundle } from "@workspace/valo-core";
+import { scopePassages, sourceDecisionProblems } from "./claim-scope-checks";
 import { decidedSource, guideSourceDecision, type AmendmentRecord } from "./guidance-amendments";
 import { guidanceCandidate } from "./guidance-candidate";
-import { buildGuideClaims, type GuideClaimMap } from "./guidance-claim-map";
+import { buildGuideClaims, mapPassageIds, type GuideClaimMap } from "./guidance-claim-map";
 import { employmentClaimMaps } from "./guidance-claims-employment";
 import { foodClaimMaps } from "./guidance-claims-food";
 import { privacyClaimMaps } from "./guidance-claims-privacy";
@@ -40,13 +41,7 @@ function guideClaimMap(id: string, workflow: "reviewed" | "manual") {
 export function guidePassageIds(id: string, workflow: "reviewed" | "manual" = "reviewed") {
   const map = guideClaimMap(id, workflow);
   if (!map) throw Error(`GUIDE_CLAIM_MAP_MISSING:${id}`);
-  return [
-    ...new Set(
-      map.sentences
-        .flatMap((sentence) => ("support" in sentence ? (sentence.support ?? []) : []))
-        .map((s) => s.passage),
-    ),
-  ];
+  return mapPassageIds(map);
 }
 
 /** The conditions a draft's own editorial notes give for the guide to apply, where it records them. */
@@ -185,22 +180,8 @@ export async function guideClaimScopeProblems(
   if (scope.guide !== c.id || scope.mapDigest !== digest(map))
     problems.push("the claim map has changed since the candidate was built");
   if (map.risk !== c.risk) problems.push("the candidate's risk class is not the claim map's");
-  const held = new Map<string, GuidePassage>();
-  for (const recorded of scope.passages) {
-    const source = bundle.sources.find((s) => s.id === recorded.id);
-    if (
-      !source ||
-      source.url !== recorded.instrument.url ||
-      source.title !== recorded.instrument.title ||
-      source.retrievedAt !== recorded.instrument.retrievedAt ||
-      source.effectiveFrom !== recorded.instrument.effectiveFrom
-    ) {
-      problems.push(`the recorded passage ${recorded.id} does not describe a source of the candidate`);
-      continue;
-    }
-    held.set(recorded.id, { ...recorded, text: source.text, hash: source.hash });
-  }
-  if (held.size !== bundle.sources.length) problems.push("a source has no recorded passage");
+  const { held, problems: unheld } = scopePassages(bundle, scope);
+  for (const problem of unheld) problems.push(problem);
   if (problems.length) return problems;
 
   const intake = await readGuidanceIntake(c.id, c.version);
@@ -213,17 +194,6 @@ export async function guideClaimScopeProblems(
   if (digest(rebuilt.claims) !== digest(c.claims))
     problems.push("the candidate's claims are not what the claim map yields from its sources");
   for (const line of rebuilt.missingEvidence) problems.push(line);
-  for (const source of bundle.sources) {
-    const quotes = c.claims.filter((claim) => claim.sourceId === source.id).map((claim) => claim.quote);
-    const decision = guideSourceDecision(held.get(source.id)!, now, records, quotes);
-    if (
-      decision.status !== source.status ||
-      decision.operativeTextConfirmed !== source.operativeTextConfirmed ||
-      decision.amendmentsResolved !== source.amendmentsResolved
-    )
-      problems.push(`the decision recorded for ${source.id} is not the one its amendment record supports`);
-    if (decision.status !== "approved")
-      problems.push(`${source.id} is not marked current: ${decision.reasons.join("; ")}`);
-  }
+  for (const problem of sourceDecisionProblems(bundle, held, now, records)) problems.push(problem);
   return problems;
 }

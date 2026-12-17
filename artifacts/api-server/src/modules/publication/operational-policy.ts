@@ -2,7 +2,7 @@ import { readFile, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { digest, sha256, type PublicationBundle } from "@workspace/valo-core";
-import { narrowOperationalPolicy } from "./operational-restrictions";
+import { narrowOperationalPolicy, OPERATIONAL_RESTRICTIONS_PATH } from "./operational-restrictions";
 import { allows } from "../../platform/profile-capabilities";
 
 let cachedRootCwd = "";
@@ -110,10 +110,7 @@ export async function operationalPolicy(scope?: "practical_guide") {
 }
 export async function applyOperationalRestrictions(base: PublicationBundle["policy"]) {
   let policy = base;
-  const restrictionPath = resolve(
-    publicationWorkspaceRoot(),
-    "docs/valo/policies/operational-publication-restrictions.json",
-  );
+  const restrictionPath = resolve(publicationWorkspaceRoot(), OPERATIONAL_RESTRICTIONS_PATH);
   try {
     const { text } = await readCachedPolicyFile(restrictionPath);
     policy = narrowOperationalPolicy(policy, JSON.parse(text));
