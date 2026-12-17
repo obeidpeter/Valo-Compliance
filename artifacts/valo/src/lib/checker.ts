@@ -20,6 +20,11 @@ import {
 } from "@workspace/valo-core/checker-questionnaire";
 import { formatNaira } from "./format";
 
+// The shared query options and the naira text helpers have their own modules. These re-exports are
+// for components/sales-forms.tsx and components/sales-overview.tsx, which still import them from here.
+export { live } from "./query-options";
+export { nairaToKobo, koboToNaira } from "./naira-text";
+
 export const MARKERS = ["unknown", "unanswered", "not_applicable"] as const;
 export type Marker = (typeof MARKERS)[number];
 export const isMarker = (v: unknown): v is Marker =>
@@ -30,9 +35,6 @@ export const MARKER_LABEL: Record<Marker, string> = {
   unanswered: "Skip for now",
   not_applicable: "Not applicable",
 };
-
-/** Shared query options: short staleness, refresh when the tab regains focus. */
-export const live = { staleTime: 30_000, refetchOnWindowFocus: true } as const;
 
 export const EMPTY_FACTS: CheckerFacts = {
   legalForm: "unanswered",
@@ -209,24 +211,6 @@ export function finaliseFacts(
     out.factsVersion = "checker-facts-v2";
   } else delete out.factsVersion;
   return out;
-}
-
-/** "1,250,000.5" naira -> "125000050" kobo, string math only. Returns null when invalid/blank. */
-export function nairaToKobo(input: string): string | null {
-  const s = input.trim().replace(/[,\s]/g, "");
-  if (!s) return null;
-  const m = /^(\d{1,22})(?:\.(\d{0,2}))?$/.exec(s);
-  if (!m) return null;
-  const kobo = (m[1] + (m[2] ?? "").padEnd(2, "0")).replace(/^0+(?=\d)/, "");
-  return kobo.length > 24 ? null : kobo;
-}
-
-export function koboToNaira(kobo: string | null | undefined): string {
-  if (!kobo) return "";
-  const p = kobo.padStart(3, "0");
-  const n = p.slice(0, -2).replace(/^0+(?=\d)/, "");
-  const k = p.slice(-2);
-  return k === "00" ? n : n + "." + k;
 }
 
 export const FACT_LABELS: Record<string, string> = {

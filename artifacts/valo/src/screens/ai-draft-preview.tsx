@@ -31,7 +31,7 @@ import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog"
 import { useCopiedFlag } from "@/hooks/use-copied-flag";
 import { describeError } from "@/lib/describe-error";
 import { followUpQuestions } from "@/lib/draft-follow-up";
-import { live } from "@/lib/checker";
+import { live } from "@/lib/query-options";
 import { formatDocumentPlainText } from "@/lib/guided-prefill";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
 import { cn } from "@/lib/utils";

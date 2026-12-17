@@ -27,7 +27,7 @@ import { FinancialFields, emptyFinancial } from "@/components/financial-fields";
 import { Notice } from "@/components/states";
 import { describeError } from "@/lib/describe-error";
 import { firstFollowUpTarget, followUpQuestions, reopenedRequest } from "@/lib/draft-follow-up";
-import { live } from "@/lib/checker";
+import { live } from "@/lib/query-options";
 import { addCalendarDays } from "@/lib/date-shortcuts";
 import { lagosToday } from "@/lib/format";
 import { launchedSite } from "@/lib/launch";

@@ -17,7 +17,7 @@ import type { GuidedTemplateId } from "@workspace/valo-core/guided";
 import { GUIDED_SPECS_V1 } from "@workspace/valo-core/guided-specs";
 import { GUIDED_SPECS_V2 } from "@workspace/valo-core/guided-specs-v2";
 import { compileGuidedContent } from "@workspace/valo-core/guided-runtime";
-import { live } from "@/lib/checker";
+import { live } from "@/lib/query-options";
 import { prefillGuidedData } from "@/lib/guided-prefill";
 
 /**

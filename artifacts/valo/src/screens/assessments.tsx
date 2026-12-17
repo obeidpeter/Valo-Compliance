@@ -45,7 +45,8 @@ import {
 } from "@/lib/assessment-tasks";
 import { formatCount, formatDateTime, formatDay } from "@/lib/format";
 import { describeAssessmentChange } from "@/lib/assessment-changes";
-import { reviewFacts, displayFact, factLabel, isMarker, live } from "@/lib/checker";
+import { reviewFacts, displayFact, factLabel, isMarker } from "@/lib/checker";
+import { live } from "@/lib/query-options";
 import { formatRequirementsBrief } from "@/lib/requirements-brief";
 import { RESULT_LABELS, RESULT_TONES, factAtPath, canCreateSourceTask } from "@/lib/rich-checker";
 import { savedRuleChangeWords, shortRulesVersion } from "@/lib/result-words";

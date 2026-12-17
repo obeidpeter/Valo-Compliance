@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Copy, Plus, X } from "lucide-react";
 import type { FinancialInput } from "@workspace/api-client-react";
 import { financialBlocks, recordedBalance } from "@workspace/valo-core/money";
-import { koboToNaira, nairaToKobo } from "@/lib/checker";
+import { koboToNaira, nairaToKobo } from "@/lib/naira-text";
 import { formatNaira } from "@/lib/format";
 import { lineSubtotalKobo } from "@/lib/guided-money";
 import { cn } from "@/lib/utils";

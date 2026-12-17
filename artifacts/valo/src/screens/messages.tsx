@@ -15,7 +15,7 @@ import {
 } from "@workspace/api-client-react";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { EmptyState, ErrorState, Skel } from "@/components/states";
-import { live } from "@/lib/checker";
+import { live } from "@/lib/query-options";
 import { formatDateTime } from "@/lib/format";
 import { deliveryWords } from "@/lib/delivery-words";
 import {

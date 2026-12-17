@@ -21,7 +21,7 @@ import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog"
 import { describeError } from "@/lib/describe-error";
 import { buildTasksIcs, downloadIcsFile } from "@/lib/calendar-export";
 import { formatDateTime } from "@/lib/format";
-import { live } from "@/lib/checker";
+import { live } from "@/lib/query-options";
 import { deliveryWords } from "@/lib/delivery-words";
 import { backgroundJobsPaused } from "@/lib/env";
 import { reminderLabel, reminderMeaning, reminderNeedsHelp, triedTimes } from "@/lib/reminder-words";
