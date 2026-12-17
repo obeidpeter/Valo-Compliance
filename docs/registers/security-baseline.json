@@ -1458,7 +1458,7 @@
       "code": [
         "artifacts/api-server/src/lib/safe-attachment.ts#safeAttachmentDisposition",
         "artifacts/api-server/src/routes/valo-exports.ts",
-        "artifacts/api-server/src/modules/manual-library/index.ts"
+        "artifacts/api-server/src/modules/manual-library/library-downloads.ts"
       ],
       "tests": [
         {
