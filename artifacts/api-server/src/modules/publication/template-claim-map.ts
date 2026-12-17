@@ -1,6 +1,7 @@
 import { digest, sha256, type PublicationBundle } from "@workspace/valo-core";
 import { claimLocatorMatches } from "./claim-locator";
 import {
+  heldSources,
   holdsNumber,
   printedPageRecorded,
   quotation,
@@ -61,9 +62,6 @@ type Claim = PublicationBundle["candidate"]["claims"][number];
 type Source = PublicationBundle["sources"][number];
 type Block = { type: string; text: string; rows: string[][] };
 
-const DAY = 86_400_000;
-/** A retained source is treated as fresh for 30 days after it was fetched, as a guide's is. */
-const freshDays = 30;
 /** The kinds that say something about the law, and so must rest on a passage. */
 const aboutTheLaw: ReadonlySet<TemplateSentence["kind"]> = new Set(["source_statement", "interpretation"]);
 /** The kinds that never rest on a passage. */
@@ -210,24 +208,9 @@ export function buildTemplateClaims(
   if (text.slice(at).trim())
     fail(`TEMPLATE_CLAIM_MAP_INCOMPLETE:${template}:${preview(text.slice(at).trim())}`);
 
-  const sources: Source[] = [...used.values()].map((p) => ({
-    id: p.id,
-    url: p.instrument.url,
-    title: p.instrument.title,
-    issuingBody: p.instrument.issuingBody,
-    text: p.text,
-    hash: p.hash,
-    jurisdiction: "NG",
-    retrievedAt: p.instrument.retrievedAt,
-    freshUntil: new Date(Date.parse(p.instrument.retrievedAt) + freshDays * DAY).toISOString(),
-    effectiveFrom: p.instrument.effectiveFrom,
-    effectiveTo: null,
-    // No source decision exists yet: the candidate's builder gives each the one its amendment
-    // record supports (decision 0017, point 2).
-    status: "held",
-    operativeTextConfirmed: false,
-    amendmentsResolved: false,
-  }));
+  // Each bound passage as a source still held: the candidate's builder gives each the decision its
+  // amendment record supports (decision 0017, point 2).
+  const sources = heldSources(used);
   for (const s of sources)
     if (sha256(s.text) !== s.hash) fail(`TEMPLATE_CLAIM_SOURCE_HASH:${template}:${s.id}`);
   // A bundle's schema trims its strings. Words that would change under it could not stay bound to

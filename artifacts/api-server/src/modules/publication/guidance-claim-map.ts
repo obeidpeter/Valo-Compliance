@@ -106,6 +106,48 @@ export function holdsNumber(words: string, n: string) {
     : new RegExp(`\\b${exact}\\b`, "i").test(words);
 }
 
+/**
+ * Each passage a guide's or a template's claims are bound to, as a source still held, in the order
+ * the claims first bound it: fresh for 30 days after it was fetched, and with no source decision yet.
+ */
+export function heldSources(used: ReadonlyMap<string, GuidePassage>): Source[] {
+  return [...used.values()].map((p) => ({
+    id: p.id,
+    url: p.instrument.url,
+    title: p.instrument.title,
+    issuingBody: p.instrument.issuingBody,
+    text: p.text,
+    hash: p.hash,
+    jurisdiction: "NG",
+    retrievedAt: p.instrument.retrievedAt,
+    freshUntil: new Date(Date.parse(p.instrument.retrievedAt) + freshDays * DAY).toISOString(),
+    effectiveFrom: p.instrument.effectiveFrom,
+    effectiveTo: null,
+    // No source decision exists yet: nothing has approved this text, confirmed that it is the
+    // operative text or resolved its amendments. The candidate's builder gives each the one its
+    // amendment record supports (decision 0017, point 2).
+    status: "held",
+    operativeTextConfirmed: false,
+    amendmentsResolved: false,
+  }));
+}
+
+/**
+ * Every passage a claim map's sentences name, once each, in the order they are first named. It takes a
+ * guide's or a template's map by what their sentences have in common: words, and perhaps support.
+ */
+export function mapPassageIds(map: {
+  sentences: readonly { text: string; support?: readonly GuideSupport[] }[];
+}) {
+  return [
+    ...new Set(
+      map.sentences
+        .flatMap((sentence) => ("support" in sentence ? (sentence.support ?? []) : []))
+        .map((s) => s.passage),
+    ),
+  ];
+}
+
 export type BuiltGuideClaims = {
   claims: Claim[];
   sources: Source[];
@@ -199,24 +241,7 @@ export function buildGuideClaims(
   }
   if (text.slice(at).trim()) fail(`GUIDE_CLAIM_MAP_INCOMPLETE:${guide}:${preview(text.slice(at).trim())}`);
 
-  const sources: Source[] = [...used.values()].map((p) => ({
-    id: p.id,
-    url: p.instrument.url,
-    title: p.instrument.title,
-    issuingBody: p.instrument.issuingBody,
-    text: p.text,
-    hash: p.hash,
-    jurisdiction: "NG",
-    retrievedAt: p.instrument.retrievedAt,
-    freshUntil: new Date(Date.parse(p.instrument.retrievedAt) + freshDays * DAY).toISOString(),
-    effectiveFrom: p.instrument.effectiveFrom,
-    effectiveTo: null,
-    // No source decision exists yet: nothing has approved this text, confirmed that it is the
-    // operative text or resolved its amendments (decision 0017, point 2).
-    status: "held",
-    operativeTextConfirmed: false,
-    amendmentsResolved: false,
-  }));
+  const sources = heldSources(used);
   for (const s of sources) if (sha256(s.text) !== s.hash) fail(`GUIDE_CLAIM_SOURCE_HASH:${guide}:${s.id}`);
   // A bundle's schema trims its strings. Words that would change under it could not stay bound to
   // the checksums taken of them here.

@@ -2,7 +2,7 @@ import { candidateDigest, digest, disclosure, type PublicationBundle } from "@wo
 import { scopePassages, sourceDecisionProblems } from "./claim-scope-checks";
 import { decidedSource, guideSourceDecision, type AmendmentRecord } from "./guidance-amendments";
 import { guidanceCandidate } from "./guidance-candidate";
-import { buildGuideClaims, type GuideClaimMap } from "./guidance-claim-map";
+import { buildGuideClaims, mapPassageIds, type GuideClaimMap } from "./guidance-claim-map";
 import { employmentClaimMaps } from "./guidance-claims-employment";
 import { foodClaimMaps } from "./guidance-claims-food";
 import { privacyClaimMaps } from "./guidance-claims-privacy";
@@ -41,13 +41,7 @@ function guideClaimMap(id: string, workflow: "reviewed" | "manual") {
 export function guidePassageIds(id: string, workflow: "reviewed" | "manual" = "reviewed") {
   const map = guideClaimMap(id, workflow);
   if (!map) throw Error(`GUIDE_CLAIM_MAP_MISSING:${id}`);
-  return [
-    ...new Set(
-      map.sentences
-        .flatMap((sentence) => ("support" in sentence ? (sentence.support ?? []) : []))
-        .map((s) => s.passage),
-    ),
-  ];
+  return mapPassageIds(map);
 }
 
 /** The conditions a draft's own editorial notes give for the guide to apply, where it records them. */
