@@ -5,8 +5,8 @@ import { SERVICE_LOGIN_POOL_MAX } from "./pool-sizes";
 /**
  * A service's own database login (docs/architecture/service-logins.md): it may become one content role
  * and holds nothing itself, and the database lets that service's work happen only in a session that
- * logged in as it. The publisher's login (publisher-login.ts) came first; drafting's and review's follow
- * the same shape, here.
+ * logged in as it. Drafting's and review's logins are here; the publisher's (publisher-login.ts) is built
+ * with this factory too, with a pool size of its own.
  */
 type ServiceLogin = {
   /** The login's role name, which its connection string must log in as. */
@@ -17,6 +17,8 @@ type ServiceLogin = {
   unavailableCode: string;
   /** The service, in plain words, for the error's message. */
   service: string;
+  /** The most connections its pool opens: SERVICE_LOGIN_POOL_MAX unless the service gives its own. */
+  max?: number;
 };
 
 /** Where a connection string leads: its host (or socket folder), port and database. */
@@ -65,7 +67,7 @@ export function serviceLogin(login: ServiceLogin) {
         {
           connectionString: connectionString(process.env[login.setting], process.env.DATABASE_URL),
           // Each piece of the service's work is one short transaction at a time.
-          max: SERVICE_LOGIN_POOL_MAX,
+          max: login.max ?? SERVICE_LOGIN_POOL_MAX,
           options: "-c timezone=UTC",
           connectionTimeoutMillis: 10_000,
           ...options,
