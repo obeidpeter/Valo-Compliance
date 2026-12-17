@@ -1,6 +1,7 @@
 import { formatKobo } from "./money";
 import {
   GUIDED_DOCUMENT_NOTE,
+  guidedAnswerLimit,
   guidedCalendarDate,
   guidedFieldIssue,
   guidedVisible,
@@ -31,13 +32,13 @@ export type FormBlock =
 /** The contract's limits, with room left: blocks per document, characters per block and cell, rows. */
 export const FORM_LIMITS = { blocks: 90, blockText: 8000, cellText: 1000, tableRows: 100, columns: 10 };
 
-/** The longest answer a question takes, as v1's own check (`guidedFieldIssue`) allows. */
+/** The longest answer a question takes: v1's own limit (`guidedAnswerLimit`, as v1's check uses it),
+ * with a choice's longest option label in place of the 400 v1 gives any other question. */
 function longestAnswer(field: GuidedFieldV2) {
-  if (field.type === "long_text") return 4000;
-  if (["issuerName", "recipientName"].includes(field.id)) return 160;
-  if (field.id === "documentNumber") return 80;
-  if (field.type === "select") return Math.max(0, ...(field.options ?? []).map((o) => o.label.length));
-  return 400;
+  return guidedAnswerLimit(
+    field,
+    field.type === "select" ? Math.max(0, ...(field.options ?? []).map((o) => o.label.length)) : 400,
+  );
 }
 
 export function emptyFormData(spec: GuidedSpecV2): GuidedDataV2 {

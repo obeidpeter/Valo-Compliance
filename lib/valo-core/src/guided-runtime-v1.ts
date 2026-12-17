@@ -54,19 +54,21 @@ export function printedCalendarDate(value: string) {
   const [year, month, day] = text.split("-").map(Number);
   return `${day} ${MONTHS[month! - 1]} ${year}`;
 }
+/** The most characters an answer may have: 4,000 for a long text, 160 for the issuer's or the
+ * recipient's name, 80 for the reference number, and `otherwise` for any other question. */
+export function guidedAnswerLimit(f: { type: string; id: string }, otherwise = 400) {
+  return f.type === "long_text"
+    ? 4000
+    : ["issuerName", "recipientName"].includes(f.id)
+      ? 160
+      : f.id === "documentNumber"
+        ? 80
+        : otherwise;
+}
 export function guidedFieldIssue(f: GuidedField, raw: string | undefined) {
   const value = (raw ?? "").trim();
   if (!value) return f.required ? "This answer is required." : null;
-  if (
-    value.length >
-    (f.type === "long_text"
-      ? 4000
-      : ["issuerName", "recipientName"].includes(f.id)
-        ? 160
-        : f.id === "documentNumber"
-          ? 80
-          : 400)
-  )
+  if (value.length > guidedAnswerLimit(f))
     return "Shorten this answer; it exceeds the supported field length.";
   if (f.required && /^(unknown|unanswered|not_applicable|not supplied|\[[^\]]+\])$/i.test(value))
     return "Resolve this required fact or keep an incomplete draft.";

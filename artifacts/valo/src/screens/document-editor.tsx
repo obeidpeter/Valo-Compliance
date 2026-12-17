@@ -1,6 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
   Check,
   Columns2,
@@ -91,6 +91,18 @@ type Asking = { title: string; body: string; keep: string; confirm: string; run:
 
 const AUTOSAVE_MS = 1400;
 
+/** Puts a revision just saved at the top of the document's cached versions, or has them read again. */
+function rememberSavedRevision(qc: QueryClient, id: string, d: BusinessDocument) {
+  const revKey = getListDocumentRevisionsQueryKey(id);
+  if (qc.getQueryData<BusinessDocument[]>(revKey)) {
+    qc.setQueryData<BusinessDocument[]>(revKey, (prev) =>
+      [d, ...(prev ?? []).filter((r) => r.revision !== d.revision)].slice(0, 100),
+    );
+  } else {
+    void qc.invalidateQueries({ queryKey: revKey });
+  }
+}
+
 export default function DocumentEditor({ id }: { id: string }) {
   const qc = useQueryClient();
   const currentSession = useAccountEpoch();
@@ -140,7 +152,7 @@ export default function DocumentEditor({ id }: { id: string }) {
         })),
     [otherDocs.data, id],
   );
-  const parsedGuidedState = useMemo(() => {
+  const { guided, guidedError } = useMemo(() => {
     if (!content) return { guided: null as ReturnType<typeof guidedDataFromBlocks>, guidedError: "" };
     try {
       return { guided: guidedDataFromBlocks(content.blocks), guidedError: "" };
@@ -152,39 +164,26 @@ export default function DocumentEditor({ id }: { id: string }) {
       };
     }
   }, [content]);
-  const activeFormAnswers = content?.formAnswers as GuidedDataV2 | undefined;
-  const activeFormSpec = activeFormAnswers
-    ? GUIDED_SPECS_V2[activeFormAnswers.templateId as GuidedTemplateId]
-    : undefined;
-  const memoizedFormView = useMemo(
-    () => (activeFormSpec ? formViewV2(activeFormSpec) : undefined),
-    [activeFormSpec],
-  );
+  const formAnswers = content?.formAnswers as GuidedDataV2 | undefined;
+  const formSpec = formAnswers ? GUIDED_SPECS_V2[formAnswers.templateId as GuidedTemplateId] : undefined;
+  const formView = useMemo(() => (formSpec ? formViewV2(formSpec) : undefined), [formSpec]);
   const memoizedV1View = useMemo(
-    () =>
-      parsedGuidedState.guided ? formViewV1(GUIDED_SPECS_V1[parsedGuidedState.guided.templateId]) : undefined,
-    [parsedGuidedState.guided],
+    () => (guided ? formViewV1(GUIDED_SPECS_V1[guided.templateId]) : undefined),
+    [guided],
   );
-  const memoizedMissing = useMemo(
-    () => (content ? missingFieldItems(content, formText) : []),
-    [content, formText],
-  );
+  const missing = useMemo(() => (content ? missingFieldItems(content, formText) : []), [content, formText]);
   const memoizedFinishedFile = useMemo(
     () => (content ? finishedFileState(content, formText) : "incomplete"),
     [content, formText],
   );
-  const activeAnswering: FormValue | null = activeFormAnswers
-    ? memoizedFormView && formText
-      ? activeFormAnswers
-      : null
-    : parsedGuidedState.guided;
-  const answeringTemplateKey = activeAnswering
-    ? `${activeAnswering.schemaVersion ?? 1}:${activeAnswering.templateId}`
-    : "";
+  // The answers this document's form holds, of either version; a form document's only once its
+  // wording is loaded, since they cannot change before.
+  const answering: FormValue | null = formAnswers ? (formView && formText ? formAnswers : null) : guided;
+  const answeringTemplateKey = answering ? `${answering.schemaVersion ?? 1}:${answering.templateId}` : "";
   // Applicable labels depend only on the active template's field schema, not on keystrokes inside values.
   const activeAnsweringRef = useRef<FormValue | null>(null);
-  activeAnsweringRef.current = activeAnswering;
-  const memoizedReusableSources = useMemo(() => {
+  activeAnsweringRef.current = answering;
+  const reusableSources = useMemo(() => {
     const sample = activeAnsweringRef.current;
     if (!answeringTemplateKey || !sample) return [];
     return reusableDocCandidates
@@ -195,7 +194,7 @@ export default function DocumentEditor({ id }: { id: string }) {
       }))
       .filter((entry) => entry.applicable.length > 0);
   }, [reusableDocCandidates, answeringTemplateKey]);
-  const memoizedReusableCustomers = useMemo(() => {
+  const reusableCustomers = useMemo(() => {
     const sample = activeAnsweringRef.current;
     if (!answeringTemplateKey || !sample) return [];
     const seen = new Set<string>();
@@ -355,14 +354,7 @@ export default function DocumentEditor({ id }: { id: string }) {
           baseRev.current = d.revision;
           lastSaved.current = sent;
           qc.setQueryData(getGetDocumentQueryKey(id), d);
-          const revKey = getListDocumentRevisionsQueryKey(id);
-          if (qc.getQueryData<BusinessDocument[]>(revKey)) {
-            qc.setQueryData<BusinessDocument[]>(revKey, (prev) =>
-              [d, ...(prev ?? []).filter((r) => r.revision !== d.revision)].slice(0, 100),
-            );
-          } else {
-            void qc.invalidateQueries({ queryKey: revKey });
-          }
+          rememberSavedRevision(qc, id, d);
           const listKey = getListDocumentsQueryKey();
           const existingList = qc.getQueryData<BusinessDocument[]>(listKey);
           if (existingList) {
@@ -720,14 +712,7 @@ export default function DocumentEditor({ id }: { id: string }) {
           inFlight.current = false;
           setRestoring(null);
           qc.setQueryData(getGetDocumentQueryKey(id), d);
-          const revKey = getListDocumentRevisionsQueryKey(id);
-          if (qc.getQueryData<BusinessDocument[]>(revKey)) {
-            qc.setQueryData<BusinessDocument[]>(revKey, (prev) =>
-              [d, ...(prev ?? []).filter((r) => r.revision !== d.revision)].slice(0, 100),
-            );
-          } else {
-            void qc.invalidateQueries({ queryKey: revKey });
-          }
+          rememberSavedRevision(qc, id, d);
           void qc.invalidateQueries({ queryKey: getListDocumentsQueryKey() });
           adopt(d);
         },
@@ -766,7 +751,6 @@ export default function DocumentEditor({ id }: { id: string }) {
     );
   }
 
-  const missing = memoizedMissing;
   function focusEditorTarget(selector: string) {
     if (tab !== "edit") setTab("edit");
     requestAnimationFrame(() => {
@@ -799,15 +783,11 @@ export default function DocumentEditor({ id }: { id: string }) {
       run();
     }
   }
-  const { guided, guidedError } = parsedGuidedState;
   const manualBlocks = content.blocks.filter(
     (b) => !b.id.startsWith(GUIDED_PREFIX) && !b.id.startsWith(GUIDED_V2_PREFIX),
   );
   // A form document's wording is its released template's, filled from its answers: the answers
   // change it, never the blocks themselves.
-  const formAnswers = activeFormAnswers;
-  const formSpec = activeFormSpec;
-  const formView = memoizedFormView;
   const fillForm = (next: GuidedDataV2) => {
     if (!formSpec || !formText) return;
     const { unfilled: _unfilled, ...made } = formDocumentContent(formSpec, formText, next, content);
@@ -837,20 +817,18 @@ export default function DocumentEditor({ id }: { id: string }) {
       true,
     );
   const saved = doc.data;
-  const previewRevision = finDirty || !["idle", "saved"].includes(state) ? null : baseRev.current;
+  // Amounts not applied, or a change not saved: the preview is marked unsaved, and printing, the
+  // downloads and "Make another" wait.
+  const unsaved = finDirty || !["idle", "saved"].includes(state);
+  const previewRevision = unsaved ? null : baseRev.current;
   const titleSuggestion = suggestedDocumentTitle(title, content);
-  // The answers this document's form holds, of either version; a form document's only once its
-  // wording is loaded, since they cannot change before.
-  const answering: FormValue | null = formAnswers ? (formView && formText ? formAnswers : null) : guided;
   const fillAnswers = (data: FormValue) => {
     if (data.schemaVersion === 2) fillForm(data as GuidedDataV2);
     else update({ title, content: compileGuidedContent(data as GuidedData, content) as CanonicalDocument });
   };
-  const reusableSources = memoizedReusableSources;
   const selectedSource =
     reusableSources.find((entry) => entry.doc.id === reuseDocId) ?? reusableSources[0] ?? null;
 
-  const reusableCustomers = memoizedReusableCustomers;
   const selectedCustomer =
     reusableCustomers.find((entry) => entry.key === reuseCustomerKey) ?? reusableCustomers[0] ?? null;
 
@@ -1183,12 +1161,8 @@ export default function DocumentEditor({ id }: { id: string }) {
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
-                    disabled={finDirty || !["idle", "saved"].includes(state)}
-                    title={
-                      finDirty || !["idle", "saved"].includes(state)
-                        ? "Apply and save changes before printing"
-                        : "Print or save as PDF"
-                    }
+                    disabled={unsaved}
+                    title={unsaved ? "Apply and save changes before printing" : "Print or save as PDF"}
                     onClick={() => window.print()}
                     data-testid="button-toolbar-print"
                   >
@@ -1769,7 +1743,7 @@ export default function DocumentEditor({ id }: { id: string }) {
             documentTitle={title.trim() || saved.title}
             revisionId={doc.data.revisionId}
             revisionNumber={doc.data.revision}
-            disabled={finDirty || !["idle", "saved"].includes(state)}
+            disabled={unsaved}
             missingCount={missing.length}
             finishedFile={memoizedFinishedFile}
             finDirty={finDirty}
@@ -1792,11 +1766,7 @@ export default function DocumentEditor({ id }: { id: string }) {
               document.getElementById("still-needed-card")?.scrollIntoView({ block: "center" });
             }}
           />
-          <MakeAnother
-            saved={doc.data}
-            unsaved={finDirty || !["idle", "saved"].includes(state)}
-            onSaveNow={() => saveEverything()}
-          />
+          <MakeAnother saved={doc.data} unsaved={unsaved} onSaveNow={() => saveEverything()} />
         </aside>
       </div>
       <div

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { Copy, Plus, X } from "lucide-react";
 import type { FinancialInput } from "@workspace/api-client-react";
 import { financialBlocks, recordedBalance } from "@workspace/valo-core/money";
@@ -205,10 +205,6 @@ export function emptyFinancial(kind: FinancialInput["kind"]): FinancialInput {
   };
 }
 
-/**
- * Typed financial editor. Emits a valid FinancialInput (or null with errors) on every change.
- * Remount with a new `key` to reset from a different source value.
- */
 const finRowKeys = new WeakMap<object, number>();
 let nextFinRowKey = 1;
 function finKeyFor(row: object): number {
@@ -220,6 +216,10 @@ function finKeyFor(row: object): number {
   return id;
 }
 
+/**
+ * Typed financial editor. Emits a valid FinancialInput (or null with errors) on every change.
+ * Remount with a new `key` to reset from a different source value.
+ */
 export function FinancialFields({
   value,
   idPrefix,
@@ -258,7 +258,8 @@ export function FinancialFields({
   const sig = JSON.stringify(r.value);
   useEffect(() => {
     cb.current(r.value);
-  }, [sig, textSignature]); // eslint-disable-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- keyed on the JSON of the parsed amounts and of the typed text, so onChange hears of a change in either, not of an equal new object
+  }, [sig, textSignature]);
 
   const kind = value.kind;
   const usesLines = kind !== "payment_reminder";
@@ -323,24 +324,14 @@ export function FinancialFields({
                     err={e("p" + i)}
                     hint={nairaEcho(l.price)}
                   >
-                    <div className="relative">
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-sm text-muted-foreground"
-                      >
-                        ₦
-                      </span>
-                      <input
-                        id={`${idPrefix}-price-${i}`}
-                        inputMode="decimal"
-                        className="field pl-7 tabular-nums"
-                        value={l.price}
-                        placeholder="0.00"
-                        onBlur={() => markVisited("p" + i)}
-                        onChange={(ev) => upLine(i, { price: ev.target.value })}
-                        data-testid={`input-${idPrefix}-price-${i}`}
-                      />
-                    </div>
+                    <NairaInput
+                      id={`${idPrefix}-price-${i}`}
+                      value={l.price}
+                      placeholder="0.00"
+                      onBlur={() => markVisited("p" + i)}
+                      onChange={(ev) => upLine(i, { price: ev.target.value })}
+                      data-testid={`input-${idPrefix}-price-${i}`}
+                    />
                   </Cell>
                   <div className="flex items-center gap-1.5 sm:mt-6">
                     <button
@@ -399,23 +390,13 @@ export function FinancialFields({
             err={e("discount")}
             hint={nairaEcho(t.discount)}
           >
-            <div className="relative">
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-sm text-muted-foreground"
-              >
-                ₦
-              </span>
-              <input
-                id={`${idPrefix}-discount`}
-                inputMode="decimal"
-                className="field pl-7 tabular-nums"
-                value={t.discount}
-                onBlur={() => markVisited("discount")}
-                onChange={(ev) => up({ discount: ev.target.value })}
-                data-testid={`input-${idPrefix}-discount`}
-              />
-            </div>
+            <NairaInput
+              id={`${idPrefix}-discount`}
+              value={t.discount}
+              onBlur={() => markVisited("discount")}
+              onChange={(ev) => up({ discount: ev.target.value })}
+              data-testid={`input-${idPrefix}-discount`}
+            />
           </Cell>
           <Cell id={`${idPrefix}-taxlabel`} label="Additional amount label">
             <input
@@ -429,23 +410,13 @@ export function FinancialFields({
             />
           </Cell>
           <Cell id={`${idPrefix}-tax`} label="Amount (₦, optional)" err={e("tax")} hint={nairaEcho(t.tax)}>
-            <div className="relative">
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-sm text-muted-foreground"
-              >
-                ₦
-              </span>
-              <input
-                id={`${idPrefix}-tax`}
-                inputMode="decimal"
-                className="field pl-7 tabular-nums"
-                value={t.tax}
-                onBlur={() => markVisited("tax")}
-                onChange={(ev) => up({ tax: ev.target.value })}
-                data-testid={`input-${idPrefix}-tax`}
-              />
-            </div>
+            <NairaInput
+              id={`${idPrefix}-tax`}
+              value={t.tax}
+              onBlur={() => markVisited("tax")}
+              onChange={(ev) => up({ tax: ev.target.value })}
+              data-testid={`input-${idPrefix}-tax`}
+            />
           </Cell>
           <p className="hint !mt-0 sm:col-span-3">
             Valo does not work out tax rates or whether tax applies. Enter only an amount you have determined
@@ -581,23 +552,14 @@ export function FinancialFields({
           err={e("due")}
           hint={nairaEcho(t.due)}
         >
-          <div className="relative sm:max-w-xs">
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-sm text-muted-foreground"
-            >
-              ₦
-            </span>
-            <input
-              id={`${idPrefix}-due`}
-              inputMode="decimal"
-              className="field pl-7 tabular-nums"
-              value={t.due}
-              onBlur={() => markVisited("due")}
-              onChange={(ev) => up({ due: ev.target.value })}
-              data-testid={`input-${idPrefix}-due`}
-            />
-          </div>
+          <NairaInput
+            className="relative sm:max-w-xs"
+            id={`${idPrefix}-due`}
+            value={t.due}
+            onBlur={() => markVisited("due")}
+            onChange={(ev) => up({ due: ev.target.value })}
+            data-testid={`input-${idPrefix}-due`}
+          />
         </Cell>
       )}
       <details className="rounded-xl border border-border p-3">
@@ -726,6 +688,32 @@ function Cell({
           {err}
         </p>
       )}
+    </div>
+  );
+}
+
+/**
+ * The box for an amount typed in naira, with the naira sign before it. `className` is its wrapper's,
+ * and everything else goes to the input as given.
+ */
+function NairaInput({
+  className = "relative",
+  id,
+  ...input
+}: Omit<ComponentPropsWithoutRef<"input">, "className"> & {
+  className?: string;
+  id: string;
+  "data-testid": string;
+}) {
+  return (
+    <div className={className}>
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-sm text-muted-foreground"
+      >
+        ₦
+      </span>
+      <input id={id} inputMode="decimal" className="field pl-7 tabular-nums" {...input} />
     </div>
   );
 }

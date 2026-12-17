@@ -65,19 +65,6 @@ function liveItemsSummary(
   return { rows: summaryRows, hasTotal: canComputeTotal };
 }
 
-export function koboToNgnDisplay(k: string): string | null {
-  return KOBO.test(k) ? formatNaira(k) : null;
-}
-
-export function isVisible(f: Pick<GuidedField, "when">, values: Record<string, string>) {
-  return guidedVisible(f, values);
-}
-
-/** Issues keyed by field id, or `table:rowIndex:columnId` for table cells. Hidden fields are skipped. */
-export function guidedIssues(spec: FormView, value: FormValue): Record<string, string> {
-  return formIssues(spec, value);
-}
-
 /** The questions of a v1 form, or of a v2 form that fills a released template's own wording. */
 type Props = {
   spec: FormView;
@@ -88,13 +75,14 @@ type Props = {
 };
 
 export function GuidedFields({ spec, value, onChange, disabled, onValidityChange }: Props) {
-  const issues = useMemo(() => guidedIssues(spec, value), [spec, value]);
+  const issues = useMemo(() => formIssues(spec, value), [spec, value]);
   const cb = useRef(onValidityChange);
   cb.current = onValidityChange;
   const sig = JSON.stringify(issues);
   useEffect(() => {
     cb.current?.(issues);
-  }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- keyed on the issues' text, so onValidityChange hears of a change in them, not of every answer
+  }, [sig]);
   const root = useRef<HTMLDivElement>(null);
   const toggleStepRef = useRef<HTMLButtonElement>(null);
   const [only, setOnly] = useState("");
@@ -152,7 +140,7 @@ export function GuidedFields({ spec, value, onChange, disabled, onValidityChange
     requestAnimationFrame(() => jumpToDomId(domId));
   }
   const hiddenWithValues = spec.fields.filter(
-    (f) => !isVisible(f, value.values) && (value.values[f.id] ?? "").trim(),
+    (f) => !guidedVisible(f, value.values) && (value.values[f.id] ?? "").trim(),
   );
 
   function jumpToSelector(selector: string) {
@@ -177,7 +165,7 @@ export function GuidedFields({ spec, value, onChange, disabled, onValidityChange
   const renderFields = (fs: readonly GuidedField[]) => (
     <div className="grid gap-5 sm:grid-cols-2">
       {fs
-        .filter((f) => isVisible(f, value.values))
+        .filter((f) => guidedVisible(f, value.values))
         .map((f) => (
           <FieldInput
             key={f.id}
@@ -197,7 +185,7 @@ export function GuidedFields({ spec, value, onChange, disabled, onValidityChange
   const tableById = new Map(spec.tables.map((t) => [t.id, t]));
   const renderSection = (s: FormView["sections"][number]) => {
     const fs = s.fieldIds.map((id) => fieldById.get(id)).filter((f): f is GuidedField => !!f);
-    if (!fs.some((f) => isVisible(f, value.values))) return null;
+    if (!fs.some((f) => guidedVisible(f, value.values))) return null;
     return (
       <fieldset
         key={"sec-" + s.id}
@@ -214,7 +202,7 @@ export function GuidedFields({ spec, value, onChange, disabled, onValidityChange
     );
   };
   const renderTable = (t: FormView["tables"][number]) => {
-    if (!isVisible(t, value.values)) return null;
+    if (!guidedVisible(t, value.values)) return null;
     return (
       <div
         key={"tbl-" + t.id}
@@ -235,6 +223,19 @@ export function GuidedFields({ spec, value, onChange, disabled, onValidityChange
       </div>
     );
   };
+  // The questions no section places, under "Other details".
+  const renderOtherDetails = () =>
+    loose.some((f) => guidedVisible(f, value.values)) && (
+      <fieldset
+        hidden={!!current && current.domId !== "guided-sec-other"}
+        id="guided-sec-other"
+        disabled={disabled}
+        className="min-w-0 border-t border-border pt-6"
+      >
+        <legend className="font-display float-left mb-4 w-full text-xl">Other details</legend>
+        <div className="clear-both">{renderFields(loose)}</div>
+      </fieldset>
+    );
 
   return (
     <div ref={root} className="grid gap-8" data-testid="guided-fields">
@@ -371,33 +372,13 @@ export function GuidedFields({ spec, value, onChange, disabled, onValidityChange
             const t = tableById.get(item.id);
             return t ? renderTable(t) : null;
           })}
-          {loose.some((f) => isVisible(f, value.values)) && (
-            <fieldset
-              hidden={!!current && current.domId !== "guided-sec-other"}
-              id="guided-sec-other"
-              disabled={disabled}
-              className="min-w-0 border-t border-border pt-6"
-            >
-              <legend className="font-display float-left mb-4 w-full text-xl">Other details</legend>
-              <div className="clear-both">{renderFields(loose)}</div>
-            </fieldset>
-          )}
+          {renderOtherDetails()}
         </>
       ) : (
         <>
           {spec.sections.map((s) => renderSection(s))}
 
-          {loose.some((f) => isVisible(f, value.values)) && (
-            <fieldset
-              hidden={!!current && current.domId !== "guided-sec-other"}
-              id="guided-sec-other"
-              disabled={disabled}
-              className="min-w-0 border-t border-border pt-6"
-            >
-              <legend className="font-display float-left mb-4 w-full text-xl">Other details</legend>
-              <div className="clear-both">{renderFields(loose)}</div>
-            </fieldset>
-          )}
+          {renderOtherDetails()}
 
           {spec.tables.map((t) => renderTable(t))}
         </>
@@ -490,10 +471,25 @@ function FieldInput({
     [help && helpId, f.example && exampleId, shown && errId, money && id + "-ngn"]
       .filter(Boolean)
       .join(" ") || undefined;
-  const example = f.example && (
-    <p id={exampleId} className="hint" data-testid={"example-" + id}>
-      For example: {f.example}
-    </p>
+  // Under the answer, in both layouts: its help, its example and what is wrong with it.
+  const notes = (
+    <>
+      {help && (
+        <p id={helpId} className="hint">
+          {help}
+        </p>
+      )}
+      {f.example && (
+        <p id={exampleId} className="hint" data-testid={"example-" + id}>
+          For example: {f.example}
+        </p>
+      )}
+      {shown && (
+        <p id={errId} className="hint !text-destructive">
+          {shown}
+        </p>
+      )}
+    </>
   );
   const common = {
     id,
@@ -547,17 +543,7 @@ function FieldInput({
             {req}
           </span>
         </label>
-        {help && (
-          <p id={helpId} className="hint">
-            {help}
-          </p>
-        )}
-        {example}
-        {shown && (
-          <p id={errId} className="hint !text-destructive">
-            {shown}
-          </p>
-        )}
+        {notes}
       </div>
     );
   }
@@ -639,17 +625,7 @@ function FieldInput({
         {req}
       </label>
       {control}
-      {help && (
-        <p id={helpId} className="hint">
-          {help}
-        </p>
-      )}
-      {example}
-      {shown && (
-        <p id={errId} className="hint !text-destructive">
-          {shown}
-        </p>
-      )}
+      {notes}
     </div>
   );
 }
@@ -675,7 +651,7 @@ function MoneyInput({
     setText((typed) => (storedAmount(typed) === value ? typed : shownAmount(value)));
   }, [value]);
   const stored = storedAmount(text);
-  const reading = stored && stored === value ? koboToNgnDisplay(stored) : null;
+  const reading = stored && stored === value && KOBO.test(stored) ? formatNaira(stored) : null;
   return (
     <>
       <div className="relative">
@@ -825,7 +801,7 @@ function TableEditor({
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     {t.columns
-                      .filter((c) => isVisible(c, { ...values, ...r }))
+                      .filter((c) => guidedVisible(c, { ...values, ...r }))
                       .map((c) => (
                         <FieldInput
                           key={c.id}
