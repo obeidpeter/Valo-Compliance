@@ -577,7 +577,7 @@ export const SETTINGS = {
   },
   VALO_SYNTHETIC_RECEIPT_RECOVERY: {
     group: "Test harness",
-    description: "`owned-recorded-fixtures-only` for the synthetic receipt recovery maintenance run.",
+    description: "`owned-recorded-fixtures-only` for the synthetic receipt recovery's integration test.",
   },
 } as const satisfies Record<string, SettingDefinition>;
 
