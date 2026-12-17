@@ -36,8 +36,6 @@ import { signUpFor } from "@/lib/start";
 import { updatedLine } from "@/lib/library-change";
 import { pageHeadings, relatedTemplatesHint, sourceLine } from "@/lib/guidance-record";
 
-/** A released resource, starting from what the server read. When the server found none, the page says
- * so at once while the browser checks again. */
 function groupedSources(rows: ReleasedResource["sources"]) {
   const groups = new Map<string, { s: ReleasedResource["sources"][number]; i: number }[]>();
   rows.forEach((s, i) => {
@@ -103,6 +101,8 @@ function PracticalGuideActions({
   );
 }
 
+/** A released resource, starting from what the server read. When the server found none, the page says
+ * so at once while the browser checks again. */
 export function ResourceDetail({
   slug,
   initial,
