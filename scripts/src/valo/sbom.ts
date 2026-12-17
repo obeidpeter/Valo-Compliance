@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
-import { repositoryRoot } from "./architecture-check";
+import { repositoryRoot } from "./repository";
 
 /**
  * The software bill of materials (SEC-007; OWASP ASVS 5.0.0 V15.1.2 in the security baseline),

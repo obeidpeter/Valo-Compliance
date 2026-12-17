@@ -9,7 +9,7 @@ import {
   LIVE_PAYMENTS_APPROVAL,
   type LivePaymentsApproval,
 } from "@workspace/valo-core/live-payments-approval";
-import { repositoryRoot } from "./architecture-check";
+import { repositoryRoot } from "./repository";
 
 const checklist = readFileSync(join(repositoryRoot, "docs/valo/launch-checklist.md"), "utf8");
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");

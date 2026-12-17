@@ -158,12 +158,12 @@ Built (slice 4), with a note of the time frames and the bill
 - Strict equality in the linter, with comparisons to null allowed (the only loose comparisons today).
   Built (slice 3a): `eqeqeq` in `.oxlintrc.json`, and the baseline's linter test requires it.
 - A repository rule against starting a shell: product code may not use `exec` or `execSync`, nor pass
-  `shell` to `spawn` or `execFile`. Built (slice 3a): `no-shell` (`scripts/src/valo/architecture-check.ts`)
-  reads the API's, the web app's and the libraries' product code, `scripts/src`, `scripts/ops` and the
-  database scripts, TypeScript and JavaScript modules alike. It refuses `exec` and `execSync` taken
-  from `child_process` by import, `require` or a dynamic import, and, in a file that takes anything
-  from it, any `shell` option, since a call can reach the option through a wrapper such as
-  `promisify`. Nothing in the repository did either.
+  `shell` to `spawn` or `execFile`. Built (slice 3a): `no-shell`
+  (`scripts/src/valo/architecture/hostile-input.ts`) reads the API's, the web app's and the libraries'
+  product code, `scripts/src`, `scripts/ops` and the database scripts, TypeScript and JavaScript modules
+  alike. It refuses `exec` and `execSync` taken from `child_process` by import, `require` or a dynamic
+  import, and, in a file that takes anything from it, any `shell` option, since a call can reach the
+  option through a wrapper such as `promisify`. Nothing in the repository did either.
 
 ### Part 5: HTTP
 

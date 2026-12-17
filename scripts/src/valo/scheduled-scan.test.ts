@@ -3,8 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { parse } from "yaml";
-import { repositoryRoot } from "./architecture-check";
-import { WORKFLOW } from "./database-tests";
+import { WORKFLOW, repositoryRoot } from "./repository";
 import { SBOM_FILE } from "./sbom";
 
 type Step = { name?: string; run?: string; uses?: string; with?: Record<string, string> };

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { repositoryRoot } from "./architecture-check";
+import { repositoryRoot } from "./repository";
 
 /**
  * Packaging, slice 1 (docs/architecture/packaging.md; OPS-005's supply chain): every build starts from the

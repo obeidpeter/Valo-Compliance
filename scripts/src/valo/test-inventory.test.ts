@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { test } from "node:test";
-import { repositoryRoot } from "./architecture-check";
+import { repositoryRoot } from "./repository";
 
 /**
  * Keeps every test running somewhere. A test file must be referenced by a package
@@ -91,7 +91,8 @@ test("every test file is run by a script, the workflow or a runner", () => {
   const referenced = [workflow, runners, ...Object.values(scripts).flatMap((s) => Object.values(s))].join(
     "\n",
   );
-  const globbed = (file: string) => file.startsWith("scripts/src/valo/"); // `tsx --test ./src/valo/*.test.ts`
+  // `tsx --test ./src/valo/*.test.ts` runs the .test.ts files in that folder itself, none in its subfolders.
+  const globbed = (file: string) => /^scripts\/src\/valo\/[^/]+\.test\.ts$/.test(file);
   const orphaned = files.filter(
     (file) => !globbed(file) && !referenced.includes(basename(file)) && !(file in NOT_RUN_BY_ANY_SCRIPT),
   );

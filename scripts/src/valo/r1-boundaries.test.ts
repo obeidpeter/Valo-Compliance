@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { test } from "node:test";
 import { parse } from "yaml";
-import { repositoryRoot } from "./architecture-check";
+import { repositoryRoot } from "./repository";
 
 /** Things R1 must not offer, checked in the code itself rather than in a flag. */
 const read = (path: string) => readFileSync(join(repositoryRoot, path), "utf8");

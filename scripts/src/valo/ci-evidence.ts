@@ -4,9 +4,8 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 import { requirements } from "@workspace/valo-records";
-import { repositoryRoot } from "./architecture-check";
+import { WORKFLOW, repositoryRoot } from "./repository";
 import { coverageTable, MEASURED_BY, readAreaCoverage } from "./code-coverage";
-import { WORKFLOW } from "./database-tests";
 import { currentResultFiles, resultArtifactName } from "./result-attempts";
 
 /**

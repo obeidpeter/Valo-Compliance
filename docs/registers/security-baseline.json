@@ -183,7 +183,7 @@
       "control": "Queries go through Drizzle, which binds every value. A repository rule refuses SQL built from text outside 14 reviewed files, each of whose texts cannot come from a request, and SQL text saved through the API comes back as it was sent.",
       "code": [
         "lib/db/src/index.ts",
-        "scripts/src/valo/architecture-check.ts#RAW_SQL_ENTRIES"
+        "scripts/src/valo/architecture/hostile-input.ts#RAW_SQL_ENTRIES"
       ],
       "tests": [
         {
@@ -207,7 +207,7 @@
       "code": [
         "artifacts/api-server/src/modules/manual-library/files.ts",
         "artifacts/api-server/src/modules/sources/source-extract.ts",
-        "scripts/src/valo/architecture-check.ts#noShellViolations"
+        "scripts/src/valo/architecture/hostile-input.ts#noShellViolations"
       ],
       "tests": [
         {
@@ -840,7 +840,7 @@
       "control": "The web app draws every text through React. The linter refuses raw HTML in JSX, and a repository rule refuses HTML put into a page anywhere in product code, where its list of reviewed places is now empty. Markup saved through the API is drawn as text on every screen that shows it.",
       "code": [
         ".oxlintrc.json",
-        "scripts/src/valo/architecture-check.ts#RAW_HTML_ENTRIES"
+        "scripts/src/valo/architecture/hostile-input.ts#RAW_HTML_ENTRIES"
       ],
       "tests": [
         {
@@ -2279,7 +2279,7 @@
       "control": "Authorization is decided on the server: a workspace actor comes only from the membership the server resolves, which no HTTP code can make or redirect, and the database's row-level security limits every query.",
       "code": [
         "artifacts/api-server/src/modules/workspaces",
-        "scripts/src/valo/architecture-check.ts"
+        "scripts/src/valo/architecture/connections.ts"
       ],
       "tests": [
         {

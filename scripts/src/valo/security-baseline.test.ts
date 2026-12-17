@@ -6,9 +6,8 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { requirements } from "@workspace/valo-records";
-import { repositoryRoot } from "./architecture-check";
+import { WORKFLOW, repositoryRoot } from "./repository";
 import { readCitations } from "./ci-evidence";
-import { WORKFLOW } from "./database-tests";
 
 /**
  * The security baseline (docs/architecture/security-baseline.md). The specification, in its section on

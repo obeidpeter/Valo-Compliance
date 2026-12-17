@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { parse } from "yaml";
-import { repositoryRoot } from "./architecture-check";
+import { repositoryRoot } from "./repository";
 import {
   LOCAL_SKIPS,
   WORKFLOW,
