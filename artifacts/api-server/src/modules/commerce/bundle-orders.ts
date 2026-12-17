@@ -1,5 +1,5 @@
 import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
-import { db, valoBundles, valoManualLibrary, valoPrices } from "@workspace/db";
+import { db, valoBundles, valoManualLibrary, valoPrices, type DbTransaction as Tx } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
 import { allows } from "../../platform/profile-capabilities";
 import { premiumEditions, type PremiumEdition } from "./premium-editions";
@@ -7,7 +7,6 @@ import { enrichPublicBundleOffers, type PublicBundleOffer } from "./bundles";
 
 export { enrichPublicBundleOffers, type PublicBundleOffer } from "./bundles";
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Reader = Pick<Tx, "execute" | "select">;
 
 /**

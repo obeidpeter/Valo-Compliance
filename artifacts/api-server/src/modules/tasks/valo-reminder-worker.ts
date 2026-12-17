@@ -7,6 +7,7 @@ import {
   valoTasks,
   valoReminderOutbox,
   valoReminderPreferences,
+  type DbTransaction as Tx,
   type ValoReminderOutbox,
 } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
@@ -23,7 +24,6 @@ export function reminderRetryAt(attempt: number, now: Date) {
   if (!Number.isInteger(attempt) || attempt < 1) throw Error("INVALID_REMINDER_ATTEMPT");
   return attempt >= reminderAttemptLimit ? null : new Date(+now + Math.min(60, 2 ** (attempt - 1)) * 60000);
 }
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 async function eligibleReminder(tx: Tx, workspaceId: string, row: ValoReminderOutbox, now: Date) {
   const [prefs] = await tx
     .select()

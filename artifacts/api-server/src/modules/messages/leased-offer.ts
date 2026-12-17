@@ -1,10 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { db } from "@workspace/db";
+import { db, type DbTransaction as Tx } from "@workspace/db";
 import { sha256 } from "@workspace/valo-core";
 import { offerToSender, type MessageSender, type OutgoingMessage } from "./message-sender";
 import { MESSAGE_ATTEMPT_LIMIT, MESSAGE_HOLD_MS, MESSAGE_LEASE_MS, messageRetryAt } from "./message-policy";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * How a message waiting in an outbox is offered to a sender (docs/architecture/messages.md, parts 1 and 6).

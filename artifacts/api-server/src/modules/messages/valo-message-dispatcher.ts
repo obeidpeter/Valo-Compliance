@@ -8,6 +8,7 @@ import {
   valoPrivacyTombstones,
   valoPurchaseOutbox,
   valoRefundRequests,
+  type DbTransaction as Tx,
   type ValoMessage,
 } from "@workspace/db";
 import { trustedSiteOrigin } from "../../platform/site-origin";
@@ -19,8 +20,6 @@ import { noticesMessage, receiptMessage, refundMessage, type ComposedMessage } f
 import { offerLeased, type Stop } from "./leased-offer";
 import { messagesPaused, messagesReady } from "./valo-messages";
 import { dayNotices } from "./valo-notice-digests";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * Whether the purchases this process's messages are about were made in the payment provider's test mode. Every

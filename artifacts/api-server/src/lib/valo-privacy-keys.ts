@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import type { db } from "@workspace/db";
+import type { DbTransaction } from "@workspace/db";
 import { privacyAuditHash, privacyAuditEqual } from "./valo-privacy-state";
 import { quotaSubjectHash } from "./valo-quota";
 import { ValoProblem } from "../platform/valo-problem";
 import { setting } from "../platform/settings";
-type Tx = Pick<Parameters<Parameters<typeof db.transaction>[0]>[0], "execute" | "select" | "selectDistinct">;
+type Tx = Pick<DbTransaction, "execute" | "select" | "selectDistinct">;
 export type PrivacyKeys = { current: string; keys: Record<string, string> };
 const legacy = "session-derived-v1";
 export const privacyKeyFingerprint = (key: string) => createHash("sha256").update(key).digest("hex");

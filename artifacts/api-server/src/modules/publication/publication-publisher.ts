@@ -7,7 +7,7 @@ import {
   chatGPTSourcePath,
 } from "./rights-applicability";
 import { and, eq, sql } from "drizzle-orm";
-import type { db } from "@workspace/db";
+import type { DbTransaction } from "@workspace/db";
 import { digest, evaluatePublication, publicationSchema, sha256 } from "@workspace/valo-core";
 import { getPublicationArtifact, type ArtifactRef } from "./publication-artifacts";
 import { developmentPublicationOnly, operationalPolicy } from "./operational-policy";
@@ -38,7 +38,7 @@ import {
 import { publicationCheckTime } from "./operational-restrictions";
 import { finalOperationalPublicationCheck } from "./publication-final-check";
 import { reviewedGuideChecked } from "./reviewed-guide-check";
-type PublicationTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type PublicationTx = DbTransaction;
 const regulatorySourceHold = "REGULATORY_ARTICLE_AWAITING_OWNER_SOURCE_CHECK";
 
 /**

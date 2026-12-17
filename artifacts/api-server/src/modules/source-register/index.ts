@@ -11,7 +11,7 @@ import { desc, eq, sql } from "drizzle-orm";
 import { allSourceLeads } from "@workspace/valo-core";
 import { STATES } from "@workspace/valo-core/checker-questionnaire";
 import { AddSourceRegisterEntryBody, ReviseSourceRegisterEntryBody } from "@workspace/api-zod";
-import type { db } from "@workspace/db";
+import type { DbTransaction as Tx } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
 import { guidanceOfficialHosts } from "../../platform/guidance-hosts";
 import { assertCapability } from "../../platform/profile-capabilities";
@@ -26,8 +26,6 @@ import {
   SourceFailure,
   type SourceStaffActor,
 } from "../sources";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** Where a source applies: Nigeria as a whole, or one of the states the requirements check lists. */
 export const sourceJurisdictions = ["Nigeria", ...STATES] as const;

@@ -15,6 +15,7 @@ import {
   valoMemberships,
   valoExportJobs,
   valoExportObjects,
+  type DbTransaction as Tx,
 } from "@workspace/db";
 import { ActOnStaffPrivacyCaseBody } from "@workspace/api-zod";
 import { assertCapability } from "../../platform/profile-capabilities";
@@ -116,7 +117,6 @@ function currentErasureScope(): ErasureScope {
 }
 type Input = ReturnType<typeof ActOnStaffPrivacyCaseBody.parse>;
 type DeleteObject = (key: string) => Promise<void>;
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Tombstone = typeof valoPrivacyTombstones.$inferSelect;
 
 // Lock connections never consume the shared data pool. Bounded acquisition and

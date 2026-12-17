@@ -1,10 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
-import { db, valoNoticeDigests } from "@workspace/db";
+import { db, valoNoticeDigests, type DbTransaction as Tx } from "@workspace/db";
 import { NOTICES_MESSAGE_DAYS_BACK, NOTICES_NAMED, noticesOpenDay } from "./message-policy";
 import { messagesReady, queueMessage, tablesPresent } from "./valo-messages";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * The notices that are emailed as well as shown in the app (docs/architecture/messages.md, part 7). Each

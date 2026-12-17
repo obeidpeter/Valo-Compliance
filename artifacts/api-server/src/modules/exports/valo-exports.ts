@@ -19,6 +19,7 @@ import {
   valoExportObjects,
   valoEvents,
   valoPrivacyTombstones,
+  type DbTransaction as Tx,
 } from "@workspace/db";
 import { CreateDocumentExportBody, CreateDocumentExportResponse } from "@workspace/api-zod";
 import { sha256 } from "@workspace/valo-core";
@@ -40,7 +41,6 @@ import {
 import { privateCleanupAuthority } from "../privacy";
 import { workspaceActorFromRecord } from "../../platform/workspace-context";
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const INLINE_EXPORT_MAX_CONCURRENCY = 3;
 const INLINE_EXPORT_MAX_WAITERS = 25;
 const INLINE_EXPORT_WAIT_TIMEOUT_MS = 30_000;

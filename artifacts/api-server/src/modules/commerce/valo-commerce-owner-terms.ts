@@ -1,9 +1,7 @@
 import { sql } from "drizzle-orm";
-import type { db } from "@workspace/db";
+import type { DbTransaction as Tx } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
 import { oneLine } from "../commercial-settings";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * The checks that the owner's prices, bundles and refund policy share (docs/architecture/commercial-settings.md,

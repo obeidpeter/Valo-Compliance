@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
-import type { db } from "@workspace/db";
+import type { DbTransaction as Tx } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
 import { assertTermsStart } from "../commercial-settings";
 import { premiumEditions, type PremiumEdition } from "./premium-editions";
@@ -11,8 +11,6 @@ import {
   startIn,
   taxTreatmentOf,
 } from "./valo-commerce-owner-terms";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * A premium template's price, recorded for the product owner (step 5 of the content and speed plan

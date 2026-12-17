@@ -10,6 +10,7 @@ import {
   valoStaffAccessAudit,
   valoWorkspaces,
   valoProfileVersions,
+  type DbTransaction as Tx,
   type PrivacyStep,
 } from "@workspace/db";
 import {
@@ -44,7 +45,6 @@ import {
   type PrivacyAuditInput,
   type PrivacyStatus,
 } from "../../lib/valo-privacy-state";
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type PrivacyRow = typeof valoPrivacyCases.$inferSelect;
 export type PrivacyStaffActor = { identityId: string; recentMfa: boolean; verifiedAt: number };
 const GENESIS = "0".repeat(64);

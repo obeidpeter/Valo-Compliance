@@ -1,9 +1,13 @@
 import { and, asc, desc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
-import { db, valoBundles, valoOrders, valoPrices, type ValoOrderLine } from "@workspace/db";
+import {
+  valoBundles,
+  valoOrders,
+  valoPrices,
+  type DbTransaction as Tx,
+  type ValoOrderLine,
+} from "@workspace/db";
 import type { WorkspaceActor } from "../workspaces";
 import { ValoProblem } from "../../platform/valo-problem";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * Use the same evidence as the file endpoint, including the original price, after an offer closes: the

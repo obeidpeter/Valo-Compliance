@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { z } from "zod";
-import type { db, valoBusinessRecords } from "@workspace/db";
+import type { DbTransaction as Tx, valoBusinessRecords } from "@workspace/db";
 import { ChangeSalesBookBody, GetSalesBookResponse } from "@workspace/api-zod";
 import { lineTotal } from "@workspace/valo-core/money";
 import {
@@ -21,7 +21,6 @@ import {
   type WorkspaceActor,
 } from "./valo-workspaces";
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Book = z.infer<typeof GetSalesBookResponse>;
 type Change = z.infer<typeof ChangeSalesBookBody>;
 type Sale = Book["sales"][number];

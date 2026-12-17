@@ -1,5 +1,5 @@
 import { and, eq, or, isNull, sql } from "drizzle-orm";
-import { db, valoStaffAssignments } from "@workspace/db";
+import { valoStaffAssignments, type DbTransaction } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
 export type StaffActor = { identityId: string; recentMfa: boolean; verifiedAt: number };
 /** Use the database wall clock, including after row-lock waits. Expiry never
@@ -25,10 +25,7 @@ export function requireFreshStaffSession(actor: StaffActor) {
 
 /** A row may have expired while FOR SHARE waited behind a writer. Re-evaluate
  * only after that lock is held, using a fresh database wall-clock statement. */
-export async function assertStaffAssignmentCurrent(
-  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
-  id: string,
-) {
+export async function assertStaffAssignmentCurrent(tx: DbTransaction, id: string) {
   const [current] = await tx
     .select({ id: valoStaffAssignments.id })
     .from(valoStaffAssignments)
@@ -47,7 +44,7 @@ export async function assertStaffAssignmentCurrent(
  * A caller without the assignment is refused with the caller's own sentence.
  */
 export async function lockCurrentAssignment(
-  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  tx: DbTransaction,
   actor: StaffActor,
   role: (typeof valoStaffAssignments.$inferSelect)["role"],
   refusal: string,

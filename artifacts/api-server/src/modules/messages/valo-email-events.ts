@@ -8,6 +8,7 @@ import {
   valoMessages,
   valoReminderOutbox,
   valoSupportEmails,
+  type DbTransaction as Tx,
   type ValoEmailEvent,
 } from "@workspace/db";
 import { isDelivery, saysMore, type Delivery, type EmailReport } from "./email-events";
@@ -19,8 +20,6 @@ import {
 } from "./valo-email-suppression";
 import { tablesPresent } from "./valo-messages";
 import { supportEmailsReady } from "./valo-support-emails";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * How long a report waits for the record it is about. The provider can report on a message before the

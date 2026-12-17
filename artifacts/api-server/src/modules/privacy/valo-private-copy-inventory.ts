@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { db } from "@workspace/db";
+import type { DbTransaction as Tx } from "@workspace/db";
 import {
   removedPrivateText,
   erasureProgressReason,
@@ -8,7 +8,6 @@ import {
 } from "./valo-privacy-redactions";
 import { cancelUnsentDisputeWork } from "../commerce";
 import { ValoProblem } from "../../platform/valo-problem";
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export const copyPhases = [
   "financial_contact",
   "refund_text",

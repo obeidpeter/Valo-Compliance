@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { and, asc, eq, gt, isNull, or, sql } from "drizzle-orm";
-import type { db } from "@workspace/db";
+import type { DbTransaction as Tx } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
 import { assertTermsStart, oneLine } from "../commercial-settings";
 import { nairaToKobo } from "./premium-prices";
@@ -11,8 +11,6 @@ import {
   startIn,
   taxTreatmentOf,
 } from "./valo-commerce-owner-terms";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * A bundle's versions (docs/architecture/commercial-settings.md, slice 4b; ADM-006): a named, curated set of

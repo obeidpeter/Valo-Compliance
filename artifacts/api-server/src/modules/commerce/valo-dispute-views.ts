@@ -9,6 +9,7 @@ import {
   valoDisputeTransitions,
   valoPrivacyTombstones,
   valoEntitlements,
+  type DbTransaction,
 } from "@workspace/db";
 import { SaveOrderDisputeInformationBody } from "@workspace/api-zod";
 import {
@@ -22,7 +23,7 @@ import { ValoProblem } from "../../platform/valo-problem";
 import { disputeInformation, disputeTransport, type DisputeContext } from "./valo-dispute-provider";
 import { ordersMode } from "./valo-paystack-contract";
 
-export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type Tx = DbTransaction;
 export type Action = typeof valoDisputeActions.$inferSelect;
 export type Order = typeof valoOrders.$inferSelect;
 

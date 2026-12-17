@@ -1,6 +1,12 @@
 import { randomUUID, createHash } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { db, valoStaffAssignments, valoStaffAccessAudit, valoStaffRoleChanges } from "@workspace/db";
+import {
+  db,
+  valoStaffAssignments,
+  valoStaffAccessAudit,
+  valoStaffRoleChanges,
+  type DbTransaction as Tx,
+} from "@workspace/db";
 import {
   ChangeStaffRoleBody,
   VerifyStaffRoleTargetBody,
@@ -14,7 +20,6 @@ import {
 } from "./valo-staff-authority";
 import { ValoProblem } from "../../platform/valo-problem";
 import { singleRow } from "../../platform/rows";
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Assignment = typeof valoStaffAssignments.$inferSelect;
 type Change = typeof valoStaffRoleChanges.$inferSelect;
 export type StaffTarget = {

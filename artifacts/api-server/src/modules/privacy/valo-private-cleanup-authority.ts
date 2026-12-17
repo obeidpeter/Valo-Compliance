@@ -1,8 +1,7 @@
 import { and, eq, asc } from "drizzle-orm";
-import { db, valoPrivacyCases, valoPrivacyTombstones } from "@workspace/db";
+import { valoPrivacyCases, valoPrivacyTombstones, type DbTransaction as Tx } from "@workspace/db";
 import { readPrivacyCase } from "./valo-privacy";
 import { workspaceUnderHold } from "./valo-workspace-hold";
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** Take case locks BEFORE object/job locks. A recorded deletion hold must not
  * be bypassed by ordinary orphan/expiry cleanup, even before quarantine.

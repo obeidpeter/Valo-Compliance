@@ -7,6 +7,7 @@ import {
   valoSupportCases,
   valoSupportEmails,
   valoSupportMessages,
+  type DbTransaction as Tx,
   type ValoSupportEmail,
 } from "@workspace/db";
 import { trustedSiteOrigin } from "../../platform/site-origin";
@@ -19,8 +20,6 @@ import { accessRepliesAllowed, lagosDay, supportDigestDay } from "./message-poli
 import { offerLeased, type Stop } from "./leased-offer";
 import { messagesPaused, tablesPresent } from "./valo-messages";
 import { isDelivery, type Delivery } from "./email-events";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * The emails support sends that belong to no workspace (docs/architecture/messages.md, part 6): a reply by
