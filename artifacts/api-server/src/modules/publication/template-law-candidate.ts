@@ -1,5 +1,6 @@
 import { candidateDigest, digest, disclosure, type PublicationBundle } from "@workspace/valo-core";
 import { documentInput } from "../../lib/valo-validation";
+import { scopePassages, sourceDecisionProblems } from "./claim-scope-checks";
 import { decidedSource, guideSourceDecision, type AmendmentRecord } from "./guidance-amendments";
 import type { GuideClaimScope } from "./guidance-bundle";
 import { guideReferences, guideSourceLines, lagosDay } from "./guidance-document";
@@ -214,30 +215,14 @@ export async function buildLawTemplateCandidate(
 /**
  * The passages a candidate's claim scope records, each with the words and checksum of the candidate's
  * own source for it, and what does not match: a recorded passage that describes no source of the
- * candidate, or a source with no recorded passage.
+ * candidate, or a source with no recorded passage. A guide's scope is read the same way
+ * (`scopePassages`).
  */
 export function lawTemplateScopePassages(
   bundle: Pick<PublicationBundle, "sources">,
   scope: Pick<TemplateClaimScope, "passages">,
 ) {
-  const problems: string[] = [];
-  const held = new Map<string, GuidePassage>();
-  for (const recorded of scope.passages) {
-    const source = bundle.sources.find((s) => s.id === recorded.id);
-    if (
-      !source ||
-      source.url !== recorded.instrument.url ||
-      source.title !== recorded.instrument.title ||
-      source.retrievedAt !== recorded.instrument.retrievedAt ||
-      source.effectiveFrom !== recorded.instrument.effectiveFrom
-    ) {
-      problems.push(`the recorded passage ${recorded.id} does not describe a source of the candidate`);
-      continue;
-    }
-    held.set(recorded.id, { ...recorded, text: source.text, hash: source.hash });
-  }
-  if (held.size !== bundle.sources.length) problems.push("a source has no recorded passage");
-  return { held, problems };
+  return scopePassages(bundle, scope);
 }
 
 /**
@@ -292,17 +277,6 @@ export async function lawTemplateClaimScopeProblems(
   if (digest(rebuilt.assumptions) !== digest(c.assumptions))
     problems.push("the candidate's assumptions are not what the claim map states");
   for (const line of rebuilt.missingEvidence) problems.push(line);
-  for (const source of bundle.sources) {
-    const quotes = c.claims.filter((claim) => claim.sourceId === source.id).map((claim) => claim.quote);
-    const decision = guideSourceDecision(held.get(source.id)!, now, records, quotes);
-    if (
-      decision.status !== source.status ||
-      decision.operativeTextConfirmed !== source.operativeTextConfirmed ||
-      decision.amendmentsResolved !== source.amendmentsResolved
-    )
-      problems.push(`the decision recorded for ${source.id} is not the one its amendment record supports`);
-    if (decision.status !== "approved")
-      problems.push(`${source.id} is not marked current: ${decision.reasons.join("; ")}`);
-  }
+  for (const problem of sourceDecisionProblems(bundle, held, now, records)) problems.push(problem);
   return problems;
 }
