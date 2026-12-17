@@ -45,11 +45,18 @@ import {
   formatDocumentPlainText,
   formatDocumentShareSummary,
 } from "@/lib/guided-prefill";
+import { reusableCustomerChoices, reusableIssuerSources } from "@/lib/guided-reuse";
 import { cn } from "@/lib/utils";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { DocumentEditionNotice, useDocumentEditions } from "@/components/document-edition";
 import { DocumentExports } from "@/components/document-exports";
 import { BlockEditor, SaveIndicator, type SaveState } from "@/components/document-editor-blocks";
+import {
+  ConflictNotice,
+  MobileEditorBar,
+  ReuseDetailsBar,
+  StillNeededCard,
+} from "@/components/document-editor-panels";
 import { DocumentTools } from "@/components/document-tools";
 import { ReviewMessage } from "@/components/review-message";
 import { DocPreview } from "@/components/document-preview";
@@ -186,39 +193,12 @@ export default function DocumentEditor({ id }: { id: string }) {
   const reusableSources = useMemo(() => {
     const sample = activeAnsweringRef.current;
     if (!answeringTemplateKey || !sample) return [];
-    return reusableDocCandidates
-      .map(({ doc: candidate, issuer }) => ({
-        doc: candidate,
-        details: issuer,
-        applicable: applyIssuerDetailsToGuided(sample, issuer).appliedLabels,
-      }))
-      .filter((entry) => entry.applicable.length > 0);
+    return reusableIssuerSources(sample, reusableDocCandidates);
   }, [reusableDocCandidates, answeringTemplateKey]);
   const reusableCustomers = useMemo(() => {
     const sample = activeAnsweringRef.current;
     if (!answeringTemplateKey || !sample) return [];
-    const seen = new Set<string>();
-    const out: {
-      key: string;
-      label: string;
-      details: ReturnType<typeof extractReusableCustomerDetails>;
-    }[] = [];
-    for (const { customer: details } of reusableDocCandidates) {
-      const applicable = applyCustomerDetailsToGuided(sample, details).appliedLabels;
-      const name = details.recipientName?.trim();
-      if (!applicable.length || !name) continue;
-      const key = `${name.toLowerCase()}|${(details.recipientAddress ?? "").trim().toLowerCase()}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push({
-        key,
-        label: details.recipientAddress
-          ? `${name} — ${details.recipientAddress.split("\n")[0]!.slice(0, 40)}`
-          : name,
-        details,
-      });
-    }
-    return out;
+    return reusableCustomerChoices(sample, reusableDocCandidates);
   }, [reusableDocCandidates, answeringTemplateKey]);
   const [tab, setTab] = useState<"edit" | "preview">("edit");
   const [splitPreview, setSplitPreview] = useState(false);
@@ -948,44 +928,21 @@ export default function DocumentEditor({ id }: { id: string }) {
 
       <DocumentEditionNotice edition={editions.get(id)} />
       {state === "conflict" && (
-        <Notice
-          className="no-print mt-5"
-          title={"Changed somewhere else" + (conflictRev ? " — now at version " + conflictRev : "")}
-        >
-          This document was saved in another tab or on another device after you opened it here. What you typed
-          here is still on the screen and has not been lost.
-          {conflictMessage && (
-            <p role="alert" className="mt-2">
-              {conflictMessage}
-            </p>
-          )}
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              className="btn btn-primary btn-sm"
-              disabled={resolving}
-              onClick={() => void resolveConflict("mine")}
-              data-testid="button-keep-mine"
-            >
-              Save mine as the newest version
-            </button>
-            <button
-              className="btn btn-ghost btn-sm"
-              onClick={() =>
-                ask({
-                  title: "Discard what you typed here?",
-                  body: "The newest saved version is loaded in its place. What you typed here is not kept.",
-                  keep: "Keep what I typed",
-                  confirm: "Discard mine and load the newest",
-                  run: () => void resolveConflict("theirs"),
-                })
-              }
-              disabled={resolving}
-              data-testid="button-load-theirs"
-            >
-              Discard mine and load the newest
-            </button>
-          </div>
-        </Notice>
+        <ConflictNotice
+          conflictRev={conflictRev}
+          conflictMessage={conflictMessage}
+          resolving={resolving}
+          onKeepMine={() => void resolveConflict("mine")}
+          onLoadTheirs={() =>
+            ask({
+              title: "Discard what you typed here?",
+              body: "The newest saved version is loaded in its place. What you typed here is not kept.",
+              keep: "Keep what I typed",
+              confirm: "Discard mine and load the newest",
+              run: () => void resolveConflict("theirs"),
+            })
+          }
+        />
       )}
       {!online && (
         <Notice className="no-print mt-4" title="You are offline">
@@ -1308,79 +1265,17 @@ export default function DocumentEditor({ id }: { id: string }) {
                     />
                   )}
                   {(reusableSources.length > 0 || reusableCustomers.length > 0) && !guidedError && (
-                    <div
-                      className="mb-6 grid gap-4 rounded-md border border-border bg-secondary/50 p-4"
-                      data-testid="bar-reuse-issuer"
-                    >
-                      <div>
-                        <p className="text-sm font-medium">Reuse saved details</p>
-                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                          Fill your sender details or a repeat customer from earlier documents without
-                          retyping. References, dates, and amounts stay untouched.
-                        </p>
-                      </div>
-                      {reusableSources.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-2">
-                          <label className="sr-only" htmlFor="select-reuse-issuer">
-                            Choose a previous document for sender details
-                          </label>
-                          <select
-                            id="select-reuse-issuer"
-                            className="field min-w-[12rem] flex-1 !min-h-9 !py-1.5 text-sm"
-                            value={selectedSource?.doc.id ?? ""}
-                            onChange={(e) => setReuseDocId(e.target.value)}
-                            data-testid="select-reuse-issuer"
-                          >
-                            {reusableSources.map((entry) => (
-                              <option key={entry.doc.id} value={entry.doc.id}>
-                                {entry.doc.title}
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={applySelectedIssuerDetails}
-                            data-testid="button-apply-reuse-issuer"
-                          >
-                            Fill sender details
-                          </button>
-                        </div>
-                      )}
-                      {reusableCustomers.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-2" data-testid="bar-reuse-customer">
-                          <label className="sr-only" htmlFor="select-reuse-customer">
-                            Choose a repeat customer
-                          </label>
-                          <select
-                            id="select-reuse-customer"
-                            className="field min-w-[12rem] flex-1 !min-h-9 !py-1.5 text-sm"
-                            value={selectedCustomer?.key ?? ""}
-                            onChange={(e) => setReuseCustomerKey(e.target.value)}
-                            data-testid="select-reuse-customer"
-                          >
-                            {reusableCustomers.map((entry) => (
-                              <option key={entry.key} value={entry.key}>
-                                {entry.label}
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={applySelectedCustomerDetails}
-                            data-testid="button-apply-reuse-customer"
-                          >
-                            Fill customer details
-                          </button>
-                        </div>
-                      )}
-                      {reuseNotice && (
-                        <p role="status" className="text-xs text-primary" data-testid="status-reuse-issuer">
-                          {reuseNotice}
-                        </p>
-                      )}
-                    </div>
+                    <ReuseDetailsBar
+                      sources={reusableSources}
+                      customers={reusableCustomers}
+                      selectedSource={selectedSource}
+                      selectedCustomer={selectedCustomer}
+                      onSelectSource={setReuseDocId}
+                      onSelectCustomer={setReuseCustomerKey}
+                      onApplyIssuer={applySelectedIssuerDetails}
+                      onApplyCustomer={applySelectedCustomerDetails}
+                      notice={reuseNotice}
+                    />
                   )}
                   {formAnswers ? (
                     formView && formText ? (
@@ -1679,52 +1574,7 @@ export default function DocumentEditor({ id }: { id: string }) {
         </div>
 
         <aside className="no-print grid h-fit min-w-0 gap-4">
-          <div
-            className="scroll-mt-24 rounded-md border border-border bg-card p-5"
-            id="still-needed-card"
-            data-testid="card-missing"
-          >
-            <p className="eyebrow">Still needed</p>
-            {missing.length ? (
-              <ul className="mt-3 grid gap-1.5 text-sm">
-                {missing.map((m) => (
-                  <li key={m.label}>
-                    {m.selector ? (
-                      <button
-                        type="button"
-                        className="flex w-full items-start gap-2 rounded-md text-left transition-colors hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                        onClick={() => focusEditorTarget(m.selector!)}
-                      >
-                        <span
-                          className="mt-[0.45rem] h-1.5 w-1.5 shrink-0 rounded-full bg-[hsl(var(--ochre))]"
-                          aria-hidden="true"
-                        />
-                        {m.label}
-                      </button>
-                    ) : (
-                      <span className="flex items-start gap-2">
-                        <span
-                          className="mt-[0.45rem] h-1.5 w-1.5 shrink-0 rounded-full bg-[hsl(var(--ochre))]"
-                          aria-hidden="true"
-                        />
-                        {m.label}
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-3 flex items-center gap-2 text-sm">
-                <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" /> Nothing is missing from
-                the details Valo checks. Read the whole document before you use it.
-              </p>
-            )}
-            <p className="hint mt-3">
-              {missing.length
-                ? "Select any item above to jump straight to it. A document saves with details missing; Valo fills nothing in for you."
-                : "A document saves with details missing. Valo fills nothing in for you."}
-            </p>
-          </div>
+          <StillNeededCard missing={missing} onJump={focusEditorTarget} />
           <DocumentRevisionsCard
             revisions={revs.data}
             isLoading={revs.isLoading}
@@ -1769,44 +1619,14 @@ export default function DocumentEditor({ id }: { id: string }) {
           <MakeAnother saved={doc.data} unsaved={unsaved} onSaveNow={() => saveEverything()} />
         </aside>
       </div>
-      <div
-        className="held-actions sticky bottom-[calc(env(safe-area-inset-bottom)+4.25rem)] z-20 mt-6 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2.5 shadow-[var(--shadow-md)] lg:hidden"
-        aria-label="Quick document actions"
-        data-testid="bar-mobile-editor"
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => setTab(tab === "edit" ? "preview" : "edit")}
-            data-testid="button-mobile-toggle-preview"
-          >
-            {tab === "edit" ? "Preview" : "Back to edit"}
-          </button>
-          {finDirty ? (
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={applyFinancial}
-              data-testid="button-mobile-apply-financial"
-            >
-              Apply totals
-            </button>
-          ) : state === "dirty" ? (
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => saveEverything()}
-              data-testid="button-mobile-save"
-            >
-              <Save className="h-4 w-4" aria-hidden="true" /> Save
-            </button>
-          ) : null}
-        </div>
-        <a href="#private-exports" className="btn btn-ink btn-sm" data-testid="link-mobile-export">
-          <Download className="h-4 w-4" aria-hidden="true" /> Download
-        </a>
-      </div>
+      <MobileEditorBar
+        tab={tab}
+        onToggleTab={() => setTab(tab === "edit" ? "preview" : "edit")}
+        finDirty={finDirty}
+        state={state}
+        onApplyFinancial={applyFinancial}
+        onSave={() => saveEverything()}
+      />
     </div>
   );
 }
