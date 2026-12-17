@@ -38,7 +38,7 @@ import {
   fileChecksum,
   writePrivateFile,
 } from "../../platform/valo-private-storage";
-import { syntheticDocument } from "../../lib/valo-test-fixtures";
+import { syntheticDocument } from "../../test-support/valo-test-fixtures";
 import { RENDER_VERSION, renderDocument } from "../../lib/valo-render";
 import { compileGuidedContent, emptyGuidedData } from "@workspace/valo-core/guided-runtime";
 import { GUIDED_SPECS_V1 } from "@workspace/valo-core/guided-specs";

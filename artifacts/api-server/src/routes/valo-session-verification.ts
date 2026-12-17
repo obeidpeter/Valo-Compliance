@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { reverificationError } from "@clerk/shared/authorization-errors";
 import { VerifySessionMfaResponse } from "@workspace/api-zod";
-import { verifiedStaffSession } from "../lib/valo-managed-session";
+import { verifiedStaffSession } from "../platform/valo-managed-session";
 
 /** ASVS 14.3.1: instruct the browser to drop cached responses and client storage when a session ends. */
 export function clearSessionDataHandler(_req: Request, res: Response): void {

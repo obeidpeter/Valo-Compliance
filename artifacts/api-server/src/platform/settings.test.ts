@@ -18,6 +18,8 @@ const shipped = new Set([
   "scripts/host-compatibility.ts",
   "scripts/page-timing-report.ts",
 ]);
+/** A synthetic fixture that came from lib to test-support, and is still read like the code. */
+const readFixtures = ["test-support/valo-test-fixtures.ts"];
 
 function productFiles(directory: string): string[] {
   return readdirSync(directory).flatMap((entry) => {
@@ -42,7 +44,7 @@ test("every variable product code reads is registered and only settings reads pr
   const registered = new Set([...Object.keys(SETTINGS), ...Object.keys(OTHER_PACKAGE_SETTINGS)]);
   const unregistered: string[] = [];
   const directReads: string[] = [];
-  const files = productFiles(source);
+  const files = [...productFiles(source), ...readFixtures];
   assert.ok(files.length > 150, "product files were actually scanned");
   for (const file of files) {
     const text = readFileSync(join(source, file), "utf8");

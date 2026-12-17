@@ -19,7 +19,7 @@ import {
 import { getWorkspace, resolveWorkspace, saveProfile, type WorkspaceActor } from "./valo-workspaces";
 import * as assessments from "../rules/valo-assessments";
 import * as tasks from "../tasks/valo-tasks";
-import { syntheticProfile } from "../../lib/valo-test-fixtures";
+import { syntheticProfile } from "../../test-support/valo-test-fixtures";
 
 /** A synthetic profile whose every answer to the check is given. */
 const lagos = {

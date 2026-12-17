@@ -447,7 +447,7 @@ const groups = [
   {
     ids: ["IAM-003", "SEC-001", "SEC-003", "SEC-005", "EDT-004", "PRO-003", "WRK-006", "NFR-009"],
     paths: [
-      "artifacts/api-server/src/lib/valo-site-origin.ts",
+      "artifacts/api-server/src/platform/site-origin.ts",
       "artifacts/api-server/src/modules/workspaces/valo-workspaces.ts",
       "artifacts/api-server/src/modules/documents/valo-documents.ts",
       "artifacts/api-server/src/modules/support/valo-support-tickets.ts",

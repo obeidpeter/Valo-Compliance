@@ -483,7 +483,7 @@ test(
     } = await import("@workspace/db");
     const { eq } = await import("drizzle-orm");
     const { resolveWorkspace, saveProfile } = await import("../modules/workspaces");
-    const { syntheticDocument, syntheticProfile } = await import("../lib/valo-test-fixtures");
+    const { syntheticDocument, syntheticProfile } = await import("../test-support/valo-test-fixtures");
     const { financeHeldFixture } = await import("../modules/commerce/valo-finance-test-fixture");
     const { priceOrderTerms } = await import("../modules/commerce/checkout-editions");
     const { createPrivacyCase } = await import("../modules/privacy/valo-privacy");

@@ -2,7 +2,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { createPrivacyCase } from "./valo-privacy";
 import { and, eq, desc, gt, like, sql } from "drizzle-orm";
 import { setImmediate as yieldPreparation } from "node:timers/promises";
-import { abortable } from "../../lib/valo-abort";
+import { abortable } from "./valo-abort";
 import {
   db,
   valoAccessSupport,

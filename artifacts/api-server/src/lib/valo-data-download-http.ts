@@ -2,17 +2,15 @@ import type { Request, Response } from "express";
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
-import { getAuth, clerkClient } from "@clerk/express";
+import { getAuth } from "@clerk/express";
 import { withWorkspaceDataFile } from "../modules/privacy";
-import { assertWorkspaceDownloadSession } from "./valo-download-session";
+import { assertWorkspaceDownloadSession } from "../platform/valo-download-session";
+import { clerkSessionReader } from "../platform/valo-managed-session";
 import { safeAttachmentDisposition } from "./safe-attachment";
 import type { WorkspaceActor } from "../modules/workspaces";
 
 const liveSession = async (req: Request, actor: WorkspaceActor, _phase?: "preparation" | "release") =>
-  assertWorkspaceDownloadSession(actor, getAuth(req), {
-    session: (id) => clerkClient.sessions.getSession(id),
-    user: (id) => clerkClient.users.getUser(id),
-  });
+  assertWorkspaceDownloadSession(actor, getAuth(req), clerkSessionReader);
 
 /** The override is a server-owned identity dependency for controlled HTTP tests;
  * the production route always uses the live managed-session reader above. */

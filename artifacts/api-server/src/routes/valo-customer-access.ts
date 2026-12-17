@@ -1,9 +1,8 @@
 import { createStaffRoleRouter } from "./valo-staff-roles";
 import { createOperationalAlertsRouter } from "./valo-operational-alerts";
 import { Router, type Request } from "express";
-import { verifiedStaffSession } from "../lib/valo-managed-session";
-export { makeVerifiedStaffSession } from "../lib/valo-managed-session";
-import { clientAddress } from "../lib/valo-proxy-boundary";
+import { verifiedStaffSession } from "../platform/valo-managed-session";
+import { clientAddress } from "../platform/valo-proxy-boundary";
 import { safeAttachmentDisposition } from "../lib/safe-attachment";
 import { z } from "zod";
 import {
@@ -151,7 +150,6 @@ customerAccessRouter.get("/workspace/privacy-cases/:id/result", async (req, res)
   res.json(DownloadPrivacyCaseResultResponse.parse(await privacyPreparedResult(res.locals.valoActor, id)));
 });
 export const staffOperationsRouter = Router();
-export { verifiedStaffSession };
 staffOperationsRouter.use(createStaffRoleRouter(verifiedStaffSession));
 staffOperationsRouter.use(createOperationalAlertsRouter(verifiedStaffSession));
 /** Uses the same live session/user checks but grants only original-requester

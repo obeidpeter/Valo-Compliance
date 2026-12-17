@@ -38,7 +38,7 @@ import { eq, inArray, sql } from "drizzle-orm";
 import { guardRefusal } from "../../platform/http-errors";
 import { createDocument } from "../documents";
 import { resolveWorkspace, saveProfile, authorizeWorkspaceWrite } from "../workspaces";
-import { syntheticProfile, syntheticDocument } from "../../lib/valo-test-fixtures";
+import { syntheticProfile, syntheticDocument } from "../../test-support/valo-test-fixtures";
 import {
   createPrivacyCase,
   confirmPrivacyCase,

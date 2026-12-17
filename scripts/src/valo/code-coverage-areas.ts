@@ -74,9 +74,9 @@ export const COVERAGE_AREAS = {
   auth: {
     title: "auth",
     sources: [
-      api("lib/valo-download-session.ts"),
-      api("lib/valo-managed-session.ts"),
-      api("lib/valo-proxy-boundary.ts"),
+      api("platform/valo-download-session.ts"),
+      api("platform/valo-managed-session.ts"),
+      api("platform/valo-proxy-boundary.ts"),
       api("modules/staff/valo-staff-authority.ts"),
       api("modules/staff/valo-staff-roles.ts"),
       api("middlewares/clerkProxyMiddleware.ts"),

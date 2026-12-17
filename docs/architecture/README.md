@@ -280,12 +280,13 @@ The editorial code is three modules, each depending only on the ones after it:
   database client, only when a staff request runs.
 - `modules/publication` holds the operational publication policy and its restrictions, release
   artifacts, the intake and content of original operational templates and the list of those whose
-  AI preparation is supported, their mechanical, export, rights and final checks, and the
-  publisher. The catalogue reads published content through it,
-  and it loads no AI code.
+  AI preparation is supported, their mechanical, export, rights and final checks, the sections of
+  the retained content candidates, and the publisher. The catalogue reads published content
+  through it, and it loads no AI code.
 - `modules/editorial` holds the AI pipeline and its model adapter, operational authoring and review,
   release preparation, the editorial lifecycle with its dispatch and sandbox, evaluation evidence,
-  the rule release command, and the builder of a rule for the reviewed route with its two reviews
+  the rule release command, the publication record content staff read of a content or rule version
+  (ADM-002), and the builder of a rule for the reviewed route with its two reviews
   ([the reviewed route](reviewed-route.md), part 3). It also prepares a candidate a Content editor asks for from review
   work ([the source register](source-register.md), slice 4): the review queue lives in
   `modules/sources`, which cannot import the preparers, so it takes from here which templates and
@@ -371,9 +372,10 @@ imports none of those modules.
 The store that held workspaces, documents and support tickets together is split
 ([decision 0012](decisions/0012-split-the-store.md)):
 - `modules/workspaces` holds the workspace access checks and write limits every workspace's
-  records go through, the audit trail they write, workspace resolution and the workspace with its
-  profile. Workspace resolution is the only place an identity's membership becomes a workspace
-  actor (repository rule `workspace-actor`).
+  records go through, the audit trail they write, workspace resolution, the workspace with its
+  profile and the record of a change to a workspace's optional messages. Workspace resolution is
+  the only place an identity's membership becomes a workspace actor (repository rule
+  `workspace-actor`).
 - `modules/documents` holds a workspace's business drafts, their revisions and the revision codec.
   It depends on `modules/workspaces`, never the other way.
 - Support tickets joined `modules/support` above.

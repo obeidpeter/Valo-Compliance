@@ -25,7 +25,7 @@ import {
 } from "./valo-exports";
 import { assertWordFileOpens } from "../../lib/word-file-check";
 import { financeHeldFixture } from "../commerce/valo-finance-test-fixture";
-import { syntheticDocument } from "../../lib/valo-test-fixtures";
+import { syntheticDocument } from "../../test-support/valo-test-fixtures";
 import { createReleasedTemplateDraft } from "../catalogue";
 import { templateDetailColumns } from "../../test-support/template-details";
 import { proposedFormText } from "../manual-library/form-text-maps";

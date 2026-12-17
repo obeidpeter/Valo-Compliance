@@ -12,7 +12,7 @@ import { resolveWorkspace } from "../modules/workspaces";
 import { ValoProblem } from "../platform/valo-problem";
 import { workspaceDataExport } from "../modules/privacy/valo-customer-access";
 import { makeWorkspaceDataDownloadHandler } from "./valo-data-download-http";
-import { assertWorkspaceDownloadSession } from "./valo-download-session";
+import { assertWorkspaceDownloadSession } from "../platform/valo-download-session";
 
 const deferred = () => {
   let resolve!: () => void;

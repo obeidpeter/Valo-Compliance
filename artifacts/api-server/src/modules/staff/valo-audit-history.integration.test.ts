@@ -8,7 +8,7 @@ import { GetAuditHistoryResponse } from "@workspace/api-zod";
 import { AUDIT_HISTORY_PAGE_SIZE, auditHistory, type AuditHistoryKind } from "./valo-audit-history";
 import { countHistories } from "../operations";
 import { createStaffRoleRouter } from "../../routes/valo-staff-roles";
-import { makeVerifiedStaffSession } from "../../lib/valo-managed-session";
+import { makeVerifiedStaffSession } from "../../platform/valo-managed-session";
 import { onError } from "../../platform/http-errors";
 
 const KINDS: AuditHistoryKind[] = ["access", "safety", "prices", "refunds", "counts"];

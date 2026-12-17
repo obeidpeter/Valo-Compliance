@@ -1075,7 +1075,7 @@
       "control": "Every change must come from the trusted site's exact origin, which the server's settings name; any other is refused and saves nothing, even for staff who hold the route's role.",
       "code": [
         "artifacts/api-server/src/middlewares/valo-identity.ts#sameOriginMutation",
-        "artifacts/api-server/src/lib/valo-site-origin.ts"
+        "artifacts/api-server/src/platform/site-origin.ts"
       ],
       "tests": [
         {
@@ -1230,7 +1230,7 @@
       ],
       "control": "A forwarded address is believed only from proxies the settings name, walking back from the socket and stopping at the first untrusted hop, and a page render's visitor only from this machine's own web server.",
       "code": [
-        "artifacts/api-server/src/lib/valo-proxy-boundary.ts#clientAddress",
+        "artifacts/api-server/src/platform/valo-proxy-boundary.ts#clientAddress",
         "artifacts/api-server/src/middlewares/valo-quota.ts#pageRenderVisitor"
       ],
       "tests": [
@@ -1516,7 +1516,7 @@
       "code": [
         "docs/valo/security-controls-reference.md",
         "artifacts/api-server/src/platform/session-verification.ts",
-        "artifacts/api-server/src/lib/valo-managed-session.ts"
+        "artifacts/api-server/src/platform/valo-managed-session.ts"
       ],
       "tests": [
         {
@@ -1691,7 +1691,7 @@
       ],
       "control": "Staff routes need both of a staff account's factors, verified within a fixed time.",
       "code": [
-        "artifacts/api-server/src/lib/valo-managed-session.ts"
+        "artifacts/api-server/src/platform/valo-managed-session.ts"
       ],
       "tests": [
         {
@@ -1898,7 +1898,7 @@
       ],
       "control": "Staff routes read the factor verification age the provider puts in the session, and refuse one that is missing, malformed, in the future or too old.",
       "code": [
-        "artifacts/api-server/src/lib/valo-managed-session.ts"
+        "artifacts/api-server/src/platform/valo-managed-session.ts"
       ],
       "tests": [
         {
@@ -2202,7 +2202,7 @@
       "control": "Each staff route needs its own role and refuses an account without an active assignment before reading its input; finance, privacy, content, support and the system operator each reach only their own.",
       "code": [
         "artifacts/api-server/src/modules/staff",
-        "artifacts/api-server/src/lib/valo-managed-session.ts"
+        "artifacts/api-server/src/platform/valo-managed-session.ts"
       ],
       "tests": [
         {
@@ -3761,7 +3761,7 @@
       ],
       "control": "The caller's address is taken only from proxies the settings trust, and a page render's visitor only from this machine's own web server, so limits and records count the real caller.",
       "code": [
-        "artifacts/api-server/src/lib/valo-proxy-boundary.ts#clientAddress",
+        "artifacts/api-server/src/platform/valo-proxy-boundary.ts#clientAddress",
         "artifacts/api-server/src/middlewares/valo-quota.ts#pageRenderVisitor"
       ],
       "tests": [

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test, { beforeEach, afterEach, type TestContext } from "node:test";
 import { baselineTemplates, coveragePlan, digest, sha256 } from "@workspace/valo-core";
-import { industryDraftPath, originalProvenanceNote } from "../lib/retained-content-sections";
+import { industryDraftPath, originalProvenanceNote } from "../modules/publication/retained-content-sections";
 import { prepareIndustryReviewPacket } from "../modules/publication";
 import { runIndustryGuideReviews } from "./industry-guide-reviews";
 

@@ -14,7 +14,7 @@ import {
 } from "@workspace/api-zod";
 import { ListPrivacyCasesResponse, GetPrivacyCaseResponse } from "@workspace/api-zod";
 import { z } from "zod";
-import { syntheticDocument } from "../lib/valo-test-fixtures";
+import { syntheticDocument } from "../test-support/valo-test-fixtures";
 import { synchronizeFinancialBlocks } from "@workspace/valo-core/money";
 import { runGuidedCustomerJourneys } from "./customer-guided-journeys";
 import { deletePrivateFile } from "../platform/valo-private-storage";

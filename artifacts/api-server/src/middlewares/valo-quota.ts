@@ -7,7 +7,7 @@ import {
   schedulePurgeExpiredQuotaBuckets,
   quotaSubjectHash,
 } from "../lib/valo-quota";
-import { clientAddress } from "../lib/valo-proxy-boundary";
+import { clientAddress } from "../platform/valo-proxy-boundary";
 import { setting } from "../platform/settings";
 
 const loopback = (address: string) => address === "::1" || /^(?:::ffff:)?127(?:\.\d{1,3}){3}$/.test(address);

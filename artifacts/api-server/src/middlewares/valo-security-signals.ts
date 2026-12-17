@@ -6,7 +6,7 @@ import {
   securitySubjectHash,
   type SecuritySignalKind,
 } from "../lib/valo-security-signals";
-import { clientAddress } from "../lib/valo-proxy-boundary";
+import { clientAddress } from "../platform/valo-proxy-boundary";
 import { setting } from "../platform/settings";
 import { pageRenderVisitor } from "./valo-quota";
 

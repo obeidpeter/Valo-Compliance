@@ -19,7 +19,7 @@ import * as assessments from "../modules/rules";
 import * as tasks from "../modules/tasks";
 import { consumeQuota } from "../lib/valo-quota";
 import { quotaSubjectHash } from "../lib/valo-quota-policy";
-import { clientAddress } from "../lib/valo-proxy-boundary";
+import { clientAddress } from "../platform/valo-proxy-boundary";
 import { setting } from "../platform/settings";
 import { sameOriginMutation } from "../middlewares/valo-identity";
 const router = Router();

@@ -17,7 +17,7 @@ import { createDocument } from "../documents";
 import { actOnManualRevision, holdManualEntry, saveManualDraft } from "../manual-library";
 import { decideOwnerGuidance } from "../manual-guidance";
 import { resolveWorkspace } from "../workspaces";
-import { syntheticDocument } from "../../lib/valo-test-fixtures";
+import { syntheticDocument } from "../../test-support/valo-test-fixtures";
 import { draftSynthetic } from "../../test-support/drafted-content";
 import { templateDetails, withdrawalReason } from "../../test-support/template-details";
 

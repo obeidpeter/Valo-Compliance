@@ -36,7 +36,7 @@ import {
 import { cleanupWorkspaceExports, workspaceExportScratch } from "./valo-workspace-export-jobs";
 import { createDocument } from "../documents";
 import { resolveWorkspace, saveProfile } from "../workspaces";
-import { syntheticDocument, syntheticProfile } from "../../lib/valo-test-fixtures";
+import { syntheticDocument, syntheticProfile } from "../../test-support/valo-test-fixtures";
 import { RENDER_VERSION } from "../../lib/valo-render";
 import { createPrivacyCase, confirmPrivacyCase, simpleStaffPrivacyAction } from "./valo-privacy";
 import {

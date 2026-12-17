@@ -1,6 +1,6 @@
 import type { db } from "@workspace/db";
 import { privacyNotice } from "@workspace/valo-core/privacy-notice";
-import { ValoProblem } from "../platform/valo-problem";
+import { ValoProblem } from "../../platform/valo-problem";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 

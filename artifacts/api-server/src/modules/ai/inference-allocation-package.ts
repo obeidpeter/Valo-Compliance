@@ -20,15 +20,13 @@ import type { InferenceBudgetStore } from "./inference-budget-store";
 import { assertCapability } from "../../platform/profile-capabilities";
 import {
   industryDraftPath,
-  practicalDraftPath,
-  retainedContentSections,
-  type NamedContentSection,
-} from "../../lib/retained-content-sections";
-import {
   mappedGuideIds,
   mappedLawTemplateIds,
   operationalInferenceTemplateIds,
+  practicalDraftPath,
+  retainedContentSections,
   supportsOperationalInferenceTemplate,
+  type NamedContentSection,
 } from "../publication";
 const root = resolve(import.meta.dirname, "../../../../..");
 const sha = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");

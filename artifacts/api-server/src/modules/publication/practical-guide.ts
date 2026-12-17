@@ -11,7 +11,7 @@ import {
 import { guidanceReleaseDocument } from "./guidance-document";
 import { operationalPolicy, publicationWorkspaceRoot } from "./operational-policy";
 import type { OperationalProvenance } from "./operational-content";
-import { originalProvenanceNote, practicalDraftPath } from "../../lib/retained-content-sections";
+import { originalProvenanceNote, practicalDraftPath } from "./retained-content-sections";
 
 export const practicalSourcePath = practicalDraftPath;
 export const practicalProvenancePath = originalProvenanceNote.path;

@@ -5,7 +5,7 @@ import {
   RecordOwnerPriceResponse,
 } from "@workspace/api-zod";
 import { sameOriginMutation } from "../middlewares/valo-identity";
-import { verifiedStaffSession } from "./valo-customer-access";
+import { verifiedStaffSession } from "../platform/valo-managed-session";
 import { ownerPrices, previewOwnerPrice, recordOwnerPrice } from "../modules/commerce";
 import type { StaffActor } from "../modules/staff";
 

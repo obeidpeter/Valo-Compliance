@@ -1,7 +1,7 @@
 import { clerkClient, getAuth } from "@clerk/express";
 import type { Request } from "express";
-import { ValoProblem } from "../platform/valo-problem";
-import { admitsIdentity } from "../platform/synthetic-identities";
+import { ValoProblem } from "./valo-problem";
+import { admitsIdentity } from "./synthetic-identities";
 
 export type ManagedSessionDependencies = {
   auth: (req: Request) => {
@@ -41,10 +41,16 @@ export type VerifiedStaffActor = {
   recentMfa: boolean;
 };
 
+/** Reads a session and its user from Clerk each time it is asked. The staff, customer and download
+ * session checks all read through it. */
+export const clerkSessionReader = {
+  session: (id: string) => clerkClient.sessions.getSession(id),
+  user: (id: string) => clerkClient.users.getUser(id),
+};
+
 const defaultManagedSessionDependencies: ManagedSessionDependencies = {
   auth: getAuth,
-  session: (id) => clerkClient.sessions.getSession(id),
-  user: (id) => clerkClient.users.getUser(id),
+  ...clerkSessionReader,
 };
 
 export function makeVerifiedStaffSession(

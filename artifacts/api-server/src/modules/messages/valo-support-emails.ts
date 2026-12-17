@@ -10,7 +10,7 @@ import {
   type ValoSupportEmail,
 } from "@workspace/db";
 import { sha256 } from "@workspace/valo-core";
-import { trustedSiteOrigin } from "../../lib/valo-site-origin";
+import { trustedSiteOrigin } from "../../platform/site-origin";
 import { environment } from "../../platform/settings";
 import { ENQUIRY_WAIT_HOURS } from "../operations";
 import { activeStaffAssignment } from "../staff";

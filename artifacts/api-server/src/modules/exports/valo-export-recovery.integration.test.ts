@@ -33,7 +33,7 @@ import {
   EXPORT_QUEUED_STALE_MS,
 } from "./valo-export-recovery";
 import { deletePrivateFile, readPrivateFile, writePrivateFile } from "../../platform/valo-private-storage";
-import { syntheticDocument } from "../../lib/valo-test-fixtures";
+import { syntheticDocument } from "../../test-support/valo-test-fixtures";
 
 const enabled = process.env.VALO_RUN_EXPORT_CRASH_TESTS === "synthetic-development-only";
 const storage =

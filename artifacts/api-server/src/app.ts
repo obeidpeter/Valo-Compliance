@@ -4,7 +4,6 @@ import { requestComplexityLimit } from "./platform/request-complexity";
 import { notFound, onError } from "./platform/http-errors";
 import { securityHeaders } from "./platform/security-headers";
 import { productionGate } from "./platform/production-gate";
-export { onError } from "./platform/http-errors";
 import { CLERK_PROXY_PATH, clerkProxyMiddleware } from "./middlewares/clerkProxyMiddleware";
 import { identityMiddleware } from "./middlewares/identity";
 import valoRouter from "./routes/valo";
@@ -17,7 +16,7 @@ import { emailWebhookRouter } from "./routes/valo-email-webhook";
 import { oneClickUnsubscribeRouter } from "./routes/valo-unsubscribe";
 import { securitySignals } from "./middlewares/valo-security-signals";
 import { requestCounting } from "./middlewares/valo-request-counts";
-import { configureProxyBoundary } from "./lib/valo-proxy-boundary";
+import { configureProxyBoundary } from "./platform/valo-proxy-boundary";
 
 const app: Express = express();
 configureProxyBoundary(app);

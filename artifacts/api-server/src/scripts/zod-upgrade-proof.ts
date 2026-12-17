@@ -7,7 +7,7 @@ import { db, pool, valoDocumentRevisions } from "@workspace/db";
 import { synchronizeFinancialBlocks } from "@workspace/valo-core/money";
 import { documentInput, profileInput } from "../lib/valo-validation";
 import { serializeRevisionV1 } from "../modules/documents";
-import { syntheticDocument } from "../lib/valo-test-fixtures";
+import { syntheticDocument } from "../test-support/valo-test-fixtures";
 import { createDocument } from "../modules/documents";
 import { resolveWorkspace } from "../modules/workspaces";
 import { requestExport, getExport, downloadExport } from "../modules/exports";

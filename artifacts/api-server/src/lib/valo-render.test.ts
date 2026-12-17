@@ -12,7 +12,7 @@ import {
   RENDER_VERSION,
   type PrintedBlock,
 } from "./valo-render";
-import { syntheticDocument } from "./valo-test-fixtures";
+import { syntheticDocument } from "../test-support/valo-test-fixtures";
 import { completeGuidedTestData } from "./valo-guided-test-fixtures";
 import { readerContainsText } from "./valo-reader-checks";
 import { createHash } from "node:crypto";

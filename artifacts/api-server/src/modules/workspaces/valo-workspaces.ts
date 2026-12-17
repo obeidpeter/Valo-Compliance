@@ -11,7 +11,7 @@ import { ValoProblem } from "../../platform/valo-problem";
 import { privacyIdentityHashes } from "../../lib/valo-privacy-keys";
 import { workspaceActorFromMembership, type WorkspaceActor } from "../../platform/workspace-context";
 import { singleRow } from "../../platform/rows";
-import { recordConsentChange } from "../../lib/consent-changes";
+import { recordConsentChange } from "./consent-changes";
 export type { WorkspaceActor };
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 /** Read authorization must not retain a membership SHARE lock during a long

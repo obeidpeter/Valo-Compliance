@@ -1,5 +1,5 @@
 import { Router, type Request } from "express";
-import { getAuth, clerkClient } from "@clerk/express";
+import { getAuth } from "@clerk/express";
 import { z } from "zod";
 import { createReadStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
@@ -12,7 +12,8 @@ import {
   RetryWorkspaceDataExportResponse,
 } from "@workspace/api-zod";
 import { sameOriginMutation } from "../middlewares/valo-identity";
-import { assertWorkspaceDownloadSession } from "./valo-download-session";
+import { assertWorkspaceDownloadSession } from "../platform/valo-download-session";
+import { clerkSessionReader } from "../platform/valo-managed-session";
 import { safeAttachmentDisposition } from "./safe-attachment";
 import {
   createWorkspaceExport,
@@ -28,10 +29,7 @@ import type { WorkspaceActor } from "../modules/workspaces";
 import { ValoProblem } from "../platform/valo-problem";
 import { assertApplicationRuntime } from "../platform/valo-runtime-activation";
 const live = async (req: Request, actor: WorkspaceActor) =>
-  assertWorkspaceDownloadSession(actor, getAuth(req), {
-    session: (id) => clerkClient.sessions.getSession(id),
-    user: (id) => clerkClient.users.getUser(id),
-  });
+  assertWorkspaceDownloadSession(actor, getAuth(req), clerkSessionReader);
 /** Dependencies are server-owned. HTTP input never supplies authorization or storage. */
 export function makeWorkspaceExportRouter(
   verify: typeof live = live,

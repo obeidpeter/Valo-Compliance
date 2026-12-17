@@ -1,5 +1,5 @@
-import { ValoProblem } from "../platform/valo-problem";
-import { admitsIdentity } from "../platform/synthetic-identities";
+import { ValoProblem } from "./valo-problem";
+import { admitsIdentity } from "./synthetic-identities";
 
 type DownloadIdentity = { identityId: string; workspaceId: string };
 type DownloadClaims = { userId: string | null; sessionId: string | null };
