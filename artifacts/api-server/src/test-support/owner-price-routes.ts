@@ -8,15 +8,9 @@ import {
   RecordOwnerPriceResponse,
 } from "@workspace/api-zod";
 import { wordFromText } from "../modules/manual-library/files";
+import type { RouteCall } from "./route-call";
 import { grantSyntheticOwner } from "./synthetic-owner";
 import { libraryAction, templateDetails } from "./template-details";
-
-type Call = (
-  path: string,
-  body?: unknown,
-  actor?: string,
-  headers?: Record<string, string>,
-) => Promise<Response>;
 
 /**
  * The owner's price screen (docs/architecture/commercial-settings.md, slice 1; ADM-006) over HTTP:
@@ -27,7 +21,7 @@ type Call = (
  * with the same terms and approval reference, and the price in effect then closes; one that does not
  * carry leaves the new edition unpriced.
  */
-export async function exerciseOwnerPriceRoutes(call: Call, editor: string) {
+export async function exerciseOwnerPriceRoutes(call: RouteCall, editor: string) {
   const { db, runInWorkspaceScope, valoOrders, valoPriceChanges, valoPrices } = await import("@workspace/db");
   const { resolveWorkspace } = await import("../modules/workspaces");
   const { createOrder } = await import("../modules/commerce");

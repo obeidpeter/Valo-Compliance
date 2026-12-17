@@ -8,17 +8,11 @@ import {
 } from "@workspace/api-zod";
 import { eq } from "drizzle-orm";
 import { deadlinesSql, reviewWindow, type Deadline } from "../lib/maintenance-report";
+import type { RouteCall } from "./route-call";
 import { grantSyntheticOwner } from "./synthetic-owner";
 
-type Call = (
-  path: string,
-  body?: unknown,
-  actor?: string,
-  headers?: Record<string, string>,
-) => Promise<Response>;
-
 /** Synthetic inputs for the HTTP release boundary. Provider access is unnecessary for this test. */
-export async function exerciseManualRegulatoryOwner(call: Call, editor: string) {
+export async function exerciseManualRegulatoryOwner(call: RouteCall, editor: string) {
   const { db, pool, valoManualRegulatoryChecks: checks } = await import("@workspace/db");
   const id = randomUUID(),
     title = "Synthetic source sign-off " + id,

@@ -6,14 +6,8 @@ import {
   PreviewOwnerSettingResponse,
   RecordOwnerSettingResponse,
 } from "@workspace/api-zod";
+import type { RouteCall } from "./route-call";
 import { grantSyntheticOwner } from "./synthetic-owner";
-
-type Call = (
-  path: string,
-  body?: unknown,
-  actor?: string,
-  headers?: Record<string, string>,
-) => Promise<Response>;
 
 /**
  * The owner's commercial settings (docs/architecture/commercial-settings.md, slice 3; ADM-006) over
@@ -22,7 +16,7 @@ type Call = (
  * when a new one starts, and the change log keeps both; and a customer request reads the value in
  * effect. The drafting allowance ends as its default, so the database's later tests read today's value.
  */
-export async function exerciseOwnerSettingRoutes(call: Call, editor: string) {
+export async function exerciseOwnerSettingRoutes(call: RouteCall, editor: string) {
   const {
     db,
     runInWorkspaceScope,

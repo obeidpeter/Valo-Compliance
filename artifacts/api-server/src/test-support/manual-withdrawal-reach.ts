@@ -3,9 +3,9 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { GetManualLibraryRevisionResponse } from "@workspace/api-zod";
 import { wordFromText } from "../modules/manual-library/files";
+import type { RouteCall } from "./route-call";
 import { libraryAction, templateDetails } from "./template-details";
 
-type Call = (path: string, body?: unknown, actor?: string) => Promise<Response>;
 type Kind = "template" | "premium_template" | "practical_guide";
 
 /**
@@ -15,7 +15,7 @@ type Kind = "template" | "premium_template" | "practical_guide";
  * reach exactly those workspaces, and the withdrawn edition says how many were told. A guide has no buyers
  * or documents, and shows no counts.
  */
-export async function exerciseWithdrawalReach(call: Call, editor: string) {
+export async function exerciseWithdrawalReach(call: RouteCall, editor: string) {
   const { db, valoOrders, valoPrices, runInWorkspaceScope } = await import("@workspace/db");
   const { resolveWorkspace } = await import("../modules/workspaces");
   const { createReleasedTemplateDraft } = await import("../modules/catalogue");

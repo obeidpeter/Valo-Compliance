@@ -11,15 +11,9 @@ import {
 import type { ValoOrderLine } from "@workspace/db";
 import { wordFromText } from "../modules/manual-library/files";
 import { withStandInPaystack } from "./manual-premium-template";
+import type { RouteCall } from "./route-call";
 import { grantSyntheticOwner } from "./synthetic-owner";
 import { libraryAction, templateDetails } from "./template-details";
-
-type Call = (
-  path: string,
-  body?: unknown,
-  actor?: string,
-  headers?: Record<string, string>,
-) => Promise<Response>;
 
 /**
  * Buying a bundle (docs/architecture/commercial-settings.md, slice 4c; ADM-006, PAY-005) against the real
@@ -36,7 +30,7 @@ type Call = (
  * PAY-007 (docs/architecture/reconciliation.md, slice 1): and the daily check's look at a paid order finds
  * the grant of each edition a bundle's order names.
  */
-export async function exerciseBundlePurchase(call: Call, editor: string) {
+export async function exerciseBundlePurchase(call: RouteCall, editor: string) {
   const { db, runInWorkspaceScope, valoBundles, valoEntitlements, valoOrders } =
     await import("@workspace/db");
   const { resolveWorkspace } = await import("../modules/workspaces");

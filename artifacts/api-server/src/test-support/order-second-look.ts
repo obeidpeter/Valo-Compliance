@@ -8,14 +8,8 @@ import {
 } from "@workspace/api-zod";
 import { wordFromText } from "../modules/manual-library/files";
 import { withStandInPaystack } from "./manual-premium-template";
+import type { RouteCall } from "./route-call";
 import { libraryAction, templateDetails } from "./template-details";
-
-type Call = (
-  path: string,
-  body?: unknown,
-  actor?: string,
-  headers?: Record<string, string>,
-) => Promise<Response>;
 
 const UNASKED =
   "Paystack could not be asked about your earlier order just now, so nothing new was started. Try again in a few minutes.";
@@ -28,7 +22,7 @@ const ON_RECORD =
  * abandoned or failed. One paid since is settled, and nothing more is made or started. Through the API,
  * with Paystack stood in for: no request leaves this process.
  */
-export async function exerciseSecondLook(call: Call, editor: string) {
+export async function exerciseSecondLook(call: RouteCall, editor: string) {
   const { db, valoEntitlements, valoOrders, valoPrices } = await import("@workspace/db");
   const { resolveWorkspace } = await import("../modules/workspaces");
   const run = randomUUID();

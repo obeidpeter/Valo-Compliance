@@ -3,15 +3,14 @@ import { randomUUID } from "node:crypto";
 import { asc, eq } from "drizzle-orm";
 import { GetManualLibraryRevisionResponse, GetReleasedTemplateResponse } from "@workspace/api-zod";
 import { wordFromText } from "../modules/manual-library/files";
+import type { RouteCall } from "./route-call";
 import { libraryAction, templateDetails } from "./template-details";
-
-type Call = (path: string, body?: unknown, actor?: string) => Promise<Response>;
 
 /**
  * The price command (step 5 of the content and speed plan) against a premium template an editor
  * published through the staff library, with synthetic terms and a synthetic approval.
  */
-export async function exercisePremiumPriceCommand(call: Call, editor: string) {
+export async function exercisePremiumPriceCommand(call: RouteCall, editor: string) {
   const { db, valoPriceChanges, valoPrices } = await import("@workspace/db");
   const { premiumPriceStatus, premiumPriceTerms, premiumPriceTermsId, recordPremiumPrice } =
     await import("../modules/commerce");

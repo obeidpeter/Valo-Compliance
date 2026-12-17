@@ -2,14 +2,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { ListOwnerRulesResponse } from "@workspace/api-zod";
 import { ownerConfirmedChecks } from "@workspace/valo-core";
+import type { RouteCall } from "./route-call";
 import { grantSyntheticOwner } from "./synthetic-owner";
-
-type Call = (
-  path: string,
-  body?: unknown,
-  actor?: string,
-  headers?: Record<string, string>,
-) => Promise<Response>;
 
 /**
  * The checker rule sign-off routes behind the staff gate (decision 0020): only the recently verified
@@ -18,7 +12,7 @@ type Call = (
  * sources, so none can be signed through the routes here; the service's own test signs synthetic
  * rules.
  */
-export async function exerciseOwnerRuleRoutes(call: Call, editor: string) {
+export async function exerciseOwnerRuleRoutes(call: RouteCall, editor: string) {
   const { owner, system, revoke } = await grantSyntheticOwner({
     id: randomUUID(),
     ownerPrefix: "synthetic-rule-route-owner-",

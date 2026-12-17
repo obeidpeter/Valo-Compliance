@@ -9,16 +9,15 @@ import {
   RecordManualLibraryReviewResponse,
 } from "@workspace/api-zod";
 import { wordFromText } from "../modules/manual-library/files";
+import type { RouteCall } from "./route-call";
 import { templateDetails } from "./template-details";
-
-type Call = (path: string, body?: unknown, actor?: string) => Promise<Response>;
 
 /**
  * Keeping published guidance current, slice 2 (EDP-011): a premium template overdue for its review is
  * neither offered, ordered nor priced, while a workspace whose payment for it is verified downloads its
  * file and finds it among its purchases. Once a Content editor records a review, it is offered again.
  */
-export async function exerciseOverduePremiumTemplate(call: Call, editor: string) {
+export async function exerciseOverduePremiumTemplate(call: RouteCall, editor: string) {
   const { db, valoManualLibrary, valoOrders, valoPrices, runInWorkspaceScope } =
     await import("@workspace/db");
   const { resolveWorkspace } = await import("../modules/workspaces");

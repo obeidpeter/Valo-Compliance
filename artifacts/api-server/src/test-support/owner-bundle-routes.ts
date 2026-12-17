@@ -8,15 +8,9 @@ import {
   RecordOwnerBundleResponse,
 } from "@workspace/api-zod";
 import { wordFromText } from "../modules/manual-library/files";
+import type { RouteCall } from "./route-call";
 import { grantSyntheticOwner } from "./synthetic-owner";
 import { libraryAction, templateDetails } from "./template-details";
-
-type Call = (
-  path: string,
-  body?: unknown,
-  actor?: string,
-  headers?: Record<string, string>,
-) => Promise<Response>;
 
 /**
  * The owner's bundles (docs/architecture/commercial-settings.md, slice 4b; ADM-006) over HTTP: only the
@@ -25,7 +19,7 @@ type Call = (
  * preview's checksum of exactly those terms; and the next version closes the open one when it starts, once,
  * while the earlier version keeps its terms and the change log keeps both.
  */
-export async function exerciseOwnerBundleRoutes(call: Call, editor: string) {
+export async function exerciseOwnerBundleRoutes(call: RouteCall, editor: string) {
   const { db, valoBundleChanges, valoBundles } = await import("@workspace/db");
   const id = randomUUID();
   const { owner, system, revoke } = await grantSyntheticOwner({
