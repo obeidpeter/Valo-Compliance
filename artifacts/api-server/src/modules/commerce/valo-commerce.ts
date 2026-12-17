@@ -61,6 +61,7 @@ import {
   orderLineEditions,
   priceOrderTerms,
   verifiedEditions,
+  type OrderOffer,
 } from "./checkout-editions";
 import { bundleForOrder, bundleOffers } from "./bundle-orders";
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -504,6 +505,108 @@ export async function createOrder(actor: WorkspaceActor, raw: unknown) {
   const offer = (await commercialCatalogue()).offers.find((entry) => entry.product.id === priceId);
   return afterALookAtEndedOrders(actor, (looked) => priceOrder(actor, { ...input, priceId }, offer, looked));
 }
+/** What a buyer accepted with a new order's request: its key, the licence and the access rule. */
+type OrderRequest = {
+  requestKey: string;
+  acceptedLicenceVersion: string;
+  acceptedCarriesToLaterEditions: boolean;
+};
+/** A new order's price or bundle version, as placeOrder takes it, with the words its refusals use. */
+type OrderToPlace = {
+  licenceVersion: string;
+  /** The editions the order grants. */
+  editions: string[];
+  /** The price or the bundle version an open order for those editions is looked for under. */
+  match: OrderOffer;
+  /** Whether an open order for those editions is for this price or bundle version. */
+  sameOffer: (existing: typeof valoOrders.$inferSelect) => boolean;
+  /** The refusal while the workspace holds one of those editions. */
+  heldMessage: string;
+  /** The refusal while an open order on other terms covers one of them. */
+  earlierMessage: string;
+  /** The order's terms, from the price book. */
+  terms: () => ReturnType<typeof priceOrderTerms> | ReturnType<typeof bundleOrderTerms>;
+};
+/**
+ * The order the workspace made earlier with this request key, shown again when the request makes the same
+ * choice and refused when it makes another; none when the key is new.
+ */
+async function replayedOrder(
+  tx: Tx,
+  actor: WorkspaceActor,
+  input: OrderRequest,
+  sameChoice: (old: typeof valoOrders.$inferSelect) => boolean,
+) {
+  const [old] = await tx
+    .select()
+    .from(valoOrders)
+    .where(and(eq(valoOrders.workspaceId, actor.workspaceId), eq(valoOrders.requestKey, input.requestKey)));
+  if (!old) return null;
+  await authorizeWorkspaceWrite(tx, actor);
+  if (
+    !sameChoice(old) ||
+    old.line.licenceVersion !== input.acceptedLicenceVersion ||
+    (old.carriesToLaterEditions ?? true) !== input.acceptedCarriesToLaterEditions
+  )
+    throw new ValoProblem(
+      409,
+      "This request key belongs to another choice. Your original order is unchanged.",
+    );
+  return presentOrder(tx, old);
+}
+/**
+ * The steps a template's order and a bundle's take, in this order, once the price or the bundle version has
+ * been read and checked: the licence and the access rule the buyer accepted, the editions the workspace
+ * already holds, an open order for them, the earlier orders for them that ended (endedOrdersLookedAt), the
+ * workspace's limit, and then the order, made from the price book's terms, and its audit.
+ */
+async function placeOrder(
+  tx: Tx,
+  actor: WorkspaceActor,
+  input: OrderRequest,
+  carries: boolean,
+  offer: OrderToPlace,
+  looked: boolean,
+) {
+  if (input.acceptedLicenceVersion !== offer.licenceVersion)
+    throw new ValoProblem(409, "The licence changed. Review the current licence before continuing.");
+  if (input.acceptedCarriesToLaterEditions !== carries)
+    throw new ValoProblem(
+      409,
+      "What a purchase includes has changed. Review it before continuing. No order was created.",
+    );
+  if (await holdsAny(tx, actor, offer.editions)) throw new ValoProblem(409, offer.heldMessage);
+  const existing = await openEditionOrder(tx, actor, offer.editions, offer.match);
+  if (existing) {
+    if (
+      !offer.sameOffer(existing) ||
+      existing.line.licenceVersion !== input.acceptedLicenceVersion ||
+      (existing.carriesToLaterEditions ?? true) !== carries
+    )
+      throw new ValoProblem(409, offer.earlierMessage);
+    return presentOrder(tx, existing);
+  }
+  await endedOrdersLookedAt(tx, actor, offer.editions, looked);
+  await limit(tx, actor);
+  const id = randomUUID();
+  const order = singleRow(
+    await tx
+      .insert(valoOrders)
+      .values({
+        id,
+        workspaceId: actor.workspaceId,
+        requestedBy: actor.identityId,
+        requestKey: input.requestKey,
+        reference: `${!testOrders() ? "valo" : "valo-test"}-${id}`,
+        ...offer.terms(),
+        // The database refuses any rule but the one in effect, which this transaction holds.
+        carriesToLaterEditions: carries,
+      })
+      .returning(),
+  );
+  await audit(tx, actor.workspaceId, actor.identityId, "order.created", id);
+  return presentOrder(tx, order);
+}
 /** A template's order, made in one transaction from the price book: see createOrder. */
 async function priceOrder(
   actor: WorkspaceActor,
@@ -524,23 +627,8 @@ async function priceOrder(
     // The access rule a new order records (docs/architecture/commercial-settings.md, slice 3b), held to the
     // end of this transaction: the buyer accepted it, and the database records the same rule on the order.
     const carries = await commercialSettingChoice(tx, "purchase_carries_to_later_editions", { hold: true });
-    const [old] = await tx
-      .select()
-      .from(valoOrders)
-      .where(and(eq(valoOrders.workspaceId, actor.workspaceId), eq(valoOrders.requestKey, input.requestKey)));
-    if (old) {
-      await authorizeWorkspaceWrite(tx, actor);
-      if (
-        old.priceId !== priceId ||
-        old.line.licenceVersion !== input.acceptedLicenceVersion ||
-        (old.carriesToLaterEditions ?? true) !== input.acceptedCarriesToLaterEditions
-      )
-        throw new ValoProblem(
-          409,
-          "This request key belongs to another choice. Your original order is unchanged.",
-        );
-      return presentOrder(tx, old);
-    }
+    const replayed = await replayedOrder(tx, actor, input, (old) => old.priceId === priceId);
+    if (replayed) return replayed;
     const [price] = await tx.select().from(valoPrices).where(eq(valoPrices.id, priceId)).for("share");
     await authorizeWorkspaceWrite(tx, actor);
     if (
@@ -566,54 +654,23 @@ async function priceOrder(
       if (heldImpact.rows.length)
         throw new ValoProblem(409, "This template version is no longer available for purchase.");
     }
-    if (input.acceptedLicenceVersion !== price.licenceVersion)
-      throw new ValoProblem(409, "The licence changed. Review the current licence before continuing.");
-    if (input.acceptedCarriesToLaterEditions !== carries)
-      throw new ValoProblem(
-        409,
-        "What a purchase includes has changed. Review it before continuing. No order was created.",
-      );
-    if (await holdsAny(tx, actor, [price.contentVersionId]))
-      throw new ValoProblem(
-        409,
-        "A payment for this edition is already on record. Check your purchases before paying again.",
-      );
-    const existing = await openEditionOrder(tx, actor, [price.contentVersionId], {
-      priceId: price.id,
-      bundleId: null,
-    });
-    if (existing) {
-      if (
-        existing.priceId !== price.id ||
-        existing.line.licenceVersion !== input.acceptedLicenceVersion ||
-        (existing.carriesToLaterEditions ?? true) !== carries
-      )
-        throw new ValoProblem(
-          409,
-          "An earlier order for this edition has different terms. Check it in your purchases.",
-        );
-      return presentOrder(tx, existing);
-    }
-    await endedOrdersLookedAt(tx, actor, [price.contentVersionId], looked);
-    await limit(tx, actor);
-    const id = randomUUID();
-    const order = singleRow(
-      await tx
-        .insert(valoOrders)
-        .values({
-          id,
-          workspaceId: actor.workspaceId,
-          requestedBy: actor.identityId,
-          requestKey: input.requestKey,
-          reference: `${!testOrders() ? "valo" : "valo-test"}-${id}`,
-          ...priceOrderTerms(price),
-          // The database refuses any rule but the one in effect, which this transaction holds.
-          carriesToLaterEditions: carries,
-        })
-        .returning(),
+    return placeOrder(
+      tx,
+      actor,
+      input,
+      carries,
+      {
+        licenceVersion: price.licenceVersion,
+        editions: [price.contentVersionId],
+        match: { priceId: price.id, bundleId: null },
+        sameOffer: (existing) => existing.priceId === price.id,
+        heldMessage:
+          "A payment for this edition is already on record. Check your purchases before paying again.",
+        earlierMessage: "An earlier order for this edition has different terms. Check it in your purchases.",
+        terms: () => priceOrderTerms(price),
+      },
+      looked,
     );
-    await audit(tx, actor.workspaceId, actor.identityId, "order.created", id);
-    return presentOrder(tx, order);
   });
 }
 /** Whether the workspace already holds any of these editions: bought, or carried to under its order's rule. */
@@ -663,71 +720,27 @@ async function createBundleOrder(
     await assertSafetyActive(tx, "checkout");
     await lockCheckoutWorkspace(tx, actor.workspaceId);
     const carries = await commercialSettingChoice(tx, "purchase_carries_to_later_editions", { hold: true });
-    const [old] = await tx
-      .select()
-      .from(valoOrders)
-      .where(and(eq(valoOrders.workspaceId, actor.workspaceId), eq(valoOrders.requestKey, input.requestKey)));
-    if (old) {
-      await authorizeWorkspaceWrite(tx, actor);
-      if (
-        old.bundleId !== input.bundleId ||
-        old.line.licenceVersion !== input.acceptedLicenceVersion ||
-        (old.carriesToLaterEditions ?? true) !== input.acceptedCarriesToLaterEditions
-      )
-        throw new ValoProblem(
-          409,
-          "This request key belongs to another choice. Your original order is unchanged.",
-        );
-      return presentOrder(tx, old);
-    }
+    const replayed = await replayedOrder(tx, actor, input, (old) => old.bundleId === input.bundleId);
+    if (replayed) return replayed;
     const { version, templates } = await bundleForOrder(tx, input.bundleId);
     await authorizeWorkspaceWrite(tx, actor);
-    if (input.acceptedLicenceVersion !== version.licenceVersion)
-      throw new ValoProblem(409, "The licence changed. Review the current licence before continuing.");
-    if (input.acceptedCarriesToLaterEditions !== carries)
-      throw new ValoProblem(
-        409,
-        "What a purchase includes has changed. Review it before continuing. No order was created.",
-      );
-    const editions = templates.map((template) => template.edition);
-    if (await holdsAny(tx, actor, editions))
-      throw new ValoProblem(
-        409,
-        "Your workspace already owns a template in this bundle. Check your purchases. No order was created.",
-      );
-    const existing = await openEditionOrder(tx, actor, editions, { priceId: null, bundleId: version.id });
-    if (existing) {
-      if (
-        existing.bundleId !== version.id ||
-        existing.line.licenceVersion !== input.acceptedLicenceVersion ||
-        (existing.carriesToLaterEditions ?? true) !== carries
-      )
-        throw new ValoProblem(
-          409,
-          "An earlier order covers a template in this bundle. Check it in your purchases.",
-        );
-      return presentOrder(tx, existing);
-    }
-    await endedOrdersLookedAt(tx, actor, editions, looked);
-    await limit(tx, actor);
-    const id = randomUUID();
-    const order = singleRow(
-      await tx
-        .insert(valoOrders)
-        .values({
-          id,
-          workspaceId: actor.workspaceId,
-          requestedBy: actor.identityId,
-          requestKey: input.requestKey,
-          reference: `${!testOrders() ? "valo" : "valo-test"}-${id}`,
-          ...bundleOrderTerms(version, templates),
-          // The database refuses any rule but the one in effect, which this transaction holds.
-          carriesToLaterEditions: carries,
-        })
-        .returning(),
+    return placeOrder(
+      tx,
+      actor,
+      input,
+      carries,
+      {
+        licenceVersion: version.licenceVersion,
+        editions: templates.map((template) => template.edition),
+        match: { priceId: null, bundleId: version.id },
+        sameOffer: (existing) => existing.bundleId === version.id,
+        heldMessage:
+          "Your workspace already owns a template in this bundle. Check your purchases. No order was created.",
+        earlierMessage: "An earlier order covers a template in this bundle. Check it in your purchases.",
+        terms: () => bundleOrderTerms(version, templates),
+      },
+      looked,
     );
-    await audit(tx, actor.workspaceId, actor.identityId, "order.created", id);
-    return presentOrder(tx, order);
   });
 }
 /** Whether an order's price or bundle is on sale now: a new payment is started only for one. */
@@ -836,6 +849,37 @@ async function checkoutOrder(
     return order;
   });
 }
+/** The order's purchase receipt in the outbox, if it has one. */
+async function receiptOutbox(tx: Tx, orderId: string) {
+  const [receipt] = await tx
+    .select()
+    .from(valoPurchaseOutbox)
+    .where(and(eq(valoPurchaseOutbox.orderId, orderId), eq(valoPurchaseOutbox.kind, "purchase_receipt")));
+  return receipt;
+}
+/** PAY-005: the order's grant of each of these editions, once. A settlement and a repair grant alike. */
+function grantEditions(tx: Tx, order: typeof valoOrders.$inferSelect, editions: string[]) {
+  return tx
+    .insert(valoEntitlements)
+    .values(
+      editions.map((edition) => ({
+        id: randomUUID(),
+        workspaceId: order.workspaceId,
+        orderId: order.id,
+        contentVersionId: edition,
+      })),
+    )
+    .onConflictDoNothing();
+}
+/** Owes the order's receipt message to whoever placed it, in the caller's transaction. */
+function oweReceiptMessage(tx: Tx, order: typeof valoOrders.$inferSelect) {
+  return queueMessage(tx, {
+    workspaceId: order.workspaceId,
+    kind: "purchase_receipt",
+    recipientIdentityId: order.requestedBy,
+    subjectId: order.id,
+  });
+}
 /** Called ONLY with schema-validated data obtained by the server's verify API adapter.
  * Callback/status and durable webhook workers converge on this locked transaction. */
 export async function settleVerifiedOrder(id: string, data: VerifiedTransaction, actor?: WorkspaceActor) {
@@ -888,28 +932,13 @@ export async function settleVerifiedOrder(id: string, data: VerifiedTransaction,
     );
     if (status === "verified_success") {
       // PAY-005: one grant for each edition the order grants, a bundle's for each of its templates, once.
-      await tx
-        .insert(valoEntitlements)
-        .values(
-          orderEditions(order.line).map((edition) => ({
-            id: randomUUID(),
-            workspaceId: order.workspaceId,
-            orderId: id,
-            contentVersionId: edition,
-          })),
-        )
-        .onConflictDoNothing();
+      await grantEditions(tx, order, orderEditions(order.line));
       await tx
         .insert(valoPurchaseOutbox)
         .values({ id: randomUUID(), workspaceId: order.workspaceId, orderId: id })
         .onConflictDoNothing();
       // The receipt message, to whoever placed the order (docs/architecture/messages.md, part 5).
-      await queueMessage(tx, {
-        workspaceId: order.workspaceId,
-        kind: "purchase_receipt",
-        recipientIdentityId: order.requestedBy,
-        subjectId: id,
-      });
+      await oweReceiptMessage(tx, order);
     }
     if (status === "reversed")
       await tx.update(valoEntitlements).set({ status: "suspended" }).where(eq(valoEntitlements.orderId, id));
@@ -955,10 +984,7 @@ export async function purchaseReceiptOrder(actor: WorkspaceActor, id: string) {
 export async function purchaseReceipt(actor: WorkspaceActor, id: string) {
   return db.transaction(async (tx) => {
     const order = await receiptOrder(tx, actor, id);
-    const [delivery] = await tx
-      .select()
-      .from(valoPurchaseOutbox)
-      .where(and(eq(valoPurchaseOutbox.orderId, id), eq(valoPurchaseOutbox.kind, "purchase_receipt")));
+    const delivery = await receiptOutbox(tx, id);
     return {
       ...(await presentOrder(tx, order)),
       notice: orderWords(testOrders()).receiptNotice,
@@ -981,10 +1007,7 @@ async function repairVerifiedFulfilment(
   const missing = orderEditions(order.line).filter(
     (edition) => !grants.some((grant) => grant.edition === edition),
   );
-  const [receipt] = await tx
-    .select()
-    .from(valoPurchaseOutbox)
-    .where(and(eq(valoPurchaseOutbox.orderId, order.id), eq(valoPurchaseOutbox.kind, "purchase_receipt")));
+  const receipt = await receiptOutbox(tx, order.id);
   let repaired = false;
   if (missing.length) {
     const [refund] = await tx
@@ -998,17 +1021,7 @@ async function repairVerifiedFulfilment(
       .where(eq(valoPaymentDisputes.orderId, order.id))
       .limit(1);
     if (!refund && !dispute) {
-      await tx
-        .insert(valoEntitlements)
-        .values(
-          missing.map((edition) => ({
-            id: randomUUID(),
-            workspaceId: order.workspaceId,
-            orderId: order.id,
-            contentVersionId: edition,
-          })),
-        )
-        .onConflictDoNothing();
+      await grantEditions(tx, order, missing);
       repaired = true;
     }
   }
@@ -1024,13 +1037,7 @@ async function repairVerifiedFulfilment(
       })
       .onConflictDoNothing();
     // A recovered synthetic receipt stays held, so it owes no message.
-    if (receiptStatus === "pending")
-      await queueMessage(tx, {
-        workspaceId: order.workspaceId,
-        kind: "purchase_receipt",
-        recipientIdentityId: order.requestedBy,
-        subjectId: order.id,
-      });
+    if (receiptStatus === "pending") await oweReceiptMessage(tx, order);
     repaired = true;
   }
   if (repaired) await audit(tx, order.workspaceId, actorId, "payment.fulfilment_repaired", order.id);
@@ -1085,10 +1092,7 @@ export async function recoverSyntheticPurchaseReceipt(id: string) {
         ),
         { code: "SYNTHETIC_RECEIPT_INELIGIBLE", blockers },
       );
-    const [prior] = await tx
-      .select()
-      .from(valoPurchaseOutbox)
-      .where(and(eq(valoPurchaseOutbox.orderId, id), eq(valoPurchaseOutbox.kind, "purchase_receipt")));
+    const prior = await receiptOutbox(tx, id);
     if (prior)
       return {
         repaired: false,
@@ -1102,10 +1106,7 @@ export async function recoverSyntheticPurchaseReceipt(id: string) {
       "service:synthetic-receipt-recovery",
       "held_synthetic_recovery",
     );
-    const [receipt] = await tx
-      .select()
-      .from(valoPurchaseOutbox)
-      .where(and(eq(valoPurchaseOutbox.orderId, id), eq(valoPurchaseOutbox.kind, "purchase_receipt")));
+    const receipt = await receiptOutbox(tx, id);
     if (!receipt) throw Error("PURCHASE_RECEIPT_MISSING_AFTER_SHARED_REPAIR");
     await audit(
       tx,

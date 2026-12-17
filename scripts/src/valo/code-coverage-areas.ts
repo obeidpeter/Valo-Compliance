@@ -33,6 +33,8 @@ export const COVERAGE_AREAS = {
       api("modules/commerce/valo-dispute-provider.ts"),
       api("modules/commerce/valo-dispute-schema.ts"),
       api("modules/commerce/valo-dispute-views.ts"),
+      // The order lock that refunds and payment concerns share.
+      api("modules/commerce/valo-order-lock.ts"),
       api("modules/commerce/valo-payment-concerns.ts"),
       api("modules/commerce/valo-payment-disputes.ts"),
       api("modules/commerce/valo-payment-event-review.ts"),

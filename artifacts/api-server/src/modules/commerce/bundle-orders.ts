@@ -80,13 +80,21 @@ async function bundleEditions(tx: Pick<Tx, "execute">, bundleId: string) {
   return rows;
 }
 
-/** The templates of a bundle's version, each with its released edition, or none if one cannot be sold. */
-async function saleableTemplates(tx: Pick<Tx, "execute">, bundleId: string) {
-  const rows = await bundleEditions(tx, bundleId);
+/**
+ * A bundle version's templates, each with its released edition, by title and then edition: none when the
+ * version has no template, or one of them has no released edition, or an edition that is held or whose hold
+ * is not known.
+ */
+function saleable(rows: { edition: string | null; title: string | null; held: boolean | null }[]) {
   if (!rows.length || rows.some((row) => !row.edition || row.held !== false)) return null;
   return rows
     .map((row) => ({ edition: row.edition!, title: row.title! }))
     .sort((a, b) => a.title.localeCompare(b.title) || a.edition.localeCompare(b.edition));
+}
+
+/** The templates of a bundle's version, each with its released edition, or none if one cannot be sold. */
+async function saleableTemplates(tx: Pick<Tx, "execute">, bundleId: string) {
+  return saleable(await bundleEditions(tx, bundleId));
 }
 
 /**
@@ -128,11 +136,8 @@ export async function bundleOffers(reader: Reader = db): Promise<BundleOffer[]> 
   }
   const offers: BundleOffer[] = [];
   for (const version of versions) {
-    const rows = byBundle.get(version.id) ?? [];
-    if (!rows.length || rows.some((row) => !row.edition || row.held !== false)) continue;
-    const templates = rows
-      .map((row) => ({ edition: row.edition!, title: row.title! }))
-      .sort((a, b) => a.title.localeCompare(b.title) || a.edition.localeCompare(b.edition));
+    const templates = saleable(byBundle.get(version.id) ?? []);
+    if (!templates) continue;
     offers.push({
       id: version.id,
       bundle: version.bundleKey,
