@@ -35,6 +35,7 @@ import {
 } from "@/lib/library-filters";
 import { clippedSearch, SEARCH_LENGTH } from "@/lib/page-filters";
 import { useSearchInput } from "@/lib/use-search-input";
+import { useSlashFocus } from "@/lib/use-slash-focus";
 import { pageTitle } from "@/lib/page-titles";
 import { fromServer } from "@/lib/server-data";
 import { ANY_DOCUMENT, signUpFor } from "@/lib/start";
@@ -92,17 +93,7 @@ export function Library({
     }, 300);
     return () => window.clearTimeout(handle);
   }, [draft, filters, q]);
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
-      if (target && (/INPUT|TEXTAREA|SELECT/.test(target.tagName) || target.isContentEditable)) return;
-      event.preventDefault();
-      searchInputRef.current?.focus();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [searchInputRef]);
+  useSlashFocus(searchInputRef, { skipContentEditable: true });
 
   const params = catalogueParams(filters);
   const cat = useListPublicCatalogue(params, {

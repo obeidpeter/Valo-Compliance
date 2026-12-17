@@ -51,6 +51,7 @@ import { reviewFacts, displayFact, factLabel, isMarker, live } from "@/lib/check
 import { formatRequirementsBrief } from "@/lib/requirements-brief";
 import { RESULT_LABELS, RESULT_TONES, factAtPath, canCreateSourceTask } from "@/lib/rich-checker";
 import { savedRuleChangeWords, shortRulesVersion } from "@/lib/result-words";
+import { useSlashFocus } from "@/lib/use-slash-focus";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 
@@ -80,18 +81,7 @@ export function AssessmentsList() {
   const shown = useMemo(() => filterSavedAssessments(sorted, query, filter), [sorted, query, filter]);
   const showFilterBar = sorted.length > 1 || Boolean(query.trim()) || filter !== "all";
   const hasFilter = Boolean(query.trim()) || filter !== "all";
-  useEffect(() => {
-    if (!showFilterBar) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
-      if (target && /INPUT|TEXTAREA|SELECT/.test(target.tagName)) return;
-      event.preventDefault();
-      searchInputRef.current?.focus();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [showFilterBar]);
+  useSlashFocus(searchInputRef, { enabled: showFilterBar });
   const FILTERS: { id: AssessmentListFilter; label: string }[] = [
     { id: "all", label: "All" },
     { id: "likely_relevant", label: "Has likely relevant" },

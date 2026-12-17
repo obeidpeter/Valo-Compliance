@@ -10,6 +10,7 @@ import {
 import { ErrorBoundary, type ErrorFallbackProps } from "@/components/error-boundary";
 import { EmptyState, ErrorState, Skel } from "@/components/states";
 import { dirtyStaffPanels, formatStaffCell, formatStaffColumn } from "@/lib/staff-table";
+import { useSlashFocus } from "@/lib/use-slash-focus";
 import type { ManualLibraryEditor as ManualLibraryEditorType } from "@/components/manual-library-editor";
 import { cn } from "@/lib/utils";
 
@@ -141,18 +142,7 @@ export default function StaffPage() {
     setTableFilter("");
   }, [area]);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
-      if (target && (/INPUT|TEXTAREA|SELECT/.test(target.tagName) || target.isContentEditable)) return;
-      if (!filterRef.current) return;
-      event.preventDefault();
-      filterRef.current.focus();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useSlashFocus(filterRef, { skipContentEditable: true, skipWithoutInput: true });
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-10 lg:px-8">

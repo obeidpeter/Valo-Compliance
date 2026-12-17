@@ -32,6 +32,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
+import { useSlashFocus } from "@/lib/use-slash-focus";
 import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 
@@ -146,18 +147,7 @@ export default function TasksPage() {
     filter !== "done" &&
     (focus !== "all" || focusCounts.overdue > 0 || focusCounts.review > 0 || focusCounts.due_soon > 0);
   const showTaskSearch = (tasks.data?.filteredTotal ?? rows.length) > 2 || Boolean(taskQuery);
-  useEffect(() => {
-    if (!showTaskSearch) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
-      if (target && /INPUT|TEXTAREA|SELECT/.test(target.tagName)) return;
-      event.preventDefault();
-      searchRef.current?.focus();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [showTaskSearch]);
+  useSlashFocus(searchRef, { enabled: showTaskSearch });
   function changeView(nextFilter: Filter, nextPage: number) {
     if (Object.keys(pinnedRef.current).length) setLeaving({ filter: nextFilter, page: nextPage });
     else changeViewNow(nextFilter, nextPage);
