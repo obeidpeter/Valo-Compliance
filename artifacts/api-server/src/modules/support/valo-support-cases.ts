@@ -1,3 +1,9 @@
+/**
+ * What the support lifecycle (valo-support-lifecycle.ts) and the content triage
+ * (valo-support-triage.ts) both do with a case: read the page asked for and a request's digest, check
+ * the member of staff's current role and record their access, lock the case after its workspace, and
+ * record an action once under its key. It imports neither file, so that both can import it.
+ */
 import { randomUUID, createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";

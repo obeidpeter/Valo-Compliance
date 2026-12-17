@@ -15,9 +15,15 @@ import {
 import { ValoProblem } from "../../platform/valo-problem";
 import { holdForReferral } from "../manual-library";
 import type { StaffActor } from "../staff";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-type Case = typeof valoSupportCases.$inferSelect;
+import {
+  change,
+  currentSupportStaff,
+  hash,
+  lockedCase,
+  pageValue,
+  replay,
+  requireSupportStaff,
+} from "./valo-support-cases";
 
 const body = z.string().trim().min(8).max(4000);
 const base = { idempotencyKey: z.string().uuid(), expectedVersion: z.number().int().min(1) };
@@ -26,41 +32,10 @@ export const contentTriageSchema = z
   .object({ ...base, action: z.enum(["acknowledge", "resolve", "hold_and_reassess"]), body })
   .strict();
 
-export type ContentTriageDeps = {
-  pageValue: (v: unknown) => number;
-  hash: (v: unknown) => string;
-  requireSupportStaff: (
-    tx: Tx,
-    actor: StaffActor,
-    role: "support" | "content",
-    object: string,
-  ) => Promise<unknown>;
-  currentSupportStaff: (tx: Tx, actor: StaffActor, role: "support" | "content") => Promise<void>;
-  lockedCase: (tx: Tx, id: string, workspaceId?: string) => Promise<Case>;
-  replay: (
-    tx: Tx,
-    row: Case,
-    actorId: string,
-    input: { idempotencyKey: string; expectedVersion: number },
-  ) => Promise<boolean>;
-  change: (
-    tx: Tx,
-    row: Case,
-    actorId: string,
-    input: { idempotencyKey: string; expectedVersion: number },
-    action: string,
-    update: Partial<Pick<Case, "status" | "assignedTo">>,
-  ) => Promise<Case>;
-};
-
-export async function listContentSupportEscalations(
-  deps: Pick<ContentTriageDeps, "pageValue" | "requireSupportStaff">,
-  actor: StaffActor,
-  rawPage?: unknown,
-) {
-  const page = deps.pageValue(rawPage);
+export async function listContentSupportEscalations(actor: StaffActor, rawPage?: unknown) {
+  const page = pageValue(rawPage);
   return db.transaction(async (tx) => {
-    await deps.requireSupportStaff(tx, actor, "content", "support_escalations");
+    await requireSupportStaff(tx, actor, "content", "support_escalations");
     const rows = await tx
       .select({
         escalation: valoSupportEscalations,
@@ -100,20 +75,15 @@ export async function listContentSupportEscalations(
   });
 }
 
-export async function runContentSupportEscalation(
-  deps: ContentTriageDeps,
-  actor: StaffActor,
-  id: string,
-  raw: unknown,
-) {
+export async function runContentSupportEscalation(actor: StaffActor, id: string, raw: unknown) {
   const input = { ...contentTriageSchema.parse(raw), escalationId: id };
-  const sourceReason = `Support content triage ${id}; request ${deps.hash(input)}. Reassess the exact referred version.`;
+  const sourceReason = `Support content triage ${id}; request ${hash(input)}. Reassess the exact referred version.`;
   const prepared = await db.transaction(async (tx) => {
-    await deps.requireSupportStaff(tx, actor, "content", `support_escalation:${id}`);
+    await requireSupportStaff(tx, actor, "content", `support_escalation:${id}`);
     const [e] = await tx.select().from(valoSupportEscalations).where(eq(valoSupportEscalations.id, id));
     if (!e) throw new ValoProblem(404, "Content escalation not found.");
-    const row = await deps.lockedCase(tx, e.caseId);
-    await deps.currentSupportStaff(tx, actor, "content");
+    const row = await lockedCase(tx, e.caseId);
+    await currentSupportStaff(tx, actor, "content");
     let replayRow = row,
       recoveringHold = false;
     // Only a source hold, made in its own transaction, can need recovering: a library version is held in
@@ -142,7 +112,7 @@ export async function runContentSupportEscalation(
         recoveringHold = true;
       }
     }
-    if (await deps.replay(tx, replayRow, actor.identityId, input))
+    if (await replay(tx, replayRow, actor.identityId, input))
       return { replayed: true as const, escalation: e, caseVersion: row.version };
     if (e.status === "resolved" && !recoveringHold)
       throw new ValoProblem(409, "This content triage is already resolved.");
@@ -203,9 +173,9 @@ export async function runContentSupportEscalation(
     impactId = result.impactId;
   }
   return db.transaction(async (tx) => {
-    await deps.requireSupportStaff(tx, actor, "content", `support_escalation:${id}`);
-    let row = await deps.lockedCase(tx, prepared.escalation.caseId);
-    await deps.currentSupportStaff(tx, actor, "content");
+    await requireSupportStaff(tx, actor, "content", `support_escalation:${id}`);
+    let row = await lockedCase(tx, prepared.escalation.caseId);
+    await currentSupportStaff(tx, actor, "content");
     const [e] = await tx
       .select()
       .from(valoSupportEscalations)
@@ -223,7 +193,7 @@ export async function runContentSupportEscalation(
         ),
       );
     if (old) {
-      if (old.payloadHash !== deps.hash(input))
+      if (old.payloadHash !== hash(input))
         throw new ValoProblem(409, "This request key belongs to another action.");
       return {
         escalation: e,
@@ -281,7 +251,7 @@ export async function runContentSupportEscalation(
       visibility: "internal",
       body: input.body,
     });
-    row = await deps.change(tx, row, actor.identityId, input, `content_triage_${input.action}`, {});
+    row = await change(tx, row, actor.identityId, input, `content_triage_${input.action}`, {});
     return {
       escalation: updated!,
       caseVersion: row.version,

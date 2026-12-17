@@ -34,7 +34,6 @@ import { activeStaffAssignment, type StaffActor } from "../staff";
 import {
   change,
   currentSupportStaff,
-  hash,
   lockedCase,
   pageValue,
   privateWorkspace,
@@ -630,15 +629,6 @@ export async function actOnSupportCase(actor: SupportStaffActor, id: string, raw
     return detail(tx, row, true);
   });
 }
-const triageDeps = {
-  pageValue,
-  hash,
-  requireSupportStaff,
-  currentSupportStaff,
-  lockedCase,
-  replay,
-  change,
-};
 const libraryWords = z.string().trim().min(2).max(100);
 /**
  * The published staff-library entries whose titles contain the words, for support staff choosing what a
@@ -653,8 +643,8 @@ export async function supportLibraryEntries(actor: SupportStaffActor, words: unk
   });
 }
 export async function contentSupportEscalations(actor: SupportStaffActor, rawPage?: unknown) {
-  return listContentSupportEscalations(triageDeps, actor, rawPage);
+  return listContentSupportEscalations(actor, rawPage);
 }
 export async function actOnContentSupportEscalation(actor: SupportStaffActor, id: string, raw: unknown) {
-  return runContentSupportEscalation(triageDeps, actor, id, raw);
+  return runContentSupportEscalation(actor, id, raw);
 }
