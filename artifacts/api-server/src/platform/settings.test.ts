@@ -7,17 +7,13 @@ import { OTHER_PACKAGE_SETTINGS, SETTINGS, renderEnvExample } from "./settings";
 
 const repository = fileURLToPath(new URL("../../../../", import.meta.url));
 const source = fileURLToPath(new URL("../", import.meta.url));
-const shipped = new Set([
-  "scripts/production-bootstrap.ts",
-  "scripts/production-preflight.ts",
-  "scripts/web-maintenance.ts",
-  "scripts/export-retention-inventory.ts",
-  "scripts/production-storage-probe.ts",
-  "scripts/monitoring-probe.ts",
-  "scripts/staff-bootstrap.ts",
-  "scripts/host-compatibility.ts",
-  "scripts/page-timing-report.ts",
-]);
+/** The operator commands the API image holds, as its build names them. The other scripts are development
+ * tooling, outside the image, and are not read here. */
+const shipped = new Set(
+  [...readFileSync(join(source, "../build.mjs"), "utf8").matchAll(/"src\/(scripts\/[^"]+\.ts)"/g)].map(
+    (match) => match[1]!,
+  ),
+);
 /** A synthetic fixture that came from lib to test-support, and is still read like the code. */
 const readFixtures = ["test-support/valo-test-fixtures.ts"];
 
@@ -46,6 +42,10 @@ test("every variable product code reads is registered and only settings reads pr
   const directReads: string[] = [];
   const files = [...productFiles(source), ...readFixtures];
   assert.ok(files.length > 150, "product files were actually scanned");
+  assert.ok(
+    files.includes("scripts/production-bootstrap.ts"),
+    "the image's commands were read from its build",
+  );
   for (const file of files) {
     const text = readFileSync(join(source, file), "utf8");
     if (file === "platform/settings.ts") continue; // the registry itself
