@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccountEpoch } from "./account-state-boundary";
 import { ConfirmDialog } from "./confirm-dialog";
 import { ErrorState } from "./states";
+import { QueuePager } from "./queue-pager";
 import { Link } from "wouter";
 import { SupportLookup, isSupportReference } from "./support-lookup";
 import { formatDateTime } from "@/lib/format";
@@ -288,35 +289,17 @@ export function CustomerSupportCases({ withForm = false }: { withForm?: boolean 
               </li>
             ))}
           </ul>
-          <div
-            className="mt-4 flex flex-wrap items-center gap-3"
-            role="group"
-            aria-label="Support request pages"
-          >
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              disabled={page === 1 || dirty || list.isFetching}
-              onClick={() => {
-                setPage(page - 1);
-                setSelected(null);
-              }}
-            >
-              Previous
-            </button>
-            <span className="text-sm">Page {list.data.page}</span>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              disabled={!list.data.hasMore || dirty || list.isFetching}
-              onClick={() => {
-                setPage(page + 1);
-                setSelected(null);
-              }}
-            >
-              Next
-            </button>
-          </div>
+          <QueuePager
+            label="Support request pages"
+            page={page}
+            shown={list.data.page}
+            hasMore={list.data.hasMore}
+            disabled={dirty || list.isFetching}
+            onPage={(next) => {
+              setPage(next);
+              setSelected(null);
+            }}
+          />
         </>
       )}
       {!denied && selected && (

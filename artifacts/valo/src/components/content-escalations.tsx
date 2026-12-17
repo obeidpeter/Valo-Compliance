@@ -9,6 +9,7 @@ import {
 } from "@workspace/api-client-react";
 import { useAccountEpoch } from "./account-state-boundary";
 import { ErrorState } from "./states";
+import { QueuePager } from "./queue-pager";
 import { SupportDraftGuard } from "./support-cases";
 import { formatDateTime } from "@/lib/format";
 import {
@@ -232,35 +233,17 @@ export function ContentEscalations({
               </li>
             ))}
           </ul>
-          <div
-            className="mt-4 flex flex-wrap items-center gap-3"
-            role="group"
-            aria-label="Content referral pages"
-          >
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              disabled={page === 1 || dirty || list.isFetching}
-              onClick={() => {
-                setPage(page - 1);
-                setSelected(null);
-              }}
-            >
-              Previous
-            </button>
-            <span className="text-sm">Page {list.data.page}</span>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              disabled={!list.data.hasMore || dirty || list.isFetching}
-              onClick={() => {
-                setPage(page + 1);
-                setSelected(null);
-              }}
-            >
-              Next
-            </button>
-          </div>
+          <QueuePager
+            label="Content referral pages"
+            page={page}
+            shown={list.data.page}
+            hasMore={list.data.hasMore}
+            disabled={dirty || list.isFetching}
+            onPage={(next) => {
+              setPage(next);
+              setSelected(null);
+            }}
+          />
         </>
       )}
       {!denied && row && (
