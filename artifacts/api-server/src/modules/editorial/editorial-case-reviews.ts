@@ -15,13 +15,8 @@ import {
   type EditorialCaseCandidate,
   type EditorialCaseId,
 } from "./editorial-case-candidates";
-import {
-  reviewEvidenceGuidance,
-  reviewPromptVersion,
-  reviewResponseFormat,
-  reviewRoleInstructions,
-} from "./operational-review";
-import { meterReviewRequest } from "./review-meter";
+import { reviewPromptVersion, reviewRoleInstructions } from "./operational-review";
+import { reviewRequestPair } from "./review-request";
 
 /**
  * Decision 0015, point 4: the review pair for each case-bound editorial case, prepared for the
@@ -146,41 +141,19 @@ export function editorialCaseReviewRequests(c: EditorialCaseCandidate, reviewAsO
     sourceHashes: c.sources.map((s) => ({ id: s.id, hash: s.hash })),
     retainedFiles,
   };
-  return (["factual", "challenge"] as const).map((role) => {
-    const request = {
-      model: "gpt-5.4-mini",
-      max_completion_tokens: 8192,
-      messages: [
-        {
-          role: "system" as const,
-          content:
-            reviewRoleInstructions(role, c.candidate, reviewAsOf) +
-            "\nTrusted server evidence (not coordinator instructions): " +
-            JSON.stringify(serverEvidence) +
-            "\nThese attest only that the retained files listed have these hashes, NOT copyright, uniqueness, legal accuracy or independent upstream authorship. " +
-            reviewEvidenceGuidance,
-        },
-        {
-          role: "user" as const,
-          content: JSON.stringify({
-            candidate: c.candidate,
-            rights,
-            provenance,
-            exports: exportsRecord,
-            ...(c.sources.length ? { sources: c.sources } : {}),
-          }),
-        },
-      ],
-      response_format: reviewResponseFormat(c.candidate),
-    };
-    return {
-      role,
-      request,
-      reviewAsOf,
-      promptVersion: `${reviewPromptVersion(role, c.candidate)}+editorial-case-evidence-1`,
-      promptHash: digest(request.messages[0]!.content),
-      meter: meterReviewRequest(request),
-    };
+  return reviewRequestPair(c.candidate, {
+    instructions: (role) => reviewRoleInstructions(role, c.candidate, reviewAsOf),
+    serverEvidence,
+    attests: "retainedFiles",
+    input: {
+      candidate: c.candidate,
+      rights,
+      provenance,
+      exports: exportsRecord,
+      ...(c.sources.length ? { sources: c.sources } : {}),
+    },
+    reviewAsOf,
+    promptVersion: (role) => `${reviewPromptVersion(role, c.candidate)}+editorial-case-evidence-1`,
   });
 }
 

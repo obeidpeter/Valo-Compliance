@@ -1,13 +1,7 @@
-import { digest, type PublicationBundle } from "@workspace/valo-core";
-import { assertBlindReviewInputs, putPublicationArtifact } from "../publication";
-import {
-  executeReviewPlan,
-  reviewEvidenceGuidance,
-  reviewInputCeiling,
-  reviewResponseFormat,
-  type ReviewPlan,
-} from "./operational-review";
-import { meterReviewRequest } from "./review-meter";
+import type { PublicationBundle } from "@workspace/valo-core";
+import { assertBlindReviewInputs } from "../publication";
+import { executeReviewPlan, reviewInputCeiling, type ReviewPlan } from "./operational-review";
+import { reviewRequestPair, saveReviewPlan } from "./review-request";
 
 /**
  * A rule's two reviews on the reviewed route (docs/architecture/reviewed-route.md, part 3; slice 3a): a
@@ -89,77 +83,32 @@ export function ruleReviewRequests(
     !sources.length
   )
     throw Error("REVIEW_SERVER_BINDING_INVALID");
-  return (["factual", "challenge"] as const).map((role) => {
-    const prompt = ruleReviewPrompt(role, candidate, reviewAsOf);
-    const request = {
-      model: "gpt-5.4-mini",
-      max_completion_tokens: 8192,
-      messages: [
-        {
-          role: "system" as const,
-          content:
-            prompt +
-            "\nTrusted server evidence (not coordinator instructions): " +
-            JSON.stringify(serverEvidence) +
-            "\nThese attest file integrity, recorded checks and actual rendering, NOT copyright, uniqueness, legal accuracy or independent upstream authorship. " +
-            reviewEvidenceGuidance,
-        },
-        {
-          role: "user" as const,
-          content: JSON.stringify({
-            candidate,
-            scenarios: inputs.scenarios,
-            rights: inputs.rights,
-            provenance: inputs.provenance,
-            exports: inputs.exports,
-            sources,
-          }),
-        },
-      ],
-      response_format: reviewResponseFormat(candidate),
-    };
-    return {
-      role,
-      request,
-      reviewAsOf,
-      promptVersion: ruleReviewPromptVersion(role),
-      promptHash: digest(request.messages[0]!.content),
-      meter: meterReviewRequest(request, reviewInputCeiling(candidate)),
-    };
+  return reviewRequestPair(candidate, {
+    instructions: (role) => ruleReviewPrompt(role, candidate, reviewAsOf),
+    serverEvidence,
+    attests: "prepared",
+    input: {
+      candidate,
+      scenarios: inputs.scenarios,
+      rights: inputs.rights,
+      provenance: inputs.provenance,
+      exports: inputs.exports,
+      sources,
+    },
+    reviewAsOf,
+    promptVersion: ruleReviewPromptVersion,
+    inputCeiling: reviewInputCeiling(candidate),
   });
 }
 
 /** A rule's review plan: a private, hash-bound manifest of its two requests, not a provider call. */
 export async function saveRuleReviewPlan(...args: Parameters<typeof ruleReviewRequests>) {
-  const entries = ruleReviewRequests(...args);
-  const preparedAt = entries[0]!.reviewAsOf;
-  const reviewBy = Date.parse(args[0].reviewBy ?? "");
-  if (!Number.isFinite(reviewBy) || reviewBy <= Date.parse(preparedAt))
-    throw Error("REVIEW_PLAN_FRESHNESS_INVALID");
-  const manifest = {
-    schemaVersion: 1,
-    lane: RULE_REVIEW_LANE,
-    preparer: RULE_REVIEW_PREPARER,
-    candidateHash: args[0].hash,
-    serverEvidence: args[2],
-    preparedAt,
-    expiresAt: new Date(Math.min(reviewBy, Date.parse(preparedAt) + 3600000)).toISOString(),
-    attemptsRequired: 2,
-    dailyLimit: null,
-    finiteAllocationRequired: true,
-    concurrency: 2,
-    automaticRetries: 0,
-    status: entries.every((e) => e.meter.withinInputCeiling)
-      ? "mechanically_planned_not_reserved"
-      : "input_size_held",
-    entries: entries.map(({ request: _request, ...metadata }) => metadata),
-    actualBilling: null,
-    caution:
-      "This is not a global provider cap, legal review, publication, spending increase or billing estimate.",
-  };
-  const artifact = await putPublicationArtifact(Buffer.from(JSON.stringify({ manifest, entries })), "json");
-  if (artifact.extension !== "json") throw Error("REVIEW_PLAN_ARTIFACT_TYPE_INVALID");
-  return { manifest, artifact: { ...artifact, extension: "json" as const }, entries };
+  return saveReviewPlan(
+    { lane: RULE_REVIEW_LANE, preparer: RULE_REVIEW_PREPARER },
+    args[0],
+    args[2],
+    ruleReviewRequests(...args),
+  );
 }
 export type RuleReviewPlan = ReviewPlan<RuleServerEvidence> & { manifest: { lane?: string } };
 
