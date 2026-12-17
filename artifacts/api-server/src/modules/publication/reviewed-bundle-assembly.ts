@@ -1,14 +1,8 @@
 import { digest, evaluatePublication, sha256, type PublicationBundle } from "@workspace/valo-core";
+import { exportRecords, manifestBindings, type ExportFormat } from "./bundle-manifest";
 import type { AmendmentRecord } from "./guidance-amendments";
 import type { ArtifactRef } from "./publication-artifacts";
 
-type ExportFormat = {
-  parsed: boolean;
-  disclosureIncluded: boolean;
-  scopeIncluded: boolean;
-  limitationsIncluded: boolean;
-  sourceDateIncluded: boolean;
-};
 type TermsSnapshot = { retrievedAt: string; pages: { url: string; text: string; truncated: boolean }[] };
 type Applicability = {
   record: { evidence: { url: string; hash: string; quote: string }[] };
@@ -147,16 +141,7 @@ export async function assembleReviewedBundle<Built extends BuiltCandidate, Right
     reviews: [],
     mechanicalChecks,
     enhancedChecks: [],
-    exports: (["docx", "pdf"] as const).map((format) => ({
-      format,
-      candidateHash: built.candidate.hash,
-      fileHash: input.exportHashes[format],
-      rendered: input.exportReport.formats[format].parsed,
-      disclosureIncluded: input.exportReport.formats[format].disclosureIncluded,
-      scopeIncluded: input.exportReport.formats[format].scopeIncluded,
-      limitationsIncluded: input.exportReport.formats[format].limitationsIncluded,
-      sourceDateIncluded: input.exportReport.formats[format].sourceDateIncluded,
-    })),
+    exports: exportRecords(built.candidate.hash, input.exportHashes, input.exportReport.formats),
     manifest: {
       candidateHash: built.candidate.hash,
       evidenceHash,
@@ -169,11 +154,6 @@ export async function assembleReviewedBundle<Built extends BuiltCandidate, Right
       status: "review",
     },
   };
-  Object.assign(bundle.manifest, {
-    rightsHash: digest(bundle.rights),
-    reviewHash: digest({ draft: bundle.draftRun, reviews: bundle.reviews }),
-    checksHash: digest({ mechanical: bundle.mechanicalChecks, enhanced: bundle.enhancedChecks }),
-    exportsHash: digest(bundle.exports),
-  });
+  Object.assign(bundle.manifest, manifestBindings(bundle));
   return { bundle, rights, rightsProblems, eligibility: evaluatePublication(bundle, now) };
 }
