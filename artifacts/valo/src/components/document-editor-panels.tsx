@@ -1,4 +1,5 @@
 import { Check } from "lucide-react";
+import { Notice } from "@/components/states";
 import type { MissingFieldItem } from "@/lib/api";
 
 /**
@@ -60,5 +61,58 @@ export function StillNeededCard({
           : "A document saves with details missing. Valo fills nothing in for you."}
       </p>
     </div>
+  );
+}
+
+/**
+ * What the document editor says when the document was saved in another tab or on another device
+ * after it was opened here: the version it is now at, why the customer's last choice did not go
+ * through when it did not, and the two ways on. The editor does the saving and the loading, and
+ * asks before it discards what was typed here.
+ */
+export function ConflictNotice({
+  conflictRev,
+  conflictMessage,
+  resolving,
+  onKeepMine,
+  onLoadTheirs,
+}: {
+  conflictRev: number | null;
+  conflictMessage: string;
+  resolving: boolean;
+  onKeepMine: () => void;
+  onLoadTheirs: () => void;
+}) {
+  return (
+    <Notice
+      className="no-print mt-5"
+      title={"Changed somewhere else" + (conflictRev ? " — now at version " + conflictRev : "")}
+    >
+      This document was saved in another tab or on another device after you opened it here. What you typed
+      here is still on the screen and has not been lost.
+      {conflictMessage && (
+        <p role="alert" className="mt-2">
+          {conflictMessage}
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          className="btn btn-primary btn-sm"
+          disabled={resolving}
+          onClick={onKeepMine}
+          data-testid="button-keep-mine"
+        >
+          Save mine as the newest version
+        </button>
+        <button
+          className="btn btn-ghost btn-sm"
+          onClick={onLoadTheirs}
+          disabled={resolving}
+          data-testid="button-load-theirs"
+        >
+          Discard mine and load the newest
+        </button>
+      </div>
+    </Notice>
   );
 }

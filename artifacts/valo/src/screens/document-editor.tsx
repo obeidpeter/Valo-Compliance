@@ -51,7 +51,7 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { DocumentEditionNotice, useDocumentEditions } from "@/components/document-edition";
 import { DocumentExports } from "@/components/document-exports";
 import { BlockEditor, SaveIndicator, type SaveState } from "@/components/document-editor-blocks";
-import { StillNeededCard } from "@/components/document-editor-panels";
+import { ConflictNotice, StillNeededCard } from "@/components/document-editor-panels";
 import { DocumentTools } from "@/components/document-tools";
 import { ReviewMessage } from "@/components/review-message";
 import { DocPreview } from "@/components/document-preview";
@@ -923,44 +923,21 @@ export default function DocumentEditor({ id }: { id: string }) {
 
       <DocumentEditionNotice edition={editions.get(id)} />
       {state === "conflict" && (
-        <Notice
-          className="no-print mt-5"
-          title={"Changed somewhere else" + (conflictRev ? " — now at version " + conflictRev : "")}
-        >
-          This document was saved in another tab or on another device after you opened it here. What you typed
-          here is still on the screen and has not been lost.
-          {conflictMessage && (
-            <p role="alert" className="mt-2">
-              {conflictMessage}
-            </p>
-          )}
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              className="btn btn-primary btn-sm"
-              disabled={resolving}
-              onClick={() => void resolveConflict("mine")}
-              data-testid="button-keep-mine"
-            >
-              Save mine as the newest version
-            </button>
-            <button
-              className="btn btn-ghost btn-sm"
-              onClick={() =>
-                ask({
-                  title: "Discard what you typed here?",
-                  body: "The newest saved version is loaded in its place. What you typed here is not kept.",
-                  keep: "Keep what I typed",
-                  confirm: "Discard mine and load the newest",
-                  run: () => void resolveConflict("theirs"),
-                })
-              }
-              disabled={resolving}
-              data-testid="button-load-theirs"
-            >
-              Discard mine and load the newest
-            </button>
-          </div>
-        </Notice>
+        <ConflictNotice
+          conflictRev={conflictRev}
+          conflictMessage={conflictMessage}
+          resolving={resolving}
+          onKeepMine={() => void resolveConflict("mine")}
+          onLoadTheirs={() =>
+            ask({
+              title: "Discard what you typed here?",
+              body: "The newest saved version is loaded in its place. What you typed here is not kept.",
+              keep: "Keep what I typed",
+              confirm: "Discard mine and load the newest",
+              run: () => void resolveConflict("theirs"),
+            })
+          }
+        />
       )}
       {!online && (
         <Notice className="no-print mt-4" title="You are offline">
