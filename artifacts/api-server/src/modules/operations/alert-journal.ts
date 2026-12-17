@@ -4,7 +4,8 @@ import { db, valoOperationalAlerts, valoStaffAccessAudit, type ValoOperationalAl
 import { systemAuthority, type StaffActor } from "../staff";
 import { ValoProblem } from "../../platform/valo-problem";
 import { postgresCode } from "../../platform/postgres-errors";
-import { alertTitle, type AlertChange } from "./valo-operations";
+import { alertTitle } from "./alert-copy";
+import type { AlertChange } from "./valo-operations";
 
 /** How many of the latest changes, raised and cleared, the staff list shows. */
 export const ALERT_CHANGES_SHOWN = 50;
