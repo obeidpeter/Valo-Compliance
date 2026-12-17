@@ -1,7 +1,6 @@
-import { randomUUID, createHash } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
-import { canonical } from "@workspace/valo-core";
 import {
   db,
   valoSupportCases,
@@ -9,12 +8,8 @@ import {
   valoAccessSupport,
   valoSupportMessages,
   valoSupportEvents,
-  valoSupportActions,
   valoSupportEscalations,
   valoStaffAssignments,
-  valoStaffAccessAudit,
-  valoWorkspaces,
-  valoPrivacyTombstones,
   valoContentVersions,
   valoRuleReleases,
 } from "@workspace/db";
@@ -35,18 +30,22 @@ import {
   supportEmailsReady,
   type SupportEmailState,
 } from "../messages";
+import { activeStaffAssignment, type StaffActor } from "../staff";
 import {
-  activeStaffAssignment,
-  assertStaffAssignmentCurrent,
-  requireFreshStaffSession,
-  type StaffActor,
-} from "../staff";
+  change,
+  currentSupportStaff,
+  lockedCase,
+  pageValue,
+  privateWorkspace,
+  replay,
+  requireSupportStaff,
+} from "./valo-support-cases";
 import {
   contentTriageSchema,
   listContentSupportEscalations,
   runContentSupportEscalation,
 } from "./valo-support-triage";
-export { contentTriageSchema };
+export { contentTriageSchema, requireSupportStaff };
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Case = typeof valoSupportCases.$inferSelect;
 export type SupportStaffActor = StaffActor;
@@ -76,69 +75,7 @@ export const supportActionSchema = z.discriminatedUnion("action", [
     })
     .strict(),
 ]);
-const pageValue = (v: unknown) => z.coerce.number().int().min(1).max(10000).default(1).parse(v);
 const statuses = z.enum(["all", "open", "in_progress", "awaiting_customer", "resolved"]);
-const hash = (v: unknown) => createHash("sha256").update(canonical(v)).digest("hex");
-async function currentSupportStaff(tx: Tx, actor: SupportStaffActor, role: "support" | "content") {
-  requireFreshStaffSession(actor);
-  const [row] = await tx
-    .select({ id: valoStaffAssignments.id })
-    .from(valoStaffAssignments)
-    .where(
-      and(
-        eq(valoStaffAssignments.identityId, actor.identityId),
-        eq(valoStaffAssignments.role, role),
-        activeStaffAssignment(),
-      ),
-    );
-  if (!row) throw new ValoProblem(403, "An active, unexpired staff assignment for this area is required.");
-}
-/** Checks the actor's live support or content role and records the access, naming its object (ADM-009). */
-export async function requireSupportStaff(
-  tx: Tx,
-  actor: SupportStaffActor,
-  role: "support" | "content",
-  object: string,
-) {
-  requireFreshStaffSession(actor);
-  const [row] = await tx
-    .select()
-    .from(valoStaffAssignments)
-    .where(
-      and(
-        eq(valoStaffAssignments.identityId, actor.identityId),
-        eq(valoStaffAssignments.role, role),
-        activeStaffAssignment(),
-      ),
-    )
-    .for("share");
-  if (!row) throw new ValoProblem(403, "An active staff assignment for this area is required.");
-  // A row-lock wait must not extend wall-clock authority or session freshness.
-  await assertStaffAssignmentCurrent(tx, row.id);
-  requireFreshStaffSession(actor);
-  await tx.insert(valoStaffAccessAudit).values({
-    id: randomUUID(),
-    assignmentId: row.id,
-    actorId: actor.identityId,
-    area: role,
-    object,
-    reason: "Support lifecycle access after current role and recent verified MFA checks",
-  });
-  return row;
-}
-async function privateWorkspace(tx: Tx, id: string, lock = true) {
-  const base = tx.select({ id: valoWorkspaces.id }).from(valoWorkspaces).where(eq(valoWorkspaces.id, id));
-  const [row] = await (lock ? base.for("update") : base);
-  const [erased] = await tx
-    .select({ id: valoPrivacyTombstones.id })
-    .from(valoPrivacyTombstones)
-    .where(eq(valoPrivacyTombstones.workspaceId, id));
-  if (!row || erased)
-    throw new ValoProblem(
-      404,
-      "This workspace is no longer available, so its support requests cannot be opened.",
-    );
-}
 async function readCase(tx: Tx, id: string, workspaceId?: string) {
   const [row] = await tx
     .select()
@@ -151,24 +88,6 @@ async function readCase(tx: Tx, id: string, workspaceId?: string) {
     );
   if (!row) throw new ValoProblem(404, "This support request was not found.");
   if (row.workspaceId) await privateWorkspace(tx, row.workspaceId, false);
-  return row;
-}
-async function lockedCase(tx: Tx, id: string, workspaceId?: string) {
-  const [first] = await tx
-    .select()
-    .from(valoSupportCases)
-    .where(
-      and(
-        eq(valoSupportCases.id, id),
-        workspaceId ? eq(valoSupportCases.workspaceId, workspaceId) : undefined,
-      ),
-    );
-  if (!first) throw new ValoProblem(404, "This support request was not found.");
-  // Same workspace-before-case order as privacy quarantine; final status is
-  // checked after the lock, so queued staff replies cannot recreate erased data.
-  if (first.workspaceId) await privateWorkspace(tx, first.workspaceId, true);
-  const [row] = await tx.select().from(valoSupportCases).where(eq(valoSupportCases.id, id)).for("update");
-  if (!row) throw new ValoProblem(404, "This support request was not found.");
   return row;
 }
 type SourceSummary = {
@@ -406,61 +325,6 @@ export async function customerSupportCase(actor: WorkspaceActor, id: string, raw
     await authorizeWorkspaceRead(tx, actor);
     return detail(tx, row, false, page, false);
   });
-}
-async function replay(
-  tx: Tx,
-  row: Case,
-  actorId: string,
-  input: { idempotencyKey: string; expectedVersion: number },
-) {
-  const [old] = await tx
-    .select()
-    .from(valoSupportActions)
-    .where(
-      and(
-        eq(valoSupportActions.caseId, row.id),
-        eq(valoSupportActions.actorId, actorId),
-        eq(valoSupportActions.idempotencyKey, input.idempotencyKey),
-      ),
-    );
-  if (old) {
-    if (old.payloadHash !== hash(input))
-      throw new ValoProblem(
-        409,
-        "This was already sent once in a different form. Reload the page and try again.",
-      );
-    return true;
-  }
-  if (row.version !== input.expectedVersion)
-    throw new ValoProblem(
-      409,
-      "This request was changed somewhere else after you opened it. Reload it to see what changed. What you sent has not been saved.",
-      row.version,
-    );
-  return false;
-}
-async function change(
-  tx: Tx,
-  row: Case,
-  actorId: string,
-  input: { idempotencyKey: string; expectedVersion: number },
-  action: string,
-  update: Partial<Pick<Case, "status" | "assignedTo">>,
-) {
-  await tx.insert(valoSupportActions).values({
-    id: randomUUID(),
-    caseId: row.id,
-    actorId,
-    idempotencyKey: input.idempotencyKey,
-    payloadHash: hash(input),
-  });
-  await tx.insert(valoSupportEvents).values({ id: randomUUID(), caseId: row.id, actorId, action });
-  const [changed] = await tx
-    .update(valoSupportCases)
-    .set({ ...update, version: row.version + 1, updatedAt: new Date() })
-    .where(eq(valoSupportCases.id, row.id))
-    .returning();
-  return changed!;
 }
 async function message(tx: Tx, row: Case, actorId: string, authorKind: "customer" | "staff", text: string) {
   const id = randomUUID();
@@ -765,15 +629,6 @@ export async function actOnSupportCase(actor: SupportStaffActor, id: string, raw
     return detail(tx, row, true);
   });
 }
-const triageDeps = {
-  pageValue,
-  hash,
-  requireSupportStaff,
-  currentSupportStaff,
-  lockedCase,
-  replay,
-  change,
-};
 const libraryWords = z.string().trim().min(2).max(100);
 /**
  * The published staff-library entries whose titles contain the words, for support staff choosing what a
@@ -788,8 +643,8 @@ export async function supportLibraryEntries(actor: SupportStaffActor, words: unk
   });
 }
 export async function contentSupportEscalations(actor: SupportStaffActor, rawPage?: unknown) {
-  return listContentSupportEscalations(triageDeps, actor, rawPage);
+  return listContentSupportEscalations(actor, rawPage);
 }
 export async function actOnContentSupportEscalation(actor: SupportStaffActor, id: string, raw: unknown) {
-  return runContentSupportEscalation(triageDeps, actor, id, raw);
+  return runContentSupportEscalation(actor, id, raw);
 }

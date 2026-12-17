@@ -95,6 +95,20 @@ export async function systemAuthority(
   await assertStaffAssignmentCurrent(tx, row.id);
   return row;
 }
+/**
+ * The role change the actor already made under this request key, if any. A key used again for
+ * other instructions is refused. A change reads it before its lock, to answer a retry, and again
+ * under the lock, where a concurrent request may have made it meanwhile.
+ */
+async function priorChange(tx: Tx, actorId: string, requestKey: string, inputHash: string) {
+  const [prior] = await tx
+    .select()
+    .from(valoStaffRoleChanges)
+    .where(and(eq(valoStaffRoleChanges.actorId, actorId), eq(valoStaffRoleChanges.requestKey, requestKey)));
+  if (prior && prior.inputHash !== inputHash)
+    throw new ValoProblem(409, "This role-change key belongs to different instructions.");
+  return prior;
+}
 function assertTarget(target: StaffTarget, id: string) {
   if (
     target.id !== id ||
@@ -191,17 +205,7 @@ export function makeStaffRoleService(verifyTarget: TargetVerifier = verifyManage
       const inputHash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
       const replay = await db.transaction(async (tx) => {
         await systemAuthority(tx, actor);
-        const [prior] = await tx
-          .select()
-          .from(valoStaffRoleChanges)
-          .where(
-            and(
-              eq(valoStaffRoleChanges.actorId, actor.identityId),
-              eq(valoStaffRoleChanges.requestKey, input.requestKey),
-            ),
-          );
-        if (prior && prior.inputHash !== inputHash)
-          throw new ValoProblem(409, "This role-change key belongs to different instructions.");
+        const prior = await priorChange(tx, actor.identityId, input.requestKey, inputHash);
         return prior ? changeView(prior) : null;
       });
       if (replay) return replay;
@@ -213,20 +217,8 @@ export function makeStaffRoleService(verifyTarget: TargetVerifier = verifyManage
         // revocations cannot both rely on the other's soon-to-be-revoked authority.
         await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended('valo:staff-role-changes:v1',0))`);
         const authority = await systemAuthority(tx, actor);
-        const [prior] = await tx
-          .select()
-          .from(valoStaffRoleChanges)
-          .where(
-            and(
-              eq(valoStaffRoleChanges.actorId, actor.identityId),
-              eq(valoStaffRoleChanges.requestKey, input.requestKey),
-            ),
-          );
-        if (prior) {
-          if (prior.inputHash !== inputHash)
-            throw new ValoProblem(409, "This role-change key belongs to different instructions.");
-          return changeView(prior);
-        }
+        const prior = await priorChange(tx, actor.identityId, input.requestKey, inputHash);
+        if (prior) return changeView(prior);
         if (target) assertTarget(target, input.identityId);
         const [old] = await tx
           .select()
