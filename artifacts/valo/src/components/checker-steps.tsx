@@ -70,8 +70,9 @@ export function CheckerTopics({
   );
 }
 
-/** The check's steps, each a button that goes to it (`onPick`), the current one marked, and each
- * ticked once the questions it asks are dealt with. */
+/** The check's steps, each a button that goes to it (`onPick`), the current one marked, and each that
+ * `stepsDone` marks ticked. progressOf marks a step once all the questions it counts are dealt with, so
+ * never the review step, which asks none. */
 export function CheckerSteps({
   steps,
   step,
