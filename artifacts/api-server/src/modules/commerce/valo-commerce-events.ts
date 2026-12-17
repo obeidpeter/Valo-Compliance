@@ -97,44 +97,37 @@ export async function processPaymentEvents(options?: { retryDelayMs?: (attempts:
       );
     return due;
   });
+  // A leased event is given back or finished only while it still waits: one that another worker or an erasure
+  // ended meanwhile keeps what was written.
+  const pending = (id: string) => and(eq(valoPaymentEvents.id, id), eq(valoPaymentEvents.status, "pending"));
+  const release = (id: string) => db.update(valoPaymentEvents).set({ leaseUntil: null }).where(pending(id));
+  const processed = (id: string) =>
+    db
+      .update(valoPaymentEvents)
+      .set({ status: "processed", failure: null, leaseUntil: null, nextAttemptAt: null })
+      .where(pending(id));
   for (const event of events) {
     try {
       if (!event.reference) throw new UnmatchedPaymentEvent("Missing reference");
-      if (event.eventType.startsWith("refund.")) {
-        if (!(await handleRefundEvent(event.reference))) {
-          await db
-            .update(valoPaymentEvents)
-            .set({ leaseUntil: null })
-            .where(and(eq(valoPaymentEvents.id, event.id), eq(valoPaymentEvents.status, "pending")));
+      // A refund's or a dispute's own handler takes the event, or says it cannot yet: its lease is then given
+      // back for a later run.
+      const handler = event.eventType.startsWith("refund.")
+        ? handleRefundEvent
+        : event.eventType.startsWith("charge.dispute.")
+          ? syncDispute
+          : null;
+      if (handler) {
+        if (!(await handler(event.reference))) {
+          await release(event.id);
           continue;
         }
-        await db
-          .update(valoPaymentEvents)
-          .set({ status: "processed", failure: null, leaseUntil: null, nextAttemptAt: null })
-          .where(and(eq(valoPaymentEvents.id, event.id), eq(valoPaymentEvents.status, "pending")));
-        continue;
-      }
-      if (event.eventType.startsWith("charge.dispute.")) {
-        if (!(await syncDispute(event.reference))) {
-          await db
-            .update(valoPaymentEvents)
-            .set({ leaseUntil: null })
-            .where(and(eq(valoPaymentEvents.id, event.id), eq(valoPaymentEvents.status, "pending")));
-          continue;
-        }
-        await db
-          .update(valoPaymentEvents)
-          .set({ status: "processed", failure: null, leaseUntil: null, nextAttemptAt: null })
-          .where(and(eq(valoPaymentEvents.id, event.id), eq(valoPaymentEvents.status, "pending")));
+        await processed(event.id);
         continue;
       }
       const [order] = await db.select().from(valoOrders).where(eq(valoOrders.reference, event.reference));
       if (!order) throw new UnmatchedPaymentEvent("Unmatched reference");
       await settleVerifiedOrder(order.id, await paystack.verify(order.reference));
-      await db
-        .update(valoPaymentEvents)
-        .set({ status: "processed", failure: null, leaseUntil: null, nextAttemptAt: null })
-        .where(and(eq(valoPaymentEvents.id, event.id), eq(valoPaymentEvents.status, "pending")));
+      await processed(event.id);
     } catch (error) {
       // Atomic attempts bound retries even across multiple worker processes. A refusal ends the event at
       // once; anything else is tried again with exponential backoff, five times in all.
