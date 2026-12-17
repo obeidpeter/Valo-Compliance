@@ -91,6 +91,21 @@ export function processReminder(
   return runInWorkspaceScope(workspaceId, () => deliverReminder(workspaceId, id, sender, now));
 }
 async function deliverReminder(workspaceId: string, id: string, sender: ReminderSender | null, now: Date) {
+  // This reminder's row, in its workspace.
+  const thisReminder = and(eq(valoReminderOutbox.workspaceId, workspaceId), eq(valoReminderOutbox.id, id));
+  // Leaves the reminder with this status and reason and no lease, not to be tried before nextAttemptAt.
+  // A null nextAttemptAt holds it back not at all: a release with null relies on the reminder's status,
+  // its reason or its attempts to keep reconcileDueReminders from taking it again.
+  const release = (
+    tx: Tx,
+    status: ValoReminderOutbox["status"],
+    reason: string,
+    nextAttemptAt: Date | null,
+  ) =>
+    tx
+      .update(valoReminderOutbox)
+      .set({ status, reason, leaseToken: null, leaseUntil: null, nextAttemptAt })
+      .where(thisReminder);
   const [workspace] = await db.select().from(valoWorkspaces).where(eq(valoWorkspaces.id, workspaceId));
   if (!workspace) throw new ValoProblem(404, "Workspace not found");
   const actor = workspaceActorFromRecord({ workspaceId, identityId: workspace.ownerIdentityId });
@@ -99,11 +114,7 @@ async function deliverReminder(workspaceId: string, id: string, sender: Reminder
   // Preferences, source freshness, date and membership are checked in the same
   // transaction, just before the call, not merely when the task was created.
   const claim = await workspaceTransaction(actor, async (tx) => {
-    const [row] = await tx
-      .select()
-      .from(valoReminderOutbox)
-      .where(and(eq(valoReminderOutbox.workspaceId, workspaceId), eq(valoReminderOutbox.id, id)))
-      .for("update");
+    const [row] = await tx.select().from(valoReminderOutbox).where(thisReminder).for("update");
     if (!row) throw new ValoProblem(404, "Reminder not found");
     if (
       ["sent", "cancelled"].includes(row.status) ||
@@ -114,57 +125,26 @@ async function deliverReminder(workspaceId: string, id: string, sender: Reminder
     const eligible = await eligibleReminder(tx, workspaceId, row, now);
     if (eligible.reason) {
       const permanentHold = eligible.reason === "TASK_REVIEW_REQUIRED";
-      await tx
-        .update(valoReminderOutbox)
-        .set({
-          status: eligible.status,
-          reason: eligible.reason,
-          leaseToken: null,
-          leaseUntil: null,
-          // Stop churning permanently held review-required reminders every 15 minutes; source
-          // holds still back off by 15 minutes so they never starve other eligible reminders.
-          nextAttemptAt: eligible.status === "held" && !permanentHold ? new Date(+now + 15 * 60000) : null,
-        })
-        .where(and(eq(valoReminderOutbox.workspaceId, workspaceId), eq(valoReminderOutbox.id, id)));
+      await release(
+        tx,
+        eligible.status,
+        eligible.reason,
+        // Stop churning permanently held review-required reminders every 15 minutes; source
+        // holds still back off by 15 minutes so they never starve other eligible reminders.
+        eligible.status === "held" && !permanentHold ? new Date(+now + 15 * 60000) : null,
+      );
       return eligible.status;
     }
     if (await messagesPaused(tx)) {
-      await tx
-        .update(valoReminderOutbox)
-        .set({
-          status: "held",
-          reason: "MESSAGES_PAUSED",
-          leaseToken: null,
-          leaseUntil: null,
-          nextAttemptAt: new Date(+now + 5 * 60000),
-        })
-        .where(and(eq(valoReminderOutbox.workspaceId, workspaceId), eq(valoReminderOutbox.id, id)));
+      await release(tx, "held", "MESSAGES_PAUSED", new Date(+now + 5 * 60000));
       return "held";
     }
     if (row.attempts >= reminderAttemptLimit) {
-      await tx
-        .update(valoReminderOutbox)
-        .set({
-          status: "failed",
-          reason: "EMAIL_ATTEMPT_LIMIT_REACHED",
-          leaseToken: null,
-          leaseUntil: null,
-          nextAttemptAt: null,
-        })
-        .where(and(eq(valoReminderOutbox.workspaceId, workspaceId), eq(valoReminderOutbox.id, id)));
+      await release(tx, "failed", "EMAIL_ATTEMPT_LIMIT_REACHED", null);
       return "failed";
     }
     if (!sender) {
-      await tx
-        .update(valoReminderOutbox)
-        .set({
-          status: "held",
-          reason: "EMAIL_PROVIDER_NOT_CONFIGURED",
-          leaseToken: null,
-          leaseUntil: null,
-          nextAttemptAt: new Date(+now + 15 * 60000),
-        })
-        .where(and(eq(valoReminderOutbox.workspaceId, workspaceId), eq(valoReminderOutbox.id, id)));
+      await release(tx, "held", "EMAIL_PROVIDER_NOT_CONFIGURED", new Date(+now + 15 * 60000));
       return "held";
     }
     if (
@@ -174,19 +154,14 @@ async function deliverReminder(workspaceId: string, id: string, sender: Reminder
         +row.firstAttemptAt > +now ||
         +now - +row.firstAttemptAt >= sender.replayWindowMs)
     ) {
-      await tx
-        .update(valoReminderOutbox)
-        .set({
-          status: "held",
-          reason:
-            row.firstAttemptAt && +row.firstAttemptAt <= +now
-              ? "EMAIL_REPLAY_WINDOW_EXPIRED"
-              : "EMAIL_FIRST_ATTEMPT_UNKNOWN",
-          leaseToken: null,
-          leaseUntil: null,
-          nextAttemptAt: null,
-        })
-        .where(and(eq(valoReminderOutbox.workspaceId, workspaceId), eq(valoReminderOutbox.id, id)));
+      await release(
+        tx,
+        "held",
+        row.firstAttemptAt && +row.firstAttemptAt <= +now
+          ? "EMAIL_REPLAY_WINDOW_EXPIRED"
+          : "EMAIL_FIRST_ATTEMPT_UNKNOWN",
+        null,
+      );
       return "held";
     }
     if (!eligible.task?.dueDate) throw new ValoProblem(503, "Reminder dispatch context missing");
@@ -204,7 +179,7 @@ async function deliverReminder(workspaceId: string, id: string, sender: Reminder
         leaseToken: token,
         leaseUntil,
       })
-      .where(and(eq(valoReminderOutbox.workspaceId, workspaceId), eq(valoReminderOutbox.id, id)));
+      .where(thisReminder);
     return {
       token,
       attempt: row.attempts + 1,
@@ -259,11 +234,7 @@ async function deliverReminder(workspaceId: string, id: string, sender: Reminder
   }
   // The outcome is recorded whatever the owner's access is now: it describes a call already made.
   return db.transaction(async (tx) => {
-    const [row] = await tx
-      .select()
-      .from(valoReminderOutbox)
-      .where(and(eq(valoReminderOutbox.workspaceId, workspaceId), eq(valoReminderOutbox.id, id)))
-      .for("update");
+    const [row] = await tx.select().from(valoReminderOutbox).where(thisReminder).for("update");
     if (!row) throw new ValoProblem(404, "Reminder not found");
     if (row.status === "sent") return "sent";
     if (providerMessageId) {
@@ -281,7 +252,7 @@ async function deliverReminder(workspaceId: string, id: string, sender: Reminder
           leaseToken: null,
           leaseUntil: null,
         }) // Acceptance is not delivery.
-        .where(and(eq(valoReminderOutbox.workspaceId, workspaceId), eq(valoReminderOutbox.id, id)));
+        .where(thisReminder);
       return "sent";
     }
     // A failed or unconfirmed call is recorded only if nothing changed the reminder since the
@@ -303,22 +274,15 @@ async function deliverReminder(workspaceId: string, id: string, sender: Reminder
           leaseToken: null,
           leaseUntil: null,
         })
-        .where(and(eq(valoReminderOutbox.workspaceId, workspaceId), eq(valoReminderOutbox.id, id)));
+        .where(thisReminder);
       return "cancelled";
     }
-    await tx
-      .update(valoReminderOutbox)
-      .set({
-        status: "failed",
-        reason:
-          claim.attempt >= reminderAttemptLimit
-            ? "EMAIL_ATTEMPT_LIMIT_REACHED"
-            : "EMAIL_ACCEPTANCE_UNCONFIRMED",
-        nextAttemptAt: reminderRetryAt(claim.attempt, now),
-        leaseToken: null,
-        leaseUntil: null,
-      })
-      .where(and(eq(valoReminderOutbox.workspaceId, workspaceId), eq(valoReminderOutbox.id, id)));
+    await release(
+      tx,
+      "failed",
+      claim.attempt >= reminderAttemptLimit ? "EMAIL_ATTEMPT_LIMIT_REACHED" : "EMAIL_ACCEPTANCE_UNCONFIRMED",
+      reminderRetryAt(claim.attempt, now),
+    );
     return "failed";
   });
 }
