@@ -16,6 +16,7 @@ export const SalesChangeOperation = {
   restore: 'restore',
   new_quote: 'new_quote',
   new_invoice: 'new_invoice',
+  edit_sale: 'edit_sale',
   mark_sent: 'mark_sent',
   accept: 'accept',
   decline: 'decline',
@@ -23,6 +24,8 @@ export const SalesChangeOperation = {
   payment: 'payment',
   reverse: 'reverse',
   void_sale: 'void_sale',
+  add_expense: 'add_expense',
+  void_expense: 'void_expense',
   stationery: 'stationery',
   link_document: 'link_document',
 } as const;

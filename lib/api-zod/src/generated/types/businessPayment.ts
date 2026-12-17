@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { BusinessPaymentPaymentMethod } from './businessPaymentPaymentMethod';
 
 export interface BusinessPayment {
   id: string;
@@ -17,6 +18,11 @@ export interface BusinessPayment {
   reference: string;
   /** @maxLength 160 */
   receipt: string;
+  paymentMethod?: BusinessPaymentPaymentMethod;
+  /** @pattern ^(0|[1-9][0-9]{0,17})$ */
+  whtWithheldKobo?: string;
+  /** @maxLength 80 */
+  whtCreditRef?: string;
   /**
      * Invoice balance when the payment was recorded. Later entries do not rewrite the receipt.
      * @pattern ^(0|[1-9][0-9]{0,17})$

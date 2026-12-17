@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import type { SalesBook } from "@workspace/api-client-react";
+import { hasCashPayment } from "@workspace/valo-core/sales";
 import { formatDay, formatNaira, lagosToday } from "@/lib/format";
+import { downloadCsv, statementToCsv } from "@/lib/sales-csv";
 import { ReviewMessage } from "./review-message";
 
 function previousMonthRange(today: string): [string, string] {
@@ -44,6 +46,7 @@ export function CustomerStatement({
   const end = until || today;
   const entries = [
     ...[...invoices.values()].map((s) => ({
+      kind: "invoice" as const,
       day: s.issueDate,
       label: "Invoice " + s.reference,
       amount: BigInt(s.totalKobo),
@@ -51,24 +54,46 @@ export function CustomerStatement({
     })),
     ...book.payments
       .filter((p) => !p.voidReason && invoices.has(p.invoiceId))
-      .map((p) => ({
-        day: p.paidOn,
-        label: "Receipt " + p.receipt + " · " + invoices.get(p.invoiceId)!.reference,
-        amount: -BigInt(p.amountKobo),
-        id: p.id,
-      })),
+      .flatMap((p) => {
+        const invRef = invoices.get(p.invoiceId)!.reference;
+        const items: { kind: "cash" | "wht"; day: string; label: string; amount: bigint; id: string }[] = [];
+        if (hasCashPayment(p)) {
+          items.push({
+            kind: "cash",
+            day: p.paidOn,
+            label: "Receipt " + p.receipt + " · " + invRef,
+            amount: -BigInt(p.amountKobo),
+            id: p.id,
+          });
+        }
+        if (p.whtWithheldKobo && BigInt(p.whtWithheldKobo) > 0n) {
+          const creditRef = p.whtCreditRef || (!hasCashPayment(p) ? p.receipt : "");
+          items.push({
+            kind: "wht",
+            day: p.paidOn,
+            label: "WHT credit" + (creditRef ? " " + creditRef : "") + " · " + invRef,
+            amount: -BigInt(p.whtWithheldKobo),
+            id: p.id + ":wht",
+          });
+        }
+        return items;
+      }),
   ]
     .filter((e) => e.day <= end)
     .sort((a, b) => a.day.localeCompare(b.day) || Number(a.amount < 0n) - Number(b.amount < 0n));
   const opening = entries.filter((e) => e.day < from).reduce((n, e) => n + e.amount, 0n);
   const periodEntries = entries.filter((e) => e.day >= from);
   let running = opening;
+  let periodInvoiced = 0n,
+    periodReceived = 0n,
+    periodWithheld = 0n;
   const rows = periodEntries.map((e) => {
+    if (e.kind === "invoice") periodInvoiced += e.amount;
+    else if (e.kind === "cash") periodReceived -= e.amount;
+    else periodWithheld -= e.amount;
     running += e.amount;
     return { ...e, running };
   });
-  const periodInvoiced = periodEntries.reduce((n, e) => (e.amount > 0n ? n + e.amount : n), 0n);
-  const periodReceived = periodEntries.reduce((n, e) => (e.amount < 0n ? n - e.amount : n), 0n);
   const balance = running;
   const sender = book.stationery?.heading?.trim() || issuer;
   const note =
@@ -179,9 +204,28 @@ export function CustomerStatement({
                   {formatDay(end)}
                 </p>
               </div>
-              <button type="button" className="no-print btn btn-ghost" onClick={() => window.print()}>
-                Print or save PDF
-              </button>
+              <div className="no-print flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => {
+                    const slug =
+                      name
+                        .toLowerCase()
+                        .replace(/[^a-z0-9]+/g, "-")
+                        .replace(/^-|-$/g, "") || "customer";
+                    downloadCsv(
+                      `valo-statement-${slug}-${end}.csv`,
+                      statementToCsv(name, from, end, opening, rows, balance),
+                    );
+                  }}
+                >
+                  Export CSV
+                </button>
+                <button type="button" className="btn btn-ghost" onClick={() => window.print()}>
+                  Print or save PDF
+                </button>
+              </div>
             </div>
             {from && (
               <div className="mt-5 flex flex-wrap justify-between gap-2 text-sm">
@@ -209,6 +253,7 @@ export function CustomerStatement({
               <div className="mt-4 flex flex-wrap justify-between gap-3 text-xs text-muted-foreground">
                 <span>Invoiced {formatNaira(periodInvoiced)}</span>
                 <span>Received {formatNaira(periodReceived)}</span>
+                {periodWithheld > 0n && <span>WHT withheld {formatNaira(periodWithheld)}</span>}
               </div>
             )}
             <div className="mt-4 flex flex-wrap justify-between gap-2 font-semibold">

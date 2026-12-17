@@ -1030,6 +1030,13 @@
       "when": 1797423551102,
       "tag": "20261216121911_probe_and_workspace_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1797438348651,
+      "tag": "20261216162548_business_records_expense_kind",
+      "breakpoints": true
     }
   ]
 }

@@ -1410,11 +1410,17 @@ function salesFixture(fallback: Api = answer) {
         const bucket =
           write.kind === "stationery"
             ? null
-            : ({ contact: "contacts", item: "items", sale: "sales", payment: "payments" } as const)[
-                write.kind
-              ];
+            : (
+                {
+                  contact: "contacts",
+                  item: "items",
+                  sale: "sales",
+                  payment: "payments",
+                  expense: "expenses",
+                } as const
+              )[write.kind];
         const updated = bucket
-          ? { [bucket]: [...book[bucket].filter((x) => x.id !== write.id), write.details] }
+          ? { [bucket]: [...(book[bucket] ?? []).filter((x) => x.id !== write.id), write.details] }
           : { stationery: write.details };
         book = api.GetSalesBookResponse.parse({ ...book, ...updated, revision: book.revision + 1 });
       }

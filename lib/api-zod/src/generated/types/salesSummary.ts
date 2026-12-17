@@ -15,4 +15,8 @@ export interface SalesSummary {
   unpaid: number;
   overdue: number;
   openQuotes: number;
+  expensesKobo?: string;
+  taxCollectedKobo?: string;
+  whtWithheldKobo?: string;
+  expenseCount?: number;
 }

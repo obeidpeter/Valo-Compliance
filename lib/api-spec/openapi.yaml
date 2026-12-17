@@ -7600,7 +7600,12 @@ components:
         issueDate: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }
         dueDate: { type: string }
         lines: { type: array, minItems: 1, maxItems: 25, items: { $ref: "#/components/schemas/BusinessLine" } }
+        subtotalKobo: { type: string, pattern: '^(0|[1-9][0-9]{0,17})$' }
+        discountKobo: { type: string, pattern: '^(0|[1-9][0-9]{0,17})$' }
+        taxLabel: { type: string, maxLength: 40 }
+        taxAmountKobo: { type: string, pattern: '^(0|[1-9][0-9]{0,17})$' }
         totalKobo: { type: string, pattern: '^(0|[1-9][0-9]{0,17})$' }
+        notes: { type: string, maxLength: 500 }
         status: { type: string, enum: [draft, sent, accepted, declined, converted, void] }
         quoteId: { type: string, format: uuid }
         voidReason: { type: string, maxLength: 300 }
@@ -7616,9 +7621,28 @@ components:
         paidOn: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }
         reference: { type: string, maxLength: 160 }
         receipt: { type: string, maxLength: 160 }
+        paymentMethod: { type: string, enum: [transfer, cash, card, pos, cheque, other] }
+        whtWithheldKobo: { type: string, pattern: '^(0|[1-9][0-9]{0,17})$' }
+        whtCreditRef: { type: string, maxLength: 80 }
         balanceAfterKobo: { type: string, pattern: '^(0|[1-9][0-9]{0,17})$', description: "Invoice balance when the payment was recorded. Later entries do not rewrite the receipt." }
         voidReason: { type: string, maxLength: 300 }
         documentId: { type: string, format: uuid }
+    BusinessExpense:
+      type: object
+      additionalProperties: false
+      required: [id, date, vendorName, category, reference, amountKobo, totalKobo]
+      properties:
+        id: { type: string, format: uuid }
+        date: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }
+        vendorId: { type: string, format: uuid }
+        vendorName: { type: string, maxLength: 160 }
+        category: { type: string, enum: [inventory, supplies, services, rent, utilities, transport, payroll, marketing, other] }
+        reference: { type: string, maxLength: 80 }
+        amountKobo: { type: string, pattern: '^(0|[1-9][0-9]{0,17})$' }
+        taxAmountKobo: { type: string, pattern: '^(0|[1-9][0-9]{0,17})$' }
+        totalKobo: { type: string, pattern: '^(0|[1-9][0-9]{0,17})$' }
+        note: { type: string, maxLength: 300 }
+        voidReason: { type: string, maxLength: 300 }
     SalesBook:
       type: object
       additionalProperties: false
@@ -7629,13 +7653,14 @@ components:
         items: { type: array, items: { $ref: "#/components/schemas/BusinessItem" } }
         sales: { type: array, items: { $ref: "#/components/schemas/BusinessSale" } }
         payments: { type: array, items: { $ref: "#/components/schemas/BusinessPayment" } }
+        expenses: { type: array, items: { $ref: "#/components/schemas/BusinessExpense" } }
         stationery: { $ref: "#/components/schemas/DocumentStationery" }
     SalesChange:
       type: object
       additionalProperties: false
       required: [operation, expectedRevision]
       properties:
-        operation: { type: string, enum: [save_contact, save_item, archive, restore, new_quote, new_invoice, mark_sent, accept, decline, invoice_quote, payment, reverse, void_sale, stationery, link_document] }
+        operation: { type: string, enum: [save_contact, save_item, archive, restore, new_quote, new_invoice, edit_sale, mark_sent, accept, decline, invoice_quote, payment, reverse, void_sale, add_expense, void_expense, stationery, link_document] }
         expectedRevision: { type: integer, minimum: 0, maximum: 2147483646 }
         id: { type: string, format: uuid }
         contactId: { type: string, format: uuid }
@@ -7649,8 +7674,19 @@ components:
         dueDate: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }
         reference: { type: string, maxLength: 80 }
         lines: { type: array, minItems: 1, maxItems: 25, items: { $ref: "#/components/schemas/BusinessLine" } }
+        discountKobo: { type: string, pattern: '^(0|[1-9][0-9]{0,17})$' }
+        taxLabel: { type: string, maxLength: 40 }
+        taxAmountKobo: { type: string, pattern: '^(0|[1-9][0-9]{0,17})$' }
+        notes: { type: string, maxLength: 500 }
         amountKobo: { type: string, pattern: '^(0|[1-9][0-9]{0,17})$' }
         paidOn: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }
+        paymentMethod: { type: string, enum: [transfer, cash, card, pos, cheque, other] }
+        whtWithheldKobo: { type: string, pattern: '^(0|[1-9][0-9]{0,17})$' }
+        whtCreditRef: { type: string, maxLength: 80 }
+        vendorId: { type: string, format: uuid }
+        vendorName: { type: string, maxLength: 160 }
+        expenseCategory: { type: string, enum: [inventory, supplies, services, rent, utilities, transport, payroll, marketing, other] }
+        expenseDate: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }
         reason: { type: string, maxLength: 300 }
         stationery: { $ref: "#/components/schemas/DocumentStationery" }
         documentId: { type: string, format: uuid }
@@ -7667,6 +7703,10 @@ components:
         unpaid: { type: integer }
         overdue: { type: integer }
         openQuotes: { type: integer }
+        expensesKobo: { type: string }
+        taxCollectedKobo: { type: string }
+        whtWithheldKobo: { type: string }
+        expenseCount: { type: integer }
     Profile:
       type: object
       additionalProperties: false

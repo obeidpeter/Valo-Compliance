@@ -26,7 +26,17 @@ export interface BusinessSale {
      */
   lines: BusinessLine[];
   /** @pattern ^(0|[1-9][0-9]{0,17})$ */
+  subtotalKobo?: string;
+  /** @pattern ^(0|[1-9][0-9]{0,17})$ */
+  discountKobo?: string;
+  /** @maxLength 40 */
+  taxLabel?: string;
+  /** @pattern ^(0|[1-9][0-9]{0,17})$ */
+  taxAmountKobo?: string;
+  /** @pattern ^(0|[1-9][0-9]{0,17})$ */
   totalKobo: string;
+  /** @maxLength 500 */
+  notes?: string;
   status: BusinessSaleStatus;
   quoteId?: string;
   /** @maxLength 300 */

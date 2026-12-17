@@ -1,0 +1,2 @@
+ALTER TABLE "valo_business_records" DROP CONSTRAINT "valo_business_record_kind";--> statement-breakpoint
+ALTER TABLE "valo_business_records" ADD CONSTRAINT "valo_business_record_kind" CHECK ("valo_business_records"."kind" IN ('contact','item','sale','payment','stationery','expense'));

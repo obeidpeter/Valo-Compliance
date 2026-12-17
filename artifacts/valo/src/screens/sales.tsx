@@ -7,7 +7,10 @@ import {
   useChangeSalesBook,
   getGetSalesSummaryQueryKey,
   useCreateDocument,
+  useCreateTask,
   getListDocumentsQueryKey,
+  getListTasksQueryKey,
+  getListTasksPageQueryKey,
   useGetWorkspace,
   getGetWorkspaceQueryKey,
   type BusinessPayment,
@@ -22,16 +25,23 @@ import { useAccountEpoch } from "@/components/account-epoch-context";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
-import { formatDay, lagosToday } from "@/lib/format";
+import { formatDay, formatNaira, lagosToday } from "@/lib/format";
 import { describeError } from "@/lib/describe-error";
 import { launchedSite } from "@/lib/launch";
-import { salesDraft } from "@/lib/sales-drafts";
+import { paymentReminderDraft, salesDraft } from "@/lib/sales-drafts";
 import { SalesForm, type SalesEdit } from "@/components/sales-forms";
 import { Directory, SalesRecords, type EditSales } from "@/components/sales-records";
+import { SalesExpenses } from "@/components/sales-expenses";
 import { CustomerStatement } from "@/components/customer-statement";
 import { SalesTotals } from "@/components/sales-overview";
 
-const tabs = { sales: "Sales", people: "Contacts", items: "Items", statement: "Statements" };
+const tabs = {
+  sales: "Sales",
+  expenses: "Expenses",
+  people: "Contacts",
+  items: "Items",
+  statement: "Statements",
+};
 type View = keyof typeof tabs;
 const MONTHS = [
   ["01", "January"],
@@ -81,7 +91,8 @@ export default function SalesPage() {
   const workspace = useGetWorkspace({ query: { queryKey: getGetWorkspaceQueryKey() } });
   const change = useChangeSalesBook();
   const doc = useCreateDocument();
-  const busy = change.isPending || doc.isPending;
+  const createTask = useCreateTask();
+  const busy = change.isPending || doc.isPending || createTask.isPending;
   const navigation = useUnsavedNavigation(() => !leaving.current && (dirty || busy));
   const book = sales.data;
 
@@ -115,6 +126,10 @@ export default function SalesPage() {
         const y = Number(p.paidOn.slice(0, 4));
         if (Number.isFinite(y) && y < earliest) earliest = y;
       }
+      for (const e of book.expenses ?? []) {
+        const y = Number(e.date.slice(0, 4));
+        if (Number.isFinite(y) && y < earliest) earliest = y;
+      }
     }
     const list: string[] = [];
     for (let y = currentYear; y >= earliest; y--) list.push(String(y));
@@ -142,6 +157,7 @@ export default function SalesPage() {
     !edit.id &&
     (edit.operation === "new_quote" ||
       edit.operation === "new_invoice" ||
+      edit.operation === "add_expense" ||
       edit.operation === "save_contact" ||
       edit.operation === "save_item"),
   );
@@ -230,12 +246,24 @@ export default function SalesPage() {
       dismiss(record);
       setNotice(
         payload.operation === "payment"
-          ? "Payment recorded. The receipt is in the invoice’s payment history."
+          ? payload.amountKobo === "0"
+            ? "WHT credit recorded in the invoice’s payment history. No receipt was issued."
+            : "Payment recorded. The receipt is in the invoice’s payment history."
           : payload.operation === "save_contact"
             ? "Contact saved. You can use it in a new document."
-            : "Saved to your sales records.",
+            : payload.operation === "add_expense"
+              ? "Expense recorded."
+              : payload.operation === "void_expense"
+                ? "Expense voided and removed from totals."
+                : payload.operation === "edit_sale"
+                  ? payload.documentId
+                    ? "Draft changes saved. The previous document was unlinked and remains in Documents."
+                    : "Draft changes saved."
+                  : "Saved to your sales records.",
       );
       if (payload.operation === "save_item") setView("items");
+      else if (payload.operation === "add_expense" || payload.operation === "void_expense")
+        setView("expenses");
       else if (
         payload.operation !== "archive" &&
         payload.operation !== "restore" &&
@@ -282,6 +310,56 @@ export default function SalesPage() {
       void qc.invalidateQueries({ queryKey: getListDocumentsQueryKey() });
       void qc.invalidateQueries({ queryKey: getGetWorkspaceQueryKey() });
       await linkDraft({ documentId: result.id, id: targetId }, book.revision);
+    } catch (err) {
+      if (current()) {
+        setError(describeError(err).message);
+        focusArea("messages");
+      }
+    }
+  }
+  async function createReminder(sale: BusinessSale) {
+    if (!book || busy) return;
+    setError("");
+    try {
+      const contact = book.contacts.find((c) => c.id === sale.contactId);
+      const result = await doc.mutateAsync({
+        data: paymentReminderDraft(sale, book.payments, issuer, today, book.stationery, contact),
+      });
+      if (!current()) return;
+      void qc.invalidateQueries({ queryKey: getListDocumentsQueryKey() });
+      void qc.invalidateQueries({ queryKey: getGetWorkspaceQueryKey() });
+      leaving.current = true;
+      navigate("/workspace/documents/" + result.id);
+    } catch (err) {
+      if (current()) {
+        setError(describeError(err).message);
+        focusArea("messages");
+      }
+    }
+  }
+  async function createFollowUpTask(sale: BusinessSale, balance: bigint) {
+    if (!book || busy) return;
+    setError("");
+    try {
+      await createTask.mutateAsync({
+        data: {
+          title: `Follow up on invoice ${sale.reference} (${sale.customer})`,
+          notes:
+            `Outstanding balance ${formatNaira(balance)}` +
+            (sale.dueDate ? ` — invoice was due ${formatDay(sale.dueDate)}.` : ".") +
+            " Confirm any date yourself in Tasks before scheduling reminders.",
+          dueDate: null,
+          dateConfirmed: false,
+          assessmentId: null,
+          ruleId: null,
+        },
+      });
+      if (!current()) return;
+      void qc.invalidateQueries({ queryKey: getListTasksQueryKey() });
+      void qc.invalidateQueries({ queryKey: getListTasksPageQueryKey() });
+      void qc.invalidateQueries({ queryKey: getGetWorkspaceQueryKey() });
+      setNotice(`Follow-up task added for ${sale.reference}. Open Tasks to set a date if needed.`);
+      focusArea("messages");
     } catch (err) {
       if (current()) {
         setError(describeError(err).message);
@@ -547,9 +625,12 @@ export default function SalesPage() {
               visible={!edit && !busy}
               edit={start}
               create={(sale, payment) => void draft(sale, payment)}
+              createReminder={(sale) => void createReminder(sale)}
+              createFollowUpTask={(sale, balance) => void createFollowUpTask(sale, balance)}
               statement={statement}
             />
           )}
+          {view === "expenses" && <SalesExpenses book={book} edit={start} />}
           {(view === "people" || view === "items") && (
             <Directory
               key={view}
