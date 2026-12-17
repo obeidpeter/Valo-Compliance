@@ -51,7 +51,7 @@ psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 --single-transaction \
   -f lib/db/drizzle/0031_dispute_convergence.sql
 ```
 
-Keep the baseline explicitly unadopted. Record the actual target, commit, file hashes, operator, result and time outside customer logs. Do not add synthetic historical rows to `drizzle.__drizzle_migrations`. The older one-file export application helper is not the combined Phase 1 procedure.
+Keep the baseline explicitly unadopted. Record the actual target, commit, file hashes, operator, result and time outside customer logs. Do not add synthetic historical rows to `drizzle.__drizzle_migrations`. The older one-file export application helper was not the combined Phase 1 procedure, and has since been deleted.
 
 Apply/verify the separately reviewed `valo_jobs` queue setup before enabling workers or privacy processing:
 

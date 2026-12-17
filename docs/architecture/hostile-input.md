@@ -241,6 +241,9 @@ The payloads live in one test-support list. They cover:
   elsewhere and passed by name is not read. Its review lists 25 files and the 43 texts they build, none
   of them a customer's route: the AI ledger's checked schema name, the recovery tools' fixed tables,
   development databases with random names, and operator commands that apply committed migrations.
+  Ten of those files, development migration commands, have since been deleted and have left the list,
+  which now holds 14 files and 34 texts; apply-refund-lifecycle.ts is the one operator command left on
+  it that applies a committed migration.
 - **Slice 3: what the HTML rule reviews.** Two places handed a browser HTML: the PDF renderer, which
   escaped every text, and the reader of an official source's page, with scripts off and every request
   refused. Both have left the list since, the renderer with pull request 384, and it is empty.
