@@ -1,13 +1,8 @@
 import { digest, type PublicationBundle } from "@workspace/valo-core";
 import { assertBlindReviewInputs, putPublicationArtifact } from "../publication";
-import {
-  executeReviewPlan,
-  reviewEvidenceGuidance,
-  reviewInputCeiling,
-  reviewResponseFormat,
-  type ReviewPlan,
-} from "./operational-review";
+import { executeReviewPlan, reviewInputCeiling, type ReviewPlan } from "./operational-review";
 import { meterReviewRequest } from "./review-meter";
+import { reviewEvidenceGuidance, reviewResponseFormat } from "./review-request";
 
 /**
  * A rule's two reviews on the reviewed route (docs/architecture/reviewed-route.md, part 3; slice 3a): a

@@ -15,13 +15,9 @@ import {
   type EditorialCaseCandidate,
   type EditorialCaseId,
 } from "./editorial-case-candidates";
-import {
-  reviewEvidenceGuidance,
-  reviewPromptVersion,
-  reviewResponseFormat,
-  reviewRoleInstructions,
-} from "./operational-review";
+import { reviewPromptVersion, reviewRoleInstructions } from "./operational-review";
 import { meterReviewRequest } from "./review-meter";
+import { reviewEvidenceGuidance, reviewResponseFormat } from "./review-request";
 
 /**
  * Decision 0015, point 4: the review pair for each case-bound editorial case, prepared for the

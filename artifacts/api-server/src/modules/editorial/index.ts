@@ -7,7 +7,7 @@
  * artifacts/api-server/src/modules/editorial imports only this file (repository rule `module-boundary`);
  * tests may import the module's files directly.
  *
- * Used only inside the module, and not re-exported: citation-selection.ts, model-adapter.ts, operational-authoring.ts, run-storage.ts.
+ * Used only inside the module, and not re-exported: citation-selection.ts, model-adapter.ts, operational-authoring.ts, review-request.ts (operational-review.ts re-exports its reviewEvidenceGuidance and reviewResponseFormat), run-storage.ts.
  */
 export * from "./content-intake-preparation";
 export * from "./editorial-case-candidates";
