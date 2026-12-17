@@ -139,29 +139,15 @@ export async function readOperationalInferenceReadiness(binding: OperationalCand
     now: new Date(),
     sources: bundle.sources,
   });
-  if (!applicability.verified || checks.some((c) => c.result !== "pass"))
-    throw Error("SAVED_PLAN_MECHANICAL_HOLD");
-  const exportReport = await inspectOperationalExports(candidate, {
-    docx: await getPublicationArtifact(a.exports.docx),
-    pdf: await getPublicationArtifact(a.exports.pdf),
+  const { exportReport, serverEvidence, permissionScope } = await recheckStoredExports({
+    applicability,
+    checks,
+    candidate,
+    a,
+    policy,
+    provenance,
+    rights,
   });
-  if (!exportReport.passed) throw Error("SAVED_PLAN_EXPORT_HOLD");
-  const storedReport = JSON.parse((await getPublicationArtifact(a.exportReport)).toString());
-  if (digest(exportReport) !== digest(storedReport)) throw Error("SAVED_EXPORT_CHECK_CHANGED");
-  const serverEvidence: OperationalServerEvidence = {
-    candidateHash: candidate.hash,
-    policyHash: policy.hash,
-    sourceCheckedAt: candidate.sourceCheckDate,
-    sourceHash: provenance.hash,
-    provenanceArtifactHash: a.provenance.hash,
-    rightsArtifactHash: a.rights.hash,
-    exportReportArtifactHash: a.exportReport.hash,
-    providerSnapshotHash: rights.snapshot.hash,
-    authoringRoute: rights.authoringRoute,
-    sourceAttribution: "Retained authoring attribution; no independently certified upstream model/run",
-    performedChecks: checks.map((c) => c.name),
-  };
-  const { evidence: _includedInPermissions, ...permissionScope } = applicability.record;
   return {
     row,
     bundle,
@@ -245,29 +231,15 @@ async function guideReadiness(
     trustedPolicy: policy,
     now: new Date(),
   });
-  if (!applicability.verified || checks.some((c) => c.result !== "pass"))
-    throw Error("SAVED_PLAN_MECHANICAL_HOLD");
-  const exportReport = await inspectOperationalExports(candidate, {
-    docx: await getPublicationArtifact(a.exports.docx),
-    pdf: await getPublicationArtifact(a.exports.pdf),
+  const { exportReport, serverEvidence, permissionScope } = await recheckStoredExports({
+    applicability,
+    checks,
+    candidate,
+    a,
+    policy,
+    provenance,
+    rights,
   });
-  if (!exportReport.passed) throw Error("SAVED_PLAN_EXPORT_HOLD");
-  const storedReport = JSON.parse((await getPublicationArtifact(a.exportReport)).toString());
-  if (digest(exportReport) !== digest(storedReport)) throw Error("SAVED_EXPORT_CHECK_CHANGED");
-  const serverEvidence: OperationalServerEvidence = {
-    candidateHash: candidate.hash,
-    policyHash: policy.hash,
-    sourceCheckedAt: candidate.sourceCheckDate,
-    sourceHash: provenance.hash,
-    provenanceArtifactHash: a.provenance.hash,
-    rightsArtifactHash: a.rights.hash,
-    exportReportArtifactHash: a.exportReport.hash,
-    providerSnapshotHash: rights.snapshot.hash,
-    authoringRoute: rights.authoringRoute,
-    sourceAttribution: "Retained authoring attribution; no independently certified upstream model/run",
-    performedChecks: checks.map((c) => c.name),
-  };
-  const { evidence: _includedInPermissions, ...permissionScope } = applicability.record;
   return {
     bundle,
     candidate,
@@ -330,6 +302,57 @@ async function lawTemplateReadiness(
     trustedPolicy: policy,
     now: new Date(),
   });
+  const { exportReport, serverEvidence, permissionScope } = await recheckStoredExports({
+    applicability,
+    checks,
+    candidate,
+    a,
+    policy,
+    provenance,
+    rights,
+  });
+  return {
+    bundle,
+    candidate,
+    checks,
+    serverEvidence,
+    exportReport,
+    // What the reviewers check the claims, the rights and the amendment checks against, as for a guide.
+    ...guideReviewInputs({
+      provenance,
+      originalText: rebuilt.original,
+      rebuiltBody: JSON.stringify(rebuilt.document),
+      candidateBody: candidate.body,
+      rights,
+      permissionScope,
+      claimScope,
+    }),
+  };
+}
+
+/**
+ * How every recheck ends, whatever was prepared: the provider's permission holds and every mechanical
+ * check passed, the stored DOCX and PDF, read in that order, pass inspection again, and that inspection
+ * matches the report stored with them. Returns the inspection, the server evidence both reviews are
+ * bound to, and the permission's scope without its evidence, which the permissions already include.
+ */
+async function recheckStoredExports<Permission extends { evidence: unknown }>({
+  applicability,
+  checks,
+  candidate,
+  a,
+  policy,
+  provenance,
+  rights,
+}: {
+  applicability: { verified: boolean; record: Permission };
+  checks: { name: string; result: string }[];
+  candidate: PublicationBundle["candidate"];
+  a: ReleaseAttestations;
+  policy: { hash: string };
+  provenance: { hash: string };
+  rights: { snapshot: { hash: string }; authoringRoute: string };
+}) {
   if (!applicability.verified || checks.some((c) => c.result !== "pass"))
     throw Error("SAVED_PLAN_MECHANICAL_HOLD");
   const exportReport = await inspectOperationalExports(candidate, {
@@ -353,21 +376,5 @@ async function lawTemplateReadiness(
     performedChecks: checks.map((c) => c.name),
   };
   const { evidence: _includedInPermissions, ...permissionScope } = applicability.record;
-  return {
-    bundle,
-    candidate,
-    checks,
-    serverEvidence,
-    exportReport,
-    // What the reviewers check the claims, the rights and the amendment checks against, as for a guide.
-    ...guideReviewInputs({
-      provenance,
-      originalText: rebuilt.original,
-      rebuiltBody: JSON.stringify(rebuilt.document),
-      candidateBody: candidate.body,
-      rights,
-      permissionScope,
-      claimScope,
-    }),
-  };
+  return { exportReport, serverEvidence, permissionScope };
 }
