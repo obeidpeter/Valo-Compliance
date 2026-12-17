@@ -141,7 +141,7 @@ test("a synthetic backup restores from its archive alone into an isolated cluste
     endPool = () => pool.end();
     const { resolveWorkspace } = await import("../workspaces");
     const { createDocument } = await import("../documents");
-    const { syntheticDocument } = await import("../../lib/valo-test-fixtures");
+    const { syntheticDocument } = await import("../../test-support/valo-test-fixtures");
     type Fixture = {
       workspaceId: string;
       documentId: string;

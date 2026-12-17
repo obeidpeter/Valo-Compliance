@@ -4,14 +4,15 @@ import { resolve } from "node:path";
 import { baselineTemplates } from "@workspace/valo-core";
 import {
   operationalDocument,
+  practicalDraftPath,
   publicationWorkspaceRoot,
   readGuidanceIntake,
   readPracticalGuideIntake,
   readTemplateIntake,
+  retainedContentSections,
   retainedIndustryDrafts,
   type OriginalSection,
 } from "../publication";
-import { practicalDraftPath, retainedContentSections } from "../../lib/retained-content-sections";
 import { renderDocument } from "../../lib/valo-render";
 import {
   guideSection,

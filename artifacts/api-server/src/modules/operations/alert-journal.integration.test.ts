@@ -20,7 +20,7 @@ import {
 } from ".";
 import { WorkerHealth } from "../../platform/valo-worker-health";
 import { createOperationalAlertsRouter } from "../../routes/valo-operational-alerts";
-import { makeVerifiedStaffSession } from "../../lib/valo-managed-session";
+import { makeVerifiedStaffSession } from "../../platform/valo-managed-session";
 import { onError } from "../../platform/http-errors";
 
 /**

@@ -100,7 +100,7 @@ test(
     process.env.VALO_TRUSTED_PROXY_CIDRS = "127.0.0.1/32";
     const { default: app } = await import("../app");
     const { resolveWorkspace, saveProfile } = await import("../modules/workspaces");
-    const { syntheticDocument, syntheticProfile } = await import("../lib/valo-test-fixtures");
+    const { syntheticDocument, syntheticProfile } = await import("../test-support/valo-test-fixtures");
     const { pool } = await import("@workspace/db");
 
     const server = app.listen(0, "127.0.0.1");

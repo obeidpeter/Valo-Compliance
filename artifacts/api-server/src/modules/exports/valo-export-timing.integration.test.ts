@@ -14,7 +14,7 @@ import { db, pool, valoEvents } from "@workspace/db";
 import { createDocument } from "../documents";
 import { resolveWorkspace } from "../workspaces";
 import { requestExport, getExport, downloadExport } from "./valo-exports";
-import { syntheticDocument } from "../../lib/valo-test-fixtures";
+import { syntheticDocument } from "../../test-support/valo-test-fixtures";
 
 /**
  * NFR-004: "Typical ≤10-page DOCX p95 ≤10s; PDF ≤30s under five parallel jobs", accepted with "job

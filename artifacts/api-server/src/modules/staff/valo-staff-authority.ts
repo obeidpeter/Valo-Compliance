@@ -39,3 +39,34 @@ export async function assertStaffAssignmentCurrent(
       "Staff permission has expired or was revoked. Obtain a new authorised assignment.",
     );
 }
+
+/**
+ * The caller's active assignment in a role, under a shared lock until the transaction ends. The
+ * session must be freshly verified before the lock is taken and again once it is held, and the
+ * assignment must still be current then, so waiting for the lock never extends a role or a session.
+ * A caller without the assignment is refused with the caller's own sentence.
+ */
+export async function lockCurrentAssignment(
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  actor: StaffActor,
+  role: (typeof valoStaffAssignments.$inferSelect)["role"],
+  refusal: string,
+) {
+  requireFreshStaffSession(actor);
+  const [row] = await tx
+    .select()
+    .from(valoStaffAssignments)
+    .where(
+      and(
+        eq(valoStaffAssignments.identityId, actor.identityId),
+        eq(valoStaffAssignments.role, role),
+        activeStaffAssignment(),
+      ),
+    )
+    .for("share");
+  if (!row) throw new ValoProblem(403, refusal);
+  // A row-lock wait must not extend wall-clock authority or session freshness.
+  await assertStaffAssignmentCurrent(tx, row.id);
+  requireFreshStaffSession(actor);
+  return row;
+}

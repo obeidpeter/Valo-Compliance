@@ -63,7 +63,7 @@ test(
     } = await import("@workspace/db");
     const { createDocument } = await import("../modules/documents");
     const { resolveWorkspace, saveProfile } = await import("../modules/workspaces");
-    const { syntheticDocument, syntheticProfile } = await import("../lib/valo-test-fixtures");
+    const { syntheticDocument, syntheticProfile } = await import("../test-support/valo-test-fixtures");
     const { verifiedWorkspace } = await import("../middlewares/valo-identity");
 
     const identities = [`synthetic-rls-${tag}-a`, `synthetic-rls-${tag}-b`];

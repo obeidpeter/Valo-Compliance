@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import express, { type Request } from "express";
 import { createCheckAuthorization } from "@clerk/shared/authorization";
-import { makeVerifiedStaffSession, hasRecentBothFactors } from "./valo-managed-session";
+import { makeVerifiedStaffSession, hasRecentBothFactors } from "../platform/valo-managed-session";
 import {
   clearSessionDataHandler,
   createSessionVerificationRouter,

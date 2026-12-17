@@ -342,17 +342,21 @@ and 3b, the access rule that each order records.
       digests start empty.
 
     The customer role has no privilege on either table; buying a bundle (4c) grants what checkout reads.
-  - A bundle's terms, their checksum and their recording are in `modules/commerce/bundles.ts`. The
-    templates are kept in one order, so the same choice gives the same checksum whatever order they were
-    chosen in. Recording takes the bundle's own lock; refuses a start in the past, one before a version
-    already scheduled, and one before the end the open version already has; and closes the open version
-    when the new one starts.
+  - A bundle's terms, their checksum and their recording are in `modules/commerce/bundles.ts`, and the
+    checks they share with a price and the refund policy in `modules/commerce/valo-commerce-owner-terms.ts`,
+    but for the start's form and the one-line check, which `modules/commercial-settings` holds for a
+    setting's value too.
+    The templates are kept in one order, so the same choice gives the same checksum whatever order they
+    were chosen in. Recording takes the bundle's own lock; refuses a start in the past, one before a
+    version already scheduled, and one before the end the open version already has; and closes the open
+    version when the new one starts.
   - `GET /admin/owner-bundles`, `POST /admin/owner-bundles/previews` and `POST /admin/owner-bundles` work
     as the price screen's routes do: only the recently verified development owner, from Valo's own pages;
     a preview of the exact terms, the templates they name and their checksum; a recording given that
     checksum, with the owner's own sign-in as the approval's author. The System area shows the panel below
     the prices. It lists each bundle's open and scheduled versions and the premium templates a bundle may
-    hold, each marked when it is not on sale now, and says that checkout does not offer bundles yet.
+    hold, each marked when it is not on sale now, and says that a bundle on sale appears on Pricing, on
+    its templates' pages and at checkout, and that recording one takes no payment.
 - **4c, buying a bundle** (built).
   - **What is offered.** Checkout offers a bundle's version in effect while each of its templates has a
     released edition that is neither held nor overdue for its review, and not to a workspace that already

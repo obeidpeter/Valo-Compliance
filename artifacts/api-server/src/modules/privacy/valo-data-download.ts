@@ -5,7 +5,7 @@ import { db } from "@workspace/db";
 import { workspaceDataExport } from "./valo-customer-access";
 import { authorizeWorkspaceRead, type WorkspaceActor } from "../workspaces";
 import { ValoProblem } from "../../platform/valo-problem";
-import { abortable } from "../../lib/valo-abort";
+import { abortable } from "./valo-abort";
 
 /** Hard ceiling on direct-download scratch size in os.tmpdir() (100 MiB). */
 const DIRECT_DOWNLOAD_MAX_BYTES = 100 * 1024 * 1024;

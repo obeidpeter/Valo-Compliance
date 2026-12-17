@@ -10,7 +10,7 @@ prints it; a test refuses any other hash, so a change to this file needs the own
 - Every page and API route that staging serves, past the health check: the public pages, sign-in, the workspace,
   its documents, files and exports, tasks and reminders as the app shows them, support requests, the requirements
   check and privacy requests, each as its own capability allows.
-- Autoscale serves the website and API with zero workers. Inline Word (`.docx`) document exports, existing ready downloads and browser print remain available. Background PDF exports, workspace archive exports and worker-driven jobs wait for a separately approved worker.
+- Autoscale serves the website and API with zero workers. Inline Word (`.docx`) and PDF (`.pdf`) document exports, existing ready downloads and browser print remain available. Workspace archive exports and worker-driven jobs wait for a separately approved worker.
 - Search engines' indexing of the pages the web server renders.
 - The site without its development notices: the banner, the metadata's "In development; not launched." and the
   home page's request for made-up details.
@@ -20,7 +20,8 @@ prints it; a test refuses any other hash, so a change to this file needs the own
 
 - Payments: live payments open only on the owner's approval of their own checklist
   ([live payments checklist](live-payments-checklist.md)), and test payments never run in production.
-- Emails: no message is sent until the owner approves an email provider.
+- Emails: production emails no customer until the owner approves live email
+  ([live email checklist](live-email-checklist.md)).
 - Customer AI: no request reaches a model until the owner approves a budget.
 - Content tools in production: staff publishing and source editing stay closed on the serving application. Its catalogue uses the owner's approved editorial import and four signed regulatory revisions. Each request checks the release, source and access rules for the edition it displays.
 

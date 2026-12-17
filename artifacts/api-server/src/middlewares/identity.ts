@@ -1,7 +1,7 @@
 import { clerkMiddleware } from "@clerk/express";
 import { publishableKeyFromHost } from "@clerk/shared/keys";
 import { setting } from "../platform/settings";
-import { trustedSiteOrigin } from "../lib/valo-site-origin";
+import { trustedSiteOrigin } from "../platform/site-origin";
 import { getClerkProxyHost } from "./clerkProxyMiddleware";
 
 /** Reads each request's sign-in, through the identity provider's library. */

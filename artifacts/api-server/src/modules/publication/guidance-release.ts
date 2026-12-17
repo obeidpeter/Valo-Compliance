@@ -1,17 +1,26 @@
-import { digest, evaluatePublication, sha256, type PublicationBundle } from "@workspace/valo-core";
-import type { AmendmentRecord } from "./guidance-amendments";
 import type { buildGuideCandidate } from "./guidance-bundle";
 import { guideMechanicalChecks } from "./guidance-mechanical";
-import { guideBundleRights, guideRightsProblems, guideRightsRecord } from "./guidance-rights";
-import type { ArtifactRef } from "./publication-artifacts";
+import {
+  guideBundleRights,
+  guideRightsProblems,
+  guideRightsRecord,
+  type GuideRightsRecord,
+} from "./guidance-rights";
+import {
+  assembleReviewedBundle,
+  type ReviewedBundleInput,
+  type ReviewedBundleKind,
+} from "./reviewed-bundle-assembly";
 
 type BuiltGuide = Awaited<ReturnType<typeof buildGuideCandidate>>;
-type ExportFormat = {
-  parsed: boolean;
-  disclosureIncluded: boolean;
-  scopeIncluded: boolean;
-  limitationsIncluded: boolean;
-  sourceDateIncluded: boolean;
+
+/** A guide's own rights record and mechanical checks: the only ones a guide is assembled with. */
+const guideKind: ReviewedBundleKind<BuiltGuide, GuideRightsRecord> = {
+  rightsRecord: guideRightsRecord,
+  rightsProblems: guideRightsProblems,
+  bundleRights: guideBundleRights,
+  mechanicalChecks: guideMechanicalChecks,
+  promptVersion: "coordinator-guidance-prose-import-1",
 };
 
 /**
@@ -23,100 +32,8 @@ type ExportFormat = {
  * and `eligibility` is the gate's own answer: until the two reviews have run it is always a hold,
  * and every other reason it gives is something the guide still lacks.
  */
-export async function assembleGuideBundle(input: {
-  built: BuiltGuide;
-  policy: PublicationBundle["policy"];
-  /** The provider's terms as captured, and where the capture and the provenance are kept. */
-  termsSnapshot: { retrievedAt: string; pages: { url: string; text: string; truncated: boolean }[] };
-  snapshotRef: ArtifactRef;
-  provenanceRef: ArtifactRef;
-  applicability: {
-    record: { evidence: { url: string; hash: string; quote: string }[] };
-    hash: string;
-    verified: boolean;
-  };
-  /** The inspection of the Word and PDF files rendered from the candidate, and the files' hashes. */
-  exportReport: { passed: boolean; formats: { docx: ExportFormat; pdf: ExportFormat } };
-  exportHashes: { docx: string; pdf: string };
-  now: Date;
-  amendmentRecords?: readonly AmendmentRecord[];
-}) {
-  const { built, policy, applicability, now } = input;
-  const content = { candidate: built.candidate, sources: built.sources };
-  const rights = guideRightsRecord({
-    bundle: content,
-    snapshot: input.snapshotRef,
-    provenanceArtifactHash: input.provenanceRef.hash,
-    applicability,
-    policy,
-    now,
-  });
-  const rightsProblems = guideRightsProblems({
-    rights,
-    bundle: content,
-    provenanceArtifactHash: input.provenanceRef.hash,
-    applicability,
-    policy,
-    now,
-  });
-  const mechanicalChecks = await guideMechanicalChecks({
-    bundle: { ...content, policy },
-    canonicalBody: JSON.stringify(built.document),
-    claimScope: built.claimScope,
-    provenance: built.provenance,
-    provenanceArtifactHash: input.provenanceRef.hash,
-    rights,
-    applicability,
-    snapshot: input.termsSnapshot,
-    trustedPolicy: policy,
-    now,
-    ...(input.amendmentRecords ? { amendmentRecords: input.amendmentRecords } : {}),
-  });
-  const evidenceHash = digest(built.sources);
-  const bundle: PublicationBundle = {
-    ...content,
-    rights: guideBundleRights(rights, rightsProblems),
-    policy,
-    // The draft was written in ChatGPT and imported; no model run of Valo's own produced it.
-    draftRun: {
-      runId: `source-import:${sha256(built.original)}`,
-      model: "ChatGPT; upstream model unrecorded",
-      promptVersion: "coordinator-guidance-prose-import-1",
-      candidateHash: built.candidate.hash,
-      evidenceHash,
-    },
-    reviews: [],
-    mechanicalChecks,
-    enhancedChecks: [],
-    exports: (["docx", "pdf"] as const).map((format) => ({
-      format,
-      candidateHash: built.candidate.hash,
-      fileHash: input.exportHashes[format],
-      rendered: input.exportReport.formats[format].parsed,
-      disclosureIncluded: input.exportReport.formats[format].disclosureIncluded,
-      scopeIncluded: input.exportReport.formats[format].scopeIncluded,
-      limitationsIncluded: input.exportReport.formats[format].limitationsIncluded,
-      sourceDateIncluded: input.exportReport.formats[format].sourceDateIncluded,
-    })),
-    manifest: {
-      candidateHash: built.candidate.hash,
-      evidenceHash,
-      rightsHash: "",
-      policyHash: policy.hash,
-      reviewHash: "",
-      checksHash: "",
-      exportsHash: "",
-      // A bundle with no reviews is never eligible.
-      status: "review",
-    },
-  };
-  Object.assign(bundle.manifest, {
-    rightsHash: digest(bundle.rights),
-    reviewHash: digest({ draft: bundle.draftRun, reviews: bundle.reviews }),
-    checksHash: digest({ mechanical: bundle.mechanicalChecks, enhanced: bundle.enhancedChecks }),
-    exportsHash: digest(bundle.exports),
-  });
-  return { bundle, rights, rightsProblems, eligibility: evaluatePublication(bundle, now) };
+export function assembleGuideBundle(input: ReviewedBundleInput<BuiltGuide>) {
+  return assembleReviewedBundle(guideKind, input);
 }
 
 /** The gate's reasons that only the two reviews can clear. Any other reason is something the guide

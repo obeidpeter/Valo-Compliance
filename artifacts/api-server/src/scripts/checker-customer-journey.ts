@@ -16,7 +16,7 @@ import {
   GetDocumentResponse,
   ListDocumentExportsResponse,
 } from "@workspace/api-zod";
-import { syntheticProfile } from "../lib/valo-test-fixtures";
+import { syntheticProfile } from "../test-support/valo-test-fixtures";
 import { logger } from "../platform/logger";
 import { chromiumLaunchPath } from "../platform/chromium";
 let browser: Browser | undefined,

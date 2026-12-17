@@ -4,7 +4,11 @@ import { SupportEmailStatus } from "@workspace/api-client-react";
 import { DELIVERY } from "./delivery-words";
 import { SUPPORT_EMAIL_STATUS, supportEmailLabel, supportEmailMeaning } from "./support-email-words";
 
-/** Every reason the API's support emails record, as it is spelt there (valo-support-emails.ts). */
+/**
+ * Every reason the API's support emails record, as it is spelt there: in valo-support-emails.ts, and in
+ * leased-offer.ts for the four that every outbox records (SENDER_NOT_CONFIGURED, SENDER_DID_NOT_TAKE,
+ * ATTEMPT_LIMIT_REACHED and REPLAY_WINDOW_PASSED).
+ */
 const RECORDED = [
   "MESSAGES_PAUSED",
   "SENDER_NOT_CONFIGURED",

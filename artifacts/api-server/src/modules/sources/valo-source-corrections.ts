@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { type SourceTx, type SourceTarget, lockSourceState } from "./valo-source-state";
 import { ValoProblem } from "../../platform/valo-problem";
+import { postgresCode } from "../../platform/postgres-errors";
 export type ImpactInput = {
   kind: SourceTarget;
   id: string;
@@ -93,8 +94,7 @@ export async function closeWithdrawnReviewWork(tx: SourceTx, kind: SourceTarget,
         and i.target_kind=${kind} and i.target_id=${id}::uuid`),
     );
   } catch (error) {
-    const e = error as { cause?: { code?: string }; code?: string };
-    if ((e.cause ?? e).code !== "23514") throw error;
+    if (postgresCode(error) !== "23514") throw error;
   }
 }
 /**

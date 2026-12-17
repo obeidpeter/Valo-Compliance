@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { HealthCheckResponse } from "@workspace/api-zod";
-import { makeReadiness } from "../lib/readiness";
+import { makeReadiness } from "../platform/readiness";
 import { pool } from "@workspace/db";
 
 const router: IRouter = Router();

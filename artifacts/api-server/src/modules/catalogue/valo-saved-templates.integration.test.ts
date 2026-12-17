@@ -13,7 +13,7 @@ import {
 } from "@workspace/db";
 import { disclosure, publicationSchema } from "@workspace/valo-core";
 import { resolveWorkspace } from "../workspaces";
-import { syntheticDocument } from "../../lib/valo-test-fixtures";
+import { syntheticDocument } from "../../test-support/valo-test-fixtures";
 import { financeHeldFixture } from "../commerce/valo-finance-test-fixture";
 
 test(

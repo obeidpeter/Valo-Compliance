@@ -83,7 +83,9 @@ Their proposed words:
 | Tasks | "Your task made from it is marked for review, and its reminders have stopped." | the same |
 
 Each notice is also in the workspace's one message a day about the changes that affect it
-([messages](messages.md), part 7). Nothing is sent until the owner approves a provider and a sender.
+([messages](messages.md), part 7). Through the Resend sender that message goes to the workspace owner's
+verified address. The Resend sender reaches only test recipients and allowed domains outside production,
+and no one in production until the owner approves live email.
 
 ### 3. A saved result says which of its rules changed (CMP-005, EDP-011)
 
@@ -139,8 +141,10 @@ Each notice is also in the workspace's one message a day about the changes that 
 - **A workspace whose data was erased gets no notice.** Its erasure does not remove notices it already
   has, as for the edition notices. They hold no text the customer wrote: the rule's title, its
   versions, counts and the reason the change was given. Phase 7's processing inventory lists them.
-- **The home reads the notices with a live sign-in check.** The cached check serves only the read-only
-  screens the owner approved; this list is not one of them.
+- **The home read the notices with a live sign-in check** when this slice was built. Since 16 December
+  2026 the list's reads may reuse a passing check for up to a minute, as the edition notices' do
+  ([decision 0022](decisions/0022-cached-read-routes-added-since-0019.md)); marking a notice read
+  still checks live.
 - **The owner's panel now says** the businesses that used the old version are told what the owner
   writes.
 

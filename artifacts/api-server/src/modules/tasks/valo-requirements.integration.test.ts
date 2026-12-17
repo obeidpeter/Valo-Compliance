@@ -20,7 +20,7 @@ import { resolveWorkspace, saveProfile } from "../workspaces";
 import * as assessments from "../rules/valo-assessments";
 import * as tasks from "./valo-tasks";
 import { processReminder } from "./valo-reminder-worker";
-import { syntheticProfile } from "../../lib/valo-test-fixtures";
+import { syntheticProfile } from "../../test-support/valo-test-fixtures";
 import { workspaceActorFromRecord } from "../../platform/workspace-context";
 test(
   "development saved assessments, task isolation, concurrency and reminder outbox",

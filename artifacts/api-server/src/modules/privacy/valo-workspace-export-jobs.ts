@@ -22,7 +22,7 @@ import {
   WORKSPACE_EXPORT_ATTEMPT_MS,
   type WorkspaceExportStorage,
 } from "./valo-workspace-export-storage";
-import { abortable } from "../../lib/valo-abort";
+import { abortable } from "./valo-abort";
 import { assertApplicationRuntime, runtimeEnvironment } from "../../platform/valo-runtime-activation";
 import { privateCleanupAuthority } from "./valo-private-cleanup-authority";
 import { workspaceActorFromRecord } from "../../platform/workspace-context";
@@ -32,6 +32,18 @@ export const WORKSPACE_EXPORT_LEASE_MS = 90_000;
 export const WORKSPACE_EXPORT_NOTICE =
   "Includes the named application sections, not complete privacy fulfilment. External processors, identity records, other people's activity and private document files are excluded. Background preparation continues when this page closes. Retry creates a new dated copy; partial copies are never combined. Results are available until the displayed expiry (24 hours after the original request).";
 export const workspaceExportScratch = (attempt: string) => join(tmpdir(), "valo-workspace-export-" + attempt);
+/** Where an attempt's file is kept in private storage. The claim records it; the download refuses an
+ * attempt whose recorded key differs, and the cleanup removes nothing for one. */
+const exportObjectKey = (workspaceId: string, attemptId: string) =>
+  `valo/${runtimeEnvironment()}/${workspaceId}/${attemptId}.json`;
+/** Hands an attempt to the cleanup, which removes its file: due at once, with any earlier check and error
+ * cleared. A function, so that each update has its own time. */
+const cleanupRequested = () =>
+  ({ status: "cleanup", cleanupCheckedAt: null, nextCleanupAt: new Date(), cleanupErrorCode: null }) as const;
+/** Lets one transaction at a time create or retry the workspace's exports. The lock ends with the
+ * transaction. */
+const lockWorkspaceExports = (tx: Tx, workspaceId: string) =>
+  tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${workspaceId + "workspace-export"},0))`);
 const view = (r: WorkspaceExport) => ({
   id: r.id,
   status: r.status !== "cancelled" && r.expiresAt.getTime() <= Date.now() ? ("expired" as const) : r.status,
@@ -99,9 +111,7 @@ export async function createWorkspaceExport(actor: WorkspaceActor, requestKey: s
   assertExportWorkerAvailable();
   assertApplicationRuntime();
   return db.transaction(async (tx) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${actor.workspaceId + "workspace-export"},0))`,
-    );
+    await lockWorkspaceExports(tx, actor.workspaceId);
     await authorizeWorkspaceRead(tx, actor);
     const [old] = await tx
       .select()
@@ -183,10 +193,7 @@ export async function cancelWorkspaceExport(actor: WorkspaceActor, id: string, e
       })
       .where(eq(jobs.id, id))
       .returning();
-    await tx
-      .update(attempts)
-      .set({ status: "cleanup", cleanupCheckedAt: null, nextCleanupAt: new Date(), cleanupErrorCode: null })
-      .where(eq(attempts.jobId, id));
+    await tx.update(attempts).set(cleanupRequested()).where(eq(attempts.jobId, id));
     return view(row!);
   });
 }
@@ -194,9 +201,7 @@ export async function retryWorkspaceExport(actor: WorkspaceActor, id: string, ex
   assertExportWorkerAvailable();
   assertApplicationRuntime();
   return db.transaction(async (tx) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${actor.workspaceId + "workspace-export"},0))`,
-    );
+    await lockWorkspaceExports(tx, actor.workspaceId);
     const job = await owned(tx, actor, id, true);
     if (job.version !== expectedVersion)
       throw new ValoProblem(409, "This export changed. Reload its current status before trying again.");
@@ -307,11 +312,8 @@ export async function executeWorkspaceExport(
       return null;
     }
     const attemptId = randomUUID(),
-      key = `valo/${runtimeEnvironment()}/${workspaceId}/${attemptId}.json`;
-    await tx
-      .update(attempts)
-      .set({ status: "cleanup", cleanupCheckedAt: null, nextCleanupAt: new Date(), cleanupErrorCode: null })
-      .where(eq(attempts.jobId, id));
+      key = exportObjectKey(workspaceId, attemptId);
+    await tx.update(attempts).set(cleanupRequested()).where(eq(attempts.jobId, id));
     await tx.insert(attempts).values({ id: attemptId, jobId: id, workspaceId, objectKey: key });
     await tx
       .update(jobs)
@@ -495,7 +497,7 @@ export async function executeWorkspaceExport(
 async function requestAttemptCleanup(workspaceId: string, id: string, attemptId: string) {
   await db
     .update(attempts)
-    .set({ status: "cleanup", cleanupCheckedAt: null, nextCleanupAt: new Date(), cleanupErrorCode: null })
+    .set(cleanupRequested())
     .where(and(eq(attempts.id, attemptId), eq(attempts.jobId, id), sql`${attempts.status}<>'ready'`));
   // Completed erasure may have deleted metadata; the sealed key survives.
   await db
@@ -561,10 +563,7 @@ export async function recoverWorkspaceExports(workspaceId?: string) {
           updatedAt: new Date(),
         })
         .where(eq(jobs.id, row.id));
-      await tx
-        .update(attempts)
-        .set({ status: "cleanup", cleanupCheckedAt: null, nextCleanupAt: new Date(), cleanupErrorCode: null })
-        .where(eq(attempts.jobId, row.id));
+      await tx.update(attempts).set(cleanupRequested()).where(eq(attempts.jobId, row.id));
     }
     return rows.length;
   });
@@ -607,10 +606,7 @@ export async function withPreparedWorkspaceExport<T>(
           eq(attempts.status, "ready"),
         ),
       );
-    if (
-      !attempt ||
-      attempt.objectKey !== `valo/${runtimeEnvironment()}/${actor.workspaceId}/${attempt.id}.json`
-    )
+    if (!attempt || attempt.objectKey !== exportObjectKey(actor.workspaceId, attempt.id))
       throw new ValoProblem(409, "Private artifact verification is unavailable.");
     return { row, key: attempt.objectKey };
   });
@@ -779,7 +775,7 @@ export async function cleanupWorkspaceExports(
       }
       if (
         currentAttempt.workspaceId !== a.workspaceId ||
-        currentAttempt.objectKey !== `valo/${runtimeEnvironment()}/${a.workspaceId}/${a.id}.json`
+        currentAttempt.objectKey !== exportObjectKey(a.workspaceId, a.id)
       ) {
         failed++;
         await tx

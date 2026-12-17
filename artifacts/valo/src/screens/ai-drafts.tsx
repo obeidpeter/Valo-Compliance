@@ -35,7 +35,6 @@ import { savedBusinessName, uniqueSavedCustomerNames } from "@/lib/guided-prefil
 import { resolveIdempotencyKey, type IdempotencySlot } from "@/lib/idempotency";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
 import { cn } from "@/lib/utils";
-export { AIDraftPreview } from "./ai-draft-preview";
 
 /* ------------------------------ Compose ------------------------------ */
 

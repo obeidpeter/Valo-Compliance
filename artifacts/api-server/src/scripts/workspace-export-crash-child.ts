@@ -1,7 +1,7 @@
 import { db, pool, valoWorkspaceExports } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { executeWorkspaceExport, type WorkspaceExportStage } from "../modules/privacy";
-import { fixtureWorkspaceStorage } from "../lib/test-support/workspace-export-storage";
+import { fixtureWorkspaceStorage } from "../test-support/workspace-export-storage";
 if (
   process.env.VALO_RUN_DB_TESTS !== "synthetic-development-only" ||
   process.env.NODE_ENV !== "development" ||

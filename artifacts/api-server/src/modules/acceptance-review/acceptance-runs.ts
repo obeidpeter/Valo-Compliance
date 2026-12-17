@@ -3,6 +3,7 @@ import { digest } from "@workspace/valo-core";
 import { RecordAcceptanceRunDecisionBody } from "@workspace/api-zod";
 import { ValoProblem } from "../../platform/valo-problem";
 import { assertCapability } from "../../platform/profile-capabilities";
+import { postgresCode } from "../../platform/postgres-errors";
 import type { StaffActor } from "../staff";
 import { corpusCases, corpusFileHash, type AcceptanceCorpus } from "./acceptance-cases";
 import { asReviewer, corpusOf, iso, type Tx } from "./acceptance-review";
@@ -56,9 +57,8 @@ export async function keepAcceptanceRun(input: {
 
 function migrated<T>(work: Promise<T>) {
   return work.catch((error: unknown) => {
-    const e = error as { cause?: { code?: string }; code?: string };
     // A database the runs migration has not reached has no kept run to read or decide on.
-    if ((e.cause ?? e).code === "42P01")
+    if (postgresCode(error) === "42P01")
       throw new ValoProblem(503, "Apply the acceptance runs migration before reading kept runs.");
     throw error;
   });

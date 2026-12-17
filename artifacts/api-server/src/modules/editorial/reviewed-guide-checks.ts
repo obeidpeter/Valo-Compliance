@@ -10,6 +10,7 @@ import {
 import { inspectReleasedSources, verifyReleasedSources, type InspectedSourceCapture } from "../sources";
 import { asDevelopmentOwner, preparedCandidateState, type StaffActor } from "../staff";
 import { ValoProblem } from "../../platform/valo-problem";
+import { postgresCode } from "../../platform/postgres-errors";
 
 const NOT_OWNER = "Only the designated development owner can check a guide's sources for its release.";
 const NOT_AWAITING = "This guide is not awaiting its reviews. Nothing was recorded.";
@@ -18,12 +19,6 @@ const CHANGED =
 const UNMIGRATED = () =>
   new ValoProblem(503, "Apply the reviewed guide checks migrations before checking a guide's sources.");
 const DAY = 86_400_000;
-
-/** A PostgreSQL error's code, through the driver's wrapper. */
-function pgCode(error: unknown) {
-  const e = error as { cause?: { code?: string }; code?: string };
-  return (e.cause ?? e).code;
-}
 
 /** Why a guide's sources do not hold, in the owner's words, by the code the source check gives. */
 function sourceHold(error: unknown) {
@@ -126,7 +121,7 @@ export async function checkReviewedGuideSources(
     },
     NOT_OWNER,
   ).catch((error: unknown) => {
-    if (pgCode(error) === "42P01") throw UNMIGRATED();
+    if (postgresCode(error) === "42P01") throw UNMIGRATED();
     throw error;
   });
 }
@@ -211,7 +206,7 @@ export async function listReviewedGuides(actor: StaffActor, now = new Date()) {
       )
       .groupBy(valoReviewedGuideChecks.versionId, valoReviewedGuideChecks.candidateHash);
   } catch (error) {
-    if (pgCode(error) === "42P01") throw UNMIGRATED();
+    if (postgresCode(error) === "42P01") throw UNMIGRATED();
     throw error;
   }
   const items = [];

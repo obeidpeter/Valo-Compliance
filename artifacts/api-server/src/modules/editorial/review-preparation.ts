@@ -3,6 +3,7 @@ import { isPracticalGuideId } from "@workspace/valo-core";
 import { ValoProblem } from "../../platform/valo-problem";
 import { assertCapability } from "../../platform/profile-capabilities";
 import { logger } from "../../platform/logger";
+import { postgresCode } from "../../platform/postgres-errors";
 import {
   captureProviderTerms,
   mappedGuideIds,
@@ -38,10 +39,6 @@ export function reviewPreparer(templateId: string): "template" | "guide" | "law_
 }
 export const reviewPreparable = (templateId: string) => reviewPreparer(templateId) !== null;
 
-function pgCode(error: unknown) {
-  const e = error as { cause?: { code?: string }; code?: string };
-  return (e.cause ?? e).code;
-}
 const unmigrated = () =>
   new ValoProblem(503, "Apply the review preparation migration before preparing from review work.");
 const busy = () => new ValoProblem(409, "A new candidate is already being prepared from this review work.");
@@ -80,9 +77,9 @@ export async function requestReviewPreparation(actor: SourceStaffActor, workId: 
     });
   } catch (error) {
     // A database the migration has not reached has nowhere to keep the request.
-    if (pgCode(error) === "42P01") throw unmigrated();
+    if (postgresCode(error) === "42P01") throw unmigrated();
     // Two requests at once: the unique index lets one through.
-    if (pgCode(error) === "23505") throw busy();
+    if (postgresCode(error) === "23505") throw busy();
     throw error;
   }
 }
@@ -214,7 +211,7 @@ export async function prepareRequestedCandidates(
       claimed = await claim();
     } catch (error) {
       // A database the migration has not reached has no requests to prepare.
-      if (pgCode(error) === "42P01") return false;
+      if (postgresCode(error) === "42P01") return false;
       throw error;
     }
     if (claimed === null) return false;

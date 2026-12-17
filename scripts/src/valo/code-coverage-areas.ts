@@ -25,12 +25,22 @@ export const COVERAGE_AREAS = {
     title: "payment",
     sources: [
       api("modules/commerce/valo-commerce.ts"),
+      // Split from valo-commerce.ts, which re-exports their public names: the order records the others
+      // share, the catalogue and purchases, settlement and receipts, and the payment events.
+      api("modules/commerce/valo-commerce-records.ts"),
+      api("modules/commerce/valo-commerce-catalogue.ts"),
+      api("modules/commerce/valo-commerce-settlement.ts"),
+      api("modules/commerce/valo-commerce-events.ts"),
       api("modules/commerce/checkout-editions.ts"),
       api("modules/commerce/premium-prices.ts"),
+      // The checks that the owner's prices, bundles and refund policy share.
+      api("modules/commerce/valo-commerce-owner-terms.ts"),
       api("modules/commerce/valo-dispute-actions.ts"),
       api("modules/commerce/valo-dispute-provider.ts"),
       api("modules/commerce/valo-dispute-schema.ts"),
       api("modules/commerce/valo-dispute-views.ts"),
+      // The order lock that refunds and payment concerns share.
+      api("modules/commerce/valo-order-lock.ts"),
       api("modules/commerce/valo-payment-concerns.ts"),
       api("modules/commerce/valo-payment-disputes.ts"),
       api("modules/commerce/valo-payment-event-review.ts"),
@@ -74,9 +84,9 @@ export const COVERAGE_AREAS = {
   auth: {
     title: "auth",
     sources: [
-      api("lib/valo-download-session.ts"),
-      api("lib/valo-managed-session.ts"),
-      api("lib/valo-proxy-boundary.ts"),
+      api("platform/valo-download-session.ts"),
+      api("platform/valo-managed-session.ts"),
+      api("platform/valo-proxy-boundary.ts"),
       api("modules/staff/valo-staff-authority.ts"),
       api("modules/staff/valo-staff-roles.ts"),
       api("middlewares/clerkProxyMiddleware.ts"),

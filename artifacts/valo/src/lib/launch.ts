@@ -31,7 +31,7 @@ export const siteDescription = (launched: boolean) =>
 /** What tells search engines to leave a page out, on every page until the launch. */
 export const NOINDEX = "noindex, nofollow, noarchive";
 
-/** A released item's page, which the web server renders from the API's discovery list. */
+/** A released item's page, which the web server renders from the API's reads for that item. */
 const ITEM_PAGE = /^\/(library|industries|resources)\/[a-z0-9][a-z0-9-]*$/;
 
 /** Whether a path is one of the public pages a launched site lets search engines index: a fixed public page

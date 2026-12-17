@@ -3,6 +3,7 @@ import { desc } from "drizzle-orm";
 import { db, valoOperationalAlerts, valoStaffAccessAudit, type ValoOperationalAlert } from "@workspace/db";
 import { systemAuthority, type StaffActor } from "../staff";
 import { ValoProblem } from "../../platform/valo-problem";
+import { postgresCode } from "../../platform/postgres-errors";
 import { alertTitle, type AlertChange } from "./valo-operations";
 
 /** How many of the latest changes, raised and cleared, the staff list shows. */
@@ -67,12 +68,6 @@ function shown(row: ValoOperationalAlert) {
   };
 }
 
-/** A PostgreSQL error's code, through the driver's wrapper. */
-function pgCode(error: unknown) {
-  const e = error as { cause?: { code?: string }; code?: string };
-  return (e.cause ?? e).code;
-}
-
 /**
  * The alerts active now and the latest changes to them, for a system operator. Emergency system access
  * reads them too: an incident is when they are needed. Neither holds any customer's data.
@@ -83,7 +78,7 @@ export async function operationalAlerts(actor: StaffActor, database: Pick<typeof
   } catch (error) {
     // A database the journal's migrations have not reached has no journal yet; the worker keeps the
     // alerts in its file meanwhile, and copies them once the journal is there.
-    if (pgCode(error) === "42P01")
+    if (postgresCode(error) === "42P01")
       throw new ValoProblem(
         503,
         "Alerts cannot be shown yet: a database update is waiting to be applied. Until it is, the worker keeps them in its own file.",

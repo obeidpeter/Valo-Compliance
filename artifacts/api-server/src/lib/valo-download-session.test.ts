@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assertWorkspaceDownloadSession } from "./valo-download-session";
+import { assertWorkspaceDownloadSession } from "../platform/valo-download-session";
 
 const actor = { identityId: "synthetic-owner", workspaceId: "synthetic-workspace" };
 const auth = { userId: actor.identityId, sessionId: "synthetic-session" };

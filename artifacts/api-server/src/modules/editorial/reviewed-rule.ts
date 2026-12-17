@@ -18,7 +18,12 @@ import {
 import { GUIDANCE_NOTICE, GUIDE_PART_PREFIX } from "@workspace/valo-core/printed-page";
 import { printedCalendarDate } from "@workspace/valo-core/guided-runtime";
 import { documentInput } from "../../lib/valo-validation";
-import type { AmendmentRecord, GuidePassages, inspectOperationalExports } from "../publication";
+import {
+  exportRecords,
+  type AmendmentRecord,
+  type GuidePassages,
+  type inspectOperationalExports,
+} from "../publication";
 import type { OwnerRuleCandidate } from "./owner-rule-candidates";
 import { bindRuleSources, OWNER_RULE_QUOTE_WORDS, type RuleSourceCapture } from "./rule-sources";
 
@@ -568,16 +573,7 @@ export function reviewedRuleBundle(
     enhancedChecks: [],
   },
 ) {
-  const exports = (["docx", "pdf"] as const).map((format) => ({
-    format,
-    candidateHash: built.candidate.hash,
-    fileHash: exportReport.hashes[format],
-    rendered: exportReport.formats[format].parsed,
-    disclosureIncluded: exportReport.formats[format].disclosureIncluded,
-    scopeIncluded: exportReport.formats[format].scopeIncluded,
-    limitationsIncluded: exportReport.formats[format].limitationsIncluded,
-    sourceDateIncluded: exportReport.formats[format].sourceDateIncluded,
-  }));
+  const exports = exportRecords(built.candidate.hash, exportReport.hashes, exportReport.formats);
   const parts = {
     candidate: built.candidate,
     sources: built.sources,

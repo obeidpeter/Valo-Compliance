@@ -77,8 +77,9 @@ Use the existing frozen dependency installation, API build and web app build
 the compiled API/worker/supervisor/operator files, the web app's compiled build, the
 repository's documents that the API reads at run time, host scripts, reviewed queue SQL
 and lockfile. A changed, missing or extra executable fails startup. Runtime does
-not require a `.git` directory. Build the external native dependencies and Chromium
-needed by document rendering before attempting export canaries.
+not require a `.git` directory. Build the external native dependencies needed by document
+rendering before attempting export canaries; the PDF renderer needs no browser, and Chromium is
+for reading official sources' pages.
 
 Provision an empty, separate production DB; apply the reviewed full migration
 chain there with the release's own command,
@@ -140,7 +141,7 @@ and the worker refuse to start on a login that owns or can change the schema
 
 Then check the host with `node artifacts/api-server/dist/host-compatibility.mjs` in the
 deployment's configuration, on that `DATABASE_URL`, as the operating runbooks' "Checking a
-host" describes: the renderer's browser, the database's connection limit, the site's domain, the
+host" describes: the renderer's PDF, the database's connection limit, the site's domain, the
 sign-in provider and the providers' hosts (OPS-007).
 
 Run `python3 scripts/ops/launch_rehearsal.py` as the Reserved VM command. It runs

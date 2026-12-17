@@ -502,7 +502,7 @@ async function main() {
           assert.equal(inspection.formats.docx.completeContent, true);
           assert.equal(inspection.formats.pdf.limitationsIncluded, false);
           observations = {
-            boundary: "actual DOCX/Chromium PDF reader comparison",
+            boundary: "actual DOCX/PDF reader comparison",
             candidateHash: candidate.hash,
             sourceHash: intake.sourceHash,
             inspection,

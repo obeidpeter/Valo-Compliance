@@ -45,6 +45,7 @@ import {
   source,
   transition,
   type Order,
+  type Tx,
 } from "./valo-dispute-views";
 import { allows } from "../../platform/profile-capabilities";
 export {
@@ -54,7 +55,7 @@ export {
   orderDisputeInformation,
   saveDisputeInformation,
 };
-async function activeDisputePolicyVersion(tx: Parameters<Parameters<typeof db.transaction>[0]>[0]) {
+async function activeDisputePolicyVersion(tx: Tx) {
   if (testOrders()) return "test-dispute-v1";
   const [live] = await tx
     .select({ version: valoSalePolicies.version })
@@ -73,6 +74,24 @@ async function activeDisputePolicyVersion(tx: Parameters<Parameters<typeof db.tr
       "Live dispute handling requires an owner-approved dispute policy version before actions can be prepared or sent.",
     );
   return live.version;
+}
+/**
+ * Whether a transport other than Valo's own is refused: it is, unless development tooling is allowed, the
+ * dispute tests are switched on and the order was placed by a synthetic dispute fixture.
+ */
+function controlledTransportRefused(provider: DisputeTransport, order: Order) {
+  return (
+    provider !== disputeTransport &&
+    (!allows("development-tooling") ||
+      setting("VALO_RUN_DISPUTE_TESTS") !== "synthetic-development-only" ||
+      !order.requestedBy.startsWith("synthetic-dispute-"))
+  );
+}
+/** The dispute action, locked for update in the caller's transaction. */
+async function lockedAction(tx: Tx, id: string) {
+  return singleRow(
+    await tx.select().from(valoDisputeActions).where(eq(valoDisputeActions.id, id)).for("update"),
+  );
 }
 export async function prepareDisputeAction(actor: FinanceActor, id: string, raw: unknown) {
   const input = PrepareFinanceDisputeBody.strict().parse(raw);
@@ -216,15 +235,8 @@ export async function controlDisputeAction(
   const start = await db.transaction(async (tx) => {
     const { row, order } = await locked(tx, a0.disputeId);
     await requireFinance(tx, actor, "Dispute intent " + operation + "; strict MFA.", `dispute_action:${id}`);
-    const a = singleRow(
-      await tx.select().from(valoDisputeActions).where(eq(valoDisputeActions.id, id)).for("update"),
-    );
-    if (
-      provider !== disputeTransport &&
-      (!allows("development-tooling") ||
-        setting("VALO_RUN_DISPUTE_TESTS") !== "synthetic-development-only" ||
-        !order.requestedBy.startsWith("synthetic-dispute-"))
-    )
+    const a = await lockedAction(tx, id);
+    if (controlledTransportRefused(provider, order))
       throw new ValoProblem(403, "Controlled transports require an owned synthetic development fixture.");
     if (operation === "execute" && a.status === "cancelled")
       throw new ValoProblem(409, "A cancelled dispute intent cannot be executed.");
@@ -322,9 +334,7 @@ export async function controlDisputeAction(
       assertRecoveryEffectsAllowed();
       if (!provider.configured())
         throw new ValoProblem(503, "Dispute execution disabled during preparation.");
-      const a = singleRow(
-        await tx.select().from(valoDisputeActions).where(eq(valoDisputeActions.id, id)).for("update"),
-      );
+      const a = await lockedAction(tx, id);
       if (
         a.status !== "dispatching" ||
         a.claimToken !== start.claimToken ||
@@ -498,9 +508,7 @@ export async function controlDisputeAction(
   }
   await db.transaction(async (tx) => {
     await locked(tx, start.row.id);
-    const current = singleRow(
-      await tx.select().from(valoDisputeActions).where(eq(valoDisputeActions.id, id)).for("update"),
-    );
+    const current = await lockedAction(tx, id);
     // A newer observed canonical outcome cannot be overwritten by a late callback.
     if (
       current.status === "observed" ||
@@ -570,12 +578,7 @@ export async function linkFinanceDispute(
       throw new ValoProblem(409, "A verified transaction binding is required.");
     return o;
   });
-  if (
-    provider !== disputeTransport &&
-    (!allows("development-tooling") ||
-      setting("VALO_RUN_DISPUTE_TESTS") !== "synthetic-development-only" ||
-      !order.requestedBy.startsWith("synthetic-dispute-"))
-  )
+  if (controlledTransportRefused(provider, order))
     throw new ValoProblem(403, "Owned synthetic adapter required.");
   assertRecoveryEffectsAllowed();
   if (!provider.configured()) throw new ValoProblem(503, "Test dispute lookup is disabled.");
@@ -599,9 +602,7 @@ export async function reconcileDisputeActions(provider: DisputeTransport = dispu
   for (const item of rows) {
     const saved = await db.transaction(async (tx) => {
       const { row, order } = await locked(tx, item.disputeId);
-      const a = singleRow(
-        await tx.select().from(valoDisputeActions).where(eq(valoDisputeActions.id, item.id)).for("update"),
-      );
+      const a = await lockedAction(tx, item.id);
       if (a.status !== "dispatching" && a.status !== "unknown") return null;
       if (a.status === "dispatching") {
         if ((a.leaseUntil ?? new Date(a.updatedAt.getTime() + 120000)).getTime() > Date.now()) return null;
@@ -635,12 +636,7 @@ export async function reconcileDisputeActions(provider: DisputeTransport = dispu
       return { a: n, row, order };
     });
     if (!saved || !provider.configured()) continue;
-    if (
-      provider !== disputeTransport &&
-      (!allows("development-tooling") ||
-        setting("VALO_RUN_DISPUTE_TESTS") !== "synthetic-development-only" ||
-        !saved.order.requestedBy.startsWith("synthetic-dispute-"))
-    )
+    if (controlledTransportRefused(provider, saved.order))
       throw new ValoProblem(403, "Owned recovery adapter required.");
     try {
       assertRecoveryEffectsAllowed();
@@ -658,13 +654,7 @@ export async function reconcileDisputeActions(provider: DisputeTransport = dispu
         continue;
       await db.transaction(async (tx) => {
         await locked(tx, saved.row.id);
-        const a = singleRow(
-          await tx
-            .select()
-            .from(valoDisputeActions)
-            .where(eq(valoDisputeActions.id, saved.a.id))
-            .for("update"),
-        );
+        const a = await lockedAction(tx, saved.a.id);
         if (a.status !== "unknown" || a.version !== saved.a.version) return;
         const n = singleRow(
           await tx

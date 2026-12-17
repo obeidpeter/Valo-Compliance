@@ -95,7 +95,7 @@ test("the database check passes when the limit, less its reserved slots, holds e
   }
 });
 
-test("the browser check prints the synthetic page to PDF, says which browser it used, and reports a failure by its code alone", async () => {
+test("the browser check prints the synthetic page to PDF, names the Chromium this host would launch, and reports a failure by its code alone", async () => {
   assert.equal(browserSource({}), "playwright");
   assert.equal(browserSource({ executablePath: REPLIT_CHROMIUM }), "replit");
   assert.equal(browserSource({ executablePath: "/opt/synthetic/chromium" }), "configured");
@@ -126,6 +126,7 @@ test("the browser check prints the synthetic page to PDF, says which browser it 
     throw new TypeError("a message that names /secret/path");
   }, close);
   assert.equal(unnamed.detail.error, "TypeError");
-  // The renderer's browser is closed after each check, whatever happened.
+  // The renderer's close hook is called after each check, whatever happened; it has no browser to close
+  // since the PDF is drawn without one, but a renderer that holds something would close it here.
   assert.equal(closed, 4);
 });

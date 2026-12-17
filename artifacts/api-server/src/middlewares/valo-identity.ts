@@ -1,9 +1,10 @@
-import { clerkClient, getAuth } from "@clerk/express";
+import { getAuth } from "@clerk/express";
 import type { RequestHandler } from "express";
 import { runInWorkspaceScope } from "@workspace/db";
 import { resolveWorkspace, type WorkspaceActor } from "../modules/workspaces";
-import { trustedSiteOrigin, permittedMutationOrigin } from "../lib/valo-site-origin";
+import { trustedSiteOrigin, permittedMutationOrigin } from "../platform/site-origin";
 import { makeSessionVerifier, routeUsesCachedCheck } from "../platform/session-verification";
+import { clerkSessionReader } from "../platform/valo-managed-session";
 
 declare global {
   namespace Express {
@@ -13,15 +14,12 @@ declare global {
     }
   }
 }
-const sessions = makeSessionVerifier({
-  session: (id) => clerkClient.sessions.getSession(id),
-  user: (id) => clerkClient.users.getUser(id),
-});
+const sessions = makeSessionVerifier(clerkSessionReader);
 
 /** Requires an active provider session, an unrestricted account and a verified primary
  * email, then resolves the workspace from the server-side membership on every request.
  * Payments, downloads, privacy, the account page and AI drafts check the provider live;
- * listed everyday routes reuse a passing check for at most a minute (decisions 0003 and 0019).
+ * listed everyday routes reuse a passing check for at most a minute (decisions 0003, 0019 and 0022).
  * No browser-supplied tenant or role is used. Provider failure fails closed. The rest of
  * the request runs in the workspace's database scope: row-level security then limits every
  * query to this workspace's rows, even one that forgets its workspace filter.

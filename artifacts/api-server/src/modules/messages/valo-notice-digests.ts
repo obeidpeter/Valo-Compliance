@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { db, valoNoticeDigests } from "@workspace/db";
 import { NOTICES_MESSAGE_DAYS_BACK, NOTICES_NAMED, noticesOpenDay } from "./message-policy";
-import { messagesReady, queueMessage } from "./valo-messages";
+import { messagesReady, queueMessage, tablesPresent } from "./valo-messages";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -41,12 +41,7 @@ let settledThrough: string | null = null;
  * Until it has, no day's notices owe a message, and there is none to list or remove.
  */
 export async function noticeDigestsReady(tx: Pick<Tx, "execute">) {
-  const [table] = (
-    await tx.execute<{ present: boolean }>(
-      sql`select to_regclass('valo_notice_digests') is not null as present`,
-    )
-  ).rows;
-  return table?.present === true;
+  return tablesPresent(tx, sql`select to_regclass('valo_notice_digests') is not null as present`);
 }
 
 /**

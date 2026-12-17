@@ -51,8 +51,11 @@ export {
  * date with the month as a word, and carries the draft notice below. Version 6: a list prints no blank line, as the
  * editor's preview does (docs/architecture/editor.md). Version 7: a table made from questions, a totals
  * table and a customer's table marked so print their first row as a heading row, repeated at the top of
- * each page, and a Word file keeps two tables in a row apart. */
-export const RENDER_VERSION = "manual-draft-8";
+ * each page, and a Word file keeps two tables in a row apart. Version 8: an amount or a number alone in a
+ * table's cell stays whole, on one line. Version 9: the renderer draws each PDF itself (PDFKit, with the
+ * DejaVu fonts) where Chromium printed the HTML before, so every saved version's PDF prints differently;
+ * its HTML and its Word file do not change. */
+export const RENDER_VERSION = "manual-draft-9";
 export const exportMime = {
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   pdf: "application/pdf",
@@ -63,13 +66,14 @@ export function escapeHtml(text: string) {
     (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!,
   );
 }
-/** The blocks' HTML, as the page and the PDF print them. Every text is escaped. */
 /**
  * A table's cell that holds only an amount in naira or another number, of a length a column can
  * hold: it prints whole, on one line, so that no reader takes part of it for all of it (EDT-006).
  * Every other cell may break anywhere, as before, so that no long word overflows the page.
  */
 export const printsWhole = (cell: string) => cell.length <= 32 && /^₦?\d[\d,]*(\.\d+)?$/.test(cell);
+/** The blocks' HTML, which `controlledHtml` gives the tests; no file is printed from it, since the PDF is
+ * drawn from the page's description. Every text is escaped. */
 export function blocksHtml(
   blocks: readonly PrintedBlock[],
   mode: RenderMode = "business_draft",

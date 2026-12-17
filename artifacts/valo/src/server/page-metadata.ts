@@ -8,7 +8,7 @@ import {
 import { launchedSite } from "@/lib/launch";
 import { pageTitle, UNAVAILABLE_TITLE } from "@/lib/page-titles";
 import { metadataOrigin, publicPages } from "@/lib/public-metadata";
-import { publicDiscovery, readForPage } from "./page-api";
+import { readForPage } from "./page-api";
 import { segment } from "./public-api";
 
 /** A public page's own robots: out of search engines until the owner's approval of the launch is in the
@@ -123,13 +123,4 @@ export async function industryPageMetadata(slug: string): Promise<Metadata> {
     industry.title,
     INDUSTRY_DIRECTORY_DESCRIPTION,
   );
-}
-
-/** The metadata of a released item's page: its title and description as the API's discovery list
- * gives them, the same list the sitemap uses, or the unavailable title when the API does not list
- * the item. */
-export async function detailPageMetadata(path: string): Promise<Metadata> {
-  const detail = (await publicDiscovery()).find((item) => item.path === path);
-  if (!detail) return unavailableMetadata();
-  return buildDetailMetadata(path, detail.title, detail.description);
 }

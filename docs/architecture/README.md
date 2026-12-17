@@ -88,8 +88,10 @@ visitor:
   serves the API under `/api`. Outside development it must be https, or plain http to this
   machine's loopback address. A set but unusable value is refused, never replaced.
 
-The metadata and the sitemap read discovery through it (`src/server/page-api.ts`). When a request
-carries no `X-Forwarded-For`, Next supplies the address of the connection it came from. The
+The sitemap and the task pages read discovery through it (`src/server/page-api.ts`). A released
+item's page takes its title and description from the read that draws it: the template's or guide's
+own, or the coverage for an industry. When a request carries no `X-Forwarded-For`, Next supplies the
+address of the connection it came from. The
 repository rule `public-server` keeps the identity SDK and the browser's API client out of the code
 a public page runs on the server, and lets the islands it renders load the identity SDK only with
 `import()`.
@@ -105,8 +107,9 @@ shell, from the same parts (`site-chrome.tsx`). Islands in `src/islands` add wha
 
 A page that needs data reads it while the server renders it. When that read fails, is refused or
 times out, the page still renders, and an island asks the API for the missing part from the browser:
-the pricing page's payments status is the first. The home page reads only the number of templates in
-the catalogue, and leaves it out when it cannot read it. A signed-in visitor sees the home page for a
+the pricing page's payments status is the first. The home page reads one answer, `/public/home` (the
+build status, coverage, featured templates, guidance topics and the number of free templates), and the
+checker's rule list. A section it cannot read shows its own fallback. A signed-in visitor sees the home page for a
 moment, then goes on to the workspace once the identity provider has loaded
 (`src/islands/signed-in-redirect.tsx`).
 
@@ -249,8 +252,10 @@ its index loads no database client, model SDK or provider transport, and
 `modules/commerce` is the second. It holds one-time purchases, payment events and their
 reconciliation, receipts and their recovery, refunds, payment concerns, disputes and the Paystack
 contract. Its `index.ts` re-exports what the routes, the worker and the privacy code use; the
-merchant transports, the dispute schema and the test fixtures stay internal. The routes stay in
-`src/routes`. The database takes a new order only with the amount and the line of a price or a
+merchant transports, the dispute schema, the checks that the owner's prices, bundles and refund
+policy share, the order lock that refunds and payment concerns share, and the test fixtures stay
+internal. The routes stay in `src/routes`.
+The database takes a new order only with the amount and the line of a price or a
 bundle's version in effect, and once an order is made it keeps its amount, its line and the price
 or bundle it names, whoever asks to change them ([order safety](order-safety.md)). The daily
 payment check (`valo-payment-reconciliation.ts`) names what the provider's answer, or Valo's own
@@ -277,12 +282,13 @@ The editorial code is three modules, each depending only on the ones after it:
   database client, only when a staff request runs.
 - `modules/publication` holds the operational publication policy and its restrictions, release
   artifacts, the intake and content of original operational templates and the list of those whose
-  AI preparation is supported, their mechanical, export, rights and final checks, and the
-  publisher. The catalogue reads published content through it,
-  and it loads no AI code.
+  AI preparation is supported, their mechanical, export, rights and final checks, the sections of
+  the retained content candidates, and the publisher. The catalogue reads published content
+  through it, and it loads no AI code.
 - `modules/editorial` holds the AI pipeline and its model adapter, operational authoring and review,
   release preparation, the editorial lifecycle with its dispatch and sandbox, evaluation evidence,
-  the rule release command, and the builder of a rule for the reviewed route with its two reviews
+  the rule release command, the publication record content staff read of a content or rule version
+  (ADM-002), and the builder of a rule for the reviewed route with its two reviews
   ([the reviewed route](reviewed-route.md), part 3). It also prepares a candidate a Content editor asks for from review
   work ([the source register](source-register.md), slice 4): the review queue lives in
   `modules/sources`, which cannot import the preparers, so it takes from here which templates and
@@ -344,12 +350,14 @@ support case from a ticket or an access or privacy request, and the support life
 messages, staff assignment and escalations.
 
 `modules/messages` holds the outbox of every message Valo means to send, the worker task that offers each
-to a sender, the sender interface with its stand-in, the messages' words, the workspace's delivery log,
+to a sender, the sender interface with its stand-in and its Resend sender, the messages' words, the
+workspace's delivery log,
 what the email provider reports about a message it took, and the addresses Valo has stopped sending
 optional messages to ([messages](messages.md)). It depends on one
 other module only, `modules/workspaces`, for a member's right to read the log: the event that owes a
 message records it with `queueMessage` in its own transaction, and only the dispatcher hands a message to
-a sender. No sender reaches a real address. The provider's delivery reports arrive at
+a sender. The Resend sender reaches only test recipients and allowed domains outside production, and no
+one in production until the owner approves live email. The provider's delivery reports arrive at
 `routes/valo-email-webhook.ts`, which keeps a signed report and nothing of its address; the worker's task
 records each on the message or reminder it is about, and `modules/tasks` reads a reminder's report from
 this module when a member lists the reminders. A permanent bounce or a complaint suppresses its address:
@@ -366,9 +374,10 @@ imports none of those modules.
 The store that held workspaces, documents and support tickets together is split
 ([decision 0012](decisions/0012-split-the-store.md)):
 - `modules/workspaces` holds the workspace access checks and write limits every workspace's
-  records go through, the audit trail they write, workspace resolution and the workspace with its
-  profile. Workspace resolution is the only place an identity's membership becomes a workspace
-  actor (repository rule `workspace-actor`).
+  records go through, the audit trail they write, workspace resolution, the workspace with its
+  profile and the record of a change to a workspace's optional messages. Workspace resolution is
+  the only place an identity's membership becomes a workspace actor (repository rule
+  `workspace-actor`).
 - `modules/documents` holds a workspace's business drafts, their revisions and the revision codec.
   It depends on `modules/workspaces`, never the other way.
 - Support tickets joined `modules/support` above.
@@ -387,7 +396,7 @@ guard that refuses Paystack, dispute and reminder email calls during an isolated
 the worker starting, is `platform/valo-recovery-effects.ts`: commerce, the reminders and the worker
 all check it, and it reads only the settings. `modules/compatibility` holds OPS-007's checks of a host,
 which only the operator's `dist/host-compatibility.mjs` runs ([host-compatibility.md](host-compatibility.md)):
-the renderer's browser and the database's connection limit against every pool's size, which it reads from
+the renderer's PDF, drawn without a browser, and the database's connection limit against every pool's size, which it reads from
 `@workspace/db/pool-sizes` so that it loads without a database, and the site's domain, the sign-in
 provider's host and the providers' hosts, each asked one question without a credential through a `fetch`
 it is given (`host-network.ts`). The sign-in provider's addresses are `platform/signin-hosts.ts`.

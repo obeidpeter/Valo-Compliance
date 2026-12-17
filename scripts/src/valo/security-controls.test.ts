@@ -5,6 +5,8 @@ import test from "node:test";
 import { repositoryRoot } from "./architecture-check";
 
 const SKIP_DIRS = new Set(["node_modules", ".next", "dist", "generated", "generated-artifacts", ".git"]);
+/** A synthetic fixture that came from the API's lib to its test-support, and is still read like the code. */
+const READ_FIXTURES = ["artifacts/api-server/src/test-support/valo-test-fixtures.ts"];
 
 function walkSourceFiles(root: string, includeScripts = false): string[] {
   const out: string[] = [];
@@ -18,8 +20,10 @@ function walkSourceFiles(root: string, includeScripts = false): string[] {
           !includeScripts &&
           (entry.name === "scripts" || entry.name === "test-support") &&
           rel.startsWith("artifacts/api-server")
-        )
+        ) {
+          out.push(...READ_FIXTURES.filter((path) => path.startsWith(`${rel}/${entry.name}/`)));
           continue;
+        }
         visit(`${rel}/${entry.name}`);
       } else if (
         /\.(ts|tsx|js|mjs)$/.test(entry.name) &&
@@ -150,12 +154,16 @@ test("every signed-in workspace and staff route renders inside SiteShell with a 
 // OWASP ASVS v5.0.0-14.3.3 (PRV-001): browser storage is restricted to the reviewed allowlist.
 test("browser storage in the web app is limited to the reviewed non-secret keys and clears on sign-out (PRV-001)", () => {
   const allowedStorageFiles = new Set([
+    "artifacts/valo/app/layout.tsx",
     "artifacts/valo/src/lib/theme.ts",
     "artifacts/valo/src/lib/document-list-helpers.ts",
     "artifacts/valo/src/lib/checker-handoff.ts",
     "artifacts/valo/src/lib/session-clear.ts",
   ]);
-  const files = walkSourceFiles("artifacts/valo/src", false);
+  const files = [
+    ...walkSourceFiles("artifacts/valo/app", false),
+    ...walkSourceFiles("artifacts/valo/src", false),
+  ];
   const found: string[] = [];
   for (const rel of files) {
     const content = readFileSync(join(repositoryRoot, rel), "utf8");
@@ -165,7 +173,14 @@ test("browser storage in the web app is limited to the reviewed non-secret keys 
   assert.deepEqual(
     found.sort(compare),
     [...allowedStorageFiles].sort(compare),
-    "only the four reviewed modules may access browser storage",
+    "only the five reviewed modules may access browser storage",
+  );
+  const layout = readFileSync(join(repositoryRoot, "artifacts/valo/app/layout.tsx"), "utf8");
+  assert.ok(
+    layout.includes("localStorage.getItem(") &&
+      !/\b(?:localStorage|sessionStorage)\.(?:setItem|removeItem|clear)\b/.test(layout) &&
+      !/\b(?:sessionStorage|indexedDB)\b/.test(layout),
+    "app/layout.tsx may only read the theme key from localStorage before the page draws",
   );
   const sessionClear = readFileSync(join(repositoryRoot, "artifacts/valo/src/lib/session-clear.ts"), "utf8");
   assert.ok(

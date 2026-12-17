@@ -33,7 +33,7 @@ import { readinessQueries } from "../operations/valo-operations";
 import { createDocument } from "../documents";
 import { resolveWorkspace } from "../workspaces";
 import { ValoProblem } from "../../platform/valo-problem";
-import { syntheticDocument } from "../../lib/valo-test-fixtures";
+import { syntheticDocument } from "../../test-support/valo-test-fixtures";
 import { withWorkspaceDataFile } from "./valo-data-download";
 import { readFile, stat } from "node:fs/promises";
 test(

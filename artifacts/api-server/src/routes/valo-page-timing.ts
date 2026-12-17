@@ -2,7 +2,7 @@ import { Router } from "express";
 import { ReportPageTimingBody } from "@workspace/api-zod";
 import { sameOriginMutation } from "../middlewares/valo-identity";
 import { consumeQuota, quotaSubjectHash } from "../lib/valo-quota";
-import { clientAddress } from "../lib/valo-proxy-boundary";
+import { clientAddress } from "../platform/valo-proxy-boundary";
 import { pageTimingCounts, pageTimingsOn } from "../modules/operations";
 import { setting } from "../platform/settings";
 import { ValoProblem } from "../platform/valo-problem";

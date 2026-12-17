@@ -2,8 +2,15 @@ import { createHash, randomUUID } from "node:crypto";
 import { and, asc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import type { db } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
+import { assertTermsStart } from "../commercial-settings";
 import { premiumEditions, type PremiumEdition } from "./premium-editions";
 import { vatBasisPoints } from "./sale-vat";
+import {
+  approvedTermsReference,
+  licenceVersionOf,
+  startIn,
+  taxTreatmentOf,
+} from "./valo-commerce-owner-terms";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -46,9 +53,6 @@ export type PremiumPriceTerms = {
   carries: boolean;
 };
 
-const oneLine = (value: string, min: number, max: number) =>
-  value.length >= min && value.length <= max && !/[\r\n\t]/.test(value);
-
 /** An amount in naira, as the owner writes it ("1500" or "1500.00"), in kobo. */
 export function nairaToKobo(text: string): number {
   if (!/^\d{1,8}(?:\.\d{2})?$/.test(text))
@@ -76,30 +80,13 @@ export function premiumPriceTerms(input: {
   const edition = input.edition ?? "";
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(edition))
     throw new ValoProblem(422, "Give the edition ID that status lists for the template.");
-  const licenceVersion = input.licenceVersion ?? "";
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(licenceVersion))
-    throw new ValoProblem(
-      422,
-      "Give a licence version of letters, digits, dots, dashes or underscores, such as premium-1.",
-    );
+  const licenceVersion = licenceVersionOf(input.licenceVersion, "premium-1");
   const licenceText = (input.licenceText ?? "").trim();
   if (licenceText.length < 20 || licenceText.length > 20000)
     throw new ValoProblem(422, "The licence text is 20 to 20,000 characters, read from its file.");
-  const taxTreatment = (input.taxTreatment ?? "").trim();
-  if (!oneLine(taxTreatment, 3, 300))
-    throw new ValoProblem(422, "Give the tax treatment on one line, in 3 to 300 characters.");
+  const taxTreatment = taxTreatmentOf(input.taxTreatment);
   const from = input.from ?? "now";
-  if (
-    from !== "now" &&
-    !(
-      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(from) &&
-      Number.isFinite(Date.parse(from))
-    )
-  )
-    throw new ValoProblem(
-      422,
-      "Give the start as now, or as a time with its offset, such as 2026-12-01T00:00:00+01:00.",
-    );
+  assertTermsStart(from);
   const carries = input.carries ?? false;
   if (![true, false, "yes", "no"].includes(carries))
     throw new ValoProblem(422, "Say whether the price carries to the template's later editions: yes or no.");
@@ -197,16 +184,11 @@ export type PremiumPriceApproval = { approvedBy: string; reference: string; conf
 
 /** The same in the caller's transaction, which nothing else in it may have used for prices yet. */
 export async function recordPremiumPriceIn(tx: Tx, terms: PremiumPriceTerms, approval: PremiumPriceApproval) {
-  if (approval.confirm !== premiumPriceTermsId(terms))
-    throw new ValoProblem(
-      409,
-      "The confirmation is not the checksum of these terms. Preview them again and confirm that.",
-    );
-  const approvedBy = approval.approvedBy.trim(),
-    reference = approval.reference.trim();
-  if (!oneLine(approvedBy, 2, 120)) throw new ValoProblem(422, "Name who approved the price, on one line.");
-  if (!oneLine(reference, 3, 160))
-    throw new ValoProblem(422, "Say where the approval is written, on one line.");
+  const approvalReference = approvedTermsReference(
+    approval,
+    premiumPriceTermsId(terms),
+    "Name who approved the price, on one line.",
+  );
   const { valoManualLibrary, valoPrices } = await import("@workspace/db");
   await tx.execute(
     sql`select pg_advisory_xact_lock(hashtextextended(${"premium-price:" + terms.edition}, 0))`,
@@ -217,17 +199,11 @@ export async function recordPremiumPriceIn(tx: Tx, terms: PremiumPriceTerms, app
     .select({ title: valoManualLibrary.title })
     .from(valoManualLibrary)
     .where(eq(valoManualLibrary.id, terms.edition));
-  const { rows } = await tx.execute<{ now: Date | string }>(sql`select now() as now`);
-  const now = new Date(rows[0]!.now);
-  const from = terms.from === "now" ? now : new Date(terms.from);
-  if (+from < +now)
-    throw new ValoProblem(
-      409,
-      "This price would start in the past. Preview it again with now or a later start.",
-    );
-  // A price that starts now starts at the transaction's own time, as the database holds it: a copy
-  // read back keeps only milliseconds, and closing a price a fraction before now() is refused.
-  const start = terms.from === "now" ? sql`now()` : from;
+  const { from, start } = await startIn(
+    tx,
+    terms.from,
+    "This price would start in the past. Preview it again with now or a later start.",
+  );
   const p = valoPrices;
   const open = await tx
     .select()
@@ -261,7 +237,7 @@ export async function recordPremiumPriceIn(tx: Tx, terms: PremiumPriceTerms, app
       licenceText: terms.licenceText,
       taxTreatment: terms.taxTreatment,
       vatBasisPoints: terms.vatBasisPoints,
-      approvalReference: `${reference} (approved by ${approvedBy})`,
+      approvalReference,
       effectiveFrom: start,
       carriesToLaterEditions: terms.carries,
     })

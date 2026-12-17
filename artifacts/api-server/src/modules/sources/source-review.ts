@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { NoteSourceReviewBody } from "@workspace/api-zod";
 import { ValoProblem } from "../../platform/valo-problem";
 import { assertCapability } from "../../platform/profile-capabilities";
+import { postgresCode } from "../../platform/postgres-errors";
 import { requireSourceStaff, type SourceStaffActor } from "./valo-source-controls";
 import { sourceTime, type SourceReader, type SourceTx } from "./valo-source-state";
 
@@ -168,10 +169,6 @@ export async function addReviewNote(tx: SourceTx, workId: string, note: string, 
   );
 }
 
-function pgCode(error: unknown) {
-  const e = error as { cause?: { code?: string }; code?: string };
-  return (e.cause ?? e).code;
-}
 async function asContentEditor<T>(
   actor: SourceStaffActor,
   work: (tx: SourceTx, assignmentId: string) => Promise<T>,
@@ -185,7 +182,7 @@ async function asContentEditor<T>(
     });
   } catch (error) {
     // A database the review migration has not reached has no notes.
-    if (pgCode(error) === "42P01")
+    if (postgresCode(error) === "42P01")
       throw new ValoProblem(503, "Apply the source review migration before using the review queue.");
     throw error;
   }

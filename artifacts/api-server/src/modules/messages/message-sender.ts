@@ -12,6 +12,15 @@ export type { MessageSender, OutgoingMessage, SenderAnswer } from "./sender-type
  */
 export const STAND_IN_SENDER = "stand-in";
 
+/**
+ * What a message's state is called in the workspace's log, and a support email's on its case. A message a
+ * sender took is `accepted`, which never means delivered: nothing here records a delivery. One the stand-in
+ * took was sent to no one, so it is called `recorded`, and a reader cannot take it for an email that went.
+ */
+export function logStatus(row: { status: string; sender: string | null }) {
+  return row.status === "accepted" && row.sender === STAND_IN_SENDER ? "recorded" : row.status;
+}
+
 /** A message the stand-in was handed, as a test reads it. */
 export type KeptMessage = Omit<OutgoingMessage, "signal"> & { providerMessageId: string };
 
@@ -89,8 +98,8 @@ export async function offerToSender(
 }
 
 /**
- * Whether the worker's sender sends real email: only a sender other than the stand-in does, and none exists
- * yet. A setting the worker refuses sends nothing either.
+ * Whether the worker's sender sends real email: only a sender other than the stand-in does, which is the
+ * Resend sender. A setting the worker refuses sends nothing either.
  */
 export function senderSendsEmail(env: NodeJS.ProcessEnv = environment()) {
   try {

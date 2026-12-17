@@ -116,8 +116,13 @@ const posixJoin = (...parts: string[]) => posixPath(join(...parts));
 
 const isSource = (path: string) =>
   /\.(ts|tsx)$/.test(path) && !path.endsWith(".d.ts") && !path.endsWith(".generated.ts");
+/** A synthetic fixture that came from the API's lib to its test-support, and is still read like the code. */
+const READ_FIXTURES = ["artifacts/api-server/src/test-support/valo-test-fixtures.ts"];
 const isProductSource = (path: string) =>
-  isSource(path) && !/\.test\.tsx?$/.test(path) && !posixPath(path).includes("/test-support/");
+  isSource(path) &&
+  !/\.test\.tsx?$/.test(path) &&
+  (!posixPath(path).includes("/test-support/") ||
+    READ_FIXTURES.some((fixture) => `/${posixPath(path)}`.endsWith(`/${fixture}`)));
 
 /** Import graph of API server product source, keyed by repository-relative path. */
 export function apiImportGraph(root = repositoryRoot): Map<string, Set<string>> {
@@ -375,7 +380,8 @@ export const DRAFTER_CONNECTION_ENTRIES = [
   "artifacts/api-server/src/modules/ai-lanes/inference-reviewed-publication.ts",
   "artifacts/api-server/src/modules/editorial/guidance-preparation.ts",
   // A template that states the law is kept as a candidate, as a guide is
-  // (docs/architecture/reviewed-route.md, part 4).
+  // (docs/architecture/reviewed-route.md, part 4): its preparer keeps the candidate on drafting's
+  // connection through guidance-preparation.ts, which prepares both.
   "artifacts/api-server/src/modules/editorial/law-template-preparation.ts",
   "artifacts/api-server/src/modules/editorial/operational-authoring.ts",
   "artifacts/api-server/src/modules/editorial/operational-preparation.ts",
@@ -944,9 +950,9 @@ function forwardsApproval(argument: ts.Expression, approval: OwnerApproval): boo
 }
 
 /**
- * launch-approval (docs/architecture/launch-change.md, docs/architecture/live-payments.md): the owner's approval of
- * the launch is LAUNCH_APPROVAL and of live payments LIVE_PAYMENTS_APPROVAL, each in its own file in lib/valo-core,
- * and product code makes no other. Outside those files and the tests, it names no `checklistSha256`, makes no value
+ * launch-approval (docs/architecture/launch-change.md, docs/architecture/live-payments.md, docs/architecture/messages.md):
+ * the owner's approval of the launch is LAUNCH_APPROVAL, of live payments LIVE_PAYMENTS_APPROVAL and of live email
+ * LIVE_EMAIL_APPROVAL, each in its own file in lib/valo-core, and product code makes no other. Outside those files and the tests, it names no `checklistSha256`, makes no value
  * an approval by assertion, passes a function that takes one no approval but the one its own caller was given or
  * the one in the code, and declares no parameter of an approval's type but the listed ones, each defaulting to the
  * approval in the code. So production opens, and takes a real payment, only when the approval in the code is the
@@ -1197,43 +1203,7 @@ export const RAW_SQL_ENTRIES: Record<string, { texts: number; reason: string }> 
     reason:
       "names tables from a fixed list, and columns read from pg_attribute and checked against ^[a-z_]+$",
   },
-  "artifacts/api-server/src/scripts/apply-dispute-development.ts": {
-    texts: 1,
-    reason: "an operator command that applies the SQL of a committed migration file",
-  },
-  "artifacts/api-server/src/scripts/apply-editorial-meter.ts": {
-    texts: 1,
-    reason: "an operator command that applies the SQL of a committed migration file",
-  },
-  "artifacts/api-server/src/scripts/apply-erasure-development.ts": {
-    texts: 1,
-    reason: "an operator command that applies the SQL of a committed migration file",
-  },
-  "artifacts/api-server/src/scripts/apply-erasure-hardening-development.ts": {
-    texts: 1,
-    reason: "an operator command that applies the SQL of a committed migration file",
-  },
-  "artifacts/api-server/src/scripts/apply-privacy-information-development.ts": {
-    texts: 1,
-    reason: "an operator command that applies the SQL of a committed migration file",
-  },
-  "artifacts/api-server/src/scripts/apply-privacy-keys-development.ts": {
-    texts: 1,
-    reason: "an operator command that applies the SQL of a committed migration file",
-  },
   "artifacts/api-server/src/scripts/apply-refund-lifecycle.ts": {
-    texts: 1,
-    reason: "an operator command that applies the SQL of a committed migration file",
-  },
-  "artifacts/api-server/src/scripts/apply-reminder-retry.ts": {
-    texts: 1,
-    reason: "an operator command that applies the SQL of a committed migration file",
-  },
-  "artifacts/api-server/src/scripts/apply-reminder-window.ts": {
-    texts: 1,
-    reason: "an operator command that applies the SQL of a committed migration file",
-  },
-  "artifacts/api-server/src/scripts/apply-workspace-export-development.ts": {
     texts: 1,
     reason: "an operator command that applies the SQL of a committed migration file",
   },
@@ -1252,10 +1222,6 @@ export const RAW_SQL_ENTRIES: Record<string, { texts: number; reason: string }> 
   "artifacts/api-server/src/scripts/privacy-case-proof.ts": {
     texts: 1,
     reason: "removes a synthetic workspace's rows over a fixed list of tables",
-  },
-  "artifacts/api-server/src/scripts/privacy-copy-migration.ts": {
-    texts: 2,
-    reason: "names an isolated schema made from a random UUID",
   },
   "artifacts/api-server/src/scripts/zod-upgrade-proof.ts": {
     texts: 1,

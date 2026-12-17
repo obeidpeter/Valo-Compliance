@@ -33,7 +33,7 @@ import {
   EXPORT_QUEUED_STALE_MS,
 } from "./valo-export-recovery";
 import { deletePrivateFile, readPrivateFile, writePrivateFile } from "../../platform/valo-private-storage";
-import { syntheticDocument } from "../../lib/valo-test-fixtures";
+import { syntheticDocument } from "../../test-support/valo-test-fixtures";
 
 const enabled = process.env.VALO_RUN_EXPORT_CRASH_TESTS === "synthetic-development-only";
 const storage =
@@ -278,6 +278,55 @@ test(
           assert.equal(failed.attempts, 0);
           assert.equal(failed.leaseRecoveries, 3);
           assert.equal((await retryExport(a, job.id)).status, "queued");
+        },
+      );
+      await t.test(
+        "while the worker is paused, an interrupted Word or PDF export fails at once and its retry is made inline",
+        async () => {
+          const previousTopology = process.env.VALO_WORKER_TOPOLOGY;
+          try {
+            for (const format of ["pdf", "docx"] as const) {
+              // A run the API started inline, whose process ended before it finished. Each has a document
+              // of its own, since the list recovers every expired run of the document it lists.
+              const interrupted = async () => {
+                const doc = await createDocument(a, {
+                  ...syntheticDocument,
+                  title: "Synthetic paused drill " + randomUUID(),
+                });
+                const job = await requestExport(a, doc.id, randomUUID(), {
+                  revisionId: doc.revisionId,
+                  format,
+                  acknowledgeDraft: true,
+                });
+                await db
+                  .update(valoExportJobs)
+                  .set({ status: "running", attempts: 1 })
+                  .where(eq(valoExportJobs.id, job.id));
+                await expire(job.id);
+                return { doc, job };
+              };
+              const listedRun = await interrupted();
+              const readRun = await interrupted();
+              process.env.VALO_WORKER_TOPOLOGY = "replit-autoscale-web";
+              // No worker will take either again, so reading the file alone fails it at once...
+              const read = (await getExport(a, readRun.job.id)).job;
+              assert.equal(read.status, "failed", format);
+              assert.equal(read.errorCode, "EXPORT_WORKER_INTERRUPTED", format);
+              // ...and so does the list, which then offers its retry.
+              const listed = (await listExports(a, listedRun.doc.id)).find(
+                (row) => row.id === listedRun.job.id,
+              );
+              assert.equal(listed?.status, "failed", format);
+              const failed = (await getExport(a, listedRun.job.id)).job;
+              assert.equal(failed.errorCode, "EXPORT_WORKER_INTERRUPTED", format);
+              assert.equal((await retryExport(a, listedRun.job.id)).status, "ready", format);
+              if (previousTopology === undefined) delete process.env.VALO_WORKER_TOPOLOGY;
+              else process.env.VALO_WORKER_TOPOLOGY = previousTopology;
+            }
+          } finally {
+            if (previousTopology === undefined) delete process.env.VALO_WORKER_TOPOLOGY;
+            else process.env.VALO_WORKER_TOPOLOGY = previousTopology;
+          }
         },
       );
       await t.test(

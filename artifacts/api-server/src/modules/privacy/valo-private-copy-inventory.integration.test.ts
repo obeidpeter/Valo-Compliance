@@ -25,7 +25,7 @@ import {
 } from "@workspace/db";
 import { createDocument } from "../documents";
 import { resolveWorkspace, saveProfile } from "../workspaces";
-import { syntheticProfile, syntheticDocument } from "../../lib/valo-test-fixtures";
+import { syntheticProfile, syntheticDocument } from "../../test-support/valo-test-fixtures";
 import {
   createPrivacyCase,
   confirmPrivacyCase,

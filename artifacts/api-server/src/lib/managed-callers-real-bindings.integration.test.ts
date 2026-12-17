@@ -16,6 +16,7 @@ import type { ArtifactRef } from "../modules/publication/publication-artifacts";
 import type { ManagedRequest, ManagedCompletionResult } from "../modules/ai/managed-inference";
 import { assertDevelopmentRuntime } from "../platform/valo-development-runtime";
 import { copyDatabaseFunctions, INFERENCE_LEDGER_FUNCTIONS } from "../test-support/database-functions";
+import { standInCurrentAmendmentRecords } from "../test-support/current-amendment-records";
 import { digest, evaluatePublication, mandatoryEnhancedChecks } from "@workspace/valo-core";
 
 test(
@@ -77,6 +78,8 @@ test(
         ),
       );
     let sharedBefore: Record<string, unknown> | undefined;
+    // The real time, read before the clock is fixed: the stand-in amendment records below are dated from it.
+    const startedAt = new Date();
     t.mock.timers.enable({ apis: ["Date"], now: Date.parse(snapshot.retrievedAt) + 1000 });
     const fixtureClock = Date.now();
     const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
@@ -234,6 +237,10 @@ test(
       t.mock.module(new URL("../modules/publication/publication-artifacts.ts", import.meta.url).href, {
         namedExports: { getPublicationArtifact: get, putPublicationArtifact: put },
       });
+      // The amendment records are the repository's own with each search dated the day before this test
+      // started. A record counts for 30 days from its earliest search, and the guide's and the rule's
+      // subtests at the end, which run on the real clock, are of what follows a record that counts.
+      await standInCurrentAmendmentRecords(t, startedAt);
       // A guide answers to the guidance policy, which the owner approved on 22 November 2026: the
       // recorded approval is of the policy file as it stands. The guide subtest at the end supposes
       // that approval absent for a moment, under a version of its own; everywhere else the policy is
@@ -1061,7 +1068,8 @@ test(
           // stamps an approval, an admission and a review attempt with the real time, and the
           // dispatcher compares each stamp with the application's clock: under a fixed clock a
           // pair admitted under an approval could never be sent. The amendment records a guide's
-          // sources rest on were made on 21 November 2026, after the fixed clock.
+          // sources rest on are the stand-ins made above, dated the day before the test started, so
+          // they count on the real clock whatever the day.
           t.mock.timers.reset();
           assert.ok(Date.now() > clockBefore, "the real clock is later than the test's fixed one");
           try {

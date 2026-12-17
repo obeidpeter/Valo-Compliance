@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { trustedSiteOrigin, permittedMutationOrigin } from "./valo-site-origin";
+import { trustedSiteOrigin, permittedMutationOrigin } from "../platform/site-origin";
 test("trusted site comes only from server configuration; production never falls back to a development hostname", () => {
   assert.equal(
     trustedSiteOrigin({ NODE_ENV: "development", REPLIT_DEV_DOMAIN: "synthetic.example" }),

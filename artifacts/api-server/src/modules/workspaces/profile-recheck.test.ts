@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SaveBusinessProfileBody } from "@workspace/api-zod";
 import { factNames, PROFILE_CHECK_ANSWERS, profileAnswersToCheckAgain } from "@workspace/valo-core";
-import { syntheticProfile } from "../../lib/valo-test-fixtures";
+import { syntheticProfile } from "../../test-support/valo-test-fixtures";
 
 /** A profile whose every answer to the check is given. */
 const profile = {

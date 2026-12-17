@@ -135,7 +135,8 @@ export async function checkSignin(env: Environment, fetcher: Fetch): Promise<Che
 }
 
 /** Each provider the configuration names answers at its API's root: Paystack, the sign-in provider's
- * backend and the monitoring service. Nothing is charged, sent or recorded by a request without a key. */
+ * backend, the email provider and the monitoring service. Nothing is charged, sent or recorded by a request
+ * without a key. */
 export async function checkProviders(env: Environment, fetcher: Fetch): Promise<CheckResult> {
   try {
     const origins: string[] = [];
@@ -143,6 +144,8 @@ export async function checkProviders(env: Environment, fetcher: Fetch): Promise<
     // so only a configuration with a Paystack key loads it.
     if (env.PAYSTACK_SECRET_KEY) origins.push((await import("../commerce")).PAYSTACK_API);
     if (env.CLERK_SECRET_KEY) origins.push(CLERK_BACKEND_API);
+    // The Resend sender's address is its module's, which loads the database package as Paystack's does.
+    if (env.RESEND_API_KEY) origins.push((await import("../messages")).RESEND_API);
     // The ping service's own host, never a check's address, which is a capability and would count as a ping.
     const monitor = externalMonitorConfiguration(env);
     if (monitor) origins.push(new URL(monitor.worker).origin);

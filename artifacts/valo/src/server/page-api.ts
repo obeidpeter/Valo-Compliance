@@ -15,7 +15,7 @@ export const readForPage = cache(
     readPublic<T>(path, schema, { forwardedFor: (await headers()).get("x-forwarded-for") }),
 );
 
-/** The released items and directory pages the API lists for metadata and the sitemap, with every
+/** The released items and directory pages the API lists, for the sitemap and the task pages, with every
  * path checked again (parsePublicMetadata). Empty when the API gives no usable answer. */
 export async function publicDiscovery(): Promise<PublicMetadataItem[]> {
   const read = await readForPage<unknown>("/public/discovery", GetPublicDiscoveryResponse);

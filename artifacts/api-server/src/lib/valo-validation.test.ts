@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { documentInput, documentUpdate, nigerianStates, profileInput, ticketInput } from "./valo-validation";
-import { syntheticDocument, syntheticProfile } from "./valo-test-fixtures";
+import { syntheticDocument, syntheticProfile } from "../test-support/valo-test-fixtures";
 import { CreateSupportTicketBody } from "@workspace/api-zod";
 test("all 36 states and FCT are allowed without inventing nationwide rules", () => {
   assert.equal(nigerianStates.length, 37);

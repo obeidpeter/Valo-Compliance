@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { evaluatePublication, sha256, type PublicationBundle } from "@workspace/valo-core";
 import type { ArtifactRef } from "../publication/publication-artifacts";
+import { standInCurrentAmendmentRecords } from "../../test-support/current-amendment-records";
 
 /**
  * A rule prepared in the repository, prepared for the reviewed route on a real database
@@ -13,8 +14,10 @@ import type { ArtifactRef } from "../publication/publication-artifacts";
  *
  * What stands in is said where it is made. Private storage is a map in memory. Today's capture of the
  * Act is the retained passage, under the checksum its amendment record describes. The rights record
- * for this route is a synthetic one, since the owner has chosen none. The rule, its sources' records
- * and the guidance policy are the real ones. Nothing calls a model, and nothing is released.
+ * for this route is a synthetic one, since the owner has chosen none. The amendment records are the
+ * repository's own with each search dated yesterday, so that the test does not turn on the day it is
+ * run. The rule and the guidance policy are the real ones. Nothing calls a model, and nothing is
+ * released.
  */
 test(
   "a rule prepared in the repository is kept for its two reviews only when nothing else holds it",
@@ -39,6 +42,9 @@ test(
     t.mock.module(new URL("../publication/publication-artifacts.ts", import.meta.url).href, {
       namedExports: { putPublicationArtifact: put, getPublicationArtifact: get },
     });
+    // The amendment records: the repository's own, with each search dated yesterday. A record counts
+    // for 30 days from its earliest search, and this test is of what follows a record that counts.
+    await standInCurrentAmendmentRecords(t);
 
     const { db } = await import("@workspace/db");
     const { ownerRuleCandidates } = await import("./owner-rule-candidates");

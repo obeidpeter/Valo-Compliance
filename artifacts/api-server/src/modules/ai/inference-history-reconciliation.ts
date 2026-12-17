@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { sha256 } from "@workspace/valo-core";
 import {
   acceptedInferenceModels,
   requestDigest,
@@ -36,7 +36,6 @@ type Receipt = {
 };
 const hex = (v: unknown): v is string => typeof v === "string" && /^[a-f0-9]{64}$/.test(v);
 const count = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
-const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
 /** A retained JSON summary is not a receipt. Only the actual hash-matching
  * private response artifact supplies model, usage and response identity. This

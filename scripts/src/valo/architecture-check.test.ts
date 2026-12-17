@@ -826,4 +826,8 @@ test("the repository has no silent catches, no import cycles and no unreviewed b
     [...graph.keys()].some((file) => file.includes("/modules/ai/")),
     "the ai module was read",
   );
+  assert.ok(
+    graph.has("artifacts/api-server/src/test-support/valo-test-fixtures.ts"),
+    "the synthetic fixture that came from lib is still read like the code",
+  );
 });

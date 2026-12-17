@@ -236,8 +236,14 @@ Rules that apply now:
 - A message to a customer is never sent where its event happens. The event's transaction
   records it with `queueMessage` (`modules/messages`, `docs/architecture/messages.md`), and only
   the dispatcher hands it to a sender, after checking again whatever could stop it. A row of
-  `valo_messages` holds no message text and no address. The only sender is a stand-in that
-  sends nothing: a sender that reaches a real address needs the owner's approval (section 1).
+  `valo_messages` holds no message text and no address. `VALO_MESSAGE_SENDER` chooses the
+  worker's sender: the stand-in, which sends nothing and never runs in production, or the Resend
+  sender (`modules/messages/resend-sender.ts`), which sends real email. It reaches only the
+  allowed domains (`VALO_EMAIL_ALLOWLIST_DOMAINS`) or, without them, the one test recipient in
+  development, only the allowed domains in staging, which must name some, and no one in
+  production until the owner approves live email (section 8). Choosing it, or widening whom it
+  reaches, sends real messages (section 1): only the owner sets its key, its address and its
+  domains.
 - What an email provider reports about a message arrives signed at `routes/valo-email-webhook.ts`.
   Keep of a report only what `valo_email_events` holds: never the address, the subject or the
   provider's own words, and nothing of an open or a click. A message or reminder is called
@@ -291,7 +297,10 @@ workspace shares, such as a staff pause, is run by a script that runs one file a
 (`--test-concurrency=1`); that inventory fails otherwise. A test that is skipped or a todo in every
 job that runs it fails the evidence job, unless `scripts/src/valo/skipped-tests.ts` records why it
 cannot run in CI. Tests create only
-synthetic records and never call real providers. A green local run is not hosted CI; check the actual
+synthetic records and never call real providers. A test passes on whatever day it is run: one that
+needs amendment records that count that day stands in the repository's own with only their search
+dates moved (`standInCurrentAmendmentRecords` in `artifacts/api-server/src/test-support/`), and never
+changes a record. A green local run is not hosted CI; check the actual
 workflow run for the exact commit before reporting CI status.
 
 ## 6. Database changes
@@ -386,6 +395,11 @@ A citation never accepts a requirement.
   (`lib/valo-core/src/live-payments-approval.ts`) stays null until the owner approves the exact text of
   `docs/valo/live-payments-checklist.md`, and only a launched production then takes a real payment, with
   its own switch and a live key. Never change it without that approval; the same rule enforces it.
+  Live email waits for an approval of its own as well (`docs/architecture/messages.md`):
+  `LIVE_EMAIL_APPROVAL` (`lib/valo-core/src/live-email-approval.ts`) stays null until the owner
+  approves the exact text of `docs/valo/live-email-checklist.md`, and only a launched production that
+  runs its worker then emails customers, with `VALO_LIVE_EMAIL=approved-live-email` and the Resend
+  sender. Never change it without that approval; the same rule enforces it.
   Staging (`VALO_ENVIRONMENT=staging`, `docs/architecture/launch-profiles.md`) is a production build
   that serves past the health check, on a database and private files of its own and with no live key,
   and lets in only test accounts (an address at a domain reserved for testing); what it may do beyond

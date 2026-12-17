@@ -13,7 +13,9 @@ export const RESEND_SENDER = "resend";
 /** Resend retains idempotency keys for 24 hours; stop retries slightly before expiry. */
 export const RESEND_REPLAY_WINDOW_MS = 23 * 60 * 60 * 1000;
 
-const RESEND_API_URL = "https://api.resend.com/emails";
+/** The email provider's API, which the host compatibility check asks without a key. */
+export const RESEND_API = "https://api.resend.com";
+const RESEND_API_URL = `${RESEND_API}/emails`;
 const EMAIL_ADDRESS = z.email().max(254);
 const API_KEY = /^re_[A-Za-z0-9_]{16,160}$/;
 const DOMAIN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
@@ -26,7 +28,8 @@ export type PortableResendConfig = {
   from: string;
   /** Non-empty in staging (and optional in dev/prod) to restrict outbound mail to approved domains. */
   allowlistDomains: readonly string[];
-  /** Optional single-recipient fallback in development when VALO_EMAIL_ALLOWLIST_DOMAINS is unset. */
+  /** Where VALO_EMAIL_ALLOWLIST_DOMAINS is unset, the only address the sender reaches, in any profile. Development
+   * needs this or the domains. */
   exactRecipient: string | null;
 };
 

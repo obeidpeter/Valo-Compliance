@@ -72,8 +72,10 @@ such script and sends nothing.
   and one bucket for anything above the last bound. The process counts each visit in its memory, by
   the day in UTC, the page, the device, the measure and the bucket, and once a minute adds its counts to
   `valo_page_timings`, as the request counts are added to theirs (`modules/operations/page-timings.ts`):
-  a count another process wrote is added to, never replaced. A write the database refuses keeps the
-  counts for the next, at most two days of them. Nothing about a single visit is kept: not its address,
+  a count another process wrote is added to, never replaced. A write that fails keeps the counts for
+  the next, at most two days of them, except that when the database's check refuses the write, each
+  row is tried again on its own: a row the check refuses is dropped, and one that fails for another
+  reason waits for the next write. Nothing about a single visit is kept: not its address,
   its time or its values. Only the limits' counters hold a keyed checksum of the address, as every limit's
   do, and they expire within minutes (the processing inventory's entry for keeping the service safe).
 

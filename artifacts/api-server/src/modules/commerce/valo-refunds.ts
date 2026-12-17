@@ -16,6 +16,7 @@ import {
 import { RequestCommerceRefundBody, DecideFinanceRefundBody } from "@workspace/api-zod";
 import { authorizeWorkspaceWrite, type WorkspaceActor } from "../workspaces";
 import { ValoProblem } from "../../platform/valo-problem";
+import { orderLock } from "./valo-order-lock";
 import { consumeQuotas, quotaLimit, quotaSubjectHash } from "../../lib/valo-quota";
 import {
   refundProvider,
@@ -45,6 +46,14 @@ function freshMfa(actor: FinanceActor) {
   )
     throw new ValoProblem(403, "Fresh multi-factor verification is required.");
 }
+/** The actor's live finance role: an active finance assignment of theirs that has not expired. */
+function liveFinanceRole(actor: FinanceActor) {
+  return and(
+    eq(valoStaffAssignments.identityId, actor.identityId),
+    eq(valoStaffAssignments.role, "finance"),
+    activeStaffAssignment(),
+  );
+}
 /** Unlocked preflight conceals resource existence without pinning a role while
  * waiting on an order. The write transaction rechecks after the resource lock. */
 export async function assertFinanceActor(actor: FinanceActor) {
@@ -52,13 +61,7 @@ export async function assertFinanceActor(actor: FinanceActor) {
   const [row] = await db
     .select({ id: valoStaffAssignments.id })
     .from(valoStaffAssignments)
-    .where(
-      and(
-        eq(valoStaffAssignments.identityId, actor.identityId),
-        eq(valoStaffAssignments.role, "finance"),
-        activeStaffAssignment(),
-      ),
-    );
+    .where(liveFinanceRole(actor));
   if (!row) throw new ValoProblem(403, "Active finance permission is required.");
 }
 export function refundView(row: Refund) {
@@ -81,17 +84,7 @@ export function refundView(row: Refund) {
 }
 /** Checks the actor's live finance role and records the access: why, and to what (ADM-009). */
 export async function requireFinance(tx: Tx, actor: FinanceActor, reason: string, object: string) {
-  const [row] = await tx
-    .select()
-    .from(valoStaffAssignments)
-    .where(
-      and(
-        eq(valoStaffAssignments.identityId, actor.identityId),
-        eq(valoStaffAssignments.role, "finance"),
-        activeStaffAssignment(),
-      ),
-    )
-    .for("share");
+  const [row] = await tx.select().from(valoStaffAssignments).where(liveFinanceRole(actor)).for("share");
   if (!row) throw new ValoProblem(403, "Active finance permission is required.");
   await assertStaffAssignmentCurrent(tx, row.id);
   freshMfa(actor);
@@ -103,15 +96,6 @@ export async function requireFinance(tx: Tx, actor: FinanceActor, reason: string
     object,
     reason,
   });
-}
-async function orderLock(tx: Tx, id: string, workspaceId?: string) {
-  const [row] = await tx
-    .select()
-    .from(valoOrders)
-    .where(and(eq(valoOrders.id, id), ...(workspaceId ? [eq(valoOrders.workspaceId, workspaceId)] : [])))
-    .for("update");
-  if (!row) throw new ValoProblem(404, "Order not found.");
-  return row;
 }
 async function refundLock(tx: Tx, id: string) {
   // Discover only the financial order ID, then follow the common order->refund

@@ -12,7 +12,7 @@ import {
   ListTasksPageQueryParams,
 } from "@workspace/api-zod";
 import { z } from "zod";
-import { limitWorkspaceWrite, type WorkspaceActor } from "../workspaces";
+import { limitWorkspaceWrite, recordConsentChange, type WorkspaceActor } from "../workspaces";
 import { ValoProblem } from "../../platform/valo-problem";
 import {
   assessmentRow,
@@ -26,7 +26,6 @@ import {
 } from "../rules";
 import { reminderEmailConfiguration, automaticReminderDeliveryReady } from "./valo-reminder-resend";
 import { singleRow } from "../../platform/rows";
-import { recordConsentChange } from "../../lib/consent-changes";
 import { workerPaused } from "../../platform/worker-topology";
 
 const emailBlocker =

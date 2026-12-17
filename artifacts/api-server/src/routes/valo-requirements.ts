@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Response } from "express";
 import { z } from "zod";
 import {
   ListCheckerRulesInUseResponse,
@@ -19,26 +19,30 @@ import * as assessments from "../modules/rules";
 import * as tasks from "../modules/tasks";
 import { consumeQuota } from "../lib/valo-quota";
 import { quotaSubjectHash } from "../lib/valo-quota-policy";
-import { clientAddress } from "../lib/valo-proxy-boundary";
+import { clientAddress } from "../platform/valo-proxy-boundary";
 import { setting } from "../platform/settings";
 import { sameOriginMutation } from "../middlewares/valo-identity";
 const router = Router();
 const id = (v: unknown) => z.string().uuid().parse(v);
+/**
+ * Counts a check against its subject's limit in the anonymous-read bucket. Past the limit it refuses the
+ * request, with when to try again, and returns false.
+ */
+async function checkerQuota(res: Response, subject: string): Promise<boolean> {
+  const quota = await consumeQuota("anonymous-read", subject);
+  if (quota.allowed) return true;
+  res.set("Retry-After", String(quota.retryAfter));
+  res.status(429).json({
+    code: "CHECKER_RATE_LIMIT",
+    error:
+      "Too many checks in a short time. Your answers are still on this page. Wait a moment and try again.",
+  });
+  return false;
+}
 router.post("/checker/preview", sameOriginMutation, async (req, res): Promise<void> => {
   res.set("Cache-Control", "no-store");
-  const quota = await consumeQuota(
-    "anonymous-read",
-    quotaSubjectHash(setting("SESSION_SECRET"), "ip", clientAddress(req)),
-  );
-  if (!quota.allowed) {
-    res.set("Retry-After", String(quota.retryAfter));
-    res.status(429).json({
-      code: "CHECKER_RATE_LIMIT",
-      error:
-        "Too many checks in a short time. Your answers are still on this page. Wait a moment and try again.",
-    });
+  if (!(await checkerQuota(res, quotaSubjectHash(setting("SESSION_SECRET"), "ip", clientAddress(req)))))
     return;
-  }
   res.json(PreviewAssessmentResponse.parse(await assessments.previewAssessment(req.body)));
 });
 // The rules the check would use today, so that its page asks only their questions (RUL-001). It
@@ -46,38 +50,21 @@ router.post("/checker/preview", sameOriginMutation, async (req, res): Promise<vo
 router.get("/checker/questions", async (req, res): Promise<void> => {
   res.set("Cache-Control", "no-store");
   if (!res.getHeader("X-RateLimit-Limit")) {
-    const quota = await consumeQuota(
-      "anonymous-read",
-      quotaSubjectHash(setting("SESSION_SECRET"), "ip", clientAddress(req)),
-    );
-    if (!quota.allowed) {
-      res.set("Retry-After", String(quota.retryAfter));
-      res.status(429).json({
-        code: "CHECKER_RATE_LIMIT",
-        error:
-          "Too many checks in a short time. Your answers are still on this page. Wait a moment and try again.",
-      });
+    if (!(await checkerQuota(res, quotaSubjectHash(setting("SESSION_SECRET"), "ip", clientAddress(req)))))
       return;
-    }
   }
   res.json(ListCheckerRulesInUseResponse.parse(await assessments.listRulesInUse()));
 });
 // Mounted behind the shared verified-workspace and same-origin boundaries.
 router.post("/workspace/checker/preview", async (req, res): Promise<void> => {
   res.set("Cache-Control", "private, no-store");
-  const quota = await consumeQuota(
-    "anonymous-read",
-    quotaSubjectHash(setting("SESSION_SECRET"), "user", res.locals.valoActor.identityId),
-  );
-  if (!quota.allowed) {
-    res.set("Retry-After", String(quota.retryAfter));
-    res.status(429).json({
-      code: "CHECKER_RATE_LIMIT",
-      error:
-        "Too many checks in a short time. Your answers are still on this page. Wait a moment and try again.",
-    });
+  if (
+    !(await checkerQuota(
+      res,
+      quotaSubjectHash(setting("SESSION_SECRET"), "user", res.locals.valoActor.identityId),
+    ))
+  )
     return;
-  }
   res.json(
     PreviewAssessmentResponse.parse(
       await assessments.previewWorkspaceAssessment(res.locals.valoActor, req.body),

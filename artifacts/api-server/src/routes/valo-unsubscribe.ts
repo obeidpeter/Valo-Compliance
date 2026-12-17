@@ -2,7 +2,7 @@ import { Router, type Request } from "express";
 import { UnsubscribeBody, UnsubscribeResponse } from "@workspace/api-zod";
 import { sameOriginMutation } from "../middlewares/valo-identity";
 import { consumeQuota, quotaSubjectHash } from "../lib/valo-quota";
-import { trustedSiteOrigin } from "../lib/valo-site-origin";
+import { trustedSiteOrigin } from "../platform/site-origin";
 import { readUnsubscribeToken, UNSUBSCRIBE_TOKEN_MAX, type UnsubscribeConsent } from "../modules/messages";
 import { stopRemindersByLink } from "../modules/tasks";
 import { setting } from "../platform/settings";

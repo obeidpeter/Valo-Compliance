@@ -19,7 +19,7 @@ import {
 import { makeWorkspaceExportRouter } from "../../lib/valo-workspace-export-http";
 import { resolveWorkspace } from "../workspaces";
 import { ValoProblem } from "../../platform/valo-problem";
-import { assertWorkspaceDownloadSession } from "../../lib/valo-download-session";
+import { assertWorkspaceDownloadSession } from "../../platform/valo-download-session";
 import {
   createWorkspaceExport,
   executeWorkspaceExport,

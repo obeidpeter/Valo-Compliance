@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from "react";
 import { ArrowDownRight, Check, Copy, Info, Plus, Trash2 } from "lucide-react";
 import type { GuidedField, GuidedTable } from "@workspace/valo-core/guided";
-import { guidedFieldIssue, guidedVisible } from "@workspace/valo-core/guided-runtime";
+import { guidedVisible } from "@workspace/valo-core/guided-runtime";
 import { formIssues, type FormValue, type FormView } from "@/lib/form-view";
 import { formatNaira, lagosToday } from "@/lib/format";
 import { DATE_QUICK_OFFSETS, addCalendarDays } from "@/lib/date-shortcuts";
@@ -67,10 +67,6 @@ function liveItemsSummary(
 
 export function koboToNgnDisplay(k: string): string | null {
   return KOBO.test(k) ? formatNaira(k) : null;
-}
-
-export function checkField(f: GuidedField, raw: string | undefined): string | null {
-  return guidedFieldIssue(f, raw);
 }
 
 export function isVisible(f: Pick<GuidedField, "when">, values: Record<string, string>) {
@@ -898,5 +894,3 @@ function TableEditor({
     </fieldset>
   );
 }
-
-export default GuidedFields;

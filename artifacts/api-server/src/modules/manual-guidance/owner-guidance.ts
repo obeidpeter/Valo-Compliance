@@ -9,6 +9,7 @@ import { registeredManualGuidance, checkManualRegulatorySources } from "./regula
 import { guidancePolicy } from "../publication";
 import type { db, valoManualRegulatoryChecks } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
+import { postgresCode } from "../../platform/postgres-errors";
 import { asDevelopmentOwner, type StaffActor } from "../staff";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -21,8 +22,7 @@ const asOwner = <T>(actor: StaffActor, work: (tx: Tx) => Promise<T>) =>
     // The panel reads each version's record (docs/architecture/guidance-record.md), which a database
     // the guidance record migration has not reached has no columns for; it says so, as the staff
     // library does.
-    const e = error as { cause?: { code?: string }; code?: string };
-    if ((e.cause ?? e).code === "42703")
+    if (postgresCode(error) === "42703")
       throw new ValoProblem(
         503,
         "Apply the latest editorial library migrations before signing regulatory guides.",

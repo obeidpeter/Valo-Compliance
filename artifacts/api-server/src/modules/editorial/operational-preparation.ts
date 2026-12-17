@@ -32,6 +32,8 @@ import {
   inspectOperationalExports,
   readOperationalIntake,
   savePreparedCandidate,
+  exportRecords,
+  manifestBindings,
 } from "../publication";
 import { recordOriginalAuthoring } from "./operational-authoring";
 import { assertReviewerCanLogIn, reviewOperationalCandidate } from "./operational-review";
@@ -331,16 +333,11 @@ async function prepareRelease(templateId: string, terms: TermsCopy, requestRevie
     })),
     mechanicalChecks: checks,
     enhancedChecks: [],
-    exports: (["docx", "pdf"] as const).map((format) => ({
-      format,
-      candidateHash: candidate.hash,
-      fileHash: exports[format].hash,
-      rendered: exportReport.formats[format].parsed,
-      disclosureIncluded: exportReport.formats[format].disclosureIncluded,
-      scopeIncluded: exportReport.formats[format].scopeIncluded,
-      limitationsIncluded: exportReport.formats[format].limitationsIncluded,
-      sourceDateIncluded: exportReport.formats[format].sourceDateIncluded,
-    })),
+    exports: exportRecords(
+      candidate.hash,
+      { docx: exports.docx.hash, pdf: exports.pdf.hash },
+      exportReport.formats,
+    ),
     manifest: {
       candidateHash: candidate.hash,
       evidenceHash: digest([]),
@@ -357,12 +354,7 @@ async function prepareRelease(templateId: string, terms: TermsCopy, requestRevie
           : "review",
     },
   };
-  Object.assign(bundle.manifest, {
-    rightsHash: digest(bundle.rights),
-    reviewHash: digest({ draft: bundle.draftRun, reviews: bundle.reviews }),
-    checksHash: digest({ mechanical: bundle.mechanicalChecks, enhanced: [] }),
-    exportsHash: digest(bundle.exports),
-  });
+  Object.assign(bundle.manifest, manifestBindings(bundle));
   const id = randomUUID(),
     slug = practical
       ? practicalGuideSlug(templateId)
