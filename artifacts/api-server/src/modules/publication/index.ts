@@ -3,15 +3,17 @@
  * release artifacts, intake and content of original operational templates and the list of those whose
  * AI preparation is supported, a guide's document and its canonical content, its claim map, its own
  * policy, rights record, amendment records, mechanical checks and assembled bundle, the prepared
- * candidates awaiting their reviews, their mechanical, export, rights and final checks, the check that
- * drafting can log in, the templates that state the law (their claim maps, candidate, policy and
- * assembled bundle), the sections of the retained content candidates, and the publisher that releases
- * a reviewed version. Code outside
- * artifacts/api-server/src/modules/publication imports only this file (repository rule `module-boundary`);
- * tests may import the module's files directly.
+ * candidates awaiting their reviews, their mechanical, export, rights and final checks, a bundle's
+ * export records and the hashes that bind its manifest, the check that drafting can log in, the
+ * templates that state the law (their claim maps, candidate, policy and assembled bundle), the
+ * sections of the retained content candidates, and the publisher that releases a reviewed version.
+ * Code outside artifacts/api-server/src/modules/publication imports only this file (repository rule
+ * `module-boundary`); tests may import the module's files directly.
  *
- * Used only inside the module, and not re-exported: claim-locator.ts, operational-restrictions.ts, publication-final-check.ts.
+ * Used only inside the module, and not re-exported: claim-locator.ts, operational-restrictions.ts,
+ * publication-final-check.ts, reviewed-bundle-assembly.ts.
  */
+export * from "./bundle-manifest";
 export * from "./candidate-arithmetic";
 export * from "./drafting-login";
 export * from "./guidance-amendments";
