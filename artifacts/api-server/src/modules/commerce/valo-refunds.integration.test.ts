@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { fork } from "node:child_process";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   db,
   pool,
@@ -40,7 +40,8 @@ import {
   type RefundProvider,
 } from "./valo-refund-provider";
 import { storeVerifiedDispute } from "./valo-payment-disputes";
-import { purchases } from "./valo-commerce";
+import { processPaymentEvents, purchases } from "./valo-commerce";
+import { PAYSTACK_API } from "./valo-paystack-contract";
 import { financePaymentChecks, settlePaymentCheck } from "./valo-payment-reconciliation";
 import { financePaymentEvents, settlePaymentEvent } from "./valo-payment-event-review";
 import { endedEditionOrders } from "./checkout-editions";
@@ -1354,6 +1355,184 @@ test(
                 .where(eq(valoPaymentEventSettlements.eventId, unmatched.id))
             ).length,
             1,
+          );
+        },
+      );
+      // The event worker (processPaymentEvents) with a refund event from Paystack: it gives the event to the refund
+      // request's own handler, which looks the refund up with Paystack by its reference, and then finishes the event
+      // or gives its lease back, as the handler says. Paystack is stood in for here, with its test merchant and
+      // refunds switched on for these subtests only: without the refunds switch the worker takes no refund event.
+      async function withRecordingPaystack(
+        answer: (request: string) => Promise<unknown>,
+        run: (requests: string[]) => Promise<void>,
+      ) {
+        const settings: Record<string, string> = {
+          VALO_SANDBOX_CHECKOUT_ENABLED: "true",
+          VALO_SANDBOX_REFUNDS_ENABLED: "true",
+          PAYSTACK_SECRET_KEY: "sk_test_synthetic_fixture_not_a_key",
+        };
+        const before = Object.fromEntries(Object.keys(settings).map((name) => [name, process.env[name]]));
+        const realFetch = globalThis.fetch,
+          requests: string[] = [];
+        Object.assign(process.env, settings);
+        // Each request to Paystack is recorded, with its body, and answered here: none leaves this process.
+        globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+          const url = input instanceof Request ? input.url : String(input);
+          if (!url.startsWith(PAYSTACK_API + "/")) return realFetch(input, init);
+          const body = typeof init?.body === "string" ? ` ${init.body}` : "";
+          const request = `${init?.method ?? "GET"} ${url.slice(PAYSTACK_API.length)}${body}`;
+          requests.push(request);
+          const data = await answer(request);
+          return data === undefined
+            ? new Response("{}", { status: 502 })
+            : Response.json({ status: true, data });
+        }) as typeof fetch;
+        try {
+          await run(requests);
+        } finally {
+          globalThis.fetch = realFetch;
+          for (const [name, value] of Object.entries(before))
+            if (value === undefined) delete process.env[name];
+            else process.env[name] = value;
+        }
+      }
+      /** An event Paystack sent about `reference`, waiting as one tried once without an answer waits: due again now,
+       * its last lease over. */
+      const waitingEvent = async (eventType: string, reference: string) =>
+        singleRow(
+          await db
+            .insert(valoPaymentEvents)
+            .values({
+              id: randomUUID(),
+              eventKey: `test:${eventType}:${reference}`,
+              bodyHash: "synthetic-body-hash",
+              eventType,
+              reference,
+              status: "pending",
+              attempts: 1,
+              failure: "NO_ANSWER",
+              nextAttemptAt: new Date(Date.now() - 60_000),
+              leaseUntil: new Date(Date.now() - 60_000),
+            })
+            .returning(),
+        );
+      /** Runs the event worker until `taken` says it has taken the event. It takes the waiting events of the whole
+       * database, twenty at a time and the oldest first, so another test's may come before this one. */
+      const untilTaken = async (
+        id: string,
+        taken: (event: typeof valoPaymentEvents.$inferSelect) => boolean,
+      ) => {
+        for (let run = 0; run < 12; run++) {
+          await processPaymentEvents();
+          const event = await eventRow(id);
+          assert.ok(event);
+          if (taken(event)) return;
+        }
+        assert.fail("The event worker did not take the event.");
+      };
+      /** A refund of an order of its own that Paystack took and holds as pending, and what Paystack says of it once
+       * it is processed. */
+      const refundAtPaystack = async () => {
+        const order = await fixture(),
+          id = randomUUID();
+        // Explicit synthetic fixture avoids changing or resetting the real quota.
+        await db.insert(valoRefundRequests).values({
+          id,
+          workspaceId: a.workspaceId,
+          orderId: order,
+          reference: `vr-test-${id}`,
+          reason: "Controlled refund event fixture",
+          amountKobo: 1000,
+          policyVersion: "test-refund-v1",
+        });
+        await decideRefund(staff, id, decision());
+        await processRefund(id, adapter);
+        const taken = (await row(id))!;
+        assert.equal(taken.status, "pending");
+        assert.ok(taken.providerId);
+        return {
+          id,
+          reference: taken.reference,
+          providerId: taken.providerId,
+          lookup: `GET /refund?reference=${taken.reference}`,
+          processed: { ...map.get(taken.reference), status: "processed" },
+        };
+      };
+      await t.test(
+        "the event worker leaves a refund event waiting, with nothing else changed and Paystack not asked about the refund, while another worker holds its refund request, and once that worker's lease has ended looks the refund up by its reference alone and finishes the event",
+        async () => {
+          const refund = await refundAtPaystack();
+          // Another refund worker holds the request's lease right now, as its claim does.
+          await db
+            .update(valoRefundRequests)
+            .set({ leaseToken: randomUUID(), leaseUntil: new Date(Date.now() + 600_000) })
+            .where(eq(valoRefundRequests.id, refund.id));
+          const event = await waitingEvent("refund.processed", refund.reference);
+          await withRecordingPaystack(
+            async (request) => (request === refund.lookup ? [refund.processed] : undefined),
+            async (requests) => {
+              const asked = () => requests.filter((request) => request.includes(refund.reference));
+              const held = await row(refund.id);
+              await untilTaken(event.id, (taken) => taken.leaseUntil === null);
+              // Its lease is given back for a later run, and nothing else changed.
+              assert.deepEqual(await eventRow(event.id), { ...event, leaseUntil: null });
+              assert.deepEqual(await row(refund.id), held);
+              assert.deepEqual(asked(), []);
+              // That worker's lease ends.
+              await db
+                .update(valoRefundRequests)
+                .set({ leaseUntil: new Date(Date.now() - 1000) })
+                .where(eq(valoRefundRequests.id, refund.id));
+              await untilTaken(event.id, (taken) => taken.status !== "pending");
+              assert.deepEqual(await eventRow(event.id), {
+                ...event,
+                status: "processed",
+                failure: null,
+                leaseUntil: null,
+                nextAttemptAt: null,
+              });
+              assert.deepEqual(asked(), [refund.lookup]);
+              const checked = await row(refund.id);
+              assert.deepEqual(
+                [checked?.status, checked?.providerId, Boolean(checked?.completedAt)],
+                ["processed", refund.providerId, true],
+              );
+            },
+          );
+        },
+      );
+      await t.test(
+        "a refund event that is left for review while the event worker asks Paystack about its refund stays as it was left",
+        async () => {
+          const refund = await refundAtPaystack();
+          const event = await waitingEvent("refund.processed", refund.reference);
+          let left: typeof event | undefined;
+          await withRecordingPaystack(
+            async (request) => {
+              if (request !== refund.lookup) return undefined;
+              // While the worker waits for Paystack's answer, a direct update standing in for another worker or finance
+              // leaves the event for review: the update an erasure makes to each waiting event of its workspace
+              // (fencePrivateCopies), without the erasure's other changes.
+              left = singleRow(
+                await db
+                  .update(valoPaymentEvents)
+                  .set({ status: "needs_review", failure: "PRIVACY_ERASURE_FINANCE_REVIEW" })
+                  .where(and(eq(valoPaymentEvents.id, event.id), eq(valoPaymentEvents.status, "pending")))
+                  .returning(),
+              );
+              return [refund.processed];
+            },
+            async () => {
+              await untilTaken(event.id, (taken) => taken.status !== "pending");
+              // The worker finished checking the refund, which that update leaves alone, and finishing the event did not
+              // overwrite the finding the update left.
+              assert.equal((await row(refund.id))?.status, "processed");
+              assert.deepEqual(
+                [left?.status, left?.failure],
+                ["needs_review", "PRIVACY_ERASURE_FINANCE_REVIEW"],
+              );
+              assert.deepEqual(await eventRow(event.id), left);
+            },
           );
         },
       );
