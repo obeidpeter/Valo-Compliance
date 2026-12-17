@@ -4,7 +4,7 @@ import { promisify } from "node:util";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { MAX_SOURCE_BYTES, MAX_INSTRUMENT_BYTES, SourceFailure } from "./source-fetch";
+import { MAX_SOURCE_BYTES, MAX_INSTRUMENT_BYTES, SourceFailure, isWebPage } from "./source-fetch";
 import { chromiumLaunchPath } from "../../platform/chromium";
 const execute = promisify(execFile);
 export const EXTRACTION_VERSION = "source-text-3";
@@ -51,7 +51,7 @@ export async function extractSource(bytes: Buffer, mime: string, maximumBytes = 
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
-  } else if (mime === "text/html" || mime === "application/xhtml+xml") {
+  } else if (isWebPage(mime)) {
     const browser = await chromium.launch({
       ...chromiumLaunchPath(),
       headless: true,
