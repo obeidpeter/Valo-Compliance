@@ -17,6 +17,15 @@ import { instrumentIdentity } from "./source-identity";
 import { assertCapability } from "../../platform/profile-capabilities";
 import { manualLabourRetrievalUrl } from "../../platform/manual-labour-source";
 
+/** Why a retained file or its receipt could not be read: missing when it is not there, otherwise unreadable. */
+function retainedReadFailure(error: unknown) {
+  return new SourceFailure(
+    (error as NodeJS.ErrnoException)?.code === "ENOENT"
+      ? "SOURCE_RETAINED_MISSING"
+      : "SOURCE_RETAINED_UNREADABLE",
+  );
+}
+
 /** A trusted operator may retain the two NDPC instruments from their official addresses.
  * The receipt records the original retrieval date. The amendment record supplies the independent,
  * pinned digest. Changed bytes, stale observations and a new edition cannot use the retained file.
@@ -31,9 +40,7 @@ async function retainedPdfBytes(leadId: string, dir: string, pinnedSha256: strin
   try {
     [pdf, receipt] = await Promise.all([lstat(file), lstat(note)]);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException)?.code === "ENOENT")
-      throw new SourceFailure("SOURCE_RETAINED_MISSING");
-    throw new SourceFailure("SOURCE_RETAINED_UNREADABLE");
+    throw retainedReadFailure(error);
   }
   if (!pdf.isFile() || pdf.size > sourceBodyLimit(leadId) || !receipt.isFile() || receipt.size > 4096)
     throw new SourceFailure("SOURCE_RETAINED_LIMIT");
@@ -41,9 +48,7 @@ async function retainedPdfBytes(leadId: string, dir: string, pinnedSha256: strin
   try {
     [bytes, raw] = await Promise.all([readFile(file), readFile(note, "utf8")]);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException)?.code === "ENOENT")
-      throw new SourceFailure("SOURCE_RETAINED_MISSING");
-    throw new SourceFailure("SOURCE_RETAINED_UNREADABLE");
+    throw retainedReadFailure(error);
   }
   let doc: Record<string, unknown>;
   try {

@@ -1,7 +1,8 @@
 import { and, eq, ilike, inArray, sql } from "drizzle-orm";
+import type { valoManualHoldLifts, valoManualHolds } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
 import { assertCapability } from "../../platform/profile-capabilities";
-import type { Tx } from "./library-rows";
+import { escapeLikePattern, lockLibraryEntry, type Tx } from "./library-rows";
 
 /**
  * Whether the holds migration has reached this database (docs/architecture/library-holds.md, slice 2).
@@ -15,19 +16,24 @@ export async function holdsReady(tx: Pick<Tx, "execute">) {
   ).rows;
   return found?.present === true;
 }
+/** What openHold and openHolds read of a hold. */
+const holdColumns = (h: typeof valoManualHolds) => ({
+  id: h.id,
+  reason: h.reason,
+  placedBy: h.placedBy,
+  placedAt: h.placedAt,
+  workspaces: h.workspaces,
+});
+/** A hold that has not been lifted. */
+const notLifted = (h: typeof valoManualHolds, l: typeof valoManualHoldLifts) =>
+  sql`not exists (select from ${l} where ${l.hold} = ${h.id})`;
 /** The hold on a library edition while it is not lifted. */
 export async function openHold(tx: Pick<Tx, "select">, edition: string) {
   const { valoManualHolds: h, valoManualHoldLifts: l } = await import("@workspace/db");
   const [hold] = await tx
-    .select({
-      id: h.id,
-      reason: h.reason,
-      placedBy: h.placedBy,
-      placedAt: h.placedAt,
-      workspaces: h.workspaces,
-    })
+    .select(holdColumns(h))
     .from(h)
-    .where(and(eq(h.edition, edition), sql`not exists (select from ${l} where ${l.hold} = ${h.id})`))
+    .where(and(eq(h.edition, edition), notLifted(h, l)))
     .limit(1);
   return hold ?? null;
 }
@@ -37,28 +43,11 @@ export async function openHolds(tx: Pick<Tx, "select">, editions: readonly strin
   if (!editions.length) return byEdition;
   const { valoManualHolds: h, valoManualHoldLifts: l } = await import("@workspace/db");
   const rows = await tx
-    .select({
-      edition: h.edition,
-      id: h.id,
-      reason: h.reason,
-      placedBy: h.placedBy,
-      placedAt: h.placedAt,
-      workspaces: h.workspaces,
-    })
+    .select({ edition: h.edition, ...holdColumns(h) })
     .from(h)
-    .where(
-      and(inArray(h.edition, [...editions]), sql`not exists (select from ${l} where ${l.hold} = ${h.id})`),
-    );
-  for (const row of rows) {
-    if (!byEdition.has(row.edition)) {
-      byEdition.set(row.edition, {
-        id: row.id,
-        reason: row.reason,
-        placedBy: row.placedBy,
-        placedAt: row.placedAt,
-        workspaces: row.workspaces,
-      });
-    }
+    .where(and(inArray(h.edition, [...editions]), notLifted(h, l)));
+  for (const { edition, ...hold } of rows) {
+    if (!byEdition.has(edition)) byEdition.set(edition, hold);
   }
   return byEdition;
 }
@@ -69,7 +58,7 @@ export async function openHolds(tx: Pick<Tx, "select">, editions: readonly strin
  */
 export async function referableLibraryEntries(tx: Pick<Tx, "select">, words: string) {
   const { valoManualLibrary: t } = await import("@workspace/db");
-  const pattern = `%${words.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const pattern = `%${escapeLikePattern(words.trim())}%`;
   return tx
     .select({ editionId: t.id, title: t.title, kind: t.kind, version: t.version })
     .from(t)
@@ -108,7 +97,7 @@ export async function holdForReferral(
   const [entry] = await tx.select({ itemId: t.itemId }).from(t).where(eq(t.id, referral.edition));
   if (!entry) throw changed();
   // The entry's own lock, which its editors and its hold's guard take, before its state is read.
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${entry.itemId}::text,811))`);
+  await lockLibraryEntry(tx, entry.itemId);
   const [now] = await tx
     .select({ state: t.state, digest: t.digest, version: t.version })
     .from(t)

@@ -22,6 +22,7 @@ export {
   MAX_INSTRUMENT_BYTES,
   sourceBodyLimit,
   SourceFailure,
+  isWebPage,
   assertPublicAddress,
   referenceFor,
   assertSourceUrl,

@@ -1,4 +1,4 @@
-import { getTableColumns } from "drizzle-orm";
+import { getTableColumns, sql } from "drizzle-orm";
 import { baselineTemplates, coveragePlan } from "@workspace/valo-core";
 import type { db, valoManualLibrary } from "@workspace/db";
 import { ValoProblem } from "../../platform/valo-problem";
@@ -15,6 +15,13 @@ export const conflict = () =>
 export function metadataColumns(t: typeof valoManualLibrary) {
   const { fileBytes: _bytes, ...columns } = getTableColumns(t);
   return columns;
+}
+/**
+ * Takes a library entry's own lock until the transaction ends: the advisory lock on its item, keyed 811,
+ * that the library table's guard and its holds' guards also take.
+ */
+export function lockLibraryEntry(tx: Pick<Tx, "execute">, itemId: string) {
+  return tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${itemId}::text,811))`);
 }
 /** Escapes SQL LIKE wildcards so staff title searches match literal characters safely. */
 export function escapeLikePattern(value: string) {

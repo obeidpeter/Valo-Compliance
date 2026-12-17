@@ -13,6 +13,8 @@ export class SourceFailure extends Error {
     super(code);
   }
 }
+/** Whether a source was served as a web page: HTML or XHTML, read with the browser rather than as a file. */
+export const isWebPage = (mime: unknown) => mime === "text/html" || mime === "application/xhtml+xml";
 const denied = new BlockList();
 for (const [address, prefix] of [
   ["0.0.0.0", 8],

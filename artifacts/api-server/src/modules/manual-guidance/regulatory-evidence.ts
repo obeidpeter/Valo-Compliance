@@ -10,7 +10,7 @@ import {
   passageLead,
   readGuidanceIntake,
 } from "../publication";
-import { readManualOfficialSource, referenceFor } from "../sources";
+import { isWebPage, readManualOfficialSource, referenceFor } from "../sources";
 import { consumerGazetteLead, hasConsumerReading, checkConsumerGazette } from "./consumer-gazette";
 import { manualGuideAmendmentRecords } from "./manual-amendments";
 import { compareManualEmployment, hasMinistryComparison, manualCheckedPassages } from "./source-comparisons";
@@ -19,7 +19,7 @@ type Capture = Awaited<ReturnType<typeof readManualOfficialSource>>;
 
 /** A web page can return different bytes on every request while saying the same words, so it is
  * compared by its words, as the daily source watch compares one. A file is compared by its bytes. */
-const isPage = (capture: Capture) => ["text/html", "application/xhtml+xml"].includes(capture.mime);
+const isPage = (capture: Capture) => isWebPage(capture.mime);
 
 /**
  * A check's evidence, twice (docs/architecture/guidance-currency.md): with each source's bytes, and with

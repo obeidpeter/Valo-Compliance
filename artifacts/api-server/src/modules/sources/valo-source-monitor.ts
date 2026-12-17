@@ -20,7 +20,7 @@ import {
   signedRuleWatches,
   type RuleWatch,
 } from "./development-rule-pdfs";
-import { ndpcComparisonUrl, referenceFor } from "./source-fetch";
+import { isWebPage, ndpcComparisonUrl, referenceFor } from "./source-fetch";
 export async function registerSourceWatch(tx: SourceTx, id: string) {
   // A lead kept in the repository, or a source a Content editor added to the register at an address on
   // a policy host. No request URL or newly discovered domain is fetched.
@@ -68,7 +68,7 @@ type Capture = {
   mime?: unknown;
   extraction_version?: unknown;
 };
-const isPage = (capture: Capture) => capture.mime === "text/html" || capture.mime === "application/xhtml+xml";
+const isPage = (capture: Capture) => isWebPage(capture.mime);
 /**
  * What a successful new capture means for a watched source.
  *
