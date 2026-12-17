@@ -1,13 +1,15 @@
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { useUser } from "@clerk/react";
-import { ArrowRight, Download, FilePlus2, ListTodo, UserRound } from "lucide-react";
+import { ArrowRight, CheckCircle2, Circle, Download, FilePlus2, ListTodo, UserRound, X } from "lucide-react";
 import {
+  useGetSalesSummary,
   useGetWorkspace,
   useListAssessments,
   useListDocuments,
   useListTasksPage,
   useListWorkspaceExports,
+  getGetSalesSummaryQueryKey,
   getGetWorkspaceQueryKey,
   getListAssessmentsQueryKey,
   getListDocumentsQueryKey,
@@ -27,6 +29,7 @@ import { exportFileName } from "@/lib/share-file";
 import { FILE_FORMAT_NAMES } from "@/lib/file-formats";
 import { formatCount, formatDay } from "@/lib/format";
 import { formatProfileSummary } from "@/lib/profile-prefill";
+import { live } from "@/lib/query-options";
 import { RESULT_LABELS, RESULT_TONES } from "@/lib/rich-checker";
 import { recheckHref, recheckWords } from "@/lib/recheck";
 import { buildWorkspaceAttention } from "@/lib/workspace-attention";
@@ -58,9 +61,13 @@ export default function WorkspaceHome() {
   const exportsList = useListWorkspaceExports({
     query: { enabled: true, queryKey: getListWorkspaceExportsQueryKey() },
   });
+  const salesSummary = useGetSalesSummary({
+    query: { enabled: !!ws.data?.hasBusinessRecords, queryKey: getGetSalesSummaryQueryKey(), ...live },
+  });
 
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [checklistHidden, setChecklistHidden] = useState(false);
   const name = user?.firstName;
   const profile = ws.data?.profile ?? null;
   const documents = ws.data?.documentCount ?? 0;
@@ -80,7 +87,56 @@ export default function WorkspaceHome() {
   // since the latest saved result.
   const recheck = ws.data?.recheck;
   const profileSummary = useMemo(() => (profile ? formatProfileSummary(profile) : null), [profile]);
-  const showStarterMap = ws.isSuccess && documents === 0 && !profile;
+  const hasStationery = Boolean(
+    ws.data?.stationery?.heading?.trim() ||
+    ws.data?.stationery?.address?.trim() ||
+    ws.data?.stationery?.bankInstructions?.trim(),
+  );
+  const setupChecklist = useMemo(
+    () => [
+      {
+        id: "profile",
+        label: "Save your business profile",
+        detail: "Pre-fills requirements checks and business documents.",
+        done: Boolean(profile),
+        href: "/workspace/profile",
+        action: "Set up profile",
+      },
+      {
+        id: "stationery",
+        label: "Add letterhead and bank details",
+        detail: "Applied automatically to new invoices, quotes, and statements.",
+        done: hasStationery,
+        href: "/workspace/sales",
+        action: "Set letterhead",
+      },
+      {
+        id: "checker",
+        label: "Check your requirements",
+        detail: "See which sourced rules may apply and save your result.",
+        done: (assessments.data?.length ?? 0) > 0,
+        href: "/workspace/checker",
+        action: "Run check",
+      },
+      {
+        id: "document",
+        label: "Create your first document",
+        detail: "Answer guided questions for an invoice, receipt, or agreement using New document below.",
+        done: documents > 0,
+      },
+      {
+        id: "sales",
+        label: "Add a customer or invoice in Sales Book",
+        detail: "Track unpaid balances, receipts, expenses, and customer statements.",
+        done: Boolean(ws.data?.hasBusinessRecords),
+        href: "/workspace/sales",
+        action: "Open Sales Book",
+      },
+    ],
+    [assessments.data?.length, documents, hasStationery, profile, ws.data?.hasBusinessRecords],
+  );
+  const completedSteps = setupChecklist.filter((step) => step.done).length;
+  const showStarterMap = ws.isSuccess && !checklistHidden && completedSteps < setupChecklist.length;
   const upcomingTasks = (openTasks.data?.items ?? []).slice(0, 2);
   const datedOpenTasks = useMemo(
     () =>
@@ -98,9 +154,10 @@ export default function WorkspaceHome() {
             openTasks: openTasks.isSuccess ? openTasks.data.items : [],
             counts: openTasks.isSuccess ? openTasks.data.openDeadlines : undefined,
             recheck,
+            salesSummary: salesSummary.data,
           })
         : [],
-    [openTasks.data, openTasks.isSuccess, recheck, ws.isSuccess],
+    [openTasks.data, openTasks.isSuccess, recheck, salesSummary.data, ws.isSuccess],
   );
 
   return (
@@ -184,45 +241,75 @@ export default function WorkspaceHome() {
       )}
 
       {showStarterMap && (
-        <section className="mt-8" aria-labelledby="home-orientation-title" data-testid="card-workspace-map">
-          <h2 id="home-orientation-title" className="eyebrow">
-            How your workspace fits together
-          </h2>
-          <ol className="mt-4 grid overflow-hidden rounded-md border border-border bg-card md:grid-cols-3">
-            <li className="border-b border-border p-5 md:border-r md:border-b-0">
-              <p className="font-mono text-xs text-muted-foreground">Step 1</p>
-              <p className="mt-1 font-medium">Set up your business profile</p>
+        <section
+          className="mt-8 rounded-md border border-border bg-card p-5 sm:p-6"
+          aria-labelledby="home-orientation-title"
+          data-testid="card-workspace-map"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 id="home-orientation-title" className="eyebrow">
+                Quick setup checklist
+              </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Saves your business details once so you can pre-fill checks and documents.
+                {completedSteps} of {setupChecklist.length} steps completed
               </p>
-              <Link
-                href="/workspace/profile"
-                className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-primary underline underline-offset-4"
+            </div>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setChecklistHidden(true)}
+              data-testid="button-hide-setup-checklist"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" /> Hide
+            </button>
+          </div>
+          <div
+            className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-secondary"
+            role="progressbar"
+            aria-label="Workspace setup progress"
+            aria-valuenow={completedSteps}
+            aria-valuemin={0}
+            aria-valuemax={setupChecklist.length}
+          >
+            <div
+              className="h-full bg-primary transition-all"
+              style={{ width: `${Math.round((completedSteps / setupChecklist.length) * 100)}%` }}
+            />
+          </div>
+          <ol className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+            {setupChecklist.map((step) => (
+              <li
+                key={step.id}
+                className={cn(
+                  "flex flex-col justify-between rounded-md border p-3.5 text-sm",
+                  step.done ? "border-border bg-sidebar/30 opacity-80" : "border-border bg-background",
+                )}
+                data-testid={"setup-step-" + step.id}
               >
-                Set up profile <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-            </li>
-            <li className="border-b border-border p-5 md:border-r md:border-b-0">
-              <p className="font-mono text-xs text-muted-foreground">Step 2</p>
-              <p className="mt-1 font-medium">Check your requirements</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                See which sourced rules may apply, save the result, and add due-dated tasks.
-              </p>
-              <Link
-                href="/workspace/checker"
-                className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-primary underline underline-offset-4"
-              >
-                Check requirements <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-            </li>
-            <li className="p-5">
-              <p className="font-mono text-xs text-muted-foreground">Step 3</p>
-              <p className="mt-1 font-medium">Make business documents</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Answer guided questions for invoices, receipts or agreements and download Word or PDF using
-                New document below.
-              </p>
-            </li>
+                <div>
+                  <p className="flex items-start gap-2 font-medium leading-snug">
+                    {step.done ? (
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                    ) : (
+                      <Circle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    )}
+                    <span className={step.done ? "line-through decoration-muted-foreground/60" : undefined}>
+                      {step.label}
+                    </span>
+                  </p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{step.detail}</p>
+                </div>
+                {!step.done && step.href && step.action && (
+                  <Link
+                    href={step.href}
+                    className="mt-2 inline-flex min-h-11 items-center gap-1 text-xs font-medium text-primary underline underline-offset-4"
+                  >
+                    {step.action} <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                  </Link>
+                )}
+              </li>
+            ))}
           </ol>
         </section>
       )}

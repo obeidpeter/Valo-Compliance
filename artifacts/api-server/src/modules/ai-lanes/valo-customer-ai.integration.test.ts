@@ -14,6 +14,7 @@ import {
 } from "@workspace/db";
 import {
   createCustomerAIDraft,
+  listCustomerAIDrafts,
   getCustomerAIDraft,
   acceptCustomerAIDraft,
   customerAIUsage,
@@ -48,6 +49,12 @@ test(
         const loaded = await getCustomerAIDraft(a, preview.id);
         assert.equal(loaded.previewHash, preview.previewHash);
         assert.deepEqual(loaded.content, preview.content);
+        const listed = await listCustomerAIDrafts(a);
+        assert.equal(listed.length, 1);
+        assert.equal(listed[0]?.id, preview.id);
+        assert.equal(listed[0]?.status, "needs_information");
+        assert.equal(listed[0]?.missingCount, preview.missingFields.length);
+        assert.deepEqual(await listCustomerAIDrafts(b), []);
       });
       await t.test("other tenant IDs and forged actor membership fail", async () => {
         await assert.rejects(getCustomerAIDraft(b, preview.id), { status: 404 });

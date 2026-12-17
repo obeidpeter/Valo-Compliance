@@ -88,6 +88,16 @@ paths:
         '422': { description: Why is missing or too long }
         '503': { description: The acceptance runs migration has not been applied }
   /workspace/ai-drafts:
+    get:
+      operationId: listCustomerAIDrafts
+      responses:
+        "200":
+          description: Recent workspace-owned AI drafting runs for recovery and review
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CustomerAIDraftSummary" }
     post:
       operationId: createCustomerAIDraft
       requestBody:
@@ -3074,6 +3084,18 @@ components:
         financialInput: { $ref: "#/components/schemas/FinancialInput" }
         processingConsent: { type: boolean }
         idempotencyKey: { type: string, format: uuid }
+    CustomerAIDraftSummary:
+      type: object
+      required: [id, task, status, title, createdAt, updatedAt, acceptedDocumentId, missingCount]
+      properties:
+        id: { type: string }
+        task: { $ref: "#/components/schemas/CustomerAITask" }
+        status: { type: string, enum: [ready, needs_information, manual_fallback, unsupported, running] }
+        title: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        acceptedDocumentId: { type: [string, "null"] }
+        missingCount: { type: integer, minimum: 0 }
     CustomerAIPreview:
       type: object
       required: [id, task, status, title, content, missingFields, limitations, modelUsed, providerCalls, inputHash, previewHash, acceptedDocumentId]

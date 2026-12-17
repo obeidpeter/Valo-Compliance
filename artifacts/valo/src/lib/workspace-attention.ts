@@ -1,6 +1,6 @@
-import type { ProfileRecheck, WorkspaceTask, TaskPage } from "@workspace/api-client-react";
+import type { ProfileRecheck, SalesSummary, WorkspaceTask, TaskPage } from "@workspace/api-client-react";
 import { dueDateUrgency } from "./date-shortcuts";
-import { lagosToday } from "./format";
+import { formatNaira, lagosToday } from "./format";
 import { recheckHref, recheckWords } from "./recheck";
 
 export type WorkspaceAttentionTone = "destructive" | "ochre" | "ink";
@@ -23,6 +23,7 @@ export function buildWorkspaceAttention(input: {
   openTasks: readonly Pick<WorkspaceTask, "dueDate" | "state" | "needsReview">[];
   counts?: TaskPage["openDeadlines"];
   recheck: ProfileRecheck | undefined;
+  salesSummary?: Pick<SalesSummary, "overdue" | "overdueKobo"> | undefined;
   today?: string;
 }): WorkspaceAttentionItem[] {
   const today = input.today ?? lagosToday();
@@ -45,6 +46,17 @@ export function buildWorkspaceAttention(input: {
       detail: "Review the due date or mark it done if you have already handled it.",
       actionLabel: "Open overdue tasks",
       href: "/workspace/tasks?focus=overdue",
+    });
+  }
+  if (input.salesSummary && input.salesSummary.overdue > 0) {
+    const overdueInvoices = input.salesSummary.overdue;
+    items.push({
+      id: "overdue-invoices",
+      tone: "destructive",
+      title: overdueInvoices === 1 ? "1 overdue invoice" : `${overdueInvoices} overdue invoices`,
+      detail: `${formatNaira(input.salesSummary.overdueKobo)} past due in your sales records.`,
+      actionLabel: "View overdue invoices",
+      href: "/workspace/sales?view=outstanding",
     });
   }
   if (needsReview > 0) {

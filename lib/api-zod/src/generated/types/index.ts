@@ -100,6 +100,8 @@ export * from './correctionNotice';
 export * from './correctionNotices';
 export * from './coverageLayer';
 export * from './customerAccount';
+export * from './customerAIDraftSummary';
+export * from './customerAIDraftSummaryStatus';
 export * from './customerAIInput';
 export * from './customerAIInputTone';
 export * from './customerAIPreview';

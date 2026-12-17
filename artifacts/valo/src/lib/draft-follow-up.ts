@@ -64,16 +64,33 @@ export type ReopenedRequest = {
   financial: FinancialInput | null;
 };
 
+const SYSTEM_BLOCK_IDS = new Set([
+  "payment-timing",
+  "payment-reconciliation",
+  "financial-items-v1",
+  "financial-summary-v1",
+]);
+
 /**
- * The preview of a draft that needs more holds what was sent: its fields, each note as a paragraph of
- * its own (`draft-manual-<n>`), and its financial details. Nothing else is carried over: the tone and
- * the drafting instruction start again, and the customer agrees to the notice again before asking.
+ * The preview of a draft holds what was sent: its fields, each note as a paragraph of its own
+ * (`draft-manual-<n>`, or narrative paragraphs when reopening a finished AI draft), and its financial
+ * details. Nothing else is carried over: the tone and the drafting instruction start again, and the
+ * customer agrees to the notice again before asking.
  */
 export function reopenedRequest(p: Pick<CustomerAIPreview, "task" | "content">): ReopenedRequest {
   const f = p.content.fields;
-  const notes = p.content.blocks
+  const manualNotes = p.content.blocks
     .filter((block) => /^draft-manual-\d+$/.test(block.id) && block.text.trim())
     .map((block) => ({ text: block.text, send: true }));
+  const hasManualBlocks = p.content.blocks.some((block) => /^draft-manual-/.test(block.id));
+  const notes =
+    manualNotes.length > 0 || hasManualBlocks
+      ? manualNotes
+      : p.content.blocks
+          .filter(
+            (block) => block.type === "paragraph" && !SYSTEM_BLOCK_IDS.has(block.id) && block.text.trim(),
+          )
+          .map((block) => ({ text: block.text, send: true }));
   return {
     task: p.task,
     fields: {

@@ -271,6 +271,23 @@ export const RecordAcceptanceRunDecisionResponse = zod.object({
 })
 
 
+export const listCustomerAIDraftsResponseMissingCountMin = 0;
+
+
+
+export const ListCustomerAIDraftsResponseItem = zod.object({
+  "id": zod.string(),
+  "task": zod.enum(['invoice', 'quotation', 'payment_reminder', 'business_proposal']),
+  "status": zod.enum(['ready', 'needs_information', 'manual_fallback', 'unsupported', 'running']),
+  "title": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "acceptedDocumentId": zod.string().nullable(),
+  "missingCount": zod.int().min(listCustomerAIDraftsResponseMissingCountMin)
+})
+export const ListCustomerAIDraftsResponse = zod.array(ListCustomerAIDraftsResponseItem)
+
+
 export const createCustomerAIDraftBodyIssuerNameMax = 160;
 
 export const createCustomerAIDraftBodyRecipientNameMax = 160;

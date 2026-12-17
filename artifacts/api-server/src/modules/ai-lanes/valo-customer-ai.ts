@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { and, count, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import type { valoAIDrafts as AIDrafts } from "@workspace/db";
 import {
   AcceptCustomerAIDraftBody,
   CreateCustomerAIDraftResponse,
   GetCustomerAIUsageResponse,
+  ListCustomerAIDraftsResponse,
 } from "@workspace/api-zod";
 import {
   customerAIInput,
@@ -436,6 +437,42 @@ export async function createCustomerAIDraft(
       .returning();
     await workspaceEvent(tx, actor, "customer_ai.preview_finished", row.id);
     return serializeAIPreview(updated!);
+  });
+}
+export async function listCustomerAIDrafts(actor: WorkspaceActor) {
+  const { valoAIDrafts, workspaceReadTransaction } = await runtime();
+  return workspaceReadTransaction(actor, async (tx) => {
+    const rows = await tx
+      .select({
+        id: valoAIDrafts.id,
+        task: valoAIDrafts.task,
+        status: valoAIDrafts.status,
+        preview: valoAIDrafts.preview,
+        createdAt: valoAIDrafts.createdAt,
+        updatedAt: valoAIDrafts.updatedAt,
+        acceptedDocumentId: valoAIDrafts.acceptedDocumentId,
+      })
+      .from(valoAIDrafts)
+      .where(eq(valoAIDrafts.workspaceId, actor.workspaceId))
+      .orderBy(desc(valoAIDrafts.updatedAt), desc(valoAIDrafts.id))
+      .limit(20);
+    return ListCustomerAIDraftsResponse.parse(
+      rows.map((row) => {
+        const preview = row.preview as { title?: unknown; missingFields?: unknown } | null;
+        const title = typeof preview?.title === "string" && preview.title.trim() ? preview.title : row.task;
+        const missingCount = Array.isArray(preview?.missingFields) ? preview.missingFields.length : 0;
+        return {
+          id: row.id,
+          task: row.task,
+          status: row.status,
+          title,
+          createdAt: row.createdAt.toISOString(),
+          updatedAt: row.updatedAt.toISOString(),
+          acceptedDocumentId: row.acceptedDocumentId,
+          missingCount,
+        };
+      }),
+    );
   });
 }
 export async function getCustomerAIDraft(actor: WorkspaceActor, id: string) {

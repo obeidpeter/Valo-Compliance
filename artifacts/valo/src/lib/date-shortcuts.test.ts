@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   addCalendarDays,
+  addCalendarMonths,
   dueDateUrgency,
   matchesTaskFocus,
   parseTaskFilter,
@@ -14,6 +15,13 @@ test("addCalendarDays advances dates accurately across month and year boundaries
   assert.equal(addCalendarDays("2026-11-23", 7), "2026-11-30");
   assert.equal(addCalendarDays("2026-11-23", 14), "2026-12-07");
   assert.equal(addCalendarDays("2026-12-20", 30), "2027-01-19");
+});
+
+test("addCalendarMonths advances by calendar months and clamps end-of-month dates cleanly", () => {
+  assert.equal(addCalendarMonths("2026-01-31", 1), "2026-02-28");
+  assert.equal(addCalendarMonths("2028-01-31", 1), "2028-02-29");
+  assert.equal(addCalendarMonths("2026-11-30", 3), "2027-02-28");
+  assert.equal(addCalendarMonths("2026-03-15", 12), "2027-03-15");
 });
 
 test("dueDateUrgency flags overdue and due-within-7-days open tasks and ignores completed tasks", () => {

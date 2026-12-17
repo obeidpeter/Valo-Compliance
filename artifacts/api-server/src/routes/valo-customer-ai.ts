@@ -5,9 +5,11 @@ import {
   CreateCustomerAIDraftResponse,
   GetCustomerAIDraftResponse,
   GetCustomerAIUsageResponse,
+  ListCustomerAIDraftsResponse,
 } from "@workspace/api-zod";
 import {
   createCustomerAIDraft,
+  listCustomerAIDrafts,
   getCustomerAIDraft,
   acceptCustomerAIDraft,
   customerAIUsage,
@@ -18,6 +20,9 @@ import { setting } from "../platform/settings";
 const router = Router();
 router.get("/workspace/ai-usage", async (_req, res) => {
   res.json(GetCustomerAIUsageResponse.parse(await customerAIUsage(res.locals.valoActor)));
+});
+router.get("/workspace/ai-drafts", async (_req, res) => {
+  res.json(ListCustomerAIDraftsResponse.parse(await listCustomerAIDrafts(res.locals.valoActor)));
 });
 router.post("/workspace/ai-drafts", async (req, res): Promise<void> => {
   const quota = await consumeQuota(

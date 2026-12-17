@@ -18,6 +18,23 @@ export function addCalendarDays(isoDate: string, days: number): string {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
 }
 
+/**
+ * Adds whole calendar months to a YYYY-MM-DD date string, clamping end-of-month dates to the
+ * target month's last calendar day (e.g. Jan 31 + 1 month -> Feb 28/29).
+ */
+export function addCalendarMonths(isoDate: string, months: number): string {
+  const match = ISO_DATE.exec(isoDate);
+  if (!match) return isoDate;
+  const year = Number(match[1]);
+  const monthIndex = Number(match[2]) - 1 + months;
+  const day = Number(match[3]);
+  const targetYear = year + Math.floor(monthIndex / 12);
+  const targetMonth = ((monthIndex % 12) + 12) % 12;
+  const maxDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  const clampedDay = Math.min(day, maxDay);
+  return `${targetYear}-${String(targetMonth + 1).padStart(2, "0")}-${String(clampedDay).padStart(2, "0")}`;
+}
+
 export type DueUrgency = "overdue" | "due_soon" | null;
 
 /** Classifies an open task's due date against Lagos today ("overdue" or "due_soon" within 7 days). */

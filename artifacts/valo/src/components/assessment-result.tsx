@@ -30,12 +30,18 @@ export function AssessmentResultView({
   itemAction,
   questionAction,
   onQuestion,
+  canStartDocument,
+  onStartDocument,
+  startingDocumentId,
 }: {
   result: AssessmentResult;
   itemAction?: (item: AssessmentItem) => ReactNode;
   questionAction?: ((field: string) => ReactNode) | undefined;
   /** Moves to one of the check's questions that the result lists as still unanswered. */
   onQuestion?: ((field: string) => void) | undefined;
+  canStartDocument?: ((document: PublicItem) => boolean) | undefined;
+  onStartDocument?: ((document: PublicItem) => void) | undefined;
+  startingDocumentId?: string | null | undefined;
 }) {
   const labels = [
     ...RESULT_LABELS,
@@ -116,6 +122,9 @@ export function AssessmentResultView({
                   action={itemAction?.(it)}
                   questionAction={questionAction}
                   documents={documentsFor(it.relatedTemplateIds, documents.released)}
+                  canStartDocument={canStartDocument}
+                  onStartDocument={onStartDocument}
+                  startingDocumentId={startingDocumentId}
                 />
               ))}
             </ul>
@@ -166,7 +175,12 @@ export function AssessmentResultView({
       {documents.failed ? (
         <ResultDocumentsUnavailable retrying={documents.retrying} onRetry={documents.retry} />
       ) : (
-        <RecommendedDocuments documents={recommended} />
+        <RecommendedDocuments
+          documents={recommended}
+          canStartDocument={canStartDocument}
+          onStartDocument={onStartDocument}
+          startingDocumentId={startingDocumentId}
+        />
       )}
 
       {result.officialRoutes.length > 0 && (
@@ -199,11 +213,17 @@ function Item({
   action,
   questionAction,
   documents,
+  canStartDocument,
+  onStartDocument,
+  startingDocumentId,
 }: {
   item: AssessmentItem;
   action?: ReactNode;
   questionAction?: ((field: string) => ReactNode) | undefined;
   documents: PublicItem[];
+  canStartDocument?: ((document: PublicItem) => boolean) | undefined;
+  onStartDocument?: ((document: PublicItem) => void) | undefined;
+  startingDocumentId?: string | null | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const detail = item;
@@ -330,7 +350,13 @@ function Item({
             ))}
           </ul>
         )}
-        <RequirementDocuments ruleId={item.ruleId} documents={documents} />
+        <RequirementDocuments
+          ruleId={item.ruleId}
+          documents={documents}
+          canStartDocument={canStartDocument}
+          onStartDocument={onStartDocument}
+          startingDocumentId={startingDocumentId}
+        />
         {item.sources.length > 0 && (
           <button
             type="button"
