@@ -28,6 +28,7 @@ import {
   startingAnswers,
 } from "./valo-form-documents";
 import { singleRow } from "../../platform/rows";
+import { purchasedManualCopy } from "../manual-library";
 import {
   authorizeWorkspaceRead,
   authorizeWorkspaceWrite,
@@ -333,6 +334,14 @@ export async function createDocument(actor: WorkspaceActor, raw: unknown) {
     createDocumentRecordInTransaction(tx, actor, raw),
   );
   return serialize(document, revision);
+}
+/**
+ * Creates an editable private workspace document from a purchased manual premium Word template,
+ * rechecking purchase entitlement via valo_manual_purchased_file and applying saved stationery.
+ */
+export async function createPurchasedManualTemplateDraft(actor: WorkspaceActor, id: string) {
+  const copy = await purchasedManualCopy(actor, id);
+  return createDocument(actor, copy);
 }
 /** AI acceptance and document creation share one transaction and one tenant check. */
 export async function createDocumentInTransaction(

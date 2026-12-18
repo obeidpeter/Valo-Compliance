@@ -1033,7 +1033,7 @@ schemas:
         items: { $ref: "#/components/schemas/TemplateOffer" }
       bundles:
         type: array
-        description: "The bundles on sale now that hold no template the workspace already owns (docs/architecture/commercial-settings.md, slice 4c)."
+        description: "The bundles on sale now that hold at least one template the workspace does not yet own, prorated when the workspace already owns part of the bundle."
         items: { $ref: "#/components/schemas/BundleOffer" }
       ownedDownloads:
         type: array
@@ -1048,6 +1048,13 @@ schemas:
       bundle: { type: string, description: "The bundle's name across its versions" }
       title: { type: string }
       amountKobo: { type: integer, minimum: 1 }
+      fullAmountKobo: { type: integer, minimum: 1, description: "Original full bundle amount in kobo before proration credit for templates the workspace already owns." }
+      creditKobo: { type: integer, minimum: 1, description: "Server-computed proration credit in kobo for templates in this bundle already owned by the workspace." }
+      ownedCount: { type: integer, minimum: 1, description: "Number of templates in this bundle already owned by the workspace." }
+      ownedEditions:
+        type: array
+        items: { type: string, format: uuid }
+        description: "Bundle edition IDs already held by the workspace and excluded from a prorated upgrade order."
       currency: { type: string }
       licenceVersion: { type: string }
       licenceText: { type: string }
@@ -1073,7 +1080,8 @@ schemas:
       edition: { type: string, format: uuid, description: The edition bought. }
       downloadVersion: { type: integer, minimum: 1, description: The published version number of the file when available. }
       downloadPath: { type: string, description: Same-origin file path that rechecks the purchase on every download. }
-      pdfDownloadPath: { type: string, description: Optional same-origin PDF file path for multi-format reviewed editions. }
+      pdfDownloadPath: { type: string, description: Optional same-origin PDF file path for multi-format reviewed or manual premium editions. }
+      editableCopyPath: { type: string, description: Optional same-origin POST path that creates an editable workspace document copy of a purchased manual premium template. }
       guidedStart:
         type: object
         additionalProperties: false

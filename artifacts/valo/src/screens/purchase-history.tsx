@@ -10,6 +10,7 @@ import {
   getListOwnedTemplateEditionsQueryKey,
   getListFormTemplatesQueryKey,
   createCommerceOrder,
+  startCommerceCheckout,
   type BundleOffer,
   type TemplateOffer,
 } from "@workspace/api-client-react";
@@ -94,27 +95,44 @@ function PurchaseHistoryContent() {
       qc.invalidateQueries({ queryKey: getListOwnedTemplateEditionsQueryKey() }),
       qc.invalidateQueries({ queryKey: getListFormTemplatesQueryKey() }),
     ]);
-  /** Saves a test order once for these terms: a retry reuses its request key, so it never makes a second. */
+  /** Saves an order once for these terms: a retry reuses its request key, so it never makes a second. */
   async function saveOrder(
     keyId: string,
     choice: { priceId: string } | { bundleId: string },
     licenceVersion: string,
     failed: (message: string | null) => void,
+    redirectToCheckout = false,
   ) {
     setBusy(true);
     failed(null);
+    let createdOrderId: string | null = null;
     try {
       if (!keys.has(keyId)) keys.set(keyId, randomUuid());
-      await createCommerceOrder({
+      const order = await createCommerceOrder({
         ...choice,
         acceptedLicenceVersion: licenceVersion,
         acceptedCarriesToLaterEditions: carries,
         requestKey: keys.get(keyId)!,
       });
+      createdOrderId = order.id;
       keys.delete(keyId);
+      if (redirectToCheckout) {
+        const { url } = await startCommerceCheckout(order.id, {});
+        const target = new URL(url);
+        if (target.protocol !== "https:") {
+          throw new Error("The payment address returned by the server is not a secure HTTPS page.");
+        }
+        window.location.assign(target.toString());
+        return;
+      }
       await refresh();
     } catch (e) {
-      failed(describeError(e).message);
+      const msg = describeError(e).message;
+      failed(
+        createdOrderId
+          ? `${msg} Your order was saved under Your orders below so you can continue to payment from there.`
+          : msg,
+      );
       await refresh();
     } finally {
       setBusy(false);
@@ -240,6 +258,9 @@ function PurchaseHistoryContent() {
                             carries={carries}
                             test={test}
                             busy={busy}
+                            payNow={(terms) =>
+                              void saveOrder(terms, { priceId: p.id }, p.licenceVersion, setError, true)
+                            }
                             save={(terms) =>
                               void saveOrder(terms, { priceId: p.id }, p.licenceVersion, setError)
                             }
@@ -265,51 +286,95 @@ function PurchaseHistoryContent() {
                     {directCheckout ? "Also included in a bundle" : "Bundles you can buy"}
                   </h2>
                   <ul className="grid gap-4 sm:grid-cols-2">
-                    {visibleBundles.map((b) => (
-                      <li key={b.id} className="rounded-2xl border bg-card p-5" data-testid="bundle-offer">
-                        <h3 className="font-semibold">
-                          {b.title} · {formatNaira(b.amountKobo)}
-                        </h3>
-                        <p className="mt-2 text-sm">
-                          One purchase of these {b.templates.length} premium templates:
-                        </p>
-                        <ul className="list-disc pl-5 text-sm" aria-label={`Templates in ${b.title}`}>
-                          {b.templates.map((template) => (
-                            <li key={template.edition}>{template.title}</li>
-                          ))}
-                        </ul>
-                        <p className="my-2 text-sm">{b.taxTreatment}</p>
-                        {/* The access rule a purchase made now records (ADM-006). */}
-                        <p className="my-2 text-sm" data-testid="bundle-later-editions">
-                          {carries
-                            ? "Later editions of these templates are included at no further charge."
-                            : "This purchase covers these editions only, while they stay released: a later edition is not included."}
-                        </p>
-                        <details className="text-sm">
-                          <summary className="cursor-pointer py-2">Licence · {b.licenceVersion}</summary>
-                          <p className="whitespace-pre-wrap">{b.licenceText}</p>
-                        </details>
-                        {openOrders.has(b.id) ? (
-                          <a href={"#order-" + openOrders.get(b.id)!.id} className="btn btn-secondary mt-3">
-                            View your existing order
-                          </a>
-                        ) : checkoutOpen ? (
-                          <OfferAcceptance
-                            offer={b}
-                            carries={carries}
-                            test={test}
-                            busy={busy}
-                            save={(terms) =>
-                              void saveOrder(terms, { bundleId: b.id }, b.licenceVersion, setBundleError)
-                            }
-                          />
-                        ) : (
-                          <p className="mt-3 text-sm text-muted-foreground">
-                            Checkout is unavailable here. You can read the price and licence above.
+                    {visibleBundles.map((b) => {
+                      const prorated = Boolean(b.creditKobo && b.creditKobo > 0 && b.fullAmountKobo);
+                      const ownedSet = new Set(b.ownedEditions ?? []);
+                      const remainingCount = b.templates.length - ownedSet.size;
+                      return (
+                        <li key={b.id} className="rounded-2xl border bg-card p-5" data-testid="bundle-offer">
+                          {prorated && (
+                            <span
+                              className="pill pill-forest mb-2 inline-flex"
+                              data-testid="badge-bundle-prorated"
+                            >
+                              Complete your bundle
+                            </span>
+                          )}
+                          <h3 className="font-semibold">
+                            {b.title} · {formatNaira(b.amountKobo)}
+                          </h3>
+                          {prorated && b.fullAmountKobo && b.creditKobo && (
+                            <p
+                              className="mt-1 text-xs text-muted-foreground"
+                              data-testid="text-bundle-credit"
+                            >
+                              <span className="line-through">{formatNaira(b.fullAmountKobo)}</span> · Includes{" "}
+                              <strong className="text-foreground">{formatNaira(b.creditKobo)}</strong> credit
+                              for {b.ownedCount ?? ownedSet.size}{" "}
+                              {(b.ownedCount ?? ownedSet.size) === 1 ? "template" : "templates"} you already
+                              own.
+                            </p>
+                          )}
+                          <p className="mt-2 text-sm">
+                            {prorated
+                              ? `Upgrade purchase granting the ${remainingCount} remaining ${remainingCount === 1 ? "template" : "templates"}:`
+                              : `One purchase of these ${b.templates.length} premium templates:`}
                           </p>
-                        )}
-                      </li>
-                    ))}
+                          <ul className="list-disc pl-5 text-sm" aria-label={`Templates in ${b.title}`}>
+                            {b.templates.map((template) => (
+                              <li key={template.edition}>
+                                {template.title}
+                                {prorated &&
+                                  (ownedSet.has(template.edition) ? (
+                                    <span className="text-muted-foreground"> (already owned)</span>
+                                  ) : (
+                                    <span className="font-medium text-primary"> (included in upgrade)</span>
+                                  ))}
+                              </li>
+                            ))}
+                          </ul>
+                          <p className="my-2 text-sm">{b.taxTreatment}</p>
+                          {/* The access rule a purchase made now records (ADM-006). */}
+                          <p className="my-2 text-sm" data-testid="bundle-later-editions">
+                            {carries
+                              ? "Later editions of these templates are included at no further charge."
+                              : "This purchase covers these editions only, while they stay released: a later edition is not included."}
+                          </p>
+                          <details className="text-sm">
+                            <summary className="cursor-pointer py-2">Licence · {b.licenceVersion}</summary>
+                            <p className="whitespace-pre-wrap">{b.licenceText}</p>
+                          </details>
+                          {openOrders.has(b.id) ? (
+                            <a href={"#order-" + openOrders.get(b.id)!.id} className="btn btn-secondary mt-3">
+                              View your existing order
+                            </a>
+                          ) : checkoutOpen ? (
+                            <OfferAcceptance
+                              offer={b}
+                              carries={carries}
+                              test={test}
+                              busy={busy}
+                              payNow={(terms) =>
+                                void saveOrder(
+                                  terms,
+                                  { bundleId: b.id },
+                                  b.licenceVersion,
+                                  setBundleError,
+                                  true,
+                                )
+                              }
+                              save={(terms) =>
+                                void saveOrder(terms, { bundleId: b.id }, b.licenceVersion, setBundleError)
+                              }
+                            />
+                          ) : (
+                            <p className="mt-3 text-sm text-muted-foreground">
+                              Checkout is unavailable here. You can read the price and licence above.
+                            </p>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                   {bundleError && (
                     <p role="alert" className="mt-3 text-sm text-destructive">
@@ -383,12 +448,14 @@ function OfferAcceptance({
   carries,
   test,
   busy,
+  payNow,
   save,
 }: {
   offer: TemplateOffer | BundleOffer;
   carries: boolean;
   test: boolean;
   busy: boolean;
+  payNow: (terms: string) => void;
   save: (terms: string) => void;
 }) {
   const terms = offerTerms(offer, carries, test);
@@ -415,14 +482,25 @@ function OfferAcceptance({
         />
         I accept this version of the licence for this business.
       </label>
-      <button
-        type="button"
-        disabled={busy || !accepted}
-        className="btn btn-primary"
-        onClick={() => save(terms)}
-      >
-        {test ? "Save test order" : "Save order"}
-      </button>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={busy || !accepted}
+          className="btn btn-primary"
+          onClick={() => payNow(terms)}
+          data-testid="button-accept-pay-now"
+        >
+          Accept &amp; pay now
+        </button>
+        <button
+          type="button"
+          disabled={busy || !accepted}
+          className="btn btn-secondary"
+          onClick={() => save(terms)}
+        >
+          {test ? "Save test order" : "Save order"}
+        </button>
+      </div>
     </>
   );
 }

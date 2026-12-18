@@ -21,6 +21,7 @@ import { purchasesMessage } from "./payment-words";
 import { refundPolicyWordsInEffect } from "./refund-policy";
 import { verifiedEditions } from "./checkout-editions";
 import { bundleOffers } from "./bundle-orders";
+import { applyBundleProration } from "./bundles";
 import { display, originalReceiptActions } from "./valo-commerce-records";
 /** The released catalogue. It reads publication artifacts from storage and takes its own
  * pooled connections, so call it outside transactions: a caller that holds a transaction's
@@ -117,7 +118,12 @@ async function commercialCatalogue(
     downloadPath: manual
       ? "/api/workspace/manual-premium-templates/" + edition + "/download"
       : "/api/workspace/templates/" + edition + "/files/docx",
-    ...(!manual && { pdfDownloadPath: "/api/workspace/templates/" + edition + "/files/pdf" }),
+    pdfDownloadPath: manual
+      ? "/api/workspace/manual-premium-templates/" + edition + "/files/pdf"
+      : "/api/workspace/templates/" + edition + "/files/pdf",
+    ...(manual && {
+      editableCopyPath: "/api/workspace/manual-premium-templates/" + edition + "/draft",
+    }),
   });
   const ownedDownloads = ownedPrices.flatMap((price) => {
     if (reviewedIds.has(price.edition) || manualIds.has(price.edition))
@@ -283,9 +289,10 @@ export async function purchases(actor: WorkspaceActor) {
   });
   // After the transaction: the catalogue takes its own connections. It holds no tenant data.
   const catalogue = await commercialCatalogue(ownedPrices, formMatches);
-  const bundles = (await bundleOffers()).filter(
-    (offer) => !offer.templates.some((template) => heldEditions.has(template.edition)),
-  );
+  const bundles = (await bundleOffers()).flatMap((offer) => {
+    const prorated = applyBundleProration(offer, heldEditions);
+    return prorated ? [prorated] : [];
+  });
   return {
     ...listing,
     products: catalogue.offers.map((offer) => offer.product),

@@ -45,6 +45,12 @@ export {
 } from "./library-editor";
 export type { ManualLibraryListFilters } from "./library-editor";
 export { actOnManualRevision, saveManualDraft } from "./library-drafts";
-export { privateManualFile, purchasedManualFile, releasedManualFile } from "./library-downloads";
+export {
+  privateManualFile,
+  purchasedManualCopy,
+  purchasedManualFile,
+  purchasedManualPdf,
+  releasedManualFile,
+} from "./library-downloads";
 export { freeLibraryEdition, liveLibraryTemplates, releasedManualEntries } from "./released-entries";
 export { RETAINED_DRAFTS_PER_REQUEST, loadRetainedDrafts, retainedDraftStatus } from "./retained-filing";

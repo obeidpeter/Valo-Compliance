@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
-import { Download, Search } from "lucide-react";
-import type { OwnedCheckoutDownload } from "@workspace/api-client-react";
+import { Download, FilePlus2, Loader2, Search } from "lucide-react";
+import { createPremiumManualTemplateDraft, type OwnedCheckoutDownload } from "@workspace/api-client-react";
+import { describeError } from "@/lib/describe-error";
 import { downloadAuthenticatedFile } from "@/lib/download-file";
 import { formatCount } from "@/lib/format";
 import { safeInternalHref } from "@/lib/safe-href";
@@ -82,6 +83,56 @@ function OwnedDownloads({ file, checkout = false }: { file: OwnedCheckoutDownloa
   );
 }
 
+function EditableCopyButton({ file }: { file: OwnedCheckoutDownload }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const prefix = "/api/workspace/manual-premium-templates/";
+  const suffix = "/draft";
+  const targetEdition =
+    file.editableCopyPath?.startsWith(prefix) && file.editableCopyPath.endsWith(suffix)
+      ? file.editableCopyPath.slice(prefix.length, -suffix.length)
+      : file.edition;
+  if (!file.editableCopyPath) return null;
+
+  async function makeCopy() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const doc = await createPremiumManualTemplateDraft(targetEdition);
+      window.location.assign(`${basePath}/workspace/documents/${encodeURIComponent(doc.id)}`);
+    } catch (e) {
+      setError(describeError(e).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        className="btn btn-secondary"
+        disabled={busy}
+        onClick={() => void makeCopy()}
+        data-testid={"button-make-copy-" + file.edition}
+      >
+        {busy ? (
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+        ) : (
+          <FilePlus2 className="h-4 w-4" aria-hidden />
+        )}
+        {busy ? "Making copy…" : "Make editable copy"}
+      </button>
+      {error && (
+        <p role="alert" className="w-full text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
 export function OwnedChoice({ file }: { file: OwnedCheckoutDownload }) {
   return (
     <li className="rounded-md border border-border bg-card p-5">
@@ -89,6 +140,7 @@ export function OwnedChoice({ file }: { file: OwnedCheckoutDownload }) {
       <p className="my-3 text-sm font-medium text-primary">Your workspace owns this edition.</p>
       <div className="flex flex-wrap gap-2">
         <OwnedDownloads file={file} key={file.downloadPath} checkout />
+        <EditableCopyButton file={file} />
       </div>
     </li>
   );
@@ -182,7 +234,11 @@ export function MyTemplates({
               <div className="p-4 sm:p-5">
                 <h3 className="font-display break-words text-2xl leading-tight">{file.title}</h3>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {file.guidedStart ? "Guided draft and original file" : "File download only"}
+                  {file.guidedStart
+                    ? "Guided draft and original file"
+                    : file.editableCopyPath
+                      ? "Word, PDF and editable workspace copy"
+                      : "File download only"}
                 </p>
                 {(file.downloadVersion ?? file.carried?.version) && (
                   <p className="mt-1.5 font-mono text-xs text-muted-foreground">
@@ -192,6 +248,7 @@ export function MyTemplates({
               </div>
               <div className="flex flex-wrap items-start gap-2 border-t border-border p-4">
                 <OwnedDownloads file={file} key={file.downloadPath} />
+                <EditableCopyButton file={file} />
                 {file.guidedStart && (
                   <StartTemplateDocument
                     templateId={file.guidedStart.templateId}

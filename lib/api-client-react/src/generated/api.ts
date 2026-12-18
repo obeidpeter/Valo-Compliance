@@ -11376,6 +11376,168 @@ export function useDownloadPremiumManualTemplate<TData = Awaited<ReturnType<type
 
 
 
+export const getDownloadPremiumManualTemplatePdfUrl = (id: string,) => {
+
+
+
+
+  return `/api/workspace/manual-premium-templates/${encodeURIComponent(String(id))}/files/pdf`
+}
+
+export const downloadPremiumManualTemplatePdf = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getDownloadPremiumManualTemplatePdfUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadPremiumManualTemplatePdfQueryKey = (id: string,) => {
+    return [
+    "downloadPremiumManualTemplatePdf", ...(id ? [id] : [])
+    ] as const;
+    }
+
+
+export const getDownloadPremiumManualTemplatePdfQueryOptions = <TData = Awaited<ReturnType<typeof downloadPremiumManualTemplatePdf>>, TError = ErrorType<void>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadPremiumManualTemplatePdf>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadPremiumManualTemplatePdfQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadPremiumManualTemplatePdf>>> = ({ signal }) => downloadPremiumManualTemplatePdf(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadPremiumManualTemplatePdf>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DownloadPremiumManualTemplatePdfQueryResult = NonNullable<Awaited<ReturnType<typeof downloadPremiumManualTemplatePdf>>>
+export type DownloadPremiumManualTemplatePdfQueryError = ErrorType<void>
+
+
+export function useDownloadPremiumManualTemplatePdf<TData = Awaited<ReturnType<typeof downloadPremiumManualTemplatePdf>>, TError = ErrorType<void>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadPremiumManualTemplatePdf>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadPremiumManualTemplatePdf>>,
+          TError,
+          Awaited<ReturnType<typeof downloadPremiumManualTemplatePdf>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadPremiumManualTemplatePdf<TData = Awaited<ReturnType<typeof downloadPremiumManualTemplatePdf>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadPremiumManualTemplatePdf>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadPremiumManualTemplatePdf>>,
+          TError,
+          Awaited<ReturnType<typeof downloadPremiumManualTemplatePdf>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadPremiumManualTemplatePdf<TData = Awaited<ReturnType<typeof downloadPremiumManualTemplatePdf>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadPremiumManualTemplatePdf>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadPremiumManualTemplatePdf<TData = Awaited<ReturnType<typeof downloadPremiumManualTemplatePdf>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadPremiumManualTemplatePdf>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDownloadPremiumManualTemplatePdfQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreatePremiumManualTemplateDraftUrl = (id: string,) => {
+
+
+
+
+  return `/api/workspace/manual-premium-templates/${encodeURIComponent(String(id))}/draft`
+}
+
+export const createPremiumManualTemplateDraft = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<BusinessDocument> => {
+
+  return customFetch<BusinessDocument>(getCreatePremiumManualTemplateDraftUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCreatePremiumManualTemplateDraftMutationKey = () => ['createPremiumManualTemplateDraft'] as const;
+
+export const getCreatePremiumManualTemplateDraftMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPremiumManualTemplateDraft>>, TError,CreatePremiumManualTemplateDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPremiumManualTemplateDraft>>, TError,CreatePremiumManualTemplateDraftMutationVariables, TContext> => {
+
+const mutationKey = getCreatePremiumManualTemplateDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPremiumManualTemplateDraft>>, CreatePremiumManualTemplateDraftMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  createPremiumManualTemplateDraft(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePremiumManualTemplateDraftMutationResult = NonNullable<Awaited<ReturnType<typeof createPremiumManualTemplateDraft>>>
+
+    export type CreatePremiumManualTemplateDraftMutationError = ErrorType<void>
+    export type CreatePremiumManualTemplateDraftMutationVariables = {id: string}
+
+    export const useCreatePremiumManualTemplateDraft = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPremiumManualTemplateDraft>>, TError,CreatePremiumManualTemplateDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createPremiumManualTemplateDraft>>,
+        TError,
+        CreatePremiumManualTemplateDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreatePremiumManualTemplateDraftMutationOptions(options), queryClient);
+    }
+
 export const getListWorkspaceMessagesUrl = () => {
 
 

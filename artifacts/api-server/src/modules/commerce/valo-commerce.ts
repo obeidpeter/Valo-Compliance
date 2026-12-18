@@ -26,6 +26,7 @@ import {
   type OrderOffer,
 } from "./checkout-editions";
 import { bundleForOrder, bundleOffers } from "./bundle-orders";
+import { proratedBundlePrice } from "./bundles";
 export { commerceProducts, ownedTemplateEditions, purchases } from "./valo-commerce-catalogue";
 export {
   purchaseReceipt,
@@ -267,13 +268,14 @@ async function priceOrder(
     );
   });
 }
-/** Whether the workspace already holds any of these editions: bought, or carried to under its order's rule. */
-async function holdsAny(tx: Tx, actor: WorkspaceActor, editions: string[]) {
+/** Which of these editions the workspace already holds: bought, or carried to under its order's rule. */
+async function heldEditionSet(tx: Tx, actor: WorkspaceActor, editions: string[]): Promise<Set<string>> {
+  if (!editions.length) return new Set();
   const { rows } = await tx.execute<{ edition: string }>(sql`
     select owned.edition from (${verifiedEditions(actor)}) owned where owned.edition in ${editions}
-    union all
+    union
     select c.edition from public.valo_workspace_carried_editions() c where c.edition in ${editions}
-    union all
+    union
     select v.id as edition
     from public.valo_content_versions v
     join public.valo_content_versions b on b.template_id = v.template_id
@@ -290,15 +292,18 @@ async function holdsAny(tx: Tx, actor: WorkspaceActor, editions: string[]) {
         select 1 from public.valo_content_versions later
         where later.template_id = v.template_id and later.version > v.version
           and later.status in ('published', 'withdrawn')
-      )
-    limit 1`);
-  return rows.length > 0;
+      )`);
+  return new Set(rows.map((row) => row.edition));
+}
+/** Whether the workspace already holds any of these editions: bought, or carried to under its order's rule. */
+async function holdsAny(tx: Tx, actor: WorkspaceActor, editions: string[]) {
+  return (await heldEditionSet(tx, actor, editions)).size > 0;
 }
 /**
  * A bundle's order (docs/architecture/commercial-settings.md, slice 4c): the bundle version's amount, licence
- * and tax treatment and, for each of its templates, the released edition it grants, with its title. It is
- * made under the same locks and checks as a template's order, and refused while the workspace already holds
- * one of those editions or another order covers one.
+ * and tax treatment and, for each of its unowned templates, the released edition it grants, with its title.
+ * When the workspace already owns a proper subset of the bundle's templates, the order prorates the bundle
+ * amount and grants only the remaining templates; when it owns all of them, no order is created.
  */
 async function createBundleOrder(
   actor: WorkspaceActor,
@@ -318,6 +323,19 @@ async function createBundleOrder(
     if (replayed) return replayed;
     const { version, templates } = await bundleForOrder(tx, input.bundleId);
     await authorizeWorkspaceWrite(tx, actor);
+    const owned = await heldEditionSet(
+      tx,
+      actor,
+      templates.map((template) => template.edition),
+    );
+    const remaining = templates.filter((template) => !owned.has(template.edition));
+    if (remaining.length === 0) {
+      throw new ValoProblem(
+        409,
+        "Your workspace already owns a template in this bundle. Check your purchases. No order was created.",
+      );
+    }
+    const { netAmountKobo } = proratedBundlePrice(version.amountKobo, templates.length, owned.size);
     return placeOrder(
       tx,
       actor,
@@ -325,13 +343,16 @@ async function createBundleOrder(
       carries,
       {
         licenceVersion: version.licenceVersion,
-        editions: templates.map((template) => template.edition),
+        editions: remaining.map((template) => template.edition),
         match: { priceId: null, bundleId: version.id },
-        sameOffer: (existing) => existing.bundleId === version.id,
+        sameOffer: (existing) =>
+          existing.bundleId === version.id &&
+          existing.amountKobo === netAmountKobo &&
+          (existing.line.editions?.length ?? 0) === remaining.length,
         heldMessage:
           "Your workspace already owns a template in this bundle. Check your purchases. No order was created.",
         earlierMessage: "An earlier order covers a template in this bundle. Check it in your purchases.",
-        terms: () => bundleOrderTerms(version, templates),
+        terms: () => bundleOrderTerms(version, remaining, netAmountKobo),
       },
       looked,
     );

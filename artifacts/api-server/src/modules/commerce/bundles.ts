@@ -33,12 +33,70 @@ export type BundleOfferSummary = {
   bundle: string;
   title: string;
   amountKobo: number;
+  fullAmountKobo?: number;
+  creditKobo?: number;
+  ownedCount?: number;
+  ownedEditions?: string[];
   currency: string;
   licenceVersion: string;
   licenceText: string;
   taxTreatment: string;
   templates: { edition: string; title: string }[];
 };
+
+/**
+ * Exact integer-kobo proportional proration for a partially-owned bundle, matching PostgreSQL's
+ * `bundle.amount_kobo - ((bundle.amount_kobo::bigint * owned_count) / total_count)::integer` check
+ * in `valo_order_made_from_price_book()`.
+ */
+export function proratedBundlePrice(
+  fullAmountKobo: number,
+  totalCount: number,
+  ownedCount: number,
+): { creditKobo: number; netAmountKobo: number } {
+  if (ownedCount <= 0 || totalCount <= 0) {
+    return { creditKobo: 0, netAmountKobo: fullAmountKobo };
+  }
+  const creditKobo = Number((BigInt(fullAmountKobo) * BigInt(ownedCount)) / BigInt(totalCount));
+  return { creditKobo, netAmountKobo: fullAmountKobo - creditKobo };
+}
+
+/**
+ * Applies server-side proration to a bundle offer for a workspace's held editions.
+ * Returns null if the workspace already owns every template in the bundle, the original offer
+ * unchanged if it owns none, or a prorated "Complete your bundle" offer if it owns a proper subset.
+ */
+export function applyBundleProration<T extends BundleOfferSummary>(
+  offer: T,
+  heldEditions: ReadonlySet<string>,
+):
+  | (T & {
+      fullAmountKobo?: number;
+      creditKobo?: number;
+      ownedCount?: number;
+      ownedEditions?: string[];
+    })
+  | null {
+  const ownedEditions = offer.templates
+    .filter((template) => heldEditions.has(template.edition))
+    .map((template) => template.edition);
+  if (ownedEditions.length === 0) return offer;
+  if (ownedEditions.length >= offer.templates.length) return null;
+  const { creditKobo, netAmountKobo } = proratedBundlePrice(
+    offer.amountKobo,
+    offer.templates.length,
+    ownedEditions.length,
+  );
+  if (netAmountKobo <= 0 || creditKobo <= 0) return null;
+  return {
+    ...offer,
+    amountKobo: netAmountKobo,
+    fullAmountKobo: offer.amountKobo,
+    creditKobo,
+    ownedCount: ownedEditions.length,
+    ownedEditions,
+  };
+}
 
 /** A public bundle offer enriched with template slugs, individual retail prices, and computed savings. */
 export type PublicBundleOffer = Omit<BundleOfferSummary, "templates"> & {

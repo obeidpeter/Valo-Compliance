@@ -39,6 +39,10 @@ const NOT_WORKSPACE_OWNED: Record<string, string> = {
     "Public catalogue template identifier. The purchase check it relies on is proven in valo-template-entitlement.integration.test.ts.",
   "GET /workspace/manual-premium-templates/{id}/download":
     "Public edition identifier shared by all workspaces. The manual library integration test downloads as the verified purchaser and checks another workspace, replacement and reversal.",
+  "GET /workspace/manual-premium-templates/{id}/files/pdf":
+    "Public edition identifier shared by all workspaces. Access is verified inside the caller's workspace via valo_manual_purchased_file before rendering PDF.",
+  "POST /workspace/manual-premium-templates/{id}/draft":
+    "Public edition identifier shared by all workspaces. Access is verified via valo_manual_purchased_file and the editable draft is created inside the caller's own workspace.",
   "PUT /workspace/saved-templates/{id}":
     "Public catalogue template identifier; saved-template ownership is proven in valo-saved-templates.integration.test.ts.",
   "DELETE /workspace/saved-templates/by-template/{templateId}":
@@ -1445,6 +1449,8 @@ test(
           "POST /workspace/templates/{id}/draft": { id: randomUUID() },
           "GET /workspace/templates/{id}/files/{format}": { id: randomUUID(), format: "pdf" },
           "GET /workspace/manual-premium-templates/{id}/download": { id: randomUUID() },
+          "GET /workspace/manual-premium-templates/{id}/files/pdf": { id: randomUUID() },
+          "POST /workspace/manual-premium-templates/{id}/draft": { id: randomUUID() },
           "PUT /workspace/saved-templates/{id}": { id: randomUUID() },
           "DELETE /workspace/saved-templates/by-template/{templateId}": { templateId: "SYNTHETIC-ABSENT" },
         };

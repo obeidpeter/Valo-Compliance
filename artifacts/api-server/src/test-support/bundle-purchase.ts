@@ -3,10 +3,13 @@ import { randomUUID } from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
 import {
   CreateCommerceOrderResponse,
+  CreatePremiumManualTemplateDraftResponse,
   GetCustomerPurchasesResponse,
   GetManualLibraryRevisionResponse,
   PreviewOwnerBundleResponse,
+  PreviewOwnerPriceResponse,
   RecordOwnerBundleResponse,
+  RecordOwnerPriceResponse,
 } from "@workspace/api-zod";
 import type { ValoOrderLine } from "@workspace/db";
 import { wordFromText } from "../modules/manual-library/files";
@@ -343,6 +346,42 @@ export async function exerciseBundlePurchase(call: RouteCall, editor: string) {
     assert.equal((await offered(stranger.identityId)).length, 1);
     assert.equal(await download(agreement.id, stranger.identityId), 403);
 
+    // Phase 2D: purchased manual premium templates also render a branded PDF and unlock an editable workspace copy.
+    const buyerPdf = await call(
+      "/workspace/manual-premium-templates/" + agreement.id + "/files/pdf",
+      undefined,
+      buyer.identityId,
+    );
+    assert.equal(buyerPdf.status, 200);
+    assert.equal(buyerPdf.headers.get("content-type"), "application/pdf");
+    const buyerPdfBytes = Buffer.from(await buyerPdf.arrayBuffer());
+    assert.equal(buyerPdfBytes.subarray(0, 5).toString("ascii"), "%PDF-");
+    assert.equal(
+      (
+        await call(
+          "/workspace/manual-premium-templates/" + agreement.id + "/files/pdf",
+          undefined,
+          stranger.identityId,
+        )
+      ).status,
+      403,
+    );
+    const buyerCopy = await call(
+      "/workspace/manual-premium-templates/" + agreement.id + "/draft",
+      {},
+      buyer.identityId,
+    );
+    assert.equal(buyerCopy.status, 201);
+    const copiedDoc = CreatePremiumManualTemplateDraftResponse.parse(await buyerCopy.json());
+    assert.ok(
+      copiedDoc.content.blocks.some((b) => b.text.includes("Only its buyers may read this sentence.")),
+    );
+    assert.equal(
+      (await call("/workspace/manual-premium-templates/" + agreement.id + "/draft", {}, stranger.identityId))
+        .status,
+      403,
+    );
+
     // PAY-006 (docs/architecture/order-safety.md, slice 4): before another order for the bundle, the
     // provider is asked again about an earlier one whose payment page its buyer left. Paid since, it is
     // settled, both templates are granted, and no second order is made. Paystack is stood in for.
@@ -429,6 +468,77 @@ export async function exerciseBundlePurchase(call: RouteCall, editor: string) {
     const nextAgreement = await release(agreementItem, agreementTitle, 1);
     assert.equal(await download(nextAgreement.id, buyer.identityId), 200);
     assert.equal(await download(nextAgreement.id, stranger.identityId), 403);
+
+    // Phase 2D: "Complete your bundle" proration — a workspace that owns 1 of 2 templates in the active
+    // bundle sees a 50% proration credit and can order only the remaining unowned template at the exact
+    // server-prorated kobo amount, enforced by valo_order_made_from_price_book().
+    const singlePriceTerms = {
+      edition: nextAgreement.id,
+      amount: "4000.00",
+      licenceVersion: "synthetic-single-1",
+      licenceText,
+      taxTreatment: "Synthetic tax treatment",
+      vat: "0",
+      from: "now",
+      carries: true,
+    };
+    const singlePreview = PreviewOwnerPriceResponse.parse(
+      await (await call("/admin/owner-prices/previews", singlePriceTerms, owner)).json(),
+    );
+    const singleRecordedRes = await call(
+      "/admin/owner-prices",
+      { ...singlePriceTerms, reference: "synthetic-single-approval-1", confirm: singlePreview.checksum },
+      owner,
+    );
+    assert.equal(singleRecordedRes.status, 200);
+    const singlePrice = RecordOwnerPriceResponse.parse(await singleRecordedRes.json());
+    const upgrader = await resolveWorkspace("synthetic-bundle-upgrader-" + id);
+    const singleOrder = await runInWorkspaceScope(upgrader.workspaceId, () =>
+      createOrder(upgrader, {
+        priceId: singlePrice.priceId,
+        acceptedLicenceVersion: "synthetic-single-1",
+        acceptedCarriesToLaterEditions: true,
+        requestKey: randomUUID(),
+      }),
+    );
+    await settleVerifiedOrder(singleOrder.id, {
+      id: String(Number.parseInt(randomUUID().replaceAll("-", "").slice(0, 12), 16)),
+      domain: "test",
+      status: "success",
+      reference: singleOrder.reference,
+      amount: singleOrder.amountKobo,
+      currency: "NGN",
+      metadata: { valoOrderId: singleOrder.id, workspaceId: upgrader.workspaceId },
+    });
+    const proratedOffers = await offered(upgrader.identityId);
+    assert.equal(proratedOffers.length, 1);
+    assert.equal(proratedOffers[0]!.id, second.bundleId);
+    assert.equal(proratedOffers[0]!.fullAmountKobo, 750000);
+    assert.equal(proratedOffers[0]!.creditKobo, 375000);
+    assert.equal(proratedOffers[0]!.amountKobo, 375000);
+    assert.equal(proratedOffers[0]!.ownedCount, 1);
+    assert.deepEqual(proratedOffers[0]!.ownedEditions, [nextAgreement.id]);
+    const upgradeOrder = await runInWorkspaceScope(upgrader.workspaceId, () =>
+      createOrder(upgrader, {
+        bundleId: second.bundleId,
+        acceptedLicenceVersion: "synthetic-bundle-1",
+        acceptedCarriesToLaterEditions: true,
+        requestKey: randomUUID(),
+      }),
+    );
+    assert.equal(upgradeOrder.amountKobo, 375000);
+    assert.deepEqual(upgradeOrder.editions, [{ contentVersionId: policy.id, title: policyTitle }]);
+    await settleVerifiedOrder(upgradeOrder.id, {
+      id: String(Number.parseInt(randomUUID().replaceAll("-", "").slice(0, 12), 16)),
+      domain: "test",
+      status: "success",
+      reference: upgradeOrder.reference,
+      amount: upgradeOrder.amountKobo,
+      currency: "NGN",
+      metadata: { valoOrderId: upgradeOrder.id, workspaceId: upgrader.workspaceId },
+    });
+    assert.equal(await download(policy.id, upgrader.identityId), 200);
+    assert.deepEqual(await offered(upgrader.identityId), []);
     // A new order for the bundle names the agreement's next edition, which is the released one now: the
     // database refuses the one it replaced.
     const [inEffect] = await db.select().from(valoBundles).where(eq(valoBundles.id, second.bundleId));

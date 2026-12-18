@@ -27,7 +27,7 @@ export interface CustomerPurchases {
   hasMoreOrders?: boolean;
   orders: CommerceOrder[];
   products: TemplateOffer[];
-  /** The bundles on sale now that hold no template the workspace already owns (docs/architecture/commercial-settings.md, slice 4c). */
+  /** The bundles on sale now that hold at least one template the workspace does not yet own, prorated when the workspace already owns part of the bundle. */
   bundles: BundleOffer[];
   /** Downloads for the signed-in workspace's currently released purchases, indexed by current or past approved offer. */
   ownedDownloads: OwnedCheckoutDownload[];

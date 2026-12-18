@@ -78,4 +78,13 @@ test("a buyer's acceptance and retry key apply to one exact offer and access rul
   );
   const swapped = { ...bundle, templates: bundle.templates.map((t) => ({ ...t, edition: t.edition + "2" })) };
   assert.notEqual(offerTerms(swapped, true, true), offerTerms(bundle, true, true));
+  const prorated = {
+    ...bundle,
+    amountKobo: 210000,
+    fullAmountKobo: 420000,
+    creditKobo: 210000,
+    ownedCount: 1,
+    ownedEditions: ["A"],
+  };
+  assert.notEqual(offerTerms(prorated, true, true), offerTerms(bundle, true, true));
 });

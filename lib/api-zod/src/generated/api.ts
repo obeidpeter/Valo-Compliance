@@ -2002,6 +2002,9 @@ export const getCustomerPurchasesResponseOrdersItemVatOneWithoutVatKoboMin = 0;
 export const getCustomerPurchasesResponseOrdersItemEditionsMax = 10;
 
 
+
+
+
 export const getCustomerPurchasesResponseBundlesItemTemplatesMin = 2;
 export const getCustomerPurchasesResponseBundlesItemTemplatesMax = 10;
 
@@ -2082,6 +2085,10 @@ export const GetCustomerPurchasesResponse = zod.object({
   "bundle": zod.string().describe('The bundle\'s name across its versions'),
   "title": zod.string(),
   "amountKobo": zod.int().min(1),
+  "fullAmountKobo": zod.int().min(1).optional().describe('Original full bundle amount in kobo before proration credit for templates the workspace already owns.'),
+  "creditKobo": zod.int().min(1).optional().describe('Server-computed proration credit in kobo for templates in this bundle already owned by the workspace.'),
+  "ownedCount": zod.int().min(1).optional().describe('Number of templates in this bundle already owned by the workspace.'),
+  "ownedEditions": zod.array(zod.uuid()).optional().describe('Bundle edition IDs already held by the workspace and excluded from a prorated upgrade order.'),
   "currency": zod.string(),
   "licenceVersion": zod.string(),
   "licenceText": zod.string(),
@@ -2090,14 +2097,15 @@ export const GetCustomerPurchasesResponse = zod.object({
   "edition": zod.uuid(),
   "title": zod.string()
 })).min(getCustomerPurchasesResponseBundlesItemTemplatesMin).max(getCustomerPurchasesResponseBundlesItemTemplatesMax).describe('The edition of each of its templates that an order grants, by title.')
-})).describe('The bundles on sale now that hold no template the workspace already owns (docs/architecture/commercial-settings.md, slice 4c).'),
+})).describe('The bundles on sale now that hold at least one template the workspace does not yet own, prorated when the workspace already owns part of the bundle.'),
   "ownedDownloads": zod.array(zod.object({
   "offerId": zod.uuid(),
   "title": zod.string(),
   "edition": zod.uuid().describe('The edition bought.'),
   "downloadVersion": zod.int().min(1).optional().describe('The published version number of the file when available.'),
   "downloadPath": zod.string().describe('Same-origin file path that rechecks the purchase on every download.'),
-  "pdfDownloadPath": zod.string().optional().describe('Optional same-origin PDF file path for multi-format reviewed editions.'),
+  "pdfDownloadPath": zod.string().optional().describe('Optional same-origin PDF file path for multi-format reviewed or manual premium editions.'),
+  "editableCopyPath": zod.string().optional().describe('Optional same-origin POST path that creates an editable workspace document copy of a purchased manual premium template.'),
   "guidedStart": zod.object({
   "templateId": zod.string().regex(getCustomerPurchasesResponseOwnedDownloadsItemGuidedStartTemplateIdRegExp),
   "edition": zod.uuid().describe('The released edition accessible to this buyer, including an edition their purchase carries to.'),
@@ -7997,6 +8005,211 @@ export const DownloadPremiumManualTemplateParams = zod.object({
 })
 
 export const DownloadPremiumManualTemplateResponse = zod.unknown()
+
+
+export const DownloadPremiumManualTemplatePdfParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const DownloadPremiumManualTemplatePdfResponse = zod.unknown()
+
+
+export const CreatePremiumManualTemplateDraftParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const createPremiumManualTemplateDraftResponseContentFieldsIssuerNameMax = 160;
+
+export const createPremiumManualTemplateDraftResponseContentFieldsRecipientNameMax = 160;
+
+export const createPremiumManualTemplateDraftResponseContentFieldsDocumentNumberMax = 80;
+
+export const createPremiumManualTemplateDraftResponseContentFieldsIssueDateMax = 10;
+
+export const createPremiumManualTemplateDraftResponseContentFieldsDueDateMax = 10;
+
+export const createPremiumManualTemplateDraftResponseContentFieldsNotesMax = 5000;
+
+export const createPremiumManualTemplateDraftResponseContentBlocksItemIdMax = 80;
+
+export const createPremiumManualTemplateDraftResponseContentBlocksItemTextMax = 8000;
+
+export const createPremiumManualTemplateDraftResponseContentBlocksItemRowsItemItemMax = 1000;
+
+export const createPremiumManualTemplateDraftResponseContentBlocksItemRowsItemMax = 10;
+
+export const createPremiumManualTemplateDraftResponseContentBlocksItemRowsMax = 100;
+
+export const createPremiumManualTemplateDraftResponseContentBlocksMax = 100;
+
+export const createPremiumManualTemplateDraftResponseContentSelectedClausesItemMax = 120;
+
+
+export const createPremiumManualTemplateDraftResponseContentSelectedClausesItemRegExp = new RegExp('^[a-z][A-Za-z0-9]*=[a-z0-9_]+$');
+export const createPremiumManualTemplateDraftResponseContentSelectedClausesMax = 40;
+
+export const createPremiumManualTemplateDraftResponseContentFormAnswersTemplateIdRegExp = new RegExp('^TPL-[0-9]{2}$');
+export const createPremiumManualTemplateDraftResponseContentFormAnswersValuesMaxOne = 4400;
+
+export const createPremiumManualTemplateDraftResponseContentFormAnswersTablesItemMaxOne = 4400;
+
+export const createPremiumManualTemplateDraftResponseContentFormAnswersTablesMaxOne = 100;
+
+export const createPremiumManualTemplateDraftResponseContentFinancialInputLinesItemDescriptionMax = 200;
+
+export const createPremiumManualTemplateDraftResponseContentFinancialInputLinesItemQuantityRegExp = new RegExp('^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,3})?$');
+export const createPremiumManualTemplateDraftResponseContentFinancialInputLinesItemUnitPriceKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const createPremiumManualTemplateDraftResponseContentFinancialInputLinesItemCurrencyMin = 3;
+export const createPremiumManualTemplateDraftResponseContentFinancialInputLinesItemCurrencyMax = 3;
+
+export const createPremiumManualTemplateDraftResponseContentFinancialInputLinesMax = 40;
+
+export const createPremiumManualTemplateDraftResponseContentFinancialInputTaxAmountKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const createPremiumManualTemplateDraftResponseContentFinancialInputTaxLabelMax = 80;
+
+export const createPremiumManualTemplateDraftResponseContentFinancialInputDiscountKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const createPremiumManualTemplateDraftResponseContentFinancialInputDeliveryKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const createPremiumManualTemplateDraftResponseContentFinancialInputDiscountPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const createPremiumManualTemplateDraftResponseContentFinancialInputTaxPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const createPremiumManualTemplateDraftResponseContentFinancialInputTaxBaseKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const createPremiumManualTemplateDraftResponseContentFinancialInputCurrencyMin = 3;
+export const createPremiumManualTemplateDraftResponseContentFinancialInputCurrencyMax = 3;
+
+export const createPremiumManualTemplateDraftResponseContentFinancialInputRequestedTotalKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const createPremiumManualTemplateDraftResponseContentFinancialInputDisputedKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const createPremiumManualTemplateDraftResponseContentFinancialInputContingencyPercentRegExp = new RegExp('^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,4})?$');
+export const createPremiumManualTemplateDraftResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const createPremiumManualTemplateDraftResponseContentFinancialInputOptionalLinesItemDescriptionMax = 240;
+
+export const createPremiumManualTemplateDraftResponseContentFinancialInputOptionalLinesItemQuantityRegExp = new RegExp('^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,3})?$');
+export const createPremiumManualTemplateDraftResponseContentFinancialInputOptionalLinesItemUnitPriceKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const createPremiumManualTemplateDraftResponseContentFinancialInputOptionalLinesItemCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const createPremiumManualTemplateDraftResponseContentFinancialInputOptionalLinesMax = 40;
+
+export const createPremiumManualTemplateDraftResponseContentFinancialInputAmountDueKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const createPremiumManualTemplateDraftResponseContentFinancialInputPaymentRecordInvoiceAmountKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const createPremiumManualTemplateDraftResponseContentFinancialInputPaymentRecordPaymentsItemReferenceMax = 80;
+
+export const createPremiumManualTemplateDraftResponseContentFinancialInputPaymentRecordPaymentsItemAmountKoboRegExp = new RegExp('^[0-9]{1,24}$');
+export const createPremiumManualTemplateDraftResponseContentFinancialInputPaymentRecordPaymentsMax = 40;
+
+export const createPremiumManualTemplateDraftResponseContentFormattingStationeryHeadingMax = 160;
+
+export const createPremiumManualTemplateDraftResponseContentFormattingStationeryAddressMax = 300;
+
+export const createPremiumManualTemplateDraftResponseContentFormattingStationeryPhoneMax = 60;
+
+export const createPremiumManualTemplateDraftResponseContentFormattingStationeryEmailMax = 160;
+
+export const createPremiumManualTemplateDraftResponseContentFormattingStationeryRegistrationNumberMax = 80;
+
+export const createPremiumManualTemplateDraftResponseContentFormattingStationeryTaxIdMax = 80;
+
+export const createPremiumManualTemplateDraftResponseContentFormattingStationeryBankInstructionsMax = 500;
+
+export const createPremiumManualTemplateDraftResponseContentFormattingStationerySignatoryMax = 160;
+
+export const createPremiumManualTemplateDraftResponseContentFormattingStationeryLogoRgbMax = 20736;
+
+export const createPremiumManualTemplateDraftResponseFormOneDigestRegExp = new RegExp('^[0-9a-f]{64}$');
+
+
+export const CreatePremiumManualTemplateDraftResponse = zod.object({
+  "revisionId": zod.uuid(),
+  "id": zod.string(),
+  "title": zod.string(),
+  "revision": zod.int(),
+  "content": zod.object({
+  "fields": zod.object({
+  "issuerName": zod.string().max(createPremiumManualTemplateDraftResponseContentFieldsIssuerNameMax),
+  "recipientName": zod.string().max(createPremiumManualTemplateDraftResponseContentFieldsRecipientNameMax),
+  "documentNumber": zod.string().max(createPremiumManualTemplateDraftResponseContentFieldsDocumentNumberMax),
+  "issueDate": zod.string().max(createPremiumManualTemplateDraftResponseContentFieldsIssueDateMax),
+  "dueDate": zod.string().max(createPremiumManualTemplateDraftResponseContentFieldsDueDateMax),
+  "notes": zod.string().max(createPremiumManualTemplateDraftResponseContentFieldsNotesMax)
+}),
+  "blocks": zod.array(zod.object({
+  "id": zod.string().min(1).max(createPremiumManualTemplateDraftResponseContentBlocksItemIdMax),
+  "type": zod.enum(['paragraph', 'list', 'table', 'heading']),
+  "text": zod.string().max(createPremiumManualTemplateDraftResponseContentBlocksItemTextMax),
+  "rows": zod.array(zod.array(zod.string().max(createPremiumManualTemplateDraftResponseContentBlocksItemRowsItemItemMax)).max(createPremiumManualTemplateDraftResponseContentBlocksItemRowsItemMax)).max(createPremiumManualTemplateDraftResponseContentBlocksItemRowsMax),
+  "level": zod.union([zod.literal(2),zod.literal(3)]).optional().describe('A heading\'s level. Only a form document (forms v2) has headings.'),
+  "headerRows": zod.literal(1).optional().describe('A table\'s first row is its heading row, repeated at the top of each page. Only a table has one.')
+})).max(createPremiumManualTemplateDraftResponseContentBlocksMax),
+  "selectedClauses": zod.array(zod.string().max(createPremiumManualTemplateDraftResponseContentSelectedClausesItemMax).regex(createPremiumManualTemplateDraftResponseContentSelectedClausesItemRegExp)).max(createPremiumManualTemplateDraftResponseContentSelectedClausesMax).describe('The passages a form document\'s answers keep, as question=option. Empty for every other document.'),
+  "formAnswers": zod.object({
+  "schemaVersion": zod.literal(2),
+  "templateId": zod.string().regex(createPremiumManualTemplateDraftResponseContentFormAnswersTemplateIdRegExp),
+  "values": zod.record(zod.string(), zod.string().max(createPremiumManualTemplateDraftResponseContentFormAnswersValuesMaxOne)),
+  "tables": zod.record(zod.string(), zod.array(zod.record(zod.string(), zod.string().max(createPremiumManualTemplateDraftResponseContentFormAnswersTablesItemMaxOne))).max(createPremiumManualTemplateDraftResponseContentFormAnswersTablesMaxOne))
+}).optional().describe('A form document\'s answers (forms v2). Its blocks are exactly what these answers make from the form text of the edition it was started with.'),
+  "financialInput": zod.object({
+  "kind": zod.enum(['invoice', 'quotation', 'payment_reminder', 'business_proposal']),
+  "lines": zod.array(zod.object({
+  "description": zod.string().min(1).max(createPremiumManualTemplateDraftResponseContentFinancialInputLinesItemDescriptionMax),
+  "quantity": zod.string().regex(createPremiumManualTemplateDraftResponseContentFinancialInputLinesItemQuantityRegExp),
+  "unitPriceKobo": zod.string().regex(createPremiumManualTemplateDraftResponseContentFinancialInputLinesItemUnitPriceKoboRegExp),
+  "currency": zod.string().min(createPremiumManualTemplateDraftResponseContentFinancialInputLinesItemCurrencyMin).max(createPremiumManualTemplateDraftResponseContentFinancialInputLinesItemCurrencyMax).optional()
+})).max(createPremiumManualTemplateDraftResponseContentFinancialInputLinesMax),
+  "taxAmountKobo": zod.string().regex(createPremiumManualTemplateDraftResponseContentFinancialInputTaxAmountKoboRegExp).nullable(),
+  "taxLabel": zod.string().max(createPremiumManualTemplateDraftResponseContentFinancialInputTaxLabelMax),
+  "discountKobo": zod.string().regex(createPremiumManualTemplateDraftResponseContentFinancialInputDiscountKoboRegExp).nullable(),
+  "deliveryKobo": zod.string().regex(createPremiumManualTemplateDraftResponseContentFinancialInputDeliveryKoboRegExp).optional(),
+  "discountPercent": zod.string().regex(createPremiumManualTemplateDraftResponseContentFinancialInputDiscountPercentRegExp).optional(),
+  "taxPercent": zod.string().regex(createPremiumManualTemplateDraftResponseContentFinancialInputTaxPercentRegExp).optional(),
+  "taxBaseKobo": zod.string().regex(createPremiumManualTemplateDraftResponseContentFinancialInputTaxBaseKoboRegExp).optional(),
+  "currency": zod.string().min(createPremiumManualTemplateDraftResponseContentFinancialInputCurrencyMin).max(createPremiumManualTemplateDraftResponseContentFinancialInputCurrencyMax).optional(),
+  "requestedTotalKobo": zod.string().regex(createPremiumManualTemplateDraftResponseContentFinancialInputRequestedTotalKoboRegExp).optional(),
+  "disputedKobo": zod.string().regex(createPremiumManualTemplateDraftResponseContentFinancialInputDisputedKoboRegExp).optional(),
+  "contingencyPercent": zod.string().regex(createPremiumManualTemplateDraftResponseContentFinancialInputContingencyPercentRegExp).optional(),
+  "customerBudgetCeilingKobo": zod.string().regex(createPremiumManualTemplateDraftResponseContentFinancialInputCustomerBudgetCeilingKoboRegExp).optional(),
+  "optionalLines": zod.array(zod.object({
+  "description": zod.string().min(1).max(createPremiumManualTemplateDraftResponseContentFinancialInputOptionalLinesItemDescriptionMax),
+  "quantity": zod.string().regex(createPremiumManualTemplateDraftResponseContentFinancialInputOptionalLinesItemQuantityRegExp),
+  "unitPriceKobo": zod.string().regex(createPremiumManualTemplateDraftResponseContentFinancialInputOptionalLinesItemUnitPriceKoboRegExp),
+  "selected": zod.boolean(),
+  "currency": zod.string().regex(createPremiumManualTemplateDraftResponseContentFinancialInputOptionalLinesItemCurrencyRegExp).optional()
+})).max(createPremiumManualTemplateDraftResponseContentFinancialInputOptionalLinesMax).optional(),
+  "amountDueKobo": zod.string().regex(createPremiumManualTemplateDraftResponseContentFinancialInputAmountDueKoboRegExp).nullable(),
+  "paymentRecord": zod.object({
+  "invoiceAmountKobo": zod.string().regex(createPremiumManualTemplateDraftResponseContentFinancialInputPaymentRecordInvoiceAmountKoboRegExp),
+  "duplicatesConfirmed": zod.boolean().optional(),
+  "payments": zod.array(zod.object({
+  "reference": zod.string().min(1).max(createPremiumManualTemplateDraftResponseContentFinancialInputPaymentRecordPaymentsItemReferenceMax),
+  "amountKobo": zod.string().regex(createPremiumManualTemplateDraftResponseContentFinancialInputPaymentRecordPaymentsItemAmountKoboRegExp)
+})).max(createPremiumManualTemplateDraftResponseContentFinancialInputPaymentRecordPaymentsMax)
+}).optional()
+}).optional(),
+  "formatting": zod.object({
+  "font": zod.enum(['sans', 'serif']),
+  "accent": zod.enum(['forest', 'charcoal']),
+  "stationery": zod.object({
+  "layout": zod.enum(['classic', 'band', 'letterhead']),
+  "colour": zod.enum(['forest', 'ink', 'navy', 'plum', 'terracotta', 'teal']),
+  "heading": zod.string().max(createPremiumManualTemplateDraftResponseContentFormattingStationeryHeadingMax),
+  "address": zod.string().max(createPremiumManualTemplateDraftResponseContentFormattingStationeryAddressMax),
+  "phone": zod.string().max(createPremiumManualTemplateDraftResponseContentFormattingStationeryPhoneMax).optional(),
+  "email": zod.string().max(createPremiumManualTemplateDraftResponseContentFormattingStationeryEmailMax).optional(),
+  "registrationNumber": zod.string().max(createPremiumManualTemplateDraftResponseContentFormattingStationeryRegistrationNumberMax).optional(),
+  "taxId": zod.string().max(createPremiumManualTemplateDraftResponseContentFormattingStationeryTaxIdMax).optional(),
+  "bankInstructions": zod.string().max(createPremiumManualTemplateDraftResponseContentFormattingStationeryBankInstructionsMax).optional(),
+  "signatory": zod.string().max(createPremiumManualTemplateDraftResponseContentFormattingStationerySignatoryMax),
+  "logoRgb": zod.string().max(createPremiumManualTemplateDraftResponseContentFormattingStationeryLogoRgbMax).describe('Empty or 72 by 72 raw RGB pixels in base64. No user file is stored.')
+}).optional()
+})
+}),
+  "contentHash": zod.string(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string(),
+  "archivedAt": zod.string().nullish(),
+  "status": zod.enum(['business_draft']),
+  "templateVersion": zod.string().nullable(),
+  "form": zod.union([zod.object({
+  "version": zod.literal(2),
+  "edition": zod.uuid(),
+  "digest": zod.string().regex(createPremiumManualTemplateDraftResponseFormOneDigestRegExp)
+}).describe('The form a document was started with: its version, the released edition whose form text it fills, and that text\'s SHA-256. It never changes.'),zod.null()])
+})
 
 
 export const listWorkspaceMessagesResponseAttemptsMin = 0;

@@ -1,6 +1,7 @@
 import express, { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import {
+  CreatePremiumManualTemplateDraftResponse,
   DecideOwnerGuidanceResponse,
   RefreshOwnerGuidanceResponse,
   GetManualLibraryRevisionResponse,
@@ -18,6 +19,9 @@ import { mutationOriginFor, sameOriginMutation } from "../middlewares/valo-ident
 import { requestComplexityLimit } from "../platform/request-complexity";
 import { exportMime } from "../lib/valo-render";
 import { safeAttachmentDisposition } from "../lib/safe-attachment";
+import { consumeQuota, quotaSubjectHash } from "../lib/valo-quota";
+import { setting } from "../platform/settings";
+import { createPurchasedManualTemplateDraft } from "../modules/documents";
 import type { SourceStaffActor } from "../modules/sources";
 import {
   listOwnerGuidance,
@@ -36,6 +40,7 @@ import {
   privateManualFile,
   releasedManualFile,
   purchasedManualFile,
+  purchasedManualPdf,
   retainedDraftStatus,
   loadRetainedDrafts,
 } from "../modules/manual-library";
@@ -54,13 +59,36 @@ function sendManualFile(res: Response, file: Awaited<ReturnType<typeof releasedM
   res.send(file.bytes);
 }
 /** Mounted after workspace identity resolution, on the scoped customer connection. */
-export const premiumManualTemplateRouter = Router().get(
-  "/workspace/manual-premium-templates/:id/download",
-  async (req, res) => {
+export const premiumManualTemplateRouter = Router()
+  .get("/workspace/manual-premium-templates/:id/download", async (req, res) => {
     res.set("Cache-Control", "private, no-store");
     sendManualFile(res, await purchasedManualFile(res.locals.valoActor, uuid.parse(req.params.id)));
-  },
-);
+  })
+  .get("/workspace/manual-premium-templates/:id/files/pdf", async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    const quota = await consumeQuota(
+      "export-create",
+      quotaSubjectHash(setting("SESSION_SECRET"), "user", res.locals.valoActor.identityId),
+    );
+    if (!quota.allowed) {
+      res.setHeader("Retry-After", String(quota.retryAfter));
+      res.status(429).json({
+        error: "Too many files asked for in a short time. Wait a moment and try again.",
+      });
+      return;
+    }
+    sendManualFile(res, await purchasedManualPdf(res.locals.valoActor, uuid.parse(req.params.id)));
+  })
+  .post("/workspace/manual-premium-templates/:id/draft", async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    res
+      .status(201)
+      .json(
+        CreatePremiumManualTemplateDraftResponse.parse(
+          await createPurchasedManualTemplateDraft(res.locals.valoActor, uuid.parse(req.params.id)),
+        ),
+      );
+  });
 export function createManualLibraryRouter(
   authenticate: (req: Request) => Promise<SourceStaffActor> = verifiedStaffSession,
 ) {
