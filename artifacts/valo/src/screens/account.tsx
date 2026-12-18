@@ -314,44 +314,44 @@ export function PrivacyPage() {
       </div>
 
       <PrivacyCases />
-      <section className="mt-10">
-        <h2 className="font-display text-2xl">Support references</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          These are requests that were saved earlier as support messages. They are not the results of a
-          privacy request. A newer request has its history and its result above. An older one listed here has
-          still to be taken up by staff.
-        </p>
-        <div className="mt-4">
-          {account.isLoading ? (
-            <Skel className="h-24" />
-          ) : account.isError ? (
-            <ErrorState error={account.error} onRetry={() => account.refetch()} />
-          ) : account.data && account.data.privacyRequests.length ? (
-            <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
-              {account.data.privacyRequests.map((p) => (
-                <li
-                  key={p.reference}
-                  className="flex flex-wrap items-center justify-between gap-3 p-4"
-                  data-testid={"row-privacy-" + p.reference}
-                >
-                  <div>
-                    <p className="break-words font-medium">{p.request}</p>
-                    <p className="font-mono text-xs text-muted-foreground">
-                      {p.reference} · {formatDateTime(p.createdAt)}
-                    </p>
-                  </div>
-                  <span className="pill pill-ochre">
-                    <span className="dot" />
-                    {p.status === "awaiting_staff" ? "Waiting for staff" : p.status.replace(/_/g, " ")}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">No privacy requests yet.</p>
-          )}
-        </div>
-      </section>
+      {(account.isLoading || account.isError || (account.data?.privacyRequests.length ?? 0) > 0) && (
+        <section className="mt-10">
+          <h2 className="font-display text-2xl">Support references</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            These are requests that were saved earlier as support messages. They are not the results of a
+            privacy request. A newer request has its history and its result above. An older one listed here
+            has still to be taken up by staff.
+          </p>
+          <div className="mt-4">
+            {account.isLoading ? (
+              <Skel className="h-24" />
+            ) : account.isError ? (
+              <ErrorState error={account.error} onRetry={() => account.refetch()} />
+            ) : account.data && account.data.privacyRequests.length ? (
+              <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
+                {account.data.privacyRequests.map((p) => (
+                  <li
+                    key={p.reference}
+                    className="flex flex-wrap items-center justify-between gap-3 p-4"
+                    data-testid={"row-privacy-" + p.reference}
+                  >
+                    <div>
+                      <p className="break-words font-medium">{p.request}</p>
+                      <p className="font-mono text-xs text-muted-foreground">
+                        {p.reference} · {formatDateTime(p.createdAt)}
+                      </p>
+                    </div>
+                    <span className="pill pill-ochre">
+                      <span className="dot" />
+                      {p.status === "awaiting_staff" ? "Waiting for staff" : p.status.replace(/_/g, " ")}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        </section>
+      )}
       <UnsavedNavigationDialog
         open={navigation.blocked}
         busy={req.isPending}

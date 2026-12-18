@@ -3,7 +3,7 @@ import { useGetOrderDisputeInformation, saveOrderDisputeInformation } from "@wor
 import { describeError } from "@/lib/describe-error";
 import { InformationFacts, text, useDisputeDirty, wrapButton } from "./dispute-forms-boundary";
 
-export function CustomerDisputeInformation({ orderId }: { orderId: string }) {
+export function CustomerDisputeInformation({ orderId, test = true }: { orderId: string; test?: boolean }) {
   const q = useGetOrderDisputeInformation(orderId),
     keys = useRef(new Map<string, string>());
   const [disputeId, setDispute] = useState(""),
@@ -52,7 +52,8 @@ export function CustomerDisputeInformation({ orderId }: { orderId: string }) {
               serviceDetails: details.trim(),
               ...(address.trim() ? { deliveryAddress: address.trim() } : {}),
               ...(date ? { deliveryDate: date } : {}),
-              consentVersion: "test-dispute-information-v1" as const,
+              consentVersion: (test ? "test-dispute-information-v1" : "dispute-information-v1") as
+                "test-dispute-information-v1" | "dispute-information-v1",
             };
             const fingerprint = JSON.stringify(input);
             if (!keys.current.has(fingerprint)) keys.current.set(fingerprint, crypto.randomUUID());

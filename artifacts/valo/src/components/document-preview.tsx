@@ -171,33 +171,50 @@ export function DocPreview({
               >
                 <table
                   className={cn(
-                    "w-full table-fixed border-collapse font-sans text-sm",
+                    "w-full border-collapse font-sans text-sm",
                     b.rows[0]?.length === 2 ? "min-w-[13rem]" : "min-w-[30rem]",
                   )}
                 >
                   {b.headerRows && b.rows.length > 0 && (
                     <thead>
                       <tr>
-                        {b.rows[0]!.map((c, j) => (
-                          <th
-                            key={j}
-                            scope="col"
-                            className="border border-border bg-sidebar px-2.5 py-1.5 text-left font-semibold"
-                          >
-                            <Marked pieces={cells?.[0]?.[j]} text={c} />
-                          </th>
-                        ))}
+                        {b.rows[0]!.map((c, j) => {
+                          const numericCol = b.rows
+                            .slice(1)
+                            .some((row) => /^[-−]?₦?\d[\d,]*(\.\d+)?%?$/.test((row[j] ?? "").trim()));
+                          return (
+                            <th
+                              key={j}
+                              scope="col"
+                              className={cn(
+                                "border border-border bg-sidebar px-2.5 py-1.5 font-semibold",
+                                numericCol ? "whitespace-nowrap text-right" : "text-left",
+                              )}
+                            >
+                              <Marked pieces={cells?.[0]?.[j]} text={c} />
+                            </th>
+                          );
+                        })}
                       </tr>
                     </thead>
                   )}
                   <tbody>
                     {(b.headerRows ? b.rows.slice(1) : b.rows).map((r, i) => (
                       <tr key={i}>
-                        {r.map((c, j) => (
-                          <td key={j} className="border border-border px-2.5 py-1.5">
-                            <Marked pieces={cells?.[b.headerRows ? i + 1 : i]?.[j]} text={c} />
-                          </td>
-                        ))}
+                        {r.map((c, j) => {
+                          const isNumeric = /^[-−]?₦?\d[\d,]*(\.\d+)?%?$/.test(c.trim());
+                          return (
+                            <td
+                              key={j}
+                              className={cn(
+                                "border border-border px-2.5 py-1.5 align-top",
+                                isNumeric && "whitespace-nowrap text-right tabular-nums",
+                              )}
+                            >
+                              <Marked pieces={cells?.[b.headerRows ? i + 1 : i]?.[j]} text={c} />
+                            </td>
+                          );
+                        })}
                       </tr>
                     ))}
                   </tbody>

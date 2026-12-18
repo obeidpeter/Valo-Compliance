@@ -4,6 +4,7 @@ import type { BusinessPayment, BusinessSale, SalesBook, SalesChange } from "@wor
 import { hasCashPayment, paymentBreakdown, paymentTotals, saleBalance } from "@workspace/valo-core/sales";
 import { lineTotal } from "@workspace/valo-core/money";
 import { formatNaira, formatDay, lagosToday } from "@/lib/format";
+import { useToast } from "@/hooks/use-toast";
 import { downloadCsv, PAYMENT_METHOD_LABELS, paymentsToCsv, salesToCsv } from "@/lib/sales-csv";
 import { ReviewMessage } from "./review-message";
 import { verbs } from "./sales-forms";
@@ -98,6 +99,7 @@ export function SalesRecords({
   resume: string;
   visible?: boolean;
 }) {
+  const { toast } = useToast();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<string>(initialFilter);
   const today = lagosToday();
@@ -205,7 +207,10 @@ export function SalesRecords({
             <button
               type="button"
               className="btn btn-ghost btn-sm min-h-11"
-              onClick={() => downloadCsv(`valo-sales-${today}.csv`, salesToCsv(book, today))}
+              onClick={() => {
+                downloadCsv(`valo-sales-${today}.csv`, salesToCsv(book, today));
+                toast({ title: "Sales CSV downloaded" });
+              }}
             >
               Export sales CSV
             </button>
@@ -213,7 +218,10 @@ export function SalesRecords({
               <button
                 type="button"
                 className="btn btn-ghost btn-sm min-h-11"
-                onClick={() => downloadCsv(`valo-payments-${today}.csv`, paymentsToCsv(book))}
+                onClick={() => {
+                  downloadCsv(`valo-payments-${today}.csv`, paymentsToCsv(book));
+                  toast({ title: "Payments & WHT CSV downloaded" });
+                }}
               >
                 Export payments & WHT CSV
               </button>
@@ -239,7 +247,20 @@ export function SalesRecords({
           </button>
         </div>
       ) : !rows.length ? (
-        <p role="status">No sales match this view.</p>
+        <div className="surface p-5 text-sm text-muted-foreground" role="status">
+          <p>No sales match this view.</p>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm mt-3"
+            onClick={() => {
+              setSearch("");
+              setFilter("all");
+              page.reset();
+            }}
+          >
+            Show all sales
+          </button>
+        </div>
       ) : null}
       {page.controls}
       <div className="grid gap-3">

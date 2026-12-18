@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, Circle, Download, Printer, RotateCcw, Share2 } from "lucide-react";
+import { Check, Circle, Download, Loader2, Printer, RotateCcw, Share2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getListWorkspaceExportsQueryKey,
@@ -31,9 +31,19 @@ const FAILURES: Record<string, string> = {
   WORD_FILE_CHECK_FAILED:
     "This Word file did not pass Valo's check that Word can open it, so it was not kept. You can still make the PDF of the same version.",
   RENDER_OR_STORAGE_UNAVAILABLE: "The file could not be made just now. Try again in a moment.",
+  EXPORT_WORKER_INTERRUPTED:
+    "File generation was interrupted before it finished. Try again to make this file.",
+  EXPORT_VERSION_OR_RETRY_LIMIT:
+    "This file reached the automatic retry limit or an older renderer version. Create a fresh file from your current saved version above.",
   DOCUMENT_INCOMPLETE:
     "This saved version is not complete, so its file can only be a marked draft. Give what Still needed lists and save, or make a marked draft.",
 };
+const TERMINAL_EXPORT_ERRORS = new Set([
+  "EXPORT_SIZE_LIMIT",
+  "DOCUMENT_INCOMPLETE",
+  "WORD_FILE_CHECK_FAILED",
+  "EXPORT_VERSION_OR_RETRY_LIMIT",
+]);
 
 function ExportButton({
   documentId,
@@ -71,7 +81,11 @@ function ExportButton({
         }
         data-testid={(finished ? "button-finished-" : "button-draft-") + format}
       >
-        <Download className="h-4 w-4" aria-hidden="true" />
+        {create.isPending ? (
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        ) : (
+          <Download className="h-4 w-4" aria-hidden="true" />
+        )}
         {create.isPending
           ? "Preparing file…"
           : finished
@@ -124,6 +138,7 @@ export function DocumentExports({
   const [acknowledged, setAcknowledged] = useState(false);
   const [canShare, setCanShare] = useState(false);
   const [sharingId, setSharingId] = useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [shareNote, setShareNote] = useState("");
   const [downloadError, setDownloadError] = useState<string | null>(null);
   useEffect(() => {
@@ -216,7 +231,7 @@ export function DocumentExports({
             onCreated={refreshExports}
           />
         ))}
-        {!(paused && finishedFile === "complete") && printPreview}
+        {finishedFile !== "complete" && printPreview}
       </div>
     </>
   );
@@ -305,7 +320,7 @@ export function DocumentExports({
                   onCreated={refreshExports}
                 />
               ))}
-              {paused && printPreview}
+              {printPreview}
             </div>
           </>
         ) : (
@@ -402,6 +417,12 @@ export function DocumentExports({
             <div className="min-w-0">
               <p className="text-sm leading-loose font-medium">
                 {job.finished ? "Finished" : "Draft"} {FILE_FORMAT_NAMES[job.format]} · version {job.revision}
+                {job.revision < revisionNumber && (
+                  <>
+                    {" "}
+                    <span className="pill pill-ink">Earlier version</span>
+                  </>
+                )}
                 {" · "}
                 <span
                   className={cn(
@@ -409,6 +430,9 @@ export function DocumentExports({
                     job.downloadUrl ? "pill-forest" : job.status === "failed" ? "pill-ochre" : "pill-ink",
                   )}
                 >
+                  {!paused && ["queued", "running", "retrying"].includes(job.status) && (
+                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                  )}
                   {paused && ["queued", "running", "retrying"].includes(job.status)
                     ? "preparation paused"
                     : job.errorCode === "EXPORT_EXPIRED"
@@ -446,19 +470,29 @@ export function DocumentExports({
                 <a
                   href={job.downloadUrl}
                   className="btn btn-primary btn-sm"
+                  aria-busy={downloadingId === job.id || undefined}
                   onClick={(e) => {
                     e.preventDefault();
+                    if (downloadingId) return;
                     setDownloadError(null);
+                    setDownloadingId(job.id);
                     void downloadAuthenticatedFile(
                       job.downloadUrl!,
                       exportFileName(`${documentTitle}-v${job.revision}`, job.format),
                     ).then((outcome) => {
+                      setDownloadingId(null);
                       if (!outcome.ok) setDownloadError(outcome.message);
                     });
                   }}
                 >
-                  <Download className="h-4 w-4" aria-hidden="true" />
-                  Download the {FILE_FORMAT_NAMES[job.format]} file
+                  {downloadingId === job.id ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Download className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  {downloadingId === job.id
+                    ? "Downloading…"
+                    : `Download the ${FILE_FORMAT_NAMES[job.format]} file`}
                 </a>
                 {canShare && (
                   <button
@@ -480,7 +514,7 @@ export function DocumentExports({
                 )}
               </div>
             )}
-            {job.status === "failed" && (
+            {job.status === "failed" && (!job.errorCode || !TERMINAL_EXPORT_ERRORS.has(job.errorCode)) && (
               <button
                 className="btn btn-ghost btn-sm"
                 disabled={retry.isPending}

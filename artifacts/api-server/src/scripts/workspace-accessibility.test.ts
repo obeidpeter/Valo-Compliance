@@ -4958,9 +4958,7 @@ test("signed in, the support page says its list of requests is loading, says whe
       assert.equal(await requests.getByTestId("status-error").count(), 0, "no error while the list is read");
       assert.deepEqual((await wcagFailures(page)).failures, [], "/support while its list is read");
       release();
-      await expect(requests).toContainText(
-        "No requests on this page. To make one, use the form above, then refresh this list.",
-      );
+      await expect(requests).toContainText("No requests on this page. To make one, use the form above.");
       await expect(loading).toHaveCount(0);
       await expect(requests.getByRole("button", { name: "Refresh requests" })).toBeEnabled();
       assert.deepEqual(await phoneProblems(page, "/support with no requests"), []);
@@ -6001,6 +5999,7 @@ test("in a launched production a live order's refund is asked for under the vers
   const { page, errors, unknown, close } = await phone("/workspace/purchases", live);
   try {
     await ready(page);
+    await page.getByText("Request a refund", { exact: true }).click();
     const accepting = (n: number) =>
       page.getByRole("checkbox", {
         name: `I accept Valo's refund policy, version synthetic-refunds-${n}, for this request.`,
@@ -6723,7 +6722,7 @@ test("the messages screen says in plain words what has happened to each message 
       await expect(row(page, 1)).toContainText("The receipt itself is on your Purchases page.");
       await expect(row(page, 1).getByRole("link", { name: "Go to Purchases" })).toHaveAttribute(
         "href",
-        "/workspace/purchases",
+        "/workspace/purchases#order-00000000-0000-4000-8000-00000000a101",
       );
       await expect(row(page, 1).locator(".pill")).toHaveText("On hold");
       // A message Valo only recorded: nothing was emailed, and it is not called accepted, sent or tried.
@@ -7807,7 +7806,7 @@ test("a saved result whose rule changed since says so above it and under that ru
     );
     await expect(notice.getByRole("link", { name: "Check again" })).toHaveAttribute(
       "href",
-      "/workspace/checker",
+      `/workspace/checker?fromAssessment=${ASSESSMENT}`,
     );
     await expect(page.getByTestId(`changed-${item.ruleId}`)).toHaveText(
       `Version ${item.ruleVersion + 1} of this rule was published on 20 Nov 2026. What changed: Synthetic change: the next version restates the synthetic provision.`,

@@ -1,4 +1,5 @@
 import type { CanonicalDocument } from "@workspace/api-client-react";
+import { STATIONERY_COLOUR_LABELS, STATIONERY_LAYOUT_LABELS } from "@/components/letterhead";
 import { FIELD_LABELS } from "./api";
 import { documentAnswers } from "./form-view";
 import { formatDay, formatNaira } from "./format";
@@ -48,14 +49,30 @@ function tableSubtotalKobo(rows: readonly Record<string, string>[]): string | nu
 function describeFormatting(formatting: CanonicalDocument["formatting"]): string {
   const parts = [formatting.font === "serif" ? "Classic (serif)" : "Plain (sans)"];
   if (formatting.stationery) {
-    parts.push(
-      `Letterhead: ${formatting.stationery.layout}, ${formatting.stationery.colour}` +
-        (formatting.stationery.heading ? ` (${formatting.stationery.heading})` : ""),
-    );
+    const st = formatting.stationery;
+    const layout = STATIONERY_LAYOUT_LABELS[st.layout] ?? st.layout;
+    const colour = STATIONERY_COLOUR_LABELS[st.colour] ?? st.colour;
+    const details = [
+      st.heading.trim(),
+      st.address.trim() ? "address" : "",
+      st.phone?.trim() ? "phone" : "",
+      st.email?.trim() ? "email" : "",
+      st.registrationNumber?.trim() ? `RC ${st.registrationNumber.trim()}` : "",
+      st.taxId?.trim() ? `TIN ${st.taxId.trim()}` : "",
+      st.bankInstructions?.trim() ? "bank details" : "",
+      st.logoRgb ? "logo" : "",
+      st.signatory.trim() ? `sign-off (${st.signatory.trim()})` : "",
+    ].filter(Boolean);
+    parts.push(`Letterhead: ${layout}, ${colour}` + (details.length ? ` (${details.join(", ")})` : ""));
   } else {
     parts.push(formatting.accent === "forest" ? "Green accent" : "Dark grey accent");
   }
   return parts.join(" · ");
+}
+
+function selectLabel(options: readonly { value: string; label: string }[] | undefined, raw: string): string {
+  if (!raw) return "Blank";
+  return options?.find((o) => o.value === raw)?.label ?? raw;
 }
 
 /**
@@ -92,6 +109,14 @@ export function summarizeDocumentDiff(
       const a = (olderGuided.value.values[field.id] ?? "").trim();
       const b = (currentGuided.value.values[field.id] ?? "").trim();
       if (a === b) continue;
+      if (field.type === "select") {
+        changes.push({
+          label: askedAs(field),
+          olderValue: selectLabel(field.options, a),
+          currentValue: selectLabel(field.options, b),
+        });
+        continue;
+      }
       const kind = field.type === "money_kobo" ? "money" : field.type === "date" ? "date" : "text";
       changes.push({
         label: askedAs(field),
@@ -158,10 +183,24 @@ export function summarizeDocumentDiff(
   }
 
   if (JSON.stringify(older.content.blocks) !== JSON.stringify(current.content.blocks)) {
+    const firstDiffIdx = Math.max(older.content.blocks.length, current.content.blocks.length);
+    let oldPreview = `${older.content.blocks.length} ${older.content.blocks.length === 1 ? "block" : "blocks"}`;
+    let curPreview = `${current.content.blocks.length} ${current.content.blocks.length === 1 ? "block" : "blocks"}`;
+    if (older.content.blocks.length === current.content.blocks.length) {
+      for (let i = 0; i < firstDiffIdx; i++) {
+        const ob = older.content.blocks[i];
+        const cb = current.content.blocks[i];
+        if (JSON.stringify(ob) !== JSON.stringify(cb)) {
+          oldPreview = displayOrBlank(ob?.type === "table" ? `${ob.rows.length} table rows` : ob?.text);
+          curPreview = displayOrBlank(cb?.type === "table" ? `${cb.rows.length} table rows` : cb?.text);
+          break;
+        }
+      }
+    }
     changes.push({
       label: "Body sections",
-      olderValue: `${older.content.blocks.length} ${older.content.blocks.length === 1 ? "block" : "blocks"}`,
-      currentValue: `${current.content.blocks.length} ${current.content.blocks.length === 1 ? "block" : "blocks"}`,
+      olderValue: oldPreview,
+      currentValue: curPreview,
     });
   }
 

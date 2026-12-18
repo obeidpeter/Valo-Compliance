@@ -6,10 +6,12 @@ import {
   CreateCommerceOrderResponse,
   StartCommerceCheckoutResponse,
   RefreshCommerceOrderResponse,
+  CancelCommerceOrderResponse,
   GetCommerceReceiptResponse,
   RequestCommerceRefundResponse,
   StartCommerceCheckoutBody,
   RefreshCommerceOrderBody,
+  CancelCommerceOrderBody,
 } from "@workspace/api-zod";
 import * as commerce from "../modules/commerce";
 import { consumeQuota, quotaSubjectHash } from "../lib/valo-quota";
@@ -46,6 +48,12 @@ commerceRouter.post("/workspace/orders/:id/refresh", async (req, res) => {
   RefreshCommerceOrderBody.strict().parse(req.body);
   res.json(
     RefreshCommerceOrderResponse.parse(await commerce.refreshOrder(res.locals.valoActor, id(req.params.id))),
+  );
+});
+commerceRouter.post("/workspace/orders/:id/cancel", async (req, res) => {
+  CancelCommerceOrderBody.strict().parse(req.body);
+  res.json(
+    CancelCommerceOrderResponse.parse(await commerce.cancelOrder(res.locals.valoActor, id(req.params.id))),
   );
 });
 commerceRouter.get("/workspace/orders/:id/receipt", async (req, res) => {

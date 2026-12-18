@@ -114,7 +114,10 @@ export async function source(
           ),
         )
     : [];
-  if (informationId && (!record || record.consentVersion !== "test-dispute-information-v1"))
+  if (
+    informationId &&
+    (!record || !["test-dispute-information-v1", "dispute-information-v1"].includes(record.consentVersion))
+  )
     throw new ValoProblem(404, "Consented customer financial information not found for this dispute.");
   const hash = digest({
     disputeId,

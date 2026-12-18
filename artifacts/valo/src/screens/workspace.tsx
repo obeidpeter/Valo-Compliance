@@ -455,7 +455,17 @@ export default function WorkspaceHome() {
               <h2 id="home-requirements-title" className="eyebrow">
                 Requirements
               </h2>
-              {latestResult ? (
+              {assessments.isLoading ? (
+                <Skel className="mt-3 h-14" />
+              ) : assessments.isError ? (
+                <div className="mt-3">
+                  <ErrorState
+                    error={assessments.error}
+                    title="Saved results could not be loaded"
+                    onRetry={() => void assessments.refetch()}
+                  />
+                </div>
+              ) : latestResult ? (
                 <div className="mt-3 grid gap-2 text-sm">
                   <p className="text-muted-foreground">
                     Last checked{" "}
@@ -472,11 +482,19 @@ export default function WorkspaceHome() {
                   )}
                   {recheck && (
                     <p
-                      className="rounded-xl border border-[hsl(var(--ochre-border))] bg-[hsl(var(--ochre-soft))] px-3 py-2 text-xs text-[hsl(var(--ochre-foreground))]"
+                      className={cn(
+                        "text-xs",
+                        attentionItems.some((item) => item.id === "stale-check")
+                          ? "text-muted-foreground"
+                          : "rounded-xl border border-[hsl(var(--ochre-border))] bg-[hsl(var(--ochre-soft))] px-3 py-2 text-[hsl(var(--ochre-foreground))]",
+                      )}
                       data-testid="status-profile-changed-since-check"
                     >
                       Your business profile has changed since this saved result.{" "}
-                      <Link href={recheckHref(recheck)} className="font-medium underline underline-offset-4">
+                      <Link
+                        href={recheckHref(recheck)}
+                        className="font-medium text-foreground underline underline-offset-4"
+                      >
                         {recheckWords(recheck).action}
                       </Link>
                       .

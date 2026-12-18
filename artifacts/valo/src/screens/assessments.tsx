@@ -313,7 +313,8 @@ export function AssessmentDetail({ id }: { id: string }) {
 
   if (a.isLoading)
     return (
-      <div className="mx-auto max-w-5xl px-5 py-12">
+      <div className="mx-auto max-w-5xl px-5 py-12 lg:px-8">
+        <WorkspaceNav />
         <Skel className="h-10 w-60" />
         <Skel className="mt-6 h-96" />
       </div>
@@ -425,7 +426,7 @@ export function AssessmentDetail({ id }: { id: string }) {
           >
             <p>This result is kept as it was saved. Each changed rule says what changed below it.</p>
             <Link
-              href="/workspace/checker"
+              href={"/workspace/checker?fromAssessment=" + encodeURIComponent(s.id)}
               className="btn btn-ink btn-sm mt-3"
               data-testid="link-recheck-changed-rules"
             >
@@ -493,14 +494,13 @@ export function AssessmentDetail({ id }: { id: string }) {
                 </div>
               );
             }}
-          />
-          {taskFor &&
-            (() => {
-              const it = s.result.items.find((i) => i.ruleId === taskFor);
-              return it && canCreateSourceTask(it) ? (
+            // oxlint-disable-next-line react/no-unstable-nested-components -- a render function the list calls, not a component
+            itemPanel={(it) =>
+              taskFor === it.ruleId && canCreateSourceTask(it) ? (
                 <TaskFromItem key={it.ruleId} assessmentId={s.id} item={it} onDone={() => setTaskFor(null)} />
-              ) : null;
-            })()}
+              ) : null
+            }
+          />
         </div>
         <aside className="grid h-fit gap-4">
           <details className="surface p-5" open>

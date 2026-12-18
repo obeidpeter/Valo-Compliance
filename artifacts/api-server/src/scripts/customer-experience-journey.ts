@@ -846,6 +846,7 @@ try {
       fullPage: true,
     });
     await card.getByRole("button", { name: "Cancel before work begins", exact: true }).click();
+    await page!.getByTestId("dialog-privacy-cancel").getByTestId("button-confirm").click();
     await expect(card.locator("strong").first()).toHaveText("Cancelled");
     await page!.reload();
     await reflow();

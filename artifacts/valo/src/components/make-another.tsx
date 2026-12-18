@@ -139,57 +139,61 @@ export function MakeAnother({
           saved.content.blocks.some((b) => b.id === "valo-guided-v1:TPL-03:form")) &&
           " Enter the payment again for a new receipt."}
       </p>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          disabled={unsaved || pending}
-          onClick={() => {
-            if (formStart) launchForm("copy", anotherTitle(saved), formStart, true);
-            else if (start) launch("copy", anotherTitle(saved), start);
-          }}
-          data-testid="button-make-another"
-        >
-          {pendingAction === "copy" && pending ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <CopyPlus className="h-4 w-4" aria-hidden="true" />
-          )}
-          Make another like this
-        </button>
-        {conversions.map((conv) => (
+      <div className="mt-4 grid gap-3">
+        <div>
           <button
-            key={conv.targetId}
             type="button"
-            className="btn btn-primary btn-sm"
+            className="btn btn-ghost btn-sm"
             disabled={unsaved || pending}
-            title={conv.description}
             onClick={() => {
-              const hasTargetV2 = Boolean(
-                formTemplates.data?.templates.some((t) => t.templateId === conv.targetId),
-              );
-              if (hasTargetV2) {
-                const v2 = convertGuidedFormAnswers(saved.content, conv.targetId);
-                if (v2) {
-                  launchForm(conv.targetId, v2.title, v2.formAnswers, false);
-                  return;
-                }
-              }
-              const converted = convertGuidedDocument(saved.content, conv.targetId);
-              if (converted) launch(conv.targetId, converted.title, converted.content);
+              if (formStart) launchForm("copy", anotherTitle(saved), formStart, true);
+              else if (start) launch("copy", anotherTitle(saved), start);
             }}
-            data-testid={"button-convert-" + conv.targetId}
+            data-testid="button-make-another"
           >
-            {pendingAction === conv.targetId && pending ? (
+            {pendingAction === "copy" && pending ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             ) : (
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              <CopyPlus className="h-4 w-4" aria-hidden="true" />
             )}
-            {conv.label}
+            Make another like this
           </button>
+        </div>
+        {conversions.map((conv) => (
+          <div key={conv.targetId} className="grid gap-1 border-t border-border/60 pt-3">
+            <div>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={unsaved || pending}
+                onClick={() => {
+                  const hasTargetV2 = Boolean(
+                    formTemplates.data?.templates.some((t) => t.templateId === conv.targetId),
+                  );
+                  if (hasTargetV2) {
+                    const v2 = convertGuidedFormAnswers(saved.content, conv.targetId);
+                    if (v2) {
+                      launchForm(conv.targetId, v2.title, v2.formAnswers, false);
+                      return;
+                    }
+                  }
+                  const converted = convertGuidedDocument(saved.content, conv.targetId);
+                  if (converted) launch(conv.targetId, converted.title, converted.content);
+                }}
+                data-testid={"button-convert-" + conv.targetId}
+              >
+                {pendingAction === conv.targetId && pending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                )}
+                {conv.label}
+              </button>
+            </div>
+            <p className="hint !mt-0">{conv.description}</p>
+          </div>
         ))}
       </div>
-      {conversions.length > 0 && <p className="hint mt-2">{conversions[0]!.description}</p>}
       {unsaved && (
         <p role="status" className="hint flex flex-wrap items-center gap-2">
           <span>Save your changes first.</span>

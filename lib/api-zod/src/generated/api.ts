@@ -2270,6 +2270,73 @@ export const RefreshCommerceOrderResponse = zod.object({
 })
 
 
+export const CancelCommerceOrderParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const CancelCommerceOrderBody = zod.object({
+
+})
+
+export const cancelCommerceOrderResponseVatOneBasisPointsMax = 10000;
+
+export const cancelCommerceOrderResponseVatOneVatKoboMin = 0;
+
+export const cancelCommerceOrderResponseVatOneWithoutVatKoboMin = 0;
+
+export const cancelCommerceOrderResponseEditionsMax = 10;
+
+
+
+export const CancelCommerceOrderResponse = zod.object({
+  "id": zod.string(),
+  "reference": zod.string(),
+  "offerId": zod.uuid().optional().describe('The template price or bundle version chosen for this order.'),
+  "title": zod.string(),
+  "amountKobo": zod.int(),
+  "currency": zod.string(),
+  "status": zod.enum(['created', 'pending', 'abandoned', 'failed', 'verified_success', 'needs_review', 'reversed']),
+  "createdAt": zod.string(),
+  "lastCheckedAt": zod.string().nullable(),
+  "licenceVersion": zod.string(),
+  "licenceText": zod.string(),
+  "taxTreatment": zod.string(),
+  "vat": zod.union([zod.object({
+  "basisPoints": zod.int().min(1).max(cancelCommerceOrderResponseVatOneBasisPointsMax).describe('The rate in basis points: 750 is 7.5%'),
+  "vatKobo": zod.int().min(cancelCommerceOrderResponseVatOneVatKoboMin),
+  "withoutVatKobo": zod.int().min(cancelCommerceOrderResponseVatOneWithoutVatKoboMin)
+}).describe('The VAT an amount includes, worked out once in kobo from its rate, half a kobo up, and the amount without it (docs/architecture/live-payments.md, slice 2b)'),zod.null()]).describe('The VAT the amount includes and the amount without it, or null when it includes none'),
+  "contentVersionId": zod.string().nullable().describe('The edition a template\'s order buys; none for a bundle\'s order'),
+  "editions": zod.array(zod.object({
+  "contentVersionId": zod.string(),
+  "title": zod.string()
+})).min(1).max(cancelCommerceOrderResponseEditionsMax).describe('Each edition the order grants, with the title it copied: one for a template\'s order, one for each of a bundle\'s templates.'),
+  "carriesToLaterEditions": zod.boolean().describe('The access rule the order recorded when it was made, and keeps: whether the purchase carries to its template\'s later editions. An order made before the rule had a record carries.'),
+  "refundStatus": zod.string().nullable(),
+  "receiptReference": zod.string().nullable(),
+  "refunds": zod.array(zod.object({
+  "id": zod.string(),
+  "orderId": zod.string(),
+  "amountKobo": zod.int().nullable(),
+  "status": zod.string(),
+  "reference": zod.string(),
+  "reason": zod.string(),
+  "decisionReason": zod.string().nullable(),
+  "policyVersion": zod.string(),
+  "version": zod.int(),
+  "attempts": zod.int(),
+  "createdAt": zod.string(),
+  "checkedAt": zod.string().nullable(),
+  "completedAt": zod.string().nullable(),
+  "failure": zod.string().nullable()
+})),
+  "refundableKobo": zod.int(),
+  "refundedKobo": zod.int(),
+  "refundPolicy": zod.string(),
+  "disputeStatus": zod.string().nullable()
+})
+
+
 export const GetCommerceReceiptParams = zod.object({
   "id": zod.uuid()
 })
@@ -2403,7 +2470,7 @@ export const SaveOrderDisputeInformationBody = zod.object({
   "serviceDetails": zod.string().min(saveOrderDisputeInformationBodyServiceDetailsMin).max(saveOrderDisputeInformationBodyServiceDetailsMax),
   "deliveryAddress": zod.string().max(saveOrderDisputeInformationBodyDeliveryAddressMax).optional(),
   "deliveryDate": zod.coerce.date().optional(),
-  "consentVersion": zod.enum(['test-dispute-information-v1'])
+  "consentVersion": zod.enum(['test-dispute-information-v1', 'dispute-information-v1'])
 })
 
 export const SaveOrderDisputeInformationResponse = zod.object({

@@ -1,6 +1,13 @@
-import { useRef, useState } from "react";
+import { useContext, useRef, useState } from "react";
+import { navigate } from "wouter/use-browser-location";
+import { QueryClientContext } from "@tanstack/react-query";
 import { Download, FilePlus2, Loader2, Search } from "lucide-react";
-import { createPremiumManualTemplateDraft, type OwnedCheckoutDownload } from "@workspace/api-client-react";
+import {
+  createPremiumManualTemplateDraft,
+  getGetWorkspaceQueryKey,
+  getListDocumentsQueryKey,
+  type OwnedCheckoutDownload,
+} from "@workspace/api-client-react";
 import { describeError } from "@/lib/describe-error";
 import { downloadAuthenticatedFile } from "@/lib/download-file";
 import { formatCount } from "@/lib/format";
@@ -83,7 +90,14 @@ function OwnedDownloads({ file, checkout = false }: { file: OwnedCheckoutDownloa
   );
 }
 
-function EditableCopyButton({ file }: { file: OwnedCheckoutDownload }) {
+export function EditableCopyButton({
+  file,
+  size = "default",
+}: {
+  file: OwnedCheckoutDownload;
+  size?: "default" | "sm";
+}) {
+  const qc = useContext(QueryClientContext);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const prefix = "/api/workspace/manual-premium-templates/";
@@ -100,7 +114,9 @@ function EditableCopyButton({ file }: { file: OwnedCheckoutDownload }) {
     setError(null);
     try {
       const doc = await createPremiumManualTemplateDraft(targetEdition);
-      window.location.assign(`${basePath}/workspace/documents/${encodeURIComponent(doc.id)}`);
+      void qc?.invalidateQueries({ queryKey: getListDocumentsQueryKey() });
+      void qc?.invalidateQueries({ queryKey: getGetWorkspaceQueryKey() });
+      navigate(`${basePath}/workspace/documents/${encodeURIComponent(doc.id)}`);
     } catch (e) {
       setError(describeError(e).message);
     } finally {
@@ -112,7 +128,7 @@ function EditableCopyButton({ file }: { file: OwnedCheckoutDownload }) {
     <>
       <button
         type="button"
-        className="btn btn-secondary"
+        className={size === "sm" ? "btn btn-secondary btn-sm" : "btn btn-secondary"}
         disabled={busy}
         onClick={() => void makeCopy()}
         data-testid={"button-make-copy-" + file.edition}

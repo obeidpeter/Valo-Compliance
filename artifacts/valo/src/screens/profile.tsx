@@ -22,6 +22,7 @@ import { useOnlineStatus } from "@/hooks/use-online-status";
 import { useAccountEpoch } from "@/components/account-epoch-context";
 import { ErrorState, Notice, Skel } from "@/components/states";
 import { describeError } from "@/lib/describe-error";
+import { lagosToday } from "@/lib/format";
 import { valueLabel } from "@/lib/checker";
 import { profileFromAssessmentFacts } from "@/lib/profile-prefill";
 import { Breadcrumbs } from "@/components/breadcrumbs";
@@ -204,13 +205,15 @@ export default function ProfilePage() {
 
   if (ws.isLoading)
     return (
-      <div className="mx-auto max-w-3xl px-5 py-12">
+      <div className="mx-auto max-w-3xl px-5 py-12 lg:px-8">
+        <WorkspaceNav />
         <Skel className="h-[32rem]" />
       </div>
     );
   if (ws.isError)
     return (
-      <div className="mx-auto max-w-3xl px-5 py-12">
+      <div className="mx-auto max-w-3xl px-5 py-12 lg:px-8">
+        <WorkspaceNav />
         <ErrorState error={ws.error} onRetry={() => ws.refetch()} />
       </div>
     );
@@ -254,6 +257,22 @@ export default function ProfilePage() {
       {!online && (
         <Notice className="mt-6" title="You are offline">
           Keep filling out this form — your answers stay in this tab until you are back online to save.
+        </Notice>
+      )}
+      {fromAssessmentId && sourceCheck.isLoading && prefilledCount === 0 && (
+        <p role="status" className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          Loading answers from your saved check…
+        </p>
+      )}
+      {fromAssessmentId && sourceCheck.isError && prefilledCount === 0 && (
+        <Notice className="mt-6" title="Could not load that saved check">
+          {describeError(sourceCheck.error).message} You can try again or fill in your profile below.
+          <div className="mt-3">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void sourceCheck.refetch()}>
+              Try again
+            </button>
+          </div>
         </Notice>
       )}
       {prefilledCount > 0 && (
@@ -435,7 +454,7 @@ export default function ProfilePage() {
                   onChange={(e) =>
                     set(
                       "turnoverYear",
-                      e.target.value === "unknown" ? "unknown" : String(new Date().getFullYear() - 1),
+                      e.target.value === "unknown" ? "unknown" : String(Number(lagosToday().slice(0, 4)) - 1),
                     )
                   }
                   data-testid="select-year-mode"
@@ -549,7 +568,7 @@ export default function ProfilePage() {
           <button
             type="submit"
             className="btn btn-primary"
-            disabled={save.isPending}
+            disabled={save.isPending || conflict || !online}
             data-testid="button-save-profile"
           >
             {save.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />} Save profile

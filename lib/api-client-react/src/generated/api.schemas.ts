@@ -2211,6 +2211,7 @@ export type DisputeInformationInputConsentVersion = typeof DisputeInformationInp
 
 export const DisputeInformationInputConsentVersion = {
   'test-dispute-information-v1': 'test-dispute-information-v1',
+  'dispute-information-v1': 'dispute-information-v1',
 } as const;
 
 export interface DisputeInformationInput {

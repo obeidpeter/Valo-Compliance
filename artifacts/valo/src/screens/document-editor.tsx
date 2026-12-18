@@ -2,12 +2,15 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { Link } from "wouter";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
+  Archive,
+  ArchiveRestore,
   Check,
   Columns2,
   Copy,
   CopyPlus,
   Download,
   List,
+  Loader2,
   Pilcrow,
   Printer,
   Redo2,
@@ -17,16 +20,20 @@ import {
   Undo2,
 } from "lucide-react";
 import {
+  useArchiveDocument,
   useGetDocument,
   getDocument,
   useGetDocumentForm,
   getGetDocumentFormQueryKey,
+  getGetWorkspaceQueryKey,
   useListDocumentRevisions,
   useListDocuments,
+  useRestoreDocument,
   useSaveDocument,
   getGetDocumentQueryKey,
   getListDocumentRevisionsQueryKey,
   getListDocumentsQueryKey,
+  getSearchDocumentsQueryKey,
   type BusinessDocument,
   type CanonicalDocument,
   type DocumentBlock,
@@ -142,6 +149,9 @@ export default function DocumentEditor({ id }: { id: string }) {
     }
   }, [formWording.data]);
   const saveMut = useSaveDocument();
+  const archiveMut = useArchiveDocument();
+  const restoreMut = useRestoreDocument();
+  const [archiveError, setArchiveError] = useState("");
   const mutateRef = useRef(saveMut.mutate);
   mutateRef.current = saveMut.mutate;
 
@@ -338,11 +348,19 @@ export default function DocumentEditor({ id }: { id: string }) {
           const listKey = getListDocumentsQueryKey();
           const existingList = qc.getQueryData<BusinessDocument[]>(listKey);
           if (existingList) {
-            qc.setQueryData<BusinessDocument[]>(listKey, [
-              d,
-              ...existingList.filter((item) => item.id !== d.id),
-            ]);
+            if (d.archivedAt) {
+              qc.setQueryData<BusinessDocument[]>(
+                listKey,
+                existingList.filter((item) => item.id !== d.id),
+              );
+            } else {
+              qc.setQueryData<BusinessDocument[]>(listKey, [
+                d,
+                ...existingList.filter((item) => item.id !== d.id),
+              ]);
+            }
           }
+          void qc.invalidateQueries({ queryKey: getSearchDocumentsQueryKey() });
           if (outcome === "dirty") {
             setState("dirty");
             timer.current = setTimeout(doSaveRef.current, AUTOSAVE_MS);
@@ -876,7 +894,7 @@ export default function DocumentEditor({ id }: { id: string }) {
 
       <p className="no-print mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
         <span className="pill pill-ink" data-testid="status-doc">
-          Draft
+          {saved.archivedAt ? "Archived" : "Draft"}
         </span>
         {memoizedFinishedFile === "complete" && (
           <span className="pill pill-forest" data-testid="status-doc-ready">
@@ -884,7 +902,58 @@ export default function DocumentEditor({ id }: { id: string }) {
           </span>
         )}
         <span data-testid="text-doc-standing">Your own document: not a Valo template, and not reviewed.</span>
+        <button
+          type="button"
+          className="ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+          disabled={archiveMut.isPending || restoreMut.isPending}
+          data-testid="button-editor-toggle-archive"
+          onClick={() => {
+            setArchiveError("");
+            const onSettledSuccess = (updated: BusinessDocument) => {
+              qc.setQueryData(getGetDocumentQueryKey(id), updated);
+              void qc.invalidateQueries({ queryKey: getListDocumentsQueryKey() });
+              void qc.invalidateQueries({ queryKey: getSearchDocumentsQueryKey() });
+              void qc.invalidateQueries({ queryKey: getGetWorkspaceQueryKey() });
+            };
+            if (saved.archivedAt) {
+              restoreMut.mutate(
+                { id },
+                {
+                  onSuccess: onSettledSuccess,
+                  onError: (e) => setArchiveError(describeError(e).message),
+                },
+              );
+            } else {
+              archiveMut.mutate(
+                { id },
+                {
+                  onSuccess: onSettledSuccess,
+                  onError: (e) => setArchiveError(describeError(e).message),
+                },
+              );
+            }
+          }}
+        >
+          {archiveMut.isPending || restoreMut.isPending ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+          ) : saved.archivedAt ? (
+            <ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" />
+          ) : (
+            <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
+          {saved.archivedAt ? "Restore to active" : "Archive"}
+        </button>
       </p>
+      {saved.archivedAt && (
+        <Notice className="no-print mt-4" tone="ochre" title="This document is archived">
+          It is hidden from your active list until you restore it. Edits you save here stay archived.
+        </Notice>
+      )}
+      {archiveError && (
+        <p role="alert" className="no-print mt-2 text-sm text-destructive">
+          {archiveError}
+        </p>
+      )}
       <label className="sr-only" htmlFor="doc-title">
         Title
       </label>
@@ -1249,6 +1318,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                     <DocumentTools
                       content={content}
                       id={id}
+                      unsaved={unsaved}
                       form={
                         answering
                           ? {
@@ -1558,7 +1628,10 @@ export default function DocumentEditor({ id }: { id: string }) {
                   </div>
                 </div>
                 {splitPreview && (
-                  <div className="hidden xl:sticky xl:top-24 xl:block" aria-label="Live preview">
+                  <div
+                    className="hidden xl:sticky xl:top-24 xl:block xl:max-h-[calc(100dvh-7rem)] xl:overflow-y-auto xl:pr-1 [&_[data-testid='preview-doc']]:!p-5"
+                    aria-label="Live preview"
+                  >
                     <p className="eyebrow mb-3">Live preview</p>
                     <DocPreview
                       title={title || saved.title}

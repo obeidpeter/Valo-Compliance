@@ -21,6 +21,7 @@ import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog"
 import { describeError } from "@/lib/describe-error";
 import { launchedSite } from "@/lib/launch";
 import { buildTasksIcs, downloadIcsFile } from "@/lib/calendar-export";
+import { completeTasks } from "@/lib/complete-tasks";
 import { formatDateTime } from "@/lib/format";
 import { live } from "@/lib/query-options";
 import { deliveryWords } from "@/lib/delivery-words";
@@ -59,6 +60,10 @@ export default function RemindersPage() {
   const [conflict, setConflict] = useState(false);
   const [savedNote, setSavedNote] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [exportingIcs, setExportingIcs] = useState(false);
+  const [exportIcsError, setExportIcsError] = useState<string | null>(null);
+  const icsRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => icsRequest.current?.abort(), []);
   const init = useRef(false);
   const form = useRef<HTMLFormElement>(null),
     leaving = useRef(false);
@@ -159,6 +164,31 @@ export default function RemindersPage() {
     save.reset();
   }
 
+  async function exportAllRemindersIcs() {
+    if (icsRequest.current) return;
+    const controller = new AbortController();
+    icsRequest.current = controller;
+    setExportingIcs(true);
+    setExportIcsError(null);
+    try {
+      const { items } = await completeTasks("open", controller.signal);
+      if (!currentAccount() || controller.signal.aborted) return;
+      const ics = buildTasksIcs(items, {
+        alarmDaysBefore: offsets.length ? offsets : [7, 1, 0],
+        includeUnconfirmed: true,
+      });
+      if (ics) downloadIcsFile(ics, "valo-deadlines.ics");
+      else setExportIcsError("There are no open dated tasks to export.");
+    } catch {
+      if (currentAccount() && !controller.signal.aborted) {
+        setExportIcsError("Could not prepare the full calendar file. Nothing was downloaded. Try again.");
+      }
+    } finally {
+      icsRequest.current = null;
+      if (currentAccount() && !controller.signal.aborted) setExportingIcs(false);
+    }
+  }
+
   const p = prefs.data;
 
   return (
@@ -224,18 +254,22 @@ export default function RemindersPage() {
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm max-w-full whitespace-normal text-left"
-                    onClick={() => {
-                      const ics = buildTasksIcs(tasks.data ?? [], {
-                        alarmDaysBefore: offsets.length ? offsets : [7, 1, 0],
-                        includeUnconfirmed: true,
-                      });
-                      if (ics) downloadIcsFile(ics, "valo-deadlines.ics");
-                    }}
+                    disabled={exportingIcs}
+                    onClick={() => void exportAllRemindersIcs()}
                     data-testid="button-export-reminders-ics"
                   >
-                    <CalendarPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    Download calendar alerts (.ics)
+                    {exportingIcs ? (
+                      <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <CalendarPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    )}
+                    {exportingIcs ? "Preparing calendar…" : "Download calendar alerts (.ics)"}
                   </button>
+                  {exportIcsError && (
+                    <p role="alert" className="mt-2 text-xs text-destructive">
+                      {exportIcsError}
+                    </p>
+                  )}
                 </div>
               )}
 

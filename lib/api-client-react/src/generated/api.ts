@@ -2927,6 +2927,89 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getRefreshCommerceOrderMutationOptions(options), queryClient);
     }
 
+export const getCancelCommerceOrderUrl = (id: string,) => {
+
+
+
+
+  return `/api/workspace/orders/${encodeURIComponent(String(id))}/cancel`
+}
+
+export const cancelCommerceOrder = async (id: string,
+    commerceActionInput: CommerceActionInput, options?: Parameters<typeof customFetch>[1]): Promise<CommerceOrder> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CommerceOrder>(getCancelCommerceOrderUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(commerceActionInput)
+  }
+);}
+
+
+
+
+
+export const getCancelCommerceOrderMutationKey = () => ['cancelCommerceOrder'] as const;
+
+export const getCancelCommerceOrderMutationOptions = <TError = ErrorType<ApiProblem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelCommerceOrder>>, TError,CancelCommerceOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelCommerceOrder>>, TError,CancelCommerceOrderMutationVariables, TContext> => {
+
+const mutationKey = getCancelCommerceOrderMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelCommerceOrder>>, CancelCommerceOrderMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  cancelCommerceOrder(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelCommerceOrderMutationResult = NonNullable<Awaited<ReturnType<typeof cancelCommerceOrder>>>
+    export type CancelCommerceOrderMutationBody = BodyType<CommerceActionInput>
+    export type CancelCommerceOrderMutationError = ErrorType<ApiProblem>
+    export type CancelCommerceOrderMutationVariables = {id: string;data: BodyType<CommerceActionInput>}
+
+    export const useCancelCommerceOrder = <TError = ErrorType<ApiProblem>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelCommerceOrder>>, TError,CancelCommerceOrderMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof cancelCommerceOrder>>,
+        TError,
+        CancelCommerceOrderMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCancelCommerceOrderMutationOptions(options), queryClient);
+    }
+
 export const getGetCommerceReceiptUrl = (id: string,) => {
 
 

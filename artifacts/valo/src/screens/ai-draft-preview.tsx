@@ -242,10 +242,33 @@ export function AIDraftPreview({ id }: { id: string }) {
       )}
 
       {p.status === "running" ? (
-        <div className="mt-8 grid gap-3" aria-live="polite">
-          <Skel className="h-12 w-2/3" />
-          <Skel className="h-32" />
-          <Skel className="h-32" />
+        <div
+          className="surface mt-8 grid max-w-2xl gap-4 p-6"
+          aria-live="polite"
+          data-testid="panel-ai-running"
+        >
+          <div className="flex items-start gap-3">
+            <Loader2 className="mt-0.5 h-5 w-5 shrink-0 animate-spin text-primary" aria-hidden="true" />
+            <div>
+              <p className="font-medium">Organising your notes into a draft preview…</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                This usually takes a few seconds and updates automatically. Your numbers and names are kept as
+                you entered them.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void q.refetch()}>
+              <RefreshCw className={cn("h-3.5 w-3.5", q.isFetching && "animate-spin")} aria-hidden="true" />
+              Check now
+            </button>
+            <Link
+              href={"/workspace/ai?from=" + encodeURIComponent(p.id)}
+              className="btn btn-secondary btn-sm"
+            >
+              Return to inputs or build manually
+            </Link>
+          </div>
         </div>
       ) : (
         <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_19rem]">

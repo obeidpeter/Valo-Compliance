@@ -11,6 +11,7 @@ import {
 } from "@workspace/api-client-react";
 import { ConfirmDialog } from "./confirm-dialog";
 import { ErrorState } from "./states";
+import { useToast } from "@/hooks/use-toast";
 import { formatDateTime } from "@/lib/format";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
 import {
@@ -92,20 +93,38 @@ function PrivacyCaseCard({
   replyText: string;
   onReplyText: (text: string) => void;
 }) {
+  const { toast } = useToast();
   const [open, setOpen] = useState(false),
-    [ack, setAck] = useState(false);
+    [ack, setAck] = useState(false),
+    [confirmCancel, setConfirmCancel] = useState(false);
   const detail = useGetPrivacyCase(request.id, { query: { enabled: open } });
   const refresh = async () => {
     setAck(false);
     await Promise.all([detail.refetch(), onChanged()]);
   };
-  const verify = useVerifyPrivacyCase({ mutation: { onSuccess: refresh } });
-  const cancel = useCancelPrivacyCase({ mutation: { onSuccess: refresh } });
+  const verify = useVerifyPrivacyCase({
+    mutation: {
+      onSuccess: async () => {
+        await refresh();
+        toast({ title: "Privacy request confirmed" });
+      },
+    },
+  });
+  const cancel = useCancelPrivacyCase({
+    mutation: {
+      onSuccess: async () => {
+        setConfirmCancel(false);
+        await refresh();
+        toast({ title: "Privacy request cancelled" });
+      },
+    },
+  });
   const respond = useRespondPrivacyCase({
     mutation: {
       onSuccess: async () => {
         onReplyText("");
         await refresh();
+        toast({ title: "Information saved with your request" });
       },
     },
   });
@@ -167,8 +186,17 @@ function PrivacyCaseCard({
                   });
               }}
             >
-              <label className="grid gap-2 text-sm" htmlFor={`privacy-reply-${row.id}`}>
-                More information for this request
+              <div className="grid gap-2 text-sm">
+                <div className="flex items-baseline justify-between gap-2">
+                  <label className="font-medium" htmlFor={`privacy-reply-${row.id}`}>
+                    More information for this request
+                  </label>
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {replyText.trim().length < 10
+                      ? `${replyText.trim().length}/10 min`
+                      : `${replyText.length}/4,000`}
+                  </span>
+                </div>
                 <textarea
                   id={`privacy-reply-${row.id}`}
                   className="field min-h-28"
@@ -179,7 +207,7 @@ function PrivacyCaseCard({
                   required
                   disabled={busy}
                 />
-              </label>
+              </div>
               <p className="text-xs text-muted-foreground">
                 Read the question from staff in the history below. A reply does not confirm who you are, or
                 that the request is done. Do not include passwords or identity documents.
@@ -261,9 +289,7 @@ function PrivacyCaseCard({
                 type="button"
                 className="btn btn-ghost btn-sm"
                 disabled={busy}
-                onClick={() =>
-                  cancel.mutate({ id: row.id, data: { expectedVersion: row.version, acknowledgement: true } })
-                }
+                onClick={() => setConfirmCancel(true)}
               >
                 Cancel before work begins
               </button>
@@ -316,6 +342,25 @@ function PrivacyCaseCard({
           )}
         </div>
       )}
+      <ConfirmDialog
+        open={confirmCancel}
+        testId="dialog-privacy-cancel"
+        title="Cancel this privacy request?"
+        keep="Keep request"
+        confirm={cancel.isPending ? "Cancelling…" : "Cancel request"}
+        onKeep={() => {
+          if (!cancel.isPending) setConfirmCancel(false);
+        }}
+        onConfirm={() => {
+          if (cancel.isPending) return;
+          cancel.mutate({ id: row.id, data: { expectedVersion: row.version, acknowledgement: true } });
+        }}
+      >
+        <p>
+          Cancelling stops this request before staff begin work on it. You can submit a new request later if
+          needed.
+        </p>
+      </ConfirmDialog>
     </article>
   );
 }

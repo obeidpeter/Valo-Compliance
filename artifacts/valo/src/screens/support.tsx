@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { Link } from "wouter";
+import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/states";
 import { TicketForm } from "@/components/ticket-form";
 import { Show } from "@clerk/react";
@@ -29,23 +31,36 @@ export default function Support() {
  * that the help page shows them signed in, with the way to report something new.
  */
 export function WorkspaceSupportPage() {
+  const [formOpen, setFormOpen] = useState(false);
   return (
     <div className="mx-auto max-w-6xl px-5 py-10 lg:px-8">
       <WorkspaceNav />
-      <header className="mb-8 max-w-2xl">
-        <p className="eyebrow">Support requests</p>
-        <h1 className="font-display mt-2 text-4xl">Your requests and our replies.</h1>
-        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-          Each request you have sent, with its reference, where it stands and any reply. To tell us about
-          something new,{" "}
-          <Link href="/support" className="text-primary underline underline-offset-4">
-            report a problem
-          </Link>
-          .
-        </p>
+      <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div className="max-w-2xl">
+          <p className="eyebrow">Support requests</p>
+          <h1 className="font-display mt-2 text-4xl">Your requests and our replies.</h1>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            Each request you have sent, with its reference, where it stands and any reply.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn btn-primary"
+          aria-expanded={formOpen}
+          onClick={() => setFormOpen((open) => !open)}
+          data-testid="button-workspace-new-support"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          {formOpen ? "Close form" : "Report a problem"}
+        </button>
       </header>
+      {formOpen && (
+        <div className="mb-8 max-w-2xl">
+          <TicketForm defaultCategory="support" />
+        </div>
+      )}
       <div className="grid">
-        <CustomerSupportCases />
+        <CustomerSupportCases withForm={formOpen} />
       </div>
     </div>
   );

@@ -6,6 +6,7 @@ import { and, desc, eq, sql, inArray } from "drizzle-orm";
 import {
   db,
   valoContentVersions,
+  valoManualLibrary,
   valoOrders,
   valoRefundRequests,
   valoEvents,
@@ -106,25 +107,42 @@ async function commercialCatalogue(
         });
     }
   }
-  const download = (edition: string, manual: boolean) => ({
-    downloadVersion: editionVersions.get(edition),
-    ...(guidedEditions.has(edition) && {
-      guidedStart: {
-        templateId: guidedEditions.get(edition)!,
-        edition,
-        matchesEdition: formMatches.get(edition) === guidedEditions.get(edition),
-      },
-    }),
-    downloadPath: manual
-      ? "/api/workspace/manual-premium-templates/" + edition + "/download"
-      : "/api/workspace/templates/" + edition + "/files/docx",
-    pdfDownloadPath: manual
-      ? "/api/workspace/manual-premium-templates/" + edition + "/files/pdf"
-      : "/api/workspace/templates/" + edition + "/files/pdf",
-    ...(manual && {
-      editableCopyPath: "/api/workspace/manual-premium-templates/" + edition + "/draft",
-    }),
-  });
+  const manualFormats = new Map<string, "docx" | "pdf" | null>();
+  const allManualIds = new Set<string>(manualIds);
+  for (const next of carried.values()) {
+    if (next.manual) allManualIds.add(next.edition);
+  }
+  if (allManualIds.size && allows("customer-features")) {
+    const formatRows = await db
+      .select({ id: valoManualLibrary.id, fileFormat: valoManualLibrary.fileFormat })
+      .from(valoManualLibrary)
+      .where(inArray(valoManualLibrary.id, [...allManualIds]));
+    for (const row of formatRows) manualFormats.set(row.id, row.fileFormat);
+  }
+  const download = (edition: string, manual: boolean) => {
+    const isManualDocx = manual && manualFormats.get(edition) === "docx";
+    return {
+      downloadVersion: editionVersions.get(edition),
+      ...(guidedEditions.has(edition) && {
+        guidedStart: {
+          templateId: guidedEditions.get(edition)!,
+          edition,
+          matchesEdition: formMatches.get(edition) === guidedEditions.get(edition),
+        },
+      }),
+      downloadPath: manual
+        ? "/api/workspace/manual-premium-templates/" + edition + "/download"
+        : "/api/workspace/templates/" + edition + "/files/docx",
+      ...((!manual || isManualDocx) && {
+        pdfDownloadPath: manual
+          ? "/api/workspace/manual-premium-templates/" + edition + "/files/pdf"
+          : "/api/workspace/templates/" + edition + "/files/pdf",
+      }),
+      ...(isManualDocx && {
+        editableCopyPath: "/api/workspace/manual-premium-templates/" + edition + "/draft",
+      }),
+    };
+  };
   const ownedDownloads = ownedPrices.flatMap((price) => {
     if (reviewedIds.has(price.edition) || manualIds.has(price.edition))
       return [{ ...price, ...download(price.edition, manualIds.has(price.edition)) }];

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from "react";
 import { ArrowDownRight, Check, Copy, Info, Plus, Trash2 } from "lucide-react";
 import type { GuidedField, GuidedTable } from "@workspace/valo-core/guided";
-import { guidedVisible } from "@workspace/valo-core/guided-runtime";
+import { guidedAnswerLimit, guidedVisible } from "@workspace/valo-core/guided-runtime";
 import { formIssues, type FormValue, type FormView } from "@/lib/form-view";
 import { formatNaira, lagosToday } from "@/lib/format";
 import { DATE_QUICK_OFFSETS, addCalendarDays } from "@/lib/date-shortcuts";
@@ -19,8 +19,22 @@ import { cn } from "@/lib/utils";
 
 const KOBO = /^(0|[1-9]\d{0,23})$/;
 
-const PAST_EVENT_DATES = new Set(["paymentDate", "originalInvoiceDate", "meetingDate", "incidentDate"]);
-const ISSUE_ANCHORED_DATES = new Set(["dueDate", "validUntil", "acceptanceDeadline"]);
+const PAST_EVENT_DATES = new Set([
+  "paymentDate",
+  "invoiceIssueDate",
+  "dispatchDate",
+  "receivedDate",
+  "balanceDate",
+  "disclosureStart",
+]);
+const ISSUE_ANCHORED_DATES = new Set([
+  "dueDate",
+  "validUntil",
+  "deliveryDate",
+  "endDate",
+  "disclosureEnd",
+  "responseDate",
+]);
 
 function liveItemsSummary(
   rows: readonly Record<string, string>[],
@@ -552,7 +566,7 @@ function FieldInput({
       <textarea
         {...common}
         className="field min-h-28"
-        maxLength={5000}
+        maxLength={guidedAnswerLimit(f)}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
@@ -612,7 +626,7 @@ function FieldInput({
         type="text"
         inputMode={f.type === "integer" ? "numeric" : f.type === "quantity" ? "decimal" : undefined}
         className={cn("field", num && "font-mono tabular-nums")}
-        maxLength={num ? 16 : 500}
+        maxLength={num ? 16 : guidedAnswerLimit(f)}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
