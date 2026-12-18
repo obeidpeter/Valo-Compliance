@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ConfirmDialog } from "./confirm-dialog";
 import { PreparedWorkspaceDownload } from "./prepared-workspace-download";
 import {
   activeWorkspaceExport,
@@ -37,7 +36,6 @@ export function WorkspaceExportJobs({ pollMs = 2000 }: { pollMs?: number }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [uncertainCreate, setUncertainCreate] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
-  const [confirmCancelJob, setConfirmCancelJob] = useState<WorkspaceExportJob | null>(null);
   const [now, setNow] = useState(Date.now);
   const controller = useRef<AbortController | null>(null);
   const creatingKey = useRef<string | null>(null);
@@ -370,9 +368,7 @@ export function WorkspaceExportJobs({ pollMs = 2000 }: { pollMs?: number }) {
                     type="button"
                     className="btn btn-ghost btn-sm"
                     disabled={!!busy}
-                    onClick={() =>
-                      job.status === "ready" ? setConfirmCancelJob(job) : void mutate("cancel", job)
-                    }
+                    onClick={() => void mutate("cancel", job)}
                     data-testid={`cancel-export-${job.id}`}
                   >
                     {busy === job.id
@@ -418,28 +414,6 @@ export function WorkspaceExportJobs({ pollMs = 2000 }: { pollMs?: number }) {
           Load older exports
         </button>
       )}
-      <ConfirmDialog
-        open={confirmCancelJob !== null}
-        title={
-          confirmCancelJob?.status === "ready"
-            ? "Remove this prepared export?"
-            : "Cancel this export request?"
-        }
-        keep="Keep export"
-        confirm={confirmCancelJob?.status === "ready" ? "Remove export" : "Cancel export"}
-        destructive
-        busy={!!busy}
-        onKeep={() => setConfirmCancelJob(null)}
-        onConfirm={() => {
-          const target = confirmCancelJob;
-          setConfirmCancelJob(null);
-          if (target) void mutate("cancel", target);
-        }}
-      >
-        {confirmCancelJob?.status === "ready"
-          ? "This withdraws download access to the prepared file. Any copies you already downloaded remain on your device."
-          : "This stops the pending export request. You can request a fresh export later."}
-      </ConfirmDialog>
     </div>
   );
 }
