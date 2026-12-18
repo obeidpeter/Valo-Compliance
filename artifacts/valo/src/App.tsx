@@ -16,6 +16,7 @@ import { Skel } from "@/components/states";
 import { RequireAuth } from "@/components/require-auth";
 import { Wordmark } from "@/components/brand";
 import { basePath } from "@/lib/env";
+import { clearStoredAuthReturn, readStoredAuthReturn, writeStoredAuthReturn } from "@/lib/checker-handoff";
 import { launchedSite } from "@/lib/launch";
 import { useDocumentTitle } from "@/lib/document-title";
 import { publicPages } from "@/lib/public-pages";
@@ -171,10 +172,38 @@ const clerkAppearance = {
   },
 };
 
-function AuthFrame({ children, side }: { children: ReactNode; side: "in" | "up" }) {
+function describeAuthDestination(path: string): string | null {
+  if (path.startsWith("/workspace/documents/new")) return "You will go straight to creating your document.";
+  if (path.startsWith("/workspace/checker")) return "You will go straight back to your requirements check.";
+  if (path.startsWith("/workspace/purchases")) return "You will go straight to your purchases and templates.";
+  if (path.startsWith("/services")) return "You will return to the service enquiry form.";
+  if (path.startsWith("/workspace/"))
+    return "You will return to the page you were opening in your workspace.";
+  return null;
+}
+
+function AuthFrame({
+  children,
+  side,
+  destination,
+}: {
+  children: ReactNode;
+  side: "in" | "up";
+  destination?: string | undefined;
+}) {
+  const destinationNote = destination ? describeAuthDestination(destination) : null;
   return (
     <div className="grid min-h-[100dvh] min-w-0 w-full bg-background lg:grid-cols-[1fr_1.1fr]">
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-primary p-12 text-primary-foreground lg:flex">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg"
+      >
+        Skip to sign-in form
+      </a>
+      <aside
+        aria-label="About Valo"
+        className="relative hidden flex-col justify-between overflow-hidden bg-primary p-12 text-primary-foreground lg:flex"
+      >
         <div className="[&_a]:text-primary-foreground">
           <Wordmark />
         </div>
@@ -189,6 +218,11 @@ function AuthFrame({ children, side }: { children: ReactNode; side: "in" | "up" 
             Signing in, confirming your email address and recovering your account are handled by our sign-in
             provider. Valo never sees your password.
           </p>
+          {destinationNote && (
+            <p className="mt-4 rounded-xl border border-primary-foreground/20 bg-primary-foreground/10 px-4 py-3 text-sm text-primary-foreground">
+              {destinationNote}
+            </p>
+          )}
         </div>
         {launchedSite() ? null : (
           <p className="text-xs text-primary-foreground/85">Development build. Use made-up details only.</p>
@@ -202,11 +236,34 @@ function AuthFrame({ children, side }: { children: ReactNode; side: "in" | "up" 
           className="pointer-events-none absolute -right-8 top-24 h-64 w-64 rounded-full border border-primary-foreground/10"
         />
       </aside>
-      <main className="valo-auth-panel flex min-w-0 w-full flex-col items-center justify-center gap-6 px-4 py-12">
-        <div className="lg:hidden">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="valo-auth-panel flex min-w-0 w-full flex-col items-center justify-center gap-5 px-4 py-8 outline-none sm:py-12"
+      >
+        <div className="flex w-full max-w-[440px] items-center justify-between gap-3 lg:hidden">
           <Wordmark />
+          <AppLink
+            href="/"
+            className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4"
+            data-testid="link-auth-back-home"
+          >
+            ← Back to Valo
+          </AppLink>
         </div>
+        {destinationNote && (
+          <p
+            className="w-full max-w-[440px] rounded-xl border border-border bg-secondary/60 px-4 py-3 text-sm text-foreground lg:hidden"
+            data-testid="text-auth-destination"
+          >
+            {destinationNote}
+          </p>
+        )}
         {children}
+        <p className="w-full max-w-[440px] break-words text-center text-xs text-muted-foreground lg:hidden">
+          Valo never sees your password.
+          {!launchedSite() && " Development build — use made-up details only."}
+        </p>
         {side === "up" && (
           <p className="w-full max-w-[440px] break-words text-center text-sm text-muted-foreground">
             Before you create an account, read{" "}
@@ -243,7 +300,8 @@ function AuthFrame({ children, side }: { children: ReactNode; side: "in" | "up" 
  * choice between the sign-in and the sign-up page. Both are empty for a choice the site does not
  * offer, so the provider is never handed an address that came from outside.
  */
-const INTERNAL_RETURN_PATH = /^\/(?:workspace|staff)(?:\/[a-zA-Z0-9_-]+)*(?:\?[a-zA-Z0-9_=&%+.:,-]*)?$/;
+const INTERNAL_RETURN_PATH =
+  /^\/(?:workspace|staff|services)(?:\/[a-zA-Z0-9_-]+)*(?:\?[a-zA-Z0-9_=&%+.:,-]*)?$/;
 function safeReturnPath(raw: string | null): string | undefined {
   if (!raw || raw.includes("..") || raw.startsWith("//") || !INTERNAL_RETURN_PATH.test(raw)) return undefined;
   return raw;
@@ -251,7 +309,17 @@ function safeReturnPath(raw: string | null): string | undefined {
 function useChosenStart() {
   const [params] = useState(() => {
     const search = new URLSearchParams(window.location.search);
-    return { start: search.get("start"), returnTo: search.get("returnTo") };
+    const urlStart = search.get("start");
+    const urlReturn = search.get("returnTo");
+    if (urlStart || urlReturn) {
+      const validStart = startPath(urlStart) ? urlStart : null;
+      const validReturn = safeReturnPath(urlReturn) ?? null;
+      if (validStart || validReturn) {
+        writeStoredAuthReturn({ start: validStart, returnTo: validReturn });
+      }
+      return { start: urlStart, returnTo: urlReturn };
+    }
+    return readStoredAuthReturn();
   });
   const chosenStart = startPath(params.start);
   if (chosenStart && params.start) {
@@ -278,6 +346,9 @@ function useChosenStart() {
  * leads through sign-up, such as "Create a document" on a public page, so works for them too.
  */
 function PastTheForm({ to }: { to: string }) {
+  useEffect(() => {
+    clearStoredAuthReturn();
+  }, []);
   return (
     <Show when="signed-in">
       <Redirect to={to} />
@@ -291,7 +362,7 @@ function SignInPage() {
   return (
     <>
       <PastTheForm to={path} />
-      <AuthFrame side="in">
+      <AuthFrame side="in" destination={path !== "/workspace" ? path : undefined}>
         <SignIn
           routing="path"
           path={`${basePath}/sign-in`}
@@ -309,7 +380,7 @@ function SignUpPage() {
   return (
     <>
       <PastTheForm to={path} />
-      <AuthFrame side="up">
+      <AuthFrame side="up" destination={path !== "/workspace" ? path : undefined}>
         <SignUp
           routing="path"
           path={`${basePath}/sign-up`}

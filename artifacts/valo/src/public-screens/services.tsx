@@ -26,6 +26,6 @@ export function ServiceEnquiry({
       email={identity.email}
     />
   ) : (
-    <TicketSignedOut />
+    <TicketSignedOut returnTo={`/services?category=${encodeURIComponent(category)}`} />
   );
 }

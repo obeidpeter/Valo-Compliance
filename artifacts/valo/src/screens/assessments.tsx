@@ -421,6 +421,16 @@ export function AssessmentDetail({ id }: { id: string }) {
 
       <RecheckOffer recheck={recheck} className="mt-6" />
 
+      {prevId && (
+        <div className="surface no-print mt-6 flex flex-wrap items-center justify-between gap-3 border-l-4 border-l-primary p-4 text-sm">
+          <p className="font-medium">Comparing this result with an earlier check below.</p>
+          <a href="#compare-results" className="btn btn-secondary btn-sm">
+            <GitCompare className="h-4 w-4" aria-hidden="true" />
+            Jump to what changed
+          </a>
+        </div>
+      )}
+
       {changes.size > 0 && (
         <div className="no-print mt-6" data-testid="notice-result-rules-changed">
           <Notice
@@ -474,7 +484,27 @@ export function AssessmentDetail({ id }: { id: string }) {
                   {savedRuleChangeWords(change)}
                 </p>
               );
-              if (!canCreateSourceTask(it)) return changed || null;
+              if (!canCreateSourceTask(it)) {
+                const allowPersonal = it.label !== "Not indicated by these answers";
+                if (!changed && !allowPersonal) return null;
+                return (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {changed}
+                    {allowPersonal && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        aria-expanded={taskFor === it.ruleId}
+                        onClick={() => setTaskFor(taskFor === it.ruleId ? null : it.ruleId)}
+                        data-testid={"button-personal-task-" + it.ruleId}
+                      >
+                        <ListPlus className="h-4 w-4" aria-hidden="true" />
+                        Add personal reminder
+                      </button>
+                    )}
+                  </div>
+                );
+              }
               return (
                 <div className="flex flex-wrap items-center gap-2">
                   {changed}
@@ -502,8 +532,14 @@ export function AssessmentDetail({ id }: { id: string }) {
             }}
             // oxlint-disable-next-line react/no-unstable-nested-components -- a render function the list calls, not a component
             itemPanel={(it) =>
-              taskFor === it.ruleId && canCreateSourceTask(it) ? (
-                <TaskFromItem key={it.ruleId} assessmentId={s.id} item={it} onDone={() => setTaskFor(null)} />
+              taskFor === it.ruleId && it.label !== "Not indicated by these answers" ? (
+                <TaskFromItem
+                  key={it.ruleId}
+                  assessmentId={s.id}
+                  item={it}
+                  personalOnly={!canCreateSourceTask(it)}
+                  onDone={() => setTaskFor(null)}
+                />
               ) : null
             }
           />
@@ -530,7 +566,7 @@ export function AssessmentDetail({ id }: { id: string }) {
         </aside>
       </div>
 
-      <section className="surface mt-10 p-5 sm:p-7" aria-labelledby="cmp-h">
+      <section id="compare-results" className="surface mt-10 scroll-mt-24 p-5 sm:p-7" aria-labelledby="cmp-h">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="eyebrow">Compare</p>

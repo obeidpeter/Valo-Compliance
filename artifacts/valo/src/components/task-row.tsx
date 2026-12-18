@@ -234,6 +234,31 @@ export function TaskRow({
     );
   }
 
+  function confirmDate() {
+    if (!task.dueDate || task.dateConfirmed) return;
+    update.mutate(
+      {
+        id: task.id,
+        data: {
+          title: task.title,
+          notes: task.notes,
+          dueDate: task.dueDate,
+          dateConfirmed: true,
+          state: task.state,
+          expectedRevision: task.revision,
+        },
+      },
+      {
+        onSuccess: () => {
+          toast({ title: "Due date confirmed" });
+        },
+        onError: (e) => {
+          if (describeError(e).kind === "conflict") void refresh();
+        },
+      },
+    );
+  }
+
   function doArchive() {
     archive.mutate(
       { id: task.id, data: { expectedRevision: task.revision } },
@@ -257,7 +282,7 @@ export function TaskRow({
 
   return (
     <li
-      className={cn("surface p-5 transition-opacity", done && !editing && "opacity-80")}
+      className={cn("surface p-5 transition-colors", done && !editing && "bg-secondary/45")}
       data-testid={"card-task-" + task.id}
     >
       {editing && draft ? (
@@ -333,19 +358,23 @@ export function TaskRow({
             aria-label={done ? "Mark as not done" : "Mark done by me"}
             disabled={update.isPending}
             onClick={() => setState(done ? "in_progress" : "completed_by_user")}
-            className={cn(
-              "relative grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 transition-colors after:absolute after:-inset-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-              done
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-input hover:border-primary",
-            )}
+            className="-m-2 grid h-11 w-11 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             data-testid={"button-toggle-" + task.id}
           >
-            {update.isPending ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : done ? (
-              <CheckCircle2 className="h-4 w-4" />
-            ) : null}
+            <span
+              className={cn(
+                "grid h-7 w-7 place-items-center rounded-full border-2 transition-colors",
+                done
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-input hover:border-primary",
+              )}
+            >
+              {update.isPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : done ? (
+                <CheckCircle2 className="h-4 w-4" />
+              ) : null}
+            </span>
           </button>
           <div className="min-w-0 flex-1">
             <p
@@ -389,7 +418,7 @@ export function TaskRow({
               {task.ruleId && task.assessmentId && (
                 <Link
                   href={"/workspace/assessments/" + task.assessmentId}
-                  className="text-muted-foreground underline underline-offset-2"
+                  className="inline-flex min-h-11 items-center text-muted-foreground underline underline-offset-2 hover:text-foreground sm:min-h-8"
                   title={"Rule " + task.ruleId}
                 >
                   From a saved result
@@ -573,7 +602,7 @@ export function TaskRow({
             </label>
             <select
               id={"state-" + task.id}
-              className="field !min-h-9 !py-1 text-sm sm:w-40"
+              className="field min-h-11 text-base sm:min-h-9 sm:w-40 sm:py-1 sm:text-sm"
               value={task.state}
               disabled={update.isPending}
               onChange={(e) => setState(e.target.value as TaskState)}
@@ -586,6 +615,17 @@ export function TaskRow({
               ))}
             </select>
             <div className="flex flex-wrap gap-2">
+              {task.dueDate && !task.dateConfirmed && !done && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  disabled={update.isPending}
+                  onClick={confirmDate}
+                  data-testid={"button-confirm-date-" + task.id}
+                >
+                  Confirm date
+                </button>
+              )}
               {task.dueDate && !done && (
                 <>
                   <button
@@ -629,7 +669,7 @@ export function TaskRow({
                 <span className="flex gap-1">
                   <button
                     type="button"
-                    className="btn btn-ink btn-sm"
+                    className="btn btn-destructive btn-sm"
                     disabled={archive.isPending}
                     onClick={doArchive}
                     data-testid={"button-confirm-archive-" + task.id}

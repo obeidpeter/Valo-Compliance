@@ -144,10 +144,27 @@ export async function TaskPage({ task, path }: { task: keyof typeof tasks; path:
           {task === "hire" || task === "invoice" || task === "quotation" ? (
             <TaskStart label={info.action} task={task} />
           ) : (
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              These prompts help you prepare a question. Only the authority can confirm the current procedure.
-              Valo does not file an application here.
-            </p>
+            <div className="grid gap-3">
+              <div className="flex flex-wrap gap-2">
+                <PublicLink href="/checker" className="btn btn-primary">
+                  Check my requirements
+                </PublicLink>
+                <PublicLink
+                  href={
+                    task === "product"
+                      ? "/services?category=sector_approval"
+                      : "/services?category=registration"
+                  }
+                  className="btn btn-ghost"
+                >
+                  Ask Valo staff about specialist help
+                </PublicLink>
+              </div>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                These prompts help you prepare a question. Only the authority can confirm the current
+                procedure. Valo does not file an application here.
+              </p>
+            </div>
           )}
           <PublicLink href={info.browse} className={link + " mt-2"}>
             {info.browseTitle}

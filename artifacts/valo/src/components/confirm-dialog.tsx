@@ -11,6 +11,8 @@ export function ConfirmDialog({
   children,
   keep,
   confirm,
+  destructive = false,
+  busy = false,
   onKeep,
   onConfirm,
   testId = "dialog-confirm",
@@ -22,17 +24,23 @@ export function ConfirmDialog({
   keep: string;
   /** The button that goes ahead. */
   confirm: string;
+  /** Highlights the confirm button as a destructive action. */
+  destructive?: boolean;
+  /** Disables buttons while the confirmed action is running. */
+  busy?: boolean;
   onKeep: () => void;
   onConfirm: () => void;
   testId?: string;
 }) {
   const dialog = useModalDialog(open, { restoreFocusOnUnmount: true });
   const id = useId();
+  const bodyId = useId();
   return (
     <dialog
       ref={dialog}
       className="max-w-md rounded-2xl border border-border bg-background p-6 text-foreground shadow-xl backdrop:bg-black/40"
       aria-labelledby={id}
+      aria-describedby={bodyId}
       onCancel={(event) => {
         event.preventDefault();
         onKeep();
@@ -42,14 +50,23 @@ export function ConfirmDialog({
       <h2 id={id} className="font-display text-2xl">
         {title}
       </h2>
-      <div className="mt-3 text-sm leading-relaxed">{children}</div>
+      <div id={bodyId} className="mt-3 text-sm leading-relaxed">
+        {children}
+      </div>
       <div className="mt-5 flex flex-wrap gap-2">
-        <button type="button" className="btn btn-primary btn-sm" onClick={onKeep} data-testid="button-keep">
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          disabled={busy}
+          onClick={onKeep}
+          data-testid="button-keep"
+        >
           {keep}
         </button>
         <button
           type="button"
-          className="btn btn-ghost btn-sm"
+          className={destructive ? "btn btn-destructive btn-sm" : "btn btn-ghost btn-sm"}
+          disabled={busy}
           onClick={onConfirm}
           data-testid="button-confirm"
         >

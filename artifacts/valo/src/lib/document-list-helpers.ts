@@ -12,7 +12,11 @@ export const SETUP_CHECKLIST_HIDDEN_KEY = "valo-setup-checklist-hidden-v1";
 
 export function readSetupChecklistHidden(): boolean {
   try {
-    return typeof window !== "undefined" && window.sessionStorage.getItem(SETUP_CHECKLIST_HIDDEN_KEY) === "1";
+    return (
+      typeof window !== "undefined" &&
+      (window.localStorage.getItem(SETUP_CHECKLIST_HIDDEN_KEY) === "1" ||
+        window.sessionStorage.getItem(SETUP_CHECKLIST_HIDDEN_KEY) === "1")
+    );
   } catch {
     return false;
   }
@@ -21,8 +25,13 @@ export function readSetupChecklistHidden(): boolean {
 export function writeSetupChecklistHidden(hidden: boolean): void {
   try {
     if (typeof window === "undefined") return;
-    if (hidden) window.sessionStorage.setItem(SETUP_CHECKLIST_HIDDEN_KEY, "1");
-    else window.sessionStorage.removeItem(SETUP_CHECKLIST_HIDDEN_KEY);
+    if (hidden) {
+      window.localStorage.setItem(SETUP_CHECKLIST_HIDDEN_KEY, "1");
+      window.sessionStorage.removeItem(SETUP_CHECKLIST_HIDDEN_KEY);
+    } else {
+      window.localStorage.removeItem(SETUP_CHECKLIST_HIDDEN_KEY);
+      window.sessionStorage.removeItem(SETUP_CHECKLIST_HIDDEN_KEY);
+    }
   } catch {
     // Ignore restricted storage contexts.
   }

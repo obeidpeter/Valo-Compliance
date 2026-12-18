@@ -17,6 +17,7 @@ import { EditionSample } from "@/components/edition-sample";
 import { editionExample } from "@/lib/edition-examples";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PublicLink as Link } from "@/components/public-link";
+import { SharePageButton } from "@/components/share-page-button";
 import { PremiumTemplateDetailAction } from "@/components/premium-template-detail-action";
 import { describeError } from "@/lib/describe-error";
 import { basePath } from "@/lib/env";
@@ -58,8 +59,8 @@ function Unavailable() {
       mark={<FileX className="h-5 w-5 text-muted-foreground" />}
       title="This template is not available"
       action={
-        <Link href="/library" className="btn btn-primary" data-testid="link-back-library">
-          Back to documents
+        <Link href="/library?type=template" className="btn btn-primary" data-testid="link-back-library">
+          Back to templates
         </Link>
       }
     >
@@ -327,15 +328,18 @@ export function TemplateDetail({
   const guided = t && guidedTemplateFor(t.templateId, t.title);
 
   return (
-    <div className="mx-auto max-w-6xl px-5 py-14 lg:px-8">
-      <Breadcrumbs
-        linkComponent={Link}
-        items={[
-          { label: "Home", href: "/" },
-          { label: "Templates", href: "/library?type=template", testId: "link-library" },
-          ...(t ? [{ label: t.title }] : []),
-        ]}
-      />
+    <div className="mx-auto max-w-6xl px-5 py-10 sm:py-14 lg:px-8">
+      <div className="no-print flex flex-wrap items-center justify-between gap-3">
+        <Breadcrumbs
+          linkComponent={Link}
+          items={[
+            { label: "Home", href: "/" },
+            { label: "Templates", href: "/library?type=template", testId: "link-library" },
+            ...(t ? [{ label: t.title }] : []),
+          ]}
+        />
+        {t && <SharePageButton title={t.title} />}
+      </div>
       <div className="mt-6">
         {/* A template the server found missing is shown unavailable while the browser checks again,
             in the server's render too, rather than as loading. */}
@@ -370,11 +374,22 @@ export function TemplateDetail({
                 )}
               </div>
               <h1
-                className="font-display mt-4 text-[clamp(2.5rem,4.5vw,4rem)] leading-[1.06]"
+                className="font-display mt-4 text-[clamp(2rem,4.5vw,3.75rem)] leading-[1.08]"
                 data-testid="text-title"
               >
                 {t.title}
               </h1>
+              <p className="mt-3 text-sm font-medium text-foreground lg:hidden">
+                {t.access === "free"
+                  ? "Free template"
+                  : t.offer
+                    ? `${formatNaira(t.offer.amountKobo)} one-time price`
+                    : "Premium template"}
+                {t.formats.length > 0 && (
+                  <> · {t.formats.map((f) => (f === "docx" ? "Word (.docx)" : "PDF")).join(" & ")}</>
+                )}
+                {guided ? " · Start from questions" : ""}
+              </p>
               {/* A staff-library template says what it is for once its release records it. */}
               {(t.publicationMethod !== "manual" || t.purpose) && (
                 <p

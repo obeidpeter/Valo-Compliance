@@ -104,6 +104,7 @@ export function DocumentList({
   const copying = createCopy.isPending || startFormCopy.isPending;
   const archiving = archiveMut.isPending || restoreMut.isPending;
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -402,7 +403,7 @@ export function DocumentList({
                     aria-pressed={status === f.id}
                     onClick={() => setStatus(f.id)}
                     className={cn(
-                      "min-h-9 rounded-full px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      "min-h-11 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9 sm:px-3",
                       status === f.id
                         ? "bg-foreground text-background"
                         : "text-muted-foreground hover:text-foreground",
@@ -445,7 +446,7 @@ export function DocumentList({
                     aria-pressed={active}
                     onClick={() => setKindFilter(k)}
                     className={cn(
-                      "rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      "min-h-10 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-8 sm:py-1",
                       active
                         ? "border-foreground bg-foreground text-background"
                         : "border-border bg-card text-muted-foreground hover:text-foreground",
@@ -560,17 +561,25 @@ export function DocumentList({
                               </span>
                             )}
                           </span>
-                          {miss > 0 && (
+                          {miss > 0 ? (
                             <span className="pill pill-ochre mt-2 inline-flex sm:hidden">
                               {miss === 1 ? "1 detail missing" : `${miss} details missing`}
                             </span>
-                          )}
+                          ) : !isArchived && kind !== "Freeform" ? (
+                            <span className="pill pill-forest mt-2 inline-flex sm:hidden">
+                              Ready for finished file
+                            </span>
+                          ) : null}
                         </span>
-                        {miss > 0 && (
+                        {miss > 0 ? (
                           <span className="pill pill-ochre hidden shrink-0 sm:inline-flex">
                             {miss === 1 ? "1 detail missing" : `${miss} details missing`}
                           </span>
-                        )}
+                        ) : !isArchived && kind !== "Freeform" ? (
+                          <span className="pill pill-forest hidden shrink-0 sm:inline-flex">
+                            Ready for finished file
+                          </span>
+                        ) : null}
                         <ArrowRight
                           className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
                           aria-hidden="true"
@@ -582,20 +591,30 @@ export function DocumentList({
                             <a
                               href={readyExport.downloadUrl}
                               className="btn btn-ghost btn-sm !px-3 text-xs"
+                              aria-busy={downloadingId === d.id || undefined}
                               data-testid={"link-quick-download-" + d.id}
                               onClick={(e) => {
                                 e.preventDefault();
+                                if (downloadingId) return;
                                 setDownloadError(null);
+                                setDownloadingId(d.id);
                                 void downloadAuthenticatedFile(
                                   readyExport.downloadUrl,
                                   exportFileName(d.title, readyExport.format),
                                 ).then((outcome) => {
+                                  setDownloadingId(null);
                                   if (!outcome.ok) setDownloadError(outcome.message);
                                 });
                               }}
                             >
-                              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                              Download {FILE_FORMAT_NAMES[readyExport.format]} (v{readyExport.revision})
+                              {downloadingId === d.id ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                              )}
+                              {downloadingId === d.id
+                                ? "Downloading…"
+                                : `Download ${FILE_FORMAT_NAMES[readyExport.format]} (v${readyExport.revision})`}
                             </a>
                           )}
                           {canCopy && (

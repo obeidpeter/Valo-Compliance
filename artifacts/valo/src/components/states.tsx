@@ -33,11 +33,13 @@ export function ErrorState({
       <div className="flex-1">
         <p className="font-medium">
           {title ??
-            (d.kind === "forbidden"
-              ? "You cannot open this"
-              : d.kind === "unauthenticated"
-                ? "Sign in to continue"
-                : "We could not load this")}
+            (d.kind === "offline"
+              ? "No internet connection"
+              : d.kind === "forbidden"
+                ? "You cannot open this"
+                : d.kind === "unauthenticated"
+                  ? "Sign in to continue"
+                  : "We could not load this")}
         </p>
         <p className="mt-1 text-sm text-muted-foreground">{d.message}</p>
         {/* A failure at Valo is worth reporting if it lasts. The reference is the failed request's

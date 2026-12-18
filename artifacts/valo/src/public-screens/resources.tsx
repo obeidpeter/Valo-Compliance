@@ -15,7 +15,7 @@ import { EmptyState, ErrorState, Notice, PageHeader, Skel } from "@/components/s
 import { KIND_LABEL, ResourceCard, liveContent } from "@/components/resource-parts";
 import { matchesClientSearch } from "@/lib/client-search";
 import { formatCount } from "@/lib/format";
-import { industryName } from "@/lib/library-filters";
+import { formatIndustrySlug } from "@/lib/industry-display";
 import { fromServer } from "@/lib/server-data";
 import { SEARCH_LENGTH, filteredHref } from "@/lib/page-filters";
 import { useAddressFilters } from "@/lib/use-address-filters";
@@ -25,6 +25,14 @@ import { ANY_DOCUMENT, signUpFor } from "@/lib/start";
 
 /** The guides page's filters beside its search (WEB-002: all are kept in its address). */
 const GUIDE_FILTERS = ["industry", "kind"] as const;
+const TOPIC_SHORTCUTS = [
+  { label: "Registration", q: "registration" },
+  { label: "Tax & Tax ID", q: "tax" },
+  { label: "Hiring & staff", q: "employment" },
+  { label: "Data protection", q: "data" },
+  { label: "Food & NAFDAC", q: "NAFDAC" },
+  { label: "Invoices & sales", q: "invoice" },
+] as const;
 
 /** The released resources, starting from what the server read; the browser reads them itself when
  * the server could not, and every 60 seconds after (decision 0011). */
@@ -153,14 +161,12 @@ export function Resources({ initial }: { initial?: ResourceSummary[] | undefined
                   >
                     <option value="">All industries</option>
                     {missingIndustry && (
-                      <option value={selected}>
-                        {industryName(selected.replaceAll("-", " "))} (no guides)
-                      </option>
+                      <option value={selected}>{formatIndustrySlug(selected)} (no guides)</option>
                     )}
                     {hasGeneral && <option value="general">General business</option>}
                     {industries.map((slug) => (
                       <option key={slug} value={slug}>
-                        {industryName(slug.replaceAll("-", " "))}
+                        {formatIndustrySlug(slug)}
                       </option>
                     ))}
                   </select>
@@ -177,6 +183,32 @@ export function Resources({ initial }: { initial?: ResourceSummary[] | undefined
                 <X className="h-4 w-4" aria-hidden="true" /> Clear
               </button>
             )}
+          </div>
+          <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Popular topics">
+            <span className="text-xs font-medium text-muted-foreground">By topic:</span>
+            {TOPIC_SHORTCUTS.map((topic) => {
+              const active = trimmedSearch === topic.q.toLowerCase();
+              return (
+                <button
+                  key={topic.q}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    const next = active ? "" : topic.q;
+                    address.setDraft(next);
+                    address.go({}, next);
+                  }}
+                  className={
+                    "inline-flex min-h-11 items-center rounded-full border px-3 text-xs font-medium transition-colors sm:min-h-8 " +
+                    (active
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-card text-muted-foreground hover:border-primary hover:text-primary")
+                  }
+                >
+                  {topic.label}
+                </button>
+              );
+            })}
           </div>
           <p
             className="mb-4 text-sm text-muted-foreground"

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -10,9 +10,12 @@ import {
 } from "@workspace/api-client-react";
 import { STATIONERY_COLOURS } from "@workspace/valo-core/sales";
 import { describeError } from "@/lib/describe-error";
+import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
 import { useAccountEpoch } from "./account-epoch-context";
+import { ConfirmDialog } from "./confirm-dialog";
 import { BusinessLogoPicker } from "./document-tools";
 import { Letterhead, STATIONERY_COLOUR_LABELS, STATIONERY_LAYOUT_LABELS } from "./letterhead";
+import { UnsavedNavigationDialog } from "./unsaved-navigation-dialog";
 
 export { STATIONERY_COLOUR_LABELS, STATIONERY_LAYOUT_LABELS };
 
@@ -48,8 +51,15 @@ export function StationeryEditor({ book, defaultHeading }: { book: SalesBook; de
   const save = useChangeSalesBook();
   const [draft, setDraft] = useState<DocumentStationery>(() => toDraft(book.stationery, defaultHeading));
   const [reading, setReading] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const savedBaseline = useMemo(
+    () => JSON.stringify(toDraft(book.stationery, defaultHeading)),
+    [book.stationery, defaultHeading],
+  );
+  const dirty = JSON.stringify(draft) !== savedBaseline;
+  const navigation = useUnsavedNavigation(() => dirty && !save.isPending);
 
   function patch(changes: Partial<DocumentStationery>) {
     setDraft((prev) => ({ ...prev, ...changes }));
@@ -302,12 +312,36 @@ export function StationeryEditor({ book, defaultHeading }: { book: SalesBook; de
             type="button"
             className="btn btn-ghost"
             disabled={reading || save.isPending}
-            onClick={() => void persist(emptyStationery, "Cleared saved workspace letterhead defaults.")}
+            onClick={() => setConfirmClear(true)}
           >
             Clear saved letterhead
           </button>
         )}
       </div>
+      <ConfirmDialog
+        open={confirmClear}
+        title="Clear your saved letterhead?"
+        keep="Keep letterhead"
+        confirm="Clear letterhead"
+        destructive
+        busy={save.isPending}
+        onKeep={() => setConfirmClear(false)}
+        onConfirm={() => {
+          setConfirmClear(false);
+          void persist(emptyStationery, "Cleared saved workspace letterhead defaults.");
+        }}
+      >
+        Your business heading, logo, and default bank details will be removed from future documents. Existing
+        saved documents are not changed.
+      </ConfirmDialog>
+      <UnsavedNavigationDialog
+        open={navigation.blocked}
+        busy={save.isPending}
+        title="Leave unsaved letterhead changes?"
+        description="Stay to save your letterhead changes, or leave and discard them."
+        onStay={() => navigation.stay()}
+        onDiscard={() => navigation.proceed()}
+      />
     </section>
   );
 }

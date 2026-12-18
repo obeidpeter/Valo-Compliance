@@ -11,6 +11,7 @@ import {
   type OwnedCheckoutDownload,
   type WorkspaceMessage,
 } from "@workspace/api-client-react";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PaymentConcerns } from "@/components/payment-concerns";
 import { CustomerDisputeInformation, useDisputeDirty } from "@/components/dispute-workflows";
 import { EditableCopyButton } from "@/components/purchase-owned-templates";
@@ -101,6 +102,8 @@ export function OrderCard({
         message.kind === kind && message.orderId === order.id && message.refundReference === refundReference,
     ) ?? null;
   const [busy, setBusy] = useState(false),
+    [downloadingUrl, setDownloadingUrl] = useState<string | null>(null),
+    [confirmCancel, setConfirmCancel] = useState(false),
     [error, setError] = useState<string | null>(null);
   const [reason, setReason] = useState(""),
     [notice, setNotice] = useState<string | null>(null);
@@ -118,9 +121,12 @@ export function OrderCard({
   // Whether Paystack can be asked about this order now (live payments, slice 3).
   const askable = paymentsOpen;
   function downloadOrderFile(url: string, fallback: string) {
+    if (downloadingUrl) return;
     setError(null);
     setNotice(null);
+    setDownloadingUrl(url);
     void downloadAuthenticatedFile(url, fallback).then((outcome) => {
+      setDownloadingUrl(null);
       if (!outcome.ok) setError(outcome.message);
     });
   }
@@ -144,7 +150,7 @@ export function OrderCard({
     >
       <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-border pb-4">
         <div className="min-w-0">
-          <h2 className="font-display break-words text-2xl leading-tight">{order.title}</h2>
+          <h3 className="font-display break-words text-2xl leading-tight">{order.title}</h3>
           <p className="mt-1 text-sm">{orderStatusLabel(order.status, test)}</p>
         </div>
         <p className="font-mono text-base font-medium tabular-nums">{formatNaira(order.amountKobo)}</p>
@@ -288,6 +294,7 @@ export function OrderCard({
             <a
               href={basePath + download.downloadPath}
               className="btn btn-primary"
+              aria-busy={downloadingUrl === basePath + download.downloadPath || undefined}
               aria-label={`Download ${download.pdfDownloadPath ? "Word template" : "original template"} for ${order.title}`}
               data-testid="order-template-download"
               onClick={(e) => {
@@ -295,13 +302,22 @@ export function OrderCard({
                 downloadOrderFile(basePath + download.downloadPath, "valo-template.docx");
               }}
             >
-              <Download className="h-4 w-4" aria-hidden />{" "}
-              {download.pdfDownloadPath ? "Download Word template" : "Download original template"}
+              {downloadingUrl === basePath + download.downloadPath ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              ) : (
+                <Download className="h-4 w-4" aria-hidden />
+              )}{" "}
+              {downloadingUrl === basePath + download.downloadPath
+                ? "Downloading…"
+                : download.pdfDownloadPath
+                  ? "Download Word template"
+                  : "Download original template"}
             </a>
             {download.pdfDownloadPath && (
               <a
                 href={basePath + download.pdfDownloadPath}
                 className="btn btn-secondary"
+                aria-busy={downloadingUrl === basePath + download.pdfDownloadPath || undefined}
                 aria-label={`Download PDF for ${order.title}`}
                 data-testid="order-template-download-pdf"
                 onClick={(e) => {
@@ -309,7 +325,12 @@ export function OrderCard({
                   downloadOrderFile(basePath + download.pdfDownloadPath!, "valo-template.pdf");
                 }}
               >
-                <Download className="h-4 w-4" aria-hidden /> Download PDF
+                {downloadingUrl === basePath + download.pdfDownloadPath ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                ) : (
+                  <Download className="h-4 w-4" aria-hidden />
+                )}{" "}
+                {downloadingUrl === basePath + download.pdfDownloadPath ? "Downloading…" : "Download PDF"}
               </a>
             )}
             <EditableCopyButton file={download} />
@@ -358,12 +379,7 @@ export function OrderCard({
             className="btn btn-ghost"
             disabled={busy}
             data-testid={"button-cancel-order-" + order.id}
-            onClick={() =>
-              void run(async () => {
-                await cancelCommerceOrder(order.id, {});
-                setNotice("Unpaid saved order cancelled. You can now choose another template or bundle.");
-              })
-            }
+            onClick={() => setConfirmCancel(true)}
           >
             Cancel saved order
           </button>
@@ -374,6 +390,7 @@ export function OrderCard({
           <a
             href={basePath + getDownloadCommerceReceiptUrl(order.id)}
             className="btn btn-secondary"
+            aria-busy={downloadingUrl === basePath + getDownloadCommerceReceiptUrl(order.id) || undefined}
             aria-label={`Download ${test ? "test receipt" : "receipt"} (PDF) for order ${order.reference}`}
             data-testid="order-receipt-download"
             onClick={(e) => {
@@ -384,7 +401,16 @@ export function OrderCard({
               );
             }}
           >
-            <Download className="h-4 w-4" aria-hidden /> {test ? "Test receipt (PDF)" : "Receipt (PDF)"}
+            {downloadingUrl === basePath + getDownloadCommerceReceiptUrl(order.id) ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            ) : (
+              <Download className="h-4 w-4" aria-hidden />
+            )}{" "}
+            {downloadingUrl === basePath + getDownloadCommerceReceiptUrl(order.id)
+              ? "Downloading…"
+              : test
+                ? "Test receipt (PDF)"
+                : "Receipt (PDF)"}
           </a>
         )}
       </div>
@@ -590,7 +616,26 @@ export function OrderCard({
           {notice}
         </p>
       )}
-      <PaymentConcerns orderId={order.id} orderReference={order.reference} test={test} />
+      <PaymentConcerns orderId={order.id} orderReference={order.reference} test={test} collapsible />
+      <ConfirmDialog
+        open={confirmCancel}
+        title="Cancel this unpaid saved order?"
+        keep="Keep order"
+        confirm="Cancel order"
+        destructive
+        busy={busy}
+        onKeep={() => setConfirmCancel(false)}
+        onConfirm={() => {
+          setConfirmCancel(false);
+          void run(async () => {
+            await cancelCommerceOrder(order.id, {});
+            setNotice("Unpaid saved order cancelled. You can now choose another template or bundle.");
+          });
+        }}
+      >
+        This cancels your unpaid order {order.reference}. No payment has been taken, and you can choose
+        another template or bundle afterward.
+      </ConfirmDialog>
     </article>
   );
 }

@@ -70,9 +70,18 @@ export function AIDraftPreview({ id }: { id: string }) {
   const [copyError, setCopyError] = useState("");
   const [guidedError, setGuidedError] = useState("");
   const [initFor, setInitFor] = useState<string | null>(null);
+  const [slowRun, setSlowRun] = useState(false);
   const leavingRef = useRef(false);
 
   const p = q.data;
+  useEffect(() => {
+    if (p?.status !== "running") {
+      setSlowRun(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlowRun(true), 20_000);
+    return () => clearTimeout(timer);
+  }, [p?.status]);
   // Initialise editable copy once per preview hash; refetch/polling never replaces edits.
   useEffect(() => {
     if (p && p.status !== "running" && initFor !== p.previewHash) {
@@ -255,6 +264,12 @@ export function AIDraftPreview({ id }: { id: string }) {
                 This usually takes a few seconds and updates automatically. Your numbers and names are kept as
                 you entered them.
               </p>
+              {slowRun && (
+                <p className="mt-2 text-xs text-muted-foreground" role="status">
+                  Taking a little longer than usual. You can select Check now, or return to your inputs to
+                  build the draft manually without waiting.
+                </p>
+              )}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -312,7 +327,7 @@ export function AIDraftPreview({ id }: { id: string }) {
                       aria-pressed={viewMode === "edit"}
                       onClick={() => setViewMode("edit")}
                       className={cn(
-                        "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                        "inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-8 sm:px-3.5 sm:py-1",
                         viewMode === "edit"
                           ? "bg-foreground text-background"
                           : "text-muted-foreground hover:text-foreground",
@@ -326,7 +341,7 @@ export function AIDraftPreview({ id }: { id: string }) {
                       aria-pressed={viewMode === "preview"}
                       onClick={() => setViewMode("preview")}
                       className={cn(
-                        "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                        "inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-8 sm:px-3.5 sm:py-1",
                         viewMode === "preview"
                           ? "bg-foreground text-background"
                           : "text-muted-foreground hover:text-foreground",

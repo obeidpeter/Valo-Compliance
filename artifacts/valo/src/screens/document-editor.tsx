@@ -42,6 +42,8 @@ import {
 import { ErrorState, Notice, Skel } from "@/components/states";
 import { FIELD_LABELS, finishedFileState, missingFieldItems, newBlockId } from "@/lib/api";
 import { describeError } from "@/lib/describe-error";
+import { addCalendarDays } from "@/lib/date-shortcuts";
+import { lagosToday } from "@/lib/format";
 import { suggestedDocumentTitle } from "@/lib/document-list-helpers";
 import { anotherFormLike, anotherLike } from "@/lib/document-copy";
 import {
@@ -730,7 +732,7 @@ export default function DocumentEditor({ id }: { id: string }) {
     );
   }
 
-  if (doc.isLoading || (doc.isSuccess && !content)) {
+  if (doc.isLoading || (doc.isSuccess && (!content || initFor.current !== id))) {
     return (
       <div className="mx-auto grid max-w-7xl gap-6 px-5 py-10 lg:grid-cols-[1fr_20rem] lg:px-8">
         <Skel className="h-[36rem]" />
@@ -795,7 +797,8 @@ export default function DocumentEditor({ id }: { id: string }) {
     update({ title, content: { ...content, fields: { ...content.fields, [k]: v } } });
   const setBlocks = (blocks: DocumentBlock[], immediate = false) =>
     update({ title, content: { ...content, blocks } }, immediate);
-  const addBlock = (type: DocumentBlockType) =>
+  const addBlock = (type: DocumentBlockType) => {
+    const nextIndex = manualBlocks.length;
     setBlocks(
       [
         ...content.blocks,
@@ -814,6 +817,15 @@ export default function DocumentEditor({ id }: { id: string }) {
       ],
       true,
     );
+    requestAnimationFrame(() => {
+      const target =
+        type === "table"
+          ? document.querySelector<HTMLElement>(`[data-testid="block-${nextIndex}"] input`)
+          : document.querySelector<HTMLElement>(`[data-testid="input-block-${nextIndex}"]`);
+      target?.scrollIntoView({ block: "center" });
+      target?.focus();
+    });
+  };
   const saved = doc.data;
   // Amounts not applied, or a change not saved: the preview is marked unsaved, and printing, the
   // downloads and "Make another" wait.
@@ -872,6 +884,7 @@ export default function DocumentEditor({ id }: { id: string }) {
         title={asking?.title ?? ""}
         keep={asking?.keep ?? ""}
         confirm={asking?.confirm ?? ""}
+        destructive
         onKeep={() => answered()}
         onConfirm={() => answered(asking?.run)}
       >
@@ -904,7 +917,7 @@ export default function DocumentEditor({ id }: { id: string }) {
         <span data-testid="text-doc-standing">Your own document: not a Valo template, and not reviewed.</span>
         <button
           type="button"
-          className="ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+          className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:min-h-9 sm:px-2.5"
           disabled={archiveMut.isPending || restoreMut.isPending}
           data-testid="button-editor-toggle-archive"
           onClick={() => {
@@ -966,7 +979,7 @@ export default function DocumentEditor({ id }: { id: string }) {
         placeholder="Title of this document"
         aria-invalid={!title.trim()}
         aria-describedby={!title.trim() ? "doc-title-error" : undefined}
-        className="document-title no-print font-display mt-3 w-full rounded-md bg-transparent text-4xl leading-tight placeholder:text-muted-foreground/60 sm:text-5xl"
+        className="document-title no-print font-display mt-3 min-h-11 w-full rounded-md bg-transparent py-1.5 text-2xl leading-tight placeholder:text-muted-foreground/60 sm:text-4xl lg:text-5xl"
         data-testid="input-title"
       />
       {!title.trim() && (
@@ -1101,7 +1114,7 @@ export default function DocumentEditor({ id }: { id: string }) {
                   }}
                   onClick={() => setTab(t)}
                   className={cn(
-                    "rounded-sm px-4 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                    "min-h-11 rounded-sm px-4 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9",
                     tab === t ? "bg-primary text-primary-foreground" : "hover:bg-secondary",
                   )}
                   data-testid={"tab-" + t}
@@ -1234,7 +1247,11 @@ export default function DocumentEditor({ id }: { id: string }) {
                   <CopyPlus className="h-4 w-4" aria-hidden="true" /> Make another
                 </a>
               )}
-              <a href="#private-exports" className="btn btn-ghost btn-sm" data-testid="button-export">
+              <a
+                href="#private-exports"
+                className="btn btn-ghost btn-sm hidden lg:inline-flex"
+                data-testid="button-export"
+              >
                 <Download className="h-4 w-4" aria-hidden="true" /> Download
               </a>
             </div>
@@ -1415,6 +1432,33 @@ export default function DocumentEditor({ id }: { id: string }) {
                                 onChange={(e) => setFields(k, e.target.value)}
                                 data-testid={"input-field-" + k}
                               />
+                              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                {k === "issueDate" ? (
+                                  <button
+                                    type="button"
+                                    className="min-h-10 rounded-full border border-input bg-card px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-8"
+                                    onClick={() => setFields("issueDate", lagosToday())}
+                                  >
+                                    Today
+                                  </button>
+                                ) : (
+                                  ([7, 14, 30] as const).map((days) => (
+                                    <button
+                                      key={days}
+                                      type="button"
+                                      className="min-h-10 rounded-full border border-input bg-card px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-8"
+                                      onClick={() =>
+                                        setFields(
+                                          "dueDate",
+                                          addCalendarDays(content.fields.issueDate || lagosToday(), days),
+                                        )
+                                      }
+                                    >
+                                      +{days} days
+                                    </button>
+                                  ))
+                                )}
+                              </div>
                             </div>
                           ))}
                         </div>
@@ -1648,19 +1692,6 @@ export default function DocumentEditor({ id }: { id: string }) {
 
         <aside className="no-print grid h-fit min-w-0 gap-4">
           <StillNeededCard missing={missing} onJump={focusEditorTarget} />
-          <DocumentRevisionsCard
-            revisions={revs.data}
-            isLoading={revs.isLoading}
-            isError={revs.isError}
-            error={revs.error}
-            onRetry={() => void revs.refetch()}
-            currentRevision={baseRev.current}
-            currentDoc={{ title, content }}
-            formText={formText}
-            restoring={restoring}
-            saving={state === "saving"}
-            onRestore={restore}
-          />
           <DocumentExports
             documentId={id}
             documentTitle={title.trim() || saved.title}
@@ -1689,6 +1720,19 @@ export default function DocumentEditor({ id }: { id: string }) {
               document.getElementById("still-needed-card")?.scrollIntoView({ block: "center" });
             }}
           />
+          <DocumentRevisionsCard
+            revisions={revs.data}
+            isLoading={revs.isLoading}
+            isError={revs.isError}
+            error={revs.error}
+            onRetry={() => void revs.refetch()}
+            currentRevision={baseRev.current}
+            currentDoc={{ title, content }}
+            formText={formText}
+            restoring={restoring}
+            saving={state === "saving"}
+            onRestore={restore}
+          />
           <MakeAnother saved={doc.data} unsaved={unsaved} onSaveNow={() => saveEverything()} />
         </aside>
       </div>
@@ -1699,6 +1743,17 @@ export default function DocumentEditor({ id }: { id: string }) {
         state={state}
         onApplyFinancial={applyFinancial}
         onSave={() => saveEverything()}
+        onRetrySave={() => saveEverything()}
+        onResolveConflict={() => {
+          const el = document.querySelector<HTMLElement>('[data-testid="button-keep-mine"]');
+          el?.scrollIntoView({ block: "center" });
+          el?.focus();
+        }}
+        onFocusTitle={() => {
+          const el = document.getElementById("doc-title");
+          el?.scrollIntoView({ block: "center" });
+          el?.focus();
+        }}
       />
     </div>
   );

@@ -72,7 +72,12 @@ function toText(v: FinancialInput): Text {
   };
 }
 
-const money = (s: string) => (s.trim() ? nairaToKobo(s) : null);
+const money = (s: string) => {
+  const trimmed = s.trim();
+  if (!trimmed) return null;
+  const cleaned = trimmed.replace(/^(?:₦|ngn)\s*/i, "");
+  return nairaToKobo(cleaned);
+};
 const financialMessage = (code: string) =>
   (
     ({
@@ -362,7 +367,7 @@ export function FinancialFields({
                       type="button"
                       aria-label={"Duplicate line " + (i + 1)}
                       title="Duplicate line"
-                      className="btn btn-ghost btn-sm !px-2.5"
+                      className="btn btn-ghost btn-sm min-h-11 min-w-11 !px-2.5 sm:min-h-9 sm:min-w-9"
                       disabled={t.lines.length >= 40}
                       onClick={() =>
                         up({
@@ -376,7 +381,7 @@ export function FinancialFields({
                     <button
                       type="button"
                       aria-label={"Remove line " + (i + 1)}
-                      className="btn btn-ghost btn-sm !px-2.5"
+                      className="btn btn-ghost btn-sm min-h-11 min-w-11 !px-2.5 sm:min-h-9 sm:min-w-9"
                       disabled={kind !== "business_proposal" && t.lines.length === 1}
                       onClick={() => up({ lines: t.lines.filter((_, j) => j !== i) })}
                       data-testid={`button-${idPrefix}-remove-line-${i}`}
@@ -397,7 +402,13 @@ export function FinancialFields({
             <button
               type="button"
               className="btn btn-ghost btn-sm mt-3"
-              onClick={() => up({ lines: [...t.lines, { description: "", quantity: "1", price: "" }] })}
+              onClick={() => {
+                const nextIndex = t.lines.length;
+                up({ lines: [...t.lines, { description: "", quantity: "1", price: "" }] });
+                requestAnimationFrame(() =>
+                  document.getElementById(`${idPrefix}-desc-${nextIndex}`)?.focus(),
+                );
+              }}
               data-testid={`button-${idPrefix}-add-line`}
             >
               <Plus className="h-4 w-4" aria-hidden="true" />

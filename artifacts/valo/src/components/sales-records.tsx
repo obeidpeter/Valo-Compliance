@@ -238,13 +238,22 @@ export function SalesRecords({
             Create a quotation or invoice, record the response and enter payments as they come in. You can
             also record withholding tax credits.
           </p>
-          <button
-            type="button"
-            className="btn btn-ghost mt-4"
-            onClick={() => edit(ready ? "new_quote" : "save_contact")}
-          >
-            {ready ? "Start a quotation" : "Add customer"}
-          </button>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {ready ? (
+              <>
+                <button type="button" className="btn btn-primary" onClick={() => edit("new_invoice")}>
+                  New invoice
+                </button>
+                <button type="button" className="btn btn-ghost" onClick={() => edit("new_quote")}>
+                  Start a quotation
+                </button>
+              </>
+            ) : (
+              <button type="button" className="btn btn-primary" onClick={() => edit("save_contact")}>
+                Add customer
+              </button>
+            )}
+          </div>
         </div>
       ) : !rows.length ? (
         <div className="surface p-5 text-sm text-muted-foreground" role="status">
@@ -505,7 +514,7 @@ export function SalesRecords({
                     )}
                   </div>
                 )}
-                {!!payments.length && <h3 className="mt-4 font-semibold">Payment history</h3>}
+                {!!payments.length && <h2 className="mt-4 text-base font-semibold">Payment history</h2>}
                 {payments.map((p) => (
                   <div className="mt-3 border-t border-border pt-3 text-sm" key={p.id}>
                     <p>

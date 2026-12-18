@@ -35,8 +35,7 @@ export function Toaster() {
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Tab") return;
-      // Decided once the key has moved the focus, never before: a Tab that moves into the message
-      // must not find it going.
+      // After the key has moved focus, dismiss unless the focus landed in the message itself.
       window.setTimeout(() => {
         if (!viewport.current?.contains(document.activeElement)) close.current();
       });

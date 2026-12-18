@@ -132,17 +132,20 @@ function Hero({ rules }: { rules: string[] | null }) {
             <h2 className="font-display text-2xl sm:text-3xl">What do you need today?</h2>
             <InvoiceExampleLink className={INLINE + " inline-flex min-h-11 items-center text-sm"} />
           </div>
+          <p className="mb-2 mt-1 text-xs text-muted-foreground">
+            Free guided forms — create a free account to fill in and save your draft.
+          </p>
           <ul className="grid grid-cols-2 gap-x-4 sm:gap-x-6" data-testid="list-tasks">
             {landingTasks().map((task) => (
               <li key={task.id} className="flex border-t border-border">
                 <Link
                   href={signUpFor(task.id)}
-                  className="group flex min-h-11 w-full items-center justify-between gap-1 py-2 text-sm font-medium text-primary hover:underline"
+                  className="group flex min-h-11 w-full items-center justify-between gap-1.5 py-2 text-sm font-medium text-primary hover:underline"
                   data-testid={"link-task-" + task.id}
                 >
-                  <span>
-                    {task.task}
-                    <span className="ml-1.5 inline-block rounded-full bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground no-underline">
+                  <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug">
+                    <span>{task.task}</span>
+                    <span className="inline-block rounded-full bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground no-underline">
                       Free
                     </span>
                     <span className="sr-only"> · {task.with}</span>
@@ -180,7 +183,7 @@ function Examples({ canCheck }: { canCheck: boolean }) {
         <span className="font-medium">
           {canCheck ? "Which documents fit your business?" : "Explore your industry."}
         </span>
-        <Link href="/industries" className={INLINE}>
+        <Link href="/industries" className={INLINE + " inline-flex min-h-11 items-center"}>
           Find your toolkit
         </Link>
       </div>
@@ -246,12 +249,12 @@ function LibrarySearch({
             Search
           </button>
         </div>
-        <ul className="mt-3 flex flex-wrap gap-x-2 gap-y-1" aria-label="Suggested searches">
+        <ul className="mt-3 flex flex-wrap gap-2" aria-label="Suggested searches">
           {SEARCH_TERMS.map((term) => (
             <li key={term}>
               <Link
                 href={"/library?q=" + encodeURIComponent(term)}
-                className="inline-flex min-h-9 items-center rounded-full border border-border px-3 text-sm text-muted-foreground hover:border-primary hover:text-primary"
+                className="inline-flex min-h-11 items-center rounded-full border border-border px-3.5 text-sm text-muted-foreground hover:border-primary hover:text-primary sm:min-h-9 sm:px-3"
               >
                 {term}
               </Link>

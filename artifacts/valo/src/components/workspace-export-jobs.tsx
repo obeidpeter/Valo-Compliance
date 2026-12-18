@@ -107,21 +107,40 @@ export function WorkspaceExportJobs({ pollMs = 2000 }: { pollMs?: number }) {
     .join(",");
   useEffect(() => {
     if (paused || !activeIds || accessDenied) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let failures = 0;
+    const schedule = () => {
+      if (cancelled) return;
+      const delay = Math.min(pollMs * 2 ** failures, 30_000);
+      timer = setTimeout(() => void poll(), delay);
+    };
     const poll = async () => {
-      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      if (
+        (typeof document !== "undefined" && document.visibilityState === "hidden") ||
+        (typeof navigator !== "undefined" && navigator.onLine === false)
+      ) {
+        schedule();
+        return;
+      }
       const request = controller.current;
-      if (!request || polling.current) return;
+      if (!request || polling.current) {
+        schedule();
+        return;
+      }
       polling.current = true;
       try {
         const updates = await Promise.all(
           activeIds.split(",").map((id) => getWorkspaceExport(id, request.signal)),
         );
         if (current(request)) {
+          failures = 0;
           setJobs((previous) => mergeWorkspaceExports(previous, updates));
           setProgressError(null);
         }
       } catch (failure) {
         if (current(request)) {
+          failures = Math.min(failures + 1, 4);
           const problem = workspaceExportError(failure);
           if (problem.status === 401 || problem.status === 403) report(failure);
           else
@@ -131,11 +150,14 @@ export function WorkspaceExportJobs({ pollMs = 2000 }: { pollMs?: number }) {
         }
       } finally {
         if (current(request)) polling.current = false;
+        schedule();
       }
     };
-    // poll handles its own failures, so the interval ignores its promise.
-    const timer = setInterval(() => void poll(), pollMs);
-    return () => clearInterval(timer);
+    schedule();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
   }, [activeIds, accessDenied, pollMs, report, paused]);
   useEffect(() => {
     const nowMs = Date.now();

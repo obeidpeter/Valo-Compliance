@@ -312,7 +312,7 @@ export default function TasksPage() {
               type="button"
               onClick={() => changeView(f, 1)}
               className={cn(
-                "rounded-full px-4 py-1.5 text-sm capitalize focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                "min-h-11 rounded-full px-4 py-1.5 text-sm capitalize focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9",
                 filter === f
                   ? "bg-foreground text-background"
                   : "text-muted-foreground hover:text-foreground",
@@ -330,7 +330,7 @@ export default function TasksPage() {
             </span>
             <Link
               href="/workspace/reminders"
-              className="text-xs font-medium text-primary underline underline-offset-4"
+              className="inline-flex min-h-11 items-center text-xs font-medium text-primary underline underline-offset-4 sm:min-h-9"
             >
               Manage reminders
             </Link>
@@ -359,7 +359,7 @@ export default function TasksPage() {
                   setFocus(active ? "all" : key);
                 }}
                 className={cn(
-                  "min-h-9 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                  "min-h-11 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9",
                   active
                     ? "border-foreground bg-foreground text-background"
                     : key === "overdue"

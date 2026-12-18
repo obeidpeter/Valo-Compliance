@@ -1,5 +1,6 @@
 import type { ResourceSummary } from "@workspace/api-client-react";
 import { ListResourceSummariesResponse } from "@workspace/api-zod";
+import { BreadcrumbsView } from "@/components/breadcrumbs-view";
 import { PageHeader } from "@/components/page-parts";
 import { PublicLink } from "@/components/public-link";
 import { basePath } from "@/lib/env";
@@ -24,6 +25,15 @@ export default async function Updates() {
     .sort((a, b) => Date.parse(b.on) - Date.parse(a.on));
   return (
     <div className="mx-auto max-w-6xl px-5 py-10 sm:py-14 lg:px-8">
+      <BreadcrumbsView
+        linkComponent={PublicLink}
+        className="mb-6"
+        items={[
+          { label: "Home", href: "/" },
+          { label: "Guides", href: "/resources" },
+          { label: "Guide updates and corrections" },
+        ]}
+      />
       <PageHeader eyebrow="Editorial record" title="Guide updates and corrections">
         See what changed in the current edition of a guide. Only published guides with a dated change note
         appear here. A new source check alone does not count as an edit.

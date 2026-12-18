@@ -4,6 +4,25 @@ export default function GlobalError({ reset }: { error: Error & { digest?: strin
   const home = (process.env.NEXT_PUBLIC_BASE_PATH || "").replace(/\/$/, "") || "/";
   return (
     <html lang="en-NG">
+      <head>
+        <style>{`
+          .valo-err-btn {
+            min-height: 44px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 9999px;
+            padding: 0.625rem 1.25rem;
+            font-size: 0.9375rem;
+            font-weight: 500;
+            cursor: pointer;
+          }
+          .valo-err-btn:focus-visible {
+            outline: 2px solid #1e4338;
+            outline-offset: 2px;
+          }
+        `}</style>
+      </head>
       <body
         style={{
           fontFamily: "'Instrument Sans', system-ui, -apple-system, sans-serif",
@@ -45,32 +64,24 @@ export default function GlobalError({ reset }: { error: Error & { digest?: strin
           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", marginTop: "1.5rem" }}>
             <button
               type="button"
+              className="valo-err-btn"
               onClick={() => reset()}
               style={{
                 backgroundColor: "#1e4338",
                 color: "#f9f7f2",
                 border: "none",
-                borderRadius: "9999px",
-                padding: "0.625rem 1.25rem",
-                fontSize: "0.875rem",
-                fontWeight: 500,
-                cursor: "pointer",
               }}
             >
               Try again
             </button>
             <button
               type="button"
+              className="valo-err-btn"
               onClick={() => window.location.assign(home)}
               style={{
                 backgroundColor: "transparent",
                 color: "#252c2d",
                 border: "1px solid #c9c0b2",
-                borderRadius: "9999px",
-                padding: "0.625rem 1.25rem",
-                fontSize: "0.875rem",
-                fontWeight: 500,
-                cursor: "pointer",
               }}
             >
               Go to home

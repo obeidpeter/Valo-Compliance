@@ -30,7 +30,7 @@ export function StillNeededCard({
               {m.selector ? (
                 <button
                   type="button"
-                  className="flex w-full items-start gap-2 rounded-md text-left transition-colors hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="flex min-h-10 w-full items-start gap-2 rounded-md py-1.5 text-left transition-colors hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-8 sm:py-0.5"
                   onClick={() => onJump(m.selector!)}
                 >
                   <span
@@ -131,6 +131,9 @@ export function MobileEditorBar({
   state,
   onApplyFinancial,
   onSave,
+  onRetrySave,
+  onResolveConflict,
+  onFocusTitle,
 }: {
   tab: "edit" | "preview";
   onToggleTab: () => void;
@@ -138,6 +141,9 @@ export function MobileEditorBar({
   state: SaveState;
   onApplyFinancial: () => void;
   onSave: () => void;
+  onRetrySave?: () => void;
+  onResolveConflict?: () => void;
+  onFocusTitle?: () => void;
 }) {
   return (
     <div
@@ -162,6 +168,33 @@ export function MobileEditorBar({
             data-testid="button-mobile-apply-financial"
           >
             Apply totals
+          </button>
+        ) : state === "error" && onRetrySave ? (
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={onRetrySave}
+            data-testid="button-mobile-retry-save"
+          >
+            Retry save
+          </button>
+        ) : state === "conflict" && onResolveConflict ? (
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={onResolveConflict}
+            data-testid="button-mobile-resolve-conflict"
+          >
+            Resolve conflict
+          </button>
+        ) : state === "blocked" && onFocusTitle ? (
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={onFocusTitle}
+            data-testid="button-mobile-add-title"
+          >
+            Add title
           </button>
         ) : state === "dirty" ? (
           <button
@@ -229,7 +262,7 @@ export function ReuseDetailsBar({
           </label>
           <select
             id="select-reuse-issuer"
-            className="field min-w-[12rem] flex-1 !min-h-9 !py-1.5 text-sm"
+            className="field min-h-11 min-w-[12rem] flex-1 !py-1.5 text-base sm:!min-h-9 sm:text-sm"
             value={selectedSource?.doc.id ?? ""}
             onChange={(e) => onSelectSource(e.target.value)}
             data-testid="select-reuse-issuer"
@@ -257,7 +290,7 @@ export function ReuseDetailsBar({
           </label>
           <select
             id="select-reuse-customer"
-            className="field min-w-[12rem] flex-1 !min-h-9 !py-1.5 text-sm"
+            className="field min-h-11 min-w-[12rem] flex-1 !py-1.5 text-base sm:!min-h-9 sm:text-sm"
             value={selectedCustomer?.key ?? ""}
             onChange={(e) => onSelectCustomer(e.target.value)}
             data-testid="select-reuse-customer"

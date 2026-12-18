@@ -1,4 +1,4 @@
-export type QuickFinderGroup = "Actions" | "My documents" | "Your tasks" | "Pages" | "Account";
+export type QuickFinderGroup = "Actions" | "My documents" | "Your tasks" | "Pages" | "Account" | "Search";
 
 export type QuickFinderItem = {
   id: string;
@@ -135,6 +135,15 @@ export const PUBLIC_QUICK_ITEMS: readonly QuickFinderItem[] = [
     href: "/nafdac-preparation",
     group: "Pages",
     keywords: "nafdac food product registration packaging label enquiry",
+    serverPage: true,
+  },
+  {
+    id: "pub-services",
+    label: "Specialist help and service enquiries",
+    description: "Find help categories and send an enquiry to Valo staff.",
+    href: "/services",
+    group: "Pages",
+    keywords: "accountant lawyer consultant adviser specialist help services enquiry",
     serverPage: true,
   },
   {

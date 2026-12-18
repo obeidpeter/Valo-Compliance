@@ -146,8 +146,19 @@ export function SiteShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [routeAnnouncement, setRouteAnnouncement] = useState("");
+  const headerRef = useRef<HTMLElement>(null);
   const lastRouteRef = useRef<string | null>(null);
   const { signOut } = useClerk();
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !headerRef.current?.contains(event.target)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [open]);
   useEffect(() => {
     setOpen(false);
     setConfirmSignOut(false);
@@ -201,6 +212,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
       {confirmSignOut && (
         <ConfirmDialog
           open
+          destructive
           testId="dialog-confirm-signout"
           title="Sign out with unsaved changes?"
           keep="Stay and save"
@@ -216,6 +228,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
       <DevBanner />
       {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape from any control in the header closes the menu, and so does focus moving on from the header; the header takes no focus */}
       <header
+        ref={headerRef}
         className="masthead"
         onKeyDown={(e) => {
           if (e.key === "Escape" && open) {
@@ -280,23 +293,31 @@ export function SiteShell({ children }: { children: ReactNode }) {
               </Link>
             </Show>
           </div>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm min-h-11 min-w-11 !px-2.5 lg:hidden"
-            aria-expanded={open}
-            aria-label={open ? "Close menu" : "Open menu"}
-            onClick={() => setOpen((o) => !o)}
-            data-testid="button-menu"
-          >
-            {open ? (
-              <X className="h-5 w-5" aria-hidden="true" />
-            ) : (
-              <Menu className="h-5 w-5" aria-hidden="true" />
-            )}
-          </button>
+          <div className="flex items-center gap-1 lg:hidden">
+            <QuickFinderTrigger
+              iconOnly
+              className="min-h-11 min-w-11 !px-2.5"
+              testId="button-mobile-quick-finder"
+            />
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm min-h-11 min-w-11 !px-2.5"
+              aria-expanded={open}
+              aria-controls={open ? "mobile-menu-panel" : undefined}
+              aria-label={open ? "Close menu" : "Open menu"}
+              onClick={() => setOpen((o) => !o)}
+              data-testid="button-menu"
+            >
+              {open ? (
+                <X className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <Menu className="h-5 w-5" aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
         {open && (
-          <MenuPanel>
+          <MenuPanel id="mobile-menu-panel">
             {/* Inside the workspace the bottom bar has its sections, so the menu has what the wide
                 header has beside them: help, the account's pages and sign out. The site's own pages
                 stay in the footer, and "Documents" means one place on the screen. */}
@@ -408,6 +429,8 @@ function WorkspaceQuickFinder() {
 /** The phone's bar: one button for documents and one for requirements, of equal weight (WEB-001). */
 function MobileDock({ browseOnly }: { browseOnly: boolean }) {
   const [location] = useLocation();
+  const onChecker = location === "/checker";
+  const docTone = onChecker ? " btn-ghost" : " btn-primary";
   return (
     <div
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-3 pb-[calc(env(safe-area-inset-bottom)+0.6rem)] pt-2.5 backdrop-blur lg:hidden"
@@ -418,7 +441,7 @@ function MobileDock({ browseOnly }: { browseOnly: boolean }) {
         <Show when="signed-in">
           <Link
             href="/workspace/documents"
-            className={DOCK_BUTTON + " btn-primary"}
+            className={DOCK_BUTTON + docTone}
             data-testid="link-dock-documents"
           >
             My documents
@@ -427,13 +450,13 @@ function MobileDock({ browseOnly }: { browseOnly: boolean }) {
         <Show when="signed-out">
           <Link
             href={signUpFor(ANY_DOCUMENT)}
-            className={DOCK_BUTTON + " btn-primary"}
+            className={DOCK_BUTTON + docTone}
             data-testid="link-dock-documents"
           >
             Create a document
           </Link>
         </Show>
-        {location === "/checker" ? (
+        {onChecker ? (
           <div id="checker-phone-action" className="grid min-w-0" />
         ) : (
           <ShellLink
@@ -466,8 +489,8 @@ function WorkspaceBar({ here }: { here: WorkspaceSection | undefined }) {
       data-testid="workspace-bar"
       {...BOTTOM_BAR}
     >
-      {/* The longer words get the wider columns, so every word fits at 320 pixels. */}
-      <ul className="grid grid-cols-[1fr_1.2fr_1.45fr_1fr_1fr]">
+      {/* The longer words get the wider columns, so every word fits on one line at 320 pixels. */}
+      <ul className="grid grid-cols-[0.9fr_1.45fr_1.45fr_0.9fr_1fr]">
         {WORKSPACE_SECTIONS.map((section) => {
           const Icon = SECTION_ICONS[section.id];
           return (
@@ -476,7 +499,7 @@ function WorkspaceBar({ here }: { here: WorkspaceSection | undefined }) {
                 href={section.href}
                 current={here?.id === section.id}
                 className={cn(
-                  "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1 text-center text-[0.68rem] leading-tight focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                  "flex min-h-12 flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-lg px-0.5 py-1 text-center text-[0.65rem] leading-tight focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                   here?.id === section.id ? "font-medium text-primary" : "text-muted-foreground",
                 )}
                 data-testid={"link-bar-" + section.id}

@@ -88,6 +88,17 @@ export function describeError(err: unknown): DescribedError {
         message: "The request timed out before Valo responded. Check what has saved and try again.",
       };
     }
+    const isNetworkError =
+      !(err instanceof Error) ||
+      /failed to fetch|networkerror|load failed|fetch failed|network|econn|enotfound|err_internet|err_network/i.test(
+        err.message,
+      );
+    if (!isNetworkError) {
+      return {
+        kind: "server",
+        message: "Something went wrong while loading this. Try again in a moment.",
+      };
+    }
     return {
       kind: "offline",
       message: "Valo could not be reached. Check your connection and try again.",

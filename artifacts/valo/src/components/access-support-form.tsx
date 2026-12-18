@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import { CheckCircle2, Loader2 } from "lucide-react";
+import { Check, CheckCircle2, Copy, Loader2 } from "lucide-react";
 import {
   useRequestAccessSupport,
   type AccessSupportAck,
@@ -39,6 +39,7 @@ export function AccessSupportForm({
   const [website, setWebsite] = useState("");
   const [touched, setTouched] = useState(false);
   const [ack, setAck] = useState<AccessSupportAck | null>(null);
+  const [copiedRef, setCopiedRef] = useState(false);
 
   const subject = topic === "content_issue" && entryPath ? "Page " + entryPath + "\n" : "";
   const msg = message.trim();
@@ -103,8 +104,31 @@ export function AccessSupportForm({
         <dl className="mt-6 grid gap-3 rounded-xl border border-border bg-background p-4 text-sm sm:grid-cols-2">
           <div>
             <dt className="eyebrow">Reference</dt>
-            <dd className="font-mono mt-1 text-base" data-testid="text-access-reference">
-              {ack.reference}
+            <dd className="mt-1 flex flex-wrap items-center gap-2">
+              <span className="font-mono text-base" data-testid="text-access-reference">
+                {ack.reference}
+              </span>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(ack.reference);
+                    setCopiedRef(true);
+                    window.setTimeout(() => setCopiedRef(false), 3000);
+                  } catch {
+                    /* Clipboard unavailable; reference stays visible for manual copy. */
+                  }
+                }}
+                data-testid="button-copy-access-ref"
+              >
+                {copiedRef ? (
+                  <Check className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                {copiedRef ? "Copied" : "Copy reference"}
+              </button>
             </dd>
           </div>
           <div>

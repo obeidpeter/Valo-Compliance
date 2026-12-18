@@ -11,10 +11,13 @@ import { useToast } from "@/hooks/use-toast";
 export function TaskFromItem({
   assessmentId,
   item,
+  personalOnly = false,
   onDone,
 }: {
   assessmentId: string;
   item: AssessmentItem;
+  /** True when creating an unlinked personal reminder for a "May apply" / check-only item. */
+  personalOnly?: boolean;
   onDone: () => void;
 }) {
   const qc = useQueryClient();
@@ -24,7 +27,7 @@ export function TaskFromItem({
     panelRef.current?.scrollIntoView?.({ block: "nearest" });
   }, []);
   const [draft, setDraft] = useState<TaskDraft>(() => ({
-    ...emptyDraft(item.title.slice(0, 200)),
+    ...emptyDraft((personalOnly ? `Check whether this applies: ${item.title}` : item.title).slice(0, 200)),
     notes: item.nextStep.slice(0, 6000),
   }));
   const create = useCreateTask();
@@ -36,8 +39,8 @@ export function TaskFromItem({
           notes: draft.notes,
           dueDate: draft.dueDate || null,
           dateConfirmed: !!draft.dueDate && draft.dateConfirmed,
-          assessmentId,
-          ruleId: item.ruleId,
+          assessmentId: personalOnly ? null : assessmentId,
+          ruleId: personalOnly ? null : item.ruleId,
         },
       },
       {
@@ -55,10 +58,16 @@ export function TaskFromItem({
       className="surface mt-4 border-primary/40 p-5 sm:p-6"
       data-testid="panel-task-from-item"
     >
-      <p className="eyebrow">New task from this item</p>
+      <p className="eyebrow">{personalOnly ? "New personal reminder task" : "New task from this item"}</p>
       <p className="mt-1 text-sm text-muted-foreground">
-        Linked to rule <span className="font-mono">{item.ruleId}</span>. Marking it done later records your
-        own progress, not regulator approval.
+        {personalOnly ? (
+          "Saved as a personal to-do item (not linked to a confirmed requirement). Confirm directly with the authority or a qualified adviser."
+        ) : (
+          <>
+            Linked to rule <span className="font-mono">{item.ruleId}</span>. Marking it done later records
+            your own progress, not regulator approval.
+          </>
+        )}
       </p>
       <div className="mt-4">
         <TaskForm
@@ -262,7 +271,7 @@ export function BatchTasksPanel({
         <button
           type="button"
           className="btn btn-primary btn-sm"
-          disabled={saving || selected.length === 0}
+          disabled={saving || selected.length === 0 || (Boolean(dueDate) && !dateConfirmed)}
           onClick={() => void createSelected()}
           data-testid="button-create-batch-tasks"
         >
@@ -276,6 +285,11 @@ export function BatchTasksPanel({
         <button type="button" className="btn btn-ghost btn-sm" disabled={saving} onClick={onClose}>
           Cancel
         </button>
+        {dueDate && !dateConfirmed && (
+          <p className="text-xs text-muted-foreground">
+            Tick the confirmation box above or clear the shared due date to continue.
+          </p>
+        )}
       </div>
     </section>
   );

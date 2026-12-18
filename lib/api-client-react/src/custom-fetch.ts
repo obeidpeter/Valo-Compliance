@@ -14,6 +14,28 @@ export type AuthTokenGetter = (options?: { skipCache?: boolean }) => Promise<str
 
 const NO_BODY_STATUS = new Set([204, 205, 304]);
 const DEFAULT_JSON_ACCEPT = "application/json, application/problem+json";
+const DEFAULT_READ_TIMEOUT_MS = 25_000;
+const DEFAULT_MUTATION_TIMEOUT_MS = 35_000;
+const DEFAULT_DOWNLOAD_TIMEOUT_MS = 60_000;
+
+function createRequestTimeout(ms: number) {
+  const controller = new AbortController();
+  const timer: unknown = setTimeout(() => {
+    controller.abort(new DOMException("The request timed out before Valo responded.", "TimeoutError"));
+  }, ms);
+  if (
+    typeof timer === "object" &&
+    timer !== null &&
+    "unref" in timer &&
+    typeof (timer as { unref?: unknown }).unref === "function"
+  ) {
+    (timer as { unref: () => void }).unref();
+  }
+  return {
+    signal: controller.signal,
+    clear: () => clearTimeout(timer as ReturnType<typeof setTimeout>),
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Module-level configuration
@@ -380,10 +402,14 @@ export async function customFetch<T = unknown>(
   const requestInfo = { method, url: resolveUrl(input) };
 
   assertRequestScope(accountScope);
+  const timeout = createRequestTimeout(
+    method === "GET" || method === "HEAD" ? DEFAULT_READ_TIMEOUT_MS : DEFAULT_MUTATION_TIMEOUT_MS,
+  );
   const cancellation = combineRequestSignals(
     init.signal,
     isRequest(input) ? input.signal : undefined,
     accountScope?.signal,
+    timeout.signal,
   );
   try {
     let response = await fetch(input, { ...init, method, headers, signal: cancellation.signal });
@@ -428,6 +454,7 @@ export async function customFetch<T = unknown>(
     assertRequestScope(accountScope);
     return result as T;
   } finally {
+    timeout.clear();
     cancellation.dispose();
   }
 }
@@ -471,10 +498,12 @@ async function fetchWithAuthScoped(
   assertRequestScope(accountScope);
   // Use AbortSignal.any instead of a manually disposed controller so aborts still propagate while
   // the caller streams response.blob() after fetchWithAuth resolves the response headers.
+  const timeout = createRequestTimeout(DEFAULT_DOWNLOAD_TIMEOUT_MS);
   const activeSignals = [
     init.signal,
     isRequest(input) ? input.signal : undefined,
     accountScope?.signal,
+    timeout.signal,
   ].filter((s): s is AbortSignal => !!s);
   const signal: AbortSignal | null =
     activeSignals.length === 0
@@ -483,30 +512,34 @@ async function fetchWithAuthScoped(
         ? activeSignals[0]!
         : AbortSignal.any(activeSignals);
 
-  let response = await fetch(input, { ...init, headers, signal });
-  assertRequestScope(accountScope);
-  const replayable =
-    typeof init.body === "string" || (init.body == null && (!isRequest(input) || input.body == null));
-  if (
-    response.status === 401 &&
-    attachedToken &&
-    tokenGetter &&
-    tokenGetter === _authTokenGetter &&
-    replayable
-  ) {
-    signal?.throwIfAborted();
-    const refreshed = await tokenGetter({ skipCache: true });
+  try {
+    let response = await fetch(input, { ...init, headers, signal });
     assertRequestScope(accountScope);
-    signal?.throwIfAborted();
-    if (refreshed && refreshed !== attachedToken && tokenGetter === _authTokenGetter) {
-      const retryHeaders = new Headers(headers);
-      retryHeaders.set("authorization", `Bearer ${refreshed}`);
-      response = await fetch(input, { ...init, headers: retryHeaders, signal });
+    const replayable =
+      typeof init.body === "string" || (init.body == null && (!isRequest(input) || input.body == null));
+    if (
+      response.status === 401 &&
+      attachedToken &&
+      tokenGetter &&
+      tokenGetter === _authTokenGetter &&
+      replayable
+    ) {
+      signal?.throwIfAborted();
+      const refreshed = await tokenGetter({ skipCache: true });
       assertRequestScope(accountScope);
+      signal?.throwIfAborted();
+      if (refreshed && refreshed !== attachedToken && tokenGetter === _authTokenGetter) {
+        const retryHeaders = new Headers(headers);
+        retryHeaders.set("authorization", `Bearer ${refreshed}`);
+        response = await fetch(input, { ...init, headers: retryHeaders, signal });
+        assertRequestScope(accountScope);
+      }
     }
+    if (response.status === 401 && !explicitAuth && tokenGetter === _authTokenGetter) {
+      accountScope?.onUnauthorized?.();
+    }
+    return response;
+  } finally {
+    timeout.clear();
   }
-  if (response.status === 401 && !explicitAuth && tokenGetter === _authTokenGetter) {
-    accountScope?.onUnauthorized?.();
-  }
-  return response;
 }

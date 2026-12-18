@@ -29,12 +29,15 @@ async function readErrorMessage(response: Response): Promise<string> {
       /* Malformed error JSON falls back to status-based describeError copy below. */
       return null;
     });
-  } else {
+  } else if (contentType.toLowerCase().includes("text/plain")) {
     const text = await response.text().catch(() => {
       /* Unreadable error body falls back to status-based describeError copy below. */
       return "";
     });
-    body = text ? { error: text.slice(0, 300) } : null;
+    const trimmed = text.trim();
+    // Never render HTML proxy/gateway error pages verbatim as customer error copy.
+    body =
+      trimmed && !/^<(?:!doctype|html|head|body)/i.test(trimmed) ? { error: trimmed.slice(0, 300) } : null;
   }
   return describeError({ status: response.status, data: body, headers: response.headers }).message;
 }
@@ -93,8 +96,11 @@ export async function fetchAuthenticatedPostFile(
     const filename = filenameFromDisposition(response.headers.get("content-disposition"), fallbackName);
     return { ok: true, blob, filename };
   } catch (error) {
-    if (request.aborted)
+    if (session.aborted)
       return { ok: false, message: "Download cancelled. Sign in again if your session changed." };
+    if (error instanceof Error && error.name === "TimeoutError")
+      return { ok: false, message: "The download timed out on a slow connection. Try again." };
+    if (request.aborted) return { ok: false, message: "Download cancelled." };
     return { ok: false, message: describeError(error).message };
   }
 }
@@ -137,8 +143,11 @@ export async function downloadAuthenticatedFile(
     triggerBlobDownload(blob, filename, request);
     return { ok: true };
   } catch (error) {
-    if (request.aborted)
+    if (session.aborted)
       return { ok: false, message: "Download cancelled. Sign in again if your session changed." };
+    if (error instanceof Error && error.name === "TimeoutError")
+      return { ok: false, message: "The download timed out on a slow connection. Try again." };
+    if (request.aborted) return { ok: false, message: "Download cancelled." };
     return { ok: false, message: describeError(error).message };
   }
 }

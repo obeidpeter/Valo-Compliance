@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { useSearch } from "wouter";
+import { Link, useSearch } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
-import { Loader2, Plus, X } from "lucide-react";
+import { ArrowRight, Loader2, Plus, X } from "lucide-react";
+import { INDUSTRIES } from "@workspace/valo-core/checker-questionnaire";
 import {
   useGetAssessment,
   useGetWorkspace,
@@ -251,6 +252,17 @@ export default function ProfilePage() {
       <p className="mt-2 text-muted-foreground">
         Each save keeps a new version. &ldquo;I do not know&rdquo; is always an acceptable answer.
       </p>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-sidebar/50 px-4 py-3 text-sm">
+        <span className="text-muted-foreground">
+          Need to add your logo, business address, Tax ID, or bank details for invoices and quotes?
+        </span>
+        <Link
+          href="/workspace/sales?tab=letterhead"
+          className="inline-flex min-h-11 items-center gap-1 font-medium text-primary underline underline-offset-4 sm:min-h-0"
+        >
+          Letterhead &amp; bank details <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
+      </div>
       {/* Always here, so that the offer a save brings is read out when it appears. */}
       <div ref={offer} role="status">
         <RecheckOffer recheck={ws.data?.recheck} className="mt-6" />
@@ -304,7 +316,7 @@ export default function ProfilePage() {
               "legalForm",
               ProfileLegalForm,
               "Legal form",
-              "For example: Business Name (sole trader or partnership), Private Limited Company (Ltd), or Unregistered.",
+              "Choose how the business is run today (for example: Sole proprietor, Partnership, or Limited company). Set CAC registration next to it.",
             )}
             {sel(
               "registrationStatus",
@@ -320,8 +332,40 @@ export default function ProfilePage() {
             label="Activities"
             id="activity-0"
             error={touched ? errors.activities : undefined}
-            hint="Up to 10, in your own words."
+            hint="Tap any industry that fits, or type your own words below (up to 10 in all)."
           >
+            <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Common Nigerian industries">
+              {INDUSTRIES.map((industry) => {
+                const selected = acts.includes(industry);
+                const disabled = !selected && acts.length >= 10;
+                const display = industry.charAt(0).toUpperCase() + industry.slice(1);
+                return (
+                  <button
+                    key={industry}
+                    type="button"
+                    aria-pressed={selected}
+                    disabled={disabled}
+                    onClick={() => {
+                      if (selected) {
+                        const next = p.activities.filter((item) => item.trim() !== industry);
+                        set("activities", next.length ? next : [""]);
+                      } else {
+                        const nonEmpty = p.activities.filter((item) => item.trim() !== "");
+                        set("activities", [...nonEmpty, industry]);
+                      }
+                    }}
+                    className={
+                      "min-h-10 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 sm:min-h-8 " +
+                      (selected
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-input bg-card text-foreground hover:bg-secondary")
+                    }
+                  >
+                    {display}
+                  </button>
+                );
+              })}
+            </div>
             <div className="grid gap-2">
               {p.activities.map((a, i) => (
                 <div key={i} className="flex gap-2">

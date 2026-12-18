@@ -19,7 +19,7 @@ export default function RootNotFound() {
           <Link href="/" className="btn btn-primary">
             Go to home
           </Link>
-          <Link href="/library" className="btn btn-secondary">
+          <Link href="/library?type=template" className="btn btn-secondary">
             Browse templates
           </Link>
           <Link href="/resources" className="btn btn-ghost">

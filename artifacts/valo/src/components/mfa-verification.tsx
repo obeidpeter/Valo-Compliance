@@ -7,7 +7,7 @@ import { Link, useLocation } from "wouter";
 export function MfaVerification({ onVerified }: { onVerified?: () => void } = {}) {
   const [location] = useLocation();
   const [busy, setBusy] = useState(false),
-    [notice, setNotice] = useState("");
+    [notice, setNotice] = useState<{ kind: "status" | "error"; text: string } | null>(null);
   const verify = useReverification(async () => {
     try {
       return await customFetch<{ verified: true; checkedAt: string }>("/api/session/mfa", {
@@ -26,20 +26,23 @@ export function MfaVerification({ onVerified }: { onVerified?: () => void } = {}
   async function check() {
     if (busy) return;
     setBusy(true);
-    setNotice("");
+    setNotice(null);
     try {
       const result = await verify();
       if (!result || !("verified" in result) || result.verified !== true)
         throw Error("MFA verification did not complete.");
-      setNotice(
-        location.startsWith("/staff")
+      setNotice({
+        kind: "status",
+        text: location.startsWith("/staff")
           ? "Both sign-in factors were verified recently. Staff permissions are checked separately."
           : "Your second sign-in factor has been verified for this session.",
-      );
+      });
       onVerified?.();
     } catch (error) {
-      setNotice(
-        isReverificationCancelledError(error)
+      const cancelled = isReverificationCancelledError(error);
+      setNotice({
+        kind: cancelled ? "status" : "error",
+        text: cancelled
           ? "Verification cancelled. No permissions changed."
           : error instanceof ApiError
             ? String(
@@ -47,7 +50,7 @@ export function MfaVerification({ onVerified }: { onVerified?: () => void } = {}
                   "Verification could not be completed. Try again.",
               )
             : "Verification could not be completed. Try again.",
-      );
+      });
     } finally {
       setBusy(false);
     }
@@ -70,8 +73,11 @@ export function MfaVerification({ onVerified }: { onVerified?: () => void } = {}
         )}
       </p>
       {notice && (
-        <p role="status" className="text-sm">
-          {notice}
+        <p
+          role={notice.kind === "error" ? "alert" : "status"}
+          className={notice.kind === "error" ? "text-sm text-destructive" : "text-sm"}
+        >
+          {notice.text}
         </p>
       )}
     </div>

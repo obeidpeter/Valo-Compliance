@@ -30,6 +30,15 @@ function toError(value: unknown): Error {
   }
 }
 
+function isDevRuntime(): boolean {
+  try {
+    return process.env.NODE_ENV !== "production";
+  } catch {
+    // Bare browser bundles may not define process.
+    return false;
+  }
+}
+
 function DefaultFallback({ error, resetError }: ErrorFallbackProps) {
   return (
     <div role="alert" className="min-h-screen w-full flex items-center justify-center bg-background p-6">
@@ -38,11 +47,16 @@ function DefaultFallback({ error, resetError }: ErrorFallbackProps) {
         <p className="mt-2 text-sm text-muted-foreground">
           This part of the app hit an error. The rest of the app is still running.
         </p>
-        {/* Dev only: messages can carry API responses and other internals. */}
-        {process.env.NODE_ENV !== "production" ? (
-          <pre className="mt-4 overflow-x-auto rounded bg-muted p-3 text-left text-xs text-foreground">
-            {error.message || String(error)}
-          </pre>
+        {/* Dev only: collapsed so messages carrying internals never startle visitors. */}
+        {isDevRuntime() ? (
+          <details className="mt-4 text-left">
+            <summary className="cursor-pointer py-2 text-xs font-medium text-muted-foreground">
+              Technical details (development only)
+            </summary>
+            <pre className="mt-2 overflow-x-auto rounded bg-muted p-3 text-left text-xs text-foreground">
+              {error.message || String(error)}
+            </pre>
+          </details>
         ) : null}
         <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
           <button type="button" onClick={resetError} className="btn btn-primary">

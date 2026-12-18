@@ -86,11 +86,25 @@ export function HelpFilter({ total }: { total: number }) {
         )}
       </div>
       {term && result?.term === term && (
-        <p role="status" className="mt-2 text-sm text-muted-foreground" data-testid="status-help-matches">
-          {result.matches === 0
-            ? `No questions match "${query.trim()}". Try another word or use the links above.`
-            : `Showing ${result.matches} of ${total} questions.`}
-        </p>
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <p role="status" className="text-sm text-muted-foreground" data-testid="status-help-matches">
+            {result.matches === 0
+              ? `No questions match "${query.trim()}". Try another word or use the links above.`
+              : `Showing ${result.matches} of ${total} questions.`}
+          </p>
+          {result.matches === 0 && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                address.clear();
+                inputRef.current?.focus();
+              }}
+            >
+              Show all questions
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
