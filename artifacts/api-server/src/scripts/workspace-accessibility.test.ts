@@ -484,6 +484,7 @@ const answers: Record<string, unknown> = {
   ]),
   [`GET /workspace/assessments`]: api.ListAssessmentsResponse.parse([assessment]),
   [`GET /workspace/assessments/${ASSESSMENT}`]: api.GetAssessmentResponse.parse(assessment),
+  [`GET /workspace/ai-drafts`]: api.ListCustomerAIDraftsResponse.parse([]),
   [`GET /workspace/ai-usage`]: api.GetCustomerAIUsageResponse.parse({
     enabled: false,
     workspaceUsed: 0,

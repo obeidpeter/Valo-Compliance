@@ -7,17 +7,25 @@ import {
   Copy,
   Eye,
   FileCheck2,
+  FilePenLine,
   Loader2,
   Pencil,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
 } from "lucide-react";
 import {
+  ApiError,
   useGetCustomerAIDraft,
   useAcceptCustomerAIDraft,
+  useCreateDocument,
+  useGetWorkspace,
+  useStartFormDocument,
   getGetCustomerAIDraftQueryKey,
+  getListCustomerAIDraftsQueryKey,
   getListDocumentsQueryKey,
   getGetWorkspaceQueryKey,
+  type BusinessDocument,
   type CanonicalDocument,
   type FinancialInput,
 } from "@workspace/api-client-react";
@@ -29,8 +37,10 @@ import { FinancialFields, FINANCIAL_BLOCK_IDS } from "@/components/financial-fie
 import { ErrorState, Notice, Skel } from "@/components/states";
 import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog";
 import { useCopiedFlag } from "@/hooks/use-copied-flag";
+import { aiPreviewGuidedTemplate, aiPreviewToGuidedForm } from "@/lib/ai-sales-import";
 import { describeError } from "@/lib/describe-error";
 import { followUpQuestions } from "@/lib/draft-follow-up";
+import { lagosToday } from "@/lib/format";
 import { live } from "@/lib/query-options";
 import { formatDocumentPlainText } from "@/lib/guided-prefill";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
@@ -48,6 +58,9 @@ export function AIDraftPreview({ id }: { id: string }) {
     },
   });
   const accept = useAcceptCustomerAIDraft();
+  const ws = useGetWorkspace({ query: { queryKey: getGetWorkspaceQueryKey() } });
+  const startForm = useStartFormDocument();
+  const createFallback = useCreateDocument();
   const [title, setTitle] = useState("");
   const [content, setContent] = useState<CanonicalDocument | null>(null);
   const [finValid, setFinValid] = useState(true);
@@ -55,6 +68,7 @@ export function AIDraftPreview({ id }: { id: string }) {
   const [viewMode, setViewMode] = useState<"edit" | "preview">("edit");
   const [copiedText, markCopiedText] = useCopiedFlag();
   const [copyError, setCopyError] = useState("");
+  const [guidedError, setGuidedError] = useState("");
   const [initFor, setInitFor] = useState<string | null>(null);
   const leavingRef = useRef(false);
 
@@ -101,6 +115,8 @@ export function AIDraftPreview({ id }: { id: string }) {
 
   const s = STATUS[p.status];
   const canAccept = p.status !== "running" && p.status !== "unsupported" && !p.acceptedDocumentId;
+  const guidedTarget = aiPreviewGuidedTemplate(p.task);
+  const guidedBusy = startForm.isPending || createFallback.isPending;
   const accErr = accept.error ? describeError(accept.error) : null;
 
   function setFin(fi: FinancialInput | null) {
@@ -111,6 +127,61 @@ export function AIDraftPreview({ id }: { id: string }) {
       );
   }
 
+  function openCreatedGuided(doc: BusinessDocument) {
+    void qc.invalidateQueries({ queryKey: getListDocumentsQueryKey() });
+    void qc.invalidateQueries({ queryKey: getGetWorkspaceQueryKey() });
+    leavingRef.current = true;
+    setLocation("/workspace/documents/" + doc.id);
+  }
+
+  function continueInGuidedForm() {
+    if (!p || !content || !guidedTarget || guidedBusy) return;
+    setGuidedError("");
+    const converted = aiPreviewToGuidedForm(
+      p.task,
+      title.trim() || TASK_LABEL[p.task],
+      content,
+      lagosToday(),
+      ws.data?.stationery,
+    );
+    if (!converted) return;
+    const runFallback = () => {
+      createFallback.mutate(
+        { data: converted.fallbackDocument },
+        {
+          onSuccess: openCreatedGuided,
+          onError: (err) => setGuidedError(describeError(err).message),
+        },
+      );
+    };
+    if (!converted.formAnswers) {
+      runFallback();
+      return;
+    }
+    const savedStyle = ws.data?.stationery ? { ...ws.data.stationery, signatory: "" } : undefined;
+    startForm.mutate(
+      {
+        data: {
+          templateId: converted.templateId,
+          title: converted.title,
+          formAnswers: converted.formAnswers,
+          ...(savedStyle ? { stationery: savedStyle } : {}),
+        },
+      },
+      {
+        onSuccess: openCreatedGuided,
+        onError: (err) => {
+          if (err instanceof ApiError && (err.status === 404 || err.status === 409)) {
+            startForm.reset();
+            runFallback();
+          } else {
+            setGuidedError(describeError(err).message);
+          }
+        },
+      },
+    );
+  }
+
   function save() {
     if (!content || !confirm || !title.trim() || !finValid) return;
     accept.mutate(
@@ -118,6 +189,7 @@ export function AIDraftPreview({ id }: { id: string }) {
       {
         onSuccess: (doc) => {
           void qc.invalidateQueries({ queryKey: getGetCustomerAIDraftQueryKey(id) });
+          void qc.invalidateQueries({ queryKey: getListCustomerAIDraftsQueryKey() });
           void qc.invalidateQueries({ queryKey: getListDocumentsQueryKey() });
           void qc.invalidateQueries({ queryKey: getGetWorkspaceQueryKey() });
           leavingRef.current = true;
@@ -418,6 +490,46 @@ export function AIDraftPreview({ id }: { id: string }) {
                   )}
                   Save to my documents
                 </button>
+              </div>
+            )}
+            {p.status !== "unsupported" && (
+              <div className="surface grid gap-2 p-5" data-testid="panel-ai-next-actions">
+                <p className="eyebrow">Other options</p>
+                <Link
+                  href={"/workspace/ai?from=" + encodeURIComponent(p.id)}
+                  className="btn btn-ghost btn-sm w-full"
+                  data-testid="link-revise-inputs"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Revise inputs / switch tone
+                </Link>
+                {guidedTarget && content && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm w-full"
+                      disabled={guidedBusy}
+                      onClick={continueInGuidedForm}
+                      data-testid="button-continue-guided-form"
+                    >
+                      {guidedBusy ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <FilePenLine className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      Continue in guided form
+                    </button>
+                    <p className="text-xs text-muted-foreground">
+                      Carries your fields and amounts into a structured guided form for a clean finished Word
+                      or PDF file.
+                    </p>
+                  </>
+                )}
+                {guidedError && (
+                  <p role="alert" className="text-xs text-destructive" data-testid="status-guided-error">
+                    {guidedError}
+                  </p>
+                )}
               </div>
             )}
             {p.status === "unsupported" && (

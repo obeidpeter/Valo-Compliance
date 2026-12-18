@@ -51,6 +51,7 @@ import type {
   ContentEscalationResult,
   ContentRegister,
   CorrectionNotices,
+  CustomerAIDraftSummary,
   CustomerAIInput,
   CustomerAIPreview,
   CustomerAISelection,
@@ -688,6 +689,100 @@ export const useRecordAcceptanceRunDecision = <TError = ErrorType<void>,
       > => {
       return useMutation(getRecordAcceptanceRunDecisionMutationOptions(options), queryClient);
     }
+
+export const getListCustomerAIDraftsUrl = () => {
+
+
+
+
+  return `/api/workspace/ai-drafts`
+}
+
+export const listCustomerAIDrafts = async ( options?: Parameters<typeof customFetch>[1]): Promise<CustomerAIDraftSummary[]> => {
+
+  return customFetch<CustomerAIDraftSummary[]>(getListCustomerAIDraftsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCustomerAIDraftsQueryKey = () => {
+    return [
+    "listCustomerAIDrafts"
+    ] as const;
+    }
+
+
+export const getListCustomerAIDraftsQueryOptions = <TData = Awaited<ReturnType<typeof listCustomerAIDrafts>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCustomerAIDrafts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCustomerAIDraftsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCustomerAIDrafts>>> = ({ signal }) => listCustomerAIDrafts({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCustomerAIDrafts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListCustomerAIDraftsQueryResult = NonNullable<Awaited<ReturnType<typeof listCustomerAIDrafts>>>
+export type ListCustomerAIDraftsQueryError = ErrorType<unknown>
+
+
+export function useListCustomerAIDrafts<TData = Awaited<ReturnType<typeof listCustomerAIDrafts>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCustomerAIDrafts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCustomerAIDrafts>>,
+          TError,
+          Awaited<ReturnType<typeof listCustomerAIDrafts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListCustomerAIDrafts<TData = Awaited<ReturnType<typeof listCustomerAIDrafts>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCustomerAIDrafts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCustomerAIDrafts>>,
+          TError,
+          Awaited<ReturnType<typeof listCustomerAIDrafts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListCustomerAIDrafts<TData = Awaited<ReturnType<typeof listCustomerAIDrafts>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCustomerAIDrafts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListCustomerAIDrafts<TData = Awaited<ReturnType<typeof listCustomerAIDrafts>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCustomerAIDrafts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListCustomerAIDraftsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getCreateCustomerAIDraftUrl = () => {
 

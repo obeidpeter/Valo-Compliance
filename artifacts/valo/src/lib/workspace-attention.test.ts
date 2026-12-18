@@ -63,3 +63,17 @@ test("buildWorkspaceAttention prioritizes overdue tasks, rule-changed reviews, t
   assert.equal(items[3]?.title, "1 task due within 7 days");
   assert.equal(items[3]?.href, "/workspace/tasks?focus=due_soon");
 });
+
+test("buildWorkspaceAttention surfaces overdue sales book invoices when present", () => {
+  const items = buildWorkspaceAttention({
+    openTasks: [],
+    recheck: undefined,
+    salesSummary: { overdue: 2, overdueKobo: "15000000" },
+    today: "2026-11-23",
+  });
+  assert.equal(items.length, 1);
+  assert.equal(items[0]?.id, "overdue-invoices");
+  assert.equal(items[0]?.title, "2 overdue invoices");
+  assert.match(items[0]?.detail ?? "", /150,000\.00/);
+  assert.equal(items[0]?.href, "/workspace/sales?view=outstanding");
+});

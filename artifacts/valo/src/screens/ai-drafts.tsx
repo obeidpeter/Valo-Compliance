@@ -1,16 +1,30 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, FilePenLine, Loader2, Plus, Sparkles, UserCheck, X } from "lucide-react";
+import {
+  Check,
+  Clock,
+  FilePenLine,
+  FileSpreadsheet,
+  Loader2,
+  Plus,
+  Sparkles,
+  UserCheck,
+  X,
+} from "lucide-react";
 import {
   useCreateCustomerAIDraft,
   useGetCustomerAIDraft,
+  useListCustomerAIDrafts,
   useGetCustomerAIUsage,
+  useGetSalesBook,
   useGetWorkspace,
   useCreateDocument,
   useListDocuments,
   getGetCustomerAIDraftQueryKey,
+  getListCustomerAIDraftsQueryKey,
   getGetCustomerAIUsageQueryKey,
+  getGetSalesBookQueryKey,
   getListDocumentsQueryKey,
   getGetWorkspaceQueryKey,
   CustomerAITask,
@@ -20,16 +34,18 @@ import {
   type FinancialInput,
 } from "@workspace/api-client-react";
 import { buildBusinessDraft, customerComposerNotes } from "@workspace/valo-core/customer-document";
-import { Section, TASKS, TASK_LABEL, Text, UsageCard } from "@/components/ai-draft-shared";
+import { paymentTotals, saleBalance } from "@workspace/valo-core/sales";
+import { Section, STATUS, TASKS, TASK_LABEL, Text, UsageCard } from "@/components/ai-draft-shared";
 import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { FinancialFields, emptyFinancial } from "@/components/financial-fields";
 import { Notice } from "@/components/states";
+import { aiInputsFromSalesInvoice } from "@/lib/ai-sales-import";
 import { describeError } from "@/lib/describe-error";
 import { firstFollowUpTarget, followUpQuestions, reopenedRequest } from "@/lib/draft-follow-up";
 import { live } from "@/lib/query-options";
 import { addCalendarDays } from "@/lib/date-shortcuts";
-import { lagosToday } from "@/lib/format";
+import { formatDateTime, formatNaira, lagosToday } from "@/lib/format";
 import { launchedSite } from "@/lib/launch";
 import { savedBusinessName, uniqueSavedCustomerNames } from "@/lib/guided-prefill";
 import { resolveIdempotencyKey, type IdempotencySlot } from "@/lib/idempotency";
@@ -42,12 +58,40 @@ export function AIDraftCompose() {
   const qc = useQueryClient();
   const [, setLocation] = useLocation();
   const usage = useGetCustomerAIUsage({ query: { queryKey: getGetCustomerAIUsageQueryKey(), ...live } });
+  const recentDrafts = useListCustomerAIDrafts({
+    query: { queryKey: getListCustomerAIDraftsQueryKey(), ...live },
+  });
   const ws = useGetWorkspace({ query: { queryKey: getGetWorkspaceQueryKey() } });
+  const salesBook = useGetSalesBook({
+    query: { enabled: !!ws.data?.hasBusinessRecords, queryKey: getGetSalesBookQueryKey(), ...live },
+  });
   const savedDocs = useListDocuments({ query: { queryKey: getListDocumentsQueryKey() } });
   const create = useCreateCustomerAIDraft();
   const manual = useCreateDocument();
-  const savedCustomers = useMemo(() => uniqueSavedCustomerNames(savedDocs.data ?? []), [savedDocs.data]);
+  const savedCustomers = useMemo(() => {
+    const names = new Set(uniqueSavedCustomerNames(savedDocs.data ?? []));
+    for (const c of salesBook.data?.contacts ?? []) {
+      if (c.contactType !== "supplier" && c.name.trim()) names.add(c.name.trim());
+    }
+    return [...names].sort((a, b) => a.localeCompare(b, "en-NG"));
+  }, [savedDocs.data, salesBook.data?.contacts]);
+  const importableSales = useMemo(() => {
+    const sales = salesBook.data?.sales ?? [];
+    const totals = paymentTotals(salesBook.data?.payments ?? []);
+    const today = lagosToday();
+    return sales
+      .filter((s) => s.status !== "void")
+      .map((sale) => ({ sale, balance: saleBalance(sale, totals, today) }))
+      .sort((a, b) => {
+        const aRank = a.balance.overdue ? 0 : a.balance.balance > 0n ? 1 : 2;
+        const bRank = b.balance.overdue ? 0 : b.balance.balance > 0n ? 1 : 2;
+        if (aRank !== bRank) return aRank - bRank;
+        return b.sale.issueDate.localeCompare(a.sale.issueDate);
+      });
+  }, [salesBook.data?.payments, salesBook.data?.sales]);
   const [selectedCustomer, setSelectedCustomer] = useState("");
+  const [selectedSaleId, setSelectedSaleId] = useState("");
+  const [showAllRecent, setShowAllRecent] = useState(false);
 
   const [task, setTask] = useState<CustomerAITask>("invoice");
   const [tone, setTone] = useState<CustomerAIInputTone>("neutral");
@@ -92,7 +136,7 @@ export function AIDraftCompose() {
   const reopenedRef = useRef(false);
   useEffect(() => {
     const p = reopened.data;
-    if (reopenedRef.current || !p || p.status !== "needs_information") return;
+    if (reopenedRef.current || !p || p.status === "running") return;
     reopenedRef.current = true;
     // The saved business name does not replace the name the reopened request was sent with.
     prefilledRef.current = true;
@@ -106,16 +150,19 @@ export function AIDraftCompose() {
     setFinDirty(false);
     setFinKey((k) => k + 1);
     keyRef.current = null;
-    setFollowUps(followUpQuestions(p.missingFields));
-    const target = firstFollowUpTarget(p.missingFields);
-    requestAnimationFrame(() => {
-      const el = target ? document.querySelector<HTMLElement>(target) : null;
-      const field = el?.matches("input, select, textarea")
-        ? el
-        : el?.querySelector<HTMLElement>("input, select, textarea");
-      el?.scrollIntoView({ block: "center" });
-      field?.focus();
-    });
+    const questions = p.missingFields.length > 0 ? followUpQuestions(p.missingFields) : [];
+    setFollowUps(questions);
+    const target = p.missingFields.length > 0 ? firstFollowUpTarget(p.missingFields) : null;
+    if (target) {
+      requestAnimationFrame(() => {
+        const el = document.querySelector<HTMLElement>(target);
+        const field = el?.matches("input, select, textarea")
+          ? el
+          : el?.querySelector<HTMLElement>("input, select, textarea");
+        el?.scrollIntoView({ block: "center" });
+        field?.focus();
+      });
+    }
   }, [reopened.data]);
 
   const hasUnsavedWork =
@@ -204,6 +251,7 @@ export function AIDraftCompose() {
       {
         onSuccess: (p) => {
           qc.setQueryData(getGetCustomerAIDraftQueryKey(p.id), p);
+          void qc.invalidateQueries({ queryKey: getListCustomerAIDraftsQueryKey() });
           void qc.invalidateQueries({ queryKey: getGetCustomerAIUsageQueryKey() });
           keyRef.current = null;
           leavingRef.current = true;
@@ -356,33 +404,80 @@ export function AIDraftCompose() {
             title="Key details"
             hint="Inserted verbatim by the server. Not sent to the AI provider."
           >
-            {savedCustomers.length > 0 && (
+            {(savedCustomers.length > 0 || importableSales.length > 0) && (
               <div
-                className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-sidebar/40 px-3 py-2 text-xs"
+                className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-sidebar/40 px-3 py-2 text-xs"
                 data-testid="bar-ai-reuse-customer"
               >
-                <UserCheck className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-                <label htmlFor="ai-reuse-customer" className="font-medium">
-                  Fill customer:
-                </label>
-                <select
-                  id="ai-reuse-customer"
-                  className="field !min-h-8 !w-auto !py-1 text-xs"
-                  value={selectedCustomer}
-                  onChange={(e) => {
-                    const name = e.target.value;
-                    setSelectedCustomer(name);
-                    if (name) setFields((current) => ({ ...current, recipientName: name }));
-                  }}
-                  data-testid="select-ai-reuse-customer"
-                >
-                  <option value="">Choose a previous customer…</option>
-                  {savedCustomers.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
+                {savedCustomers.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <UserCheck className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                    <label htmlFor="ai-reuse-customer" className="font-medium">
+                      Fill customer:
+                    </label>
+                    <select
+                      id="ai-reuse-customer"
+                      className="field !min-h-8 !w-auto !py-1 text-xs"
+                      value={selectedCustomer}
+                      onChange={(e) => {
+                        const name = e.target.value;
+                        setSelectedCustomer(name);
+                        if (name) setFields((current) => ({ ...current, recipientName: name }));
+                      }}
+                      data-testid="select-ai-reuse-customer"
+                    >
+                      <option value="">Choose a previous customer…</option>
+                      {savedCustomers.map((name) => (
+                        <option key={name} value={name}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                {importableSales.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                    <label htmlFor="ai-import-sale" className="font-medium">
+                      Import from Sales Book:
+                    </label>
+                    <select
+                      id="ai-import-sale"
+                      className="field !min-h-8 !w-auto !py-1 text-xs"
+                      value={selectedSaleId}
+                      onChange={(e) => {
+                        const saleId = e.target.value;
+                        setSelectedSaleId(saleId);
+                        const entry = importableSales.find((item) => item.sale.id === saleId);
+                        if (!entry) return;
+                        const imported = aiInputsFromSalesInvoice(
+                          entry.sale,
+                          salesBook.data?.payments ?? [],
+                          task,
+                        );
+                        setFields((current) => ({ ...current, ...imported.fields }));
+                        setSelectedCustomer(imported.fields.recipientName);
+                        setLines(imported.lines);
+                        setFinStart(imported.financial);
+                        setFin(imported.financial);
+                        setFinDirty(true);
+                        setFinKey((k) => k + 1);
+                        keyRef.current = null;
+                      }}
+                      data-testid="select-ai-import-sale"
+                    >
+                      <option value="">Choose a sale or overdue invoice…</option>
+                      {importableSales.map(({ sale, balance }) => (
+                        <option key={sale.id} value={sale.id}>
+                          {sale.reference} · {sale.customer}
+                          {balance.balance > 0n
+                            ? ` (${balance.overdue ? "overdue " : "bal "}${formatNaira(balance.balance)})`
+                            : ` (${formatNaira(sale.totalKobo)})`}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
             )}
             <div className="grid gap-4 sm:grid-cols-2">
@@ -678,6 +773,64 @@ export function AIDraftCompose() {
               </p>
             )}
           </div>
+          {(recentDrafts.data?.length ?? 0) > 0 && (
+            <section
+              className="surface p-5"
+              aria-labelledby="recent-ai-runs-title"
+              data-testid="card-ai-recent-runs"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 id="recent-ai-runs-title" className="eyebrow flex items-center gap-1.5">
+                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                  Recent drafting runs
+                </h2>
+                <span className="font-mono text-xs text-muted-foreground">{recentDrafts.data!.length}</span>
+              </div>
+              <ul className="mt-3 grid gap-2">
+                {(showAllRecent ? recentDrafts.data! : recentDrafts.data!.slice(0, 5)).map((run) => {
+                  const st = STATUS[run.status];
+                  return (
+                    <li
+                      key={run.id}
+                      className="rounded-xl border border-border bg-sidebar/30 p-3 text-xs"
+                      data-testid={"ai-recent-run-" + run.id}
+                    >
+                      <Link
+                        href={"/workspace/ai/" + run.id}
+                        className="block truncate font-medium text-foreground hover:text-primary hover:underline"
+                      >
+                        {run.title}
+                      </Link>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <span className={"pill !px-2 !py-0.5 text-[0.68rem] " + st.tone}>{st.label}</span>
+                        <span className="text-muted-foreground">{TASK_LABEL[run.task]}</span>
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[0.7rem] text-muted-foreground">
+                        <span>{formatDateTime(run.updatedAt)}</span>
+                        {run.acceptedDocumentId && (
+                          <Link
+                            href={"/workspace/documents/" + run.acceptedDocumentId}
+                            className="font-medium text-primary underline underline-offset-2"
+                          >
+                            Open saved doc
+                          </Link>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              {recentDrafts.data!.length > 5 && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm mt-2 w-full"
+                  onClick={() => setShowAllRecent((open) => !open)}
+                >
+                  {showAllRecent ? "Show fewer" : `Show all ${recentDrafts.data!.length} runs`}
+                </button>
+              )}
+            </section>
+          )}
         </aside>
       </form>
       <UnsavedNavigationDialog

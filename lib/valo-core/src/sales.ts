@@ -183,7 +183,7 @@ export function stationeryDetailsLine(
 }
 
 /** Combined address + contact details used to prefill guided document issuer address fields. */
-export function stationeryIssuerAddress(style: Pick<Stationery, "address" | "phone" | "email">) {
+export function stationeryIssuerAddress(style: Partial<Pick<Stationery, "address" | "phone" | "email">>) {
   const contact = [style.phone?.trim(), style.email?.trim()].filter(Boolean).join(" · ");
-  return [style.address.trim(), contact].filter(Boolean).join("\n");
+  return [style.address?.trim(), contact].filter(Boolean).join("\n");
 }

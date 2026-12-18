@@ -717,6 +717,30 @@ export interface CustomerAIInput {
   idempotencyKey: string;
 }
 
+export type CustomerAIDraftSummaryStatus = typeof CustomerAIDraftSummaryStatus[keyof typeof CustomerAIDraftSummaryStatus];
+
+
+export const CustomerAIDraftSummaryStatus = {
+  ready: 'ready',
+  needs_information: 'needs_information',
+  manual_fallback: 'manual_fallback',
+  unsupported: 'unsupported',
+  running: 'running',
+} as const;
+
+export interface CustomerAIDraftSummary {
+  id: string;
+  task: CustomerAITask;
+  status: CustomerAIDraftSummaryStatus;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  /** @nullable */
+  acceptedDocumentId: string | null;
+  /** @minimum 0 */
+  missingCount: number;
+}
+
 export type CustomerAIPreviewStatus = typeof CustomerAIPreviewStatus[keyof typeof CustomerAIPreviewStatus];
 
 

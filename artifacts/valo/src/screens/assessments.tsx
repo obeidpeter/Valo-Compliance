@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { Link, useSearch } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import {
   ArrowRight,
   Check,
@@ -23,20 +23,25 @@ import {
   getGetWorkspaceQueryKey,
   getCompareAssessmentsQueryKey,
   getListTasksQueryKey,
+  type PublicItem,
   type SavedAssessment,
 } from "@workspace/api-client-react";
+import type { GuidedTemplateId } from "@workspace/valo-core/guided";
+import { GUIDED_SPECS_V1 } from "@workspace/valo-core/guided-specs";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { AssessmentResultView } from "@/components/assessment-result";
 import { BatchTasksPanel, TaskFromItem } from "@/components/assessment-task-panels";
 import { EmptyState, ErrorState, Notice, Skel } from "@/components/states";
 import { RecheckOffer } from "@/components/recheck-offer";
+import { useStartGuided } from "@/hooks/use-start-guided";
 import {
   filterSavedAssessments,
   trackedRuleIdsForAssessment,
   untrackedActionableItems,
   type AssessmentListFilter,
 } from "@/lib/assessment-tasks";
+import { describeError } from "@/lib/describe-error";
 import { formatCount, formatDateTime, formatDay } from "@/lib/format";
 import { describeAssessmentChange } from "@/lib/assessment-changes";
 import { reviewFacts, displayFact, factLabel, isMarker } from "@/lib/checker";
@@ -265,6 +270,7 @@ export function AssessmentsList() {
 }
 
 export function AssessmentDetail({ id }: { id: string }) {
+  const [, setLocation] = useLocation();
   const search = useSearch();
   const a = useGetAssessment(id, {
     query: { enabled: !!id, queryKey: getGetAssessmentQueryKey(id), ...live },
@@ -272,6 +278,26 @@ export function AssessmentDetail({ id }: { id: string }) {
   const ws = useGetWorkspace({ query: { queryKey: getGetWorkspaceQueryKey() } });
   const list = useListAssessments({ query: { queryKey: getListAssessmentsQueryKey(), ...live } });
   const workspaceTasks = useListTasks({ query: { queryKey: getListTasksQueryKey(), ...live } });
+  const [startingDocId, setStartingDocId] = useState<string | null>(null);
+  const guided = useStartGuided((doc) => {
+    setStartingDocId(null);
+    setLocation("/workspace/documents/" + doc.id);
+  });
+  const ownedFormIds = useMemo(
+    () => new Set((guided.formTemplates.data?.templates ?? []).map((t) => t.templateId)),
+    [guided.formTemplates.data?.templates],
+  );
+  const canStartDocument = (doc: PublicItem): boolean => {
+    const num = doc.templateNumber;
+    if (!num || !(num in GUIDED_SPECS_V1)) return false;
+    return doc.access === "free" || ownedFormIds.has(num);
+  };
+  const onStartDocument = (doc: PublicItem) => {
+    const num = doc.templateNumber;
+    if (!num || !(num in GUIDED_SPECS_V1) || guided.pending) return;
+    setStartingDocId(doc.id);
+    guided.start(num as GuidedTemplateId);
+  };
   const [prevId, setPrevId] = useState(() => new URLSearchParams(search).get("compare") ?? "");
   const [taskFor, setTaskFor] = useState<string | null>(null);
   const [batchOpen, setBatchOpen] = useState(false);
@@ -415,8 +441,20 @@ export function AssessmentDetail({ id }: { id: string }) {
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_18rem]">
         <div className="min-w-0">
+          {guided.error && (
+            <p
+              role="alert"
+              className="mb-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
+              data-testid="status-start-document-error"
+            >
+              {describeError(guided.error).message}
+            </p>
+          )}
           <AssessmentResultView
             result={s.result}
+            canStartDocument={canStartDocument}
+            onStartDocument={onStartDocument}
+            startingDocumentId={guided.pending ? startingDocId : null}
             // oxlint-disable-next-line react/no-unstable-nested-components -- a render function the list calls, not a component
             itemAction={(it) => {
               const tracked = trackedRules.has(it.ruleId);

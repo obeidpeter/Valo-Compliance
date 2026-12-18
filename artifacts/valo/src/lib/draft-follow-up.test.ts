@@ -111,4 +111,18 @@ test("a draft that needs more opens the request again with its fields, its notes
   // No financial details: the form starts them afresh.
   const { financialInput: _omitted, ...withoutMoney } = content;
   assert.equal(reopenedRequest({ task: "business_proposal", content: withoutMoney }).financial, null);
+  // Reopening an AI-organized draft (whose narrative blocks are not draft-manual-N) carries its paragraphs
+  // so the user can revise inputs or switch tone without losing their notes.
+  const organized = reopenedRequest({
+    task: "business_proposal",
+    content: {
+      ...content,
+      blocks: [
+        { id: "ai-section-0", type: "paragraph", text: "Scope: deliver 12 units.", rows: [] },
+        { id: "financial-summary-v1", type: "table", text: "", rows: [["Total", "₦3,000.00"]] },
+        { id: "payment-timing", type: "paragraph", text: "System timing line.", rows: [] },
+      ],
+    },
+  });
+  assert.deepEqual(organized.lines, [{ text: "Scope: deliver 12 units.", send: true }]);
 });

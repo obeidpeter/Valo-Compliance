@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
-import { Archive, CalendarDays, CalendarPlus, CheckCircle2, Loader2, Pencil } from "lucide-react";
+import { Archive, CalendarDays, CalendarPlus, CheckCircle2, Loader2, Pencil, Repeat } from "lucide-react";
 import {
+  useCreateTask,
   useUpdateTask,
   useDeleteTask,
   getListTasksQueryKey,
@@ -15,7 +16,7 @@ import { TaskForm, type TaskDraft } from "@/components/task-form";
 import { Notice } from "@/components/states";
 import { describeError } from "@/lib/describe-error";
 import { buildTasksIcs, downloadIcsFile } from "@/lib/calendar-export";
-import { dueDateUrgency } from "@/lib/date-shortcuts";
+import { addCalendarMonths, dueDateUrgency } from "@/lib/date-shortcuts";
 import { formatDateTime, formatDay } from "@/lib/format";
 import { savedRuleChangeWords } from "@/lib/result-words";
 import { refreshTaskViews } from "@/lib/task-queries";
@@ -72,6 +73,7 @@ export function TaskRow({
       },
     },
   });
+  const createNext = useCreateTask();
   const [editing, setEditing] = useState(false);
   useEffect(() => {
     onEditing(editing, task);
@@ -82,6 +84,60 @@ export function TaskRow({
   const [baseRev, setBaseRev] = useState(task.revision);
   const [conflict, setConflict] = useState<number | null>(null);
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [rollOpen, setRollOpen] = useState(false);
+  const [nextDueDate, setNextDueDate] = useState("");
+  const [nextConfirmed, setNextConfirmed] = useState(false);
+  const [rollError, setRollError] = useState<string | null>(null);
+
+  function openRollForward() {
+    if (!task.dueDate) return;
+    setNextDueDate(addCalendarMonths(task.dueDate, 1));
+    setNextConfirmed(false);
+    setRollError(null);
+    setRollOpen(true);
+  }
+
+  async function submitRollForward() {
+    if (!nextDueDate || !nextConfirmed || update.isPending || createNext.isPending) return;
+    setRollError(null);
+    try {
+      await update.mutateAsync({
+        id: task.id,
+        data: {
+          title: task.title,
+          notes: task.notes,
+          dueDate: task.dueDate,
+          dateConfirmed: task.dateConfirmed,
+          state: "completed_by_user",
+          expectedRevision: task.revision,
+        },
+      });
+    } catch (e) {
+      const d = describeError(e);
+      if (d.kind === "conflict") void refresh();
+      setRollError(d.message);
+      return;
+    }
+    try {
+      await createNext.mutateAsync({
+        data: {
+          title: task.title,
+          notes: task.notes,
+          dueDate: nextDueDate,
+          dateConfirmed: true,
+          assessmentId: task.assessmentId,
+          ruleId: task.ruleId,
+        },
+      });
+      await refresh();
+      setRollOpen(false);
+    } catch (e) {
+      await refresh();
+      setRollError(
+        `This task was marked done, but the next task could not be saved: ${describeError(e).message}`,
+      );
+    }
+  }
 
   function startEdit() {
     setDraft(toDraft(task));
@@ -319,6 +375,103 @@ export function TaskRow({
                 Recorded as done by you. Not regulator approval.
               </p>
             )}
+            {task.dueDate && !done && rollOpen && (
+              <div
+                className="mt-3 rounded-xl border border-border bg-sidebar/50 p-4 text-sm"
+                data-testid={"panel-roll-forward-" + task.id}
+              >
+                <p className="font-medium">Mark done and add next reminder task</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Choose and confirm the next due date yourself. Valo does not calculate or set official
+                  deadlines.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Quick cadence offsets">
+                  {(
+                    [
+                      { label: "+1 month", months: 1 },
+                      { label: "+3 months", months: 3 },
+                      { label: "+1 year", months: 12 },
+                    ] as const
+                  ).map((opt) => {
+                    const candidate = addCalendarMonths(task.dueDate!, opt.months);
+                    return (
+                      <button
+                        key={opt.months}
+                        type="button"
+                        className={cn(
+                          "min-h-9 rounded-full border px-3 py-1 text-xs transition-colors",
+                          nextDueDate === candidate
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground",
+                        )}
+                        onClick={() => {
+                          setNextDueDate(candidate);
+                          setNextConfirmed(false);
+                        }}
+                        data-testid={`button-roll-offset-${opt.months}-${task.id}`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-3 grid gap-3 sm:max-w-xs">
+                  <div>
+                    <label className="label !text-xs" htmlFor={"roll-date-" + task.id}>
+                      Next due date
+                    </label>
+                    <input
+                      id={"roll-date-" + task.id}
+                      type="date"
+                      className="field"
+                      value={nextDueDate}
+                      onChange={(e) => {
+                        setNextDueDate(e.target.value);
+                        setNextConfirmed(false);
+                      }}
+                      data-testid={"input-roll-date-" + task.id}
+                    />
+                  </div>
+                </div>
+                <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-xs">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 h-4 w-4 accent-primary"
+                    checked={nextConfirmed}
+                    onChange={(e) => setNextConfirmed(e.target.checked)}
+                    data-testid={"checkbox-roll-confirm-" + task.id}
+                  />
+                  <span>I checked this next due date myself.</span>
+                </label>
+                {rollError && (
+                  <p role="alert" className="mt-2 text-xs text-destructive">
+                    {rollError}
+                  </p>
+                )}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={!nextDueDate || !nextConfirmed || update.isPending || createNext.isPending}
+                    onClick={() => void submitRollForward()}
+                    data-testid={"button-roll-submit-" + task.id}
+                  >
+                    {(update.isPending || createNext.isPending) && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    )}
+                    Done &amp; add next task
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={update.isPending || createNext.isPending}
+                    onClick={() => setRollOpen(false)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
             {err && (
               <p role="alert" className="mt-2 text-sm text-destructive">
                 {err.kind === "conflict"
@@ -354,22 +507,34 @@ export function TaskRow({
             </select>
             <div className="flex flex-wrap gap-2">
               {task.dueDate && !done && (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  title="Download calendar file (.ics) for Google, Apple, or Outlook Calendar"
-                  onClick={() => {
-                    const ics = buildTasksIcs([task], {
-                      alarmDaysBefore: [1, 0],
-                      includeUnconfirmed: true,
-                    });
-                    if (ics) downloadIcsFile(ics, `valo-task-${task.dueDate}.ics`);
-                  }}
-                  data-testid={"button-ics-" + task.id}
-                >
-                  <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                  Calendar
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    aria-expanded={rollOpen}
+                    onClick={() => (rollOpen ? setRollOpen(false) : openRollForward())}
+                    data-testid={"button-roll-forward-" + task.id}
+                  >
+                    <Repeat className="h-3.5 w-3.5" aria-hidden="true" />
+                    Done &amp; next
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    title="Download calendar file (.ics) for Google, Apple, or Outlook Calendar"
+                    onClick={() => {
+                      const ics = buildTasksIcs([task], {
+                        alarmDaysBefore: [1, 0],
+                        includeUnconfirmed: true,
+                      });
+                      if (ics) downloadIcsFile(ics, `valo-task-${task.dueDate}.ics`);
+                    }}
+                    data-testid={"button-ics-" + task.id}
+                  >
+                    <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                    Calendar
+                  </button>
+                </>
               )}
               <button
                 type="button"

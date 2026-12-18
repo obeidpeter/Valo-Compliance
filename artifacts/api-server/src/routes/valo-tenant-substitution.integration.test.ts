@@ -1221,6 +1221,7 @@ test(
         }
         // The same listings show the owner its own records, so the check above can fail.
         const ownerSees: Record<string, string> = {
+          "GET /workspace/ai-drafts": aiDraftId,
           "GET /workspace/documents": document.id,
           "GET /workspace/tasks": task.id,
           "GET /workspace/assessments": assessments[0]!,
@@ -1345,6 +1346,7 @@ test(
           "GET /v1/exports": {},
           "GET /workspace": {},
           "GET /workspace/account": {},
+          "GET /workspace/ai-drafts": {},
           "GET /workspace/ai-usage": {},
           "GET /workspace/assessments": {},
           "GET /workspace/correction-notices": { query: LIST_QUERIES["GET /workspace/correction-notices"]! },
