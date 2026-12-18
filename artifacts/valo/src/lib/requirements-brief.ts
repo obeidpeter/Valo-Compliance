@@ -65,7 +65,7 @@ export function formatRequirementsBrief(input: {
                 ]
                   .filter(Boolean)
                   .join(": ");
-        lines.push(`- ${item.title} (${place}, Rule ${item.ruleId} v${item.ruleVersion})`);
+        lines.push(`- ${item.title} (${place}, version ${item.ruleVersion})`);
         if (item.releaseNotice) lines.push(`  About this rule: ${item.releaseNotice}`);
         const dates = requirementDates(item);
         if (dates.length) lines.push(`  Dates: ${dates.join("; ")}`);

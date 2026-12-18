@@ -484,9 +484,50 @@ test("the design note shows the owner each message's words as the code composes 
     ),
     supportDigestMessage({ day: "2026-11-30", untaken: 2, overdue: 1, overdueHours: 48 }, origin),
   ];
-  for (const message of shown)
+  for (const message of shown) {
     assert.ok(
       page.includes("```text\nSubject: " + message.subject + "\n\n" + message.text + "\n```"),
       message.subject,
     );
+    assert.ok(message.html && message.html.includes("<!doctype html>"), `HTML body for ${message.subject}`);
+    assert.ok(!message.html.includes("@"), `HTML body omits raw email addresses for ${message.subject}`);
+  }
+});
+
+test("UUID order receipt and refund emails use compact mobile-safe subjects, deep-link to the order, and include VAT and bundle templates", () => {
+  const orderId = "12345678-1234-4123-8123-1234567890ab";
+  const receipt = receiptMessage(
+    {
+      orderId,
+      reference: `valo-${orderId}`,
+      title: "Hiring Starter Bundle",
+      amountKobo: 1500000,
+      vat: { basisPoints: 750, vatKobo: 104651, withoutVatKobo: 1395349 },
+      licenceVersion: "live-v1",
+      editions: ["Offer Letter", "Employment Contract"],
+      recordedAt: new Date("2026-11-18T08:00:00Z"),
+      testMode: false,
+      seller: null,
+    },
+    "https://valo.example",
+  );
+  assert.equal(receipt.subject, "Your Valo receipt (VALO-12345678)");
+  assert.ok(receipt.text.includes("VAT included (7.5%): ₦1,046.51"));
+  assert.ok(receipt.text.includes("Included templates: Offer Letter, Employment Contract"));
+  assert.ok(receipt.text.includes(`/workspace/purchases#order-${orderId}`));
+  assert.ok(receipt.html?.includes("Offer Letter") && receipt.html?.includes(`#order-${orderId}`));
+  const refund = refundMessage(
+    {
+      orderId,
+      orderReference: `valo-${orderId}`,
+      refundReference: "ref-1",
+      amountKobo: 1500000,
+      processedAt: new Date("2026-11-19T10:15:00Z"),
+      testMode: false,
+    },
+    "https://valo.example",
+  );
+  assert.equal(refund.subject, "Your Valo refund (VALO-12345678) was processed");
+  assert.ok(refund.text.includes(`/workspace/purchases#order-${orderId}`));
+  assert.ok(refund.html?.includes(`#order-${orderId}`));
 });

@@ -3752,7 +3752,7 @@ test("a saved result names what it was worked out from, where each requirement a
     ]);
     const item = assessment.result.items[0]!;
     const card = page.getByTestId(`card-item-${item.ruleId}`);
-    await expect(card).toContainText(`Federal · Rule ${item.ruleId}, version ${item.ruleVersion}`);
+    await expect(card).toContainText(`Federal · Version ${item.ruleVersion}`);
     await expect(card).toContainText("Why am I seeing this?");
     await expect(card).toContainText(item.reason);
     await expect(card).toContainText(`Next step: ${item.nextStep}`);

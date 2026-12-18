@@ -70,13 +70,17 @@ test("a rule the engine holds back is named with why, in plain words, for every 
   assert.deepEqual([...new Set(reasons)].sort(), [...KNOWN_HOLD_REASONS].sort());
   for (const reason of reasons) {
     const [said] = resultGaps([`SYNTHETIC-RULE-1: ${reason}`], false);
-    assert.match(said!, /^Rule SYNTHETIC-RULE-1 is on hold and gives no result here: .+\.$/, reason);
+    assert.match(
+      said!,
+      /^A check for this topic is temporarily on hold and gives no result here: .+\.$/,
+      reason,
+    );
     assert.doesNotMatch(said!, SYSTEM_WORDS, reason);
     assert.ok(!said!.includes(reason), reason);
   }
   assert.equal(
     resultGaps(["SYNTHETIC-RULE-1: Evidence is stale or not yet checked"], false)[0],
-    "Rule SYNTHETIC-RULE-1 is on hold and gives no result here: its review date has passed, or its sources have not been checked yet.",
+    "A check for this topic is temporarily on hold and gives no result here: its review date has passed, or its sources have not been checked yet.",
   );
 });
 
@@ -180,7 +184,7 @@ test("a requirement's dates each have their own label: when its sources were che
       sourceCheckedAt: checked,
       publication: { route: "owner_signoff", publishedAt: published },
     }),
-    ["Source checked on 1 Nov 2026", "Signed off by the Valo development owner and published on 12 Nov 2026"],
+    ["Source checked on 1 Nov 2026", "Reviewed and published by Valo on 12 Nov 2026"],
   );
   assert.deepEqual(
     requirementDates({

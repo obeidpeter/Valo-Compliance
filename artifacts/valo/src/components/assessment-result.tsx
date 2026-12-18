@@ -249,7 +249,7 @@ function Item({
           <div className="min-w-0">
             <h3 className="font-display text-xl leading-snug sm:text-2xl">{item.title}</h3>
             <p className="mt-1 text-xs text-muted-foreground">
-              {place} · Rule {item.ruleId}, version {item.ruleVersion}
+              {place} · Version {item.ruleVersion}
             </p>
             {/* CMP-004: its dates, each with its own label. */}
             {dates.length > 0 && (

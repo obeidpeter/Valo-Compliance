@@ -71,7 +71,7 @@ test("the launched site lets search engines index its public pages and keeps the
   assert.equal(sent.headers.get("content-type"), "text/plain; charset=utf-8");
   assert.match(
     await sent.text(),
-    /^User-Agent: \*\nAllow: \/\$\n(?:Allow: \/[a-z-]+\n)+Allow: \/_next\/static\/\nAllow: \/og-image\.png\nAllow: \/favicon\.svg\nAllow: \/icon-192\.png\nAllow: \/icon-512\.png\nAllow: \/sitemap\.xml\nDisallow: \/\n\nSitemap: https:\/\/valo\.example\.invalid\/sitemap\.xml\n$/,
+    /^User-Agent: \*\nAllow: \/\$\n(?:Allow: \/[a-z-]+\n)+Allow: \/_next\/static\/\nAllow: \/og-image\.png\nAllow: \/favicon\.ico\nAllow: \/favicon\.svg\nAllow: \/logo\.svg\nAllow: \/apple-touch-icon\.png\nAllow: \/icon-192\.png\nAllow: \/icon-512\.png\nAllow: \/icon-512-maskable\.png\nAllow: \/sitemap\.xml\nDisallow: \/\n\nSitemap: https:\/\/valo\.example\.invalid\/sitemap\.xml\n$/,
   );
   // A public page's own metadata lets it be indexed; an unavailable one stays out.
   assert.equal(metadata.fixedPageMetadata("/library").robots, undefined);
@@ -90,8 +90,8 @@ test("the launched site shows no development banner and asks no one for made-up 
   assert.doesNotMatch(terms, /Development notice|not yet approved|during development/i);
   assert.match(terms, /Terms of use/);
   for (const [livePayments, message] of [
-    [false, "Real payments are switched off."],
-    [true, "Real payments are enabled."],
+    [false, "Online checkout is currently paused."],
+    [true, "One-time NGN checkout via Paystack is available."],
     [null, "Check payment availability"],
   ] as const) {
     const home = renderToStaticMarkup(

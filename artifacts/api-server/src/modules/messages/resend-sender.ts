@@ -3,6 +3,7 @@ import { z } from "zod";
 import { LAUNCH_APPROVAL, type LaunchApproval } from "@workspace/valo-core/launch-approval";
 import { LIVE_EMAIL_APPROVAL, type LiveEmailApproval } from "@workspace/valo-core/live-email-approval";
 import { LIVE_EMAIL_WORD, portableEmailProfile } from "../../platform/profile-capabilities";
+import { businessDetails } from "../../platform/business-details";
 import { environment } from "../../platform/settings";
 import { assertRecoveryEffectsAllowed } from "../../platform/valo-recovery-effects";
 import type { MessageSender } from "./sender-types";
@@ -31,6 +32,8 @@ export type PortableResendConfig = {
   /** Where VALO_EMAIL_ALLOWLIST_DOMAINS is unset, the only address the sender reaches, in any profile. Development
    * needs this or the domains. */
   exactRecipient: string | null;
+  /** Optional validated Reply-To address configured via VALO_EMAIL_REPLY_TO. */
+  replyTo?: string | undefined;
 };
 
 /** Parses comma-separated lowercase domain names from VALO_EMAIL_ALLOWLIST_DOMAINS. Returns null if malformed. */
@@ -72,6 +75,9 @@ export function portableResendConfig(
     ? EMAIL_ADDRESS.safeParse(env.VALO_EMAIL_TEST_RECIPIENT.trim())
     : null;
   const exactRecipient = exactParsed?.success ? exactParsed.data.toLowerCase() : null;
+  const contactCandidate = businessDetails(env)?.contact?.trim() ?? "";
+  const replyToParsed = contactCandidate ? EMAIL_ADDRESS.safeParse(contactCandidate) : null;
+  const replyTo = replyToParsed?.success ? replyToParsed.data : null;
 
   if (profile === "staging" && allowlistDomains.length === 0) return null;
   if (profile === "development" && allowlistDomains.length === 0 && !exactRecipient) return null;
@@ -82,6 +88,7 @@ export function portableResendConfig(
     from: from.data,
     allowlistDomains,
     exactRecipient,
+    ...(replyTo ? { replyTo } : {}),
   };
 }
 
@@ -163,6 +170,8 @@ export function createPortableResendSender(
         }
       }
 
+      const explicitReplyTo = message.replyTo ? EMAIL_ADDRESS.safeParse(message.replyTo.trim()) : null;
+      const replyTo = explicitReplyTo?.success ? explicitReplyTo.data : (config.replyTo ?? null);
       const response = await fetchImpl(RESEND_API_URL, {
         method: "POST",
         signal: message.signal,
@@ -176,6 +185,8 @@ export function createPortableResendSender(
           to: [recipient],
           subject: message.subject,
           text: message.text,
+          ...(message.html ? { html: message.html } : {}),
+          ...(replyTo ? { reply_to: replyTo } : {}),
           ...(message.headers ? { headers: message.headers } : {}),
           ...(message.tags ? { tags: message.tags } : {}),
         }),

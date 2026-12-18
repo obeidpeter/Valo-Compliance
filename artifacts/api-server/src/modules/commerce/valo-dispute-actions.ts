@@ -209,11 +209,12 @@ export async function prepareDisputeAction(actor: FinanceActor, id: string, raw:
   });
 }
 export async function renderPurchaseReceipt(order: Order) {
+  const test = testOrders();
   return renderDocument(
-    purchaseReceiptDocument(order, testOrders(), businessDetails()),
+    purchaseReceiptDocument(order, test, businessDetails()),
     "pdf",
     1,
-    "purchase_receipt",
+    test ? "purchase_receipt" : "purchase_receipt_live",
   );
 }
 /** No scheduler invokes this method. Each mutation is a separately authorised,
@@ -568,10 +569,13 @@ export async function linkFinanceDispute(
   const order = await db.transaction(async (tx) => {
     const [o] = await tx.select().from(valoOrders).where(eq(valoOrders.id, input.orderId)).for("update");
     if (!o) throw new ValoProblem(404, "Order not found.");
+    const live = !testOrders();
     await requireFinance(
       tx,
       actor,
-      "Fetch a canonical test dispute for the exact selected order.",
+      live
+        ? "Fetch a canonical dispute for the exact selected order."
+        : "Fetch a canonical test dispute for the exact selected order.",
       `order:${input.orderId}`,
     );
     if (o.status !== "verified_success" && o.status !== "reversed")
@@ -581,7 +585,11 @@ export async function linkFinanceDispute(
   if (controlledTransportRefused(provider, order))
     throw new ValoProblem(403, "Owned synthetic adapter required.");
   assertRecoveryEffectsAllowed();
-  if (!provider.configured()) throw new ValoProblem(503, "Test dispute lookup is disabled.");
+  if (!provider.configured())
+    throw new ValoProblem(
+      503,
+      !testOrders() ? "Dispute lookup is disabled." : "Test dispute lookup is disabled.",
+    );
   const c = context(order, input.providerId),
     rawDispute = matchDispute(c, await provider.fetch(c));
   await assertFinanceActor(actor);

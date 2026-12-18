@@ -44,9 +44,13 @@ export function indexablePath(path: string): boolean {
 export const LAUNCHED_CRAWLER_ASSET_PATHS = [
   "/_next/static/",
   "/og-image.png",
+  "/favicon.ico",
   "/favicon.svg",
+  "/logo.svg",
+  "/apple-touch-icon.png",
   "/icon-192.png",
   "/icon-512.png",
+  "/icon-512-maskable.png",
   "/sitemap.xml",
 ] as const;
 

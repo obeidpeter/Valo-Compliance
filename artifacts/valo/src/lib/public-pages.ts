@@ -95,7 +95,7 @@ export const publicPages: Record<string, { title: string; description: string }>
   "/pricing": {
     title: "Pricing — Valo",
     description:
-      "Find free templates, one-time prices for paid editions, licence details and the current status of real payments.",
+      "Find free templates, one-time prices for paid editions, licence details and current online checkout availability.",
   },
   "/privacy": {
     title: "Privacy — Valo",

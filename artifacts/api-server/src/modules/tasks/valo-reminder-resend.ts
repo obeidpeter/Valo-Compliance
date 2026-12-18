@@ -1,5 +1,10 @@
 import { assertRecoveryEffectsAllowed } from "../../platform/valo-recovery-effects";
-import { allows, assertCapability } from "../../platform/profile-capabilities";
+import {
+  allows,
+  assertCapability,
+  portableEmailProfile,
+  LIVE_EMAIL_WORD,
+} from "../../platform/profile-capabilities";
 import { ReplitConnectors } from "@replit/connectors-sdk";
 import { clerkClient } from "@clerk/express";
 import { z } from "zod";
@@ -119,6 +124,7 @@ export function reminderSenderOver(
   sender: MessageSender,
   origin: string,
   unsubscribeTokenFor: UnsubscribeTokenFor,
+  options?: { production?: boolean },
 ): ReminderSender {
   return {
     replayWindowMs: sender.replayWindowMs,
@@ -136,7 +142,13 @@ export function reminderSenderOver(
         kind: "task_reminder",
         optional: true,
         recipient: { identityId: input.ownerIdentityId },
-        ...reminderMessage({ origin, dueDate: input.dueDate, unsubscribeToken: token, reference }),
+        ...reminderMessage({
+          origin,
+          dueDate: input.dueDate,
+          unsubscribeToken: token,
+          reference,
+          production: options?.production,
+        }),
         signal: input.signal,
       });
       if ("suppressed" in answer) throw new ReminderAddressSuppressed();
@@ -159,12 +171,74 @@ export function createResendReminderSender(
     unsubscribeTokenFor,
   );
 }
+const API_KEY_PATTERN = /^re_[A-Za-z0-9_]{16,160}$/;
+
+function portableReminderOrigin(env: NodeJS.ProcessEnv = environment()): {
+  profile: "development" | "staging" | "production";
+  origin: string;
+} | null {
+  if (env.VALO_MESSAGE_SENDER !== "resend") return null;
+  const profile = portableEmailProfile(env);
+  if (!profile) return null;
+  if (profile === "production" && env.VALO_LIVE_EMAIL !== LIVE_EMAIL_WORD) return null;
+  const apiKey = env.RESEND_API_KEY?.trim() ?? "";
+  if (!API_KEY_PATTERN.test(apiKey)) return null;
+  if (!envelope.safeParse(env.VALO_EMAIL_FROM?.trim()).success) return null;
+  const hasAllowlist = Boolean(env.VALO_EMAIL_ALLOWLIST_DOMAINS?.trim());
+  const hasExact = Boolean(
+    env.VALO_EMAIL_TEST_RECIPIENT && envelope.safeParse(env.VALO_EMAIL_TEST_RECIPIENT.trim()).success,
+  );
+  if (profile === "staging" && !hasAllowlist) return null;
+  if (profile === "development" && !hasAllowlist && !hasExact) return null;
+  const origin = trustedSiteOrigin(env);
+  if (!origin?.startsWith("https://")) return null;
+  return { profile, origin };
+}
+
+/** True when approved production live email (portable Resend) powers automatic task reminders. */
+export function liveReminderDeliveryReady(env: NodeJS.ProcessEnv = environment()): boolean {
+  return portableReminderOrigin(env)?.profile === "production";
+}
+
 export function automaticReminderDeliveryReady(env: NodeJS.ProcessEnv = environment()) {
+  if (portableReminderOrigin(env) !== null) return true;
   return env.VALO_EMAIL_OUTBOX_ENABLED === "development-test" && reminderEmailConfiguration(env) !== null;
 }
+
 export function configuredReminderSender(): ReminderSender | null {
   // Supplying a sender/test address must not silently release an existing
   // backlog. Automatic dispatch is a separate, default-off safety switch.
+  const portable = portableReminderOrigin();
+  if (portable) {
+    // Wrap the portable direct-HTTPS Resend message sender so reminders work in staging and
+    // approved production with zero Replit connector dependency.
+    let cachedSender: Promise<MessageSender | null> | null = null;
+    const loadSender = () => {
+      cachedSender ??= import("../messages").then((m) => m.configuredMessageSender());
+      return cachedSender;
+    };
+    const lazySender: MessageSender = {
+      name: "resend",
+      replayWindowMs: REPLAY_WINDOW_MS,
+      async send(message) {
+        const sender = await loadSender();
+        if (!sender) throw Error("EMAIL_SENDER_NOT_CONFIGURED");
+        return sender.send(message);
+      },
+    };
+    return reminderSenderOver(
+      lazySender,
+      portable.origin,
+      async (about) =>
+        (await import("../messages")).unsubscribeToken({
+          consent: "reminders",
+          workspaceId: about.workspaceId,
+          recordId: about.reminderId,
+          identityId: about.identityId,
+        }),
+      { production: portable.profile === "production" },
+    );
+  }
   if (!automaticReminderDeliveryReady()) return null;
   const config = reminderEmailConfiguration();
   if (!config) return null;

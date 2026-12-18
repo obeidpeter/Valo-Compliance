@@ -8,6 +8,8 @@
  * none says a message was delivered: a sender's acceptance is not delivery.
  */
 
+import { renderEmailHtml } from "./email-html";
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const lagosClock = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Africa/Lagos",
@@ -38,7 +40,23 @@ export function naira(kobo: number) {
   return `₦${whole}.${String(kobo % 100).padStart(2, "0")}`;
 }
 
-export type ComposedMessage = { subject: string; text: string };
+export type ComposedMessage = { subject: string; text: string; html?: string | undefined };
+
+const UUID_ORDER_REF = /^valo(?:-test)?-([0-9a-f]{8})-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function compactOrderSubjectRef(reference: string, testMode: boolean): string | null {
+  const match = UUID_ORDER_REF.exec(reference);
+  if (!match) return null;
+  return `${testMode ? "VALO-TEST-" : "VALO-"}${match[1]!.toUpperCase()}`;
+}
+
+function formatVatRate(basisPoints: number): string {
+  const whole = Math.floor(basisPoints / 100);
+  const frac = String(basisPoints % 100)
+    .padStart(2, "0")
+    .replace(/0+$/, "");
+  return frac ? `${whole}.${frac}%` : `${whole}%`;
+}
 
 /** A Lagos day, given as YYYY-MM-DD, as the site writes a date: "18 Nov 2026". */
 export function lagosDate(day: string) {
@@ -67,8 +85,12 @@ const necessaryFooter = (why: string) =>
 export function receiptMessage(
   order: {
     reference: string;
+    orderId?: string | undefined;
     title: string;
     amountKobo: number;
+    vat?: { basisPoints: number; vatKobo: number; withoutVatKobo: number } | null | undefined;
+    licenceVersion?: string | undefined;
+    editions?: readonly string[] | undefined;
     recordedAt: Date;
     testMode: boolean;
     /** The seller line, without its contact, or null without Valo's business details. */
@@ -76,32 +98,84 @@ export function receiptMessage(
   },
   origin: string | null,
 ): ComposedMessage {
+  const purchasesPath = order.orderId
+    ? `/workspace/purchases#order-${encodeURIComponent(order.orderId)}`
+    : "/workspace/purchases";
+  const shortRef = compactOrderSubjectRef(order.reference, order.testMode);
+  const subject = shortRef
+    ? `Your Valo receipt (${shortRef})`
+    : `Your Valo receipt for order ${order.reference}`;
+  const recorded = `${lagosTime(order.recordedAt)} (Lagos time)`;
+  const includedTemplates = (order.editions ?? []).map((t) => oneLine(t)).filter(Boolean);
+  const vatLines = order.vat
+    ? [
+        `VAT included (${formatVatRate(order.vat.basisPoints)}): ${naira(order.vat.vatKobo)}`,
+        `Amount without VAT: ${naira(order.vat.withoutVatKobo)}`,
+      ]
+    : [];
+  const rows: (readonly [string, string])[] = [
+    ["Order reference", order.reference],
+    ["Purchased", oneLine(order.title)],
+    ["Amount paid", naira(order.amountKobo)],
+    ...(order.vat
+      ? ([
+          [`VAT included (${formatVatRate(order.vat.basisPoints)})`, naira(order.vat.vatKobo)],
+          ["Amount without VAT", naira(order.vat.withoutVatKobo)],
+        ] as const)
+      : []),
+    ...(order.licenceVersion ? ([["Licence version", oneLine(order.licenceVersion)]] as const) : []),
+    ["Recorded", recorded],
+    ...(order.seller ? ([["Seller", order.seller]] as const) : []),
+  ];
+  const notice =
+    "This is Valo's receipt for your purchase. It is not a business invoice, a government receipt or an official tax invoice." +
+    (order.testMode
+      ? " This purchase was made in the payment provider's test mode: no real money was taken."
+      : "");
+  const footer = necessaryFooter("you made this purchase");
   return {
-    subject: `Your Valo receipt for order ${order.reference}`,
+    subject,
     text: [
       "Valo has recorded your purchase.",
       "",
       `Order: ${order.reference}`,
       `Bought: ${order.title}`,
       `Amount: ${naira(order.amountKobo)}`,
-      `Recorded: ${lagosTime(order.recordedAt)} (Lagos time)`,
+      ...vatLines,
+      ...(includedTemplates.length ? [`Included templates: ${includedTemplates.join(", ")}`] : []),
+      ...(order.licenceVersion ? [`Licence version: ${order.licenceVersion}`] : []),
+      `Recorded: ${recorded}`,
       ...(order.seller ? [order.seller] : []),
       "",
-      link(origin, "/workspace/purchases", "Your receipt is on your purchases page"),
+      link(origin, purchasesPath, "Your receipt is on your purchases page"),
       "",
       "This is Valo's receipt for your purchase. It is not a business invoice, a government receipt or an official tax invoice.",
       ...(order.testMode
         ? ["This purchase was made in the payment provider's test mode: no real money was taken."]
         : []),
       "",
-      necessaryFooter("you made this purchase"),
+      footer,
     ].join("\n"),
+    html: renderEmailHtml({
+      eyebrow: order.testMode ? "Test purchase receipt" : "Purchase receipt",
+      heading: "Your Valo purchase receipt",
+      intro:
+        "Valo has recorded your purchase. Your full receipt and templates are available in your workspace.",
+      rows,
+      ...(includedTemplates.length
+        ? { sections: [{ heading: "Included templates", bullets: includedTemplates }] }
+        : {}),
+      cta: origin ? { label: "View receipt & templates", url: `${origin}${purchasesPath}` } : null,
+      note: notice,
+      footer,
+    }),
   };
 }
 
 /** A refund the payment provider confirmed (PAY-008). A refund only asked for owes no message. */
 export function refundMessage(
   refund: {
+    orderId?: string | undefined;
     orderReference: string;
     refundReference: string;
     amountKobo: number | null;
@@ -110,24 +184,52 @@ export function refundMessage(
   },
   origin: string | null,
 ): ComposedMessage {
+  const purchasesPath = refund.orderId
+    ? `/workspace/purchases#order-${encodeURIComponent(refund.orderId)}`
+    : "/workspace/purchases";
+  const shortRef = compactOrderSubjectRef(refund.orderReference, refund.testMode);
+  const subject = shortRef
+    ? `Your Valo refund (${shortRef}) was processed`
+    : `Your Valo refund on order ${refund.orderReference} was processed`;
+  const amount = refund.amountKobo === null ? "not confirmed by the provider" : naira(refund.amountKobo);
+  const processed = `${lagosTime(refund.processedAt)} (Lagos time)`;
+  const footer = necessaryFooter("a refund was processed on your purchase");
   return {
-    subject: `Your Valo refund on order ${refund.orderReference} was processed`,
+    subject,
     text: [
       "The payment provider has confirmed a refund on your order.",
       "",
       `Order: ${refund.orderReference}`,
       `Refund: ${refund.refundReference}`,
-      `Amount: ${refund.amountKobo === null ? "not confirmed by the provider" : naira(refund.amountKobo)}`,
-      `Processed: ${lagosTime(refund.processedAt)} (Lagos time)`,
+      `Amount: ${amount}`,
+      `Processed: ${processed}`,
       "",
       "A processed refund is not yet confirmation that your bank has credited your account.",
-      link(origin, "/workspace/purchases", "The refund is on your purchases page"),
+      link(origin, purchasesPath, "The refund is on your purchases page"),
       ...(refund.testMode
         ? ["", "This refund was made in the payment provider's test mode: no real money moved."]
         : []),
       "",
-      necessaryFooter("a refund was processed on your purchase"),
+      footer,
     ].join("\n"),
+    html: renderEmailHtml({
+      eyebrow: refund.testMode ? "Test refund notice" : "Refund processed",
+      heading: "Your refund was processed",
+      intro: "The payment provider has confirmed a refund on your order.",
+      rows: [
+        ["Order reference", refund.orderReference],
+        ["Refund reference", refund.refundReference],
+        ["Amount", amount],
+        ["Processed", processed],
+      ],
+      cta: origin ? { label: "View refund on Purchases", url: `${origin}${purchasesPath}` } : null,
+      note:
+        "A processed refund is not yet confirmation that your bank has credited your account." +
+        (refund.testMode
+          ? " This refund was made in the payment provider's test mode: no real money moved."
+          : ""),
+      footer,
+    }),
   };
 }
 
@@ -174,6 +276,7 @@ export function noticesMessage(
     "template",
     "templates",
   );
+  const footer = necessaryFooter("these changes affect what you saved, made or bought in Valo");
   return {
     subject: `Changes on ${date} that affect your Valo workspace`,
     text: [
@@ -195,8 +298,33 @@ export function noticesMessage(
         "open Valo and choose Workspace",
       ),
       "",
-      necessaryFooter("these changes affect what you saved, made or bought in Valo"),
+      footer,
     ].join("\n"),
+    html: renderEmailHtml({
+      eyebrow: "Workspace notices",
+      heading: `Changes on ${date}`,
+      intro: `On ${date} Valo recorded changes that affect what you saved, made or bought in your workspace.`,
+      sections: [
+        ...(rules.length
+          ? [{ heading: "Requirements Valo checks", bullets: rules.map((line) => line.replace(/^- /, "")) }]
+          : []),
+        ...(templates.length
+          ? [{ heading: "Templates", bullets: templates.map((line) => line.replace(/^- /, "")) }]
+          : []),
+        ...(notices.corrections
+          ? [
+              {
+                heading: "Saved items to review",
+                bullets: [
+                  `${notices.corrections} of your tasks, saved results, documents or purchases used a source or a version that is now held or withdrawn. What you saved and the files you made are unchanged.`,
+                ],
+              },
+            ]
+          : []),
+      ],
+      cta: origin ? { label: "Review notices in Workspace", url: `${origin}/workspace` } : null,
+      footer,
+    }),
   };
 }
 
@@ -210,6 +338,8 @@ export function accessReplyMessage(reply: { reference: string; body: string }, o
   if (!/^VALO-ACCESS-[0-9a-f-]{36}$/.test(reply.reference)) throw Error("MESSAGE_REFERENCE_INVALID");
   const body = reply.body.trim();
   if (!body) throw Error("MESSAGE_BODY_EMPTY");
+  const footer =
+    "You receive this message because a request was sent to Valo with this address. It is a reply to that request, so it has no unsubscribe link.";
   return {
     subject: `A reply from Valo support (${reply.reference})`,
     text: [
@@ -225,8 +355,24 @@ export function accessReplyMessage(reply: { reference: string; body: string }, o
         "open Valo and choose Contact",
       ),
       "",
-      "You receive this message because a request was sent to Valo with this address. It is a reply to that request, so it has no unsubscribe link.",
+      footer,
     ].join("\n"),
+    html: renderEmailHtml({
+      eyebrow: "Support reply",
+      heading: "A reply from Valo support",
+      rows: [["Reference", reply.reference]],
+      sections: [
+        {
+          paragraphs: body
+            .split(/\n{2,}/)
+            .map((p) => p.trim())
+            .filter(Boolean),
+        },
+      ],
+      cta: origin ? { label: "Contact Valo again", url: `${origin}/contact` } : null,
+      note: "Valo has not checked that this email address belongs to you or to any account, so this reply holds nothing from any account. If you did not send that request, you can ignore this email: nothing about any account was changed.",
+      footer,
+    }),
   } satisfies ComposedMessage;
 }
 
@@ -254,6 +400,8 @@ export function supportDigestMessage(
     throw Error("MESSAGE_COUNT_INVALID");
   if (!digest.untaken && !digest.overdue) throw Error("MESSAGE_NOTHING_WAITS");
   const date = lagosDate(digest.day);
+  const footer =
+    "You receive this message because you are a member of Valo's support staff. It counts the enquiries and names no one who sent them. It comes at most once a day, only while an enquiry waits, and stops when your support role ends, so it has no unsubscribe link.";
   return {
     subject: `Enquiries waiting for Valo support on ${date}`,
     text: [
@@ -268,7 +416,18 @@ export function supportDigestMessage(
         "open Valo, choose Staff, then Support",
       ),
       "",
-      "You receive this message because you are a member of Valo's support staff. It counts the enquiries and names no one who sent them. It comes at most once a day, only while an enquiry waits, and stops when your support role ends, so it has no unsubscribe link.",
+      footer,
     ].join("\n"),
+    html: renderEmailHtml({
+      eyebrow: "Support digest",
+      heading: `Enquiries waiting on ${date}`,
+      intro: "A daily summary of enquiries currently waiting for Valo's support staff.",
+      rows: [
+        ["Not yet taken", String(digest.untaken)],
+        [`Waiting more than ${digest.overdueHours} hours`, String(digest.overdue)],
+      ],
+      cta: origin ? { label: "Open Staff Support", url: `${origin}/staff` } : null,
+      footer,
+    }),
   };
 }

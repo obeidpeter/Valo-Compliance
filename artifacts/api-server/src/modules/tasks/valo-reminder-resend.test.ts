@@ -7,6 +7,7 @@ import {
   reminderSenderOver,
   automaticReminderDeliveryReady,
 } from "./valo-reminder-resend";
+import { reminderMessage } from "./reminder-message";
 import { ReminderAddressSuppressed } from "./valo-reminder-sender";
 import { standInSender, type MessageSender, type OutgoingMessage } from "../messages/message-sender";
 import { readUnsubscribeToken, unsubscribeToken } from "../messages/unsubscribe-token";
@@ -536,4 +537,26 @@ test("a reminder goes through any sender of the shared kind, as an optional mess
     /EMAIL_UNSUBSCRIBE_LINK_UNAVAILABLE/,
   );
   assert.equal(handedOver, 0);
+});
+
+test("production reminder messages use Lagos date, workspace links, HTML body, and non-test copy", () => {
+  const msg = reminderMessage({
+    origin: "https://valo.example",
+    dueDate: "2026-11-20",
+    unsubscribeToken: "tok_123",
+    reference: "ref_123",
+    production: true,
+  });
+  assert.equal(msg.subject, "Your Valo task reminder (20 Nov 2026)");
+  assert.ok(msg.text.includes("20 Nov 2026 (Lagos time)"));
+  assert.ok(msg.text.includes("https://valo.example/workspace/tasks"));
+  assert.ok(msg.text.includes("https://valo.example/workspace/reminders"));
+  assert.doesNotMatch(msg.text, /development test/i);
+  assert.deepEqual(msg.tags, [
+    { name: "purpose", value: "task_reminder" },
+    { name: "notification_ref", value: "ref_123" },
+  ]);
+  assert.ok(
+    msg.html?.includes("<!doctype html>") && msg.html.includes("https://valo.example/workspace/tasks"),
+  );
 });

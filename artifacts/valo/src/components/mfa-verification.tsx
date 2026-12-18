@@ -31,7 +31,11 @@ export function MfaVerification({ onVerified }: { onVerified?: () => void } = {}
       const result = await verify();
       if (!result || !("verified" in result) || result.verified !== true)
         throw Error("MFA verification did not complete.");
-      setNotice("Both sign-in factors were verified recently. Staff permissions are checked separately.");
+      setNotice(
+        location.startsWith("/staff")
+          ? "Both sign-in factors were verified recently. Staff permissions are checked separately."
+          : "Your second sign-in factor has been verified for this session.",
+      );
       onVerified?.();
     } catch (error) {
       setNotice(

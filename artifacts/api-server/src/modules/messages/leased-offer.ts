@@ -59,7 +59,10 @@ type OutboxChange = {
  * keeps other attempts away meanwhile. No transaction, lock or pooled connection is held while the sender
  * works. The result is recorded in a transaction of its own.
  */
-export async function offerLeased<R extends OutboxRow, C extends Pick<OutgoingMessage, "subject" | "text">>(
+export async function offerLeased<
+  R extends OutboxRow,
+  C extends Pick<OutgoingMessage, "subject" | "text" | "html" | "replyTo">,
+>(
   sender: MessageSender | null,
   now: Date,
   outbox: {
@@ -143,6 +146,8 @@ export async function offerLeased<R extends OutboxRow, C extends Pick<OutgoingMe
     recipient: outbox.recipient(claim),
     subject: claim.composed.subject,
     text: claim.composed.text,
+    ...(claim.composed.html ? { html: claim.composed.html } : {}),
+    ...(claim.composed.replyTo ? { replyTo: claim.composed.replyTo } : {}),
   });
   return db.transaction(async (tx) => {
     const [row] = await outbox.lock(tx);

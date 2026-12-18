@@ -1213,7 +1213,10 @@ test("when the API answers the web server as its production gate does, refuses o
         const { page, errors, close } = await web.phone(path);
         try {
           await page.getByTestId(shown).first().waitFor({ state: "visible", timeout: 15_000 });
-          if (path === "/pricing" && (await page.getByTestId(shown).textContent()) !== "Switched off")
+          if (
+            path === "/pricing" &&
+            (await page.getByTestId(shown).textContent()) !== "Checkout currently paused"
+          )
             problems.push(
               `${path} ${failure}: payments shown as ${await page.getByTestId(shown).textContent()}`,
             );
@@ -1306,7 +1309,7 @@ test("the home page preserves the selected task and explains accounts, one-time 
   assert.match(words, /Start without an account/);
   assert.match(words, /Free templates are labelled Free/);
   assert.match(words, /one-time price and licence/);
-  assert.match(words, /Real payments are switched off/);
+  assert.match(words, /Online checkout is currently paused/);
   assert.match(words, /how that version was checked/);
   assert.match(text(figure), /₦83,500/);
   assert.equal((main.match(/<details\b/g) ?? []).length, 6, "all six questions use native disclosure rows");
@@ -1540,7 +1543,7 @@ test("pricing explains one-time editions, separates payment availability and off
   const html = await (await fetch(web.origin + "/pricing")).text();
   const main = html.slice(html.indexOf("<main"), html.indexOf("</main>"));
   assert.match(text(main), /one-time price in naira and the licence/);
-  assert.match(text(main), /Switched off/);
+  assert.match(text(main), /Checkout currently paused/);
   assert.doesNotMatch(text(main), /Prices have not been set|Plans will be listed/);
   const links = linksIn(html, /<main/, "</main>");
   for (const [label, access] of [
@@ -2008,7 +2011,7 @@ test("the privacy page shows each activity of the processing inventory, what the
       assert.ok(words.includes(said), `${activity.id}: ${said}`);
   for (const said of [
     notice.draft,
-    `Version ${notice.version.slice(0, 12)}`,
+    `Document reference ${notice.version.slice(0, 12)}`,
     notice.optional.intro,
     notice.optional.marketing.text,
     notice.services.unverified,

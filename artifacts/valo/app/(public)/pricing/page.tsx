@@ -81,7 +81,7 @@ export default async function Pricing() {
           </div>
         </div>
         <div className="bg-accent p-6 sm:p-8">
-          <h2 className="eyebrow">Real payments</h2>
+          <h2 className="eyebrow">Payments</h2>
           <PaymentsStatus live={status.ok ? status.data.livePaymentsEnabled : null} />
           <p className="mt-3 text-muted-foreground">
             You can check requirements without an account. Sign in to save a result or a document.{" "}

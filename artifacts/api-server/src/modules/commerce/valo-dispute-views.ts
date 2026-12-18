@@ -30,6 +30,9 @@ export type Order = typeof valoOrders.$inferSelect;
 export const DISPUTE_POLICY =
   "test-dispute-v1: Customer statements and receipts are not independent delivery proof. Prepared, acknowledged and observed merchant decisions are not bank outcomes. Unknown attempts are never automatically re-sent. Pending refunds and merchant acceptances reserve their full amounts. Terminal observations alone do not change access; previous holds, refunds and reversals are not automatically undone. Customer drafts are never deleted. Financial evidence/history remain retained pending policy/hold review, not declared erased or removed from external processors.";
 
+export const LIVE_DISPUTE_POLICY =
+  "dispute-v1: Customer statements and receipts are not independent delivery proof. Prepared, acknowledged and observed merchant decisions are not bank outcomes. Unknown attempts are never automatically re-sent. Pending refunds and merchant acceptances reserve their full amounts. Terminal observations alone do not change access; previous holds, refunds and reversals are not automatically undone. Customer drafts are never deleted. Financial evidence/history remain retained pending policy/hold review, not declared erased or removed from external processors.";
+
 export function sorted(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(sorted);
   if (v && typeof v === "object")
@@ -250,7 +253,7 @@ export async function detail(
       .orderBy(desc(valoDisputeTransitions.createdAt), desc(valoDisputeTransitions.id))
       .limit(100),
     executionEnabled: enabled,
-    policy: DISPUTE_POLICY,
+    policy: ordersMode() === "live" ? LIVE_DISPUTE_POLICY : DISPUTE_POLICY,
   };
 }
 

@@ -363,7 +363,7 @@ test(
             "The independent pdftotext reader must be installed; no PDF-read pass is inferred without it.",
           );
           assert.equal(extracted.status, 0);
-          assert.match(extracted.stdout, /Original amount NGN 100.00/);
+          assert.match(extracted.stdout, /Original amount: NGN 100\.00/);
           assert.ok(extracted.stdout.includes(order.reference));
           assert.match(extracted.stdout, /Not proof of delivery/);
           const before = uploadCalls;

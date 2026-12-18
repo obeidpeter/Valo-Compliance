@@ -199,7 +199,7 @@ export async function customerAIUsage(actor: WorkspaceActor) {
       globalAvailable: b.globalUsed < limits.globalDailyLimit,
       manualFallbackAvailable: true,
       policyNotice:
-        "AI drafting runs only within an explicitly approved finite development work item, or within the owner's daily drafting allowance while it has room. Historical unknown charges are retained separately from any approved additional allowance. Existing daily ceilings and the independent manual editor are unchanged. Provider retention and production use are not approved.",
+        "AI drafting runs within your workspace's daily allowance while available. Your saved documents and the independent manual editor are always available.",
       // The standing allowance's own reason, when it is the one that stops the assistant today.
       allowanceNotice:
         lane === "standing" && !room
@@ -336,7 +336,7 @@ export async function createCustomerAIDraft(
                   ]
                 : !canCall && !missing.length
                   ? [
-                      "The development daily AI ceiling has been reached. Continue manually or retry after the UTC reset.",
+                      "Today's AI drafting limit has been reached. Continue in the manual editor or try again tomorrow.",
                     ]
                   : [];
     const preview = customerPreview(id, input, status, null, inputHash, canCall ? null : 0, null, extra);
@@ -414,7 +414,11 @@ export async function createCustomerAIDraft(
         : result.failureCode
           ? [
               standingNotices[result.failureCode] ??
-                `${result.failureCode}: AI did not provide a usable draft. Supplied fields remain editable; no successful AI completion is claimed.`,
+                (result.failureCode === "AI_TIMEOUT"
+                  ? "The drafting assistant timed out before completing a suggestion. Your supplied details remain editable in the manual editor."
+                  : result.failureCode === "AI_PROVIDER_UNAVAILABLE"
+                    ? "The drafting assistant is temporarily unavailable. Your supplied details remain editable in the manual editor."
+                    : "The drafting assistant could not produce a usable draft this time. Your supplied details remain editable in the manual editor."),
             ]
           : [],
     );

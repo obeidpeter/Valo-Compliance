@@ -358,8 +358,8 @@ export function homeFaqEntries(livePayments: boolean | null): readonly [string, 
         {livePayments === null
           ? "Check payment availability on"
           : livePayments
-            ? "Real payments are enabled. See"
-            : "Real payments are switched off. See"}{" "}
+            ? "One-time NGN checkout via Paystack is available. See"
+            : "Online checkout is currently paused. See"}{" "}
         <Link href="/pricing" className={INLINE}>
           Pricing
         </Link>

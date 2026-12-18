@@ -24,7 +24,11 @@ import {
   currentSourceTaskRecommendation,
   type WorkspaceTx,
 } from "../rules";
-import { reminderEmailConfiguration, automaticReminderDeliveryReady } from "./valo-reminder-resend";
+import {
+  reminderEmailConfiguration,
+  automaticReminderDeliveryReady,
+  liveReminderDeliveryReady,
+} from "./valo-reminder-resend";
 import { singleRow } from "../../platform/rows";
 import { workerPaused } from "../../platform/worker-topology";
 
@@ -508,7 +512,9 @@ export async function getReminderPreferences(actor: WorkspaceActor) {
       deliveryBlocker: workerPaused()
         ? "Automatic reminders are paused on this site."
         : automaticReminderDeliveryReady()
-          ? "Development test delivery only. Provider acceptance is not inbox delivery."
+          ? liveReminderDeliveryReady()
+            ? "Email reminders are sent to your verified account email address."
+            : "Development test delivery only. Provider acceptance is not inbox delivery."
           : reminderEmailConfiguration()
             ? "Automatic reminder dispatch is paused. Preferences are saved; inbox delivery is unverified."
             : emailBlocker,

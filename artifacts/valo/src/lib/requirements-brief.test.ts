@@ -52,7 +52,7 @@ test("formatRequirementsBrief builds a structured plain-text brief with disclaim
   assert.match(text, /Not legal, tax or accounting advice/);
   assert.match(text, /Rules version: abcdef123456/);
   assert.match(text, /\[Likely relevant — 1\]/);
-  assert.match(text, /Synthetic registration requirement \(Federal, Rule SYNTH-01 v2\)/);
+  assert.match(text, /Synthetic registration requirement \(Federal, version 2\)/);
   assert.match(text, /https:\/\/example\.test\/source/);
   assert.match(text, /ANSWERS USED/);
   assert.match(text, /WHAT VALO DOES NOT COVER YET/);
@@ -93,7 +93,7 @@ test("the summary carries each rule's release notice when the result has one, an
   const signed = formatRequirementsBrief({ result: result([{ ...item, releaseNotice: notice }]), facts: {} });
   assert.match(
     signed,
-    new RegExp(`Synthetic signed rule \\(Federal, Rule SYNTH-02 v1\\)\\n  About this rule: ${notice}\\n`),
+    new RegExp(`Synthetic signed rule \\(Federal, version 1\\)\\n  About this rule: ${notice}\\n`),
   );
   const older = formatRequirementsBrief({ result: result([item]), facts: {} });
   assert.doesNotMatch(older, /About this rule/);

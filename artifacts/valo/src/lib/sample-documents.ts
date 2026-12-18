@@ -47,9 +47,9 @@ export function publicSampleInvoiceData(cartons = 3) {
 
 function buildSampleQuotation(): CanonicalDocument {
   const data = emptyGuidedData("TPL-02");
-  data.values.issuerName = "Synthetic Studio Services Ltd";
+  data.values.issuerName = "Kora Studio Services Ltd";
   data.values.issuerAddress = "22 Sample Road, Surulere, Lagos";
-  data.values.recipientName = "Synthetic Hospitality Group";
+  data.values.recipientName = "Lagos Bistro Group";
   data.values.documentNumber = "QUO-2026-009";
   data.values.issueDate = "2026-11-18";
   data.values.validUntil = "2026-12-02";
@@ -100,14 +100,14 @@ function linkedQuotation(invoice: ReturnType<typeof publicSampleInvoiceData>): C
 function buildSampleReceipt(fullAmount = 8350000, deposit = false): CanonicalDocument {
   const data = emptyGuidedData("TPL-03");
   data.values.issuerName = "Adaeze Foods Ltd";
-  data.values.issuerAddress = "14 Synthetic Way, Ikeja, Lagos";
+  data.values.issuerAddress = "14 Example Way, Ikeja, Lagos";
   data.values.recipientName = "Bright Mart";
   data.values.documentNumber = "RCP-2026-041";
   data.values.issueDate = "2026-11-18";
   data.values.paymentDate = "2026-11-18";
   data.values.receivedKobo = String(deposit ? sampleDepositKobo : fullAmount);
   data.values.paymentMethod = "transfer";
-  data.values.paymentReference = "SYNTH-TRF-0014";
+  data.values.paymentReference = "EX-TRF-0014";
   data.values.purpose = deposit
     ? "Deposit towards invoice INV-2026-014."
     : "Full settlement for invoice INV-2026-014.";

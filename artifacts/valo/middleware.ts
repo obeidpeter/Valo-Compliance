@@ -30,6 +30,6 @@ export function middleware(request: NextRequest) {
 }
 export const config = {
   matcher: [
-    "/((?!api(?:/|$)|_next/static|_next/image|favicon\\.svg|logo\\.svg|og-image\\.png|apple-touch-icon\\.png|icon-192\\.png|icon-512\\.png|manifest\\.webmanifest).*)",
+    "/((?!api(?:/|$)|_next/static|_next/image|favicon\\.ico|favicon\\.svg|logo\\.svg|og-image\\.png|apple-touch-icon\\.png|icon-192\\.png|icon-512\\.png|icon-512-maskable\\.png|manifest\\.webmanifest).*)",
   ],
 };

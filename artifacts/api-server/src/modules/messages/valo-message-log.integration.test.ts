@@ -324,9 +324,10 @@ test(
             const file = await get(`/workspace/orders/${paid.id}/receipt/file`, "owner");
             assert.equal(file.status, 200);
             assert.equal(file.headers.get("content-type"), "application/pdf");
+            const expectedFilename = `VALO-TEST-${paid.reference.replace(/^valo-test-/i, "")}.pdf`;
             assert.equal(
               file.headers.get("content-disposition"),
-              `attachment; filename="VALO-TEST-${paid.reference}.pdf"`,
+              `attachment; filename="${expectedFilename}"`,
             );
             assert.match(file.headers.get("cache-control") ?? "", /private, no-store/);
             assert.equal(file.headers.get("x-content-type-options"), "nosniff");
@@ -347,7 +348,7 @@ test(
             assert.equal(extracted.status, 0);
             const text = extracted.stdout.replace(/\s+/g, " ");
             assert.ok(text.includes(`Order reference: ${paid.reference}`));
-            assert.match(text, /Original amount NGN 123\.45/);
+            assert.match(text, /Original amount: NGN 123\.45/);
             // PAY-009: the receipt says what it is not.
             assert.match(text, /VALO DEVELOPMENT PURCHASE RECEIPT/);
             assert.match(
