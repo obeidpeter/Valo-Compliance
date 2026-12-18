@@ -33,7 +33,8 @@ router.post("/workspace/ai-drafts", async (req, res): Promise<void> => {
     res.set("Retry-After", String(quota.retryAfter));
     res.status(429).json({
       code: "AI_RATE_LIMIT",
-      error: "AI request limit reached. Wait for Retry-After or continue in the independent manual editor.",
+      retryAfter: quota.retryAfter,
+      error: `AI request limit reached. Try again in ${quota.retryAfter} seconds, or continue in the independent manual editor.`,
     });
     return;
   }

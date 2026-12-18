@@ -84,7 +84,8 @@ export function resultGaps(sent: readonly string[], nothingShown: boolean): stri
     if (industry) return [`Valo has not checked requirements specific to ${industry[1]}.`];
     const held = HELD.exec(gap);
     const reason = held ? HOLDS[held[2]!] : undefined;
-    if (held && reason) return [`Rule ${held[1]} is on hold and gives no result here: ${reason}.`];
+    if (held && reason)
+      return [`A check for this topic is temporarily on hold and gives no result here: ${reason}.`];
     return [gap];
   });
 }
@@ -143,7 +144,7 @@ export function requirementDates(item: Pick<AssessmentItem, "sourceCheckedAt" | 
   if (item.publication)
     dates.push(
       item.publication.route === "owner_signoff"
-        ? `Signed off by the Valo development owner and published on ${formatDay(item.publication.publishedAt)}`
+        ? `Reviewed and published by Valo on ${formatDay(item.publication.publishedAt)}`
         : `AI reviewed, and published on ${formatDay(item.publication.publishedAt)}`,
     );
   return dates;

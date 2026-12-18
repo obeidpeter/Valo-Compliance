@@ -154,20 +154,42 @@ function publicJob(
     updatedAt: job.updatedAt.toISOString(),
   });
 }
+function exportTitleSlug(title: string | null | undefined, fallback: string): string {
+  const cleaned = (title ?? "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
+  return cleaned && /^[a-z0-9]/.test(cleaned) ? cleaned : fallback;
+}
+
 export async function getExport(
   actor: WorkspaceActor,
   id: string,
   allowRecovery = true,
-): Promise<{ job: typeof valoExportJobs.$inferSelect; asset: typeof valoFileAssets.$inferSelect | null }> {
+): Promise<{
+  job: typeof valoExportJobs.$inferSelect;
+  asset: typeof valoFileAssets.$inferSelect | null;
+  title: string | null;
+}> {
   developmentExportsOnly();
   const row = await db.transaction(async (tx) => {
     await assertExportActor(actor, tx);
     const [found] = await tx
-      .select({ job: valoExportJobs, asset: valoFileAssets })
+      .select({ job: valoExportJobs, asset: valoFileAssets, title: valoDocumentRevisions.title })
       .from(valoExportJobs)
       .leftJoin(
         valoFileAssets,
         and(eq(valoFileAssets.jobId, valoExportJobs.id), eq(valoFileAssets.workspaceId, actor.workspaceId)),
+      )
+      .leftJoin(
+        valoDocumentRevisions,
+        and(
+          eq(valoDocumentRevisions.id, valoExportJobs.revisionId),
+          eq(valoDocumentRevisions.workspaceId, actor.workspaceId),
+        ),
       )
       .where(and(eq(valoExportJobs.id, id), eq(valoExportJobs.workspaceId, actor.workspaceId)));
     return found;
@@ -579,7 +601,7 @@ export async function retryExport(actor: WorkspaceActor, id: string) {
   return publicJob(row.job, row.asset);
 }
 export async function downloadExport(actor: WorkspaceActor, id: string) {
-  const { job, asset } = await getExport(actor, id);
+  const { job, asset, title } = await getExport(actor, id);
   if (job.errorCode === EXPORT_EXPIRED)
     throw new ValoProblem(410, "This file has expired. Make it again from your saved version.");
   if (job.status !== "ready" || !asset) throw new ValoProblem(404, "This file is not ready yet.");
@@ -594,8 +616,10 @@ export async function downloadExport(actor: WorkspaceActor, id: string) {
       410,
       "This file stopped being available while it was being fetched. Make it again from your saved version.",
     );
-  const prefix = job.finished ? "valo-document" : "valo-business-draft";
-  return { bytes, mime: asset.mime, filename: `${prefix}-r${job.revision}.${job.format}` };
+  const fallbackPrefix = job.finished ? "valo-document" : "valo-business-draft";
+  const slug = exportTitleSlug(title, fallbackPrefix);
+  const suffix = job.finished ? `v${job.revision}` : `draft-v${job.revision}`;
+  return { bytes, mime: asset.mime, filename: `${slug}-${suffix}.${job.format}` };
 }
 /** Worker entry: load scoped immutable inputs afresh; never trust queue-supplied document bodies or paths. */
 export type ExportStage =

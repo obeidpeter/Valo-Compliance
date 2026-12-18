@@ -19,6 +19,7 @@ import { useAccountEpoch } from "@/components/account-epoch-context";
 import { EmptyState, ErrorState, Notice, Skel } from "@/components/states";
 import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog";
 import { describeError } from "@/lib/describe-error";
+import { launchedSite } from "@/lib/launch";
 import { buildTasksIcs, downloadIcsFile } from "@/lib/calendar-export";
 import { formatDateTime } from "@/lib/format";
 import { live } from "@/lib/query-options";
@@ -203,14 +204,18 @@ export default function RemindersPage() {
                   {paused
                     ? "Email reminders are paused"
                     : p.deliveryAvailable
-                      ? "Test emails only"
+                      ? launchedSite()
+                        ? "Email reminders are active"
+                        : "Test emails only"
                       : "Reminder emails are not being sent yet"}
                 </p>
                 <p className="mt-1 text-foreground/80">
                   {paused
                     ? "New email reminders are unavailable. If you previously enabled them, you can switch them off below."
                     : p.deliveryAvailable
-                      ? "Test reminders go only to the workspace owner's verified email address."
+                      ? launchedSite()
+                        ? "Email reminders go to your verified account email address."
+                        : "Test reminders go only to the workspace owner's verified email address."
                       : "You can save your choices now. Nothing is sent, and each reminder stays on hold, until sending is switched on."}
                 </p>
               </div>

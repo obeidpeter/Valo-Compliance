@@ -167,12 +167,14 @@ test("the paths the middleware does not see stay out of search engines, and the 
   for (const source of [
     "/api/:path*",
     "/_next/:path*",
+    "/favicon.ico",
     "/favicon.svg",
     "/logo.svg",
     "/og-image.png",
     "/apple-touch-icon.png",
     "/icon-192.png",
     "/icon-512.png",
+    "/icon-512-maskable.png",
     "/manifest.webmanifest",
   ])
     assert.deepEqual(robots(source), [NOINDEX], source);

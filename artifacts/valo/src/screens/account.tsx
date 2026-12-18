@@ -50,7 +50,15 @@ export function AccountPage() {
         </Link>
         , and do that before deleting your sign-in account, because you will need to be signed in.
       </Notice>
-      <MfaVerification />
+      <section className="surface mb-6 p-5" aria-labelledby="account-mfa-h">
+        <h2 id="account-mfa-h" className="font-display text-xl">
+          Two-factor verification
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Confirm your enrolled second sign-in factor for sensitive account actions in this session.
+        </p>
+        <MfaVerification />
+      </section>
       <section
         className="surface mb-6 flex flex-wrap items-center justify-between gap-4 p-5"
         aria-labelledby="account-appearance-h"

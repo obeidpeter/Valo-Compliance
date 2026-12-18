@@ -8,6 +8,7 @@ import {
   docxBlocks,
   renderDocument,
   DRAFT_NOTICE,
+  LIVE_PURCHASE_NOTICE,
   PURCHASE_NOTICE,
   RENDER_VERSION,
   type PrintedBlock,
@@ -163,6 +164,18 @@ test("a customer's own document prints 'Saved version', its fields by the editor
     assert.ok(other.includes("<p>Valo · Saved revision 7</p>"), mode);
     assert.ok(!other.includes(DRAFT_NOTICE), mode);
   }
+  const liveReceipt = controlledHtml(input, 1, "purchase_receipt_live");
+  assert.ok(liveReceipt.includes(LIVE_PURCHASE_NOTICE));
+  assert.ok(liveReceipt.includes("<p>Valo · Purchase receipt</p>"));
+  assert.deepEqual(lines(liveReceipt), [
+    "Issued by: Synthetic issuer",
+    "Order reference: SYN-1",
+    "Issued on: 21 Nov 2026",
+  ]);
+  assert.ok(!liveReceipt.includes("DEVELOPMENT"));
+  assert.ok(!liveReceipt.includes("issuerName"));
+  assert.ok(!liveReceipt.includes("[Not supplied]"));
+  assert.ok(!liveReceipt.includes("Saved revision"));
   // The Word file says the same as the controlled HTML; both come from the page's description, which the
   // PDF is drawn from too.
   const xml = strFromU8(unzipSync(await renderDocument(input, "docx", 7))["word/document.xml"]!);

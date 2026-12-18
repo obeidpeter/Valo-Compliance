@@ -95,7 +95,7 @@ export function AccessSupportForm({
     return (
       <div className="surface reveal p-6 sm:p-8" role="status" data-testid="access-support-ack">
         <CheckCircle2 className="h-7 w-7 text-primary" aria-hidden />
-        <p className="font-display mt-4 text-2xl">Saved. Not emailed.</p>
+        <p className="font-display mt-4 text-2xl">Message received</p>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           Your message is saved for a member of Valo's staff to read. Nothing about your account has been
           checked or confirmed.
@@ -108,10 +108,10 @@ export function AccessSupportForm({
             </dd>
           </div>
           <div>
-            <dt className="eyebrow">Email</dt>
+            <dt className="eyebrow">Confirmation email</dt>
             <dd className="mt-1">
-              <span className="pill pill-ochre">
-                <span className="dot" /> None sent
+              <span className="pill pill-ink">
+                <span className="dot" /> No automatic email sent
               </span>
             </dd>
           </div>
@@ -126,6 +126,7 @@ export function AccessSupportForm({
             : "No email has been sent to you or to anyone else. Valo does not send replies by email yet, and no time for a reply is promised. Keep the reference if you write again."}
         </p>
         <button
+          type="button"
           className="btn btn-ghost btn-sm mt-5"
           onClick={() => {
             setAck(null);

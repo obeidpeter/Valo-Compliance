@@ -55,7 +55,7 @@ export function PaymentsStatus({ live }: { live: boolean | null }) {
   }
   return (
     <p className="font-display mt-3 text-3xl" data-testid="text-payments-status">
-      {answer ? "Enabled" : "Switched off"}
+      {answer ? "Available via Paystack (NGN)" : "Checkout currently paused"}
     </p>
   );
 }

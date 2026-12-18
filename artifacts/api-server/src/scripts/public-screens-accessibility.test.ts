@@ -1529,7 +1529,7 @@ test("each requirement's dates are shown under its rule, each with its own label
     const result = page.getByTestId("assessment-result");
     await result.waitFor();
     await expect(page.getByTestId("dates-SYN-SIGNED")).toHaveText(
-      "Source checked on 1 Nov 2026 · Signed off by the Valo development owner and published on 12 Nov 2026",
+      "Source checked on 1 Nov 2026 · Reviewed and published by Valo on 12 Nov 2026",
     );
     await expect(page.getByTestId("dates-SYN-REVIEWED")).toHaveText(
       "Source checked on 1 Nov 2026 · AI reviewed, and published on 13 Nov 2026",
@@ -1632,7 +1632,7 @@ test("someone who cannot sign in is told before writing that the saved message s
     await page.getByTestId("input-access-message").fill("Synthetic message: I cannot sign in to my account.");
     await page.getByTestId("button-access-submit").click();
     const saved = page.getByTestId("access-support-ack");
-    await expect(saved).toContainText("Saved. Not emailed.");
+    await expect(saved).toContainText("Message received");
     await expect(saved).toContainText(
       "Your message is saved for a member of Valo's staff to read. Nothing about your account has been checked or confirmed.",
     );
@@ -1640,7 +1640,7 @@ test("someone who cannot sign in is told before writing that the saved message s
       "No email has been sent to you or to anyone else. Valo does not send replies by email yet, and no time for a reply is promised. Keep the reference if you write again.",
     );
     await expect(page.getByTestId("text-access-reference")).toHaveText("VALO-ACCESS-SYNTHETIC-1");
-    await expect(saved).toContainText("None sent");
+    await expect(saved).toContainText("No automatic email sent");
     assert.doesNotMatch(
       (await saved.innerText()).replace(/\s+/g, " "),
       /dispatch|development build|server's own words/i,

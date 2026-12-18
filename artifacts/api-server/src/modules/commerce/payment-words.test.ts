@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { orderWords, purchasesMessage } from "./payment-words";
+import { orderWords, purchasesMessage, receiptReference } from "./payment-words";
 import { LIVE_REFUND_POLICY, LIVE_REFUNDS_WAIT, TEST_REFUND_POLICY } from "./valo-refund-provider";
 
 // docs/architecture/live-payments.md: a test order says it is one; a live order says nothing of a test, and either
@@ -39,4 +39,11 @@ test("the purchases screen's message says test mode's words only where test paym
     assert.doesNotMatch(purchasesMessage(false, live), /\btest\b/i);
     assert.match(purchasesMessage(false, live), /does not prove payment\.$/);
   }
+});
+
+test("receiptReference avoids doubling valo- and valo-test- prefixes", () => {
+  assert.equal(receiptReference("valo-1234-abcd", false), "VALO-1234-abcd");
+  assert.equal(receiptReference("valo-test-1234-abcd", true), "VALO-TEST-1234-abcd");
+  assert.equal(receiptReference("ORD-SYNTH-1", false), "VALO-ORD-SYNTH-1");
+  assert.equal(receiptReference("ORD-SYNTH-1", true), "VALO-TEST-ORD-SYNTH-1");
 });

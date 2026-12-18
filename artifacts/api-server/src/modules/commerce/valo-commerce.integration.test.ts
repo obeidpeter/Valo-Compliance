@@ -21,6 +21,7 @@ import {
 } from "@workspace/db";
 import { resolveWorkspace } from "../workspaces";
 import * as commerce from "./valo-commerce";
+import { receiptReference } from "./payment-words";
 import {
   PAYMENT_EVENT_GRACE_MINUTES,
   RECONCILIATION_RETRY_MINUTES,
@@ -356,7 +357,7 @@ test(
           assert.equal(receipt.licenceText, fixtureLine.licenceText);
           assert.match(receipt.notice, /test-mode/);
           assert.equal(receipt.deliveryStatus, "awaiting_email_configuration");
-          assert.equal(receipt.receiptReference, `VALO-TEST-${order!.reference}`);
+          assert.equal(receipt.receiptReference, receiptReference(order!.reference, true));
           // The receipt as a file (PAY-009; docs/architecture/messages.md, part 5): made from the order's
           // own record, named by the receipt's reference, with no pooled connection held while it is made.
           let rendered: typeof order | undefined,
@@ -369,7 +370,7 @@ test(
           assert.equal(connectionsHeldWhileMade, 0);
           assert.equal(rendered?.id, order!.id);
           assert.equal(rendered?.amountKobo, 12345);
-          assert.equal(file.filename, `VALO-TEST-${order!.reference}.pdf`);
+          assert.equal(file.filename, `${receiptReference(order!.reference, true)}.pdf`);
           assert.match(file.filename, /^[A-Za-z0-9._-]+$/);
           assert.equal(file.bytes.toString(), "%PDF-synthetic");
         },

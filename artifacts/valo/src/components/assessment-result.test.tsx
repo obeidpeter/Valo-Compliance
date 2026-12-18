@@ -89,7 +89,7 @@ test("every result explains in plain words why it is shown, with its rule, versi
       ),
       text,
     );
-    assert.ok(text.includes(`Rule ${it.ruleId}, version ${it.ruleVersion}`), text);
+    assert.ok(text.includes(`Version ${it.ruleVersion}`), text);
     assert.ok(text.includes("State: Lagos"), text);
     assert.ok(text.includes(`Next step: </span>${it.nextStep}`), text);
     assert.ok(text.includes("Show 1 source"), text);
@@ -151,7 +151,7 @@ test("the result page shows why a held rule gives no result and links each offic
   );
   assert.ok(
     page.includes(
-      "Rule SYN-HELD is on hold and gives no result here: its review date has passed, or its sources have not been checked yet.</li>",
+      "A check for this topic is temporarily on hold and gives no result here: its review date has passed, or its sources have not been checked yet.</li>",
     ),
     "the held rule's reason",
   );
@@ -190,9 +190,9 @@ test("each result says in words whether it is federal, a state's or a local gove
     ["SYN-FCT", "State: FCT"],
     ["SYN-LGA", "Local government: Ikeja, Lagos"],
   ])
-    assert.ok(page.includes(`${place} · Rule ${ruleId}, version 3</p>`), `${ruleId}: ${place}`);
+    assert.ok(page.includes(`${place} · Version 3</p>`), `${ruleId}: ${place}`);
   // A state's or a local government's requirement is never marked as federal.
-  assert.equal(page.split("Federal · Rule").length - 1, 1);
+  assert.equal(page.split("Federal · Version").length - 1, 1);
 });
 
 // EDP-008: each result says how its rule was released, as the server recorded it with the result.
@@ -392,7 +392,7 @@ test("each requirement shows its dates under its rule, each with its own label, 
   });
   assert.ok(
     page.includes(
-      'data-testid="dates-SYN-DATED">Source checked on 1 Nov 2026 · Signed off by the Valo development owner and published on 12 Nov 2026</p>',
+      'data-testid="dates-SYN-DATED">Source checked on 1 Nov 2026 · Reviewed and published by Valo on 12 Nov 2026</p>',
     ),
     page,
   );

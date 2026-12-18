@@ -14,7 +14,7 @@ import {
 export const generateMetadata = () => fixedPageMetadata("/privacy");
 
 /** One processing activity of the notice, as the processing inventory records it. */
-function Entry({ entry }: { entry: PrivacyNoticeEntry }) {
+function Entry({ entry, approved }: { entry: PrivacyNoticeEntry; approved: boolean }) {
   const rows: [term: string, detail: ReactNode][] = [
     [
       "What it holds",
@@ -25,7 +25,7 @@ function Entry({ entry }: { entry: PrivacyNoticeEntry }) {
       </ul>,
     ],
     ["About whom", entry.subjects],
-    ["Proposed lawful basis", entry.basis],
+    [approved ? "Lawful basis" : "Proposed lawful basis", entry.basis],
     ["Who at Valo reads it", entry.staff],
     ["Outside services", entry.services.join(" ")],
     ["How long it is kept", entry.retention],
@@ -68,7 +68,7 @@ export default function Privacy() {
         <Notice title="Draft notice">{notice.draft}</Notice>
       )}
       <p className="mt-3 text-sm text-muted-foreground" data-testid="text-privacy-version">
-        Version {notice.version.slice(0, 12)}
+        Document reference {notice.version.slice(0, 12)}
       </p>
       {launchedSite() ? null : (
         <Notice tone="ink" className="mt-6" title="Use made-up details only">
@@ -83,7 +83,7 @@ export default function Privacy() {
         <p className="mt-2 leading-relaxed text-muted-foreground">{notice.needed.intro}</p>
         <div className="mt-6 grid gap-5">
           {notice.needed.entries.map((entry) => (
-            <Entry key={entry.id} entry={entry} />
+            <Entry key={entry.id} entry={entry} approved={!!approval} />
           ))}
         </div>
       </section>
@@ -95,7 +95,7 @@ export default function Privacy() {
         <p className="mt-2 leading-relaxed text-muted-foreground">{notice.optional.intro}</p>
         <div className="mt-6 grid gap-5">
           {notice.optional.entries.map((entry) => (
-            <Entry key={entry.id} entry={entry} />
+            <Entry key={entry.id} entry={entry} approved={!!approval} />
           ))}
           <section
             aria-labelledby="privacy-marketing"

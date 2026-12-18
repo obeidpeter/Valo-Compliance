@@ -21,6 +21,10 @@ export type OutgoingMessage = {
   recipient: { identityId: string } | { address: string };
   subject: string;
   text: string;
+  /** Optional responsive HTML version paired with `text`. Never carries sensitive secrets or unescaped input. */
+  html?: string | undefined;
+  /** Optional validated Reply-To address for transactional mail. */
+  replyTo?: string | undefined;
   /** Headers for the reader's mail program: an optional message's unsubscribe pair (part 4). */
   headers?: Readonly<Record<string, string>> | undefined;
   /** Labels the provider keeps with a message. None names a person or holds any of a message's words. */

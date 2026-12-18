@@ -1,5 +1,11 @@
+import type { Metadata } from "next";
 import { PublicLink } from "@/components/public-link";
 import { PageHeader } from "@/components/page-parts";
+
+export const metadata: Metadata = {
+  title: "Page not found — Valo",
+  robots: { index: false, follow: false },
+};
 
 export default function PublicNotFound() {
   return (

@@ -28,6 +28,24 @@ import { dayNotices } from "./valo-notice-digests";
  * message outside production says that no real money moved, and one in production says nothing of a test.
  */
 const paymentsInTestMode = () => allows("test-payments");
+const orderVatForMessage = (order: { amountKobo: number; vatBasisPoints: number }) => {
+  if (!order.vatBasisPoints || order.vatBasisPoints <= 0) return null;
+  const amount = BigInt(order.amountKobo);
+  const rate = BigInt(order.vatBasisPoints);
+  const divisor = 10_000n + rate;
+  const vat = (2n * amount * rate + divisor) / (2n * divisor);
+  return {
+    basisPoints: order.vatBasisPoints,
+    vatKobo: Number(vat),
+    withoutVatKobo: Number(amount - vat),
+  };
+};
+
+const orderEditionsForMessage = (line: { editions?: readonly { title?: string }[] | undefined }) =>
+  (line.editions ?? [])
+    .map((edition) => (typeof edition.title === "string" ? edition.title.trim() : ""))
+    .filter(Boolean);
+
 /** The receipt message's seller line, from Valo's business details when they are set, without their contact
  * (docs/architecture/live-payments.md, slice 2a). */
 const seller = () => {
@@ -88,9 +106,13 @@ async function check(tx: Tx, row: ValoMessage, origin: string | null): Promise<S
       return { status: "cancelled", reason: "PURCHASE_MESSAGE_HELD" };
     return receiptMessage(
       {
+        orderId: order.id,
         reference: order.reference,
         title: order.line.title,
         amountKobo: order.amountKobo,
+        vat: orderVatForMessage(order),
+        licenceVersion: order.line.licenceVersion,
+        editions: orderEditionsForMessage(order.line),
         recordedAt: order.lastCheckedAt ?? row.createdAt,
         testMode: paymentsInTestMode(),
         seller: seller(),
@@ -107,7 +129,7 @@ async function check(tx: Tx, row: ValoMessage, origin: string | null): Promise<S
   if (!refund) return { status: "cancelled", reason: "RECORD_NOT_FOUND" };
   if (refund.status !== "processed") return { status: "cancelled", reason: "REFUND_NOT_PROCESSED" };
   const [order] = await tx
-    .select({ reference: valoOrders.reference })
+    .select({ id: valoOrders.id, reference: valoOrders.reference })
     .from(valoOrders)
     .where(and(eq(valoOrders.workspaceId, row.workspaceId), eq(valoOrders.id, refund.orderId)));
   const [owed] = await tx
@@ -125,6 +147,7 @@ async function check(tx: Tx, row: ValoMessage, origin: string | null): Promise<S
     return { status: "cancelled", reason: "PURCHASE_MESSAGE_HELD" };
   return refundMessage(
     {
+      orderId: order.id,
       orderReference: order.reference,
       refundReference: refund.reference,
       amountKobo: refund.amountKobo,

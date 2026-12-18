@@ -1213,7 +1213,10 @@ test("when the API answers the web server as its production gate does, refuses o
         const { page, errors, close } = await web.phone(path);
         try {
           await page.getByTestId(shown).first().waitFor({ state: "visible", timeout: 15_000 });
-          if (path === "/pricing" && (await page.getByTestId(shown).textContent()) !== "Switched off")
+          if (
+            path === "/pricing" &&
+            (await page.getByTestId(shown).textContent()) !== "Checkout currently paused"
+          )
             problems.push(
               `${path} ${failure}: payments shown as ${await page.getByTestId(shown).textContent()}`,
             );
@@ -1306,7 +1309,7 @@ test("the home page preserves the selected task and explains accounts, one-time 
   assert.match(words, /Start without an account/);
   assert.match(words, /Free templates are labelled Free/);
   assert.match(words, /one-time price and licence/);
-  assert.match(words, /Real payments are switched off/);
+  assert.match(words, /Online checkout is currently paused/);
   assert.match(words, /how that version was checked/);
   assert.match(text(figure), /₦83,500/);
   assert.equal((main.match(/<details\b/g) ?? []).length, 6, "all six questions use native disclosure rows");

@@ -12,7 +12,7 @@ import { ValoProblem } from "../../platform/valo-problem";
 import { consumeQuotas, quotaLimit, quotaSubjectHash } from "../../lib/valo-quota";
 import { refundView } from "./valo-refunds";
 import { refundBalance, testOrders } from "./valo-refund-provider";
-import { orderWords } from "./payment-words";
+import { orderWords, receiptReference } from "./payment-words";
 import { orderVat } from "./sale-vat";
 import { refundPolicyWordsInEffect } from "./refund-policy";
 import { setting } from "../../platform/settings";
@@ -86,7 +86,7 @@ function display(
     disputeStatus,
     receiptReference:
       order.providerTransactionId && (order.status === "verified_success" || originalReceipt)
-        ? `${orderWords(testOrders()).receiptPrefix}${order.reference}`
+        ? receiptReference(order.reference, testOrders())
         : null,
   };
 }

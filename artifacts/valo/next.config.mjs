@@ -1,9 +1,31 @@
+import { readFileSync } from "node:fs";
+
 /** @type {import('next').NextConfig} */
 const replitHosts = [process.env.REPLIT_DEV_DOMAIN, process.env.REPLIT_DOMAINS]
   .filter(Boolean)
   .flatMap((v) => String(v).split(","))
   .map((v) => v.trim())
   .filter(Boolean);
+
+const launchApprovalSource = readFileSync(
+  new URL("../../lib/valo-core/src/launch-approval.ts", import.meta.url),
+  "utf8",
+);
+const siteLaunched =
+  process.env.NODE_ENV === "production" &&
+  (!process.env.VALO_ENVIRONMENT || process.env.VALO_ENVIRONMENT === "production") &&
+  !/LAUNCH_APPROVAL\b[^=]*=\s*null\b/.test(launchApprovalSource);
+
+const PUBLIC_BRAND_ASSETS = [
+  "/favicon.ico",
+  "/favicon.svg",
+  "/logo.svg",
+  "/og-image.png",
+  "/apple-touch-icon.png",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/icon-512-maskable.png",
+];
 
 const nextConfig = {
   reactStrictMode: true,
@@ -40,23 +62,30 @@ const nextConfig = {
           { key: "Strict-Transport-Security", value: "max-age=31536000" },
         ],
       },
-      // The middleware keeps every page out of search engines until the owner's approval of the launch is in
-      // the code, and then every page but the public ones (docs/architecture/launch-change.md). These are the
-      // paths it does not see, which stay out always.
-      ...[
-        "/api/:path*",
-        "/_next/:path*",
-        "/favicon.svg",
-        "/logo.svg",
-        "/og-image.png",
-        "/apple-touch-icon.png",
-        "/icon-192.png",
-        "/icon-512.png",
-        "/manifest.webmanifest",
-      ].map((source) => ({
+      // Internal API, Next chunks, and manifest always stay out of search engines.
+      ...["/api/:path*", "/_next/:path*", "/manifest.webmanifest"].map((source) => ({
         source,
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }],
       })),
+      // Public icon and social preview assets carry cache/security headers; they stay noindex until launch
+      // approval is in the code, then become indexable so Googlebot-Image/Favicon can read them.
+      ...PUBLIC_BRAND_ASSETS.map((source) => ({
+        source,
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          ...(siteLaunched ? [] : [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }]),
+        ],
+      })),
+      {
+        source: "/manifest.webmanifest",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
       {
         // This page's address holds an unsubscribe link's token (docs/architecture/messages.md, part 4).
         // Nothing the page asks for, of Valo's own servers or anyone's, is told that address. This rule

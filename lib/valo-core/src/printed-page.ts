@@ -41,11 +41,14 @@ export const TEMPLATE_NOTICE =
   "BLANK DEVELOPMENT TEMPLATE — complete with your own business information. Not regulatory guidance or verified business facts.";
 export const PURCHASE_NOTICE =
   "VALO DEVELOPMENT PURCHASE RECEIPT — server-verified test transaction record only. Not proof of delivery, bank outcome, a government tax invoice or official approval.";
+export const LIVE_PURCHASE_NOTICE =
+  "Valo purchase receipt. Not a customer-generated business invoice, government receipt or official tax invoice.";
 export type RenderMode =
   | "business_draft"
   | "business_finished"
   | "template_sample"
   | "purchase_receipt"
+  | "purchase_receipt_live"
   | "guidance"
   | "guidance_draft"
   | "practical_guide"
@@ -66,32 +69,36 @@ export function guidePart(mode: RenderMode, block: { id: string; type: string; t
     : null;
 }
 export const noticeFor = (mode: RenderMode) =>
-  mode === "purchase_receipt"
-    ? PURCHASE_NOTICE
-    : mode === "template_sample"
-      ? TEMPLATE_NOTICE
-      : mode === "practical_guide"
-        ? PRACTICAL_GUIDE_NOTICE
-        : mode === "guidance" || mode === "rule_sheet"
-          ? GUIDANCE_NOTICE
-          : mode === "guidance_draft"
-            ? GUIDANCE_DRAFT_NOTICE
-            : mode === "business_finished"
-              ? FINISHED_NOTICE
-              : DRAFT_NOTICE;
+  mode === "purchase_receipt_live"
+    ? LIVE_PURCHASE_NOTICE
+    : mode === "purchase_receipt"
+      ? PURCHASE_NOTICE
+      : mode === "template_sample"
+        ? TEMPLATE_NOTICE
+        : mode === "practical_guide"
+          ? PRACTICAL_GUIDE_NOTICE
+          : mode === "guidance" || mode === "rule_sheet"
+            ? GUIDANCE_NOTICE
+            : mode === "guidance_draft"
+              ? GUIDANCE_DRAFT_NOTICE
+              : mode === "business_finished"
+                ? FINISHED_NOTICE
+                : DRAFT_NOTICE;
 type Fields = Record<keyof typeof DOCUMENT_FIELD_LABELS, string>;
 /** The line under a document's title. A customer's own document says "version", as the site does. A
  * template sample and a purchase receipt are left as they were: their words belong with the
  * templates' own review and with the purchases screen's. A guide names its own version, and a rule's
  * sheet the rule's. */
 export const savedLine = (mode: RenderMode, revision: number) =>
-  mode === "rule_sheet"
-    ? `Valo · Rule version ${revision}`
-    : guide(mode)
-      ? `Valo · Guide version ${revision}`
-      : customer(mode)
-        ? `Valo · Saved version ${revision}`
-        : `Valo · Saved revision ${revision}`;
+  mode === "purchase_receipt_live"
+    ? "Valo · Purchase receipt"
+    : mode === "rule_sheet"
+      ? `Valo · Rule version ${revision}`
+      : guide(mode)
+        ? `Valo · Guide version ${revision}`
+        : customer(mode)
+          ? `Valo · Saved version ${revision}`
+          : `Valo · Saved revision ${revision}`;
 /**
  * A document's own fields as its file prints them, each with its name. A document made from
  * questions prints its note alone: its other fields are answers, printed with their questions.
@@ -106,6 +113,20 @@ export function printedFields(
   mode: RenderMode,
 ): (readonly [string, string])[] {
   if (guide(mode)) return [];
+  if (mode === "purchase_receipt_live") {
+    const labels: readonly (readonly [keyof Fields, string])[] = [
+      ["issuerName", "Issued by"],
+      ["documentNumber", "Order reference"],
+      ["issueDate", "Issued on"],
+      ["notes", "Notes"],
+    ];
+    return labels.flatMap(([key, label]) => {
+      const raw = fields[key]?.trim() ?? "";
+      if (!raw) return [];
+      const value = key === "issueDate" ? printedCalendarDate(raw) : raw;
+      return [[label, value] as const];
+    });
+  }
   if (!customer(mode)) return guided ? [["Notes", fields.notes]] : Object.entries(fields);
   const names = guided
     ? (["notes"] as const)

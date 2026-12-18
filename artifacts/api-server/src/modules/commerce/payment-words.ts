@@ -16,6 +16,18 @@ export function orderWords(test: boolean) {
   };
 }
 
+/**
+ * Formats an order's receipt reference without duplicating a leading `valo-` / `valo-test-` prefix.
+ * Live orders produce `VALO-<id>`, test orders produce `VALO-TEST-<id>`.
+ */
+export function receiptReference(orderReference: string, test: boolean): string {
+  const cleaned = orderReference.replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 100);
+  const stripped = test
+    ? cleaned.replace(/^valo-test-/i, "").replace(/^valo-/i, "")
+    : cleaned.replace(/^valo-/i, "");
+  return `${orderWords(test).receiptPrefix}${stripped || cleaned}`;
+}
+
 /** What the purchases screen says of payments: test mode's words where test payments are taken; in a launched
  * production, whether live payments are on, and while they are not, that no payment page is offered (slice 3). */
 export function purchasesMessage(test: boolean, live: boolean): string {

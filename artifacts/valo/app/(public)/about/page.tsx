@@ -64,8 +64,8 @@ export default function About() {
           <h2 className="eyebrow">Who is responsible?</h2>
           <p className="mt-4 leading-relaxed">
             Valo is independent. Its editors prepare practical guides and its owner checks the sources for
-            each regulatory article published by hand. Read the note on each guide to see how that version was
-            checked.
+            each editorially reviewed regulatory article. Read the note on each guide to see how that version
+            was checked.
           </p>
           <p className="mt-3 leading-relaxed">
             If a source changes, send the page and the official link to the team. Staff can hold an item for
