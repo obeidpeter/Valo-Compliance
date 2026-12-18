@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bundleTerms, bundleTermsId, enrichPublicBundleOffers } from "./bundles";
+import {
+  applyBundleProration,
+  bundleTerms,
+  bundleTermsId,
+  enrichPublicBundleOffers,
+  proratedBundlePrice,
+} from "./bundles";
 
 // ADM-006 (docs/architecture/commercial-settings.md, slice 4b): a bundle's terms are checked before anything is
 // read or written, and the checksum the owner confirms is of exactly those terms.
@@ -150,4 +156,37 @@ test("enrichPublicBundleOffers computes retail sum, positive savings and slugs w
   assert.equal(noDiscount!.retailAmountKobo, 400000);
   assert.equal(noDiscount!.savingsKobo, null);
   assert.equal(noDiscount!.savingsPercent, null);
+});
+
+test("proratedBundlePrice and applyBundleProration compute exact integer kobo credits and hide fully owned bundles", () => {
+  assert.deepEqual(proratedBundlePrice(600000, 2, 0), { creditKobo: 0, netAmountKobo: 600000 });
+  assert.deepEqual(proratedBundlePrice(600000, 2, 1), { creditKobo: 300000, netAmountKobo: 300000 });
+  assert.deepEqual(proratedBundlePrice(500000, 3, 1), { creditKobo: 166666, netAmountKobo: 333334 });
+  assert.deepEqual(proratedBundlePrice(500000, 3, 2), { creditKobo: 333333, netAmountKobo: 166667 });
+
+  const offer = {
+    id: "00000000-0000-4000-8000-00000000b001",
+    bundle: "starter-pack",
+    title: "Starter pack",
+    amountKobo: 600000,
+    currency: "NGN",
+    licenceVersion: "bundle-1",
+    licenceText: licence,
+    taxTreatment: "VAT included",
+    templates: [
+      { edition: first, title: "Template A" },
+      { edition: second, title: "Template B" },
+      { edition: third, title: "Template C" },
+    ],
+  };
+
+  assert.equal(applyBundleProration(offer, new Set()), offer);
+  const partial = applyBundleProration(offer, new Set([first]));
+  assert.ok(partial);
+  assert.equal(partial.amountKobo, 400000);
+  assert.equal(partial.fullAmountKobo, 600000);
+  assert.equal(partial.creditKobo, 200000);
+  assert.equal(partial.ownedCount, 1);
+  assert.deepEqual(partial.ownedEditions, [first]);
+  assert.equal(applyBundleProration(offer, new Set([first, second, third])), null);
 });

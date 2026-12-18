@@ -63,10 +63,11 @@ export function priceOrderTerms(price: typeof valoPrices.$inferSelect) {
 export function bundleOrderTerms(
   version: typeof valoBundles.$inferSelect,
   templates: { edition: string; title: string }[],
+  amountKobo = version.amountKobo,
 ) {
   return {
     bundleId: version.id,
-    amountKobo: version.amountKobo,
+    amountKobo,
     currency: version.currency,
     vatBasisPoints: version.vatBasisPoints,
     line: {

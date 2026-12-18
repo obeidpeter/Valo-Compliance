@@ -169,7 +169,8 @@
         "20261216070304_dec16_page_timings_and_sales_indexes",
         "20261216121911_probe_and_workspace_indexes",
         "20261216162548_business_records_expense_kind",
-        "20261217212147_document_archiving"
+        "20261217212147_document_archiving",
+        "20261218055146_bundle_proration_guard"
       ],
       "file": "artifacts/api-server/src/lib/valo-release-record.integration.test.ts",
       "tests": [

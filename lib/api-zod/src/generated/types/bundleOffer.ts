@@ -15,6 +15,23 @@ export interface BundleOffer {
   title: string;
   /** @minimum 1 */
   amountKobo: number;
+  /**
+     * Original full bundle amount in kobo before proration credit for templates the workspace already owns.
+     * @minimum 1
+     */
+  fullAmountKobo?: number;
+  /**
+     * Server-computed proration credit in kobo for templates in this bundle already owned by the workspace.
+     * @minimum 1
+     */
+  creditKobo?: number;
+  /**
+     * Number of templates in this bundle already owned by the workspace.
+     * @minimum 1
+     */
+  ownedCount?: number;
+  /** Bundle edition IDs already held by the workspace and excluded from a prorated upgrade order. */
+  ownedEditions?: string[];
   currency: string;
   licenceVersion: string;
   licenceText: string;

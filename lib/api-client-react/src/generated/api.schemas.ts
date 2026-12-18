@@ -1960,6 +1960,23 @@ export interface BundleOffer {
   title: string;
   /** @minimum 1 */
   amountKobo: number;
+  /**
+     * Original full bundle amount in kobo before proration credit for templates the workspace already owns.
+     * @minimum 1
+     */
+  fullAmountKobo?: number;
+  /**
+     * Server-computed proration credit in kobo for templates in this bundle already owned by the workspace.
+     * @minimum 1
+     */
+  creditKobo?: number;
+  /**
+     * Number of templates in this bundle already owned by the workspace.
+     * @minimum 1
+     */
+  ownedCount?: number;
+  /** Bundle edition IDs already held by the workspace and excluded from a prorated upgrade order. */
+  ownedEditions?: string[];
   currency: string;
   licenceVersion: string;
   licenceText: string;
@@ -2001,8 +2018,10 @@ export interface OwnedCheckoutDownload {
   downloadVersion?: number;
   /** Same-origin file path that rechecks the purchase on every download. */
   downloadPath: string;
-  /** Optional same-origin PDF file path for multi-format reviewed editions. */
+  /** Optional same-origin PDF file path for multi-format reviewed or manual premium editions. */
   pdfDownloadPath?: string;
+  /** Optional same-origin POST path that creates an editable workspace document copy of a purchased manual premium template. */
+  editableCopyPath?: string;
   guidedStart?: OwnedCheckoutDownloadGuidedStart;
   /** Present when the edition bought was replaced: the download is the template's released edition, which the purchase carries to at no further charge (docs/architecture/editions.md). */
   carried?: OwnedCheckoutDownloadCarried;
@@ -2024,7 +2043,7 @@ export interface CustomerPurchases {
   hasMoreOrders?: boolean;
   orders: CommerceOrder[];
   products: TemplateOffer[];
-  /** The bundles on sale now that hold no template the workspace already owns (docs/architecture/commercial-settings.md, slice 4c). */
+  /** The bundles on sale now that hold at least one template the workspace does not yet own, prorated when the workspace already owns part of the bundle. */
   bundles: BundleOffer[];
   /** Downloads for the signed-in workspace's currently released purchases, indexed by current or past approved offer. */
   ownedDownloads: OwnedCheckoutDownload[];

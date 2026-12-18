@@ -20,8 +20,10 @@ export interface OwnedCheckoutDownload {
   downloadVersion?: number;
   /** Same-origin file path that rechecks the purchase on every download. */
   downloadPath: string;
-  /** Optional same-origin PDF file path for multi-format reviewed editions. */
+  /** Optional same-origin PDF file path for multi-format reviewed or manual premium editions. */
   pdfDownloadPath?: string;
+  /** Optional same-origin POST path that creates an editable workspace document copy of a purchased manual premium template. */
+  editableCopyPath?: string;
   guidedStart?: OwnedCheckoutDownloadGuidedStart;
   /** Present when the edition bought was replaced: the download is the template's released edition, which the purchase carries to at no further charge (docs/architecture/editions.md). */
   carried?: OwnedCheckoutDownloadCarried;

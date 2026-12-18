@@ -101,7 +101,7 @@ function hasDangerousWordMarkup(xml: string): boolean {
   return false;
 }
 
-function wordText(bytes: Buffer): string {
+export function wordText(bytes: Buffer): string {
   const MAX_EXPANDED_BYTES = 12 * 1024 * 1024;
   let declaredExpanded = 0;
   let actualExpanded = 0;

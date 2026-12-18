@@ -1635,6 +1635,38 @@ paths:
   /admin/manual-library/{id}/revisions/{version}/file: {"get":{"operationId":"previewManualLibraryFile","tags":["staff"],"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"version","in":"path","required":true,"schema":{"type":"integer"}}],"responses":{"200":{"description":"Authorized template file","content":{"application/octet-stream":{"schema":{"type":"string","format":"binary"}}}},"401":{"description":"Sign in required"},"403":{"description":"Access denied"},"404":{"description":"Unavailable"},"409":{"description":"Revision conflict or source hold"}}}}
   /account/manual-templates/{id}/download: {"get":{"operationId":"downloadManualTemplate","tags":["catalogue"],"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"Authorized template file","content":{"application/octet-stream":{"schema":{"type":"string","format":"binary"}}}},"401":{"description":"Sign in required"},"403":{"description":"Access denied"},"404":{"description":"Unavailable"},"409":{"description":"Revision conflict or source hold"}}}}
   /workspace/manual-premium-templates/{id}/download: {"get":{"operationId":"downloadPremiumManualTemplate","tags":["catalogue"],"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"Workspace purchase for this published premium edition","content":{"application/octet-stream":{"schema":{"type":"string","format":"binary"}}}},"401":{"description":"Sign in required"},"403":{"description":"Access denied"},"404":{"description":"Unavailable"},"409":{"description":"Revision conflict or source hold"}}}}
+  /workspace/manual-premium-templates/{id}/files/pdf:
+    get:
+      operationId: downloadPremiumManualTemplatePdf
+      tags: [catalogue]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: PDF version of the purchased manual premium edition rendered from the verified purchase
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "401": { description: Sign in required }
+        "403": { description: Access denied }
+        "404": { description: Unavailable }
+        "429": { description: Too many file requests }
+  /workspace/manual-premium-templates/{id}/draft:
+    post:
+      operationId: createPremiumManualTemplateDraft
+      tags: [catalogue]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "201":
+          description: Editable private workspace document copied from a purchased manual premium template
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BusinessDocument" }
+        "401": { description: Sign in required }
+        "403": { description: Access denied }
+        "404": { description: Unavailable }
+        "422": { description: Original file cannot be converted to an editable draft }
   /workspace/messages:
     get:
       operationId: listWorkspaceMessages
@@ -3844,7 +3876,7 @@ components:
           items: { $ref: "#/components/schemas/TemplateOffer" }
         bundles:
           type: array
-          description: "The bundles on sale now that hold no template the workspace already owns (docs/architecture/commercial-settings.md, slice 4c)."
+          description: "The bundles on sale now that hold at least one template the workspace does not yet own, prorated when the workspace already owns part of the bundle."
           items: { $ref: "#/components/schemas/BundleOffer" }
         ownedDownloads:
           type: array
@@ -3859,6 +3891,13 @@ components:
         bundle: { type: string, description: "The bundle's name across its versions" }
         title: { type: string }
         amountKobo: { type: integer, minimum: 1 }
+        fullAmountKobo: { type: integer, minimum: 1, description: "Original full bundle amount in kobo before proration credit for templates the workspace already owns." }
+        creditKobo: { type: integer, minimum: 1, description: "Server-computed proration credit in kobo for templates in this bundle already owned by the workspace." }
+        ownedCount: { type: integer, minimum: 1, description: "Number of templates in this bundle already owned by the workspace." }
+        ownedEditions:
+          type: array
+          items: { type: string, format: uuid }
+          description: "Bundle edition IDs already held by the workspace and excluded from a prorated upgrade order."
         currency: { type: string }
         licenceVersion: { type: string }
         licenceText: { type: string }
@@ -3884,7 +3923,8 @@ components:
         edition: { type: string, format: uuid, description: The edition bought. }
         downloadVersion: { type: integer, minimum: 1, description: The published version number of the file when available. }
         downloadPath: { type: string, description: Same-origin file path that rechecks the purchase on every download. }
-        pdfDownloadPath: { type: string, description: Optional same-origin PDF file path for multi-format reviewed editions. }
+        pdfDownloadPath: { type: string, description: Optional same-origin PDF file path for multi-format reviewed or manual premium editions. }
+        editableCopyPath: { type: string, description: Optional same-origin POST path that creates an editable workspace document copy of a purchased manual premium template. }
         guidedStart:
           type: object
           additionalProperties: false
