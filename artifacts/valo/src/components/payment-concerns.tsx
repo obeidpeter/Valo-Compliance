@@ -131,11 +131,14 @@ export function PaymentConcerns({
   orderId,
   orderReference,
   test,
+  collapsible = false,
 }: {
   orderId: string;
   orderReference: string;
   /** Whether the order was made in Paystack's test mode (docs/architecture/live-payments.md). */
   test: boolean;
+  /** Collapse inside a disclosure when no concerns are saved yet (used inside multi-order cards). */
+  collapsible?: boolean;
 }) {
   const qc = useQueryClient(),
     q = useQuery({
@@ -266,7 +269,7 @@ export function PaymentConcerns({
       )}
     </>
   );
-  if (!hasOpenContent) {
+  if (collapsible && !hasOpenContent) {
     return (
       <details className="mt-6 border-t pt-4" aria-label={`Payment concerns for ${orderReference}`}>
         <summary className="flex min-h-11 cursor-pointer items-center py-1 text-sm font-medium">

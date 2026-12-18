@@ -547,6 +547,17 @@ body { font-feature-settings: 'ss01', 'cv11'; }
   .boot-mark { width: 3rem; height: 3rem; border-radius: .9rem; display: grid; place-items: center; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); font-family: var(--app-font-serif); font-size: 1.5rem; animation: boot-pulse 1.4s ease-in-out infinite; }
   /* Its own name: Tailwind's animate-pulse defines `pulse` too, and a later definition replaces this one. */
   @keyframes boot-pulse { 50% { opacity: .55; transform: scale(.96); } }
+
+  /* Prevent Clerk's embedded UserProfile widget from overflowing 320px-412px phone screens (WCAG 1.4.10). */
+  [data-testid="account-profile"] .cl-rootBox,
+  [data-testid="account-profile"] .cl-cardBox,
+  [data-testid="account-profile"] .cl-pageScrollBox,
+  [data-testid="account-profile"] .cl-card {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
 }
 
 .cl-formFieldInput::placeholder { color: hsl(var(--muted-foreground)); opacity: 1; }
@@ -561,16 +572,5 @@ body { font-feature-settings: 'ss01', 'cv11'; }
   width: 100%;
   min-width: 0;
   max-width: 440px;
-  box-sizing: border-box;
-}
-
-/* Prevent Clerk's embedded UserProfile widget from overflowing 320px-412px phone screens (WCAG 1.4.10). */
-[data-testid="account-profile"] .cl-rootBox,
-[data-testid="account-profile"] .cl-cardBox,
-[data-testid="account-profile"] .cl-pageScrollBox,
-[data-testid="account-profile"] .cl-card {
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
   box-sizing: border-box;
 }

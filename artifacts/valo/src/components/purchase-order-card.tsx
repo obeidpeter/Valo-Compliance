@@ -616,7 +616,7 @@ export function OrderCard({
           {notice}
         </p>
       )}
-      <PaymentConcerns orderId={order.id} orderReference={order.reference} test={test} />
+      <PaymentConcerns orderId={order.id} orderReference={order.reference} test={test} collapsible />
       <ConfirmDialog
         open={confirmCancel}
         title="Cancel this unpaid saved order?"

@@ -370,7 +370,9 @@ export function WorkspaceExportJobs({ pollMs = 2000 }: { pollMs?: number }) {
                     type="button"
                     className="btn btn-ghost btn-sm"
                     disabled={!!busy}
-                    onClick={() => setConfirmCancelJob(job)}
+                    onClick={() =>
+                      job.status === "ready" ? setConfirmCancelJob(job) : void mutate("cancel", job)
+                    }
                     data-testid={`cancel-export-${job.id}`}
                   >
                     {busy === job.id
