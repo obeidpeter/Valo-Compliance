@@ -16,6 +16,7 @@ import { Skel } from "@/components/states";
 import { RequireAuth } from "@/components/require-auth";
 import { Wordmark } from "@/components/brand";
 import { basePath } from "@/lib/env";
+import { clearStoredAuthReturn, readStoredAuthReturn, writeStoredAuthReturn } from "@/lib/checker-handoff";
 import { launchedSite } from "@/lib/launch";
 import { useDocumentTitle } from "@/lib/document-title";
 import { publicPages } from "@/lib/public-pages";
@@ -171,9 +172,6 @@ const clerkAppearance = {
   },
 };
 
-const AUTH_RETURN_STORAGE_KEY = "valo:auth-return-v1";
-const AUTH_RETURN_TTL_MS = 30 * 60 * 1000;
-
 function describeAuthDestination(path: string): string | null {
   if (path.startsWith("/workspace/documents/new")) return "You will go straight to creating your document.";
   if (path.startsWith("/workspace/checker")) return "You will go straight back to your requirements check.";
@@ -308,24 +306,6 @@ function safeReturnPath(raw: string | null): string | undefined {
   if (!raw || raw.includes("..") || raw.startsWith("//") || !INTERNAL_RETURN_PATH.test(raw)) return undefined;
   return raw;
 }
-function readStoredAuthReturn(): { start: string | null; returnTo: string | null } {
-  try {
-    const raw = window.sessionStorage.getItem(AUTH_RETURN_STORAGE_KEY);
-    if (!raw) return { start: null, returnTo: null };
-    const parsed = JSON.parse(raw) as { start?: unknown; returnTo?: unknown; savedAt?: unknown };
-    if (typeof parsed.savedAt !== "number" || Date.now() - parsed.savedAt > AUTH_RETURN_TTL_MS) {
-      window.sessionStorage.removeItem(AUTH_RETURN_STORAGE_KEY);
-      return { start: null, returnTo: null };
-    }
-    return {
-      start: typeof parsed.start === "string" ? parsed.start : null,
-      returnTo: typeof parsed.returnTo === "string" ? parsed.returnTo : null,
-    };
-  } catch {
-    /* Storage may be unavailable in private browsing or locked webviews. */
-    return { start: null, returnTo: null };
-  }
-}
 function useChosenStart() {
   const [params] = useState(() => {
     const search = new URLSearchParams(window.location.search);
@@ -334,15 +314,8 @@ function useChosenStart() {
     if (urlStart || urlReturn) {
       const validStart = startPath(urlStart) ? urlStart : null;
       const validReturn = safeReturnPath(urlReturn) ?? null;
-      try {
-        if (validStart || validReturn) {
-          window.sessionStorage.setItem(
-            AUTH_RETURN_STORAGE_KEY,
-            JSON.stringify({ start: validStart, returnTo: validReturn, savedAt: Date.now() }),
-          );
-        }
-      } catch {
-        /* Ignore storage errors; URL params still apply for this mount. */
+      if (validStart || validReturn) {
+        writeStoredAuthReturn({ start: validStart, returnTo: validReturn });
       }
       return { start: urlStart, returnTo: urlReturn };
     }
@@ -374,11 +347,7 @@ function useChosenStart() {
  */
 function PastTheForm({ to }: { to: string }) {
   useEffect(() => {
-    try {
-      window.sessionStorage.removeItem(AUTH_RETURN_STORAGE_KEY);
-    } catch {
-      /* Ignore storage errors. */
-    }
+    clearStoredAuthReturn();
   }, []);
   return (
     <Show when="signed-in">

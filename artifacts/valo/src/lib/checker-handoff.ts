@@ -122,8 +122,60 @@ export function clearCheckerHandoff(storage?: StorageLike | null): void {
     if (!target) continue;
     try {
       target.removeItem(STORAGE_KEY);
+      target.removeItem(AUTH_RETURN_STORAGE_KEY);
     } catch {
       // Ignore storage access errors.
     }
+  }
+}
+
+const AUTH_RETURN_STORAGE_KEY = "valo:auth-return-v1";
+const AUTH_RETURN_TTL_MS = 30 * 60 * 1000;
+
+/** Read a short-lived post-sign-in destination kept in this tab while Clerk steps run. */
+export function readStoredAuthReturn(
+  storage: StorageLike | null = browserSessionStorage(),
+  now = Date.now(),
+): { start: string | null; returnTo: string | null } {
+  if (!storage) return { start: null, returnTo: null };
+  try {
+    const raw = storage.getItem(AUTH_RETURN_STORAGE_KEY);
+    if (!raw) return { start: null, returnTo: null };
+    const parsed = JSON.parse(raw) as { start?: unknown; returnTo?: unknown; savedAt?: unknown };
+    if (typeof parsed.savedAt !== "number" || now - parsed.savedAt > AUTH_RETURN_TTL_MS) {
+      storage.removeItem(AUTH_RETURN_STORAGE_KEY);
+      return { start: null, returnTo: null };
+    }
+    return {
+      start: typeof parsed.start === "string" ? parsed.start : null,
+      returnTo: typeof parsed.returnTo === "string" ? parsed.returnTo : null,
+    };
+  } catch {
+    // Storage may be unavailable in private browsing or locked webviews.
+    return { start: null, returnTo: null };
+  }
+}
+
+/** Remember a validated internal post-sign-in destination for this tab only. */
+export function writeStoredAuthReturn(
+  value: { start: string | null; returnTo: string | null },
+  storage: StorageLike | null = browserSessionStorage(),
+  now = Date.now(),
+): void {
+  if (!storage) return;
+  try {
+    storage.setItem(AUTH_RETURN_STORAGE_KEY, JSON.stringify({ ...value, savedAt: now }));
+  } catch {
+    // Ignore storage errors; URL params still apply for this mount.
+  }
+}
+
+/** Clear any stored post-sign-in destination once the user reaches the workspace. */
+export function clearStoredAuthReturn(storage: StorageLike | null = browserSessionStorage()): void {
+  if (!storage) return;
+  try {
+    storage.removeItem(AUTH_RETURN_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors.
   }
 }

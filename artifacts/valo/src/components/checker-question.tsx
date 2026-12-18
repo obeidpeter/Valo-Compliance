@@ -123,8 +123,6 @@ function QuestionOrNote({ question, context }: { question: CheckerQuestion; cont
             that do not fit your business.{" "}
             <a
               href={basePath + "/glossary"}
-              target="_blank"
-              rel="noopener noreferrer"
               className="font-medium text-primary underline underline-offset-4"
             >
               Open business glossary

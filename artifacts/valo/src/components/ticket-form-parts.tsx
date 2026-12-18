@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Check, CheckCircle2, Copy, Loader2 } from "lucide-react";
 import { useCreateSupportTicket, TicketInputCategory, type TicketReceipt } from "@workspace/api-client-react";
 import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog";
+import { writeStoredAuthReturn } from "@/lib/checker-handoff";
 import { describeError } from "@/lib/describe-error";
 import { enquiryProblems, needsSharingConsent } from "@/lib/enquiry";
 import { launchedSite } from "@/lib/launch";
@@ -13,18 +14,28 @@ import { SiteLinkTo as Link } from "./site-link";
 
 /** What a signed-out visitor sees instead of the form: requests are tied to a verified account. */
 export function TicketSignedOut({ returnTo }: { returnTo?: string | undefined } = {}) {
-  const carry = returnTo ? "?returnTo=" + encodeURIComponent(returnTo) : "";
   return (
     <div className="surface p-6 sm:p-8" data-testid="ticket-signed-out">
       <p className="font-display text-2xl">Sign in to send this</p>
       <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
         A request is saved in your workspace, so it needs an account with a verified email address.
       </p>
-      <div className="mt-5 flex flex-wrap gap-2">
-        <Link href={`/sign-in${carry}`} className="btn btn-primary">
+      <div
+        className="mt-5 flex flex-wrap gap-2"
+        onClickCapture={(e) => {
+          if (
+            returnTo &&
+            e.target instanceof Element &&
+            e.target.closest('a[href$="/sign-in"], a[href$="/sign-up"]')
+          ) {
+            writeStoredAuthReturn({ start: null, returnTo });
+          }
+        }}
+      >
+        <Link href="/sign-in" className="btn btn-primary">
           Sign in
         </Link>
-        <Link href={`/sign-up${carry}`} className="btn btn-ghost">
+        <Link href="/sign-up" className="btn btn-ghost">
           Create an account
         </Link>
         <Link href="/contact" className="btn btn-ghost">
