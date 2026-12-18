@@ -6,7 +6,6 @@ import { and, desc, eq, sql, inArray } from "drizzle-orm";
 import {
   db,
   valoContentVersions,
-  valoManualLibrary,
   valoOrders,
   valoRefundRequests,
   valoEvents,
@@ -31,6 +30,7 @@ type OwnedPrice = { offerId: string; edition: string; title: string; carries: bo
 async function commercialCatalogue(
   ownedPrices: OwnedPrice[] = [],
   formMatches: ReadonlyMap<string, string> = new Map(),
+  manualFormats: ReadonlyMap<string, "docx" | "pdf"> = new Map(),
 ) {
   const [released, prices] = await Promise.all([liveOperationalVersions(), activeTemplatePrices()]);
   const reviewedIds = new Set(released.filter((v) => !isFreeBaselineTemplate(v.templateId)).map((v) => v.id));
@@ -107,18 +107,6 @@ async function commercialCatalogue(
         });
     }
   }
-  const manualFormats = new Map<string, "docx" | "pdf" | null>();
-  const allManualIds = new Set<string>(manualIds);
-  for (const next of carried.values()) {
-    if (next.manual) allManualIds.add(next.edition);
-  }
-  if (allManualIds.size && allows("customer-features")) {
-    const formatRows = await db
-      .select({ id: valoManualLibrary.id, fileFormat: valoManualLibrary.fileFormat })
-      .from(valoManualLibrary)
-      .where(inArray(valoManualLibrary.id, [...allManualIds]));
-    for (const row of formatRows) manualFormats.set(row.id, row.fileFormat);
-  }
   const download = (edition: string, manual: boolean) => {
     const isManualDocx = manual && manualFormats.get(edition) === "docx";
     return {
@@ -194,64 +182,65 @@ export async function ownedTemplateEditions(actor: WorkspaceActor) {
   return [...new Set(owned)].sort();
 }
 export async function purchases(actor: WorkspaceActor) {
-  const { ownedPrices, heldEditions, formMatches, ...listing } = await db.transaction(async (tx) => {
-    await authorizeWorkspaceRead(tx, actor);
-    const orderRows = await tx
-      .select()
-      .from(valoOrders)
-      .where(eq(valoOrders.workspaceId, actor.workspaceId))
-      .orderBy(desc(valoOrders.createdAt))
-      .limit(101);
-    const hasMoreOrders = orderRows.length > 100;
-    const orders = orderRows.slice(0, 100);
-    const orderIds = orders.map((o) => o.id);
-    const refundsByOrder = new Map<string, (typeof valoRefundRequests.$inferSelect)[]>();
-    const disputeByOrder = new Map<string, string>();
-    const originalReceipts = new Set<string>();
-    if (orderIds.length) {
-      const refunds = await tx
+  const { ownedPrices, heldEditions, formMatches, manualFormats, ...listing } = await db.transaction(
+    async (tx) => {
+      await authorizeWorkspaceRead(tx, actor);
+      const orderRows = await tx
         .select()
-        .from(valoRefundRequests)
-        .where(
-          and(
-            eq(valoRefundRequests.workspaceId, actor.workspaceId),
-            inArray(valoRefundRequests.orderId, orderIds),
-          ),
-        )
-        .orderBy(desc(valoRefundRequests.createdAt));
-      const disputes = await tx
-        .select({ orderId: valoPaymentDisputes.orderId, status: valoPaymentDisputes.status })
-        .from(valoPaymentDisputes)
-        .where(
-          and(
-            eq(valoPaymentDisputes.workspaceId, actor.workspaceId),
-            inArray(valoPaymentDisputes.orderId, orderIds),
-          ),
-        )
-        .orderBy(desc(valoPaymentDisputes.checkedAt));
-      const receiptEvents = await tx
-        .select({ id: valoEvents.entityId })
-        .from(valoEvents)
-        .where(
-          and(
-            eq(valoEvents.workspaceId, actor.workspaceId),
-            inArray(valoEvents.entityId, orderIds),
-            inArray(valoEvents.action, originalReceiptActions),
-          ),
-        );
-      for (const refund of refunds) {
-        const list = refundsByOrder.get(refund.orderId);
-        if (list) list.push(refund);
-        else refundsByOrder.set(refund.orderId, [refund]);
+        .from(valoOrders)
+        .where(eq(valoOrders.workspaceId, actor.workspaceId))
+        .orderBy(desc(valoOrders.createdAt))
+        .limit(101);
+      const hasMoreOrders = orderRows.length > 100;
+      const orders = orderRows.slice(0, 100);
+      const orderIds = orders.map((o) => o.id);
+      const refundsByOrder = new Map<string, (typeof valoRefundRequests.$inferSelect)[]>();
+      const disputeByOrder = new Map<string, string>();
+      const originalReceipts = new Set<string>();
+      if (orderIds.length) {
+        const refunds = await tx
+          .select()
+          .from(valoRefundRequests)
+          .where(
+            and(
+              eq(valoRefundRequests.workspaceId, actor.workspaceId),
+              inArray(valoRefundRequests.orderId, orderIds),
+            ),
+          )
+          .orderBy(desc(valoRefundRequests.createdAt));
+        const disputes = await tx
+          .select({ orderId: valoPaymentDisputes.orderId, status: valoPaymentDisputes.status })
+          .from(valoPaymentDisputes)
+          .where(
+            and(
+              eq(valoPaymentDisputes.workspaceId, actor.workspaceId),
+              inArray(valoPaymentDisputes.orderId, orderIds),
+            ),
+          )
+          .orderBy(desc(valoPaymentDisputes.checkedAt));
+        const receiptEvents = await tx
+          .select({ id: valoEvents.entityId })
+          .from(valoEvents)
+          .where(
+            and(
+              eq(valoEvents.workspaceId, actor.workspaceId),
+              inArray(valoEvents.entityId, orderIds),
+              inArray(valoEvents.action, originalReceiptActions),
+            ),
+          );
+        for (const refund of refunds) {
+          const list = refundsByOrder.get(refund.orderId);
+          if (list) list.push(refund);
+          else refundsByOrder.set(refund.orderId, [refund]);
+        }
+        for (const dispute of disputes) {
+          if (!disputeByOrder.has(dispute.orderId)) disputeByOrder.set(dispute.orderId, dispute.status);
+        }
+        for (const event of receiptEvents) originalReceipts.add(event.id);
       }
-      for (const dispute of disputes) {
-        if (!disputeByOrder.has(dispute.orderId)) disputeByOrder.set(dispute.orderId, dispute.status);
-      }
-      for (const event of receiptEvents) originalReceipts.add(event.id);
-    }
-    // A template a bundle granted that has no price of its own is listed by its edition, with the title its
-    // order copied (docs/architecture/commercial-settings.md, slice 4c).
-    const ownedPrices = await tx.execute<OwnedPrice>(sql`
+      // A template a bundle granted that has no price of its own is listed by its edition, with the title its
+      // order copied (docs/architecture/commercial-settings.md, slice 4c).
+      const ownedPrices = await tx.execute<OwnedPrice>(sql`
       select p.id as "offerId", p.content_version_id as edition, p.title, owned.carries
       from public.valo_prices p join (${verifiedEditions(actor)}) owned on owned.edition=p.content_version_id
       where p.effective_from<=now() and length(p.approval_reference)>0
@@ -270,43 +259,62 @@ export async function purchases(actor: WorkspaceActor) {
         select from public.valo_prices p where p.content_version_id = owned.edition
            and p.effective_from <= now() and length(p.approval_reference) > 0)
       order by 1`);
-    // The editions the workspace holds, bought or carried to: a bundle that includes one is not offered.
-    const { rows: carried } = await tx.execute<{ edition: string }>(
-      sql`select edition from public.valo_workspace_carried_editions()`,
-    );
-    const liveRefundPolicy = testOrders() ? null : await refundPolicyWordsInEffect(tx);
-    return {
-      ownedPrices: ownedPrices.rows,
-      formMatches: ownedPrices.rows.length ? await matchingOwnedForms(tx) : new Map<string, string>(),
-      heldEditions: new Set([
+      // The editions the workspace holds, bought or carried to: a bundle that includes one is not offered.
+      const { rows: carried } = await tx.execute<{ edition: string }>(
+        sql`select edition from public.valo_workspace_carried_editions()`,
+      );
+      const heldEditions = new Set([
         ...ownedPrices.rows.map((row) => row.edition),
         ...carried.map((row) => row.edition),
-      ]),
-      // The access rule a purchase made now records (slice 3b), which the buyer accepts with the licence.
-      purchaseCarriesToLaterEditions: await commercialSettingChoice(tx, "purchase_carries_to_later_editions"),
-      available: true,
-      livePaymentsEnabled: paymentsMode() === "live",
-      checkoutAvailable: paymentsMode() !== null,
-      // A launched production's orders are live ones, whether live payments are on now or not.
-      ordersInTestMode: testOrders(),
-      // The version of Valo's refund policy in effect, under which a live order's refund is asked for (live
-      // payments, slice 2c), or none for test orders and while none is recorded.
-      liveRefundPolicy,
-      hasMoreOrders,
-      message: purchasesMessage(testOrders(), paymentsMode() === "live"),
-      orders: orders.map((o) =>
-        display(
-          o,
-          refundsByOrder.get(o.id) ?? [],
-          disputeByOrder.get(o.id) ?? null,
-          originalReceipts.has(o.id),
-          liveRefundPolicy?.words,
+      ]);
+      const heldList = [...heldEditions];
+      const { rows: formatRows } =
+        heldList.length && allows("customer-features")
+          ? await tx.execute<{ edition: string; format: "docx" | "pdf" }>(sql`
+            select u.edition, f.format
+              from unnest(array[${sql.join(
+                heldList.map((id) => sql`${id}::uuid`),
+                sql`, `,
+              )}]) as u(edition)
+              cross join lateral public.valo_manual_purchased_file(u.edition) f
+          `)
+          : { rows: [] };
+      const manualFormats = new Map(formatRows.map((row) => [row.edition, row.format]));
+      const liveRefundPolicy = testOrders() ? null : await refundPolicyWordsInEffect(tx);
+      return {
+        ownedPrices: ownedPrices.rows,
+        formMatches: ownedPrices.rows.length ? await matchingOwnedForms(tx) : new Map<string, string>(),
+        heldEditions,
+        manualFormats,
+        // The access rule a purchase made now records (slice 3b), which the buyer accepts with the licence.
+        purchaseCarriesToLaterEditions: await commercialSettingChoice(
+          tx,
+          "purchase_carries_to_later_editions",
         ),
-      ),
-    };
-  });
+        available: true,
+        livePaymentsEnabled: paymentsMode() === "live",
+        checkoutAvailable: paymentsMode() !== null,
+        // A launched production's orders are live ones, whether live payments are on now or not.
+        ordersInTestMode: testOrders(),
+        // The version of Valo's refund policy in effect, under which a live order's refund is asked for (live
+        // payments, slice 2c), or none for test orders and while none is recorded.
+        liveRefundPolicy,
+        hasMoreOrders,
+        message: purchasesMessage(testOrders(), paymentsMode() === "live"),
+        orders: orders.map((o) =>
+          display(
+            o,
+            refundsByOrder.get(o.id) ?? [],
+            disputeByOrder.get(o.id) ?? null,
+            originalReceipts.has(o.id),
+            liveRefundPolicy?.words,
+          ),
+        ),
+      };
+    },
+  );
   // After the transaction: the catalogue takes its own connections. It holds no tenant data.
-  const catalogue = await commercialCatalogue(ownedPrices, formMatches);
+  const catalogue = await commercialCatalogue(ownedPrices, formMatches, manualFormats);
   const bundles = (await bundleOffers()).flatMap((offer) => {
     const prorated = applyBundleProration(offer, heldEditions);
     return prorated ? [prorated] : [];

@@ -1,5 +1,6 @@
 import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
-import { db, valoBundles, valoManualLibrary, valoPrices, type DbTransaction as Tx } from "@workspace/db";
+import { db, valoBundles, valoPrices, type DbTransaction as Tx } from "@workspace/db";
+import { liveLibraryTemplates } from "../manual-library";
 import { ValoProblem } from "../../platform/valo-problem";
 import { allows } from "../../platform/profile-capabilities";
 import type { PremiumEdition } from "./premium-editions";
@@ -35,10 +36,7 @@ export async function publicBundleOffers(reader: Reader = db): Promise<PublicBun
   if (!offers.length) return [];
   const editionIds = [...new Set(offers.flatMap((offer) => offer.templates.map((t) => t.edition)))];
   const [libraryRows, priceRows] = await Promise.all([
-    reader
-      .select({ id: valoManualLibrary.id, slug: valoManualLibrary.slug })
-      .from(valoManualLibrary)
-      .where(inArray(valoManualLibrary.id, editionIds)),
+    allows("customer-features") ? liveLibraryTemplates(reader) : Promise.resolve([]),
     reader
       .select({
         contentVersionId: valoPrices.contentVersionId,
