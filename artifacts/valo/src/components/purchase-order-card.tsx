@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
-import { Download } from "lucide-react";
+import { Download, Loader2 } from "lucide-react";
 import {
+  cancelCommerceOrder,
   startCommerceCheckout,
   refreshCommerceOrder,
   getDownloadCommerceReceiptUrl,
@@ -12,9 +13,11 @@ import {
 } from "@workspace/api-client-react";
 import { PaymentConcerns } from "@/components/payment-concerns";
 import { CustomerDisputeInformation, useDisputeDirty } from "@/components/dispute-workflows";
+import { EditableCopyButton } from "@/components/purchase-owned-templates";
 import { ClientValidationError, describeError } from "@/lib/describe-error";
 import { downloadAuthenticatedFile } from "@/lib/download-file";
 import { formatDateTime, formatNaira, formatPercent } from "@/lib/format";
+import { koboToNaira } from "@/lib/naira-text";
 import { basePath } from "@/lib/env";
 import { messageLabel, messageMeaning } from "@/lib/message-words";
 import { orderStatusLabel } from "@/lib/order-status-words";
@@ -22,6 +25,21 @@ import { safeExternalHref } from "@/lib/safe-href";
 
 /** The test refund policy's version, under which a test order's refund is asked for. */
 const TEST_REFUND_POLICY_VERSION = "test-refund-v1";
+
+const REFUND_STATUS_LABELS: Record<string, string> = {
+  requested: "Requested — awaiting finance review",
+  approved: "Refund approved — awaiting Paystack",
+  processing: "Processing with Paystack",
+  processed: "Processed by Paystack",
+  rejected: "Declined",
+  declined: "Declined",
+  failed: "Could not be completed",
+  needs_reconciliation: "Under finance review",
+};
+
+function refundStatusLabel(status: string): string {
+  return REFUND_STATUS_LABELS[status] ?? status.replaceAll("_", " ");
+}
 
 /** A template a bundle's order grants, with its download while the purchase holds it. */
 export type BundleFile = {
@@ -182,18 +200,41 @@ export function OrderCard({
                 <span>{file.title}</span>
                 {order.status === "verified_success" &&
                   (file.download ? (
-                    <a
-                      href={basePath + file.download.downloadPath}
-                      className="btn btn-secondary btn-sm"
-                      aria-label={`Download ${file.title}`}
-                      data-testid="bundle-template-download"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        downloadOrderFile(basePath + file.download!.downloadPath, "valo-template.docx");
-                      }}
-                    >
-                      <Download className="h-4 w-4" aria-hidden /> Download
-                    </a>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a
+                        href={basePath + file.download.downloadPath}
+                        className="btn btn-secondary btn-sm"
+                        aria-label={`Download ${file.title}`}
+                        data-testid="bundle-template-download"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          downloadOrderFile(
+                            basePath + file.download!.downloadPath,
+                            file.download!.pdfDownloadPath ? "valo-template.docx" : "valo-template.pdf",
+                          );
+                        }}
+                      >
+                        <Download className="h-4 w-4" aria-hidden />{" "}
+                        {file.download.pdfDownloadPath ? "Word" : "Download"}
+                      </a>
+                      {file.download.pdfDownloadPath && (
+                        <a
+                          href={basePath + file.download.pdfDownloadPath}
+                          className="btn btn-ghost btn-sm"
+                          aria-label={`Download PDF for ${file.title}`}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            downloadOrderFile(
+                              basePath + file.download!.pdfDownloadPath!,
+                              "valo-template.pdf",
+                            );
+                          }}
+                        >
+                          <Download className="h-4 w-4" aria-hidden /> PDF
+                        </a>
+                      )}
+                      <EditableCopyButton file={file.download} size="sm" />
+                    </div>
                   ) : (
                     <span className="text-muted-foreground">No longer available to download</span>
                   ))}
@@ -220,7 +261,7 @@ export function OrderCard({
             outcome or automatically restore held access. Saved drafts and previously downloaded files are not
             deleted.
           </p>
-          <CustomerDisputeInformation orderId={order.id} />
+          <CustomerDisputeInformation orderId={order.id} test={test} />
         </>
       )}
       {order.status === "verified_success" && !bundleFiles && !download && (
@@ -271,6 +312,7 @@ export function OrderCard({
                 <Download className="h-4 w-4" aria-hidden /> Download PDF
               </a>
             )}
+            <EditableCopyButton file={download} />
           </>
         )}
         {!download && askable && ["created", "pending"].includes(order.status) && (
@@ -290,10 +332,11 @@ export function OrderCard({
               })
             }
           >
+            {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
             {test ? "Continue hosted test checkout" : "Continue to Paystack's checkout"}
           </button>
         )}
-        {askable && (
+        {askable && !["verified_success", "reversed"].includes(order.status) && (
           <button
             className="btn btn-secondary"
             disabled={busy}
@@ -307,6 +350,22 @@ export function OrderCard({
             }
           >
             Check payment status
+          </button>
+        )}
+        {order.status === "created" && (
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={busy}
+            data-testid={"button-cancel-order-" + order.id}
+            onClick={() =>
+              void run(async () => {
+                await cancelCommerceOrder(order.id, {});
+                setNotice("Unpaid saved order cancelled. You can now choose another template or bundle.");
+              })
+            }
+          >
+            Cancel saved order
           </button>
         )}
         {order.receiptReference && (
@@ -356,7 +415,7 @@ export function OrderCard({
               <li key={r.id} className="rounded-xl border p-3 text-sm">
                 <p>
                   {r.amountKobo === null ? "Amount not confirmed" : formatNaira(r.amountKobo)} ·{" "}
-                  {r.status.replaceAll("_", " ")}
+                  {refundStatusLabel(r.status)}
                 </p>
                 <p className="break-all text-xs text-muted-foreground">{r.reference}</p>
                 <p className="my-1 whitespace-pre-wrap">{r.reason}</p>
@@ -391,117 +450,130 @@ export function OrderCard({
         </p>
       )}
       {refundTerms && order.status === "verified_success" && order.refundableKobo > 0 && (
-        <form
-          className="mt-6 border-t pt-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void run(async () => {
-              const cleanedAmount = amount
-                .trim()
-                .replace(/^(?:₦|ngn)\s*/i, "")
-                .replace(/[\s,]+/g, "");
-              const match = /^(0|[1-9][0-9]{0,7})(?:\.([0-9]{1,2}))?$/.exec(cleanedAmount);
-              if (!match)
-                throw new ClientValidationError(
-                  "Enter a positive NGN amount with at most two decimal places.",
+        <details className="mt-6 border-t pt-4">
+          <summary className="cursor-pointer py-1 text-sm font-medium">Request a refund</summary>
+          <form
+            className="mt-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void run(async () => {
+                const cleanedAmount = amount
+                  .trim()
+                  .replace(/^(?:₦|ngn)\s*/i, "")
+                  .replace(/[\s,]+/g, "");
+                const match = /^(0|[1-9][0-9]{0,7})(?:\.([0-9]{1,2}))?$/.exec(cleanedAmount);
+                if (!match)
+                  throw new ClientValidationError(
+                    "Enter a positive NGN amount with at most two decimal places.",
+                  );
+                const kobo = BigInt(match[1]!) * 100n + BigInt((match[2] ?? "").padEnd(2, "0"));
+                if (kobo <= 0n || kobo > BigInt(order.refundableKobo))
+                  throw new ClientValidationError(
+                    "The amount must fit within the available refundable balance.",
+                  );
+                // A request is these details under this version: another version is another request.
+                const fingerprint = JSON.stringify([reason, String(kobo), refundTerms.version]);
+                if (refundKey.current?.fingerprint !== fingerprint)
+                  refundKey.current = { fingerprint, key: crypto.randomUUID() };
+                try {
+                  await requestCommerceRefund(order.id, {
+                    reason,
+                    amountKobo: Number(kobo),
+                    requestKey: refundKey.current!.key,
+                    acceptedPolicyVersion: refundTerms.version,
+                  });
+                } catch (e) {
+                  // A request refused because the policy changed is answered by the version now in effect: the card
+                  // reads it, and asks for it to be accepted before the next request.
+                  await changed().catch(() => {
+                    // Preserve the original refund error if refreshing order state also fails.
+                  });
+                  throw e;
+                }
+                setReason("");
+                setAmount("");
+                setAcceptedVersion(null);
+                refundKey.current = null;
+                setNotice(
+                  "Refund request saved for finance review. No refund has been completed and your drafts remain unchanged.",
                 );
-              const kobo = BigInt(match[1]!) * 100n + BigInt((match[2] ?? "").padEnd(2, "0"));
-              if (kobo <= 0n || kobo > BigInt(order.refundableKobo))
-                throw new ClientValidationError(
-                  "The amount must fit within the available refundable balance.",
-                );
-              // A request is these details under this version: another version is another request.
-              const fingerprint = JSON.stringify([reason, String(kobo), refundTerms.version]);
-              if (refundKey.current?.fingerprint !== fingerprint)
-                refundKey.current = { fingerprint, key: crypto.randomUUID() };
-              try {
-                await requestCommerceRefund(order.id, {
-                  reason,
-                  amountKobo: Number(kobo),
-                  requestKey: refundKey.current!.key,
-                  acceptedPolicyVersion: refundTerms.version,
-                });
-              } catch (e) {
-                // A request refused because the policy changed is answered by the version now in effect: the card
-                // reads it, and asks for it to be accepted before the next request.
-                await changed().catch(() => {
-                  // Preserve the original refund error if refreshing order state also fails.
-                });
-                throw e;
-              }
-              setReason("");
-              setAmount("");
-              setAcceptedVersion(null);
-              refundKey.current = null;
-              setNotice(
-                "Refund request saved for finance review. No refund has been completed and your drafts remain unchanged.",
-              );
-            });
-          }}
-        >
-          <label className="block text-sm font-medium" htmlFor={`refund-amount-${order.id}`}>
-            Refund amount in NGN
-          </label>
-          <input
-            id={`refund-amount-${order.id}`}
-            inputMode="decimal"
-            className="field my-2 w-full"
-            maxLength={12}
-            required
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-          />
-          <p className="mb-3 text-sm text-muted-foreground">
-            Unreserved balance: {formatNaira(order.refundableKobo)}. Pending or unknown refunds reduce this
-            balance.
-          </p>
-          <label className="block text-sm font-medium" htmlFor={`refund-${order.id}`}>
-            Reason for refund request
-          </label>
-          <textarea
-            className="field my-2 w-full"
-            id={`refund-${order.id}`}
-            minLength={10}
-            maxLength={1500}
-            required
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
-          {test ? (
-            <p className="my-3 text-sm">{refundTerms.words}</p>
-          ) : (
-            <>
-              <h3 className="mt-3 text-sm font-medium" id={`refund-policy-${order.id}`}>
-                Valo's refund policy, version {refundTerms.version}
-              </h3>
-              {/* The words may be long: the box scrolls, and takes the keyboard so that it can be scrolled. */}
-              <div
-                className="my-2 max-h-60 overflow-y-auto whitespace-pre-wrap rounded-lg border p-3 text-sm"
-                tabIndex={0}
-                role="region"
-                aria-labelledby={`refund-policy-${order.id}`}
-                data-testid="order-refund-policy"
+              });
+            }}
+          >
+            <label className="block text-sm font-medium" htmlFor={`refund-amount-${order.id}`}>
+              Refund amount in NGN
+            </label>
+            <div className="my-2 flex flex-wrap items-center gap-2">
+              <input
+                id={`refund-amount-${order.id}`}
+                inputMode="decimal"
+                className="field min-w-0 flex-1"
+                maxLength={12}
+                required
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm shrink-0"
+                disabled={busy}
+                onClick={() => setAmount(koboToNaira(String(order.refundableKobo)))}
               >
-                {refundTerms.words}
-              </div>
-            </>
-          )}
-          <label className="my-3 flex min-h-11 items-start gap-2.5 text-sm">
-            <input
-              type="checkbox"
-              className="mt-1 h-4 w-4 shrink-0"
+                Fill full amount
+              </button>
+            </div>
+            <p className="mb-3 text-sm text-muted-foreground">
+              Available to refund: {formatNaira(order.refundableKobo)}. Pending refund requests reduce this
+              amount.
+            </p>
+            <label className="block text-sm font-medium" htmlFor={`refund-${order.id}`}>
+              Reason for refund request
+            </label>
+            <textarea
+              className="field my-2 w-full"
+              id={`refund-${order.id}`}
+              minLength={10}
+              maxLength={1500}
               required
-              checked={policyAccepted}
-              onChange={(e) => setAcceptedVersion(e.target.checked ? refundTerms.version : null)}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
             />
-            {test
-              ? "I accept this test-only refund policy for this request."
-              : `I accept Valo's refund policy, version ${refundTerms.version}, for this request.`}
-          </label>
-          <button className="btn btn-secondary" disabled={busy || !policyAccepted}>
-            Request refund review
-          </button>
-        </form>
+            {test ? (
+              <p className="my-3 text-sm">{refundTerms.words}</p>
+            ) : (
+              <>
+                <h3 className="mt-3 text-sm font-medium" id={`refund-policy-${order.id}`}>
+                  Valo's refund policy, version {refundTerms.version}
+                </h3>
+                {/* The words may be long: the box scrolls, and takes the keyboard so that it can be scrolled. */}
+                <div
+                  className="my-2 max-h-60 overflow-y-auto whitespace-pre-wrap rounded-lg border p-3 text-sm"
+                  tabIndex={0}
+                  role="region"
+                  aria-labelledby={`refund-policy-${order.id}`}
+                  data-testid="order-refund-policy"
+                >
+                  {refundTerms.words}
+                </div>
+              </>
+            )}
+            <label className="my-3 flex min-h-11 items-start gap-2.5 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1 h-4 w-4 shrink-0"
+                required
+                checked={policyAccepted}
+                onChange={(e) => setAcceptedVersion(e.target.checked ? refundTerms.version : null)}
+              />
+              {test
+                ? "I accept this test-only refund policy for this request."
+                : `I accept Valo's refund policy, version ${refundTerms.version}, for this request.`}
+            </label>
+            <button className="btn btn-secondary" disabled={busy || !policyAccepted}>
+              Request refund review
+            </button>
+          </form>
+        </details>
       )}
       {busy && (
         <p className="mt-3 text-sm" role="status">

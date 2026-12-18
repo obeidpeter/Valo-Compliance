@@ -77,6 +77,28 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/CommerceOrder" }
+  /workspace/orders/{id}/cancel:
+    post:
+      operationId: cancelCommerceOrder
+      tags: [valo]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CommerceActionInput" }
+      responses:
+        "200":
+          description: Unpaid saved order marked abandoned so the buyer can choose another offer or bundle
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommerceOrder" }
+        "409":
+          description: Only an unpaid saved order that has not started checkout can be cancelled.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiProblem" }
   /workspace/orders/{id}/receipt:
     get:
       operationId: getCommerceReceipt
@@ -1224,7 +1246,7 @@ schemas:
       serviceDetails: { type: string, minLength: 10, maxLength: 2000 }
       deliveryAddress: { type: string, maxLength: 500 }
       deliveryDate: { type: string, format: date }
-      consentVersion: { type: string, enum: [test-dispute-information-v1] }
+      consentVersion: { type: string, enum: [test-dispute-information-v1, dispute-information-v1] }
   DisputeInformationList:
     type: object
     required: [disputes, information, notice]

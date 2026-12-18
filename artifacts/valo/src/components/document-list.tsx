@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -26,6 +26,7 @@ import {
   useStartFormDocument,
   useListDocuments,
   useListWorkspaceExports,
+  getGetDocumentQueryKey,
   getGetWorkspaceQueryKey,
   getListDocumentsQueryKey,
   getListFormTemplatesQueryKey,
@@ -105,12 +106,19 @@ export function DocumentList({
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [status, setStatus] = useState<ListFilter>("all");
   const [kindFilter, setKindFilter] = useState("all");
   const [extraDocs, setExtraDocs] = useState<BusinessDocument[]>([]);
+  const [extraArchivedDocs, setExtraArchivedDocs] = useState<BusinessDocument[]>([]);
   const [loadingMore, setLoadingMore] = useState(false);
   const [lastArchived, setLastArchived] = useState<{ id: string; title: string } | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query.trim()), 250);
+    return () => clearTimeout(t);
+  }, [query]);
 
   const archivedSearchParams = useMemo(() => ({ archived: "archived" as const, limit: 200, offset: 0 }), []);
   const archivedDocsQuery = useSearchDocuments(archivedSearchParams, {
@@ -126,13 +134,43 @@ export function DocumentList({
     const seen = new Set(base.map((d) => d.id));
     return [...base, ...extraDocs.filter((d) => !seen.has(d.id))];
   }, [docs.data, extraDocs]);
-  const all = useMemo(
-    () => (status === "archived" ? (archivedDocsQuery.data?.items ?? []) : activeAll),
-    [activeAll, archivedDocsQuery.data?.items, status],
-  );
+  const archivedAll = useMemo(() => {
+    const base = archivedDocsQuery.data?.items ?? [];
+    if (!extraArchivedDocs.length) return base;
+    const seen = new Set(base.map((d) => d.id));
+    return [...base, ...extraArchivedDocs.filter((d) => !seen.has(d.id))];
+  }, [archivedDocsQuery.data?.items, extraArchivedDocs]);
   const archivedCount = archivedDocsQuery.data?.archivedCount ?? ws.data?.archivedDocumentCount ?? 0;
   const totalActiveCount = ws.data?.documentCount ?? activeAll.length;
-  const canLoadMore = searchable && status !== "archived" && totalActiveCount > activeAll.length;
+  const useServerSearch =
+    enabled &&
+    searchable &&
+    debouncedQuery.length >= 2 &&
+    ((status === "archived" && archivedCount > archivedAll.length) ||
+      (status !== "archived" && totalActiveCount > activeAll.length));
+  const serverSearchParams = useMemo(
+    () => ({
+      q: debouncedQuery,
+      archived: status === "archived" ? ("archived" as const) : ("active" as const),
+      limit: 200,
+      offset: 0,
+    }),
+    [debouncedQuery, status],
+  );
+  const serverSearchQuery = useSearchDocuments(serverSearchParams, {
+    query: {
+      enabled: useServerSearch,
+      queryKey: getSearchDocumentsQueryKey(serverSearchParams),
+    },
+  });
+  const all = useMemo(() => {
+    if (useServerSearch && serverSearchQuery.data) return serverSearchQuery.data.items;
+    return status === "archived" ? archivedAll : activeAll;
+  }, [activeAll, archivedAll, serverSearchQuery.data, status, useServerSearch]);
+  const canLoadMore =
+    searchable &&
+    !useServerSearch &&
+    (status === "archived" ? archivedCount > archivedAll.length : totalActiveCount > activeAll.length);
 
   const docMetaById = useMemo(() => {
     const map = new Map<
@@ -186,13 +224,18 @@ export function DocumentList({
       : []),
   ];
 
-  async function loadMoreActive() {
+  async function loadMoreDocs() {
     if (loadingMore) return;
     setLoadingMore(true);
     setDownloadError(null);
     try {
-      const page = await searchDocuments({ archived: "active", limit: 100, offset: activeAll.length });
-      setExtraDocs((prev) => [...prev, ...page.items]);
+      if (status === "archived") {
+        const page = await searchDocuments({ archived: "archived", limit: 100, offset: archivedAll.length });
+        setExtraArchivedDocs((prev) => [...prev, ...page.items]);
+      } else {
+        const page = await searchDocuments({ archived: "active", limit: 100, offset: activeAll.length });
+        setExtraDocs((prev) => [...prev, ...page.items]);
+      }
     } catch (err) {
       setDownloadError(describeError(err).message);
     } finally {
@@ -200,10 +243,13 @@ export function DocumentList({
     }
   }
 
-  function invalidateDocLists() {
+  function invalidateDocLists(documentId?: string) {
     void qc.invalidateQueries({ queryKey: getListDocumentsQueryKey() });
-    void qc.invalidateQueries({ queryKey: getSearchDocumentsQueryKey(archivedSearchParams) });
+    void qc.invalidateQueries({ queryKey: getSearchDocumentsQueryKey() });
     void qc.invalidateQueries({ queryKey: getGetWorkspaceQueryKey() });
+    if (documentId) {
+      void qc.invalidateQueries({ queryKey: getGetDocumentQueryKey(documentId) });
+    }
   }
 
   function archiveOrRestore(d: BusinessDocument) {
@@ -218,7 +264,8 @@ export function DocumentList({
           onSuccess: () => {
             setLastArchived((cur) => (cur?.id === d.id ? null : cur));
             setExtraDocs((prev) => prev.filter((item) => item.id !== d.id));
-            invalidateDocLists();
+            setExtraArchivedDocs((prev) => prev.filter((item) => item.id !== d.id));
+            invalidateDocLists(d.id);
           },
           onError: (err) => setDownloadError(describeError(err).message),
           onSettled: () => setBusyAction(null),
@@ -231,7 +278,7 @@ export function DocumentList({
           onSuccess: () => {
             setLastArchived({ id: d.id, title: d.title });
             setExtraDocs((prev) => prev.filter((item) => item.id !== d.id));
-            invalidateDocLists();
+            invalidateDocLists(d.id);
           },
           onError: (err) => setDownloadError(describeError(err).message),
           onSettled: () => setBusyAction(null),
@@ -614,16 +661,22 @@ export function DocumentList({
               {canLoadMore && (
                 <div className="mt-4 flex items-center justify-between gap-3 text-sm text-muted-foreground">
                   <span>
-                    Showing {activeAll.length} of {totalActiveCount} active documents
+                    {status === "archived"
+                      ? `Showing ${archivedAll.length} of ${archivedCount} archived documents`
+                      : `Showing ${activeAll.length} of ${totalActiveCount} active documents`}
                   </span>
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
                     disabled={loadingMore}
-                    onClick={() => void loadMoreActive()}
+                    onClick={() => void loadMoreDocs()}
                     data-testid="button-load-more-documents"
                   >
-                    {loadingMore ? "Loading…" : "Load more documents"}
+                    {loadingMore
+                      ? "Loading…"
+                      : status === "archived"
+                        ? "Load more archived documents"
+                        : "Load more documents"}
                   </button>
                 </div>
               )}

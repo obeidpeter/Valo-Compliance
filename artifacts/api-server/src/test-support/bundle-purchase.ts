@@ -340,7 +340,7 @@ export async function exerciseBundlePurchase(call: RouteCall, editor: string) {
       ].sort(byEdition),
     );
     assert.deepEqual(await offered(buyer.identityId), []);
-    await assert.rejects(order({}), /already owns a template in this bundle/);
+    await assert.rejects(order({}), /already owns every template in this bundle/);
     // Another workspace is offered the bundle, and holds nothing of it.
     const stranger = await resolveWorkspace("synthetic-bundle-stranger-" + id);
     assert.equal((await offered(stranger.identityId)).length, 1);
@@ -433,7 +433,7 @@ export async function exerciseBundlePurchase(call: RouteCall, editor: string) {
           [another.status, ((await another.json()) as { error: string }).error],
           [
             409,
-            "Your workspace already owns a template in this bundle. Check your purchases. No order was created.",
+            "Your workspace already owns every template in this bundle. Check your purchases. No order was created.",
           ],
         );
         assert.deepEqual(asked, [leftVerify]);

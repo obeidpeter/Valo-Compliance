@@ -65,11 +65,26 @@ export type ReopenedRequest = {
 };
 
 const SYSTEM_BLOCK_IDS = new Set([
+  "draft-opening",
   "payment-timing",
   "payment-reconciliation",
   "financial-items-v1",
   "financial-summary-v1",
 ]);
+
+function cleanReopenedText(raw: string): string {
+  const trimmed = raw.trim().replace(/^#{1,4}\s+/, "");
+  const lines = trimmed.split("\n");
+  if (
+    lines.length >= 2 &&
+    lines[0]!.length <= 60 &&
+    !/[.:;!?]$/.test(lines[0]!.trim()) &&
+    !lines[1]!.trim()
+  ) {
+    return lines.slice(2).join("\n").trim() || trimmed;
+  }
+  return trimmed;
+}
 
 /**
  * The preview of a draft holds what was sent: its fields, each note as a paragraph of its own
@@ -90,7 +105,8 @@ export function reopenedRequest(p: Pick<CustomerAIPreview, "task" | "content">):
           .filter(
             (block) => block.type === "paragraph" && !SYSTEM_BLOCK_IDS.has(block.id) && block.text.trim(),
           )
-          .map((block) => ({ text: block.text, send: true }));
+          .map((block) => ({ text: cleanReopenedText(block.text), send: true }))
+          .filter((entry) => entry.text.length > 0);
   return {
     task: p.task,
     fields: {

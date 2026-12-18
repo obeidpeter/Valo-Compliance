@@ -250,7 +250,7 @@ export function CustomerSupportCases({ withForm = false }: { withForm?: boolean 
                 ? "No request in this workspace matches this reference."
                 : "No requests on this page."}{" "}
               {withForm ? (
-                "To make one, use the form above, then refresh this list."
+                "To make one, use the form above."
               ) : (
                 <Link className="text-primary underline" href="/support">
                   Make a new request
@@ -289,17 +289,19 @@ export function CustomerSupportCases({ withForm = false }: { withForm?: boolean 
               </li>
             ))}
           </ul>
-          <QueuePager
-            label="Support request pages"
-            page={page}
-            shown={list.data.page}
-            hasMore={list.data.hasMore}
-            disabled={dirty || list.isFetching}
-            onPage={(next) => {
-              setPage(next);
-              setSelected(null);
-            }}
-          />
+          {(page > 1 || list.data.hasMore) && (
+            <QueuePager
+              label="Support request pages"
+              page={page}
+              shown={list.data.page}
+              hasMore={list.data.hasMore}
+              disabled={dirty || list.isFetching}
+              onPage={(next) => {
+                setPage(next);
+                setSelected(null);
+              }}
+            />
+          )}
         </>
       )}
       {!denied && selected && (
@@ -345,32 +347,34 @@ export function CustomerSupportCases({ withForm = false }: { withForm?: boolean 
                 request is not passed to anyone outside Valo.
               </p>
               <SupportMessages messages={detail.data.messages} headingLevel={4} />
-              <div
-                className="flex flex-wrap items-center gap-3"
-                role="group"
-                aria-label="Customer support conversation pages"
-              >
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  disabled={messagesPage === 1 || detail.isFetching || mutation.isPending}
-                  onClick={() => setMessagesPage(messagesPage - 1)}
+              {(messagesPage > 1 || detail.data.moreMessages) && (
+                <div
+                  className="flex flex-wrap items-center gap-3"
+                  role="group"
+                  aria-label="Customer support conversation pages"
                 >
-                  Newer messages
-                </button>
-                <span className="text-xs text-muted-foreground">
-                  Message page {detail.data.messagesPage}
-                  {messagesPage === 1 ? " · newest messages" : ""}
-                </span>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  disabled={!detail.data.moreMessages || detail.isFetching || mutation.isPending}
-                  onClick={() => setMessagesPage(messagesPage + 1)}
-                >
-                  Older messages
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={messagesPage === 1 || detail.isFetching || mutation.isPending}
+                    onClick={() => setMessagesPage(messagesPage - 1)}
+                  >
+                    Newer messages
+                  </button>
+                  <span className="text-xs text-muted-foreground">
+                    Message page {detail.data.messagesPage}
+                    {messagesPage === 1 ? " · newest messages" : ""}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={!detail.data.moreMessages || detail.isFetching || mutation.isPending}
+                    onClick={() => setMessagesPage(messagesPage + 1)}
+                  >
+                    Older messages
+                  </button>
+                </div>
+              )}
               <form
                 className="grid gap-3 border-t border-border pt-5"
                 onSubmit={(e) => {

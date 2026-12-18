@@ -79,12 +79,14 @@ export default function TasksPage() {
     setPage(1);
   }, [search]);
   const searchRef = useRef<HTMLInputElement>(null);
+  const newOpenRef = useRef(newOpen);
+  newOpenRef.current = newOpen;
   const newDraftRef = useRef(newDraft);
   newDraftRef.current = newDraft;
   const navigation = useUnsavedNavigation(
     () =>
       Object.keys(pinnedRef.current).length > 0 ||
-      JSON.stringify(newDraftRef.current) !== JSON.stringify(emptyDraft()),
+      (newOpenRef.current && JSON.stringify(newDraftRef.current) !== JSON.stringify(emptyDraft())),
   );
   // Leaving asks its own question, about every task edit that is not saved. A question about the
   // view, still open underneath it, is answered by staying.
@@ -227,7 +229,15 @@ export default function TasksPage() {
           <button
             type="button"
             className="btn btn-primary"
-            onClick={() => setNewOpen((o) => !o)}
+            onClick={() => {
+              if (newOpen) {
+                setNewOpen(false);
+                setNewDraft(emptyDraft());
+                create.reset();
+              } else {
+                setNewOpen(true);
+              }
+            }}
             aria-expanded={newOpen}
             data-testid="button-new-task"
           >
@@ -269,7 +279,15 @@ export default function TasksPage() {
               ) : undefined
             }
             footer={
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setNewOpen(false)}>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => {
+                  setNewOpen(false);
+                  setNewDraft(emptyDraft());
+                  create.reset();
+                }}
+              >
                 Close
               </button>
             }
@@ -507,7 +525,7 @@ export default function TasksPage() {
           pages.
         </p>
       )}
-      {tasks.isSuccess && (
+      {tasks.isSuccess && tasks.data.total > 0 && (
         <nav aria-label="Task pages" className="mt-5 flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"

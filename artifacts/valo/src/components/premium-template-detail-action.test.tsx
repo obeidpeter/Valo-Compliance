@@ -23,8 +23,19 @@ test("a buyer sees the protected edition download even after the sale offer clos
     );
     assert.ok(html.includes('href="/api/workspace/manual-premium-templates/' + id + '/download"'));
     assert.ok(html.includes(">Download Word template</a>"));
+    assert.ok(html.includes('href="/api/workspace/manual-premium-templates/' + id + '/files/pdf"'));
+    assert.ok(html.includes("Make editable copy"));
     assert.ok(!html.includes("checkout"));
   }
+  const pdfOnly = renderToStaticMarkup(
+    <PremiumTemplateDetailAction
+      checkout="live"
+      edition={{ id, publicationMethod: "manual", formats: ["pdf"] }}
+      owned
+    />,
+  );
+  assert.ok(!pdfOnly.includes("Make editable copy"));
+  assert.ok(!pdfOnly.includes("/files/pdf"));
 });
 
 test("visitors without the edition get only its current checkout", () => {

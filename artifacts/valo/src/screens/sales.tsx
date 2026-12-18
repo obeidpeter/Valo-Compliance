@@ -22,7 +22,7 @@ import {
 } from "@workspace/api-client-react";
 import { salesSummary } from "@workspace/valo-core/sales";
 import { WorkspaceNav } from "@/components/workspace-nav";
-import { ErrorState } from "@/components/states";
+import { ErrorState, Skel } from "@/components/states";
 import { useAccountEpoch } from "@/components/account-epoch-context";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog";
@@ -112,6 +112,11 @@ export default function SalesPage() {
   const startForm = useStartFormDocument();
   const createTask = useCreateTask();
   const busy = change.isPending || doc.isPending || startForm.isPending || createTask.isPending;
+  const busyLabel = change.isPending
+    ? "Saving sales record…"
+    : createTask.isPending
+      ? "Adding follow-up task…"
+      : "Creating editable document…";
   const navigation = useUnsavedNavigation(() => !leaving.current && (dirty || busy));
   const book = sales.data;
 
@@ -167,7 +172,11 @@ export default function SalesPage() {
         {sales.isError ? (
           <ErrorState error={sales.error} onRetry={() => sales.refetch()} />
         ) : (
-          <p role="status">Loading sales and contacts…</p>
+          <div className="grid gap-4" role="status" aria-label="Loading sales and contacts">
+            <Skel className="h-12 w-64" />
+            <Skel className="h-32" />
+            <Skel className="h-48" />
+          </div>
         )}
       </div>
     );
@@ -610,11 +619,14 @@ export default function SalesPage() {
             </p>
           )}
           {(error || sales.isError) && (
-            <div className="mt-4 text-sm" role="alert">
+            <div
+              className="mt-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
+              role="alert"
+            >
               <p>{error || "Could not refresh. Totals may have changed."}</p>
               <button
                 type="button"
-                className="my-2 inline-flex min-h-11 items-center underline"
+                className="mt-1 inline-flex min-h-11 items-center font-medium underline underline-offset-4"
                 onClick={() => {
                   void sales.refetch();
                   setError("");
@@ -693,8 +705,8 @@ export default function SalesPage() {
         )}
         <fieldset disabled={busy} hidden={Boolean(edit)} className="min-w-0">
           {busy && (
-            <p className="no-print" role="status">
-              Saving your draft…
+            <p className="no-print mt-4 text-sm text-muted-foreground" role="status">
+              {busyLabel}
             </p>
           )}
           {view === "sales" && (

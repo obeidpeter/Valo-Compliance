@@ -3,7 +3,7 @@ import { commercialCatalogue, commerceProducts } from "./valo-commerce-catalogue
 import { audit, limit, ownedOrder, presentOrder, type Tx } from "./valo-commerce-records";
 import { refreshOrder } from "./valo-commerce-settlement";
 import { premiumEditions, type PremiumEdition } from "./premium-editions";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, valoPrices, valoOrders, valoEvents } from "@workspace/db";
 import { authorizeWorkspaceWrite, type WorkspaceActor } from "../workspaces";
 import { commercialSettingChoice } from "../commercial-settings";
@@ -332,7 +332,7 @@ async function createBundleOrder(
     if (remaining.length === 0) {
       throw new ValoProblem(
         409,
-        "Your workspace already owns a template in this bundle. Check your purchases. No order was created.",
+        "Your workspace already owns every template in this bundle. Check your purchases. No order was created.",
       );
     }
     const { netAmountKobo } = proratedBundlePrice(version.amountKobo, templates.length, owned.size);
@@ -350,7 +350,7 @@ async function createBundleOrder(
           existing.amountKobo === netAmountKobo &&
           (existing.line.editions?.length ?? 0) === remaining.length,
         heldMessage:
-          "Your workspace already owns a template in this bundle. Check your purchases. No order was created.",
+          "Your workspace already owns every template in this bundle. Check your purchases. No order was created.",
         earlierMessage: "An earlier order covers a template in this bundle. Check it in your purchases.",
         terms: () => bundleOrderTerms(version, remaining, netAmountKobo),
       },
@@ -452,5 +452,56 @@ async function checkoutOrder(
     // an order in status='pending' (checkoutUrl IS NULL) if provider initialisation fails.
     await audit(tx, actor.workspaceId, actor.identityId, "checkout.starting", id);
     return order;
+  });
+}
+
+/**
+ * Cancels an unpaid saved order that has never been sent to Paystack (`status === 'created'` and
+ * `checkoutUrl === null`), freeing the buyer to switch between single-template and bundle offers.
+ */
+export async function cancelOrder(actor: WorkspaceActor, id: string) {
+  return db.transaction(async (tx) => {
+    await lockCheckoutWorkspace(tx, actor.workspaceId);
+    const order = await ownedOrder(tx, actor, id);
+    if (order.status !== "created" || order.checkoutUrl !== null || order.providerTransactionId !== null) {
+      throw new ValoProblem(
+        409,
+        "Only an unpaid saved order that has not started checkout can be cancelled.",
+      );
+    }
+    const recent = await tx
+      .select({ id: valoEvents.id })
+      .from(valoEvents)
+      .where(
+        and(
+          eq(valoEvents.workspaceId, actor.workspaceId),
+          eq(valoEvents.entityId, id),
+          eq(valoEvents.action, "checkout.starting"),
+          sql`${valoEvents.createdAt} > clock_timestamp() - interval '1 minute'`,
+        ),
+      )
+      .limit(1);
+    if (recent.length) {
+      throw new ValoProblem(
+        409,
+        "Checkout is starting for this order. Wait a moment and check its status before cancelling.",
+      );
+    }
+    const updated = singleRow(
+      await tx
+        .update(valoOrders)
+        .set({ status: "abandoned" })
+        .where(
+          and(
+            eq(valoOrders.id, id),
+            eq(valoOrders.workspaceId, actor.workspaceId),
+            eq(valoOrders.status, "created"),
+            isNull(valoOrders.checkoutUrl),
+          ),
+        )
+        .returning(),
+    );
+    await audit(tx, actor.workspaceId, actor.identityId, "order.cancelled", id);
+    return presentOrder(tx, updated);
   });
 }

@@ -6,6 +6,7 @@ import {
   type BusinessDocument,
   type WorkspaceTask,
 } from "@workspace/api-client-react";
+import { ErrorState, Skel } from "@/components/states";
 import { formatNaira, formatDay } from "@/lib/format";
 import { live } from "@/lib/query-options";
 
@@ -92,20 +93,23 @@ export function SalesOverview({
       {active && (
         <div className="mt-5">
           {summary.isError ? (
-            <p role="status">
-              Sales totals unavailable.{" "}
-              <button
-                type="button"
-                className="inline-flex min-h-11 items-center underline"
-                onClick={() => void summary.refetch()}
-              >
-                Retry
-              </button>
-            </p>
+            <ErrorState
+              error={summary.error}
+              title="Sales totals unavailable"
+              onRetry={() => void summary.refetch()}
+            />
           ) : summary.data ? (
             <SalesTotals numbers={summary.data} />
           ) : (
-            <p role="status">Loading totals…</p>
+            <div
+              className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4"
+              role="status"
+              aria-label="Loading sales totals"
+            >
+              {[0, 1, 2, 3].map((i) => (
+                <Skel key={i} className="h-16" />
+              ))}
+            </div>
           )}
         </div>
       )}

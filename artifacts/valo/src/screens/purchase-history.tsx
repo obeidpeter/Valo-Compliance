@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useSearch } from "wouter";
-import { ShoppingBag } from "lucide-react";
+import { Loader2, ShoppingBag } from "lucide-react";
 import {
   useGetCustomerPurchases,
   getGetCustomerPurchasesQueryKey,
@@ -56,7 +56,7 @@ function PurchaseHistoryContent() {
       refetchOnWindowFocus: true,
     },
   });
-  const [busy, setBusy] = useState(false),
+  const [busyAction, setBusyAction] = useState<{ offerId: string; redirect: boolean } | null>(null),
     [error, setError] = useState<string | null>(null),
     [bundleError, setBundleError] = useState<string | null>(null);
   const [keys] = useState(() => new Map<string, string>());
@@ -77,11 +77,17 @@ function PurchaseHistoryContent() {
     const file = downloads.get(offer.id);
     if (file) editionDownloads.set(file.edition, file);
   }
-  const openOrders = new Map(
-    q.data?.orders
-      .filter((order) => order.offerId && ["created", "pending", "needs_review"].includes(order.status))
-      .map((order) => [order.offerId, order]),
-  );
+  // Keep the newest open order per offer (orders arrive newest-first from the server).
+  const openOrders = new Map<string, NonNullable<typeof q.data>["orders"][number]>();
+  for (const order of q.data?.orders ?? []) {
+    if (
+      order.offerId &&
+      ["created", "pending", "needs_review"].includes(order.status) &&
+      !openOrders.has(order.offerId)
+    ) {
+      openOrders.set(order.offerId, order);
+    }
+  }
   const products = offers.filter((p) => (directCheckout ? p.id === offerId : !downloads.has(p.id)));
   const selectedTitles = new Set(products.map((p) => p.title.trim().toLowerCase()));
   const visibleBundles = directCheckout
@@ -104,7 +110,8 @@ function PurchaseHistoryContent() {
     failed: (message: string | null) => void,
     redirectToCheckout = false,
   ) {
-    setBusy(true);
+    const activeOfferId = "priceId" in choice ? choice.priceId : choice.bundleId;
+    setBusyAction({ offerId: activeOfferId, redirect: redirectToCheckout });
     failed(null);
     let createdOrderId: string | null = null;
     try {
@@ -137,9 +144,9 @@ function PurchaseHistoryContent() {
           : msg,
       );
       await refresh();
-      setBusy(false);
+      setBusyAction(null);
     } finally {
-      if (!redirectToCheckout) setBusy(false);
+      if (!redirectToCheckout) setBusyAction(null);
     }
   }
   return (
@@ -267,7 +274,9 @@ function PurchaseHistoryContent() {
                             offer={p}
                             carries={carries}
                             test={test}
-                            busy={busy}
+                            busy={busyAction !== null}
+                            redirecting={busyAction?.offerId === p.id && busyAction.redirect}
+                            saving={busyAction?.offerId === p.id && !busyAction.redirect}
                             payNow={(terms) =>
                               void saveOrder(terms, { priceId: p.id }, p.licenceVersion, setError, true)
                             }
@@ -363,7 +372,9 @@ function PurchaseHistoryContent() {
                               offer={b}
                               carries={carries}
                               test={test}
-                              busy={busy}
+                              busy={busyAction !== null}
+                              redirecting={busyAction?.offerId === b.id && busyAction.redirect}
+                              saving={busyAction?.offerId === b.id && !busyAction.redirect}
                               payNow={(terms) =>
                                 void saveOrder(
                                   terms,
@@ -458,6 +469,8 @@ function OfferAcceptance({
   carries,
   test,
   busy,
+  redirecting,
+  saving,
   payNow,
   save,
 }: {
@@ -465,6 +478,8 @@ function OfferAcceptance({
   carries: boolean;
   test: boolean;
   busy: boolean;
+  redirecting: boolean;
+  saving: boolean;
   payNow: (terms: string) => void;
   save: (terms: string) => void;
 }) {
@@ -500,7 +515,8 @@ function OfferAcceptance({
           onClick={() => payNow(terms)}
           data-testid="button-accept-pay-now"
         >
-          Accept &amp; pay now
+          {redirecting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+          {redirecting ? "Redirecting to Paystack…" : "Accept & pay now"}
         </button>
         <button
           type="button"
@@ -508,7 +524,8 @@ function OfferAcceptance({
           className="btn btn-secondary"
           onClick={() => save(terms)}
         >
-          {test ? "Save test order" : "Save order"}
+          {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+          {saving ? "Saving…" : test ? "Save test order" : "Save order"}
         </button>
       </div>
     </>

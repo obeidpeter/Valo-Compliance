@@ -10,7 +10,7 @@ import type {
 import { lineTotal } from "@workspace/valo-core/money";
 import { hasCashPayment, paymentTotals, saleBalance } from "@workspace/valo-core/sales";
 import { formatDay, formatNaira, lagosToday } from "@/lib/format";
-import { nairaToKobo, koboToNaira } from "@/lib/naira-text";
+import { parsePastedNairaToKobo, koboToNaira } from "@/lib/naira-text";
 import { EXPENSE_CATEGORY_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/sales-csv";
 
 export type SalesDraftSnapshot = {
@@ -51,9 +51,31 @@ export const verbs: Record<SalesChange["operation"], string> = {
   link_document: "Link draft",
 };
 
+const busyVerbs: Record<SalesChange["operation"], string> = {
+  new_quote: "Saving quotation…",
+  new_invoice: "Saving invoice…",
+  edit_sale: "Saving draft changes…",
+  invoice_quote: "Creating invoice…",
+  save_contact: "Saving contact…",
+  save_item: "Saving item…",
+  archive: "Archiving…",
+  restore: "Restoring…",
+  accept: "Updating status…",
+  decline: "Updating status…",
+  mark_sent: "Marking as sent…",
+  payment: "Recording payment…",
+  reverse: "Reversing entry…",
+  void_sale: "Voiding record…",
+  add_expense: "Saving expense…",
+  void_expense: "Voiding expense…",
+  stationery: "Saving letterhead…",
+  link_document: "Linking draft…",
+};
+
 function price(input: string) {
-  if (!/^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]{1,2})?$/.test(input.trim())) return null;
-  const amount = nairaToKobo(input);
+  const normalized = input.trim().replace(/^(?:₦|ngn)\s*/i, "");
+  if (!/^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]{1,2})?$/.test(normalized)) return null;
+  const amount = parsePastedNairaToKobo(normalized);
   return amount && amount.length <= 18 ? amount : null;
 }
 type Line = { key: number; description: string; quantity: string; price: string; itemId: string };
@@ -232,12 +254,16 @@ export function SalesForm({
     if (op === "save_contact") {
       const type = field("contactType");
       if (type !== "customer" && type !== "supplier" && type !== "both") return;
-      change.name = field("name");
+      const contactName = field("name");
+      if (!contactName) return fail("Enter the contact name.");
+      change.name = contactName;
       change.address = field("address");
       change.contact = field("contact");
       change.contactType = type;
     } else if (op === "save_item") {
-      change.name = field("name");
+      const itemName = field("name");
+      if (!itemName) return fail("Enter an item name.");
+      change.name = itemName;
       change.itemType = field("itemType") === "product" ? "product" : "service";
       const cost = price(field("price"));
       if (!cost) return fail("Enter a price in naira, using at most two decimal places.");
@@ -307,7 +333,9 @@ export function SalesForm({
       if (whtCreditRef) change.whtCreditRef = whtCreditRef;
       const method = field("paymentMethod");
       if (method && BigInt(cash) > 0n) change.paymentMethod = method as BusinessPaymentPaymentMethod;
-      change.reference = field("reference");
+      const payRef = field("reference");
+      if (!payRef) return fail("Enter a payment reference or transfer ID.");
+      change.reference = payRef;
       change.paidOn = field("paidOn");
     } else if (op === "add_expense") {
       if (expenseVendorId) {
@@ -328,7 +356,9 @@ export function SalesForm({
       if (field("reference")) change.reference = field("reference");
       if (field("notes")) change.notes = field("notes");
     } else if (op === "void_sale" || op === "reverse" || op === "void_expense") {
-      change.reason = field("reason");
+      const reason = field("reason");
+      if (!reason) return fail("Enter a reason for this change.");
+      change.reason = reason;
     }
     setError("");
     submit(change);
@@ -830,6 +860,30 @@ export function SalesForm({
                 invoice balance. Valo never estimates WHT rates.
               </p>
             </details>
+            {(() => {
+              const cashPreview = amount.trim() ? price(amount) : "0";
+              const whtPreview = whtAmount.trim() ? price(whtAmount) : "0";
+              if (cashPreview === null || whtPreview === null) return null;
+              const entryTotal = BigInt(cashPreview) + BigInt(whtPreview);
+              if (entryTotal <= 0n) return null;
+              const remaining = state.balance - entryTotal;
+              return (
+                <p
+                  className={
+                    remaining < 0n
+                      ? "rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive tabular-nums"
+                      : "rounded-xl border border-border bg-secondary/40 px-3 py-2 text-sm text-foreground tabular-nums"
+                  }
+                  role="status"
+                >
+                  {remaining < 0n
+                    ? `Exceeds outstanding balance by ${formatNaira(-remaining)}.`
+                    : remaining === 0n
+                      ? "This settles the invoice in full (₦0.00 remaining)."
+                      : `Remaining balance after this entry: ${formatNaira(remaining)}.`}
+                </p>
+              );
+            })()}
             <p className="text-sm text-muted-foreground">
               Money received gets a receipt number. If your customer only deducted withholding tax, leave the
               amount received blank to record a WHT credit. Valo won’t collect money or notify your customer.
@@ -963,7 +1017,7 @@ export function SalesForm({
         )}
         <div className="flex flex-wrap gap-3">
           <button type="submit" data-testid="sales-save" className="btn btn-primary" disabled={stale}>
-            {busy ? "Saving…" : verbs[op]}
+            {busy ? busyVerbs[op] : verbs[op]}
           </button>
           <button className="btn btn-ghost" type="button" onClick={cancel}>
             Cancel

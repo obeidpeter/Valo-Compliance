@@ -1,12 +1,14 @@
 import { useMemo, useState } from "react";
 import type { BusinessExpense, SalesBook } from "@workspace/api-client-react";
 import { formatDay, formatNaira, lagosToday } from "@/lib/format";
+import { useToast } from "@/hooks/use-toast";
 import { downloadCsv, EXPENSE_CATEGORY_LABELS, expensesToCsv } from "@/lib/sales-csv";
 import type { EditSales } from "./sales-records";
 
 const pageSize = 12;
 
 export function SalesExpenses({ book, edit }: { book: SalesBook; edit: EditSales }) {
+  const { toast } = useToast();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<string>("all");
   const [showVoided, setShowVoided] = useState(false);
@@ -90,7 +92,10 @@ export function SalesExpenses({ book, edit }: { book: SalesBook; edit: EditSales
             <button
               type="button"
               className="btn btn-ghost btn-sm min-h-11"
-              onClick={() => downloadCsv(`valo-expenses-${today}.csv`, expensesToCsv(expenses))}
+              onClick={() => {
+                downloadCsv(`valo-expenses-${today}.csv`, expensesToCsv(expenses));
+                toast({ title: "Expenses CSV downloaded" });
+              }}
             >
               Export CSV
             </button>
@@ -123,9 +128,21 @@ export function SalesExpenses({ book, edit }: { book: SalesBook; edit: EditSales
           </button>
         </div>
       ) : !rows.length ? (
-        <p className="py-6 text-sm text-muted-foreground" role="status">
-          No expenses match this view.
-        </p>
+        <div className="surface mt-4 p-5 text-sm text-muted-foreground" role="status">
+          <p>No expenses match this view.</p>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm mt-3"
+            onClick={() => {
+              setSearch("");
+              setCategory("all");
+              setShowVoided(false);
+              setPageIndex(0);
+            }}
+          >
+            Show all expenses
+          </button>
+        </div>
       ) : null}
 
       {lastPage > 0 && (

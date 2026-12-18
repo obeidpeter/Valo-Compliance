@@ -175,6 +175,19 @@ export default function MessagesPage() {
             A message appears here when Valo owes you one about a purchase, a refund or a change that affects
             this workspace, or when a reminder is planned for a task.
           </EmptyState>
+        ) : visibleEntries.length === 0 ? (
+          <div className="surface p-6 text-sm text-muted-foreground" role="status">
+            <p>
+              {filter === "messages"
+                ? "No account notices yet."
+                : filter === "reminders"
+                  ? "No task reminders yet."
+                  : "No entries match this view."}
+            </p>
+            <button type="button" className="btn btn-ghost btn-sm mt-3" onClick={() => setFilter("all")}>
+              Show all
+            </button>
+          </div>
         ) : (
           <ul className="surface divide-y divide-border overflow-hidden" data-testid="list-messages">
             {visibleEntries.map((entry) =>
@@ -228,7 +241,12 @@ function MessageRow({ message }: { message: WorkspaceMessage }) {
               Go to Workspace
             </Link>
           ) : (
-            <Link href="/workspace/purchases" className={LINK}>
+            <Link
+              href={
+                message.orderId ? `/workspace/purchases#order-${message.orderId}` : "/workspace/purchases"
+              }
+              className={LINK}
+            >
               Go to Purchases
             </Link>
           )}

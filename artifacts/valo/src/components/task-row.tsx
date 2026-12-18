@@ -200,6 +200,7 @@ export function TaskRow({
           setEditing(false);
           setDraft(null);
           setConflict(null);
+          toast({ title: "Task updated" });
         },
         onError: (e) => {
           const d = describeError(e);
@@ -237,6 +238,9 @@ export function TaskRow({
     archive.mutate(
       { id: task.id, data: { expectedRevision: task.revision } },
       {
+        onSuccess: () => {
+          toast({ title: "Task archived" });
+        },
         onError: (e) => {
           if (describeError(e).kind === "conflict") void refresh();
           setConfirmArchive(false);
@@ -330,7 +334,7 @@ export function TaskRow({
             disabled={update.isPending}
             onClick={() => setState(done ? "in_progress" : "completed_by_user")}
             className={cn(
-              "grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              "relative grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 transition-colors after:absolute after:-inset-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
               done
                 ? "border-primary bg-primary text-primary-foreground"
                 : "border-input hover:border-primary",

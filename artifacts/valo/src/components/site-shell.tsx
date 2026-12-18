@@ -18,6 +18,7 @@ import { Wordmark } from "@/components/brand";
 import { DevBanner, DOCK_BUTTON, navigationLinks, SiteFooter, inSection } from "@/components/site-chrome";
 import { QuickFinderDialog, QuickFinderTrigger } from "@/islands/quick-finder";
 import { ThemeToggle } from "@/islands/theme-toggle";
+import { formatDay } from "@/lib/format";
 import { lightweightDocumentSubtitle } from "@/lib/document-subtitle";
 import type { QuickFinderItem } from "@/lib/quick-finder";
 import {
@@ -376,7 +377,7 @@ function WorkspaceQuickFinder() {
       .map((t) => ({
         id: "task-" + t.id,
         label: t.title,
-        description: t.dueDate ? `Open task · Due ${t.dueDate}` : "Open task",
+        description: t.dueDate ? `Open task · Due ${formatDay(t.dueDate)}` : "Open task",
         href: `/workspace/tasks?q=${encodeURIComponent(t.title)}`,
         group: "Your tasks",
         keywords: `${t.title} ${t.notes} task`,

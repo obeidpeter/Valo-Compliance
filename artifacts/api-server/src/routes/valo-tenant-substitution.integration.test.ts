@@ -80,6 +80,7 @@ const CASE_KEYS = [
   "POST /workspace/documents/{id}/archive",
   "POST /workspace/documents/{id}/restore",
   "POST /workspace/edition-notices/{id}/read",
+  "POST /workspace/orders/{id}/cancel",
   "POST /workspace/orders/{id}/checkout",
   "GET /workspace/orders/{id}/dispute-information",
   "POST /workspace/orders/{id}/dispute-information",
@@ -296,6 +297,7 @@ const PRIVATE_TABLES: Record<string, { cases: readonly string[] } | { reason: st
   },
   valo_orders: {
     cases: [
+      "POST /workspace/orders/{id}/cancel",
       "POST /workspace/orders/{id}/checkout",
       "GET /workspace/orders/{id}/receipt",
       "GET /workspace/orders/{id}/receipt/file",
@@ -807,6 +809,7 @@ test(
           body: {},
           ownerStatus: 200,
         },
+        "POST /workspace/orders/{id}/cancel": { params: { id: orderId }, body: {} },
         "POST /workspace/orders/{id}/checkout": { params: { id: orderId }, body: {} },
         "GET /workspace/orders/{id}/dispute-information": { params: { id: orderId } },
         "POST /workspace/orders/{id}/dispute-information": {

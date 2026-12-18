@@ -8,6 +8,14 @@ export function nairaToKobo(input: string): string | null {
   return kobo.length > 24 ? null : kobo;
 }
 
+/**
+ * Like `nairaToKobo`, but also strips a leading currency prefix ("₦" or "NGN") for fields where
+ * users commonly paste amounts from bank alerts or messages (e.g. "₦1,250,000.50").
+ */
+export function parsePastedNairaToKobo(input: string): string | null {
+  return nairaToKobo(input.trim().replace(/^(?:₦|ngn)\s*/i, ""));
+}
+
 export function koboToNaira(kobo: string | null | undefined): string {
   if (!kobo) return "";
   const p = kobo.padStart(3, "0");

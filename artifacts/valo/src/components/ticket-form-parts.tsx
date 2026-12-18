@@ -104,25 +104,27 @@ export function TicketFormInner({
         <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
           Keep the reference. You can check for replies in your workspace.
         </p>
-        <Link
-          href={"/workspace/support#request=" + encodeURIComponent(receipt.reference)}
-          className="btn btn-primary btn-sm mt-5"
-        >
-          Open this request
-        </Link>
-        <button
-          className="btn btn-ghost btn-sm mt-5"
-          onClick={() => {
-            setReceipt(null);
-            setScope("");
-            setConsent(false);
-            setTouched(false);
-            mutation.reset();
-          }}
-          data-testid="button-new-ticket"
-        >
-          Write another
-        </button>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Link
+            href={"/workspace/support#request=" + encodeURIComponent(receipt.reference)}
+            className="btn btn-primary btn-sm"
+          >
+            Open this request
+          </Link>
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              setReceipt(null);
+              setScope("");
+              setConsent(false);
+              setTouched(false);
+              mutation.reset();
+            }}
+            data-testid="button-new-ticket"
+          >
+            Write another
+          </button>
+        </div>
       </div>
     );
   }

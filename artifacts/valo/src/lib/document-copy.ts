@@ -61,7 +61,12 @@ export function anotherLike(content: CanonicalDocument): CanonicalDocument | nul
 }
 
 /** The questions that name one transaction, left blank in a copy. */
-const REFERENCES: readonly string[] = ["documentNumber", "relatedReference"];
+const REFERENCES: readonly string[] = [
+  "documentNumber",
+  "relatedReference",
+  "invoiceReference",
+  "relatedOrder",
+];
 
 /**
  * The answers a new form document (forms v2) starts with when it is made like a saved one: all of

@@ -25,16 +25,20 @@ import { prefillGuidedData } from "@/lib/guided-prefill";
  * kind whose template's wording is released with a form that fills it starts as that form (forms
  * v2); any other starts with its questions.
  */
-export function useStartGuided(opened: (doc: BusinessDocument) => void, ownedEdition?: string) {
+export function useStartGuided(
+  opened: (doc: BusinessDocument) => void,
+  ownedEdition?: string,
+  enabled = true,
+) {
   const [starting, setStarting] = useState<GuidedTemplateId | null>(null);
   // Waiting for the list of forms that can start, after a click that came before it loaded.
   const [waiting, setWaiting] = useState(false);
   const ws = useGetWorkspace({
-    query: { queryKey: getGetWorkspaceQueryKey(), ...live, enabled: !ownedEdition },
+    query: { queryKey: getGetWorkspaceQueryKey(), ...live, enabled: enabled && !ownedEdition },
   });
   // The templates whose form (forms v2) can be started now, with a released edition of their wording.
   const formTemplates = useListFormTemplates({
-    query: { queryKey: getListFormTemplatesQueryKey(), staleTime: 60_000, enabled: !ownedEdition },
+    query: { queryKey: getListFormTemplatesQueryKey(), staleTime: 60_000, enabled: enabled && !ownedEdition },
   });
   const create = useCreateDocument(),
     startForm = useStartFormDocument(),

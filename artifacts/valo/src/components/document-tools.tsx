@@ -27,6 +27,7 @@ type Props = {
   content: CanonicalDocument;
   id: string;
   form: Form | null;
+  unsaved?: boolean;
   update: (content: CanonicalDocument) => void;
   answer: (data: Form["value"]) => void;
 };
@@ -153,7 +154,7 @@ export function BusinessLogoPicker({
   );
 }
 
-function Tools({ content, id, form, update, answer }: Props) {
+function Tools({ content, id, form, unsaved = false, update, answer }: Props) {
   const qc = useQueryClient(),
     current = useAccountEpoch();
   const query = useGetSalesBook({ query: { queryKey: getGetSalesBookQueryKey(), staleTime: 30000 } });
@@ -425,11 +426,16 @@ function Tools({ content, id, form, update, answer }: Props) {
           <button
             type="button"
             className="btn btn-ghost btn-sm"
-            disabled={save.isPending}
+            disabled={save.isPending || unsaved}
+            title={unsaved ? "Save your document changes before recording it in Sales Book" : undefined}
             onClick={() => void recordInSalesBook()}
             data-testid="button-record-in-sales-book"
           >
-            {save.isPending ? "Recording…" : "Record in Sales Book"}
+            {save.isPending
+              ? "Recording…"
+              : unsaved
+                ? "Save before recording in Sales Book"
+                : "Record in Sales Book"}
           </button>
         ) : null}
       </div>

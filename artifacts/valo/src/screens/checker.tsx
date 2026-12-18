@@ -24,7 +24,10 @@ import {
   getListCheckerRulesInUseQueryKey,
   type CheckerFacts,
   type AssessmentResult,
+  type PublicItem,
 } from "@workspace/api-client-react";
+import type { GuidedTemplateId } from "@workspace/valo-core/guided";
+import { GUIDED_SPECS_V1 } from "@workspace/valo-core/guided-specs";
 import {
   CHECKER_QUESTIONNAIRE,
   RULE_FAMILIES,
@@ -49,6 +52,7 @@ import { describeError } from "@/lib/describe-error";
 import { clearCheckerHandoff, readCheckerHandoff, stashCheckerHandoff } from "@/lib/checker-handoff";
 import { CheckerAccountActions } from "@/components/checker-account-actions";
 import { useCopiedFlag } from "@/hooks/use-copied-flag";
+import { useStartGuided } from "@/hooks/use-start-guided";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
 import {
   CHECKER_STEPS,
@@ -168,6 +172,35 @@ function RequirementsCheck({
   const publicPreview = usePreviewAssessment();
   const workspacePreview = usePreviewWorkspaceAssessment();
   const preview = isSignedIn ? workspacePreview : publicPreview;
+  const [startingDocId, setStartingDocId] = useState<string | null>(null);
+  const guided = useStartGuided(
+    (doc) => {
+      setStartingDocId(null);
+      leavingForAuth.current = true;
+      navigate("/workspace/documents/" + doc.id);
+    },
+    undefined,
+    Boolean(isSignedIn),
+  );
+  const ownedFormIds = useMemo(
+    () => new Set((guided.formTemplates.data?.templates ?? []).map((t) => t.templateId)),
+    [guided.formTemplates.data?.templates],
+  );
+  const canStartDocument = isSignedIn
+    ? (doc: PublicItem): boolean => {
+        const num = doc.templateNumber;
+        if (!num || !(num in GUIDED_SPECS_V1)) return false;
+        return doc.access === "free" || ownedFormIds.has(num);
+      }
+    : undefined;
+  const onStartDocument = isSignedIn
+    ? (doc: PublicItem) => {
+        const num = doc.templateNumber;
+        if (!num || !(num in GUIDED_SPECS_V1) || guided.pending) return;
+        setStartingDocId(doc.id);
+        guided.start(num as GuidedTemplateId);
+      }
+    : undefined;
 
   const ws = useGetWorkspace({
     query: { enabled: !!isSignedIn, queryKey: getGetWorkspaceQueryKey(), ...live },
@@ -613,6 +646,27 @@ function RequirementsCheck({
   return (
     <div className={frame}>
       {introduction}
+      {fromAssessmentId && isSignedIn && sourceAssessment.isLoading && !loadedPreviousCheck && (
+        <p role="status" className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          Loading answers from your earlier saved check…
+        </p>
+      )}
+      {fromAssessmentId && isSignedIn && sourceAssessment.isError && !loadedPreviousCheck && (
+        <Notice className="mt-6" title="Could not load that earlier saved check">
+          {describeError(sourceAssessment.error).message} You can try again or answer the questions below from
+          scratch.
+          <div className="mt-3">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => void sourceAssessment.refetch()}
+            >
+              Try again
+            </button>
+          </div>
+        </Notice>
+      )}
       {loadedPreviousCheck && (
         <Notice className="mt-6" tone="forest" title="Loaded from your earlier saved check">
           Edit any answer below, then select <strong>Check my requirements</strong> to see what changes. Your
@@ -932,8 +986,20 @@ function RequirementsCheck({
                   </button>
                 </div>
               </div>
+              {guided.error && (
+                <p
+                  role="alert"
+                  className="mb-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
+                  data-testid="status-start-document-error"
+                >
+                  {describeError(guided.error).message}
+                </p>
+              )}
               <AssessmentResultView
                 result={result.r}
+                canStartDocument={canStartDocument}
+                onStartDocument={onStartDocument}
+                startingDocumentId={guided.pending ? startingDocId : null}
                 // oxlint-disable-next-line react/no-unstable-nested-components -- a render function the result calls, not a component
                 questionAction={(field) => {
                   const target = richQuestionTarget(field);
@@ -990,7 +1056,7 @@ function RequirementsCheck({
           <h2 className="mb-2 font-semibold lg:sr-only">All steps</h2>
           <CheckerSteps steps={STEPS} step={step} stepsDone={progress.stepsDone} onPick={go} />
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
-            {isSignedIn && !ws.isLoading && !profile && (
+            {isSignedIn && !ws.isLoading && !ws.isError && !profile && (
               <Link
                 href="/workspace/profile"
                 className="btn btn-ghost btn-sm !h-auto !whitespace-normal py-2 text-left"

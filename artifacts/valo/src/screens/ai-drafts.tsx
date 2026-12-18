@@ -133,17 +133,18 @@ export function AIDraftCompose() {
     query: { enabled: !!fromDraft, queryKey: getGetCustomerAIDraftQueryKey(fromDraft), retry: false },
   });
   const [followUps, setFollowUps] = useState<string[]>([]);
-  const reopenedRef = useRef(false);
+  const reopenedIdRef = useRef<string | null>(null);
   useEffect(() => {
     const p = reopened.data;
-    if (reopenedRef.current || !p || p.status === "running") return;
-    reopenedRef.current = true;
+    if (!fromDraft || !p || p.status === "running" || reopenedIdRef.current === fromDraft) return;
+    reopenedIdRef.current = fromDraft;
     // The saved business name does not replace the name the reopened request was sent with.
     prefilledRef.current = true;
     const start = reopenedRequest(p);
     setTask(start.task);
     setFields(start.fields);
     setLines(start.lines);
+    setSelectedSaleId("");
     const financial = start.financial ?? emptyFinancial(start.task);
     setFinStart(financial);
     setFin(financial);
@@ -163,7 +164,7 @@ export function AIDraftCompose() {
         field?.focus();
       });
     }
-  }, [reopened.data]);
+  }, [fromDraft, reopened.data]);
 
   const hasUnsavedWork =
     create.isPending ||
@@ -183,9 +184,21 @@ export function AIDraftCompose() {
   function pickTask(t: CustomerAITask) {
     if (t === task) return;
     setTask(t);
-    setFin(emptyFinancial(t));
-    setFinStart(emptyFinancial(t));
-    setFinDirty(false);
+    const selectedSale = selectedSaleId
+      ? importableSales.find((item) => item.sale.id === selectedSaleId)?.sale
+      : undefined;
+    if (selectedSale) {
+      const imported = aiInputsFromSalesInvoice(selectedSale, salesBook.data?.payments ?? [], t);
+      setFields((current) => ({ ...current, ...imported.fields }));
+      setLines(imported.lines);
+      setFinStart(imported.financial);
+      setFin(imported.financial);
+      setFinDirty(true);
+    } else {
+      setFin(emptyFinancial(t));
+      setFinStart(emptyFinancial(t));
+      setFinDirty(false);
+    }
     setFinKey((k) => k + 1);
     keyRef.current = null;
   }
@@ -330,6 +343,17 @@ export function AIDraftCompose() {
             </Notice>
           );
         })()}
+
+      {fromDraft && reopened.isLoading && (
+        <Notice className="mt-8" tone="ink" title="Loading your previous draft inputs…">
+          Bringing back the details and notes from your earlier request.
+        </Notice>
+      )}
+      {fromDraft && reopened.isError && (
+        <Notice className="mt-8" tone="ochre" title="Earlier draft could not be loaded">
+          {describeError(reopened.error).message} You can still start a fresh draft below.
+        </Notice>
+      )}
 
       {followUps.length > 0 && (
         <Notice className="mt-8" title="Still needed before you ask again">
@@ -582,28 +606,44 @@ export function AIDraftCompose() {
                       data-testid={"checkbox-note-" + i}
                     />
                   </label>
-                  <textarea
-                    rows={2}
-                    className="field"
-                    aria-label={"Note " + (i + 1)}
-                    aria-invalid={l.text.length > 1000}
-                    value={l.text}
-                    placeholder={
-                      i === 0
-                        ? task === "business_proposal"
-                          ? "e.g. Proposed scope, timeline, and deliverables for Q3"
-                          : task === "payment_reminder"
-                            ? "e.g. Invoice INV-104 was due on 10 March; kindly confirm payment status"
-                            : task === "quotation"
-                              ? "e.g. Supply and installation valid for 14 days; 50% deposit on approval"
-                              : "e.g. Delivered 40 cartons on 3 March"
-                        : ""
-                    }
-                    onChange={(e) =>
-                      setLines(lines.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))
-                    }
-                    data-testid={"input-note-" + i}
-                  />
+                  <div className="min-w-0 flex-1">
+                    <textarea
+                      rows={2}
+                      className="field"
+                      aria-label={"Note " + (i + 1)}
+                      aria-invalid={l.text.length > 1000}
+                      value={l.text}
+                      placeholder={
+                        i === 0
+                          ? task === "business_proposal"
+                            ? "e.g. Proposed scope, timeline, and deliverables for Q3"
+                            : task === "payment_reminder"
+                              ? "e.g. Invoice INV-104 was due on 10 March; kindly confirm payment status"
+                              : task === "quotation"
+                                ? "e.g. Supply and installation valid for 14 days; 50% deposit on approval"
+                                : "e.g. Delivered 40 cartons on 3 March"
+                          : ""
+                      }
+                      onChange={(e) =>
+                        setLines(lines.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))
+                      }
+                      data-testid={"input-note-" + i}
+                    />
+                    {l.text.length > 0 && (
+                      <p
+                        className={cn(
+                          "mt-1 text-right font-mono text-[0.7rem] tabular-nums",
+                          l.text.length > 1000
+                            ? "text-destructive"
+                            : l.text.length > 850
+                              ? "text-[hsl(var(--ochre-foreground))]"
+                              : "text-muted-foreground",
+                        )}
+                      >
+                        {l.text.length}/1000
+                      </p>
+                    )}
+                  </div>
                   {lines.length > 1 && (
                     <button
                       type="button"

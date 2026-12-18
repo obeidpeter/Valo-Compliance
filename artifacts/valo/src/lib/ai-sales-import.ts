@@ -11,6 +11,7 @@ import { compileGuidedContent, emptyGuidedData } from "@workspace/valo-core/guid
 import { emptyFormData } from "@workspace/valo-core/guided-runtime-v2";
 import { GUIDED_SPECS_V2 } from "@workspace/valo-core/guided-specs-v2";
 import type { GuidedDataV2 } from "@workspace/valo-core/guided-v2";
+import { formatKobo } from "@workspace/valo-core/money";
 import { hasCashPayment, stationeryIssuerAddress } from "@workspace/valo-core/sales";
 
 export type AISalesImportResult = {
@@ -107,6 +108,7 @@ export function aiPreviewGuidedTemplate(task: CustomerAITask): AIGuidedTemplateI
 }
 
 const SKIPPED_NARRATIVE_IDS = new Set([
+  "draft-opening",
   "payment-timing",
   "payment-reconciliation",
   "financial-items-v1",
@@ -116,7 +118,20 @@ const SKIPPED_NARRATIVE_IDS = new Set([
 function extractNarrativeNotes(content: CanonicalDocument): string {
   const parts = content.blocks
     .filter((b) => b.type === "paragraph" && !SKIPPED_NARRATIVE_IDS.has(b.id) && b.text.trim())
-    .map((b) => b.text.trim());
+    .map((b) => {
+      const cleaned = b.text.trim().replace(/^#{1,4}\s+/, "");
+      const lines = cleaned.split("\n");
+      if (
+        lines.length >= 2 &&
+        lines[0]!.length <= 60 &&
+        !/[.:;!?]$/.test(lines[0]!.trim()) &&
+        !lines[1]!.trim()
+      ) {
+        return lines.slice(2).join("\n").trim() || cleaned;
+      }
+      return cleaned;
+    })
+    .filter(Boolean);
   return parts.join("\n\n").slice(0, 1200);
 }
 
@@ -181,6 +196,12 @@ export function aiPreviewToGuidedForm(
       v.invoiceAmountKobo = fi.amountDueKobo;
       v.paymentsKnown = "none";
     }
+    const extraReminderNotes: string[] = [];
+    if (fi?.disputedKobo && BigInt(fi.disputedKobo) > 0n) {
+      extraReminderNotes.push(`Disputed portion noted: ${formatKobo(BigInt(fi.disputedKobo))}.`);
+    }
+    if (narrativeNotes) extraReminderNotes.push(narrativeNotes);
+    if (extraReminderNotes.length) v.dispute = extraReminderNotes.join("\n\n").slice(0, 1200);
   } else {
     if (f.issueDate) v.issueDate = f.issueDate;
     if (templateId === "TPL-02") {
@@ -201,7 +222,24 @@ export function aiPreviewToGuidedForm(
     } else {
       v.discountMode = "none";
     }
-    if (narrativeNotes) v.notes = narrativeNotes;
+    const adjustmentNotes: string[] = [];
+    if (fi?.deliveryKobo && BigInt(fi.deliveryKobo) > 0n) {
+      adjustmentNotes.push(`Agreed delivery: ${formatKobo(BigInt(fi.deliveryKobo))}.`);
+    }
+    if (fi?.discountPercent?.trim() && v.discountMode === "none") {
+      adjustmentNotes.push(`Agreed discount percentage: ${fi.discountPercent.trim()}%.`);
+    }
+    if (fi?.taxPercent?.trim() && v.taxMode === "none") {
+      adjustmentNotes.push(
+        `User-specified tax percentage: ${fi.taxPercent.trim()}%` +
+          (fi.taxBaseKobo && BigInt(fi.taxBaseKobo) > 0n
+            ? ` on taxable base ${formatKobo(BigInt(fi.taxBaseKobo))}`
+            : "") +
+          ".",
+      );
+    }
+    if (narrativeNotes) adjustmentNotes.push(narrativeNotes);
+    if (adjustmentNotes.length) v.notes = adjustmentNotes.join("\n\n").slice(0, 1200);
     if (fi?.lines.length) {
       v1.tables.items = fi.lines.map((line) => ({
         description: line.description,

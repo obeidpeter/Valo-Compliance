@@ -28,6 +28,7 @@ import {
 export function AssessmentResultView({
   result,
   itemAction,
+  itemPanel,
   questionAction,
   onQuestion,
   canStartDocument,
@@ -36,6 +37,7 @@ export function AssessmentResultView({
 }: {
   result: AssessmentResult;
   itemAction?: (item: AssessmentItem) => ReactNode;
+  itemPanel?: ((item: AssessmentItem) => ReactNode) | undefined;
   questionAction?: ((field: string) => ReactNode) | undefined;
   /** Moves to one of the check's questions that the result lists as still unanswered. */
   onQuestion?: ((field: string) => void) | undefined;
@@ -120,6 +122,7 @@ export function AssessmentResultView({
                   key={it.ruleId}
                   item={it}
                   action={itemAction?.(it)}
+                  panel={itemPanel?.(it)}
                   questionAction={questionAction}
                   documents={documentsFor(it.relatedTemplateIds, documents.released)}
                   canStartDocument={canStartDocument}
@@ -211,6 +214,7 @@ export function AssessmentResultView({
 function Item({
   item,
   action,
+  panel,
   questionAction,
   documents,
   canStartDocument,
@@ -219,6 +223,7 @@ function Item({
 }: {
   item: AssessmentItem;
   action?: ReactNode;
+  panel?: ReactNode;
   questionAction?: ((field: string) => ReactNode) | undefined;
   documents: PublicItem[];
   canStartDocument?: ((document: PublicItem) => boolean) | undefined;
@@ -393,6 +398,7 @@ function Item({
           ))}
         </ul>
       )}
+      {panel && <div className="border-t border-border bg-sidebar/30 p-5">{panel}</div>}
     </li>
   );
 }
