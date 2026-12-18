@@ -2011,7 +2011,7 @@ test("the privacy page shows each activity of the processing inventory, what the
       assert.ok(words.includes(said), `${activity.id}: ${said}`);
   for (const said of [
     notice.draft,
-    `Version ${notice.version.slice(0, 12)}`,
+    `Document reference ${notice.version.slice(0, 12)}`,
     notice.optional.intro,
     notice.optional.marketing.text,
     notice.services.unverified,
