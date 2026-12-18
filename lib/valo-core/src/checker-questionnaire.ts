@@ -43,6 +43,8 @@ export type QuestionKind =
 export interface Choice {
   readonly value: string;
   readonly label: string;
+  /** Optional plain-language explanation shown under the choice on the check screen. */
+  readonly description?: string;
 }
 
 export interface CheckerQuestion {
@@ -188,13 +190,33 @@ export const CHECKER_QUESTIONNAIRE: readonly CheckerStep[] = [
         answer: "legalForm",
         kind: "choice",
         label: "How is the business set up?",
-        hint: "For example: Business Name (sole trader or partnership), Private Limited Company (Ltd), or Unregistered.",
+        hint: "Choose how the business is run today. You will say whether it is registered with CAC in the next question.",
         choices: [
-          { value: "sole_proprietor", label: "Sole proprietor" },
-          { value: "partnership", label: "Partnership" },
-          { value: "limited_company", label: "Limited company" },
-          { value: "incorporated_trustees", label: "Incorporated trustees" },
-          { value: "company_limited_by_guarantee", label: "Company limited by guarantee" },
+          {
+            value: "sole_proprietor",
+            label: "Sole proprietor",
+            description: "One owner trading in their own name or under a CAC Business Name",
+          },
+          {
+            value: "partnership",
+            label: "Partnership",
+            description: "Two or more owners running the business together",
+          },
+          {
+            value: "limited_company",
+            label: "Limited company",
+            description: "A company registered with CAC as Ltd or PLC",
+          },
+          {
+            value: "incorporated_trustees",
+            label: "Incorporated trustees",
+            description: "An NGO, association, club, or religious body",
+          },
+          {
+            value: "company_limited_by_guarantee",
+            label: "Company limited by guarantee",
+            description: "A non-profit company with guarantors instead of shareholders",
+          },
         ],
         notAnswered: KNOWN_OR_SKIPPED,
       },
@@ -231,6 +253,7 @@ export const CHECKER_QUESTIONNAIRE: readonly CheckerStep[] = [
         answer: "manufacturing",
         kind: "choice",
         label: "Do you manufacture or process goods?",
+        hint: "For example: baking, bottling, repackaging, sewing, carpentry, or mixing skincare products.",
         choices: yesNo,
         notAnswered: KNOWN_OR_SKIPPED,
       },
@@ -238,6 +261,7 @@ export const CHECKER_QUESTIONNAIRE: readonly CheckerStep[] = [
         answer: "importing",
         kind: "choice",
         label: "Do you import goods into Nigeria?",
+        hint: "Bringing finished products or raw materials into Nigeria from abroad for sale or production.",
         choices: yesNo,
         notAnswered: KNOWN_OR_SKIPPED,
       },
@@ -300,13 +324,14 @@ export const CHECKER_QUESTIONNAIRE: readonly CheckerStep[] = [
         answer: "employees",
         kind: "count",
         label: "How many people work in the business?",
+        hint: "Include full-time, part-time, and paid family staff. Enter 0 if you work on your own.",
         notAnswered: NOT_ANSWERED,
       },
       {
         answer: "turnoverBand",
         kind: "choice",
         label: "Roughly, what is the business's turnover?",
-        hint: "Turnover is the total of the business's sales over a period.",
+        hint: "Total sales in a year before subtracting expenses. Choose “I do not know” if you are just starting.",
         choices: [
           { value: "under_5m", label: "Under ₦5 million" },
           { value: "5m_to_25m", label: "₦5 million to under ₦25 million" },
@@ -586,11 +611,13 @@ const businessNameQuestions: readonly RuleQuestion[] = [
     key: "hasPlaceOfBusinessInNigeria",
     kind: "flag",
     label: "Does this operator have a place of business in Nigeria?",
+    hint: "Includes a shop, stall, office, workshop, warehouse, or home address in Nigeria where you run the business.",
   },
   {
     key: "carryingOnBusiness",
     kind: "flag",
     label: "Is business being carried on under the name?",
+    hint: "Choose Yes if you actively trade, advertise, invoice, or take orders using this name.",
   },
   {
     key: "businessNameRegistered",
@@ -885,6 +912,7 @@ const privacyQuestions: readonly RuleQuestion[] = [
     key: "controllerRole",
     kind: "choice",
     label: "Who decides why and how that information is used?",
+    hint: "Most shops and SMEs collecting customer or staff details for their own business make those decisions themselves.",
     choices: [
       { value: "controller", label: "We make those decisions" },
       { value: "processor_only", label: "We act only on another organisation’s instructions" },

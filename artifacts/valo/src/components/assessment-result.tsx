@@ -1,6 +1,14 @@
 import { OperationalAids } from "./operational-aids";
 import { useState, type ReactNode } from "react";
-import { ChevronDown, ExternalLink, Quote } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronDown,
+  ExternalLink,
+  HelpCircle,
+  MinusCircle,
+  Quote,
+} from "lucide-react";
 import type { AssessmentItem, AssessmentResult, PublicItem } from "@workspace/api-client-react";
 import { Notice } from "@/components/states";
 import { SiteLinkTo } from "@/components/site-link";
@@ -24,6 +32,13 @@ import {
   ResultDocumentsUnavailable,
   useResultDocuments,
 } from "./result-documents";
+
+const GROUP_ICONS: Record<string, typeof CheckCircle2> = {
+  "Likely relevant": CheckCircle2,
+  "May apply": AlertCircle,
+  "More information needed": HelpCircle,
+  "Not indicated by these answers": MinusCircle,
+};
 
 export function AssessmentResultView({
   result,
@@ -103,36 +118,46 @@ export function AssessmentResultView({
                 Browse official sources
               </SiteLinkTo>
             )}
-            , or ask a qualified adviser.
+            , or{" "}
+            <SiteLinkTo href="/services" className="font-medium text-primary underline underline-offset-4">
+              ask a qualified adviser
+            </SiteLinkTo>
+            .
           </p>
         </div>
       ) : (
-        groups.map((g) => (
-          <section key={g.label} aria-label={g.label}>
-            <div className="mb-3 flex items-center gap-3 border-b border-border pb-3">
-              <span className={cn("pill", RESULT_TONES[g.label] ?? "pill-ink")}>
-                <span className="dot" />
-                {g.label}
-              </span>
-              <span className="text-xs text-muted-foreground">{g.items.length}</span>
-            </div>
-            <ul className="grid gap-3">
-              {g.items.map((it) => (
-                <Item
-                  key={it.ruleId}
-                  item={it}
-                  action={itemAction?.(it)}
-                  panel={itemPanel?.(it)}
-                  questionAction={questionAction}
-                  documents={documentsFor(it.relatedTemplateIds, documents.released)}
-                  canStartDocument={canStartDocument}
-                  onStartDocument={onStartDocument}
-                  startingDocumentId={startingDocumentId}
-                />
-              ))}
-            </ul>
-          </section>
-        ))
+        groups.map((g) => {
+          const Icon = GROUP_ICONS[g.label];
+          const isMoreInfo = g.label === "More information needed";
+          return (
+            <section key={g.label} aria-label={g.label}>
+              <div className="mb-3 flex items-center gap-3 border-b border-border pb-3">
+                <span
+                  className={cn("pill", RESULT_TONES[g.label] ?? "pill-ink", isMoreInfo && "!border-dashed")}
+                >
+                  {Icon ? <Icon className="h-3.5 w-3.5" aria-hidden="true" /> : <span className="dot" />}
+                  {g.label}
+                </span>
+                <span className="text-xs text-muted-foreground">{g.items.length}</span>
+              </div>
+              <ul className="grid gap-3">
+                {g.items.map((it) => (
+                  <Item
+                    key={it.ruleId}
+                    item={it}
+                    action={itemAction?.(it)}
+                    panel={itemPanel?.(it)}
+                    questionAction={questionAction}
+                    documents={documentsFor(it.relatedTemplateIds, documents.released)}
+                    canStartDocument={canStartDocument}
+                    onStartDocument={onStartDocument}
+                    startingDocumentId={startingDocumentId}
+                  />
+                ))}
+              </ul>
+            </section>
+          );
+        })
       )}
 
       {(result.unanswered.length > 0 || gaps.length > 0) && (
@@ -146,7 +171,7 @@ export function AssessmentResultView({
                     {onQuestion ? (
                       <button
                         type="button"
-                        className="pill pill-ink underline-offset-2 hover:underline"
+                        className="pill pill-ink min-h-10 underline-offset-2 hover:underline sm:min-h-0"
                         aria-label={`Answer ${factLabel(u)}`}
                         onClick={() => onQuestion(u)}
                       >
@@ -365,14 +390,20 @@ function Item({
         {item.sources.length > 0 && (
           <button
             type="button"
-            className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary"
+            className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-left text-sm font-medium text-primary hover:underline underline-offset-4 sm:min-h-9"
             aria-expanded={open}
             onClick={() => setOpen((o) => !o)}
             data-testid={"button-sources-" + item.ruleId}
           >
-            {open ? "Hide" : "Show"} {item.sources.length} source{item.sources.length > 1 ? "s" : ""}
+            <span>
+              {open ? "Hide" : "Show"} {item.sources.length} source{item.sources.length > 1 ? "s" : ""}
+              {!open && item.sources[0]?.title ? ` — ${item.sources[0].title}` : ""}
+            </span>
             <span className="sr-only"> for {item.title}</span>
-            <ChevronDown aria-hidden className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
+            <ChevronDown
+              aria-hidden
+              className={cn("h-4 w-4 shrink-0 transition-transform", open && "rotate-180")}
+            />
           </button>
         )}
       </div>

@@ -135,11 +135,11 @@ export default function WorkspaceHome() {
       },
       {
         id: "sales",
-        label: "Add a customer or invoice in Sales Book",
+        label: "Add a customer or invoice in Sales and contacts",
         detail: "Track unpaid balances, receipts, expenses, and customer statements.",
         done: Boolean(ws.data?.hasBusinessRecords),
         href: "/workspace/sales",
-        action: "Open Sales Book",
+        action: "Open Sales and contacts",
       },
     ],
     [assessments.data?.length, documents, hasStationery, profile, setLocation, ws.data?.hasBusinessRecords],
@@ -195,14 +195,6 @@ export default function WorkspaceHome() {
       {ws.isSuccess && <CorrectionNotices />}
       {ws.isSuccess && <EditionNotices />}
       {ws.isSuccess && <RuleNotices />}
-      {ws.isSuccess && (
-        <SalesOverview
-          active={!!ws.data.hasBusinessRecords}
-          recent={documentsQuery.data?.[0]}
-          deadline={datedOpenTasks[0]}
-        />
-      )}
-
       {attentionItems.length > 0 && (
         <section
           className="mt-8 border-y border-border py-5 sm:py-6"
@@ -248,6 +240,14 @@ export default function WorkspaceHome() {
             ))}
           </ul>
         </section>
+      )}
+
+      {ws.isSuccess && (
+        <SalesOverview
+          active={!!ws.data.hasBusinessRecords}
+          recent={documentsQuery.data?.[0]}
+          deadline={datedOpenTasks[0]}
+        />
       )}
 
       {showStarterMap && (
@@ -530,11 +530,11 @@ export default function WorkspaceHome() {
                   Open tasks
                 </h2>
                 {openTasks.isSuccess && (
-                  <span
-                    className="font-mono text-xs text-muted-foreground"
-                    data-testid="text-home-open-tasks"
-                  >
-                    {formatCount(openTaskCount)} open
+                  <span className="font-mono text-xs text-muted-foreground">
+                    <span data-testid="text-home-open-tasks">{formatCount(openTaskCount)} open</span>
+                    {openTasks.data.total > openTaskCount && (
+                      <> · {formatCount(openTasks.data.total - openTaskCount)} done</>
+                    )}
                   </span>
                 )}
               </div>
@@ -601,7 +601,7 @@ export default function WorkspaceHome() {
                   <UserRound className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
                   <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
                     No business profile yet. It fills in the requirements check for you. Every question
-                    accepts "unknown".
+                    accepts &ldquo;I do not know&rdquo;.
                   </p>
                 </div>
               )}

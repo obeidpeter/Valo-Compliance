@@ -7,6 +7,7 @@ export type CheckerHandoff = {
   facts: RichCheckerFacts;
   skipped: string[];
   amountText: string;
+  returnStep?: number;
 };
 
 type StoredHandoff = CheckerHandoff & { v: 1; savedAt: number };
@@ -77,6 +78,11 @@ function parseHandoffFrom(storage: StorageLike, now: number): CheckerHandoff | "
       facts: parsed.facts,
       skipped: parsed.skipped.filter((k): k is string => typeof k === "string"),
       amountText: parsed.amountText,
+      ...(typeof parsed.returnStep === "number" &&
+      Number.isInteger(parsed.returnStep) &&
+      parsed.returnStep >= 0
+        ? { returnStep: parsed.returnStep }
+        : {}),
     };
   } catch {
     clearCheckerHandoff(storage);

@@ -1,5 +1,10 @@
 import type { CheckerFacts, RichCheckerFacts as RichFactGroups } from "@workspace/api-client-react";
-import { RULE_STEPS } from "@workspace/valo-core/checker-questionnaire";
+import {
+  NAMING_QUESTIONS,
+  PARTNER_QUESTIONS,
+  RULE_QUESTIONS,
+  RULE_STEPS,
+} from "@workspace/valo-core/checker-questionnaire";
 
 export const ANSWER_STATES = ["unknown", "unanswered", "not_applicable"] as const;
 export type AnswerState = (typeof ANSWER_STATES)[number];
@@ -77,9 +82,28 @@ export function humaniseFact(key: string): string {
     .replace(/^./, (c) => c.toUpperCase());
 }
 
+const RULE_QUESTION_LABELS = new Map<string, string>([
+  ...Object.entries(RULE_QUESTIONS).flatMap(([family, list]) =>
+    list.map((q) => [`${family}.${q.key}`, q.label.replace(/\?$/, "")] as const),
+  ),
+  ...NAMING_QUESTIONS.map(
+    (q) => [`businessName.namingAssessment.${q.key}`, q.label.replace(/\?$/, "")] as const,
+  ),
+  ...PARTNER_QUESTIONS.map((q) => [`partner.${q.key}`, q.label.replace(/\?$/, "")] as const),
+]);
+
 export function richFactLabel(path: string): string {
   if (path === "rich") return "Additional answers";
-  const parts = path.replace(/^rich\./, "").split(".");
+  const stripped = path.replace(/^rich\./, "");
+  const parts = stripped.split(".");
+  const section = parts[0] as RichSection | undefined;
+  const sectionTitle = section && section in SECTION_LABELS ? SECTION_LABELS[section] : null;
+  const directLabel = RULE_QUESTION_LABELS.get(stripped);
+  if (directLabel) return sectionTitle ? `${sectionTitle} · ${directLabel}` : directLabel;
+  if (parts[0] === "businessName" && parts[1] === "partners" && /^\d+$/.test(parts[2] ?? "") && parts[3]) {
+    const partnerLabel = RULE_QUESTION_LABELS.get(`partner.${parts[3]}`);
+    if (partnerLabel) return `Business name · Partner ${Number(parts[2]) + 1} · ${partnerLabel}`;
+  }
   return parts
     .map((part) =>
       /^\d+$/.test(part)

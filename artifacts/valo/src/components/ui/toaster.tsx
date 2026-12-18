@@ -35,16 +35,9 @@ export function Toaster() {
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Tab") return;
-      // Only dismiss on Tab when the newly focused control overlaps the toast viewport (preserving
-      // WCAG 2.2 Focus Not Obscured without prematurely wiping confirmation/error toasts).
+      // After the key has moved focus, dismiss unless the focus landed in the message itself.
       window.setTimeout(() => {
-        const vp = viewport.current;
-        const active = document.activeElement;
-        if (!vp || !(active instanceof HTMLElement) || vp.contains(active)) return;
-        const vr = vp.getBoundingClientRect();
-        const ar = active.getBoundingClientRect();
-        const overlaps = ar.bottom > vr.top && ar.top < vr.bottom && ar.right > vr.left && ar.left < vr.right;
-        if (overlaps) close.current();
+        if (!viewport.current?.contains(document.activeElement)) close.current();
       });
     };
     place();

@@ -6,6 +6,7 @@ import {
   type QuestionGroupId,
 } from "@workspace/valo-core/checker-questionnaire";
 import { AnswerOr, Choice, ListOr, PickOrList, type Change } from "@/components/checker-controls";
+import { basePath } from "@/lib/env";
 import type { Marker } from "@/lib/checker";
 import { koboToNaira } from "@/lib/naira-text";
 import { cn } from "@/lib/utils";
@@ -119,7 +120,16 @@ function QuestionOrNote({ question, context }: { question: CheckerQuestion; cont
           <p className="max-w-prose leading-relaxed text-muted-foreground">
             Choose “I do not know” if you are unsure, or “Skip for now” to leave a question open. Valo keeps
             both answers separate from “No”. Where “Not applicable” is offered, it skips follow-up questions
-            that do not fit your business.
+            that do not fit your business.{" "}
+            <a
+              href={basePath + "/glossary"}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-primary underline underline-offset-4"
+            >
+              Open business glossary
+            </a>
+            .
           </p>
         </details>
       )}

@@ -265,6 +265,9 @@ export default function RemindersPage() {
                     )}
                     {exportingIcs ? "Preparing calendar…" : "Download calendar alerts (.ics)"}
                   </button>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Includes all open tasks with a due date (confirmed and unconfirmed).
+                  </p>
                   {exportIcsError && (
                     <p role="alert" className="mt-2 text-xs text-destructive">
                       {exportIcsError}
@@ -273,7 +276,7 @@ export default function RemindersPage() {
                 </div>
               )}
 
-              <label className="flex cursor-pointer items-center justify-between gap-4">
+              <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 py-1">
                 <span>
                   <span className="block font-medium">Send email reminders before a task is due</span>
                   <span className="text-sm text-muted-foreground">
@@ -311,7 +314,7 @@ export default function RemindersPage() {
                       <label
                         key={o}
                         className={cn(
-                          "cursor-pointer rounded-full border px-3.5 py-2 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring",
+                          "inline-flex min-h-11 cursor-pointer items-center rounded-full border px-3.5 py-2 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring sm:min-h-10",
                           on
                             ? "border-primary bg-primary text-primary-foreground"
                             : "border-input hover:bg-secondary",

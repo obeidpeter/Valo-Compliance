@@ -3,7 +3,7 @@ import { Plus, X } from "lucide-react";
 import { ANSWER_OPTIONS, MARKER_LABEL, isMarker, valueLabel, type Marker } from "@/lib/checker";
 import { cn } from "@/lib/utils";
 
-export type Opt = { value: string; label: string };
+export type Opt = { value: string; label: string; description?: string };
 export const opts = (vals: string[]): Opt[] => vals.map((v) => ({ value: v, label: valueLabel(v) }));
 /** A question's answers without the three ways of not answering, which every question lists last. */
 export const known = (vals: string[]): Opt[] => opts(vals.filter((v) => !isMarker(v)));
@@ -41,7 +41,7 @@ function Markers({
           <label
             key={k}
             className={cn(
-              "cursor-pointer rounded-full border px-3.5 py-2 text-sm transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+              "inline-flex min-h-11 cursor-pointer items-center rounded-full border px-3.5 py-2 text-sm transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring sm:min-h-10",
               on
                 ? "border-primary bg-primary text-primary-foreground"
                 : "border-dashed border-input text-muted-foreground hover:bg-secondary",
@@ -88,44 +88,102 @@ export function Choice({
   inputId?: string;
 }) {
   const choose = onChange as Change<string>;
+  const hasDescriptions = options.some((o) => Boolean(o.description));
   return (
     <fieldset>
       <legend className="label text-base">{label}</legend>
       {hint && <p className="hint !mt-0 mb-2">{hint}</p>}
-      <div className="flex flex-wrap gap-2">
-        {options.map((o, index) => {
-          const on = value === o.value;
-          return (
-            <label
-              key={o.value}
-              className={cn(
-                "cursor-pointer rounded-full border px-3.5 py-2 text-sm transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
-                on ? "border-primary bg-primary text-primary-foreground" : "border-input hover:bg-secondary",
-              )}
-            >
-              <input
-                type="radio"
-                className="sr-only"
+      {hasDescriptions ? (
+        <>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {options.map((o, index) => {
+              const on = value === o.value;
+              return (
+                <label
+                  key={o.value}
+                  className={cn(
+                    "flex min-h-12 cursor-pointer flex-col justify-center rounded-xl border px-4 py-3 text-sm transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                    on
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-input bg-card hover:bg-secondary",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    className="sr-only"
+                    name={name}
+                    value={o.value}
+                    checked={on}
+                    onChange={() => choose(o.value)}
+                    data-testid={"radio-" + name + "-" + o.value}
+                    {...(index === 0 && inputId ? { id: inputId } : {})}
+                  />
+                  <span className="font-medium leading-snug">{o.label}</span>
+                  {o.description && (
+                    <span
+                      className={cn(
+                        "mt-0.5 text-xs leading-relaxed",
+                        on ? "text-primary-foreground/90" : "text-muted-foreground",
+                      )}
+                    >
+                      {o.description}
+                    </span>
+                  )}
+                </label>
+              );
+            })}
+          </div>
+          {markers.length > 0 && (
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <Markers
                 name={name}
-                value={o.value}
-                checked={on}
-                onChange={() => choose(o.value)}
-                data-testid={"radio-" + name + "-" + o.value}
-                {...(index === 0 && inputId ? { id: inputId } : {})}
+                group={name}
+                value={value}
+                skipped={skipped}
+                markers={markers}
+                onChange={choose}
               />
-              {o.label}
-            </label>
-          );
-        })}
-        <Markers
-          name={name}
-          group={name}
-          value={value}
-          skipped={skipped}
-          markers={markers}
-          onChange={choose}
-        />
-      </div>
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {options.map((o, index) => {
+            const on = value === o.value;
+            return (
+              <label
+                key={o.value}
+                className={cn(
+                  "inline-flex min-h-11 cursor-pointer items-center rounded-full border px-3.5 py-2 text-sm transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring sm:min-h-10",
+                  on
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-input hover:bg-secondary",
+                )}
+              >
+                <input
+                  type="radio"
+                  className="sr-only"
+                  name={name}
+                  value={o.value}
+                  checked={on}
+                  onChange={() => choose(o.value)}
+                  data-testid={"radio-" + name + "-" + o.value}
+                  {...(index === 0 && inputId ? { id: inputId } : {})}
+                />
+                {o.label}
+              </label>
+            );
+          })}
+          <Markers
+            name={name}
+            group={name}
+            value={value}
+            skipped={skipped}
+            markers={markers}
+            onChange={choose}
+          />
+        </div>
+      )}
     </fieldset>
   );
 }
@@ -301,7 +359,7 @@ export function ChecksOr({
             <label
               key={o.value}
               className={cn(
-                "cursor-pointer rounded-full border px-3.5 py-2 text-sm transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                "inline-flex min-h-11 cursor-pointer items-center rounded-full border px-3.5 py-2 text-sm transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring sm:min-h-10",
                 on ? "border-primary bg-primary text-primary-foreground" : "border-input hover:bg-secondary",
               )}
             >
@@ -386,7 +444,7 @@ export function PickOrList({
             <label
               key={o.value}
               className={cn(
-                "cursor-pointer rounded-full border px-3.5 py-2 text-sm transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60",
+                "inline-flex min-h-11 cursor-pointer items-center rounded-full border px-3.5 py-2 text-sm transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 sm:min-h-10",
                 on ? "border-primary bg-primary text-primary-foreground" : "border-input hover:bg-secondary",
               )}
             >

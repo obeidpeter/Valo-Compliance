@@ -65,7 +65,7 @@ import {
   stepOf,
   factLabel,
 } from "@/lib/checker";
-import { nairaToKobo, koboToNaira } from "@/lib/naira-text";
+import { parsePastedNairaToKobo, koboToNaira } from "@/lib/naira-text";
 import { live } from "@/lib/query-options";
 import { lagosToday } from "@/lib/format";
 import { followedResult } from "@/lib/recheck";
@@ -279,13 +279,17 @@ function RequirementsCheck({
     setFacts(handoff.facts);
     setSkipped(new Set(handoff.skipped));
     setAmountText(handoff.amountText);
-    const k = nairaToKobo(handoff.amountText);
+    const k = parsePastedNairaToKobo(handoff.amountText);
     setAmountError(handoff.amountText.trim() && !k ? "Use digits, with up to two decimal places." : null);
     setOwn(true);
     setFilledIn(false);
     setPendingHandoff(null);
     clearCheckerHandoff();
-    show(REVIEW);
+    const targetStep =
+      typeof handoff.returnStep === "number" && handoff.returnStep >= 0 && handoff.returnStep <= REVIEW
+        ? handoff.returnStep
+        : REVIEW;
+    show(targetStep);
   }
 
   function dismissHandoff() {
@@ -294,7 +298,7 @@ function RequirementsCheck({
   }
 
   function stashForAuth(destination: string) {
-    if (!stashCheckerHandoff({ facts, skipped: [...skipped], amountText })) {
+    if (!stashCheckerHandoff({ facts, skipped: [...skipped], amountText, returnStep: step })) {
       setContinueWithoutAnswers(destination);
       return;
     }
@@ -302,26 +306,29 @@ function RequirementsCheck({
     navigate(destination);
   }
 
-  const fillIn = useCallback(() => {
-    if (!profile) return;
-    setFacts((current) => ({
-      ...factsFromProfile(profile),
-      ...(current.rich ? { factsVersion: current.factsVersion, rich: current.rich } : {}),
-    }));
-    setSkipped(new Set());
-    setOwn(false);
-    setAmountText("");
-    setAmountError(null);
-    setFilledIn(true);
-    setStep(0);
-  }, [profile]);
+  const fillIn = useCallback(
+    (targetStep = 0) => {
+      if (!profile) return;
+      setFacts((current) => ({
+        ...factsFromProfile(profile),
+        ...(current.rich ? { factsVersion: current.factsVersion, rich: current.rich } : {}),
+      }));
+      setSkipped(new Set());
+      setOwn(false);
+      setAmountText("");
+      setAmountError(null);
+      setFilledIn(true);
+      setStep(targetStep);
+    },
+    [profile],
+  );
 
   useEffect(() => {
     if (!autoPrefillRequested || autoPrefilled.current || !profile || own || filledIn || fromAssessmentId)
       return;
     autoPrefilled.current = true;
-    fillIn();
-  }, [autoPrefillRequested, fromAssessmentId, profile, own, filledIn, fillIn]);
+    fillIn(follows ? REVIEW : 0);
+  }, [autoPrefillRequested, follows, fromAssessmentId, profile, own, filledIn, fillIn]);
 
   useEffect(() => {
     if (
@@ -467,7 +474,7 @@ function RequirementsCheck({
       error: amountError,
       onChange: (text) => {
         setAmountText(text);
-        const kobo = nairaToKobo(text);
+        const kobo = parsePastedNairaToKobo(text);
         setAmountError(text.trim() && !kobo ? "Use digits, with up to two decimal places." : null);
         set("turnoverAmountKobo", kobo);
       },
@@ -485,7 +492,7 @@ function RequirementsCheck({
           showQuestions ? (
             <button
               type="button"
-              className={DOCK_BUTTON + " btn-ink"}
+              className={DOCK_BUTTON + " btn-primary"}
               onClick={() => (step === REVIEW ? run() : go(step + 1))}
               disabled={step === REVIEW ? runDisabled : nextDisabled}
               data-testid="button-dock-step"
@@ -815,10 +822,25 @@ function RequirementsCheck({
             </p>
             <a
               href="#checker-steps"
-              className="rounded-sm px-1 py-2 text-sm font-medium text-primary underline underline-offset-4 lg:hidden"
+              className="inline-flex min-h-11 items-center rounded-sm px-1 text-sm font-medium text-primary underline underline-offset-4 lg:hidden"
             >
               All steps
             </a>
+          </div>
+          <div className="mt-2 grid grid-cols-6 gap-1 lg:hidden" aria-hidden="true">
+            {STEPS.map((name, idx) => (
+              <span
+                key={name}
+                className={cn(
+                  "h-1.5 rounded-full transition-colors",
+                  idx === step
+                    ? "bg-primary"
+                    : progress.stepsDone[idx] || idx < step
+                      ? "bg-primary/45"
+                      : "bg-secondary",
+                )}
+              />
+            ))}
           </div>
           <h2 className="font-display mt-2 text-2xl sm:text-3xl">{STEPS[step]}</h2>
           <p className="mt-1 text-sm text-muted-foreground" data-testid="status-checker-progress">
@@ -1027,7 +1049,16 @@ function RequirementsCheck({
                     </button>
                   );
                 }}
-                onQuestion={(field) => go(stepOf(field), field)}
+                onQuestion={(field) => {
+                  const target = richQuestionTarget(field);
+                  if (target && !families.has(target.section)) {
+                    document
+                      .getElementById("rule-" + target.section + "-sign-in")
+                      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    return;
+                  }
+                  go(target?.step ?? stepOf(field), field);
+                }}
               />
               {isSignedIn ? (
                 <SavePanel
