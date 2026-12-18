@@ -488,7 +488,7 @@ test(
                 "select current_setting('search_path') as path, current_setting('statement_timeout') as timeout",
               )
             ).rows[0],
-            { path: "public, pg_temp", timeout: "0" },
+            { path: "public, pg_temp", timeout: "15s" },
           );
         } finally {
           client.release();

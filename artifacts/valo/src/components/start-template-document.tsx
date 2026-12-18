@@ -1,20 +1,10 @@
 import { ClipboardList } from "lucide-react";
-import { GUIDED_TEMPLATE_IDS, type GuidedTemplateId } from "@workspace/valo-core/guided";
-import { GUIDED_SPECS_V1 } from "@workspace/valo-core/guided-specs";
 import { describeError } from "@/lib/describe-error";
 import { basePath } from "@/lib/env";
+import { guidedTemplateFor } from "@/lib/guided-template-lookup";
 import { useStartGuided } from "@/hooks/use-start-guided";
 
-/**
- * The document a template's page can start with its questions, if any: by the template's own ID for a
- * reviewed release, or by its registered title for a staff-library edition, which is filed under it.
- */
-export function guidedTemplateFor(templateId: string, title: string): GuidedTemplateId | null {
-  const byId = GUIDED_TEMPLATE_IDS.find((id) => id === templateId);
-  if (byId) return byId;
-  const named = title.trim().toLowerCase();
-  return GUIDED_TEMPLATE_IDS.find((id) => GUIDED_SPECS_V1[id].title.toLowerCase() === named) ?? null;
-}
+export { guidedTemplateFor } from "@/lib/guided-template-lookup";
 
 /**
  * On a template's page, for a signed-in reader who may use it, the button that starts its document as

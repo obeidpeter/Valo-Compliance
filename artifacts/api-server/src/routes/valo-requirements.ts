@@ -34,6 +34,7 @@ async function checkerQuota(res: Response, subject: string): Promise<boolean> {
   res.set("Retry-After", String(quota.retryAfter));
   res.status(429).json({
     code: "CHECKER_RATE_LIMIT",
+    retryAfter: quota.retryAfter,
     error:
       "Too many checks in a short time. Your answers are still on this page. Wait a moment and try again.",
   });

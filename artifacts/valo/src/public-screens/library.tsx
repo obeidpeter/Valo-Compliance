@@ -615,26 +615,28 @@ export function Library({
                 {downloadError}
               </p>
             )}
-            <div className="mt-6 flex justify-between">
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                disabled={page <= 1}
-                onClick={() => go({ page: page - 1 })}
-                data-testid="button-prev"
-              >
-                Previous
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                disabled={!hasMore}
-                onClick={() => go({ page: page + 1 })}
-                data-testid="button-next"
-              >
-                Next
-              </button>
-            </div>
+            {(page > 1 || hasMore) && (
+              <div className="mt-6 flex justify-between">
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  disabled={page <= 1}
+                  onClick={() => go({ page: page - 1 })}
+                  data-testid="button-prev"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  disabled={!hasMore}
+                  onClick={() => go({ page: page + 1 })}
+                  data-testid="button-next"
+                >
+                  Next
+                </button>
+              </div>
+            )}
           </>
         ) : (
           <div className="grid gap-4">

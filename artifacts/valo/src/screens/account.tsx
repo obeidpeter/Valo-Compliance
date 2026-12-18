@@ -17,7 +17,6 @@ import { describeError } from "@/lib/describe-error";
 import { formatDateTime } from "@/lib/format";
 import { resolveIdempotencyKey, type IdempotencySlot } from "@/lib/idempotency";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
-import { PurchaseHistoryPage } from "./purchase-history";
 import { PRIVACY_KIND_WORDS } from "@/lib/privacy-words";
 import { PrivacyCases } from "@/components/privacy-cases";
 import { getListPrivacyCasesQueryKey } from "@workspace/api-client-react";
@@ -361,8 +360,4 @@ export function PrivacyPage() {
       />
     </div>
   );
-}
-
-export function PurchasesPage() {
-  return <PurchaseHistoryPage />;
 }

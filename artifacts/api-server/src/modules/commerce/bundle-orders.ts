@@ -3,7 +3,7 @@ import { db, valoBundles, valoPrices, type DbTransaction as Tx } from "@workspac
 import { liveLibraryTemplates } from "../manual-library";
 import { ValoProblem } from "../../platform/valo-problem";
 import { allows } from "../../platform/profile-capabilities";
-import { premiumEditions, type PremiumEdition } from "./premium-editions";
+import type { PremiumEdition } from "./premium-editions";
 import { enrichPublicBundleOffers, type PublicBundleOffer } from "./bundles";
 
 export { enrichPublicBundleOffers, type PublicBundleOffer } from "./bundles";
@@ -168,9 +168,20 @@ export async function bundleForOrder(tx: Tx, bundleId: string) {
     throw new ValoProblem(409, BUNDLE_UNAVAILABLE);
   const templates = await saleableTemplates(tx, version.id);
   if (!templates) throw new ValoProblem(409, BUNDLE_TEMPLATE_UNAVAILABLE);
+  // Lock and verify every edition in one query instead of N sequential round-trips.
+  const editionList = sql.join(
+    templates.map((template) => sql`${template.edition}::uuid`),
+    sql`, `,
+  );
+  const { rows: verifiedEditions } = await tx.execute<PremiumEdition>(
+    sql`select v.edition, coalesce((to_jsonb(v) ->> 'held')::boolean, false) as held
+        from unnest(array[${editionList}]) as wanted(id)
+        cross join lateral public.valo_live_manual_premium_versions(wanted.id) v`,
+  );
+  const verifiedById = new Map(verifiedEditions.map((row) => [row.edition, row]));
   for (const template of templates) {
-    const { rows } = await tx.execute<PremiumEdition>(premiumEditions(template.edition));
-    if (!rows[0] || rows[0].held) throw new ValoProblem(409, BUNDLE_TEMPLATE_UNAVAILABLE);
+    const edition = verifiedById.get(template.edition);
+    if (!edition || edition.held) throw new ValoProblem(409, BUNDLE_TEMPLATE_UNAVAILABLE);
   }
   return { version, templates };
 }

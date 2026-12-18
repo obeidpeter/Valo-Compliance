@@ -46,7 +46,7 @@ export default async function TemplatePage({ params }: Params) {
           <StructuredData
             data={breadcrumbStructuredData(origin, [
               { name: "Home", path: "/" },
-              { name: "Templates", path: "/library" },
+              { name: "Templates", path: "/library?type=template" },
               { name: read.data.title },
             ])}
             {...(nonce ? { nonce } : {})}

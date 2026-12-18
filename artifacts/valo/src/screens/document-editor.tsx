@@ -851,7 +851,7 @@ export default function DocumentEditor({ id }: { id: string }) {
   }
 
   return (
-    <div className="document-editor mx-auto max-w-7xl px-5 py-8 lg:px-8">
+    <div className="document-editor mx-auto max-w-7xl px-5 pb-24 pt-8 lg:px-8 lg:pb-8">
       <UnsavedNavigationDialog
         open={navigation.blocked}
         busy={state === "saving"}

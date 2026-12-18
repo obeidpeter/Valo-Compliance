@@ -44,7 +44,12 @@ function readRecipientAndNumber(content: CanonicalDocument): {
     if (form) {
       return {
         recipient: (form.value.values.recipientName ?? content.fields.recipientName ?? "").trim(),
-        reference: (form.value.values.documentNumber ?? content.fields.documentNumber ?? "").trim(),
+        reference: (
+          form.value.values.documentNumber ??
+          form.value.values.invoiceReference ??
+          content.fields.documentNumber ??
+          ""
+        ).trim(),
         kindTitle: form.view.title,
       };
     }

@@ -11,6 +11,7 @@ import {
   printedCalendarDate,
 } from "./guided-runtime-v1";
 import { GUIDED_V2_PREFIX } from "./guided-v2";
+import { stationeryDetailsLine } from "./sales";
 
 /** Printed at the top of a released guide's file and on every page of it. A guide is released in
  * development only, so the notice says so, as the template notice does. */
@@ -311,10 +312,11 @@ export type PrintedPage = ReturnType<typeof printedPage>;
  * by " | ". "Copy text" copies this, and the tests compare the preview's and the files' words with it.
  */
 export function printedPageText(page: PrintedPage) {
+  const details = page.stationery ? stationeryDetailsLine(page.stationery) : "";
   const lines = [
     page.notice,
     "",
-    ...[page.stationery?.heading, page.stationery?.address].filter(Boolean),
+    ...[page.stationery?.heading, page.stationery?.address, details].filter(Boolean),
     page.title,
     page.savedLine,
     "",
@@ -336,9 +338,10 @@ export function printedPageText(page: PrintedPage) {
 /** Every word a page prints, in reading order, with nothing added: what the preview, the Word file
  * and the PDF must each say (the tests compare them with this). */
 export function printedPageWords(page: PrintedPage) {
+  const details = page.stationery ? stationeryDetailsLine(page.stationery) : "";
   return [
     page.notice,
-    ...(page.stationery ? [page.stationery.heading, page.stationery.address] : []),
+    ...(page.stationery ? [page.stationery.heading, page.stationery.address, details] : []),
     page.title,
     page.savedLine,
     ...page.fields.flatMap((field) => [field.name, field.value]),

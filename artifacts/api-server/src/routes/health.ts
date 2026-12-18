@@ -6,6 +6,7 @@ import { pool } from "@workspace/db";
 const router: IRouter = Router();
 
 router.get("/healthz", (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
   res.json(HealthCheckResponse.parse({ status: "ok" }));
 });
 

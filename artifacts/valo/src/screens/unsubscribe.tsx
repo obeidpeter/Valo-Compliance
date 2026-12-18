@@ -8,6 +8,7 @@ import {
   useUnsubscribe,
 } from "@workspace/api-client-react";
 import { PageHeader } from "@/components/states";
+import { AppLink } from "@/components/site-link";
 import { describeError } from "@/lib/describe-error";
 import { useDocumentTitle } from "@/lib/document-title";
 
@@ -47,6 +48,11 @@ export default function Unsubscribe() {
             was waiting has been cancelled. Your tasks and their due dates are as they were.
           </p>
           <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{inValo}</p>
+          <div className="mt-5">
+            <AppLink href="/" className="btn btn-ghost btn-sm">
+              Go to Valo home
+            </AppLink>
+          </div>
         </div>
       </div>
     );
@@ -99,12 +105,19 @@ export default function Unsubscribe() {
           <p className="text-sm leading-relaxed text-muted-foreground">{inValo}</p>
         </div>
       ) : (
-        <p
-          className="text-sm leading-relaxed text-muted-foreground"
-          data-testid="text-unsubscribe-incomplete"
-        >
-          Open the link from the reminder email again, in full. {inValo}
-        </p>
+        <div className="grid gap-4">
+          <p
+            className="text-sm leading-relaxed text-muted-foreground"
+            data-testid="text-unsubscribe-incomplete"
+          >
+            Open the link from the reminder email again, in full. {inValo}
+          </p>
+          <div>
+            <AppLink href="/" className="btn btn-ghost btn-sm">
+              Go to Valo home
+            </AppLink>
+          </div>
+        </div>
       )}
     </div>
   );

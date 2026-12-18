@@ -83,6 +83,7 @@ export function QuickFinderDialog({
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(false);
 
   const items = useMemo(() => {
     const base = (
@@ -154,6 +155,7 @@ export function QuickFinderDialog({
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (open) {
+      wasOpenRef.current = true;
       previousFocusRef.current =
         document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setQuery("");
@@ -164,15 +166,22 @@ export function QuickFinderDialog({
     if (dialog.open) {
       dialog.close();
     }
+    if (!wasOpenRef.current) return undefined;
+    wasOpenRef.current = false;
     const prev = previousFocusRef.current;
     previousFocusRef.current = null;
-    if (prev?.isConnected) {
+    if (prev?.isConnected && prev.offsetParent !== null) {
       prev.focus();
     } else {
-      const fallback =
-        document.querySelector<HTMLElement>('[data-testid="button-menu"]') ??
-        document.getElementById("main-content");
-      fallback?.focus({ preventScroll: true });
+      const candidates = [
+        document.querySelector<HTMLElement>('[data-testid="button-quick-finder"]'),
+        document.querySelector<HTMLElement>('[data-testid="button-menu"]'),
+        document.getElementById("main-content"),
+      ];
+      const visibleFallback = candidates.find((el): el is HTMLElement =>
+        Boolean(el && (el.id === "main-content" || el.offsetParent !== null)),
+      );
+      visibleFallback?.focus({ preventScroll: true });
     }
     return undefined;
   }, [open]);

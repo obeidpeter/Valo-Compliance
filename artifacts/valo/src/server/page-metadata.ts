@@ -16,8 +16,10 @@ import { segment } from "./public-api";
 const publicRobots = (): Metadata["robots"] => (launchedSite() ? undefined : { index: false, follow: false });
 
 const OG_IMAGE_ALT = "Valo — Business documents and source-backed guidance for Nigerian small businesses";
-const INDUSTRY_DIRECTORY_DESCRIPTION =
-  "Browse this industry’s coverage page. Only currently released guidance is shown; coverage gaps are not exemptions.";
+
+function industryDirectoryDescription(title: string): string {
+  return `Browse Valo’s Nigerian compliance guides, official sources, and templates for ${title.toLowerCase()} businesses. Only currently released guidance is shown; coverage gaps are not exemptions.`;
+}
 
 function socialImages(origin: string | null | undefined) {
   if (!origin) return undefined;
@@ -28,7 +30,12 @@ function unavailableMetadata(): Metadata {
   return { title: UNAVAILABLE_TITLE, robots: { index: false, follow: false } };
 }
 
-function buildDetailMetadata(path: string, rawTitle: string, description: string): Metadata {
+function buildDetailMetadata(
+  path: string,
+  rawTitle: string,
+  description: string,
+  ogType: "article" | "website" = "article",
+): Metadata {
   const origin = metadataOrigin();
   // An industry is listed under its name in lower case; its page, like its heading, starts it with
   // a capital. Every other title already does.
@@ -43,7 +50,7 @@ function buildDetailMetadata(path: string, rawTitle: string, description: string
     openGraph: {
       title,
       description,
-      type: "article",
+      type: ogType,
       siteName: "Valo",
       locale: "en_NG",
       ...(url ? { url } : {}),
@@ -121,6 +128,7 @@ export async function industryPageMetadata(slug: string): Promise<Metadata> {
   return buildDetailMetadata(
     `/industries/${encodeURIComponent(slug)}`,
     industry.title,
-    INDUSTRY_DIRECTORY_DESCRIPTION,
+    industryDirectoryDescription(industry.title),
+    "website",
   );
 }

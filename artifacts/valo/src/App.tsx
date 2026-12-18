@@ -10,7 +10,9 @@ import { Link, Redirect, Route, Switch, useLocation, Router as WouterRouter } fr
 import { ErrorBoundary } from "@/components/error-boundary";
 import { Toaster } from "@/components/ui/toaster";
 import { SiteShell } from "@/components/site-shell";
+import { AppLink } from "@/components/site-link";
 import { ServerPage } from "@/components/server-page";
+import { Skel } from "@/components/states";
 import { RequireAuth } from "@/components/require-auth";
 import { Wordmark } from "@/components/brand";
 import { basePath } from "@/lib/env";
@@ -99,6 +101,12 @@ function stripBase(path: string): string {
   else if (path === "/workspace/tasks") TasksPage.preload();
   else if (path === "/workspace/reminders") RemindersPage.preload();
   else if (path === "/workspace/messages") MessagesPage.preload();
+  else if (path === "/workspace/account") AccountPage.preload();
+  else if (path === "/workspace/privacy") PrivacyPage.preload();
+  else if (path === "/workspace/support") WorkspaceSupportPage.preload();
+  else if (path === "/support") Support.preload();
+  else if (path === "/account-access") AccountAccess.preload();
+  else if (path === "/unsubscribe") Unsubscribe.preload();
   else if (path === "/workspace/ai" || path.startsWith("/workspace/ai/")) {
     AIDraftCompose.preload();
     if (path.startsWith("/workspace/ai/")) AIDraftPreview.preload();
@@ -138,7 +146,7 @@ const clerkAppearance = {
       "bg-card rounded-2xl max-w-full border border-border shadow-[0_28px_60px_-28px_hsl(30_10%_20%/0.25)]",
     card: "!shadow-none !border-0 !bg-transparent !rounded-none",
     footer: "!shadow-none !border-0 !bg-transparent !rounded-none",
-    headerTitle: "text-foreground font-['Newsreader'] text-2xl font-medium",
+    headerTitle: "text-foreground font-display text-2xl font-medium",
     headerSubtitle: "text-muted-foreground",
     socialButtonsBlockButtonText: "text-foreground font-medium",
     formFieldLabel: "text-foreground font-medium",
@@ -148,8 +156,8 @@ const clerkAppearance = {
     identityPreviewEditButton: "text-primary",
     formFieldSuccessText: "text-primary",
     alertText: "text-foreground",
-    logoBox: "h-12 justify-center",
-    logoImage: "h-12 w-12",
+    logoBox: "hidden",
+    logoImage: "hidden",
     socialButtonsBlockButton: "border border-input bg-card rounded-xl",
     formButtonPrimary:
       "bg-primary text-primary-foreground rounded-full min-h-11 normal-case text-sm font-medium",
@@ -202,13 +210,13 @@ function AuthFrame({ children, side }: { children: ReactNode; side: "in" | "up" 
         {side === "up" && (
           <p className="w-full max-w-[440px] break-words text-center text-sm text-muted-foreground">
             Before you create an account, read{" "}
-            <Link
+            <AppLink
               href="/privacy"
               className="font-medium text-primary underline underline-offset-4"
               data-testid="link-auth-privacy"
             >
               what Valo does with your data
-            </Link>
+            </AppLink>
             .
           </p>
         )}
@@ -349,9 +357,11 @@ function ScreenLoading() {
       role="status"
       aria-busy="true"
       aria-label="Loading"
-      className="flex min-h-screen items-start justify-center pt-20 text-sm text-muted-foreground"
+      className="mx-auto grid min-h-screen max-w-5xl content-start gap-6 px-5 py-12 lg:px-8"
     >
-      Loading…
+      <Skel className="h-10 w-56" />
+      <Skel className="h-44" />
+      <Skel className="h-64" />
     </div>
   );
 }
@@ -550,7 +560,7 @@ function ShellRoutes() {
 }
 
 function ClerkProviderWithRoutes({ nonce }: { nonce?: string | undefined }) {
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   if (!clerkPubKey) {
     return (
       <main className="mx-auto max-w-2xl px-5 py-16">
@@ -561,7 +571,11 @@ function ClerkProviderWithRoutes({ nonce }: { nonce?: string | undefined }) {
             Public pages and guides remain available. Sign-in is currently unavailable on this server.
           </p>
           <div className="mt-6">
-            <button type="button" className="btn btn-primary" onClick={() => window.location.assign("/")}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => window.location.assign(basePath || "/")}
+            >
               Go to home
             </button>
           </div>
@@ -589,8 +603,20 @@ function ClerkProviderWithRoutes({ nonce }: { nonce?: string | undefined }) {
     >
       <ClerkAccountState>
         <Switch>
-          <Route path="/sign-in/*?" component={SignInPage} />
-          <Route path="/sign-up/*?" component={SignUpPage} />
+          <Route path="/sign-in/*?">
+            {() => (
+              <ErrorBoundary resetKey={location}>
+                <SignInPage />
+              </ErrorBoundary>
+            )}
+          </Route>
+          <Route path="/sign-up/*?">
+            {() => (
+              <ErrorBoundary resetKey={location}>
+                <SignUpPage />
+              </ErrorBoundary>
+            )}
+          </Route>
           <Route component={ShellRoutes} />
         </Switch>
         <Toaster />

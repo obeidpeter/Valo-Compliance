@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Download, FilePlus2, FileX } from "lucide-react";
+import { Download, FilePlus2, FileX, Loader2 } from "lucide-react";
 import {
   useGetReleasedTemplate,
   getCustomerPurchases,
@@ -20,7 +20,7 @@ import { PublicLink as Link } from "@/components/public-link";
 import { PremiumTemplateDetailAction } from "@/components/premium-template-detail-action";
 import { describeError } from "@/lib/describe-error";
 import { basePath } from "@/lib/env";
-import { StartTemplateDocument, guidedTemplateFor } from "@/components/start-template-document";
+import { guidedPreviewQuestions, guidedTemplateFor } from "@/lib/guided-template-lookup";
 import { formatCount, formatDay, formatNaira, formatPercent } from "@/lib/format";
 import { useOwnedTemplateEditions } from "@/lib/use-owned-template-editions";
 import { fromServer } from "@/lib/server-data";
@@ -34,7 +34,10 @@ import { templateSignInPath } from "@/lib/template-return";
 import { fileSessionSignal } from "@/lib/file-session";
 import { launchedSite } from "@/lib/launch";
 import { templateDownloadSignInPath } from "@/lib/template-download";
-import { GUIDED_SPECS_V1 } from "@workspace/valo-core/guided-specs";
+
+const LazyStartTemplateDocument = lazy(() =>
+  import("@/components/start-template-document").then((m) => ({ default: m.StartTemplateDocument })),
+);
 
 /** Examples of what a reader could prepare, never text extracted from a private file. */
 function sampleInputs(title: string) {
@@ -172,7 +175,7 @@ export function CustomerActions({
         document.body.appendChild(a);
         a.click();
         a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
       } catch (e) {
         if (signal.aborted) return;
         const d = describeError(e);
@@ -207,16 +210,18 @@ export function CustomerActions({
     originalFormat === "docx" ? "Word file" : originalFormat === "pdf" ? "PDF file" : "file";
   return (
     <div className="grid gap-3 empty:hidden">
-      {canUse && (
-        <StartTemplateDocument
-          templateId={t.templateId}
-          title={t.title}
-          {...(t.access !== "free" && {
-            ownedEdition: t.id,
-            matchesEdition: wording.data ?? undefined,
-            checkingWording: wording.isLoading,
-          })}
-        />
+      {canUse && hasGuided && (
+        <Suspense fallback={null}>
+          <LazyStartTemplateDocument
+            templateId={t.templateId}
+            title={t.title}
+            {...(t.access !== "free" && {
+              ownedEdition: t.id,
+              matchesEdition: wording.data ?? undefined,
+              checkingWording: wording.isLoading,
+            })}
+          />
+        </Suspense>
       )}
       {t.access === "free" && t.formats.length > 0 && (
         <div className="flex flex-wrap gap-2">
@@ -228,7 +233,11 @@ export function CustomerActions({
               onClick={() => download(f)}
               data-testid={"button-download-" + f}
             >
-              <Download className="h-4 w-4" aria-hidden />
+              {busy === f ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Download className="h-4 w-4" aria-hidden="true" />
+              )}
               {busy === f
                 ? "Preparing…"
                 : `${t.publicationMethod === "manual" ? "Download" : "Blank"} ${f === "docx" ? "Word file" : f.toUpperCase()}`}
@@ -252,7 +261,11 @@ export function CustomerActions({
             onClick={() => create.mutate({ id: t.id })}
             data-testid="button-create-draft"
           >
-            <FilePlus2 className="h-4 w-4" aria-hidden />
+            {create.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <FilePlus2 className="h-4 w-4" aria-hidden="true" />
+            )}
             {create.isPending ? "Making your copy…" : "Make my own copy"}
           </button>
           <p className="text-xs text-muted-foreground">
@@ -342,7 +355,7 @@ export function TemplateDetail({
           <article className="grid gap-10 lg:grid-cols-[1fr_340px]">
             <div className="min-w-0 lg:col-start-1">
               <div className="flex flex-wrap gap-2">
-                <span className="pill pill-forest">
+                <span className={t.access === "premium" ? "pill pill-ochre" : "pill pill-forest"}>
                   {t.access === "premium" ? "Premium template" : "Template"}
                 </span>
                 <span className="pill pill-ink" data-testid="text-version">
@@ -423,8 +436,8 @@ export function TemplateDetail({
                   <div className="mt-4 text-sm">
                     <h3 className="font-medium">Sample questions for a Valo draft</h3>
                     <ul className="mt-2 list-disc space-y-1 pl-5">
-                      {GUIDED_SPECS_V1[guided].fields.slice(0, 4).map((field) => (
-                        <li key={field.id}>{field.label}</li>
+                      {guidedPreviewQuestions(guided).map((label) => (
+                        <li key={label}>{label}</li>
                       ))}
                     </ul>
                     <p className="mt-2 text-muted-foreground">
@@ -457,7 +470,9 @@ export function TemplateDetail({
                   {guided
                     ? "Start from questions"
                     : t.publicationMethod === "manual" && t.access === "premium"
-                      ? "File download only"
+                      ? t.formats.includes("docx")
+                        ? "Download or make editable copy"
+                        : "File download only"
                       : "Make a copy in Valo"}
                   {t.preview.length > 0 && (
                     <>

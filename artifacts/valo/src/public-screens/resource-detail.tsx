@@ -364,7 +364,7 @@ export function ResourceDetail({
               {tocItems.length >= 2 && (
                 <nav
                   aria-label="On this page"
-                  className="surface no-print p-5"
+                  className="surface no-print hidden p-5 lg:block"
                   data-testid="nav-guide-sections"
                 >
                   <p className="eyebrow">On this page</p>

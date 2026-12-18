@@ -1,4 +1,4 @@
-import { Link } from "wouter";
+import { AppLink } from "@/components/site-link";
 import { useDocumentTitle } from "@/lib/document-title";
 
 export default function NotFound() {
@@ -9,12 +9,12 @@ export default function NotFound() {
       <h1 className="font-display mt-4 text-5xl">This page does not exist.</h1>
       <p className="mt-4 text-muted-foreground">The address may be mistyped, or the page may have moved.</p>
       <div className="mt-8 flex justify-center gap-2">
-        <Link href="/" className="btn btn-primary">
+        <AppLink href="/" className="btn btn-primary">
           Go home
-        </Link>
-        <Link href="/help" className="btn btn-ghost">
+        </AppLink>
+        <AppLink href="/help" className="btn btn-ghost">
           Help
-        </Link>
+        </AppLink>
       </div>
     </div>
   );

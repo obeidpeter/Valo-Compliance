@@ -53,6 +53,7 @@ import { clearCheckerHandoff, readCheckerHandoff, stashCheckerHandoff } from "@/
 import { CheckerAccountActions } from "@/components/checker-account-actions";
 import { useCopiedFlag } from "@/hooks/use-copied-flag";
 import { useStartGuided } from "@/hooks/use-start-guided";
+import { useToast } from "@/hooks/use-toast";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
 import {
   CHECKER_STEPS,
@@ -110,6 +111,7 @@ function RequirementsCheck({
   sector: CheckerSectorPrefill | undefined;
 }) {
   const currentAccount = useAccountEpoch();
+  const { toast } = useToast();
   const search = useSearch();
   const [, navigate] = useLocation();
   const { isSignedIn: hasAccountSession } = useUser();
@@ -962,7 +964,11 @@ function RequirementsCheck({
                         await navigator.clipboard.writeText(brief);
                         markCopiedLiveBrief();
                       } catch {
-                        // Clipboard access may be unavailable; print stays available.
+                        toast({
+                          variant: "destructive",
+                          title: "Could not copy summary",
+                          description: "Clipboard access is unavailable here. Use Print / PDF instead.",
+                        });
                       }
                     }}
                     data-testid="button-copy-live-brief"

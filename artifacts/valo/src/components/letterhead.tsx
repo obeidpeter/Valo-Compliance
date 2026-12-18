@@ -105,7 +105,12 @@ export function Letterhead({ style }: { style: Stationery }) {
         (style.layout === "letterhead" ? "items-center text-center" : "items-start")
       }
     >
-      {style.logoRgb && <Logo pixels={style.logoRgb} />}
+      {style.logoRgb && (
+        <Logo
+          pixels={style.logoRgb}
+          className={style.layout === "band" ? "h-14 w-14 rounded-md bg-white p-1" : "h-14 w-14"}
+        />
+      )}
       {heading && <p className="font-display text-2xl leading-snug">{heading}</p>}
       {address && <p className="whitespace-pre-line text-sm">{address}</p>}
       {details && <p className="text-xs opacity-90">{details}</p>}

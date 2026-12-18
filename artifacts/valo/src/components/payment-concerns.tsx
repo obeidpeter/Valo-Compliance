@@ -13,6 +13,34 @@ import { formatDateTime } from "@/lib/format";
 import { useDisputeDirty } from "./dispute-workflows";
 
 const queryKey = ["/api/workspace/disputes"] as const;
+
+const CONCERN_STATUS_LABELS: Record<string, string> = {
+  open: "Open",
+  in_review: "Under review",
+  awaiting_customer: "Waiting for your reply",
+  needs_information: "Waiting for your reply",
+  resolved: "Resolved",
+  closed: "Closed",
+};
+
+const CONCERN_ACTOR_LABELS: Record<string, string> = {
+  customer: "You",
+  staff: "Valo staff",
+  system: "Valo",
+};
+
+function concernStatusLabel(status: string): string {
+  return CONCERN_STATUS_LABELS[status] ?? status.replaceAll("_", " ").replace(/^\w/, (c) => c.toUpperCase());
+}
+
+function concernActorLabel(actor: string): string {
+  return CONCERN_ACTOR_LABELS[actor] ?? actor.replaceAll("_", " ").replace(/^\w/, (c) => c.toUpperCase());
+}
+
+function concernActionLabel(action: string): string {
+  return action.replaceAll("_", " ").replace(/^\w/, (c) => c.toUpperCase());
+}
+
 function Concern({ row, refresh }: { row: PaymentConcern; refresh: () => Promise<unknown> }) {
   const [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
@@ -22,7 +50,7 @@ function Concern({ row, refresh }: { row: PaymentConcern; refresh: () => Promise
     <article className="rounded-xl border p-3 text-sm">
       <p className="break-all font-medium">Concern {row.id}</p>
       <p className="my-1">
-        {row.status.replaceAll("_", " ")} · Saved {formatDateTime(row.createdAt)}
+        <strong>{concernStatusLabel(row.status)}</strong> · Saved {formatDateTime(row.createdAt)}
       </p>
       <p className="whitespace-pre-wrap break-words">{row.message}</p>
       <details className="my-3">
@@ -37,7 +65,8 @@ function Concern({ row, refresh }: { row: PaymentConcern; refresh: () => Promise
             {row.history.map((item) => (
               <li key={item.id} className="border-l pl-3">
                 <p className="text-xs text-muted-foreground">
-                  {item.actorType} · {formatDateTime(item.createdAt)} · {item.action.replaceAll("_", " ")}
+                  {concernActorLabel(item.actorType)} · {formatDateTime(item.createdAt)} ·{" "}
+                  {concernActionLabel(item.action)}
                 </p>
                 <p className="whitespace-pre-wrap break-words">{item.reason}</p>
               </li>
@@ -61,9 +90,14 @@ function Concern({ row, refresh }: { row: PaymentConcern; refresh: () => Promise
               .finally(() => setBusy(false));
           }}
         >
-          <label className="block" htmlFor={`concern-reply-${row.id}`}>
-            Add information to this concern
-          </label>
+          <div className="flex items-baseline justify-between gap-2">
+            <label className="block" htmlFor={`concern-reply-${row.id}`}>
+              Add information to this concern
+            </label>
+            <span className="font-mono text-xs text-muted-foreground">
+              {message.trim().length < 10 ? `${message.trim().length}/10 min` : `${message.length}/2,000`}
+            </span>
+          </div>
           <textarea
             id={`concern-reply-${row.id}`}
             className="field my-2 w-full"
@@ -184,9 +218,14 @@ export function PaymentConcerns({
             .finally(() => setBusy(false));
         }}
       >
-        <label className="block text-sm" htmlFor={`payment-concern-${orderId}`}>
-          What happened with this order?
-        </label>
+        <div className="flex items-baseline justify-between gap-2">
+          <label className="block text-sm" htmlFor={`payment-concern-${orderId}`}>
+            What happened with this order?
+          </label>
+          <span className="font-mono text-xs text-muted-foreground">
+            {message.trim().length < 20 ? `${message.trim().length}/20 min` : `${message.length}/2,000`}
+          </span>
+        </div>
         <textarea
           id={`payment-concern-${orderId}`}
           className="field my-2 w-full"
