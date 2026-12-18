@@ -350,6 +350,7 @@ test("an amount or a number alone in a table's cell prints whole, on one line, i
         ["Description", "Quantity", "Unit price", "Line total"],
         [description, whole[0]!, whole[1]!, whole[2]!],
         [description, whole[3]!, whole[1]!, whole[2]!],
+        [description, whole[6]!, whole[4]!, whole[5]!],
       ],
     },
   ];
