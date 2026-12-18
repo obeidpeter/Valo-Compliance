@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { describeError } from "./describe-error";
+import { ClientValidationError, describeError } from "./describe-error";
 
 /** An API failure as the generated client raises it. */
 const failure = (status: number, data: unknown = {}) => ({ status, data });
@@ -81,4 +81,28 @@ test("offline is said only where the browser reports it; a missing flag is not a
     if (flag) Object.defineProperty(globalThis.navigator, "onLine", flag);
     else delete (globalThis.navigator as { onLine?: unknown }).onLine;
   }
+});
+
+test("client validation errors keep their exact message and never masquerade as offline errors", () => {
+  const err = new ClientValidationError("Enter a refund amount in naira, for example 2500.00.");
+  assert.deepEqual(describeError(err), {
+    kind: "validation",
+    message: "Enter a refund amount in naira, for example 2500.00.",
+  });
+});
+
+test("HTTP 429 parses retryAfter from payload or Retry-After header", () => {
+  const fromBody = describeError(failure(429, { error: "Slow down.", retryAfter: 45 }));
+  assert.equal(fromBody.kind, "server");
+  assert.equal(fromBody.retryAfterSeconds, 45);
+  assert.equal(fromBody.message, "Slow down. Try again in about 45 seconds.");
+
+  const fromHeader = describeError({
+    status: 429,
+    data: {},
+    headers: new Headers({ "Retry-After": "90" }),
+  });
+  assert.equal(fromHeader.kind, "server");
+  assert.equal(fromHeader.retryAfterSeconds, 90);
+  assert.match(fromHeader.message, /Try again in about 90 seconds/);
 });

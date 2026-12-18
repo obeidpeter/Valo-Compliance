@@ -54,7 +54,7 @@ type PdfDoc = InstanceType<typeof PDFDocument>;
 type StyledSegment = { text: string; bold: boolean; color: string };
 type WrappedLine = StyledSegment[];
 
-const printsWholeCell = (cell: string) => cell.length <= 32 && /^₦?\d[\d,]*(\.\d+)?$/.test(cell);
+const printsWholeCell = (cell: string) => cell.length <= 32 && /^[-−]?₦?\d[\d,]*(\.\d+)?%?$/.test(cell);
 
 function pdfSafeText(text: string): string {
   // Replace tabs with spaces and strip non-printable control characters other than newline.
@@ -219,6 +219,7 @@ type TableLayout = {
   padX: number;
   padY: number;
   colWidths: number[];
+  numericCols: boolean[];
   wrappedRows: string[][][];
   rowHeights: number[];
 };
@@ -281,17 +282,31 @@ function computeTableLayout(doc: PdfDoc, block: PrintedBlock, branded: boolean):
   }
 
   const lineHeight = fontSize * 1.3;
+  const startBody = block.headerRows ? 1 : 0;
+  const numericCols = Array.from({ length: numCols }, (_, c) => {
+    let nonEmpty = 0;
+    for (let r = startBody; r < normalized.length; r++) {
+      const val = normalized[r]![c]!.trim();
+      if (!val) continue;
+      nonEmpty++;
+      if (!printsWholeCell(val)) return false;
+    }
+    return nonEmpty > 0;
+  });
   const wrappedRows = normalized.map((row, r) =>
     row.map((cell, c) => {
-      if (printsWholeCell(cell)) return [cell];
-      return wrapPlainText(doc, cell, headerBold(r), fontSize, colWidths[c]! - padX * 2);
+      const availW = colWidths[c]! - padX * 2;
+      if (printsWholeCell(cell) && measureWidth(doc, cell, headerBold(r), fontSize) <= availW + 1) {
+        return [cell];
+      }
+      return wrapPlainText(doc, cell, headerBold(r), fontSize, availW);
     }),
   );
   const rowHeights = wrappedRows.map((row) => {
     const maxLines = Math.max(1, ...row.map((lines) => lines.length));
     return maxLines * lineHeight + padY * 2;
   });
-  return { fontSize, lineHeight, padX, padY, colWidths, wrappedRows, rowHeights };
+  return { fontSize, lineHeight, padX, padY, colWidths, numericCols, wrappedRows, rowHeights };
 }
 
 /**
@@ -462,17 +477,17 @@ export async function renderAstPdf(
     }
     y += 5;
 
-    const savedSize = 10.5;
-    const savedLineH = savedSize * 1.3;
+    const savedSize = 8.5;
+    const savedLineH = savedSize * 1.35;
     const savedLines = wrapPlainText(doc, page.savedLine, false, savedSize, CONTENT_W);
-    doc.font(fontName(false)).fontSize(savedSize).fillColor(TEXT_COLOR);
+    doc.font(fontName(false)).fontSize(savedSize).fillColor(FURNITURE_COLOR);
     for (const line of savedLines) {
       if (y + savedLineH > CONTENT_BOTTOM) nextPage();
-      doc.font(fontName(false)).fontSize(savedSize).fillColor(TEXT_COLOR);
+      doc.font(fontName(false)).fontSize(savedSize).fillColor(FURNITURE_COLOR);
       doc.text(line, MARGIN_X, y, { lineBreak: false });
       y += savedLineH;
     }
-    y += 8;
+    y += 10;
   }
 
   // 4. Document fields.
@@ -511,7 +526,7 @@ export async function renderAstPdf(
       const textColor = isHeader && branded ? accentColor : TEXT_COLOR;
       doc.font(fontName(isHeader)).fontSize(layout.fontSize).fillColor(textColor);
       const single = cellLines.length === 1 ? cellLines[0]! : "";
-      const rightAlign = !isHeader && printsWholeCell(single);
+      const rightAlign = isHeader ? Boolean(layout.numericCols[c]) : printsWholeCell(single);
       cellLines.forEach((line, lineIdx) => {
         if (!line) return;
         const ly = y + layout.padY + lineIdx * layout.lineHeight;
@@ -526,18 +541,32 @@ export async function renderAstPdf(
     y += rowH;
   };
 
-  for (const block of page.blocks) {
+  for (let bIdx = 0; bIdx < page.blocks.length; bIdx++) {
+    const block = page.blocks[bIdx]!;
     if (block.type === "heading") {
       const hSize = block.level === 3 ? 11.5 : 13.5;
       const hLineH = hSize * 1.28;
+      const hColor = block.level === 3 ? TEXT_COLOR : accentColor;
       const lines = wrapPlainText(doc, block.text, true, hSize, CONTENT_W);
       const spaceBefore = block.level === 3 ? 10 : 14;
-      const needed = spaceBefore + lines.length * hLineH + bodyLineH * 1.5;
+      const nextBlock = page.blocks[bIdx + 1];
+      let keepWithNextH = bodyLineH * 2;
+      if (nextBlock?.type === "table" && nextBlock.rows.length > 0) {
+        const nextLayout = computeTableLayout(doc, nextBlock, branded);
+        const firstH = nextLayout.rowHeights[0] ?? 24;
+        const secondH =
+          nextBlock.headerRows && nextLayout.rowHeights.length >= 2 ? nextLayout.rowHeights[1]! : 0;
+        keepWithNextH = Math.min(
+          MAX_PAGE_BODY_H * 0.45,
+          6 + firstH + Math.min(secondH, nextLayout.lineHeight * 2 + nextLayout.padY * 2),
+        );
+      }
+      const needed = spaceBefore + lines.length * hLineH + 4 + keepWithNextH;
       if (y > CONTENT_TOP && y + needed > CONTENT_BOTTOM) nextPage();
       else if (y > CONTENT_TOP) y += spaceBefore;
       for (const line of lines) {
         if (y + hLineH > CONTENT_BOTTOM) nextPage();
-        doc.font(fontName(true)).fontSize(hSize).fillColor(TEXT_COLOR);
+        doc.font(fontName(true)).fontSize(hSize).fillColor(hColor);
         doc.text(line, MARGIN_X, y, { lineBreak: false });
         y += hLineH;
       }
@@ -637,9 +666,23 @@ export async function renderAstPdf(
         ]
       : [{ text: block.text, bold: false, color: TEXT_COLOR }];
     const lines = wrapStyledRuns(doc, runs, bodySize, CONTENT_W);
-    for (const line of lines) {
+    // 2-line orphan guard: do not start a multi-line paragraph with only one line fitting on the page.
+    if (lines.length >= 2 && y > CONTENT_TOP && y + bodyLineH * 2 > CONTENT_BOTTOM) {
+      nextPage();
+    }
+    for (let li = 0; li < lines.length; li++) {
+      // 2-line widow guard: do not strand the final single line of a 4+ line paragraph onto a new page alone.
+      if (
+        lines.length >= 4 &&
+        li === lines.length - 2 &&
+        y > CONTENT_TOP &&
+        y + bodyLineH <= CONTENT_BOTTOM &&
+        y + bodyLineH * 2 > CONTENT_BOTTOM
+      ) {
+        nextPage();
+      }
       if (y + bodyLineH > CONTENT_BOTTOM) nextPage();
-      drawStyledLine(doc, line, MARGIN_X, y, bodySize);
+      drawStyledLine(doc, lines[li]!, MARGIN_X, y, bodySize);
       y += bodyLineH;
     }
     y += branded ? 5 : 7;

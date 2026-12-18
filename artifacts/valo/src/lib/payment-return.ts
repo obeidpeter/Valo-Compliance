@@ -61,9 +61,9 @@ function returnText(title: string, status: string): string {
     case "verified_success":
       return `Your payment for ${title} is verified. Its order is below.`;
     case "abandoned":
-      return `Paystack reports that the payment for ${title} was not completed. To try again, save a new order below.`;
+      return `Paystack reports that the payment for ${title} was not completed. To try again, choose "Accept & pay now" on the template below.`;
     case "failed":
-      return `Paystack reports that the payment for ${title} failed. To try again, save a new order below.`;
+      return `Paystack reports that the payment for ${title} failed. To try again, choose "Accept & pay now" on the template below.`;
     case "needs_review":
       return `The payment for ${title} needs a check by Valo's staff before anything more is done. Its order is below.`;
     case "reversed":

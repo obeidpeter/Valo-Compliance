@@ -176,6 +176,14 @@ test("a customer's own document prints 'Saved version', its fields by the editor
   assert.ok(!liveReceipt.includes("issuerName"));
   assert.ok(!liveReceipt.includes("[Not supplied]"));
   assert.ok(!liveReceipt.includes("Saved revision"));
+  const stmtHtml = controlledHtml(input, 1, "customer_statement");
+  assert.ok(stmtHtml.includes("<p>Valo · Customer statement</p>"));
+  assert.ok(!stmtHtml.includes("[Not supplied]"));
+  assert.ok(!stmtHtml.includes("Saved version"));
+  const manualHtml = controlledHtml(input, 2, "manual_template_pdf");
+  assert.ok(manualHtml.includes("<p>Valo · Template edition v2</p>"));
+  assert.ok(!manualHtml.includes("[Not supplied]"));
+  assert.ok(!manualHtml.includes("Saved version"));
   // The Word file says the same as the controlled HTML; both come from the page's description, which the
   // PDF is drawn from too.
   const xml = strFromU8(unzipSync(await renderDocument(input, "docx", 7))["word/document.xml"]!);
@@ -319,7 +327,15 @@ test("an amount or a number alone in a table's cell prints whole, on one line, i
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
   const { promisify } = await import("node:util");
-  const whole = ["1,234.567", "₦1,234,567,890.12", "₦12,345,678,901.23", "2.25"];
+  const whole = [
+    "1,234.567",
+    "₦1,234,567,890.12",
+    "₦12,345,678,901.23",
+    "2.25",
+    "-₦5,000.00",
+    "−₦5,000.00",
+    "7.5%",
+  ];
   for (const cell of whole) assert.ok(printsWhole(cell), cell);
   for (const cell of ["Two words", "₦1,500.00 paid", "2026-11-18", "1".repeat(33), "", "₦"])
     assert.equal(printsWhole(cell), false, cell);
@@ -334,6 +350,7 @@ test("an amount or a number alone in a table's cell prints whole, on one line, i
         ["Description", "Quantity", "Unit price", "Line total"],
         [description, whole[0]!, whole[1]!, whole[2]!],
         [description, whole[3]!, whole[1]!, whole[2]!],
+        [description, whole[6]!, whole[4]!, whole[5]!],
       ],
     },
   ];
@@ -523,7 +540,7 @@ test("the twelve question forms' controlled HTML is pinned with the render versi
     );
     assert.equal(createHash("sha256").update(html).digest("hex"), PRINTED_V1_HTML[id], id);
   }
-  assert.equal(RENDER_VERSION, "manual-draft-9");
+  assert.equal(RENDER_VERSION, "manual-draft-10");
 });
 
 /**
@@ -554,23 +571,22 @@ function drawnPdf(pdf: Uint8Array): Buffer {
   );
 }
 
-// Version 9: the renderer draws each PDF itself (PDFKit, with the DejaVu fonts), where Chromium printed
-// the HTML before. What each of the twelve v1 forms' PDF draws is pinned here, with the RENDER_VERSION it
-// prints under, as their HTML is above. A change to how one of them prints changes its hash, and must
-// come with a new RENDER_VERSION.
+// Version 10: DOCX & PDF typography parity — styled DOCX headings/tables/notice/footers, negative Naira
+// and percentage alignment, right-aligned numeric table headers, accent h2 headings, heading-before-table
+// lookahead, 2-line widow/orphan guards, and muted version subtitles.
 const PRINTED_V1_PDF: Record<string, string> = {
-  "TPL-01": "a7b4c2c23e22468f0978696b6951305ce494f67bb39d2a6664b46889e55e1dd0",
-  "TPL-02": "734b0433ed2683f195aa53961b908228b598bc3a9172aa828b2469bedd6861d0",
-  "TPL-03": "92df81d01dcc4df04a3ef90470bf5cb816c563e237c2d4b932e881615ebf03fd",
-  "TPL-04": "faf3720c907d9ca4b064499f1f92a88f11bb09bc7f9efc0b375c7d9af2f3d9e4",
-  "TPL-05": "8f02c5d74c2462a07df4adcf65aeb87c4577fd0c814eff026a7b642fd187e7a0",
-  "TPL-08": "c57f31173ff9a23f5161ab041767f7ea6781b30d6256e528da4079e8723ce439",
-  "TPL-12": "737cdbeca9e2a46dd4643f154235e147c3ce13aea0d703608e86fb9079828060",
-  "TPL-13": "7e70f60fd06b8654c6509fc131f4b694cef157e217aaba19ddbeb6f0172dab51",
-  "TPL-14": "05397c6c44cd6f0fe1fbae3e173fb668536a697d61bb16e4bb0e54fbaa144dce",
-  "TPL-15": "68e0a319ece76c40da19d94bf4193b79459a52e7d5714966a2b7972b914629a8",
-  "TPL-16": "e4932f8dd92c5785286fea6f23d4efd57c40eabaf524c0e20797e90fa86abbb5",
-  "TPL-17": "f46b9e7e6ef97f31ad6a3e326571b43a10a1b856f28af412f58f8562e856b436",
+  "TPL-01": "b4a4c112ce1351744eb02edb405d5523d52909f0a680d5e727d8eb0eb50b2360",
+  "TPL-02": "c5eb4eccee27c8208ef49b6189ddb376abfcfbe918e592f5f44bfa7017041411",
+  "TPL-03": "77c1d65fcfc82fd1b223d7f6e0db173e44e3e615b4f7676fda6d42ca87d5fd24",
+  "TPL-04": "a79720e53fe1d29594488dd0a8af90dffb75a284eac707d6f78666bf53e3a3d5",
+  "TPL-05": "aab959c05d72bbab2c0358bb2806ff40d30c831abfd1b7e137b35c4c31298f00",
+  "TPL-08": "89c6efb6f17ed9b4f8c3bc8b4e5c2a21d8dd9246e07fcfb08fb90931070ecdbb",
+  "TPL-12": "ad60442cffc484f0a34b64dffa69e55f31633513393c21582fc8c864335f6d99",
+  "TPL-13": "96f5eaa77d05b57db2b2e47996107464e60fcb365a5ddb51a79fc7ec047f5dcd",
+  "TPL-14": "b4fc7209636a2bd5ca3f23772a7b06c2fbc72339f305b7d73e6cf98fae290b84",
+  "TPL-15": "755aebba7b5a21b87a296b143f6cfedda374b8a8204927c036e97f4550290458",
+  "TPL-16": "a085e7c8a77d8a4609cb01f1cf399f2390b69b80bc737f02193073113f347c7b",
+  "TPL-17": "0375de1617cf61d458eec121edd6efb66f2a26c99956a543b63f277d533e7056",
 };
 test("the twelve question forms' PDFs are pinned by what they draw, with the render version they print under", async () => {
   for (const id of GUIDED_TEMPLATE_IDS) {
@@ -582,7 +598,7 @@ test("the twelve question forms' PDFs are pinned by what they draw, with the ren
     );
     assert.equal(createHash("sha256").update(drawnPdf(pdf)).digest("hex"), PRINTED_V1_PDF[id], id);
   }
-  assert.equal(RENDER_VERSION, "manual-draft-9");
+  assert.equal(RENDER_VERSION, "manual-draft-10");
 });
 test("pure-Node AST PDF renderer produces valid PDF buffers for all twelve guided forms without launching a browser", async () => {
   const { rendererStatistics } = await import("./valo-render");
@@ -635,6 +651,9 @@ test("a form's headings print as headings and its table's header row repeats on 
   const xml = strFromU8(unzipSync(new Uint8Array(word))["word/document.xml"]!);
   assert.match(xml, /<w:pStyle w:val="Heading2"\/>/);
   assert.match(xml, /<w:pStyle w:val="Heading3"\/>/);
+  assert.match(xml, /<w:keepNext\/>/);
+  assert.match(xml, /<w:tblBorders>/);
+  assert.match(xml, /F3F0E8/);
   assert.equal((xml.match(/<w:tblHeader\/>/g) ?? []).length, 1);
   assert.match(xml, /1\. Parties &lt;script&gt;/);
 });

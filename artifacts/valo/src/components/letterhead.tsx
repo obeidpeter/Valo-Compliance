@@ -6,6 +6,21 @@ import {
   type Stationery,
 } from "@workspace/valo-core/sales";
 
+export const STATIONERY_COLOUR_LABELS: Record<Stationery["colour"], string> = {
+  forest: "Forest",
+  ink: "Ink",
+  navy: "Navy",
+  plum: "Plum",
+  terracotta: "Terracotta",
+  teal: "Teal",
+};
+
+export const STATIONERY_LAYOUT_LABELS: Record<Stationery["layout"], string> = {
+  classic: "Classic rule",
+  band: "Colour band",
+  letterhead: "Centred letterhead",
+};
+
 export async function readLogo(file: File): Promise<string> {
   const mime = file.type.toLowerCase();
   if (
@@ -45,7 +60,15 @@ export async function readLogo(file: File): Promise<string> {
     image.close();
   }
 }
-function Logo({ pixels }: { pixels: string }) {
+export function Logo({
+  pixels,
+  className = "h-14 w-14",
+  label = "Business logo",
+}: {
+  pixels: string;
+  className?: string;
+  label?: string;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const ctx = ref.current?.getContext("2d");
@@ -60,9 +83,7 @@ function Logo({ pixels }: { pixels: string }) {
     }
     ctx.putImageData(image, 0, 0);
   }, [pixels]);
-  return (
-    <canvas width={72} height={72} ref={ref} className="h-14 w-14" role="img" aria-label="Business logo" />
-  );
+  return <canvas width={72} height={72} ref={ref} className={className} role="img" aria-label={label} />;
 }
 export function Letterhead({ style }: { style: Stationery }) {
   const ink = "#" + STATIONERY_COLOURS[style.colour];

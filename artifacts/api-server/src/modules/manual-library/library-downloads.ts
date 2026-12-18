@@ -163,7 +163,7 @@ export async function purchasedManualPdf(actor: WorkspaceActor, id: string) {
     { title: model.title, content: model.content },
     "pdf",
     loaded.version,
-    "business_finished",
+    "manual_template_pdf",
   );
   return {
     bytes,

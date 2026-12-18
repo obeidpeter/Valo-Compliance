@@ -560,13 +560,16 @@ test("extended stationery identity fields, item default units, and branded custo
   );
   assert.equal(model.filename, "statement-synthetic-bakery-2026-02-11.pdf");
   assert.equal(model.content.formatting.stationery?.signatory, "");
+  assert.equal(model.content.fields.notes, "");
   assert.ok(JSON.stringify(model.content.blocks).includes("WHT credit WHT-55"));
   assert.ok(JSON.stringify(model.content.blocks).includes("First Bank"));
+  assert.equal(model.content.blocks.at(-1)?.id, "statement-disclaimer");
+  assert.ok(model.content.blocks.some((b) => b.id === "statement-summary" && b.type === "table"));
   const pdf = await renderDocument(
     { title: model.title, content: model.content },
     "pdf",
     1,
-    "business_finished",
+    "customer_statement",
   );
   assert.equal(pdf.subarray(0, 5).toString("latin1"), "%PDF-");
   assert.ok(pdf.length > 5000);

@@ -56,7 +56,7 @@ export function buildWorkspaceAttention(input: {
       title: overdueInvoices === 1 ? "1 overdue invoice" : `${overdueInvoices} overdue invoices`,
       detail: `${formatNaira(input.salesSummary.overdueKobo)} past due in your sales records.`,
       actionLabel: "View overdue invoices",
-      href: "/workspace/sales?view=outstanding",
+      href: "/workspace/sales?view=overdue",
     });
   }
   if (needsReview > 0) {

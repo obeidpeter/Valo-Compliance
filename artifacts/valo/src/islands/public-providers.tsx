@@ -1,11 +1,12 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PublicLink } from "@/components/public-link";
 import type { SiteLink } from "@/components/site-chrome";
 import { SiteLinkContext } from "@/components/site-link";
 import { keepFocusClearOfBars } from "@/lib/focus-clear";
+import { useIdentity } from "./identity-store";
 
 const BrowseOnly = createContext(true);
 export function useBrowseOnly() {
@@ -42,6 +43,15 @@ export function PublicProviders({
         },
       }),
   );
+  const identity = useIdentity();
+  const lastSessionRef = useRef<string | null>(null);
+  useEffect(() => {
+    const nextSession = identity.status === "signed-in" ? identity.sessionId : null;
+    if (lastSessionRef.current !== null && lastSessionRef.current !== nextSession) {
+      client.clear();
+    }
+    lastSessionRef.current = nextSession;
+  }, [identity, client]);
   return (
     <QueryClientProvider client={client}>
       <BrowseOnly.Provider value={browseOnly}>

@@ -6137,7 +6137,7 @@ test("back from the payment page, the purchases screen asks once for the status 
     await ready(paid.page);
     const notice = paid.page.getByTestId("payment-return");
     await expect(notice).toHaveText(
-      "Test purchase verifiedYour payment for Synthetic agreement is verified. Its order is below.",
+      "Test purchase verifiedYour payment for Synthetic agreement is verified. Its order is below.Jump to this order",
     );
     assert.equal(await notice.getAttribute("role"), "status");
     assert.deepEqual(server.asked, [refresh]);
@@ -6167,7 +6167,7 @@ test("back from the payment page, the purchases screen asks once for the status 
     await ready(unasked.page);
     const notice = unasked.page.getByTestId("payment-return");
     await expect(notice).toHaveText(
-      'Your payment could not be checked just nowPaystack did not respond. Keep this order and refresh its status before starting another payment. Use "Check payment status" on the order for Synthetic agreement below.',
+      'Your payment could not be checked just nowPaystack did not respond. Keep this order and refresh its status before starting another payment. Use "Check payment status" on the order for Synthetic agreement below.Jump to this order',
     );
     assert.deepEqual(server.asked, [refresh]);
     await expect(unasked.page.getByText("Awaiting verified payment", { exact: true })).toBeVisible();
@@ -6183,7 +6183,7 @@ test("back from the payment page, the purchases screen asks once for the status 
   for (const [search, words] of [
     [
       "?reference=ORD-SYNTH-EARLIER",
-      "Test purchase verifiedYour payment for Synthetic policy is verified. Its order is below.",
+      "Test purchase verifiedYour payment for Synthetic policy is verified. Its order is below.Jump to this order",
     ],
     [
       "?trxref=ORD-SYNTH-ANOTHER-WORKSPACE",
@@ -6219,7 +6219,7 @@ test("back from the payment page, the purchases screen asks once for the status 
     server.unread = false;
     await unread.page.getByTestId("button-retry").click();
     await expect(notice).toHaveText(
-      "Test purchase verifiedYour payment for Synthetic agreement is verified. Its order is below.",
+      "Test purchase verifiedYour payment for Synthetic agreement is verified. Its order is below.Jump to this order",
     );
     assert.deepEqual(server.asked, [refresh]);
     assert.equal(new URL(unread.page.url()).search, "");

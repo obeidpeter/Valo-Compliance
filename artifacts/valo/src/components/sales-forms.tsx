@@ -13,11 +13,21 @@ import { formatDay, formatNaira, lagosToday } from "@/lib/format";
 import { nairaToKobo, koboToNaira } from "@/lib/naira-text";
 import { EXPENSE_CATEGORY_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/sales-csv";
 
+export type SalesDraftSnapshot = {
+  lines: { key: number; description: string; quantity: string; price: string; itemId: string }[];
+  issueDate: string;
+  discountInput: string;
+  taxLabelInput: string;
+  taxAmountInput: string;
+  notesInput: string;
+};
+
 export type SalesEdit = {
   operation: SalesChange["operation"];
   id?: string;
   resume?: "new_quote" | "new_invoice";
   defaultCustomerId?: string;
+  draftSnapshot?: SalesDraftSnapshot;
   revision: number;
 };
 export const verbs: Record<SalesChange["operation"], string> = {
@@ -96,10 +106,10 @@ export function SalesForm({
   submit: (change: SalesChange) => void;
   cancel: () => void;
   changed: () => void;
-  onAddCustomer?: (() => void) | undefined;
+  onAddCustomer?: ((snapshot: SalesDraftSnapshot) => void) | undefined;
 }) {
   const today = lagosToday();
-  const { operation: op, id } = edit;
+  const { operation: op, id, draftSnapshot } = edit;
   const sale = book.sales.find((s) => s.id === id);
   const expense = (book.expenses ?? []).find((e) => e.id === id);
   const newSale = op === "new_invoice" || op === "new_quote";
@@ -113,25 +123,34 @@ export function SalesForm({
         : undefined;
   const saleEditor = newSale || editingSale;
   const [lines, setLines] = useState<Line[]>(() =>
-    saleEditor && sale && sale.lines.length > 0
-      ? sale.lines.map((l, idx) => ({
-          key: idx + 1,
-          description: l.description,
-          quantity: l.quantity,
-          price: koboToNaira(l.unitPriceKobo),
-          itemId: l.itemId ?? "",
-        }))
-      : [blank(1)],
+    draftSnapshot && draftSnapshot.lines.length > 0
+      ? draftSnapshot.lines
+      : saleEditor && sale && sale.lines.length > 0
+        ? sale.lines.map((l, idx) => ({
+            key: idx + 1,
+            description: l.description,
+            quantity: l.quantity,
+            price: koboToNaira(l.unitPriceKobo),
+            itemId: l.itemId ?? "",
+          }))
+        : [blank(1)],
   );
-  const [issueDate, setIssueDate] = useState(editingSale && sale ? sale.issueDate : today);
+  const [issueDate, setIssueDate] = useState(
+    draftSnapshot?.issueDate ?? (editingSale && sale ? sale.issueDate : today),
+  );
   const [discountInput, setDiscountInput] = useState(
-    saleEditor && sale?.discountKobo ? koboToNaira(sale.discountKobo) : "",
+    draftSnapshot?.discountInput ?? (saleEditor && sale?.discountKobo ? koboToNaira(sale.discountKobo) : ""),
   );
-  const [taxLabelInput, setTaxLabelInput] = useState(saleEditor && sale?.taxLabel ? sale.taxLabel : "");
+  const [taxLabelInput, setTaxLabelInput] = useState(
+    draftSnapshot?.taxLabelInput ?? (saleEditor && sale?.taxLabel ? sale.taxLabel : ""),
+  );
   const [taxAmountInput, setTaxAmountInput] = useState(
-    saleEditor && sale?.taxAmountKobo ? koboToNaira(sale.taxAmountKobo) : "",
+    draftSnapshot?.taxAmountInput ??
+      (saleEditor && sale?.taxAmountKobo ? koboToNaira(sale.taxAmountKobo) : ""),
   );
-  const [notesInput, setNotesInput] = useState(saleEditor && sale?.notes ? sale.notes : "");
+  const [notesInput, setNotesInput] = useState(
+    draftSnapshot?.notesInput ?? (saleEditor && sale?.notes ? sale.notes : ""),
+  );
   const [amount, setAmount] = useState("");
   const [whtAmount, setWhtAmount] = useState("");
   const creditOnly = BigInt(price(whtAmount) ?? "0") > 0n && BigInt(price(amount) ?? "0") === 0n;
@@ -445,7 +464,16 @@ export function SalesForm({
                 <button
                   type="button"
                   className="text-xs font-medium text-primary underline underline-offset-4"
-                  onClick={onAddCustomer}
+                  onClick={() =>
+                    onAddCustomer({
+                      lines,
+                      issueDate,
+                      discountInput,
+                      taxLabelInput,
+                      taxAmountInput,
+                      notesInput,
+                    })
+                  }
                   data-testid="button-sales-inline-add-customer"
                 >
                   + Add new customer

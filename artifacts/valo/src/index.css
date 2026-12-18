@@ -383,6 +383,7 @@
     }
     .document-paper [data-testid="letterhead-preview"] { margin-top: 4pt; gap: 2pt; padding: 8pt; }
     .document-paper [data-testid="preview-doc"] h2 { margin-top: 10pt; font-size: 19pt; break-after: avoid; }
+    .document-paper .preview-blocks h3, .document-paper .preview-blocks h4 { break-after: avoid; }
     .document-paper .preview-blocks { display: block; margin-top: 12pt; font-size: 11pt; line-height: 1.4; }
     .document-paper .preview-blocks > * + * { margin-top: 5pt; }
     .document-paper .preview-table { overflow: visible; }

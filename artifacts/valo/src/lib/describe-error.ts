@@ -1,6 +1,21 @@
 /** What an API failure means to the person using the page, with no other dependency, so a page's
  * island can explain a failure without loading the rest of the app's helpers. */
-type MaybeApiError = { status?: number; data?: unknown; message?: string };
+type MaybeApiError = {
+  status?: number;
+  data?: unknown;
+  message?: string;
+  headers?: { get?: (name: string) => string | null } | undefined;
+  response?: { headers?: { get?: (name: string) => string | null } | undefined } | undefined;
+};
+
+/** Raised by local client-side checks so `describeError` preserves the exact validation message
+ * instead of treating a statusless `Error` as a network/offline failure. */
+export class ClientValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ClientValidationError";
+  }
+}
 
 export type ErrorKind =
   "offline" | "unauthenticated" | "forbidden" | "conflict" | "validation" | "notFound" | "server";
@@ -10,8 +25,29 @@ export interface DescribedError {
   status?: number;
   message: string;
   currentRevision?: number | undefined;
+  retryAfterSeconds?: number | undefined;
   /** The failed request's reference in Valo's own records, to quote when reporting the failure. */
   reference?: string | undefined;
+}
+
+function parseRetryAfter(
+  data: { retryAfter?: unknown } | null,
+  headers?: MaybeApiError["headers"],
+): number | undefined {
+  if (
+    data &&
+    typeof data.retryAfter === "number" &&
+    Number.isFinite(data.retryAfter) &&
+    data.retryAfter > 0
+  ) {
+    return Math.ceil(data.retryAfter);
+  }
+  const raw = headers?.get?.("retry-after");
+  if (raw) {
+    const secs = Number(raw.trim());
+    if (Number.isFinite(secs) && secs > 0) return Math.ceil(secs);
+  }
+  return undefined;
 }
 
 /**
@@ -20,6 +56,9 @@ export interface DescribedError {
  * holds, so the page says that itself where it is true.
  */
 export function describeError(err: unknown): DescribedError {
+  if (err instanceof ClientValidationError) {
+    return { kind: "validation", message: err.message };
+  }
   // Only where the browser says so. Outside a browser there is a `navigator` with no such flag,
   // and a missing flag is not a report of being offline.
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
@@ -31,6 +70,7 @@ export function describeError(err: unknown): DescribedError {
     error?: unknown;
     currentRevision?: unknown;
     requestId?: unknown;
+    retryAfter?: unknown;
   } | null;
   const serverText = data && typeof data.error === "string" ? data.error : undefined;
   const currentRevision = data && typeof data.currentRevision === "number" ? data.currentRevision : undefined;
@@ -87,12 +127,23 @@ export function describeError(err: unknown): DescribedError {
       status,
       message: serverText ?? "Some details were not accepted. Check them and try again.",
     };
-  if (status === 429)
+  if (status === 429) {
+    const retryAfterSeconds = parseRetryAfter(data, e.headers ?? e.response?.headers);
+    const defaultMsg = retryAfterSeconds
+      ? `Too many requests in a short time. Try again in about ${retryAfterSeconds} seconds.`
+      : "Too many requests in a short time. Wait a moment and try again.";
+    const message = serverText
+      ? retryAfterSeconds && !/\d+\s*(?:second|minute|sec|min)/i.test(serverText)
+        ? `${serverText.replace(/\.?$/, ".")} Try again in about ${retryAfterSeconds} seconds.`
+        : serverText
+      : defaultMsg;
     return {
       kind: "server",
       status,
-      message: serverText ?? "Too many requests in a short time. Wait a moment and try again.",
+      message,
+      retryAfterSeconds,
     };
+  }
   return {
     kind: "server",
     status,

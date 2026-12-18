@@ -74,6 +74,7 @@ export function buildCustomerStatementDocument(
 
   const entries = [
     ...[...invoices.values()].map((s) => ({
+      kind: "invoice" as const,
       day: s.issueDate,
       label: `Invoice ${s.reference}`,
       amount: BigInt(s.totalKobo),
@@ -82,18 +83,21 @@ export function buildCustomerStatementDocument(
       .filter((p) => !p.voidReason && invoices.has(p.invoiceId))
       .flatMap((p) => {
         const invRef = invoices.get(p.invoiceId)!.reference;
-        const items: { day: string; label: string; amount: bigint }[] = [];
+        const items: { kind: "cash" | "wht"; day: string; label: string; amount: bigint }[] = [];
         if (hasCashPayment(p)) {
           items.push({
+            kind: "cash",
             day: p.paidOn,
             label: `Receipt ${p.receipt} · ${invRef}`,
             amount: -BigInt(p.amountKobo),
           });
         }
         if (p.whtWithheldKobo && BigInt(p.whtWithheldKobo) > 0n) {
+          const creditRef = p.whtCreditRef || (!hasCashPayment(p) ? p.receipt : "");
           items.push({
+            kind: "wht",
             day: p.paidOn,
-            label: `WHT credit${p.whtCreditRef ? ` ${p.whtCreditRef}` : ""} · ${invRef}`,
+            label: `WHT credit${creditRef ? ` ${creditRef}` : ""} · ${invRef}`,
             amount: -BigInt(p.whtWithheldKobo),
           });
         }
@@ -106,12 +110,16 @@ export function buildCustomerStatementDocument(
   const opening = from ? entries.filter((e) => e.day < from).reduce((n, e) => n + e.amount, 0n) : 0n;
   const periodEntries = from ? entries.filter((e) => e.day >= from) : entries;
   let running = opening;
+  let periodInvoiced = 0n;
+  let periodReceived = 0n;
+  let periodWithheld = 0n;
   const rows = periodEntries.map((e) => {
+    if (e.kind === "invoice") periodInvoiced += e.amount;
+    else if (e.kind === "cash") periodReceived -= e.amount;
+    else periodWithheld -= e.amount;
     running += e.amount;
     return { ...e, running };
   });
-  const periodInvoiced = periodEntries.reduce((n, e) => (e.amount > 0n ? n + e.amount : n), 0n);
-  const periodSettled = periodEntries.reduce((n, e) => (e.amount < 0n ? n - e.amount : n), 0n);
   const closing = running;
 
   const sender = book.stationery?.heading?.trim() || issuerName.trim();
@@ -154,14 +162,19 @@ export function buildCustomerStatementDocument(
     });
   }
 
+  const summaryRows: string[][] = [
+    ["Summary", "Amount"],
+    ["Invoiced in period", formatKobo(periodInvoiced)],
+    ["Cash payments received", formatKobo(periodReceived)],
+    ...(periodWithheld > 0n ? [["Withholding tax credits", formatKobo(periodWithheld)]] : []),
+    [`Outstanding balance as at ${statementDay(end)}`, formatKobo(closing)],
+  ];
   blocks.push({
     id: "statement-summary",
-    type: "paragraph",
-    text:
-      `Invoiced in period: ${formatKobo(periodInvoiced)}\n` +
-      `Payments & WHT credits in period: ${formatKobo(periodSettled)}\n` +
-      `Outstanding balance as at ${statementDay(end)}: ${formatKobo(closing)}`,
-    rows: [],
+    type: "table",
+    text: "",
+    rows: summaryRows,
+    headerRows: 1,
   });
 
   if (book.stationery?.bankInstructions?.trim()) {
@@ -172,6 +185,13 @@ export function buildCustomerStatementDocument(
       rows: [],
     });
   }
+
+  blocks.push({
+    id: "statement-disclaimer",
+    type: "paragraph",
+    text: "From recorded invoices, cash payments and withholding tax credits. Excludes drafts, voided invoices and reversed payments.",
+    rows: [],
+  });
 
   const slug =
     contact.name
@@ -190,8 +210,7 @@ export function buildCustomerStatementDocument(
         documentNumber: `STMT-${end}`,
         issueDate: end,
         dueDate: "",
-        notes:
-          "From recorded invoices, cash payments and withholding tax credits. Excludes drafts, voided invoices and reversed payments.",
+        notes: "",
       },
       blocks,
       selectedClauses: [],
@@ -219,7 +238,7 @@ export async function exportCustomerStatementPdf(actor: WorkspaceActor, raw: unk
     { title: model.title, content: model.content },
     "pdf",
     1,
-    "business_finished",
+    "customer_statement",
   );
   return { bytes, filename: model.filename };
 }

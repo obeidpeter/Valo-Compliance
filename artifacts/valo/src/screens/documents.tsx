@@ -60,8 +60,8 @@ export default function DocumentsPage() {
           >
             <BookOpen className="h-4 w-4" aria-hidden="true" /> Browse templates
           </a>
-          {/* With nothing saved yet, the empty list below offers this instead: one button, not two. */}
-          {(ws.data?.documentCount ?? 0) > 0 && (
+          {/* With nothing saved yet (active or archived), the empty list below offers this instead. */}
+          {((ws.data?.documentCount ?? 0) > 0 || (ws.data?.archivedDocumentCount ?? 0) > 0) && (
             <Link href="/workspace/documents/new" className="btn btn-primary" data-testid="link-new-document">
               <FilePlus2 className="h-4 w-4" aria-hidden="true" /> New document
             </Link>

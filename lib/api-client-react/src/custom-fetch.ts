@@ -431,3 +431,82 @@ export async function customFetch<T = unknown>(
     cancellation.dispose();
   }
 }
+
+/**
+ * Authenticated `fetch` wrapper for binary downloads and Web Share calls.
+ * Attaches the active Clerk Bearer token (when registered) and retries once with a freshly minted
+ * token on 401 so idle tabs recover seamlessly instead of failing with an authentication error.
+ */
+export function fetchWithAuth(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+  let accountScope: ReturnType<typeof captureRequestScope>;
+  try {
+    accountScope = captureRequestScope();
+  } catch (error) {
+    return Promise.reject(error instanceof Error ? error : new Error(String(error)));
+  }
+  const headers = mergeHeaders(isRequest(input) ? input.headers : undefined, init.headers);
+  const explicitAuth = headers.has("authorization");
+  const tokenGetter = explicitAuth ? null : _authTokenGetter;
+
+  // Preserve the caller's signal and single-microtask dispatch when neither a Bearer token getter
+  // nor an active account scope is registered (cookie-only or isolated unit tests).
+  if (!tokenGetter && !accountScope) {
+    return fetch(input, init);
+  }
+
+  return fetchWithAuthScoped(input, init, headers, explicitAuth, tokenGetter, accountScope);
+}
+
+async function fetchWithAuthScoped(
+  input: RequestInfo | URL,
+  init: RequestInit,
+  headers: Headers,
+  explicitAuth: boolean,
+  tokenGetter: AuthTokenGetter | null,
+  accountScope: ReturnType<typeof captureRequestScope>,
+): Promise<Response> {
+  const attachedToken = tokenGetter ? await tokenGetter() : null;
+  if (attachedToken) headers.set("authorization", `Bearer ${attachedToken}`);
+
+  assertRequestScope(accountScope);
+  // Use AbortSignal.any instead of a manually disposed controller so aborts still propagate while
+  // the caller streams response.blob() after fetchWithAuth resolves the response headers.
+  const activeSignals = [
+    init.signal,
+    isRequest(input) ? input.signal : undefined,
+    accountScope?.signal,
+  ].filter((s): s is AbortSignal => !!s);
+  const signal: AbortSignal | null =
+    activeSignals.length === 0
+      ? null
+      : activeSignals.length === 1
+        ? activeSignals[0]!
+        : AbortSignal.any(activeSignals);
+
+  let response = await fetch(input, { ...init, headers, signal });
+  assertRequestScope(accountScope);
+  const replayable =
+    typeof init.body === "string" || (init.body == null && (!isRequest(input) || input.body == null));
+  if (
+    response.status === 401 &&
+    attachedToken &&
+    tokenGetter &&
+    tokenGetter === _authTokenGetter &&
+    replayable
+  ) {
+    signal?.throwIfAborted();
+    const refreshed = await tokenGetter({ skipCache: true });
+    assertRequestScope(accountScope);
+    signal?.throwIfAborted();
+    if (refreshed && refreshed !== attachedToken && tokenGetter === _authTokenGetter) {
+      const retryHeaders = new Headers(headers);
+      retryHeaders.set("authorization", `Bearer ${refreshed}`);
+      response = await fetch(input, { ...init, headers: retryHeaders, signal });
+      assertRequestScope(accountScope);
+    }
+  }
+  if (response.status === 401 && !explicitAuth && tokenGetter === _authTokenGetter) {
+    accountScope?.onUnauthorized?.();
+  }
+  return response;
+}

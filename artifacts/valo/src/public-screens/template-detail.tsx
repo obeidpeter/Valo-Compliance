@@ -604,7 +604,9 @@ export function TemplateDetail({
                       ))}
                     </ul>
                     <Link
-                      href="/workspace/purchases#bundle-choices"
+                      href={
+                        signedIn ? "/workspace/purchases?view=bundles#bundle-choices" : "/pricing#bundles"
+                      }
                       className="mt-2.5 inline-block text-xs font-medium text-primary underline underline-offset-4"
                     >
                       View bundle options

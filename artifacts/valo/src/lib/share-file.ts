@@ -1,3 +1,4 @@
+import { fetchWithAuth } from "@workspace/api-client-react";
 import { fileSessionSignal } from "./file-session";
 import { FILE_FORMAT_NAMES } from "./file-formats";
 
@@ -39,7 +40,7 @@ export async function shareExportFile(
   const nav = deps?.nav === undefined ? (typeof navigator !== "undefined" ? navigator : null) : deps.nav;
   if (!nav || typeof nav.share !== "function" || typeof nav.canShare !== "function") return "error";
 
-  const fetcher = deps?.fetchImpl ?? (typeof fetch === "function" ? fetch : undefined);
+  const fetcher = deps?.fetchImpl ?? (typeof fetch === "function" ? fetchWithAuth : undefined);
   if (!fetcher || typeof File === "undefined") return "error";
 
   const fileName = exportFileName(options.title, options.format);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { Archive, CalendarDays, CalendarPlus, CheckCircle2, Loader2, Pencil, Repeat } from "lucide-react";
@@ -14,10 +14,11 @@ import {
 } from "@workspace/api-client-react";
 import { TaskForm, type TaskDraft } from "@/components/task-form";
 import { Notice } from "@/components/states";
+import { useToast } from "@/hooks/use-toast";
 import { describeError } from "@/lib/describe-error";
 import { buildTasksIcs, downloadIcsFile } from "@/lib/calendar-export";
 import { addCalendarMonths, dueDateUrgency } from "@/lib/date-shortcuts";
-import { formatDateTime, formatDay } from "@/lib/format";
+import { formatDateTime, formatDay, lagosToday } from "@/lib/format";
 import { savedRuleChangeWords } from "@/lib/result-words";
 import { refreshTaskViews } from "@/lib/task-queries";
 import { cn } from "@/lib/utils";
@@ -47,10 +48,17 @@ export function TaskRow({
   onEditing: (editing: boolean, task: WorkspaceTask) => void;
 }) {
   const qc = useQueryClient();
+  const { toast } = useToast();
+  const rollingRef = useRef(false);
   const refresh = () => refreshTaskViews(qc);
+  const cancelTaskQueries = () =>
+    Promise.all([
+      qc.cancelQueries({ queryKey: getListTasksQueryKey() }),
+      qc.cancelQueries({ queryKey: getListTasksPageQueryKey() }),
+    ]);
   const update = useUpdateTask({
     mutation: {
-      onMutate: () => qc.cancelQueries({ queryKey: getListTasksQueryKey() }),
+      onMutate: cancelTaskQueries,
       onSuccess: (saved) => {
         qc.setQueryData<WorkspaceTask[]>(getListTasksQueryKey(), (old) =>
           old?.map((row) => (row.id === saved.id ? saved : row)),
@@ -58,13 +66,14 @@ export function TaskRow({
         qc.setQueriesData<TaskPage>({ queryKey: getListTasksPageQueryKey() }, (old) =>
           old ? { ...old, items: old.items.map((row) => (row.id === saved.id ? saved : row)) } : old,
         );
-        return refresh();
+        if (!rollingRef.current) return refresh();
+        return undefined;
       },
     },
   });
   const archive = useDeleteTask({
     mutation: {
-      onMutate: () => qc.cancelQueries({ queryKey: getListTasksQueryKey() }),
+      onMutate: cancelTaskQueries,
       onSuccess: (_result, variables) => {
         qc.setQueryData<WorkspaceTask[]>(getListTasksQueryKey(), (old) =>
           old?.filter((row) => row.id !== variables.id),
@@ -75,11 +84,6 @@ export function TaskRow({
   });
   const createNext = useCreateTask();
   const [editing, setEditing] = useState(false);
-  useEffect(() => {
-    onEditing(editing, task);
-    return () => onEditing(false, task);
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- keyed on the task's id, so a refetched task does not report editing stopping and starting
-  }, [editing, task.id, onEditing]);
   const [draft, setDraft] = useState<TaskDraft | null>(null);
   const [baseRev, setBaseRev] = useState(task.revision);
   const [conflict, setConflict] = useState<number | null>(null);
@@ -88,18 +92,64 @@ export function TaskRow({
   const [nextDueDate, setNextDueDate] = useState("");
   const [nextConfirmed, setNextConfirmed] = useState(false);
   const [rollError, setRollError] = useState<string | null>(null);
+  const [rollPartialFailure, setRollPartialFailure] = useState<{
+    dueDate: string;
+    message: string;
+  } | null>(null);
+
+  const pinned = editing || rollOpen || Boolean(rollPartialFailure);
+  useEffect(() => {
+    onEditing(pinned, task);
+    return () => onEditing(false, task);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- keyed on the task's id, so a refetched task does not report editing stopping and starting
+  }, [pinned, task.id, onEditing]);
 
   function openRollForward() {
     if (!task.dueDate) return;
     setNextDueDate(addCalendarMonths(task.dueDate, 1));
     setNextConfirmed(false);
     setRollError(null);
+    setRollPartialFailure(null);
     setRollOpen(true);
+  }
+
+  async function saveNextTaskOnly(targetDueDate: string) {
+    setRollError(null);
+    try {
+      await createNext.mutateAsync({
+        data: {
+          title: task.title,
+          notes: task.notes,
+          dueDate: targetDueDate,
+          dateConfirmed: true,
+          assessmentId: task.assessmentId,
+          ruleId: task.ruleId,
+        },
+      });
+      await refresh();
+      setRollPartialFailure(null);
+      setRollOpen(false);
+      toast({
+        title: "Marked done and added next task",
+        description: `Next reminder set for ${formatDay(targetDueDate)}.`,
+      });
+    } catch (e) {
+      const msg = describeError(e).message;
+      await refresh();
+      setRollPartialFailure({ dueDate: targetDueDate, message: msg });
+      toast({
+        variant: "destructive",
+        title: "Next reminder task could not be saved",
+        description: `This task was marked done, but the next task for ${formatDay(targetDueDate)} could not be saved: ${msg}`,
+      });
+    }
   }
 
   async function submitRollForward() {
     if (!nextDueDate || !nextConfirmed || update.isPending || createNext.isPending) return;
     setRollError(null);
+    setRollPartialFailure(null);
+    rollingRef.current = true;
     try {
       await update.mutateAsync({
         id: task.id,
@@ -113,30 +163,14 @@ export function TaskRow({
         },
       });
     } catch (e) {
+      rollingRef.current = false;
       const d = describeError(e);
       if (d.kind === "conflict") void refresh();
       setRollError(d.message);
       return;
     }
-    try {
-      await createNext.mutateAsync({
-        data: {
-          title: task.title,
-          notes: task.notes,
-          dueDate: nextDueDate,
-          dateConfirmed: true,
-          assessmentId: task.assessmentId,
-          ruleId: task.ruleId,
-        },
-      });
-      await refresh();
-      setRollOpen(false);
-    } catch (e) {
-      await refresh();
-      setRollError(
-        `This task was marked done, but the next task could not be saved: ${describeError(e).message}`,
-      );
-    }
+    rollingRef.current = false;
+    await saveNextTaskOnly(nextDueDate);
   }
 
   function startEdit() {
@@ -431,6 +465,11 @@ export function TaskRow({
                       }}
                       data-testid={"input-roll-date-" + task.id}
                     />
+                    {nextDueDate && nextDueDate < lagosToday() && (
+                      <p className="mt-1 text-xs text-[hsl(var(--ochre-foreground))]">
+                        This date is in the past. Choose a future date if you want a reminder ahead of time.
+                      </p>
+                    )}
                   </div>
                 </div>
                 <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-xs">
@@ -468,6 +507,43 @@ export function TaskRow({
                     onClick={() => setRollOpen(false)}
                   >
                     Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+            {rollPartialFailure && (
+              <div
+                role="alert"
+                className="mt-3 rounded-xl border border-destructive/30 bg-destructive/10 p-3.5 text-sm text-destructive"
+                data-testid={"panel-roll-retry-" + task.id}
+              >
+                <p>
+                  This task was marked done, but the next reminder task for{" "}
+                  {formatDay(rollPartialFailure.dueDate)} could not be saved: {rollPartialFailure.message}
+                </p>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={createNext.isPending}
+                    onClick={() => void saveNextTaskOnly(rollPartialFailure.dueDate)}
+                    data-testid={"button-roll-retry-" + task.id}
+                  >
+                    {createNext.isPending && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    )}
+                    Retry adding next task
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={createNext.isPending}
+                    onClick={() => {
+                      setRollPartialFailure(null);
+                      setRollOpen(false);
+                    }}
+                  >
+                    Dismiss
                   </button>
                 </div>
               </div>
