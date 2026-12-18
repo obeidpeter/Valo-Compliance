@@ -60,7 +60,7 @@ test(
         const pages = text.split("\f").filter((each) => each.trim());
         let read = "";
         for (const each of pages) {
-          const rest = letters(each.replace(/Valo · Page \d+/g, " ").replace(/[●•◦▪]/g, " "))
+          const rest = letters(each.replace(/Valo · Page \d+(?: of \d+)?/g, " ").replace(/[●•◦▪]/g, " "))
             .split(notice)
             .join("");
           // Only the heading row of the table the page goes on with, the last one begun.
