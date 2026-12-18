@@ -164,7 +164,7 @@ export function AccountStateBoundary({
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
             {blocked.reason === "another-tab"
               ? "Your session ended or changed in another tab. Previous account details have been cleared from this page."
-              : "Your sign-in session expired or could no longer be verified. Previous account details have been cleared from this page."}
+              : "Your session ended or changed, so previous account details have been cleared from this page."}
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             <a href={`${basePath}/sign-in`} className="btn btn-primary btn-sm">
