@@ -1655,7 +1655,7 @@ test("someone who cannot sign in is told before writing that the saved message s
       "No email has been sent to you yet. A member of Valo's staff may reply by email to the address you gave. Valo has not checked that the address is yours, and no time for a reply is promised. Keep the reference if you write again.",
     );
     await expect(page.getByTestId("text-access-reference")).toHaveText("VALO-ACCESS-SYNTHETIC-2");
-    await expect(page.getByTestId("access-support-ack")).toContainText("None sent");
+    await expect(page.getByTestId("access-support-ack")).toContainText("No automatic email sent");
     assert.equal(sent.length, 2);
     assert.deepEqual(errors, []);
     assert.deepEqual(unknown, []);
