@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import ClientApp from "@/client-app";
-import { Wordmark } from "@/components/brand";
+import { WORDMARK_LINK_CLASS, WordmarkMark } from "@/components/wordmark";
 import { SiteFooter } from "@/components/site-chrome";
 import { breadcrumbStructuredData, StructuredData } from "@/components/structured-data";
 import { PublicLink } from "@/components/public-link";
@@ -16,11 +16,16 @@ export const generateMetadata = () => fixedPageMetadata("/checker");
  */
 function CheckerSsrShell({ rules }: { rules: string[] | null }) {
   const browseOnly = rules !== null && rules.length === 0;
+  const wordmark = (
+    <PublicLink href="/" className={WORDMARK_LINK_CLASS} data-testid="link-home">
+      <WordmarkMark />
+    </PublicLink>
+  );
   return (
     <div className="flex min-h-[100dvh] flex-col">
       <header className="masthead">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5 lg:px-8">
-          <Wordmark />
+          {wordmark}
           <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
             <PublicLink href="/library?type=template" className="masthead-link">
               Templates
@@ -69,7 +74,7 @@ function CheckerSsrShell({ rules }: { rules: string[] | null }) {
           </div>
         </section>
       </main>
-      <SiteFooter LinkTo={PublicLink} wordmark={<Wordmark />} browseOnly={browseOnly} />
+      <SiteFooter LinkTo={PublicLink} wordmark={wordmark} browseOnly={browseOnly} />
     </div>
   );
 }
