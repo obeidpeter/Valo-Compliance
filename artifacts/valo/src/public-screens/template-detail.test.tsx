@@ -3,6 +3,8 @@ import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getGetBuildStatusQueryKey, type ReleasedTemplate } from "@workspace/api-client-react";
+import { GUIDED_SPECS_V1 } from "@workspace/valo-core/guided-specs";
+import { GUIDED_TEMPLATE_META } from "@/lib/guided-template-lookup";
 import { startPath } from "@/lib/landing-tasks";
 import { basePath } from "@/lib/env";
 import { Library } from "./library";
@@ -240,4 +242,16 @@ test("a signed-out invoice search leads with its free Word action and explains w
   assert.ok(html.indexOf("Prepare an invoice") < html.indexOf("Related results"));
   assert.ok(html.indexOf("Related results") < html.indexOf("Matched by description."));
   assert.doesNotMatch(html, /card-checkout/);
+});
+
+test("GUIDED_TEMPLATE_META matches GUIDED_SPECS_V1 titles and preview question labels", () => {
+  assert.deepEqual(Object.keys(GUIDED_TEMPLATE_META).sort(), Object.keys(GUIDED_SPECS_V1).sort());
+  for (const [id, spec] of Object.entries(GUIDED_SPECS_V1)) {
+    const meta = GUIDED_TEMPLATE_META[id as keyof typeof GUIDED_TEMPLATE_META];
+    assert.equal(meta.title, spec.title);
+    assert.deepEqual(
+      meta.preview,
+      spec.fields.slice(0, 4).map((f) => f.label),
+    );
+  }
 });

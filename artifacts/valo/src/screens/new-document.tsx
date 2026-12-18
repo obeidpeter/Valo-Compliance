@@ -39,7 +39,7 @@ export default function NewDocumentPage() {
         <h2 id="other-ways-title" className="font-display text-2xl">
           Other ways to start
         </h2>
-        <ul className="mt-5 grid gap-3 sm:grid-cols-2">
+        <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <li>
             <button
               type="button"

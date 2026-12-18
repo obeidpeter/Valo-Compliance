@@ -186,7 +186,17 @@ export function GuidedFields({ spec, value, onChange, disabled, onValidityChange
             field={f}
             id={"g-" + f.id}
             value={value.values[f.id] ?? ""}
-            anchorDate={ISSUE_ANCHORED_DATES.has(f.id) ? value.values.issueDate : undefined}
+            anchorDate={
+              f.id === "invoiceDueDate"
+                ? value.values.invoiceIssueDate
+                : f.id === "endDate"
+                  ? value.values.startDate
+                  : f.id === "disclosureEnd"
+                    ? value.values.disclosureStart
+                    : ISSUE_ANCHORED_DATES.has(f.id)
+                      ? value.values.issueDate
+                      : undefined
+            }
             error={issues[f.id]}
             disabled={disabled}
             onChange={(v) => setValue(f.id, v)}
@@ -592,6 +602,7 @@ function FieldInput({
           {...common}
           type="date"
           className="field"
+          min={anchorDate && /^\d{4}-\d{2}-\d{2}$/.test(anchorDate) ? anchorDate : undefined}
           value={value}
           onChange={(e) => onChange(e.target.value)}
         />

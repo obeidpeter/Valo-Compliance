@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useSearch } from "wouter";
+import { useSearch } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, Plus, X } from "lucide-react";
 import {
@@ -26,6 +26,7 @@ import { lagosToday } from "@/lib/format";
 import { valueLabel } from "@/lib/checker";
 import { profileFromAssessmentFacts } from "@/lib/profile-prefill";
 import { Breadcrumbs } from "@/components/breadcrumbs";
+import { AppLink } from "@/components/site-link";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { useUnsavedNavigation } from "@/lib/use-unsaved-navigation";
 import { UnsavedNavigationDialog } from "@/components/unsaved-navigation-dialog";
@@ -511,13 +512,13 @@ export default function ProfilePage() {
             Send me occasional product updates.{" "}
             <span className="text-muted-foreground">
               Optional, off by default. Saying no changes nothing else you can do.{" "}
-              <Link
+              <AppLink
                 href="/privacy"
                 className="underline underline-offset-2"
                 data-testid="link-profile-privacy"
               >
                 What Valo does with your data
-              </Link>
+              </AppLink>
             </span>
           </span>
         </label>

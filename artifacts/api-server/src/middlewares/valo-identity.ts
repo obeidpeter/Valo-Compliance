@@ -26,7 +26,8 @@ const sessions = makeSessionVerifier(clerkSessionReader);
  */
 export const verifiedWorkspace: RequestHandler = async (req, res, next) => {
   res.setHeader("Cache-Control", "private, no-store, max-age=0");
-  res.setHeader("Vary", "Cookie");
+  res.vary("Cookie");
+  res.vary("Authorization");
   try {
     const auth = getAuth(req);
     if (!auth.userId || !auth.sessionId) {

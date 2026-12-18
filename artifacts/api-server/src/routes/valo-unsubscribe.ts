@@ -85,7 +85,11 @@ oneClickUnsubscribeRouter.post("/api/public/unsubscribe/one-click", async (req, 
   const outcome = await unsubscribe(req, tokenOf(req));
   if (outcome.state === "limited") {
     res.set("Retry-After", String(outcome.retryAfter));
-    res.status(429).json({ error: limited(outcome.retryAfter) });
+    res.status(429).json({
+      code: "UNSUBSCRIBE_RATE_LIMIT",
+      retryAfter: outcome.retryAfter,
+      error: limited(outcome.retryAfter),
+    });
   } else if (outcome.state === "refused") res.status(400).json({ error: REFUSED });
   else res.json(UnsubscribeResponse.parse({ consent: outcome.consent, state: "off" }));
 });

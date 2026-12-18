@@ -246,7 +246,7 @@ router.get("/public/status", async (_req, res) => {
 });
 router.get("/development/requirements", (_req, res) => {
   if (!allows("development-tooling")) {
-    res.sendStatus(404);
+    res.status(404).json({ error: "Not found" });
     return;
   }
   res.setHeader("Cache-Control", "no-store");
@@ -254,7 +254,7 @@ router.get("/development/requirements", (_req, res) => {
 });
 router.get("/development/proof", (_req, res) => {
   if (!allows("development-tooling")) {
-    res.sendStatus(404);
+    res.status(404).json({ error: "Not found" });
     return;
   }
   res.setHeader("Cache-Control", "no-store");
@@ -262,7 +262,7 @@ router.get("/development/proof", (_req, res) => {
 });
 router.get("/development/content", async (_req, res) => {
   if (!allows("development-tooling")) {
-    res.sendStatus(404);
+    res.status(404).json({ error: "Not found" });
     return;
   }
   res.setHeader("Cache-Control", "no-store");

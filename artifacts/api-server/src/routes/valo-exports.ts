@@ -41,6 +41,8 @@ router.use(paths, async (req, res, next) => {
     if (!quota.allowed) {
       res.setHeader("Retry-After", String(quota.retryAfter));
       res.status(429).json({
+        code: "EXPORT_RATE_LIMIT",
+        retryAfter: quota.retryAfter,
         error:
           "Too many files asked for in a short time. Wait a moment and try again. Your document is safe.",
       });

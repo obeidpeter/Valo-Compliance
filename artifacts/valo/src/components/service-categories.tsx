@@ -23,7 +23,7 @@ export function ServiceCategories() {
     <ul className="directory-grid">
       {SERVICE_CATEGORIES.map((c) => (
         <li key={c} className="bg-card px-5 py-4">
-          <div className="flex items-center justify-between gap-4 font-display text-xl">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-display text-xl">
             <span>{CATEGORY_LABELS[c]}</span>
             <span className="font-sans text-xs tracking-normal text-muted-foreground">No provider yet</span>
           </div>

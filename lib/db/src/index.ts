@@ -29,6 +29,8 @@ if (!process.env.DATABASE_URL) {
  * stop answering.
  */
 export const POOL_ACQUIRE_TIMEOUT_MS = 10_000;
+/** Upper bound on a single SQL statement on the main application/customer pools. */
+export const STATEMENT_TIMEOUT_MS = 15_000;
 export { configuredPoolMax, DEFAULT_POOL_MAX, MAX_CONFIGURED_POOL_SIZE } from "./pool-sizes";
 /** Codes set on the timeout errors. pg reports them with a message only, and logs never
  * keep messages. */
@@ -159,6 +161,7 @@ export function createPool(options: pg.PoolConfig = {}, customerOptions: pg.Pool
   // session to UTC so restores on hosts with another timezone verify identically.
   const shared: pg.PoolConfig = {
     options: "-c timezone=UTC",
+    statement_timeout: STATEMENT_TIMEOUT_MS,
     connectionTimeoutMillis: POOL_ACQUIRE_TIMEOUT_MS,
     keepAlive: true,
     keepAliveInitialDelayMillis: 10_000,

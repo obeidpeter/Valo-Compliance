@@ -119,6 +119,28 @@
   }
   .profile:hover { background: #315948; }
   .profile p { margin-top: .3rem; font-size: .9rem; }
+  @media print {
+    .checkerBand {
+      background: transparent;
+      border-color: #cbd5e1;
+      color: #111827;
+    }
+    .checkerBand :global(.eyebrow),
+    .checkerBand .lead,
+    .profile p {
+      color: #374151;
+    }
+    .profile {
+      background: transparent;
+      border-color: #cbd5e1;
+      color: #111827;
+    }
+    .lightButton {
+      background: transparent;
+      border: 1px solid #111827;
+      color: #111827;
+    }
+  }
   .templateGrid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

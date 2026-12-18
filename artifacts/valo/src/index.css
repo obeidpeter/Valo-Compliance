@@ -426,8 +426,9 @@ body { font-feature-settings: 'ss01', 'cv11'; }
   }
   html[data-opening] #main-content { opacity: .6; transition: opacity .2s ease .15s; }
   @keyframes page-opening { from { transform: scaleX(.08); } to { transform: scaleX(.9); } }
-  /* Global keyboard focus outline for links, summaries, and native form controls (WCAG 2.4.7). */
+  /* Global keyboard focus outline for links, buttons, summaries, and native form controls (WCAG 2.4.7). */
   a:focus-visible,
+  button:focus-visible,
   summary:focus-visible,
   input:focus-visible,
   select:focus-visible,
@@ -459,7 +460,12 @@ body { font-feature-settings: 'ss01', 'cv11'; }
     .btn { max-inline-size: 100%; white-space: normal; text-align: center; }
   }
   @media (pointer: coarse) {
-    .btn.btn-sm { min-block-size: 2.75rem; }
+    .btn.btn-sm,
+    button.pill,
+    a.pill,
+    [role="group"] > button {
+      min-block-size: 2.75rem;
+    }
   }
   .document-title:focus-visible, .preview-table:focus-visible, [role="tab"]:focus-visible, [aria-pressed]:focus-visible {
     outline: 2px solid hsl(var(--ring)); outline-offset: 4px;

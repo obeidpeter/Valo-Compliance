@@ -14,6 +14,7 @@ export const securityHeaders: RequestHandler = (_req, res, next) => {
   res.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "same-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   // Browsers ignore HSTS on plain HTTP, so this is safe in local development.
   res.setHeader("Strict-Transport-Security", "max-age=31536000");
   next();

@@ -100,6 +100,8 @@ export function makeRequestReadQuota(
       req.log.warn({ event: "quota.denied", bucket: refusedByShared ? "page-render-read" : bucket });
       res.setHeader("Retry-After", String(decision.retryAfter));
       res.status(429).json({
+        code: "RATE_LIMIT",
+        retryAfter: decision.retryAfter,
         error: `Too many requests in a short time. Try again in ${decision.retryAfter} seconds. Your saved work has not changed.`,
       });
       return;

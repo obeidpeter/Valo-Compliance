@@ -115,6 +115,12 @@ export function articleStructuredData(input: {
     description: input.description,
     inLanguage: "en-NG",
     mainEntityOfPage: `${input.origin}${input.path}`,
+    image: `${input.origin}/og-image.png`,
+    author: {
+      "@type": "Organization",
+      name: "Valo",
+      url: input.origin,
+    },
     publisher: {
       "@type": "Organization",
       name: "Valo",

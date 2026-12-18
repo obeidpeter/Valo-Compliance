@@ -2,7 +2,6 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { listCheckerRulesInUse } from "@workspace/api-client-react";
 import { BOTTOM_BAR } from "@/components/menu-panel";
 import { DOCK_BUTTON } from "@/components/site-chrome";
 import { basePath } from "@/lib/env";
@@ -35,18 +34,28 @@ export function MobileDock({ browseOnly, topics }: { browseOnly: boolean; topics
       }
       const active = new AbortController();
       check = active;
-      void listCheckerRulesInUse({ signal: active.signal, credentials: "omit", cache: "no-store" }).then(
-        (reply) => {
-          if (
-            !active.signal.aborted &&
-            JSON.stringify(reply.rules?.map((r) => r.title)) !== JSON.stringify(topics)
-          )
-            router.refresh();
-        },
-        () => {
-          if (!active.signal.aborted && topics !== null && navigator.onLine !== false) router.refresh();
-        },
-      );
+      void fetch(`${basePath}/api/checker/questions`, {
+        signal: active.signal,
+        credentials: "omit",
+        cache: "no-store",
+      })
+        .then((res) =>
+          res.ok
+            ? (res.json() as Promise<{ rules?: { title?: string }[] }>)
+            : Promise.reject(new Error(`HTTP ${res.status}`)),
+        )
+        .then(
+          (reply) => {
+            if (
+              !active.signal.aborted &&
+              JSON.stringify(reply.rules?.map((r) => r.title)) !== JSON.stringify(topics)
+            )
+              router.refresh();
+          },
+          () => {
+            if (!active.signal.aborted && topics !== null && navigator.onLine !== false) router.refresh();
+          },
+        );
     }
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("online", onVisibility);

@@ -5,6 +5,7 @@ import { installRequestScopeProvider, expiredAccountRequest } from "@workspace/a
 import { AccountEpoch } from "./account-epoch-context";
 import { resetAccountToasts } from "@/hooks/use-toast";
 import { clearCheckerHandoff } from "@/lib/checker-handoff";
+import { basePath } from "@/lib/env";
 import { cancelFileDownloads } from "@/lib/file-session";
 // The support components (support-cases, staff-support-cases and content-escalations) import
 // useAccountEpoch from here: the support harnesses (valo-support-ui.test.ts and
@@ -100,7 +101,7 @@ export function AccountStateBoundary({
         ? identityKey
         : null
       : sessionKey;
-  const [blocked, setBlocked] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState<{ session: string; reason: "expired" | "another-tab" } | null>(null);
   const previous = useRef<string | null>(session ?? null);
   useLayoutEffect(() => {
     if (identityKey === null) return;
@@ -120,7 +121,7 @@ export function AccountStateBoundary({
       channel.onmessage = (event) => {
         if (session && event.data?.type === "session-ended" && event.data.session === session) {
           clearCheckerHandoff();
-          flushSync(() => setBlocked(session));
+          flushSync(() => setBlocked({ session, reason: "another-tab" }));
         }
       };
     return () => channel?.close();
@@ -152,18 +153,33 @@ export function AccountStateBoundary({
       window.removeEventListener("pageshow", show);
     };
   }, []);
-  if (blocked && blocked === session)
+  if (blocked && blocked.session === session)
     return (
-      <section role="alert" className="p-6">
-        <p>Your session ended or changed in another tab. Previous account details have been cleared.</p>
-        <button type="button" className="btn btn-ghost" onClick={() => window.location.reload()}>
-          Reload to continue
-        </button>
-      </section>
+      <main className="mx-auto max-w-lg px-5 py-16">
+        <section role="alert" className="surface p-6 sm:p-8">
+          <p className="eyebrow">Session ended</p>
+          <h1 className="font-display mt-2 text-2xl">
+            {blocked.reason === "another-tab" ? "Signed out in another tab" : "Your sign-in session expired"}
+          </h1>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            {blocked.reason === "another-tab"
+              ? "Your session ended or changed in another tab. Previous account details have been cleared from this page."
+              : "Your sign-in session expired or could no longer be verified. Previous account details have been cleared from this page."}
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <a href={`${basePath}/sign-in`} className="btn btn-primary btn-sm">
+              Sign in again
+            </a>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.location.reload()}>
+              Reload to continue
+            </button>
+          </div>
+        </section>
+      </main>
     );
   if (suspended || identityKey === null)
     return (
-      <p role="status" className="p-6 text-sm">
+      <p role="status" className="p-6 text-sm text-muted-foreground">
         Refreshing your account…
       </p>
     );
@@ -171,7 +187,7 @@ export function AccountStateBoundary({
     <AccountState
       key={`${identityKey}/${restoration}`}
       onInvalidated={() => {
-        if (session) flushSync(() => setBlocked(session));
+        if (session) flushSync(() => setBlocked({ session, reason: "expired" }));
       }}
     >
       {children}

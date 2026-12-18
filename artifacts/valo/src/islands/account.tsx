@@ -1,7 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import { LogOut } from "lucide-react";
 import { AccountMenu } from "@/components/account-menu";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import type { SiteLink } from "@/components/site-chrome";
 import { ACCOUNT_PAGES } from "@/components/workspace-sections";
 import { basePath } from "@/lib/env";
@@ -32,7 +34,35 @@ export function AccountLinks({ place }: { place: Place }) {
 /** The links for one visitor, apart from the provider's hook so that a test can draw a signed-in
  * visitor's: the provider itself cannot load in a test. */
 export function AccountLinksFor({ identity, place }: { identity: Identity; place: Place }) {
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   const size = place === "header" ? " btn-sm" : "";
+  const requestSignOut = () => {
+    if (identity.status !== "signed-in") return;
+    if (hasUnsavedChanges()) {
+      setConfirmSignOut(true);
+      return;
+    }
+    allowUnsavedExit();
+    void identity.signOut();
+  };
+  const signOutDialog = (
+    <ConfirmDialog
+      open={confirmSignOut}
+      testId="dialog-public-signout"
+      title="Sign out with unsaved changes?"
+      keep="Stay signed in"
+      confirm="Discard and sign out"
+      onKeep={() => setConfirmSignOut(false)}
+      onConfirm={() => {
+        setConfirmSignOut(false);
+        if (identity.status !== "signed-in") return;
+        allowUnsavedExit();
+        void identity.signOut();
+      }}
+    >
+      <p>You have unsaved changes in this tab. Signing out clears unsaved forms for privacy.</p>
+    </ConfirmDialog>
+  );
   if (identity.status === "signed-in" && place === "header")
     return (
       <div className="flex items-center gap-2">
@@ -45,20 +75,13 @@ export function AccountLinksFor({ identity, place }: { identity: Identity; place
           className="btn btn-ghost btn-sm !px-2.5"
           aria-label="Sign out"
           title={SIGN_OUT_HINT}
-          onClick={() => {
-            if (
-              hasUnsavedChanges() &&
-              !window.confirm("You have unsaved changes. Sign out and discard them?")
-            )
-              return;
-            allowUnsavedExit();
-            void identity.signOut();
-          }}
+          onClick={requestSignOut}
           data-testid="button-signout"
         >
           <LogOut className="h-4 w-4" aria-hidden="true" />
           <span className="hidden xl:inline">Sign out</span>
         </button>
+        {signOutDialog}
       </div>
     );
   if (identity.status === "signed-in")
@@ -78,19 +101,12 @@ export function AccountLinksFor({ identity, place }: { identity: Identity; place
           type="button"
           className="btn btn-ghost mt-4"
           title={SIGN_OUT_HINT}
-          onClick={() => {
-            if (
-              hasUnsavedChanges() &&
-              !window.confirm("You have unsaved changes. Sign out and discard them?")
-            )
-              return;
-            allowUnsavedExit();
-            void identity.signOut();
-          }}
+          onClick={requestSignOut}
           data-testid="button-signout-menu"
         >
-          <LogOut className="h-4 w-4" /> Sign out
+          <LogOut className="h-4 w-4" aria-hidden="true" /> Sign out
         </button>
+        {signOutDialog}
       </div>
     );
   return (

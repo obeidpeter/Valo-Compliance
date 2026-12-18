@@ -1,9 +1,12 @@
 import type { ReactNode } from "react";
+import { headers } from "next/headers";
 import { PageHeader } from "@/components/page-parts";
 import { PublicLink } from "@/components/public-link";
+import { extractNodeText, faqStructuredData, StructuredData } from "@/components/structured-data";
 import { HelpFilter } from "@/islands/help-filter";
 import { launchedSite } from "@/lib/launch";
 import { backgroundJobsPaused } from "@/lib/env";
+import { metadataOrigin } from "@/lib/public-metadata";
 import { fixedPageMetadata } from "@/server/page-metadata";
 
 /** A link inside an answer. */
@@ -168,9 +171,15 @@ const NUMBERED = GROUPS.map((group, index) => ({
   first: GROUPS.slice(0, index).reduce((count, earlier) => count + earlier.questions.length, 0),
 }));
 
-export default function Help() {
+export default async function Help() {
+  const origin = metadataOrigin();
+  const nonce = (await headers()).get("x-valo-nonce") ?? undefined;
+  const faqEntries = GROUPS.flatMap((group) =>
+    group.questions.map(([question, answer]) => ({ question, answer: extractNodeText(answer) })),
+  );
   return (
     <div className="mx-auto max-w-4xl px-5 py-14 lg:px-8">
+      {origin && <StructuredData data={faqStructuredData(faqEntries)} {...(nonce ? { nonce } : {})} />}
       <PageHeader eyebrow="Help" title="Questions and answers">
         Choose the task you need help with. Cannot sign in?{" "}
         <PublicLink href="/account-access" className="text-primary underline underline-offset-4">

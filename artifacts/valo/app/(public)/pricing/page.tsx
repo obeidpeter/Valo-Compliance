@@ -30,31 +30,15 @@ export default async function Pricing() {
     readForPage<PublicBundleOffer[]>("/public/bundles", ListPublicBundlesResponse),
   ]);
   const bundles = bundlesRead.ok ? bundlesRead.data : [];
-  const CATALOGUE_PAGE_SIZE = 20;
-  const totalPaidPages = paidPage1.ok
-    ? Math.min(10, Math.max(1, Math.ceil(paidPage1.data.total / CATALOGUE_PAGE_SIZE)))
-    : 1;
-  const extraPaidPages =
-    totalPaidPages > 1
-      ? await Promise.all(
-          Array.from({ length: totalPaidPages - 1 }, (_, index) =>
-            readForPage<CataloguePage>(
-              `/public/catalogue?type=template&access=premium&sort=name&page=${index + 2}`,
-              ListPublicCatalogueResponse,
-            ),
-          ),
-        )
-      : [];
-
   const freeCount = freeTemplates.ok ? freeTemplates.data.total : undefined;
-  const paidItems = [
-    ...(paidPage1.ok ? paidPage1.data.items : []),
-    ...extraPaidPages.flatMap((page) => (page.ok ? page.data.items : [])),
-  ].filter((item) => item.type === "template");
+  const paidItems = (paidPage1.ok ? paidPage1.data.items : []).filter((item) => item.type === "template");
   const paidCount = paidPage1.ok ? paidPage1.data.total : undefined;
-  const pricedAmounts = paidItems
-    .map((item) => item.amountKobo)
-    .filter((amount): amount is number => typeof amount === "number" && amount > 0);
+  const hasMorePaid = typeof paidCount === "number" && paidCount > paidItems.length;
+  const pricedAmounts = !hasMorePaid
+    ? paidItems
+        .map((item) => item.amountKobo)
+        .filter((amount): amount is number => typeof amount === "number" && amount > 0)
+    : [];
   const minPrice = pricedAmounts.length ? Math.min(...pricedAmounts) : undefined;
   const maxPrice = pricedAmounts.length ? Math.max(...pricedAmounts) : undefined;
 
@@ -123,7 +107,9 @@ export default async function Pricing() {
           <p className="mt-2 text-sm text-muted-foreground">
             {paidCount !== undefined && minPrice !== undefined && maxPrice !== undefined
               ? `${formatCount(paidCount)} paid ${paidCount === 1 ? "template" : "templates"} published, from ${formatNaira(minPrice)}${maxPrice > minPrice ? ` to ${formatNaira(maxPrice)}` : ""} per edition.`
-              : "Pay once per edition in naira. No recurring subscription or wallet required."}
+              : paidCount !== undefined && paidCount > 0
+                ? `${formatCount(paidCount)} paid ${paidCount === 1 ? "template" : "templates"} published. Pay once per edition in naira — no recurring subscription or wallet required.`
+                : "Pay once per edition in naira. No recurring subscription or wallet required."}
           </p>
           <ul className="mt-4 grid gap-2.5 text-sm">
             <li className="flex items-start gap-2.5">
@@ -296,6 +282,17 @@ export default async function Pricing() {
               </tbody>
             </table>
           </div>
+          {hasMorePaid && paidCount !== undefined && (
+            <p className="mt-3 text-sm text-muted-foreground">
+              Showing the first {formatCount(paidItems.length)} of {formatCount(paidCount)} paid templates.{" "}
+              <PublicLink
+                href="/library?type=template&access=premium"
+                className="font-medium text-primary underline underline-offset-4"
+              >
+                View all paid templates
+              </PublicLink>
+            </p>
+          )}
         </section>
       )}
     </div>

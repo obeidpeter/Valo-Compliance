@@ -44,6 +44,10 @@ const server = app.listen(listener, (err) => {
   logger.info({ port }, "Server listening");
   revalidate();
 });
+// Keep idle sockets open past reverse-proxy defaults (60s) while bounding slowloris headers/requests.
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 66_000;
+server.requestTimeout = 30_000;
 
 // The request counts reach the database once a minute (docs/architecture/alerts.md, part 3), wherever
 // customers' requests are served. Production, which serves only the health check until the launch, has

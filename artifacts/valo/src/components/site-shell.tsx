@@ -338,7 +338,11 @@ export function SiteShell({ children }: { children: ReactNode }) {
         {children}
       </main>
       <SiteFooter LinkTo={ShellLink} wordmark={<Wordmark />} browseOnly={browseOnly} />
-      {workspace ? <WorkspaceBar here={here} /> : !location.startsWith("/staff") ? <MobileDock /> : null}
+      {workspace ? (
+        <WorkspaceBar here={here} />
+      ) : !location.startsWith("/staff") ? (
+        <MobileDock browseOnly={browseOnly} />
+      ) : null}
       <WorkspaceQuickFinder />
     </div>
   );
@@ -402,7 +406,7 @@ function WorkspaceQuickFinder() {
 }
 
 /** The phone's bar: one button for documents and one for requirements, of equal weight (WEB-001). */
-function MobileDock() {
+function MobileDock({ browseOnly }: { browseOnly: boolean }) {
   const [location] = useLocation();
   return (
     <div
@@ -433,11 +437,11 @@ function MobileDock() {
           <div id="checker-phone-action" className="grid min-w-0" />
         ) : (
           <ShellLink
-            href="/compliance"
+            href={browseOnly ? "/compliance" : "/checker"}
             className={DOCK_BUTTON + " btn-ink"}
             data-testid="link-dock-compliance"
           >
-            Browse requirements
+            {browseOnly ? "Browse requirements" : "Check requirements"}
           </ShellLink>
         )}
       </div>

@@ -52,6 +52,7 @@ import { savedRuleChangeWords, shortRulesVersion } from "@/lib/result-words";
 import { useSlashFocus } from "@/lib/use-slash-focus";
 import { cn } from "@/lib/utils";
 import { useCopiedFlag } from "@/hooks/use-copied-flag";
+import { useToast } from "@/hooks/use-toast";
 
 function counts(a: SavedAssessment) {
   return RESULT_LABELS.map((label) => ({
@@ -271,6 +272,7 @@ export function AssessmentsList() {
 
 export function AssessmentDetail({ id }: { id: string }) {
   const [, setLocation] = useLocation();
+  const { toast } = useToast();
   const search = useSearch();
   const a = useGetAssessment(id, {
     query: { enabled: !!id, queryKey: getGetAssessmentQueryKey(id), ...live },
@@ -377,7 +379,11 @@ export function AssessmentDetail({ id }: { id: string }) {
                 await navigator.clipboard.writeText(brief);
                 markCopiedBrief();
               } catch {
-                // Clipboard access may be blocked in restricted contexts; print remains available.
+                toast({
+                  variant: "destructive",
+                  title: "Could not copy summary",
+                  description: "Clipboard access is unavailable here. Use Print / PDF instead.",
+                });
               }
             }}
             data-testid="button-copy-result-brief"
