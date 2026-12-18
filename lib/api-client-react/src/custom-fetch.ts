@@ -442,7 +442,7 @@ export function fetchWithAuth(input: RequestInfo | URL, init: RequestInit = {}):
   try {
     accountScope = captureRequestScope();
   } catch (error) {
-    return Promise.reject(error);
+    return Promise.reject(error instanceof Error ? error : new Error(String(error)));
   }
   const headers = mergeHeaders(isRequest(input) ? input.headers : undefined, init.headers);
   const explicitAuth = headers.has("authorization");
