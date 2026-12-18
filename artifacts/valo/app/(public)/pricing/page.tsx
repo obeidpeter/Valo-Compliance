@@ -195,8 +195,9 @@ export default async function Pricing() {
                     href="/workspace/purchases?view=bundles#bundle-choices"
                     className="btn btn-primary btn-sm"
                   >
-                    View bundle in purchases <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    Open bundle in workspace <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </PublicLink>
+                  <p className="mt-1.5 text-xs text-muted-foreground">Sign in required to purchase.</p>
                 </div>
               </li>
             ))}
@@ -252,9 +253,9 @@ export default async function Pricing() {
                       >
                         {item.title}
                       </PublicLink>
-                      <p className="mt-1 text-xs font-medium text-primary">
+                      <p className="mt-1 text-xs font-medium text-muted-foreground">
                         {templateMode(item)}
-                        <span className="text-muted-foreground sm:hidden">
+                        <span className="sm:hidden">
                           {" · "}
                           {item.downloadFormat === "docx"
                             ? "Word (.docx)"

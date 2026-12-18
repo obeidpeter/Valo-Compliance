@@ -13,6 +13,7 @@ import {
 } from "@workspace/api-client-react";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PublicLink as Link } from "@/components/public-link";
+import { SharePageButton } from "@/components/share-page-button";
 import { EmptyState, ErrorState, Notice, Skel } from "@/components/states";
 import { safeExternalHref } from "@/lib/safe-href";
 import {
@@ -26,7 +27,7 @@ import {
 } from "@/components/resource-parts";
 import { describeError } from "@/lib/describe-error";
 import { formatCount, formatDay } from "@/lib/format";
-import { industryName } from "@/lib/library-filters";
+import { formatIndustrySlug } from "@/lib/industry-display";
 import { useIdentity } from "@/islands/identity-store";
 import { practicalGuideJourney, guideFileParams, type PracticalJourney } from "@/lib/practical-guide-journey";
 import { startPath } from "@/lib/landing-tasks";
@@ -158,7 +159,7 @@ export function ResourceDetail({
           items={[
             { label: "Home", href: "/" },
             {
-              label: industryOrigin ? industryName(originIndustry.replaceAll("-", " ")) : "Guides",
+              label: industryOrigin ? formatIndustrySlug(originIndustry) : "Guides",
               href: backHref,
               testId: "link-resources",
             },
@@ -166,14 +167,17 @@ export function ResourceDetail({
           ]}
         />
         {r && (
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => window.print()}
-            data-testid="button-print-guide"
-          >
-            <Printer className="h-4 w-4" aria-hidden="true" /> Print guide
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <SharePageButton title={r.title} />
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => window.print()}
+              data-testid="button-print-guide"
+            >
+              <Printer className="h-4 w-4" aria-hidden="true" /> Print guide
+            </button>
+          </div>
         )}
       </div>
       <div className="mt-6">
@@ -301,9 +305,9 @@ export function ResourceDetail({
                     <Link
                       key={industry}
                       href={"/industries/" + encodeURIComponent(industry)}
-                      className="underline"
+                      className="inline-flex min-h-11 items-center underline underline-offset-4"
                     >
-                      More for {industry.replaceAll("-", " ")}
+                      More for {formatIndustrySlug(industry)}
                     </Link>
                   ))}
                 </nav>

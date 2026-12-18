@@ -46,17 +46,18 @@ export function BusinessTerms() {
           value={query}
           onChange={(e) => updateQuery(e.target.value)}
         />
-        <button
-          type="button"
-          className="btn btn-ghost"
-          disabled={!query}
-          onClick={() => {
-            updateQuery("");
-            inputRef.current?.focus();
-          }}
-        >
-          Clear
-        </button>
+        {query && (
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              updateQuery("");
+              inputRef.current?.focus();
+            }}
+          >
+            Clear
+          </button>
+        )}
       </div>
       <p role="status" className="mt-3 text-sm text-muted-foreground">
         {found.length === 0

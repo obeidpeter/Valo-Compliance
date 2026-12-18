@@ -110,15 +110,15 @@ export default function Help() {
             </h2>
             <div className="mt-3 divide-y divide-border border-y border-border">
               {group.questions.map(([question, answer], index) => (
-                <details key={question} className="group py-5" data-testid={"faq-" + (group.first + index)}>
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-medium">
+                <details key={question} className="group" data-testid={"faq-" + (group.first + index)}>
+                  <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 py-4 text-lg font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
                     {question}
                     <span
                       aria-hidden="true"
                       className="h-2 w-2 shrink-0 -translate-y-0.5 rotate-45 border-b-2 border-r-2 border-current text-muted-foreground transition-transform group-open:translate-y-0.5 group-open:-rotate-[135deg]"
                     />
                   </summary>
-                  <p className="mt-3 max-w-2xl leading-relaxed text-muted-foreground">{answer}</p>
+                  <p className="max-w-2xl pb-5 leading-relaxed text-muted-foreground">{answer}</p>
                 </details>
               ))}
             </div>

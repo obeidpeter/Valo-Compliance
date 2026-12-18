@@ -40,6 +40,15 @@ import { pageTitle } from "@/lib/page-titles";
 import { fromServer } from "@/lib/server-data";
 import { ANY_DOCUMENT, signUpFor } from "@/lib/start";
 
+const TEMPLATE_CATEGORIES: readonly string[] = [
+  "Finance and operations",
+  "People",
+  "Agreements and sales",
+  "Privacy and data",
+  "Business management",
+  "Business templates",
+];
+
 /**
  * The documents and guidance search. The server renders the results for the address it was asked
  * for; the browser takes over from there (decision 0011). A filter change moves the address in the
@@ -127,6 +136,8 @@ export function Library({
     e.preventDefault();
     go({ q: clippedSearch(draft) });
   }
+  const availableCategories =
+    type === "template" ? TEMPLATE_CATEGORIES : (LIBRARY_CATEGORIES as readonly string[]);
   const activeFilterCount =
     Number(!!filters.guided) +
     Number(type !== "all") +
@@ -193,6 +204,29 @@ export function Library({
           Search
         </button>
       </form>
+      <div
+        className="mt-3 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0"
+        role="group"
+        aria-label="Content type filters"
+      >
+        {TYPES.map((t) => (
+          <button
+            key={t.v}
+            type="button"
+            aria-pressed={type === t.v}
+            onClick={() => go({ type: t.v })}
+            className={
+              "min-h-11 shrink-0 rounded-full border px-4 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9 " +
+              (type === t.v
+                ? "border-foreground bg-foreground text-background"
+                : "border-border hover:bg-secondary")
+            }
+            data-testid={"tab-type-" + t.v}
+          >
+            {t.l}
+          </button>
+        ))}
+      </div>
       <button
         type="button"
         aria-expanded={filtersOpen}
@@ -242,10 +276,10 @@ export function Library({
               data-testid="select-category"
             >
               <option value="">All categories</option>
-              {LIBRARY_CATEGORIES.map((v) => (
+              {availableCategories.map((v) => (
                 <option key={v}>{v}</option>
               ))}
-              {category && !(LIBRARY_CATEGORIES as readonly string[]).includes(category) && (
+              {category && !availableCategories.includes(category) && (
                 <option value={category}>{category}</option>
               )}
             </select>
@@ -278,7 +312,7 @@ export function Library({
           </label>
         </div>
         {(type === "template" || type === "all") && (
-          <label className="mt-3 inline-flex items-center gap-2 text-sm">
+          <label className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm sm:min-h-0">
             <input
               type="checkbox"
               checked={!!filters.guided}
@@ -287,29 +321,6 @@ export function Library({
             Only show templates I can start from questions
           </label>
         )}
-        <div
-          className="mt-4 flex flex-wrap items-center gap-2"
-          role="group"
-          aria-label="Content type filters"
-        >
-          {TYPES.map((t) => (
-            <button
-              key={t.v}
-              type="button"
-              aria-pressed={type === t.v}
-              onClick={() => go({ type: t.v })}
-              className={
-                "rounded-full border px-4 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring " +
-                (type === t.v
-                  ? "border-foreground bg-foreground text-background"
-                  : "border-border hover:bg-secondary")
-              }
-              data-testid={"tab-type-" + t.v}
-            >
-              {t.l}
-            </button>
-          ))}
-        </div>
       </div>
 
       {coverage.isError && (

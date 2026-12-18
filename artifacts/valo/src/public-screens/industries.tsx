@@ -12,6 +12,7 @@ import {
   type ResourceSummary,
 } from "@workspace/api-client-react";
 import { Breadcrumbs } from "@/components/breadcrumbs";
+import { SharePageButton } from "@/components/share-page-button";
 import { useBrowseOnly } from "@/islands/public-providers";
 import { IndustryToolkit } from "@/components/industry-toolkit";
 import { GuidanceTabs } from "@/components/guidance-tabs";
@@ -20,6 +21,7 @@ import { EmptyState, ErrorState, Notice, PageHeader, Skel } from "@/components/s
 import { PlainText, ResourceCard, liveContent } from "@/components/resource-parts";
 import { industryTemplatesParams } from "@/lib/catalogue-requests";
 import { formatCount, formatNaira } from "@/lib/format";
+import { industryShortDescription } from "@/lib/industry-display";
 import { industryName } from "@/lib/library-filters";
 import { matchesClientSearch } from "@/lib/client-search";
 import { fromServer } from "@/lib/server-data";
@@ -105,17 +107,19 @@ export function Industries({ initial }: { initial: IndustryReads }) {
             <ul className="directory-grid sm:grid-cols-2 lg:grid-cols-4">
               {visibleIndustries.map((ind) => {
                 const n = ind.publishedItems;
+                const desc = industryShortDescription(ind.slug);
                 return (
                   <li key={ind.slug} data-testid={"row-industry-" + ind.slug}>
                     <Link
                       href={"/industries/" + encodeURIComponent(ind.slug)}
-                      className="group flex h-full items-start justify-between gap-3 bg-card px-5 py-7 transition-colors hover:bg-secondary/60 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                      className="group flex h-full items-start justify-between gap-3 bg-card px-5 py-6 transition-colors hover:bg-secondary/60 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
                     >
                       <div className="min-w-0">
                         <p className="break-words font-display text-2xl leading-tight">
                           {industryName(ind.title)}
                         </p>
-                        <p className="mt-1 text-sm text-muted-foreground">
+                        {desc && <p className="mt-1.5 text-sm leading-snug text-muted-foreground">{desc}</p>}
+                        <p className="mt-2 text-xs font-medium text-primary">
                           {n > 0 ? `${formatCount(n)} guide${n === 1 ? "" : "s"}` : "No guides yet"}
                         </p>
                       </div>
@@ -209,36 +213,45 @@ export function IndustryDetail({
   const sectorAction = browseOnly ? "Browse business requirements" : "Check my requirements";
 
   return (
-    <div className="mx-auto max-w-6xl px-5 py-14 lg:px-8">
-      <Breadcrumbs
-        linkComponent={Link}
-        items={[
-          { label: "Home", href: "/" },
-          { label: "Industries", href: "/industries", testId: "link-industries" },
-          { label: industryTitle },
-        ]}
-      />
+    <div className="mx-auto max-w-6xl px-5 py-10 sm:py-14 lg:px-8">
+      <div className="no-print flex flex-wrap items-center justify-between gap-3">
+        <Breadcrumbs
+          linkComponent={Link}
+          items={[
+            { label: "Home", href: "/" },
+            { label: "Industries", href: "/industries", testId: "link-industries" },
+            { label: industryTitle },
+          ]}
+        />
+        <SharePageButton title={`${industryTitle} — Valo`} />
+      </div>
       <div className="mt-6">
         {coverage.isLoading ? (
           <Skel className="h-12 w-1/2" />
         ) : (
           <PageHeader eyebrow="Industry" title={industryTitle}>
-            <nav
-              aria-label="On this industry page"
-              className="flex flex-wrap gap-x-5 text-sm font-medium text-primary"
-            >
-              <a className={JUMP_LINK} href="#ind-guidance">
-                Practical guides
-              </a>
-              <a className={JUMP_LINK} href="#ind-templates">
-                Templates
-              </a>
-              {showRegulatorySection && (
-                <a className={JUMP_LINK} href="#ind-rules">
-                  Regulatory guidance
+            <div className="flex flex-wrap items-center gap-3">
+              <Link href={checkerSectorHref} className="btn btn-primary btn-sm">
+                <Scale className="h-4 w-4" aria-hidden="true" />
+                {sectorAction}
+              </Link>
+              <nav
+                aria-label="On this industry page"
+                className="flex flex-wrap gap-x-5 text-sm font-medium text-primary"
+              >
+                <a className={JUMP_LINK} href="#ind-guidance">
+                  Practical guides
                 </a>
-              )}
-            </nav>
+                <a className={JUMP_LINK} href="#ind-templates">
+                  Templates
+                </a>
+                {showRegulatorySection && (
+                  <a className={JUMP_LINK} href="#ind-rules">
+                    Regulatory guidance
+                  </a>
+                )}
+              </nav>
+            </div>
           </PageHeader>
         )}
       </div>

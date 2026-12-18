@@ -1,4 +1,5 @@
 import type { TicketInputCategory } from "@workspace/api-client-react";
+import { basePath } from "@/lib/env";
 import { CATEGORY_LABELS } from "@/lib/ticket-categories";
 
 /**
@@ -22,12 +23,17 @@ export function ServiceCategories() {
   return (
     <ul className="directory-grid">
       {SERVICE_CATEGORIES.map((c) => (
-        <li key={c} className="bg-card px-5 py-4">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-display text-xl">
-            <span>{CATEGORY_LABELS[c]}</span>
-            <span className="font-sans text-xs tracking-normal text-muted-foreground">No provider yet</span>
-          </div>
-          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{SERVICE_DESCRIPTIONS[c]}</p>
+        <li key={c} className="bg-card">
+          <a
+            href={`${basePath}/services?category=${encodeURIComponent(c)}#service-enquiry`}
+            className="block px-5 py-4 transition-colors hover:bg-secondary/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-display text-xl">
+              <span>{CATEGORY_LABELS[c]}</span>
+              <span className="font-sans text-xs tracking-normal text-muted-foreground">No provider yet</span>
+            </div>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{SERVICE_DESCRIPTIONS[c]}</p>
+          </a>
         </li>
       ))}
     </ul>

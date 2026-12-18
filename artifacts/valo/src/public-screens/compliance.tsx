@@ -2,7 +2,7 @@
 
 import { useBrowseOnly } from "@/islands/public-providers";
 import { useEffect, useState } from "react";
-import { ExternalLink, Scale } from "lucide-react";
+import { ArrowRight, ExternalLink, Scale } from "lucide-react";
 import {
   useListPublicCatalogue,
   getListPublicCatalogueQueryKey,
@@ -12,6 +12,7 @@ import { GuidanceTabs } from "@/components/guidance-tabs";
 import { PublicLink as Link } from "@/components/public-link";
 import { EmptyState, ErrorState, Notice, PageHeader, Skel } from "@/components/states";
 import { guidanceParams } from "@/lib/catalogue-requests";
+import { formatDay } from "@/lib/format";
 import { safeExternalHref } from "@/lib/safe-href";
 import { fromServer } from "@/lib/server-data";
 
@@ -90,6 +91,21 @@ export function Compliance({ initial }: { initial?: CataloguePage | undefined })
         Valo shows a rule only when it can name the official text it comes from. This page has what is
         published today, and the authorities you can check with directly.
       </PageHeader>
+      {!browseOnly && (
+        <div className="surface mb-8 flex flex-col items-start justify-between gap-4 border-l-4 border-l-primary p-5 sm:flex-row sm:items-center">
+          <div>
+            <p className="font-medium">Not sure which rules apply to your business?</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Answer plain questions about your size, state, and activities — no account needed.
+            </p>
+          </div>
+          <Link href="/checker" className="btn btn-primary shrink-0">
+            <Scale className="h-4 w-4" aria-hidden="true" />
+            Check my requirements
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
+      )}
 
       <div className="grid items-start gap-8 lg:grid-cols-[1.35fr_1fr] lg:gap-12">
         <section id="compliance-guidance-list" className="scroll-mt-24">
@@ -108,6 +124,11 @@ export function Compliance({ initial }: { initial?: CataloguePage | undefined })
                     >
                       <p className="font-display text-2xl">{g.title}</p>
                       <p className="mt-1 text-sm text-muted-foreground">{g.summary}</p>
+                      {g.reviewedAt && (
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          Sources checked {formatDay(g.reviewedAt)}
+                        </p>
+                      )}
                     </Link>
                   </li>
                 ))}

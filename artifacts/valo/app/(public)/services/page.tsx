@@ -29,7 +29,9 @@ export default async function Services({
             We have not set fees or response times. You will hear from a person before anything is arranged.
           </Notice>
         </div>
-        <ServiceEnquiry category={selected} categories={SERVICE_CATS} />
+        <div id="service-enquiry" className="scroll-mt-24">
+          <ServiceEnquiry category={selected} categories={SERVICE_CATS} />
+        </div>
       </div>
     </div>
   );

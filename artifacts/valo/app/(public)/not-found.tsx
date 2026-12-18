@@ -14,7 +14,7 @@ export default function PublicNotFound() {
         The template, guide, or page you requested is not currently published or has been moved.
       </PageHeader>
       <div className="mt-8 flex flex-wrap gap-3">
-        <PublicLink href="/library" className="btn btn-primary">
+        <PublicLink href="/library?type=template" className="btn btn-primary">
           Browse templates
         </PublicLink>
         <PublicLink href="/resources" className="btn btn-secondary">
