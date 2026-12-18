@@ -417,12 +417,6 @@ export function DocumentExports({
             <div className="min-w-0">
               <p className="text-sm leading-loose font-medium">
                 {job.finished ? "Finished" : "Draft"} {FILE_FORMAT_NAMES[job.format]} · version {job.revision}
-                {job.revision < revisionNumber && (
-                  <>
-                    {" "}
-                    <span className="pill pill-ink">Earlier version</span>
-                  </>
-                )}
                 {" · "}
                 <span
                   className={cn(
@@ -441,6 +435,12 @@ export function DocumentExports({
                         ? "download unavailable"
                         : STATUS_WORDS[job.status]}
                 </span>
+                {job.revision < revisionNumber && (
+                  <>
+                    {" "}
+                    <span className="pill pill-ink">Earlier version</span>
+                  </>
+                )}
               </p>
               {(job.size !== null || job.attempts > 1) && (
                 <p className="text-xs text-muted-foreground">
