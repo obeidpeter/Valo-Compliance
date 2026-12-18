@@ -2,12 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { SourceStaffActor } from "../sources";
 import { ValoProblem } from "../../platform/valo-problem";
 import { assertCapability } from "../../platform/profile-capabilities";
-import {
-  authorizeWorkspaceWrite,
-  savedBusinessName,
-  savedWorkspaceStationery,
-  type WorkspaceActor,
-} from "../workspaces";
+import { authorizeWorkspaceWrite, type WorkspaceActor, type savedWorkspaceStationery } from "../workspaces";
 import { renderDocument } from "../../lib/valo-render";
 import { wordText } from "./files";
 import { type Revision, missing } from "./library-rows";
@@ -137,7 +132,10 @@ function buildManualCopyModel(
  */
 export async function purchasedManualPdf(actor: WorkspaceActor, id: string) {
   assertCapability("customer-features");
-  const { db } = await import("@workspace/db");
+  const [{ db }, { savedBusinessName, savedWorkspaceStationery }] = await Promise.all([
+    import("@workspace/db"),
+    import("../workspaces"),
+  ]);
   const loaded = await db.transaction(async (tx) => {
     const { rows } = await tx.execute<{
       slug: string;
@@ -180,7 +178,10 @@ export async function purchasedManualPdf(actor: WorkspaceActor, id: string) {
  */
 export async function purchasedManualCopy(actor: WorkspaceActor, id: string) {
   assertCapability("customer-features");
-  const { db } = await import("@workspace/db");
+  const [{ db }, { savedBusinessName, savedWorkspaceStationery }] = await Promise.all([
+    import("@workspace/db"),
+    import("../workspaces"),
+  ]);
   const loaded = await db.transaction(async (tx) => {
     const { rows } = await tx.execute<{
       slug: string;
