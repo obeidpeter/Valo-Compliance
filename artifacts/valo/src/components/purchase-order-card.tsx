@@ -28,7 +28,7 @@ const TEST_REFUND_POLICY_VERSION = "test-refund-v1";
 
 const REFUND_STATUS_LABELS: Record<string, string> = {
   requested: "Requested — awaiting finance review",
-  approved: "Approved by finance",
+  approved: "Refund approved — awaiting Paystack",
   processing: "Processing with Paystack",
   processed: "Processed by Paystack",
   rejected: "Declined",

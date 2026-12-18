@@ -10,7 +10,7 @@ import type {
 import { lineTotal } from "@workspace/valo-core/money";
 import { hasCashPayment, paymentTotals, saleBalance } from "@workspace/valo-core/sales";
 import { formatDay, formatNaira, lagosToday } from "@/lib/format";
-import { nairaToKobo, koboToNaira } from "@/lib/naira-text";
+import { parsePastedNairaToKobo, koboToNaira } from "@/lib/naira-text";
 import { EXPENSE_CATEGORY_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/sales-csv";
 
 export type SalesDraftSnapshot = {
@@ -73,8 +73,9 @@ const busyVerbs: Record<SalesChange["operation"], string> = {
 };
 
 function price(input: string) {
-  if (!/^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]{1,2})?$/.test(input.trim())) return null;
-  const amount = nairaToKobo(input);
+  const normalized = input.trim().replace(/^(?:₦|ngn)\s*/i, "");
+  if (!/^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]{1,2})?$/.test(normalized)) return null;
+  const amount = parsePastedNairaToKobo(normalized);
   return amount && amount.length <= 18 ? amount : null;
 }
 type Line = { key: number; description: string; quantity: string; price: string; itemId: string };
