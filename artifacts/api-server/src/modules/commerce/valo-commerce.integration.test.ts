@@ -440,7 +440,7 @@ test(
         assert.equal(receipt.status, "reversed");
         assert.equal(receipt.amountKobo, order!.amountKobo);
         assert.equal(receipt.licenceText, fixtureLine.licenceText);
-        assert.equal(receipt.receiptReference, `VALO-TEST-${order!.reference}`);
+        assert.equal(receipt.receiptReference, receiptReference(order!.reference, true));
         assert.equal(
           (await commerce.purchases(a)).orders.find((o) => o.id === order!.id)?.receiptReference,
           receipt.receiptReference,

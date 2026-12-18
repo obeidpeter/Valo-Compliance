@@ -1543,7 +1543,7 @@ test("pricing explains one-time editions, separates payment availability and off
   const html = await (await fetch(web.origin + "/pricing")).text();
   const main = html.slice(html.indexOf("<main"), html.indexOf("</main>"));
   assert.match(text(main), /one-time price in naira and the licence/);
-  assert.match(text(main), /Switched off/);
+  assert.match(text(main), /Checkout currently paused/);
   assert.doesNotMatch(text(main), /Prices have not been set|Plans will be listed/);
   const links = linksIn(html, /<main/, "</main>");
   for (const [label, access] of [

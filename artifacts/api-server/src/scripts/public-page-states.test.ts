@@ -346,8 +346,8 @@ test("the industries page waiting for its data shows a loading placeholder, then
 test("the pricing page distinguishes enabled, switched off and unknown payment status and lets the visitor retry a failed read", async () => {
   const said = (page: Page) => page.getByTestId("text-payments-status");
   for (const [live, words] of [
-    [false, "Switched off"],
-    [true, "Enabled"],
+    [false, "Checkout currently paused"],
+    [true, "Available via Paystack (NGN)"],
   ] as const) {
     let release!: () => void;
     const released = new Promise<void>((done) => (release = done));
@@ -402,7 +402,7 @@ test("the pricing page distinguishes enabled, switched off and unknown payment s
       assert.deepEqual((await wcagFailures(page)).failures, [], `/pricing when the API ${failure}`);
       retry = true;
       await page.getByRole("button", { name: "Check payment availability again" }).click();
-      await expect(said(page)).toHaveText("Switched off");
+      await expect(said(page)).toHaveText("Checkout currently paused");
     } finally {
       await close();
     }

@@ -115,7 +115,13 @@ test(
           // nothing about the message.
           assert.deepEqual(kept[0]!.recipient, { identityId: a.identityId });
           assert.equal(kept[0]!.idempotencyKey, `valo-message-v1-${sha256(message.id)}`);
-          assert.equal(kept[0]!.subject, `Your Valo receipt for order ${o.reference}`);
+          assert.equal(
+            kept[0]!.subject,
+            `Your Valo receipt (VALO-TEST-${o.reference
+              .replace(/^valo-test-/i, "")
+              .slice(0, 8)
+              .toUpperCase()})`,
+          );
           assert.ok(kept[0]!.text.includes("Amount: ₦123.45"));
           assert.ok(kept[0]!.text.includes(`Bought: ${line.title}`));
           assert.ok(!kept[0]!.text.includes("@"));
@@ -299,7 +305,10 @@ test(
           assert.equal(sender.kept.length, 1);
           assert.equal(
             sender.kept[0]!.subject,
-            `Your Valo refund on order ${processed.order.reference} was processed`,
+            `Your Valo refund (VALO-TEST-${processed.order.reference
+              .replace(/^valo-test-/i, "")
+              .slice(0, 8)
+              .toUpperCase()}) was processed`,
           );
           assert.ok(sender.kept[0]!.text.includes("Amount: ₦50.00"));
           assert.ok(sender.kept[0]!.text.includes("Processed: 19 Nov 2026, 11:15 (Lagos time)"));
