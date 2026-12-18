@@ -493,7 +493,7 @@ export function SalesForm({
               {onAddCustomer && (
                 <button
                   type="button"
-                  className="text-xs font-medium text-primary underline underline-offset-4"
+                  className="btn btn-ghost btn-sm min-h-11 text-primary sm:min-h-8"
                   onClick={() =>
                     onAddCustomer({
                       lines,
@@ -646,8 +646,8 @@ export function SalesForm({
                       </button>
                     )}
                   </div>
-                  <div className="grid min-w-0 grid-cols-2 gap-3 md:grid-cols-[2fr_1fr_1fr]">
-                    <div className="col-span-2 min-w-0 md:col-span-1">
+                  <div className="grid min-w-0 grid-cols-1 gap-3 min-[380px]:grid-cols-2 md:grid-cols-[2fr_1fr_1fr]">
+                    <div className="col-span-1 min-w-0 min-[380px]:col-span-2 md:col-span-1">
                       <Field label="Description">
                         <input
                           ref={(el) => {
@@ -746,7 +746,9 @@ export function SalesForm({
                 disabled={lines.length >= 25}
                 onClick={() => {
                   changed();
-                  setLines([...lines, blank(lines.at(-1)!.key + 1)]);
+                  const nextKey = lines.at(-1)!.key + 1;
+                  setLines([...lines, blank(nextKey)]);
+                  requestAnimationFrame(() => descriptionRefs.current.get(nextKey)?.focus());
                 }}
               >
                 + Add item

@@ -172,16 +172,25 @@ function PurchaseHistoryContent() {
         )}
         {q.isSuccess && !directCheckout && !templatesOnly && (
           <nav
-            className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium text-primary"
+            className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-primary"
             aria-label="On this purchases page"
           >
-            <a className="underline underline-offset-4" href="#my-templates">
+            <a
+              className="inline-flex min-h-11 items-center underline underline-offset-4 sm:min-h-8"
+              href="#my-templates"
+            >
               Owned templates
             </a>
-            <a className="underline underline-offset-4" href="#purchase-choices">
+            <a
+              className="inline-flex min-h-11 items-center underline underline-offset-4 sm:min-h-8"
+              href="#purchase-choices"
+            >
               Prices and licences
             </a>
-            <a className="underline underline-offset-4" href="#purchase-history">
+            <a
+              className="inline-flex min-h-11 items-center underline underline-offset-4 sm:min-h-8"
+              href="#purchase-history"
+            >
               Order history
             </a>
           </nav>

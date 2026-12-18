@@ -35,8 +35,14 @@ export function DocumentRevisionsCard({
   onRestore: (revision: BusinessDocument) => void;
 }) {
   const [inspecting, setInspecting] = useState<BusinessDocument | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const dialogRef = useModalDialog(inspecting !== null, { restoreFocusOnUnmount: true });
   const dialogTitleId = useId();
+  const sortedRevisions = useMemo(
+    () => [...(revisions ?? [])].sort((a, b) => b.revision - a.revision),
+    [revisions],
+  );
+  const visibleRevisions = showAll ? sortedRevisions : sortedRevisions.slice(0, 5);
 
   const diff = useMemo(
     () => (inspecting && currentDoc ? summarizeDocumentDiff(currentDoc, inspecting) : []),
@@ -55,10 +61,9 @@ export function DocumentRevisionsCard({
           <ErrorState error={error} onRetry={onRetry} />
         </div>
       ) : (
-        <ol className="mt-3 grid max-h-80 divide-y divide-border overflow-auto border-y border-border">
-          {[...(revisions ?? [])]
-            .sort((a, b) => b.revision - a.revision)
-            .map((r) => {
+        <>
+          <ol className="mt-3 grid max-h-80 divide-y divide-border overflow-auto border-y border-border">
+            {visibleRevisions.map((r) => {
               const current = r.revision === currentRevision;
               return (
                 <li
@@ -106,7 +111,18 @@ export function DocumentRevisionsCard({
                 </li>
               );
             })}
-        </ol>
+          </ol>
+          {sortedRevisions.length > 5 && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm mt-2 w-full"
+              onClick={() => setShowAll((open) => !open)}
+              data-testid="button-toggle-all-revisions"
+            >
+              {showAll ? "Show fewer versions" : `Show all ${sortedRevisions.length} versions`}
+            </button>
+          )}
+        </>
       )}
       <p className="hint mt-3">
         Restoring a version saves it as the newest one. Every earlier version is kept.

@@ -344,7 +344,7 @@ export function GuidedFields({ spec, value, onChange, disabled, onValidityChange
                 key={item.id}
                 type="button"
                 className={cn(
-                  "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                  "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9",
                   item.done
                     ? "border-[hsl(var(--forest-border))] bg-accent/60 text-accent-foreground"
                     : "border-input bg-card text-foreground",
@@ -617,7 +617,7 @@ function FieldInput({
                 <button
                   key={opt.days}
                   type="button"
-                  className="min-h-8 rounded-full border border-input bg-card px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="min-h-10 rounded-full border border-input bg-card px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-8 sm:py-1"
                   onClick={() => onChange(addCalendarDays(baseDay, opt.days))}
                 >
                   {opt.label}
@@ -693,6 +693,15 @@ function MoneyInput({
           maxLength={26}
           className="field pl-8 tabular-nums"
           value={text}
+          onPaste={(e) => {
+            const raw = e.clipboardData.getData("text").trim();
+            const cleaned = raw.replace(/^(?:₦|ngn)\s*/i, "").replace(/[\s,]+/g, "");
+            if (raw !== cleaned && /^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$/.test(cleaned)) {
+              e.preventDefault();
+              setText(cleaned);
+              onChange(storedAmount(cleaned));
+            }
+          }}
           onChange={(e) => {
             setText(e.target.value);
             onChange(storedAmount(e.target.value));

@@ -91,6 +91,7 @@ export default function SalesPage() {
   const [dirty, setDirty] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [uncertainSave, setUncertainSave] = useState(false);
   const [pendingLink, setPendingLink] = useState<{ documentId: string; id: string } | null>(null);
   const leaving = useRef(false);
   const formRef = useRef<HTMLDivElement>(null);
@@ -227,6 +228,7 @@ export default function SalesPage() {
     setDirty(false);
     setEdit(null);
     askDiscard(false);
+    setUncertainSave(false);
     setError("");
     setNotice("");
     setResumeRecord(record);
@@ -259,6 +261,13 @@ export default function SalesPage() {
   }
   async function write(input: SalesChange) {
     if (!book || busy || staleEdit) return;
+    if (uncertainSave && additiveEdit) {
+      setError(
+        "The previous save did not confirm whether it went through. Select Refresh records first so you do not save a duplicate entry.",
+      );
+      focusArea("messages");
+      return;
+    }
     setError("");
     const payload =
       additiveEdit && edit && edit.revision !== book.revision
@@ -267,6 +276,7 @@ export default function SalesPage() {
     try {
       const next = await change.mutateAsync({ data: payload });
       if (!current()) return;
+      setUncertainSave(false);
       sync(next);
       if (payload.operation === "save_contact" && edit?.resume && payload.contactType !== "supplier") {
         const addedContactId = next.contacts.at(-1)?.id;
@@ -325,7 +335,15 @@ export default function SalesPage() {
         setView("sales");
     } catch (err) {
       if (!current()) return;
-      setError(describeError(err).message);
+      const described = describeError(err);
+      if (additiveEdit && (described.kind === "offline" || described.kind === "server")) {
+        setUncertainSave(true);
+        setError(
+          `${described.message} Refresh records to check whether this entry was saved before trying again.`,
+        );
+      } else {
+        setError(described.message);
+      }
       focusArea("messages");
     }
   }
@@ -536,6 +554,10 @@ export default function SalesPage() {
                   setCustomer("");
                   setNotice("");
                   clearOutstandingQuery();
+                  if (typeof window !== "undefined") {
+                    const nextUrl = v === "sales" ? "/workspace/sales" : `/workspace/sales?tab=${v}`;
+                    window.history.replaceState(null, "", nextUrl);
+                  }
                 }}
               >
                 {tabs[v]}
@@ -629,6 +651,7 @@ export default function SalesPage() {
                 className="mt-1 inline-flex min-h-11 items-center font-medium underline underline-offset-4"
                 onClick={() => {
                   void sales.refetch();
+                  setUncertainSave(false);
                   setError("");
                 }}
               >

@@ -200,7 +200,15 @@ export function BlockEditor({
               disabled={block.rows.length >= 100}
               onClick={() => {
                 setConfirmTrim(null);
+                const nextRow = block.rows.length;
                 onChange({ ...block, rows: [...block.rows, block.rows[0]?.map(() => "") ?? [""]] });
+                requestAnimationFrame(() =>
+                  document
+                    .querySelector<HTMLInputElement>(
+                      `[data-testid="block-${index}"] input[aria-label="Row ${nextRow + 1} column 1"]`,
+                    )
+                    ?.focus(),
+                );
               }}
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -304,7 +312,7 @@ function IconBtn({
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="grid min-h-10 min-w-10 place-items-center rounded-lg hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-30"
+      className="grid min-h-11 min-w-11 place-items-center rounded-lg hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-30 sm:min-h-9 sm:min-w-9"
     >
       {children}
     </button>

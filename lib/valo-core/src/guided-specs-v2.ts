@@ -237,7 +237,10 @@ const invoice = fromV1("TPL-01", {
     { question: "discountMode", option: "none" },
   ],
   examples: {
+    documentNumber: "INV-2026-001",
     relatedReference: "PO-2026-014",
+    billingBasis: "Supply and delivery of 20 cartons of bottled water",
+    paymentInstructions: "Pay by bank transfer to Example Enterprise, Account 0123456789, First Bank",
   },
 });
 
@@ -296,6 +299,9 @@ const quotation = fromV1("TPL-02", {
     { question: "discountMode", option: "none" },
   ],
   examples: {
+    documentNumber: "QUO-2026-001",
+    scope: "Supply, delivery and setup of two inverter units at the Abuja shop",
+    acceptance: "Reply in writing or sign below to accept this quotation",
     customerInputs: "Your logo files and the delivery address by 5 December",
     assumptions: "Prices hold until the date this quotation is valid until",
     paymentArrangement: "Half on order, the rest on delivery",
@@ -342,6 +348,9 @@ const receipt = fromV1("TPL-03", {
       "The receipt's wording names the payer and gives no place for the payer's address, so the form does not ask for it.",
   },
   examples: {
+    documentNumber: "RCT-2026-001",
+    paymentReference: "NIP transfer ref 000014261124001",
+    purpose: "Full payment for invoice INV-2026-031",
     relatedReference: "INV-2026-031",
     recordedBy: "The cashier at the front desk",
   },
@@ -723,6 +732,9 @@ const reminder = fromV1("TPL-12", {
   keepsNothing: [{ question: "disputeKind", option: "none" }],
   examples: {
     invoiceReference: "INV-2026-031",
+    billingBasis: "Supply of office stationery delivered on 4 November",
+    paymentInstructions: "Pay by bank transfer to Example Enterprise, Account 0123456789, Zenith Bank",
+    senderName: "Amina Bello",
     disputeQuestion: "Whether the second delivery arrived complete",
     senderRole: "Accounts officer",
   },
@@ -804,6 +816,10 @@ const offerLetter = fromV1("TPL-17", {
   // Completed by hand once the candidate responds, as the draft's heading says.
   blanks: ["responseReference", "outstandingMatter", "startConfirmed"],
   examples: {
+    documentNumber: "OFR-2026-001",
+    role: "Sales Assistant",
+    hours: "Monday to Friday, 8:00 am to 5:00 pm, with a 1-hour lunch break",
+    leaveTerms: "12 working days of paid annual leave each year, agreed in advance",
     allowances: "A transport allowance of ₦20,000 a month, paid with the salary",
     firstDayContact: "The office manager, at reception",
     joiningArrangements: "Arrive at 8am at reception with a valid ID",
@@ -906,8 +922,13 @@ const employmentContract = fromV1("TPL-16", {
   blanks: ["representativeAuthority", "signatureRecord", "copyProvided"],
   keepsNothing: [{ question: "probation", option: "no" }],
   examples: {
+    documentNumber: "EMP-2026-001",
     contractVersion: "1",
     engagementPlace: "Ikeja, Lagos State",
+    role: "Operations Supervisor",
+    hours: "Monday to Friday, 8:00 am to 5:00 pm, with a 1-hour break",
+    leaveTerms: "12 working days of paid annual leave each year",
+    terminationTerms: "One month's written notice by either side after probation",
     qualifications: "A valid driving licence, held",
     earlierService: "None confirmed",
     allowances: "A transport allowance of ₦20,000 a month, paid with the salary",
@@ -970,6 +991,8 @@ const nonDisclosure = fromV1("TPL-15", {
     "signatureB",
   ],
   examples: {
+    purpose: "Evaluating a possible supply partnership between the two businesses",
+    duration: "2 years from the end of the discussion period",
     approvedTools: "The parties' shared drive, open only to the named staff",
     jurisdiction: "Lagos State",
   },
@@ -1117,6 +1140,8 @@ const serviceAgreement = fromV1("TPL-13", {
     customerInputs: "Bank statements by the 5th of each month",
     providerAssumptions: "The statements arrive complete and on time",
     subcontractors: "None",
+    paymentTerms: "Payable within 14 days of each approved invoice",
+    disputeTerms: "Good-faith discussion between the directors, then mediation in Lagos before court",
     jurisdiction: "Lagos State",
   },
 });
@@ -1229,6 +1254,8 @@ const consultancyAgreement = fromV1("TPL-14", {
     usersCirculation: "The client's board only, not for publication",
     reviewPeriods: "Draft report by 31 January, then 5 working days to review and 5 to correct",
     keyPeople: "The lead consultant, with no subcontractors; files kept on the client's shared drive",
+    paymentTerms: "50% on start and 50% within 14 days of the final report",
+    disputeTerms: "Good-faith discussion first, then mediation before court proceedings",
     jurisdiction: "Lagos State",
   },
 });

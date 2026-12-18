@@ -50,6 +50,7 @@ function ExportButton({
   revisionId,
   format,
   finished = false,
+  inProgress = false,
   disabled,
   onCreated,
 }: {
@@ -58,6 +59,8 @@ function ExportButton({
   format: "docx" | "pdf";
   /** A finished file, without the draft notice, rather than a marked draft. */
   finished?: boolean;
+  /** True when a matching file for this saved version is already queued or being made. */
+  inProgress?: boolean;
   disabled: boolean;
   onCreated: () => void;
 }) {
@@ -71,26 +74,29 @@ function ExportButton({
       },
     },
   });
+  const busy = create.isPending || inProgress;
   return (
     <div>
       <button
         className={finished ? "btn btn-primary btn-sm" : "btn btn-ghost btn-sm"}
-        disabled={disabled || create.isPending}
+        disabled={disabled || busy}
         onClick={() =>
           create.mutate({ id: documentId, data: { revisionId, format, acknowledgeDraft: !finished } })
         }
         data-testid={(finished ? "button-finished-" : "button-draft-") + format}
       >
-        {create.isPending ? (
+        {busy ? (
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
         ) : (
           <Download className="h-4 w-4" aria-hidden="true" />
         )}
         {create.isPending
           ? "Preparing file…"
-          : finished
-            ? `Make the finished ${FILE_FORMAT_NAMES[format]} file`
-            : `Make a ${FILE_FORMAT_NAMES[format]} file`}
+          : inProgress
+            ? `Making ${FILE_FORMAT_NAMES[format]}…`
+            : finished
+              ? `Make the finished ${FILE_FORMAT_NAMES[format]} file`
+              : `Make a ${FILE_FORMAT_NAMES[format]} file`}
       </button>
       {create.isError && (
         <p role="alert" className="mt-2 text-sm text-destructive">
@@ -207,6 +213,17 @@ export function DocumentExports({
       <Printer className="h-4 w-4" aria-hidden="true" /> Print / Save as PDF
     </button>
   );
+  const hasRunningJob = (format: "docx" | "pdf", finished: boolean) =>
+    !paused &&
+    Boolean(
+      jobs.data?.some(
+        (job) =>
+          job.revision === revisionNumber &&
+          job.format === format &&
+          Boolean(job.finished) === finished &&
+          ["queued", "running", "retrying"].includes(job.status),
+      ),
+    );
   const draftControls = (
     <>
       <label htmlFor={checkbox} className="my-4 flex min-h-11 items-start gap-3 text-sm">
@@ -227,6 +244,7 @@ export function DocumentExports({
             documentId={documentId}
             revisionId={revisionId}
             format={format}
+            inProgress={hasRunningJob(format, false)}
             disabled={disabled || !acknowledged}
             onCreated={refreshExports}
           />
@@ -316,6 +334,7 @@ export function DocumentExports({
                   revisionId={revisionId}
                   format={format}
                   finished
+                  inProgress={hasRunningJob(format, true)}
                   disabled={disabled}
                   onCreated={refreshExports}
                 />
@@ -520,8 +539,16 @@ export function DocumentExports({
                 disabled={retry.isPending}
                 onClick={() => retry.mutate({ id: job.id, data: {} })}
               >
-                <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                {job.errorCode === "EXPORT_EXPIRED" ? "Make it again" : "Try again"}
+                {retry.isPending && retry.variables?.id === job.id ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                )}
+                {retry.isPending && retry.variables?.id === job.id
+                  ? "Trying again…"
+                  : job.errorCode === "EXPORT_EXPIRED"
+                    ? "Make it again"
+                    : "Try again"}
               </button>
             )}
           </li>

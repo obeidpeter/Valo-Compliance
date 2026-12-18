@@ -152,9 +152,9 @@ export function PaymentConcerns({
   const refresh = () => qc.invalidateQueries({ queryKey });
   const rows = q.data?.concerns.filter((row) => row.orderId === orderId) ?? [];
   useDisputeDirty(!!message || ack);
-  return (
-    <section className="mt-6 border-t pt-4" aria-label={`Payment concerns for ${orderReference}`}>
-      <h3 className="font-semibold">Payment concerns and replies</h3>
+  const hasOpenContent = rows.length > 0 || q.isError || Boolean(message) || Boolean(saved);
+  const body = (
+    <>
       <p className="my-2 text-sm">
         Tell Valo about this order. Saving a concern does not open a bank dispute, request a refund or change
         your access. Your bank handles any dispute you raise with it.
@@ -192,6 +192,11 @@ export function PaymentConcerns({
           )}
         </>
       )}
+    </>
+  );
+  const formBlock = (
+    <>
+      {body}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -259,6 +264,22 @@ export function PaymentConcerns({
           same request key.
         </p>
       )}
+    </>
+  );
+  if (!hasOpenContent) {
+    return (
+      <details className="mt-6 border-t pt-4" aria-label={`Payment concerns for ${orderReference}`}>
+        <summary className="flex min-h-11 cursor-pointer items-center py-1 text-sm font-medium">
+          Payment concerns and replies — report an issue with this order
+        </summary>
+        <div className="mt-2">{formBlock}</div>
+      </details>
+    );
+  }
+  return (
+    <section className="mt-6 border-t pt-4" aria-label={`Payment concerns for ${orderReference}`}>
+      <h3 className="font-semibold">Payment concerns and replies</h3>
+      {formBlock}
     </section>
   );
 }

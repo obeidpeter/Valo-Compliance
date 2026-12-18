@@ -116,15 +116,25 @@ export function AIDraftCompose() {
   const keyRef = useRef<IdempotencySlot>(null);
   const [touched, setTouched] = useState(false);
   const [manualErr, setManualErr] = useState<string | null>(null);
+  const [slowDraft, setSlowDraft] = useState(false);
+
+  useEffect(() => {
+    if (!create.isPending) {
+      setSlowDraft(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlowDraft(true), 15_000);
+    return () => clearTimeout(timer);
+  }, [create.isPending]);
 
   useEffect(() => {
     if (prefilledRef.current || !ws.isSuccess) return;
     prefilledRef.current = true;
-    const business = savedBusinessName(ws.data?.profile);
+    const business = savedBusinessName(ws.data?.profile) || ws.data?.stationery?.heading?.trim() || "";
     if (!business || issuerTouchedRef.current) return;
     setPrefilledIssuer(business);
     setFields((current) => (current.issuerName ? current : { ...current, issuerName: business }));
-  }, [ws.isSuccess, ws.data?.profile]);
+  }, [ws.isSuccess, ws.data?.profile, ws.data?.stationery?.heading]);
 
   // "Answer these and ask again" (AI-001): a draft that needs more opens the request again with what was
   // sent, says what is still needed, and puts the focus on the first of it. The notice is agreed to again.
@@ -441,7 +451,7 @@ export function AIDraftCompose() {
                     </label>
                     <select
                       id="ai-reuse-customer"
-                      className="field !min-h-8 !w-auto !py-1 text-xs"
+                      className="field min-h-11 w-full !py-1.5 text-base sm:!min-h-9 sm:!w-auto sm:text-sm"
                       value={selectedCustomer}
                       onChange={(e) => {
                         const name = e.target.value;
@@ -463,11 +473,11 @@ export function AIDraftCompose() {
                   <div className="flex flex-wrap items-center gap-2">
                     <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
                     <label htmlFor="ai-import-sale" className="font-medium">
-                      Import from Sales Book:
+                      Import from Sales and contacts:
                     </label>
                     <select
                       id="ai-import-sale"
-                      className="field !min-h-8 !w-auto !py-1 text-xs"
+                      className="field min-h-11 w-full !py-1.5 text-base sm:!min-h-9 sm:!w-auto sm:text-sm"
                       value={selectedSaleId}
                       onChange={(e) => {
                         const saleId = e.target.value;
@@ -538,10 +548,10 @@ export function AIDraftCompose() {
                     v={fields.issueDate}
                     on={(v) => setFields({ ...fields, issueDate: v })}
                   />
-                  <div className="mt-1.5 flex flex-wrap gap-1">
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
                     <button
                       type="button"
-                      className="rounded-full border border-border bg-card px-2 py-0.5 text-[0.7rem] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                      className="min-h-10 rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:min-h-8"
                       onClick={() => setFields((current) => ({ ...current, issueDate: lagosToday() }))}
                       data-testid="button-ai-issue-today"
                     >
@@ -557,12 +567,12 @@ export function AIDraftCompose() {
                     v={fields.dueDate}
                     on={(v) => setFields({ ...fields, dueDate: v })}
                   />
-                  <div className="mt-1.5 flex flex-wrap gap-1" aria-label="Quick due date options">
+                  <div className="mt-1.5 flex flex-wrap gap-1.5" aria-label="Quick due date options">
                     {([7, 14, 30] as const).map((days) => (
                       <button
                         key={days}
                         type="button"
-                        className="rounded-full border border-border bg-card px-2 py-0.5 text-[0.7rem] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                        className="min-h-10 rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:min-h-8"
                         onClick={() =>
                           setFields((current) => ({
                             ...current,
@@ -714,8 +724,10 @@ export function AIDraftCompose() {
         </div>
 
         <aside className="grid h-fit gap-4 lg:sticky lg:top-24">
-          <UsageCard usage={usage} />
-          <div className="surface p-5" data-testid="panel-ai-submit">
+          <div className="order-2 lg:order-none">
+            <UsageCard usage={usage} />
+          </div>
+          <div className="surface order-1 p-5 lg:order-none" data-testid="panel-ai-submit">
             <p className="eyebrow">What leaves Valo</p>
             <p className="mt-2 text-sm leading-relaxed">
               Only the document type, tone, optional drafting instruction and the notes you ticked, with
@@ -782,6 +794,17 @@ export function AIDraftCompose() {
               )}
               {create.isPending ? "Organising your notes" : "Draft with AI"}
             </button>
+            {slowDraft && create.isPending && (
+              <p role="status" className="hint">
+                Still organising your notes — this can take a moment on slower connections. You do not need to
+                tap again.
+              </p>
+            )}
+            {!fields.recipientName.trim() && !create.isPending && (
+              <p className="hint">
+                Tip: adding a customer name under Key details avoids an extra follow-up step.
+              </p>
+            )}
             {aiBlocked && (
               <p className="hint">AI drafting is not available right now. Use the manual draft below.</p>
             )}
@@ -815,7 +838,7 @@ export function AIDraftCompose() {
           </div>
           {(recentDrafts.data?.length ?? 0) > 0 && (
             <section
-              className="surface p-5"
+              className="surface order-3 p-5 lg:order-none"
               aria-labelledby="recent-ai-runs-title"
               data-testid="card-ai-recent-runs"
             >
