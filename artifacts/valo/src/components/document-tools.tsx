@@ -133,7 +133,11 @@ export function BusinessLogoPicker({
       <p className="text-xs text-muted-foreground">{reading ? "Preparing logo…" : helperText}</p>
       {logoRgb && (
         <div className="flex items-center gap-3">
-          <Logo pixels={logoRgb} className="h-10 w-10 rounded-md border border-border bg-white p-1" />
+          <Logo
+            pixels={logoRgb}
+            label="Uploaded logo thumbnail"
+            className="h-10 w-10 rounded-md border border-border bg-white p-1"
+          />
           <button
             type="button"
             className="btn btn-ghost btn-sm"
