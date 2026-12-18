@@ -602,7 +602,7 @@ export function AIDraftCompose() {
               {lines.map((l, i) => (
                 <li key={i} className="flex gap-2">
                   <label
-                    className="mt-3 flex shrink-0 items-center"
+                    className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-secondary/60"
                     title="Send this note to the AI provider"
                   >
                     <input

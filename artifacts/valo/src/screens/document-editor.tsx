@@ -979,7 +979,7 @@ export default function DocumentEditor({ id }: { id: string }) {
         placeholder="Title of this document"
         aria-invalid={!title.trim()}
         aria-describedby={!title.trim() ? "doc-title-error" : undefined}
-        className="document-title no-print font-display mt-3 w-full rounded-md bg-transparent text-2xl leading-tight placeholder:text-muted-foreground/60 sm:text-4xl lg:text-5xl"
+        className="document-title no-print font-display mt-3 min-h-11 w-full rounded-md bg-transparent py-1.5 text-2xl leading-tight placeholder:text-muted-foreground/60 sm:text-4xl lg:text-5xl"
         data-testid="input-title"
       />
       {!title.trim() && (

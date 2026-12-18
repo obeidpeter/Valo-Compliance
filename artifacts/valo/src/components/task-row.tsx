@@ -418,7 +418,7 @@ export function TaskRow({
               {task.ruleId && task.assessmentId && (
                 <Link
                   href={"/workspace/assessments/" + task.assessmentId}
-                  className="inline-flex min-h-9 items-center text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                  className="inline-flex min-h-11 items-center text-muted-foreground underline underline-offset-2 hover:text-foreground sm:min-h-8"
                   title={"Rule " + task.ruleId}
                 >
                   From a saved result
