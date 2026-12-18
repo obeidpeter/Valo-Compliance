@@ -11,8 +11,17 @@ import { MenuPanel } from "@/components/menu-panel";
  * Escape from any control in the header, when keyboard focus moves on from the header, and on moving
  * to another page.
  */
-export function HeaderWithMenu({ row, menu }: { row: ReactNode; menu: ReactNode }) {
+export function HeaderWithMenu({
+  row,
+  menu,
+  mobileAction,
+}: {
+  row: ReactNode;
+  menu: ReactNode;
+  mobileAction?: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const path = usePathname();
   const previousPath = useRef(path);
@@ -23,9 +32,20 @@ export function HeaderWithMenu({ row, menu }: { row: ReactNode; menu: ReactNode 
       setOpen(false);
     }
   }, [path]);
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !headerRef.current?.contains(event.target)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [open]);
   return (
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape from any control in the header closes the menu, and so does focus moving on from the header; the header takes no focus
     <header
+      ref={headerRef}
       className="masthead"
       onKeyDown={(e) => {
         if (e.key === "Escape" && open) {
@@ -42,23 +62,27 @@ export function HeaderWithMenu({ row, menu }: { row: ReactNode; menu: ReactNode 
     >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5 lg:px-8">
         {row}
-        <button
-          ref={button}
-          type="button"
-          className="btn btn-ghost btn-sm min-h-11 min-w-11 !px-2.5 lg:hidden"
-          aria-expanded={open}
-          aria-label={open ? "Close menu" : "Open menu"}
-          onClick={() => setOpen((o) => !o)}
-          data-testid="button-menu"
-        >
-          {open ? (
-            <X className="h-5 w-5" aria-hidden="true" />
-          ) : (
-            <Menu className="h-5 w-5" aria-hidden="true" />
-          )}
-        </button>
+        <div className="flex items-center gap-1 lg:hidden">
+          {mobileAction}
+          <button
+            ref={button}
+            type="button"
+            className="btn btn-ghost btn-sm min-h-11 min-w-11 !px-2.5"
+            aria-expanded={open}
+            aria-controls={open ? "mobile-menu-panel" : undefined}
+            aria-label={open ? "Close menu" : "Open menu"}
+            onClick={() => setOpen((o) => !o)}
+            data-testid="button-menu"
+          >
+            {open ? (
+              <X className="h-5 w-5" aria-hidden="true" />
+            ) : (
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            )}
+          </button>
+        </div>
       </div>
-      {open && <MenuPanel>{menu}</MenuPanel>}
+      {open && <MenuPanel id="mobile-menu-panel">{menu}</MenuPanel>}
     </header>
   );
 }

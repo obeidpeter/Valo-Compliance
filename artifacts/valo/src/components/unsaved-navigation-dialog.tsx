@@ -21,13 +21,15 @@ export function UnsavedNavigationDialog({
   saveLabel?: string;
   description?: string;
 }) {
-  const dialog = useModalDialog(open);
+  const dialog = useModalDialog(open, { restoreFocusOnUnmount: true });
   const titleId = useId();
+  const bodyId = useId();
   return (
     <dialog
       ref={dialog}
       className="max-w-md rounded-2xl border border-border bg-background p-6 text-foreground shadow-xl backdrop:bg-black/40"
       aria-labelledby={titleId}
+      aria-describedby={bodyId}
       onCancel={(event) => {
         event.preventDefault();
         if (!busy) onStay();
@@ -36,7 +38,7 @@ export function UnsavedNavigationDialog({
       <h2 id={titleId} className="font-display text-2xl">
         {title ?? (onSave ? "Save before leaving?" : "Leave without saving?")}
       </h2>
-      <p className="mt-3 text-sm">
+      <p id={bodyId} className="mt-3 text-sm leading-relaxed">
         {description ??
           (onSave
             ? "You have changes that are not saved, including any amounts you have not applied. Save them, discard them, or stay here."
@@ -70,7 +72,7 @@ export function UnsavedNavigationDialog({
         </button>
         <button
           type="button"
-          className="btn btn-ghost btn-sm"
+          className="btn btn-destructive btn-sm"
           disabled={busy}
           onClick={onDiscard}
           data-testid="button-discard-leave"

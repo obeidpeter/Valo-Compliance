@@ -22,10 +22,12 @@ export function openQuickFinder() {
 export function QuickFinderTrigger({
   className,
   compact = false,
+  iconOnly = false,
   testId = "button-quick-finder",
 }: {
   className?: string;
   compact?: boolean;
+  iconOnly?: boolean;
   testId?: string;
 }) {
   const [shortcut, setShortcut] = useState("Ctrl+K");
@@ -41,13 +43,14 @@ export function QuickFinderTrigger({
     <button
       type="button"
       className={cn("btn btn-ghost btn-sm", className)}
+      aria-label={iconOnly ? "Quick jump and search" : undefined}
       aria-keyshortcuts="Control+K Meta+K"
       onClick={openQuickFinder}
       data-testid={testId}
     >
-      <Search className="h-4 w-4" aria-hidden="true" />
-      <span>Quick jump</span>
-      {!compact && (
+      <Search className={iconOnly ? "h-5 w-5" : "h-4 w-4"} aria-hidden="true" />
+      {!iconOnly && <span>Quick jump</span>}
+      {!compact && !iconOnly && (
         <kbd
           aria-hidden="true"
           className="hidden rounded border border-border bg-secondary px-1.5 py-0.5 font-mono text-[0.68rem] text-muted-foreground xl:inline"
@@ -109,7 +112,21 @@ export function QuickFinderDialog({
       setShortcutLabel("⌘K");
     }
   }, []);
-  const results = useMemo(() => filterQuickFinderItems(items, query).slice(0, 20), [items, query]);
+  const trimmedQuery = query.trim();
+  const matchedResults = useMemo(() => filterQuickFinderItems(items, query).slice(0, 20), [items, query]);
+  const results = useMemo<QuickFinderItem[]>(() => {
+    if (!trimmedQuery) return matchedResults;
+    const fallback: QuickFinderItem = {
+      id: "search-all-templates-guides",
+      label: `Search templates and guides for “${trimmedQuery}”`,
+      description: "Find matching templates, guides, and industries across Valo",
+      href: `/library?q=${encodeURIComponent(trimmedQuery)}`,
+      group: "Search",
+      keywords: trimmedQuery,
+      serverPage: true,
+    };
+    return [...matchedResults, fallback];
+  }, [matchedResults, trimmedQuery]);
 
   useEffect(() => {
     setActiveIndex(0);
@@ -220,7 +237,7 @@ export function QuickFinderDialog({
           aria-activedescendant={
             results[activeIndex] ? `quick-option-${results[activeIndex]!.id}` : undefined
           }
-          className="w-full rounded bg-transparent px-1 py-1 text-sm placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="w-full rounded bg-transparent px-1 py-1 text-base placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-sm"
           aria-label="Jump to a page, action, document, or task"
           placeholder={
             mode === "workspace"
@@ -254,15 +271,15 @@ export function QuickFinderDialog({
       </div>
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {open
-          ? results.length === 0
-            ? `No destinations match ${query.trim()}.`
+          ? matchedResults.length === 0 && trimmedQuery
+            ? `No quick destinations match ${trimmedQuery}. Press Enter to search templates and guides.`
             : `${results.length} ${results.length === 1 ? "destination" : "destinations"} available.`
           : ""}
       </p>
       <div className="max-h-[55dvh] overflow-y-auto p-2 sm:max-h-[60dvh]">
         {results.length === 0 ? (
-          <p className="px-3 py-6 text-center text-sm text-muted-foreground" role="status">
-            No destinations match &ldquo;{query.trim()}&rdquo;.
+          <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+            No destinations match &ldquo;{trimmedQuery}&rdquo;.
           </p>
         ) : (
           <div

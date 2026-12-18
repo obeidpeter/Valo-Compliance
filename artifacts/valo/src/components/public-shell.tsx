@@ -58,6 +58,13 @@ export function PublicShell({
             </div>
           </>
         }
+        mobileAction={
+          <QuickFinderTrigger
+            iconOnly
+            className="min-h-11 min-w-11 !px-2.5"
+            testId="button-mobile-quick-finder"
+          />
+        }
         menu={
           <>
             <MobileNav browseOnly={browseOnly} />

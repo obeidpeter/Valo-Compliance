@@ -26,18 +26,25 @@ export function ConnectionNotice() {
     <div role="status" aria-live="polite" aria-atomic="true">
       {!online ? (
         <div
-          className="no-print border-b border-border bg-secondary px-5 py-3 text-center text-sm text-foreground"
+          className="no-print border-b border-[hsl(var(--ochre-border))] bg-[hsl(var(--ochre-soft))] px-5 py-3 text-center text-sm text-foreground"
           data-testid="connection-notice"
         >
-          <strong>Connection lost.</strong> Keep this tab open. Check what has saved before retrying when you
-          reconnect.
+          <strong>Connection lost.</strong> Keep this tab open — anything you have typed stays on this screen
+          until you reconnect.
         </div>
       ) : reconnected ? (
         <div
-          className="no-print border-b border-[hsl(var(--forest-border))] bg-accent px-5 py-2.5 text-center text-sm text-accent-foreground"
+          className="no-print flex flex-wrap items-center justify-center gap-2 border-b border-[hsl(var(--forest-border))] bg-accent px-5 py-2.5 text-center text-sm text-accent-foreground"
           data-testid="connection-restored"
         >
-          Connection restored. Check what has saved before retrying.
+          <span>Connection restored. Check what has saved before retrying.</span>
+          <button
+            type="button"
+            className="inline-flex min-h-9 items-center rounded-full border border-current/25 px-3 py-1 text-xs font-medium hover:bg-background/40"
+            onClick={() => window.location.reload()}
+          >
+            Refresh page
+          </button>
         </div>
       ) : null}
     </div>

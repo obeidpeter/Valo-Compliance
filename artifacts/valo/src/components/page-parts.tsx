@@ -59,10 +59,14 @@ export function Notice({
     ink: "border-border bg-secondary",
   };
   return (
-    <aside className={cn("rounded-lg border px-5 py-4", tones[tone], className)} data-testid="notice">
+    <div
+      role="note"
+      className={cn("rounded-lg border px-5 py-4", tones[tone], className)}
+      data-testid="notice"
+    >
       <p className="text-sm font-semibold">{title}</p>
       {children && <div className="mt-1 text-sm leading-relaxed text-foreground/80">{children}</div>}
-    </aside>
+    </div>
   );
 }
 
@@ -76,11 +80,15 @@ export function PageHeader({
   children?: ReactNode;
 }) {
   return (
-    <header className="mb-9 border-b border-border pb-7 sm:mb-12 sm:pb-9">
+    <header className="mb-6 border-b border-border pb-5 sm:mb-10 sm:pb-8">
       <p className="eyebrow">{eyebrow}</p>
-      <h1 className="font-display mt-3 max-w-4xl text-[clamp(2.5rem,5vw,4.5rem)] leading-[1.05]">{title}</h1>
+      <h1 className="font-display mt-2.5 max-w-4xl text-[clamp(1.875rem,4.5vw,3.75rem)] leading-[1.08]">
+        {title}
+      </h1>
       {children && (
-        <div className="mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">{children}</div>
+        <div className="mt-3.5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:mt-4 sm:text-lg">
+          {children}
+        </div>
       )}
     </header>
   );

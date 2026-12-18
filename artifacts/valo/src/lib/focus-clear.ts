@@ -31,10 +31,16 @@ export function keepFocusClearOfBars() {
     if (element.closest("header.masthead, dialog, [data-bottom-bar], .held-actions")) return;
     const page = getComputedStyle(document.documentElement);
     const height = window.visualViewport?.height ?? window.innerHeight;
+    const rawTop = Number.parseFloat(page.scrollPaddingTop) || 0;
+    const rawBottom = Number.parseFloat(page.scrollPaddingBottom) || 0;
+    // When a mobile soft keyboard shrinks visualViewport, cap reserved bottom bar padding so tall
+    // controls such as <textarea> can still scroll into clear view.
+    const keyboardOpen = height < window.innerHeight * 0.8;
+    const paddingBottom = keyboardOpen ? Math.min(rawBottom, Math.round(height * 0.2)) : rawBottom;
     const by = clearance(element.getBoundingClientRect(), {
       height,
-      paddingTop: Number.parseFloat(page.scrollPaddingTop) || 0,
-      paddingBottom: Number.parseFloat(page.scrollPaddingBottom) || 0,
+      paddingTop: rawTop,
+      paddingBottom,
     });
     // The page's own scrolling, smooth unless motion is reduced.
     if (by) window.scrollBy({ top: by });

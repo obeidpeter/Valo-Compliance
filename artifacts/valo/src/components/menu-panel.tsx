@@ -11,7 +11,7 @@ export const BOTTOM_BAR = { "data-bottom-bar": "" } as const;
  * panel is therefore never taller than the room between the header's row and the bar at the bottom
  * of the screen, and a longer menu scrolls inside it, with a shadow along the edge it continues past.
  */
-export function MenuPanel({ children }: { children: ReactNode }) {
+export function MenuPanel({ children, id }: { children: ReactNode; id?: string }) {
   const panel = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const fit = () => {
@@ -39,6 +39,7 @@ export function MenuPanel({ children }: { children: ReactNode }) {
   }, []);
   return (
     <div
+      id={id}
       ref={panel}
       className="menu-panel reveal overflow-y-auto overscroll-contain border-t border-border px-5 pb-6 pt-3 lg:hidden"
       data-testid="menu-panel"
