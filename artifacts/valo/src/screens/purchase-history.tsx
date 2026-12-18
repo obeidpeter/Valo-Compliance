@@ -20,7 +20,8 @@ import { OrderCard } from "@/components/purchase-order-card";
 import { MyTemplates, OwnedChoice } from "@/components/purchase-owned-templates";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import { EmptyState, ErrorState, Notice, Skel } from "@/components/states";
-import { describeError } from "@/lib/describe-error";
+import { ClientValidationError, describeError } from "@/lib/describe-error";
+import { safeExternalHref } from "@/lib/safe-href";
 import { formatNaira } from "@/lib/format";
 import { randomUuid } from "@/lib/idempotency";
 import { hasActivePurchaseWork, offerTerms } from "@/lib/purchase-state";
@@ -118,11 +119,13 @@ function PurchaseHistoryContent() {
       keys.delete(keyId);
       if (redirectToCheckout) {
         const { url } = await startCommerceCheckout(order.id, {});
-        const target = new URL(url);
-        if (target.protocol !== "https:") {
-          throw new Error("The payment address returned by the server is not a secure HTTPS page.");
+        const safeUrl = safeExternalHref(url);
+        if (!safeUrl || new URL(safeUrl).hostname !== "checkout.paystack.com") {
+          throw new ClientValidationError(
+            "The payment checkout link could not be verified. Refresh and try again.",
+          );
         }
-        window.location.assign(target.toString());
+        window.location.assign(safeUrl);
         return;
       }
       await refresh();
@@ -134,8 +137,9 @@ function PurchaseHistoryContent() {
           : msg,
       );
       await refresh();
-    } finally {
       setBusy(false);
+    } finally {
+      if (!redirectToCheckout) setBusy(false);
     }
   }
   return (
@@ -186,7 +190,13 @@ function PurchaseHistoryContent() {
         )
       ) : (
         <>
-          <PaymentReturn orders={q.data?.orders} unread={q.isError} test={test} changed={refresh} />
+          <PaymentReturn
+            orders={q.data?.orders}
+            unread={q.isError}
+            test={test}
+            hasOwnedTemplates={!directCheckout && editionDownloads.size > 0}
+            changed={refresh}
+          />
           {test && (
             <Notice title="Real payments are switched off" className="mb-6">
               {checkoutOpen

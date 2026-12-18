@@ -628,6 +628,29 @@ export function DocumentList({
                 </div>
               )}
             </>
+          ) : activeAll.length === 0 && !trimmed && status !== "archived" && archivedCount > 0 ? (
+            <div className="surface p-6 text-sm text-muted-foreground" role="status">
+              <p className="font-medium text-foreground">All your saved documents are archived.</p>
+              <p className="mt-1">
+                Start a fresh document, or open Archived to view or restore an earlier one.
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Link href="/workspace/documents/new" className="btn btn-primary btn-sm">
+                  New document
+                </Link>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    setQuery("");
+                    setStatus("archived");
+                    setKindFilter("all");
+                  }}
+                >
+                  View archived documents ({archivedCount})
+                </button>
+              </div>
+            </div>
           ) : (
             <div className="surface p-6 text-sm text-muted-foreground" role="status">
               <p>

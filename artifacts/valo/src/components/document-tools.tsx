@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -19,7 +20,7 @@ import { applyCustomerDetailsToGuided } from "@/lib/guided-prefill";
 import { describeError } from "@/lib/describe-error";
 import type { documentAnswers } from "@/lib/form-view";
 import { useAccountEpoch } from "./account-epoch-context";
-import { Letterhead, readLogo } from "./letterhead";
+import { Letterhead, Logo, readLogo, STATIONERY_COLOUR_LABELS, STATIONERY_LAYOUT_LABELS } from "./letterhead";
 
 type Form = NonNullable<ReturnType<typeof documentAnswers>>;
 type Props = {
@@ -30,14 +31,7 @@ type Props = {
   answer: (data: Form["value"]) => void;
 };
 const colours = Object.keys(STATIONERY_COLOURS) as DocumentStationery["colour"][];
-const colourLabels: Record<DocumentStationery["colour"], string> = {
-  forest: "Forest",
-  ink: "Ink",
-  navy: "Navy",
-  plum: "Plum",
-  terracotta: "Terracotta",
-  teal: "Teal",
-};
+const colourLabels = STATIONERY_COLOUR_LABELS;
 const contactRoleLabels: Record<"customer" | "supplier" | "both", string> = {
   customer: "Customer",
   supplier: "Supplier",
@@ -47,7 +41,9 @@ const layouts: DocumentStationery["layout"][] = ["classic", "band", "letterhead"
 export function DocumentTools(props: Props) {
   const [open, setOpen] = useState(false);
   const st = props.content.formatting.stationery;
-  const brandStatus = st ? `Letterhead: ${colourLabels[st.colour]} · ${st.layout}` : "No letterhead set";
+  const brandStatus = st
+    ? `Letterhead: ${colourLabels[st.colour]} · ${STATIONERY_LAYOUT_LABELS[st.layout]}`
+    : "No letterhead set";
   return (
     <details
       open={open}
@@ -66,6 +62,93 @@ export function DocumentTools(props: Props) {
   );
 }
 
+export function BusinessLogoPicker({
+  logoRgb,
+  testId = "upload-logo",
+  helperText,
+  onReadingChange,
+  onSelect,
+  onRemove,
+  onError,
+}: {
+  logoRgb: string;
+  testId?: string;
+  helperText: string;
+  onReadingChange?: (reading: boolean) => void;
+  onSelect: (pixels: string) => void;
+  onRemove: () => void;
+  onError: (message: string) => void;
+}) {
+  const current = useAccountEpoch();
+  const [reading, setReading] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const reader = useRef(0);
+  useEffect(
+    () => () => {
+      reader.current++;
+    },
+    [],
+  );
+
+  async function upload(file: File) {
+    const token = ++reader.current;
+    setReading(true);
+    onReadingChange?.(true);
+    onError("");
+    try {
+      const pixels = await readLogo(file);
+      if (token === reader.current && current()) {
+        onSelect(pixels);
+      }
+    } catch {
+      if (token === reader.current) {
+        onError("Choose a PNG, JPEG or WebP under 2 MB and no larger than 4,096 pixels on each side.");
+      }
+    } finally {
+      if (token === reader.current) {
+        setReading(false);
+        onReadingChange?.(false);
+      }
+    }
+  }
+
+  return (
+    <>
+      <label className="min-w-0">
+        <span className="label">Business logo (optional)</span>
+        <input
+          ref={inputRef}
+          data-testid={testId}
+          className="field min-w-0 text-sm"
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (f) void upload(f);
+          }}
+        />
+      </label>
+      <p className="text-xs text-muted-foreground">{reading ? "Preparing logo…" : helperText}</p>
+      {logoRgb && (
+        <div className="flex items-center gap-3">
+          <Logo pixels={logoRgb} className="h-10 w-10 rounded-md border border-border bg-white p-1" />
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              onRemove();
+              requestAnimationFrame(() => inputRef.current?.focus());
+            }}
+          >
+            Remove logo
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
 function Tools({ content, id, form, update, answer }: Props) {
   const qc = useQueryClient(),
     current = useAccountEpoch();
@@ -74,17 +157,9 @@ function Tools({ content, id, form, update, answer }: Props) {
   const [message, say] = useState("");
   const [error, fail] = useState("");
   const [reading, setReading] = useState(false);
-  const reader = useRef(0);
   const salesLinkRef = useRef<HTMLAnchorElement>(null);
   const layoutRef = useRef<HTMLSelectElement>(null);
-  const logoInputRef = useRef<HTMLInputElement>(null);
   const signatoryRef = useRef<HTMLInputElement>(null);
-  useEffect(
-    () => () => {
-      reader.current++;
-    },
-    [],
-  );
   const book = query.data;
   const existing = content.formatting.stationery;
   const base: DocumentStationery = existing ?? {
@@ -100,31 +175,12 @@ function Tools({ content, id, form, update, answer }: Props) {
     say(announcement);
     fail("");
   }
-  const latest = useRef(setBrand);
-  latest.current = setBrand;
   function resetBrand() {
-    reader.current++;
     setReading(false);
     const { stationery: _removed, ...formatting } = content.formatting;
     update({ ...content, formatting });
     say("This document now uses the standard design.");
     requestAnimationFrame(() => layoutRef.current?.focus());
-  }
-  async function upload(file: File) {
-    const token = ++reader.current;
-    setReading(true);
-    fail("");
-    try {
-      const pixels = await readLogo(file);
-      if (token === reader.current && current()) {
-        latest.current({ logoRgb: pixels }, "Logo added to this document.");
-      }
-    } catch {
-      if (token === reader.current)
-        fail("Choose a PNG, JPEG or WebP under 2 MB and no larger than 4,096 pixels on each side.");
-    } finally {
-      if (token === reader.current) setReading(false);
-    }
   }
   async function remember() {
     if (!book) return;
@@ -523,38 +579,14 @@ function Tools({ content, id, form, update, answer }: Props) {
         Saved letterhead details prefill new documents automatically and stay separate from your regulatory
         profile answers.
       </p>
-      <label className="min-w-0">
-        <span className="label">Business logo (optional)</span>
-        <input
-          ref={logoInputRef}
-          data-testid="upload-logo"
-          className="field min-w-0 text-sm"
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            e.target.value = "";
-            if (f) void upload(f);
-          }}
-        />
-      </label>
-      <p className="text-xs text-muted-foreground">
-        {reading
-          ? "Preparing logo…"
-          : "PNG, JPEG or WebP up to 2 MB. Only a small copy is saved with the document. Previous versions keep their original design."}
-      </p>
-      {base.logoRgb && (
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm justify-self-start"
-          onClick={() => {
-            setBrand({ logoRgb: "" }, "Logo removed from this document.");
-            requestAnimationFrame(() => logoInputRef.current?.focus());
-          }}
-        >
-          Remove logo
-        </button>
-      )}
+      <BusinessLogoPicker
+        logoRgb={base.logoRgb}
+        helperText="PNG, JPEG or WebP up to 2 MB. Only a small copy is saved with the document. Previous versions keep their original design."
+        onReadingChange={setReading}
+        onSelect={(pixels) => setBrand({ logoRgb: pixels }, "Logo added to this document.")}
+        onRemove={() => setBrand({ logoRgb: "" }, "Logo removed from this document.")}
+        onError={fail}
+      />
       <label className="min-w-0">
         <span className="label">Typed sign-off (optional)</span>
         <input
@@ -588,7 +620,8 @@ function Tools({ content, id, form, update, answer }: Props) {
           disabled={!book || !existing || reading || save.isPending}
           onClick={() => void remember()}
         >
-          Save for reuse
+          {save.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+          {save.isPending ? "Saving…" : "Save for reuse"}
         </button>
         {existing && (
           <button className="btn btn-ghost btn-sm" type="button" onClick={resetBrand}>

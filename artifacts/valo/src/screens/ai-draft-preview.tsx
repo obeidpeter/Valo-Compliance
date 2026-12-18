@@ -431,6 +431,7 @@ export function AIDraftPreview({ id }: { id: string }) {
                           key={p.previewHash}
                           idPrefix="preview"
                           value={content.financialInput}
+                          forceShowErrors
                           onChange={setFin}
                         />
                       ) : (

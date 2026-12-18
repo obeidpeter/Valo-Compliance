@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { ClerkProvider, useAuth, useClerk, useUser } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
+import { setAuthTokenGetter } from "@workspace/api-client-react";
 import { basePath } from "@/lib/env";
 import { clearBrowserSessionData } from "@/lib/session-clear";
 import { publishIdentity } from "./identity-store";
@@ -19,8 +20,18 @@ function Publish() {
     }
     const signedIn = auth.userId && user.user && user.user.id === auth.userId ? user.user : null;
     if (!signedIn || !auth.sessionId) {
+      setAuthTokenGetter(null);
       publishIdentity({ status: "signed-out" });
       return;
+    }
+    const getToken = auth.getToken;
+    if (typeof getToken === "function") {
+      setAuthTokenGetter((options) =>
+        getToken(options?.skipCache ? { skipCache: true } : undefined).catch(() => {
+          // A transient Clerk token error falls back to the session cookie; a 401 still triggers refresh or sign-in.
+          return null;
+        }),
+      );
     }
     const email = signedIn.primaryEmailAddress?.emailAddress ?? "";
     publishIdentity({
@@ -29,11 +40,15 @@ function Publish() {
       email,
       initials: (signedIn.firstName?.[0] ?? email[0] ?? "V").toUpperCase(),
       signOut: async () => {
+        setAuthTokenGetter(null);
         await clearBrowserSessionData();
         return clerk.signOut({ redirectUrl: basePath || "/" });
       },
     });
-  }, [auth.isLoaded, auth.userId, auth.sessionId, user.isLoaded, user.user, clerk]);
+    return () => {
+      setAuthTokenGetter(null);
+    };
+  }, [auth.isLoaded, auth.userId, auth.sessionId, auth.getToken, user.isLoaded, user.user, clerk]);
   return null;
 }
 

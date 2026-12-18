@@ -37,11 +37,12 @@ import {
   salesFormAnswers,
 } from "@/lib/sales-drafts";
 import { refreshTaskViews } from "@/lib/task-queries";
-import { SalesForm, type SalesEdit } from "@/components/sales-forms";
+import { SalesForm, type SalesDraftSnapshot, type SalesEdit } from "@/components/sales-forms";
 import { Directory, SalesRecords, type EditSales } from "@/components/sales-records";
 import { SalesExpenses } from "@/components/sales-expenses";
 import { CustomerStatement } from "@/components/customer-statement";
 import { SalesTotals } from "@/components/sales-overview";
+import { StationeryEditor } from "@/components/stationery-editor";
 
 const tabs = {
   sales: "Sales",
@@ -49,6 +50,7 @@ const tabs = {
   people: "Contacts",
   items: "Items",
   statement: "Statements",
+  letterhead: "Letterhead",
 };
 type View = keyof typeof tabs;
 const MONTHS = [
@@ -71,10 +73,15 @@ export default function SalesPage() {
   const current = useAccountEpoch();
   const [, navigate] = useLocation();
   const searchStr = useSearch();
-  const [outstanding, setOutstanding] = useState(
-    () => new URLSearchParams(searchStr).get("view") === "outstanding",
-  );
-  const [view, setView] = useState<View>("sales");
+  const [salesFilter, setSalesFilter] = useState<"all" | "open" | "overdue">(() => {
+    const v = new URLSearchParams(searchStr).get("view");
+    return v === "overdue" ? "overdue" : v === "outstanding" ? "open" : "all";
+  });
+  const [view, setView] = useState<View>(() => {
+    const tab = new URLSearchParams(searchStr).get("tab");
+    return tab && tab in tabs ? (tab as View) : "sales";
+  });
+  const [savedSaleSnapshot, setSavedSaleSnapshot] = useState<SalesDraftSnapshot | null>(null);
   const [customer, setCustomer] = useState("");
   const [resumeRecord, setResumeRecord] = useState("");
   const today = lagosToday();
@@ -109,9 +116,14 @@ export default function SalesPage() {
   const book = sales.data;
 
   useEffect(() => {
-    const wantsOutstanding = new URLSearchParams(searchStr).get("view") === "outstanding";
-    setOutstanding(wantsOutstanding);
-    if (wantsOutstanding) setView("sales");
+    const params = new URLSearchParams(searchStr);
+    const v = params.get("view");
+    const nextFilter: "all" | "open" | "overdue" =
+      v === "overdue" ? "overdue" : v === "outstanding" ? "open" : "all";
+    setSalesFilter(nextFilter);
+    const tab = params.get("tab");
+    if (tab && tab in tabs) setView(tab as View);
+    else if (nextFilter !== "all") setView("sales");
   }, [searchStr]);
 
   const linked = Boolean(
@@ -177,8 +189,9 @@ export default function SalesPage() {
   const refreshedAdditive = Boolean(edit && edit.revision !== book.revision && additiveEdit);
 
   function clearOutstandingQuery() {
-    setOutstanding(false);
-    if (new URLSearchParams(searchStr).get("view") === "outstanding") {
+    setSalesFilter("all");
+    const params = new URLSearchParams(searchStr);
+    if (params.has("view") || params.has("tab")) {
       navigate("/workspace/sales", { replace: true });
     }
   }
@@ -190,6 +203,18 @@ export default function SalesPage() {
     });
   }
   function dismiss(record = "") {
+    if (edit?.operation === "save_contact" && edit.resume && savedSaleSnapshot && book) {
+      const snapshot = savedSaleSnapshot;
+      setSavedSaleSnapshot(null);
+      setDirty(true);
+      setEdit({ operation: edit.resume, revision: book.revision, draftSnapshot: snapshot });
+      askDiscard(false);
+      setError("");
+      setNotice("Returned to your unsaved draft.");
+      focusArea("form");
+      return;
+    }
+    setSavedSaleSnapshot(null);
     setDirty(false);
     setEdit(null);
     askDiscard(false);
@@ -236,12 +261,19 @@ export default function SalesPage() {
       sync(next);
       if (payload.operation === "save_contact" && edit?.resume && payload.contactType !== "supplier") {
         const addedContactId = next.contacts.at(-1)?.id;
-        setDirty(false);
-        setNotice("Customer saved. Add the items for this sale.");
+        const snapshot = savedSaleSnapshot;
+        setSavedSaleSnapshot(null);
+        setDirty(Boolean(snapshot));
+        setNotice(
+          snapshot
+            ? "Customer saved and selected. Your line items were kept."
+            : "Customer saved. Add the items for this sale.",
+        );
         setEdit({
           operation: edit.resume,
           revision: next.revision,
           ...(addedContactId ? { defaultCustomerId: addedContactId } : {}),
+          ...(snapshot ? { draftSnapshot: snapshot } : {}),
         });
         focusArea("form");
         return;
@@ -644,7 +676,8 @@ export default function SalesPage() {
               changed={() => setDirty(true)}
               onAddCustomer={
                 edit.operation === "new_invoice" || edit.operation === "new_quote"
-                  ? () => {
+                  ? (snapshot) => {
+                      setSavedSaleSnapshot(snapshot);
                       setDirty(false);
                       setEdit({
                         operation: "save_contact",
@@ -666,10 +699,10 @@ export default function SalesPage() {
           )}
           {view === "sales" && (
             <SalesRecords
-              key={outstanding ? "outstanding" : "all"}
+              key={salesFilter}
               book={book}
               issuer={issuer}
-              outstanding={outstanding}
+              initialFilter={salesFilter}
               resume={resumeRecord}
               visible={!edit && !busy}
               edit={start}
@@ -692,6 +725,7 @@ export default function SalesPage() {
         </fieldset>
       </div>
       {!edit && view === "statement" && <CustomerStatement book={book} issuer={issuer} initial={customer} />}
+      {!edit && view === "letterhead" && <StationeryEditor book={book} defaultHeading={issuer} />}
     </div>
   );
 }

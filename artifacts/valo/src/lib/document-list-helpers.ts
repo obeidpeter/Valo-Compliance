@@ -8,6 +8,25 @@ import { documentAnswers } from "./form-view";
 export type DocumentStatusFilter = "all" | "incomplete" | "complete" | "hidden";
 
 export const HIDDEN_DOCS_STORAGE_NAME = "valo-hidden-docs-v1";
+export const SETUP_CHECKLIST_HIDDEN_KEY = "valo-setup-checklist-hidden-v1";
+
+export function readSetupChecklistHidden(): boolean {
+  try {
+    return typeof window !== "undefined" && window.sessionStorage.getItem(SETUP_CHECKLIST_HIDDEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function writeSetupChecklistHidden(hidden: boolean): void {
+  try {
+    if (typeof window === "undefined") return;
+    if (hidden) window.sessionStorage.setItem(SETUP_CHECKLIST_HIDDEN_KEY, "1");
+    else window.sessionStorage.removeItem(SETUP_CHECKLIST_HIDDEN_KEY);
+  } catch {
+    // Ignore restricted storage contexts.
+  }
+}
 
 const DEFAULT_TITLES = new Set<string>([
   "",

@@ -73,11 +73,11 @@ test("each status is said in words that claim only what the provider reported, a
   });
   assert.deepEqual(said("abandoned"), {
     title: "Payment not completed",
-    text: "Paystack reports that the payment for Synthetic agreement was not completed. To try again, save a new order below.",
+    text: 'Paystack reports that the payment for Synthetic agreement was not completed. To try again, choose "Accept & pay now" on the template below.',
   });
   assert.deepEqual(said("failed"), {
     title: "Payment failed",
-    text: "Paystack reports that the payment for Synthetic agreement failed. To try again, save a new order below.",
+    text: 'Paystack reports that the payment for Synthetic agreement failed. To try again, choose "Accept & pay now" on the template below.',
   });
   assert.deepEqual(said("needs_review"), {
     title: "Staff reconciliation required",

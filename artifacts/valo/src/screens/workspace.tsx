@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useUser } from "@clerk/react";
 import { ArrowRight, CheckCircle2, Circle, Download, FilePlus2, ListTodo, UserRound, X } from "lucide-react";
 import {
@@ -28,6 +28,7 @@ import { downloadAuthenticatedFile } from "@/lib/download-file";
 import { exportFileName } from "@/lib/share-file";
 import { FILE_FORMAT_NAMES } from "@/lib/file-formats";
 import { formatCount, formatDay } from "@/lib/format";
+import { readSetupChecklistHidden, writeSetupChecklistHidden } from "@/lib/document-list-helpers";
 import { formatProfileSummary } from "@/lib/profile-prefill";
 import { live } from "@/lib/query-options";
 import { RESULT_LABELS, RESULT_TONES } from "@/lib/rich-checker";
@@ -65,9 +66,10 @@ export default function WorkspaceHome() {
     query: { enabled: !!ws.data?.hasBusinessRecords, queryKey: getGetSalesSummaryQueryKey(), ...live },
   });
 
+  const [, setLocation] = useLocation();
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
-  const [checklistHidden, setChecklistHidden] = useState(false);
+  const [checklistHidden, setChecklistHidden] = useState(() => readSetupChecklistHidden());
   const name = user?.firstName;
   const profile = ws.data?.profile ?? null;
   const documents = ws.data?.documentCount ?? 0;
@@ -90,7 +92,12 @@ export default function WorkspaceHome() {
   const hasStationery = Boolean(
     ws.data?.stationery?.heading?.trim() ||
     ws.data?.stationery?.address?.trim() ||
-    ws.data?.stationery?.bankInstructions?.trim(),
+    ws.data?.stationery?.phone?.trim() ||
+    ws.data?.stationery?.email?.trim() ||
+    ws.data?.stationery?.registrationNumber?.trim() ||
+    ws.data?.stationery?.taxId?.trim() ||
+    ws.data?.stationery?.bankInstructions?.trim() ||
+    ws.data?.stationery?.logoRgb?.trim(),
   );
   const setupChecklist = useMemo(
     () => [
@@ -107,7 +114,7 @@ export default function WorkspaceHome() {
         label: "Add letterhead and bank details",
         detail: "Applied automatically to new invoices, quotes, and statements.",
         done: hasStationery,
-        href: "/workspace/sales",
+        href: "/workspace/sales?tab=letterhead",
         action: "Set letterhead",
       },
       {
@@ -121,8 +128,10 @@ export default function WorkspaceHome() {
       {
         id: "document",
         label: "Create your first document",
-        detail: "Answer guided questions for an invoice, receipt, or agreement using New document below.",
+        detail: "Answer guided questions for an invoice, receipt, or agreement.",
         done: documents > 0,
+        onAction: () => setLocation("/workspace/documents/new"),
+        action: "Start document",
       },
       {
         id: "sales",
@@ -133,10 +142,11 @@ export default function WorkspaceHome() {
         action: "Open Sales Book",
       },
     ],
-    [assessments.data?.length, documents, hasStationery, profile, ws.data?.hasBusinessRecords],
+    [assessments.data?.length, documents, hasStationery, profile, setLocation, ws.data?.hasBusinessRecords],
   );
   const completedSteps = setupChecklist.filter((step) => step.done).length;
-  const showStarterMap = ws.isSuccess && !checklistHidden && completedSteps < setupChecklist.length;
+  const showStarterMap =
+    ws.isSuccess && !assessments.isLoading && !checklistHidden && completedSteps < setupChecklist.length;
   const upcomingTasks = (openTasks.data?.items ?? []).slice(0, 2);
   const datedOpenTasks = useMemo(
     () =>
@@ -258,7 +268,10 @@ export default function WorkspaceHome() {
             <button
               type="button"
               className="btn btn-ghost btn-sm"
-              onClick={() => setChecklistHidden(true)}
+              onClick={() => {
+                setChecklistHidden(true);
+                writeSetupChecklistHidden(true);
+              }}
               data-testid="button-hide-setup-checklist"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" /> Hide
@@ -300,14 +313,24 @@ export default function WorkspaceHome() {
                   </p>
                   <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{step.detail}</p>
                 </div>
-                {!step.done && step.href && step.action && (
-                  <Link
-                    href={step.href}
-                    className="mt-2 inline-flex min-h-11 items-center gap-1 text-xs font-medium text-primary underline underline-offset-4"
-                  >
-                    {step.action} <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                  </Link>
-                )}
+                {!step.done &&
+                  step.action &&
+                  (step.href ? (
+                    <Link
+                      href={step.href}
+                      className="mt-2 inline-flex min-h-11 items-center gap-1 text-xs font-medium text-primary underline underline-offset-4"
+                    >
+                      {step.action} <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                    </Link>
+                  ) : step.onAction ? (
+                    <button
+                      type="button"
+                      onClick={step.onAction}
+                      className="mt-2 inline-flex min-h-11 items-center gap-1 self-start text-xs font-medium text-primary underline underline-offset-4"
+                    >
+                      {step.action} <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  ) : null)}
               </li>
             ))}
           </ol>

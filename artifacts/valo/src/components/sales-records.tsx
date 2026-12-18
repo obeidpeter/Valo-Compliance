@@ -83,7 +83,7 @@ export function SalesRecords({
   createReminder,
   createFollowUpTask,
   statement,
-  outstanding,
+  initialFilter = "all",
   resume,
   visible = true,
 }: {
@@ -94,12 +94,12 @@ export function SalesRecords({
   createReminder?: (sale: BusinessSale) => void;
   createFollowUpTask?: (sale: BusinessSale, balance: bigint) => void;
   statement: (id: string) => void;
-  outstanding: boolean;
+  initialFilter?: "all" | "open" | "overdue";
   resume: string;
   visible?: boolean;
 }) {
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState(outstanding ? "open" : "all");
+  const [filter, setFilter] = useState<string>(initialFilter);
   const today = lagosToday();
   const ready = useMemo(
     () => book.contacts.some((c) => !c.archived && c.contactType !== "supplier"),

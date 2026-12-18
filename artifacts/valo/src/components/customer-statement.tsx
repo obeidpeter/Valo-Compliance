@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
 import type { SalesBook } from "@workspace/api-client-react";
 import { hasCashPayment, stationeryDetailsLine } from "@workspace/valo-core/sales";
+import { useToast } from "@/hooks/use-toast";
 import { basePath } from "@/lib/env";
 import { downloadAuthenticatedPost, fetchAuthenticatedPostFile } from "@/lib/download-file";
 import { formatDay, formatNaira, lagosToday } from "@/lib/format";
 import { downloadCsv, statementToCsv } from "@/lib/sales-csv";
 import { canUseWebShare } from "@/lib/share-file";
+import { Letterhead } from "./letterhead";
 import { ReviewMessage } from "./review-message";
 
 function previousMonthRange(today: string): [string, string] {
@@ -28,6 +31,7 @@ export function CustomerStatement({
   initial: string;
 }) {
   const today = lagosToday();
+  const { toast } = useToast();
   const [customer, setCustomer] = useState(initial);
   const [from, setFrom] = useState("");
   const [until, setUntil] = useState(today);
@@ -132,7 +136,14 @@ export function CustomerStatement({
       `statement-${slug}-${end}.pdf`,
     );
     setPdfBusy(null);
-    if (!result.ok) setPdfError(result.message);
+    if (!result.ok) {
+      setPdfError(result.message);
+    } else {
+      toast({
+        title: "Statement PDF downloaded",
+        description: `Saved as statement-${slug}-${end}.pdf`,
+      });
+    }
   }
   async function sharePdf() {
     if (!customer || pdfBusy || !canShare) return;
@@ -164,6 +175,13 @@ export function CustomerStatement({
     }
   }
   const brandDetails = book.stationery ? stationeryDetailsLine(book.stationery) : "";
+  const hasBrandHeader = Boolean(
+    book.stationery &&
+    (book.stationery.logoRgb ||
+      book.stationery.heading.trim() ||
+      book.stationery.address.trim() ||
+      brandDetails),
+  );
   return (
     <div className="mt-5 min-w-0">
       <div className="no-print grid gap-4 sm:grid-cols-3">
@@ -243,15 +261,14 @@ export function CustomerStatement({
             className="surface mt-5 p-4 [overflow-wrap:anywhere] sm:p-7 print:border-0"
             data-testid="customer-statement"
           >
+            {hasBrandHeader && book.stationery && (
+              <div className="mb-4 [&>div]:!mt-0">
+                <Letterhead style={{ ...book.stationery, signatory: "" }} />
+              </div>
+            )}
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="eyebrow">{sender || "Business records"}</p>
-                {book.stationery?.address?.trim() && (
-                  <p className="mt-1 whitespace-pre-line text-xs text-muted-foreground">
-                    {book.stationery.address.trim()}
-                  </p>
-                )}
-                {brandDetails && <p className="mt-0.5 text-xs text-muted-foreground">{brandDetails}</p>}
+                {!hasBrandHeader && <p className="eyebrow">{sender || "Business records"}</p>}
                 <h2 className="font-display mt-2 text-3xl">Statement for {name}</h2>
                 {(selected?.contact || selected?.address) && (
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -271,6 +288,7 @@ export function CustomerStatement({
                   onClick={() => void downloadPdf()}
                   data-testid="button-statement-download-pdf"
                 >
+                  {pdfBusy === "download" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                   {pdfBusy === "download" ? "Preparing PDF…" : "Download PDF"}
                 </button>
                 {canShare && (
@@ -280,6 +298,7 @@ export function CustomerStatement({
                     disabled={pdfBusy !== null}
                     onClick={() => void sharePdf()}
                   >
+                    {pdfBusy === "share" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                     {pdfBusy === "share" ? "Preparing…" : "Share PDF"}
                   </button>
                 )}
@@ -296,7 +315,7 @@ export function CustomerStatement({
                   Export CSV
                 </button>
                 <button type="button" className="btn btn-ghost" onClick={() => window.print()}>
-                  Print or save PDF
+                  Print
                 </button>
               </div>
             </div>
@@ -311,22 +330,27 @@ export function CustomerStatement({
                 <span className="tabular-nums">{formatNaira(opening)}</span>
               </div>
             )}
-            <ul className="mt-4 divide-y divide-border border-y border-border">
-              {rows.map((e) => (
-                <li
-                  key={e.id}
-                  className="grid break-inside-avoid grid-cols-[minmax(0,1fr)_fit-content(48%)] items-start gap-x-3 gap-y-1 py-3 text-sm sm:grid-cols-[7rem_minmax(0,1fr)_fit-content(28%)_fit-content(28%)] sm:gap-x-5"
-                >
-                  <span className="col-span-2 text-muted-foreground sm:col-auto">{formatDay(e.day)}</span>
-                  <span className="min-w-0">{e.label}</span>
-                  <span className="text-right font-medium tabular-nums">{formatNaira(e.amount)}</span>
-                  <span className="col-span-2 text-right text-xs text-muted-foreground tabular-nums sm:col-auto sm:text-sm">
-                    Balance {formatNaira(e.running)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            {!rows.length && <p className="py-4 text-sm">No invoices or payments in this period.</p>}
+            {rows.length > 0 ? (
+              <ul className="mt-4 divide-y divide-border border-y border-border">
+                {rows.map((e) => (
+                  <li
+                    key={e.id}
+                    className="grid break-inside-avoid grid-cols-[minmax(0,1fr)_fit-content(48%)] items-start gap-x-3 gap-y-1 py-3 text-sm sm:grid-cols-[7rem_minmax(0,1fr)_fit-content(28%)_fit-content(28%)] sm:gap-x-5"
+                  >
+                    <span className="col-span-2 text-muted-foreground sm:col-auto">{formatDay(e.day)}</span>
+                    <span className="min-w-0">{e.label}</span>
+                    <span className="text-right font-medium tabular-nums">{formatNaira(e.amount)}</span>
+                    <span className="col-span-2 text-right text-xs text-muted-foreground tabular-nums sm:col-auto sm:text-sm">
+                      Balance {formatNaira(e.running)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-4 border-y border-border py-4 text-sm text-muted-foreground">
+                No invoices or payments in this period.
+              </p>
+            )}
             {rows.length > 0 && (
               <div className="mt-4 flex flex-wrap justify-between gap-3 text-xs text-muted-foreground">
                 <span>Invoiced {formatNaira(periodInvoiced)}</span>
@@ -338,8 +362,17 @@ export function CustomerStatement({
               <span>Outstanding</span>
               <span className="tabular-nums">{formatNaira(balance)}</span>
             </div>
+            {book.stationery?.bankInstructions?.trim() && (
+              <div className="mt-5 rounded-xl border border-border/80 bg-sidebar/40 p-3.5 text-sm print:bg-transparent">
+                <p className="eyebrow">Payment details</p>
+                <p className="mt-1 whitespace-pre-line text-muted-foreground">
+                  {book.stationery.bankInstructions.trim()}
+                </p>
+              </div>
+            )}
             <p className="mt-5 text-xs text-muted-foreground">
-              From recorded invoices and payments. Excludes drafts, voided invoices and reversed payments.
+              From recorded invoices, cash payments and withholding tax credits. Excludes drafts, voided
+              invoices and reversed payments.
             </p>
           </article>
           {balance > 0n && (

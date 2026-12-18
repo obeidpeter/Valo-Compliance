@@ -1,7 +1,10 @@
 import {
+  AlignmentType,
+  BorderStyle,
   Document,
   Packer,
   Paragraph,
+  ShadingType,
   TextRun,
   Table,
   ImageRun,
@@ -56,8 +59,11 @@ export {
  * each page, and a Word file keeps two tables in a row apart. Version 8: an amount or a number alone in a
  * table's cell stays whole, on one line. Version 9: the renderer draws each PDF itself (PDFKit, with the
  * DejaVu fonts) where Chromium printed the HTML before, so every saved version's PDF prints differently;
- * its HTML and its Word file do not change. */
-export const RENDER_VERSION = "manual-draft-9";
+ * its HTML and its Word file do not change. Version 10: DOCX and PDF typography parity — styled DOCX
+ * headings/tables/notice/footers, negative Naira & percentage right-alignment, right-aligned numeric
+ * table headers, accent h2 headings, heading-before-table lookahead, 2-line widow/orphan guards, and
+ * muted version subtitles. */
+export const RENDER_VERSION = "manual-draft-10";
 export const exportMime = {
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   pdf: "application/pdf",
@@ -73,7 +79,7 @@ export function escapeHtml(text: string) {
  * hold: it prints whole, on one line, so that no reader takes part of it for all of it (EDT-006).
  * Every other cell may break anywhere, as before, so that no long word overflows the page.
  */
-export const printsWhole = (cell: string) => cell.length <= 32 && /^₦?\d[\d,]*(\.\d+)?$/.test(cell);
+export const printsWhole = (cell: string) => cell.length <= 32 && /^[-−]?₦?\d[\d,]*(\.\d+)?%?$/.test(cell);
 /** The blocks' HTML, which `controlledHtml` gives the tests; no file is printed from it, since the PDF is
  * drawn from the page's description. Every text is escaped. */
 export function blocksHtml(
@@ -220,10 +226,19 @@ function wordLetterhead(brand: Stationery) {
   }
   return new Paragraph({
     ...(brand.layout === "band"
-      ? { shading: { fill: colour } }
-      : { border: { bottom: { style: "single", size: 10, color: colour } } }),
-    alignment: brand.layout === "letterhead" ? "center" : "left",
-    spacing: { before: 240, after: 200 },
+      ? {
+          shading: { type: ShadingType.CLEAR, fill: colour, color: "auto" },
+          border: {
+            top: { style: BorderStyle.SINGLE, size: 24, space: 10, color: colour },
+            bottom: { style: BorderStyle.SINGLE, size: 24, space: 10, color: colour },
+            left: { style: BorderStyle.SINGLE, size: 24, space: 12, color: colour },
+            right: { style: BorderStyle.SINGLE, size: 24, space: 12, color: colour },
+          },
+          indent: { left: 120, right: 120 },
+        }
+      : { border: { bottom: { style: BorderStyle.SINGLE, size: 12, space: 6, color: colour } } }),
+    alignment: brand.layout === "letterhead" ? AlignmentType.CENTER : AlignmentType.LEFT,
+    spacing: { before: 160, after: 220 },
     children: runs,
   });
 }
@@ -241,41 +256,60 @@ export async function renderDocument(
     const safeTitle = xmlSafeText(title);
     const safeNotice = xmlSafeText(notice);
     const safeSavedLine = xmlSafeText(savedLine);
+    const bodyFont = content.formatting.font === "serif" ? "Times New Roman" : "Arial";
+    const accentHex = page.stationery
+      ? STATIONERY_COLOURS[page.stationery.colour]
+      : content.formatting.accent === "forest"
+        ? "214D3B"
+        : "292724";
     const letterhead = page.stationery ? wordLetterhead(page.stationery) : null;
+    const noticeBorder = { style: BorderStyle.SINGLE, size: 4, space: 8, color: "B6AC94" } as const;
     const children: (Paragraph | Table)[] = [
-      new Paragraph({ text: safeNotice }),
+      new Paragraph({
+        border: { top: noticeBorder, bottom: noticeBorder, left: noticeBorder, right: noticeBorder },
+        spacing: { after: 200 },
+        children: [new TextRun({ text: safeNotice, size: 17, color: "675C3B" })],
+      }),
       ...(letterhead ? [letterhead] : []),
       new Paragraph({
         heading: "Title",
-        children: [
-          new TextRun({
-            text: safeTitle,
-            color: page.stationery
-              ? STATIONERY_COLOURS[page.stationery.colour]
-              : content.formatting.accent === "forest"
-                ? "214d3b"
-                : "292724",
-          }),
-        ],
+        keepNext: true,
+        spacing: { before: 120, after: 60 },
+        children: [new TextRun({ text: safeTitle, bold: true, size: 40, color: accentHex })],
       }),
-      new Paragraph(safeSavedLine),
+      new Paragraph({
+        spacing: { after: 140 },
+        children: [new TextRun({ text: safeSavedLine, size: 17, color: "555555" })],
+      }),
       ...fields.map(
         ({ name, value }) =>
           new Paragraph({
+            spacing: { after: 80 },
             children: [
-              new TextRun({ text: `${xmlSafeText(name)}: `, bold: true }),
-              new TextRun(xmlSafeText(value)),
+              new TextRun({
+                text: `${xmlSafeText(name)}: `,
+                bold: true,
+                color: page.stationery ? accentHex : "292724",
+              }),
+              new TextRun({ text: xmlSafeText(value), color: "292724" }),
             ],
           }),
       ),
     ];
-    children.push(...docxBlocks(blocks, mode, Boolean(page.stationery)));
+    children.push(...docxBlocks(blocks, mode, Boolean(page.stationery), accentHex));
     const docxSignatory = page.stationery?.signatory.trim() ?? "";
     if (page.stationery && docxSignatory)
       children.push(
         new Paragraph({
           spacing: { before: 360 },
-          border: { top: { style: "single", size: 6, color: STATIONERY_COLOURS[page.stationery.colour] } },
+          border: {
+            top: {
+              style: BorderStyle.SINGLE,
+              size: 6,
+              space: 8,
+              color: STATIONERY_COLOURS[page.stationery.colour],
+            },
+          },
           children: multilineRuns("Prepared by " + docxSignatory),
         }),
       );
@@ -287,7 +321,20 @@ export async function renderDocument(
         styles: {
           default: {
             document: {
-              run: { font: content.formatting.font === "serif" ? "Times New Roman" : "Arial", size: 22 },
+              run: { font: bodyFont, size: 22, color: "292724" },
+              paragraph: { spacing: { after: 110, line: 276 } },
+            },
+            title: {
+              run: { font: bodyFont, size: 40, bold: true, color: accentHex },
+              paragraph: { spacing: { before: 120, after: 60 }, keepNext: true },
+            },
+            heading2: {
+              run: { font: bodyFont, size: 28, bold: true, color: accentHex },
+              paragraph: { spacing: { before: 240, after: 80 }, keepNext: true },
+            },
+            heading3: {
+              run: { font: bodyFont, size: 24, bold: true, color: "292724" },
+              paragraph: { spacing: { before: 180, after: 60 }, keepNext: true },
             },
           },
         },
@@ -299,12 +346,27 @@ export async function renderDocument(
                 margin: { top: 1200, bottom: 1200, left: 1020, right: 1020 },
               },
             },
-            headers: { default: new Header({ children: [new Paragraph(safeNotice)] }) },
+            headers: {
+              default: new Header({
+                children: [
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    children: [new TextRun({ text: safeNotice, size: 14, color: "555555" })],
+                  }),
+                ],
+              }),
+            },
             footers: {
               default: new Footer({
                 children: [
                   new Paragraph({
-                    children: [new TextRun("Valo · Page "), new TextRun({ children: [PageNumber.CURRENT] })],
+                    alignment: AlignmentType.CENTER,
+                    children: [
+                      new TextRun({ text: "Valo · Page ", size: 16, color: "555555" }),
+                      new TextRun({ children: [PageNumber.CURRENT], size: 16, color: "555555" }),
+                      new TextRun({ text: " of ", size: 16, color: "555555" }),
+                      new TextRun({ children: [PageNumber.TOTAL_PAGES], size: 16, color: "555555" }),
+                    ],
                   }),
                 ],
               }),
@@ -345,35 +407,84 @@ function xmlSafeText(value: string) {
   }
   return out;
 }
-function multilineRuns(text: string) {
+function multilineRuns(text: string, opts?: { bold?: boolean; color?: string }) {
   return xmlSafeText(text)
     .split("\n")
-    .map((line, i) => new TextRun({ text: line, break: i ? 1 : 0 }));
+    .map(
+      (line, i) =>
+        new TextRun({
+          text: line,
+          break: i ? 1 : 0,
+          ...(opts?.bold ? { bold: true } : {}),
+          ...(opts?.color ? { color: opts.color } : {}),
+        }),
+    );
 }
+
+const DOCX_TABLE_BORDER = { style: BorderStyle.SINGLE, size: 4, color: "AAAAAA" } as const;
+const DOCX_CELL_MARGINS = { top: 80, bottom: 80, left: 110, right: 110 } as const;
 
 export function docxBlocks(
   blocks: readonly PrintedBlock[],
   mode: RenderMode = "business_draft",
   branded = false,
+  accentHex = "214D3B",
 ) {
   const children: (Paragraph | Table)[] = [];
   for (const block of blocks) {
     if (block.type === "table") {
       if (!block.rows.length) continue;
       if (children.at(-1) instanceof Table) children.push(new Paragraph({}));
+      const numCols = Math.max(1, ...block.rows.map((row) => row.length));
+      const startBody = block.headerRows ? 1 : 0;
+      const numericCols = Array.from({ length: numCols }, (_, c) => {
+        let nonEmpty = 0;
+        for (let r = startBody; r < block.rows.length; r++) {
+          const val = (block.rows[r]?.[c] ?? "").trim();
+          if (!val) continue;
+          nonEmpty++;
+          if (!printsWhole(val)) return false;
+        }
+        return nonEmpty > 0;
+      });
       children.push(
         new Table({
           width: { size: 100, type: WidthType.PERCENTAGE },
-          rows: block.rows.map(
-            (row, index) =>
-              new TableRow({
-                cantSplit: true,
-                ...(block.headerRows && index === 0 ? { tableHeader: true } : {}),
-                children: (row.length ? row : [""]).map(
-                  (text) => new TableCell({ children: [new Paragraph({ children: multilineRuns(text) })] }),
-                ),
+          borders: {
+            top: DOCX_TABLE_BORDER,
+            bottom: DOCX_TABLE_BORDER,
+            left: DOCX_TABLE_BORDER,
+            right: DOCX_TABLE_BORDER,
+            insideHorizontal: DOCX_TABLE_BORDER,
+            insideVertical: DOCX_TABLE_BORDER,
+          },
+          rows: block.rows.map((row, index) => {
+            const isHeader = Boolean(block.headerRows && index === 0);
+            const cells = row.length ? row : [""];
+            return new TableRow({
+              cantSplit: true,
+              ...(isHeader ? { tableHeader: true } : {}),
+              children: cells.map((text, colIdx) => {
+                const rightAlign = isHeader ? Boolean(numericCols[colIdx]) : printsWhole(text.trim());
+                return new TableCell({
+                  margins: DOCX_CELL_MARGINS,
+                  ...(isHeader
+                    ? { shading: { type: ShadingType.CLEAR, fill: "F3F0E8", color: "auto" } }
+                    : {}),
+                  children: [
+                    new Paragraph({
+                      spacing: { before: 0, after: 0 },
+                      ...(rightAlign ? { alignment: AlignmentType.RIGHT } : {}),
+                      children: multilineRuns(
+                        text,
+                        isHeader ? { bold: true, color: branded ? accentHex : "292724" } : undefined,
+                      ),
+                    }),
+                  ],
+                });
               }),
-          ),
+            });
+          }),
         }),
       );
       continue;
@@ -382,6 +493,7 @@ export function docxBlocks(
       children.push(
         new Paragraph({
           heading: block.level === 3 ? "Heading3" : "Heading2",
+          keepNext: true,
           text: xmlSafeText(block.text),
         }),
       );
@@ -389,7 +501,7 @@ export function docxBlocks(
       children.push(
         ...xmlSafeText(block.text)
           .split("\n")
-          .map((text) => new Paragraph({ text, bullet: { level: 0 } })),
+          .map((text) => new Paragraph({ text, bullet: { level: 0 }, spacing: { after: 60 } })),
       );
     else {
       const safe = xmlSafeText(block.text);
@@ -399,7 +511,7 @@ export function docxBlocks(
         new Paragraph({
           children: part
             ? [
-                new TextRun({ text: part.name, bold: true }),
+                new TextRun({ text: part.name, bold: true, color: branded ? accentHex : "292724" }),
                 ...part.rest.split("\n").map((line, i) => new TextRun({ text: line, break: i ? 1 : 0 })),
               ]
             : safe.split("\n").flatMap((text, i) => [new TextRun({ text, break: i ? 1 : 0 })]),

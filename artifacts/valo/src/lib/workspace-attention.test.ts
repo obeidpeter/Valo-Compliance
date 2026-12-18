@@ -75,5 +75,5 @@ test("buildWorkspaceAttention surfaces overdue sales book invoices when present"
   assert.equal(items[0]?.id, "overdue-invoices");
   assert.equal(items[0]?.title, "2 overdue invoices");
   assert.match(items[0]?.detail ?? "", /150,000\.00/);
-  assert.equal(items[0]?.href, "/workspace/sales?view=outstanding");
+  assert.equal(items[0]?.href, "/workspace/sales?view=overdue");
 });

@@ -245,6 +245,7 @@ export function FinancialFields({
   });
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set());
   const markVisited = (k: string) => setVisited((prev) => (prev.has(k) ? prev : new Set(prev).add(k)));
+  const [adjustmentsOpen, setAdjustmentsOpen] = useState(false);
   const originalText = useRef(JSON.stringify(t)),
     dirtyCallback = useRef(onDirtyChange);
   dirtyCallback.current = onDirtyChange;
@@ -265,6 +266,23 @@ export function FinancialFields({
   const usesLines = kind !== "payment_reminder";
   const showDue = kind === "payment_reminder" || (kind === "business_proposal" && t.lines.length === 0);
   const e = (k: string) => (forceShowErrors || visited.has(k) ? r.errors[k] : undefined);
+  const hasAdjustmentError = Boolean(
+    e("delivery") ||
+    e("discountPercent") ||
+    e("taxPercent") ||
+    e("taxBase") ||
+    e("disputed") ||
+    (r.errors.form &&
+      (t.delivery.trim() ||
+        t.discountPercent.trim() ||
+        t.taxPercent.trim() ||
+        t.taxBase.trim() ||
+        t.disputed.trim() ||
+        t.recorded)),
+  );
+  useEffect(() => {
+    if (hasAdjustmentError) setAdjustmentsOpen(true);
+  }, [hasAdjustmentError]);
   const up = (patch: Partial<Text>) => {
     dirtyCallback.current?.(true);
     setT((o) => ({ ...o, ...patch }));
@@ -302,6 +320,8 @@ export function FinancialFields({
                       className="field"
                       maxLength={200}
                       value={l.description}
+                      aria-invalid={!!e("d" + i) || undefined}
+                      aria-describedby={e("d" + i) ? `${idPrefix}-desc-${i}-error` : undefined}
                       onBlur={() => markVisited("d" + i)}
                       onChange={(ev) => upLine(i, { description: ev.target.value })}
                       data-testid={`input-${idPrefix}-desc-${i}`}
@@ -313,6 +333,8 @@ export function FinancialFields({
                       inputMode="decimal"
                       className="field tabular-nums"
                       value={l.quantity}
+                      aria-invalid={!!e("q" + i) || undefined}
+                      aria-describedby={e("q" + i) ? `${idPrefix}-qty-${i}-error` : undefined}
                       onBlur={() => markVisited("q" + i)}
                       onChange={(ev) => upLine(i, { quantity: ev.target.value })}
                       data-testid={`input-${idPrefix}-qty-${i}`}
@@ -328,6 +350,8 @@ export function FinancialFields({
                       id={`${idPrefix}-price-${i}`}
                       value={l.price}
                       placeholder="0.00"
+                      aria-invalid={!!e("p" + i) || undefined}
+                      aria-describedby={e("p" + i) ? `${idPrefix}-price-${i}-error` : undefined}
                       onBlur={() => markVisited("p" + i)}
                       onChange={(ev) => upLine(i, { price: ev.target.value })}
                       data-testid={`input-${idPrefix}-price-${i}`}
@@ -393,6 +417,8 @@ export function FinancialFields({
             <NairaInput
               id={`${idPrefix}-discount`}
               value={t.discount}
+              aria-invalid={!!e("discount") || undefined}
+              aria-describedby={e("discount") ? `${idPrefix}-discount-error` : undefined}
               onBlur={() => markVisited("discount")}
               onChange={(ev) => up({ discount: ev.target.value })}
               data-testid={`input-${idPrefix}-discount`}
@@ -413,6 +439,8 @@ export function FinancialFields({
             <NairaInput
               id={`${idPrefix}-tax`}
               value={t.tax}
+              aria-invalid={!!e("tax") || undefined}
+              aria-describedby={e("tax") ? `${idPrefix}-tax-error` : undefined}
               onBlur={() => markVisited("tax")}
               onChange={(ev) => up({ tax: ev.target.value })}
               data-testid={`input-${idPrefix}-tax`}
@@ -556,13 +584,19 @@ export function FinancialFields({
             className="relative sm:max-w-xs"
             id={`${idPrefix}-due`}
             value={t.due}
+            aria-invalid={!!e("due") || undefined}
+            aria-describedby={e("due") ? `${idPrefix}-due-error` : undefined}
             onBlur={() => markVisited("due")}
             onChange={(ev) => up({ due: ev.target.value })}
             data-testid={`input-${idPrefix}-due`}
           />
         </Cell>
       )}
-      <details className="rounded-xl border border-border p-3">
+      <details
+        className="rounded-xl border border-border p-3"
+        open={adjustmentsOpen}
+        onToggle={(ev) => setAdjustmentsOpen(ev.currentTarget.open)}
+      >
         <summary className="min-h-10 cursor-pointer py-1.5 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           Agreed adjustments and reconciliation
         </summary>
@@ -586,6 +620,8 @@ export function FinancialFields({
                 className="field tabular-nums"
                 inputMode="decimal"
                 value={t[key as "delivery" | "discountPercent" | "taxPercent" | "taxBase" | "disputed"]}
+                aria-invalid={!!e(key!) || undefined}
+                aria-describedby={e(key!) ? `${idPrefix}-${key}-error` : undefined}
                 onBlur={() => markVisited(key!)}
                 onChange={(ev) => up({ [key!]: ev.target.value })}
               />
@@ -625,9 +661,13 @@ export function FinancialFields({
           </label>
         ))}
       </details>
-      {e("form") && (
-        <p role="alert" className="text-sm text-destructive">
-          {e("form")}
+      {r.errors.form && (
+        <p
+          role="alert"
+          className="rounded-xl bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive"
+          data-testid={idPrefix + "-financial-error"}
+        >
+          {r.errors.form}
         </p>
       )}
       {r.value?.paymentRecord && r.value.amountDueKobo === "0" && (

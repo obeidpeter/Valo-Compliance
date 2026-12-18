@@ -12,7 +12,7 @@ import {
 } from "@workspace/api-client-react";
 import { PaymentConcerns } from "@/components/payment-concerns";
 import { CustomerDisputeInformation, useDisputeDirty } from "@/components/dispute-workflows";
-import { describeError } from "@/lib/describe-error";
+import { ClientValidationError, describeError } from "@/lib/describe-error";
 import { downloadAuthenticatedFile } from "@/lib/download-file";
 import { formatDateTime, formatNaira, formatPercent } from "@/lib/format";
 import { basePath } from "@/lib/env";
@@ -282,7 +282,9 @@ export function OrderCard({
                 const result = await startCommerceCheckout(order.id, {});
                 const safeUrl = safeExternalHref(result.url);
                 if (!safeUrl || new URL(safeUrl).hostname !== "checkout.paystack.com") {
-                  throw Error("The payment checkout link could not be verified. Refresh and try again.");
+                  throw new ClientValidationError(
+                    "The payment checkout link could not be verified. Refresh and try again.",
+                  );
                 }
                 window.location.assign(safeUrl);
               })
@@ -394,12 +396,20 @@ export function OrderCard({
           onSubmit={(e) => {
             e.preventDefault();
             void run(async () => {
-              const cleanedAmount = amount.trim().replaceAll(",", "");
+              const cleanedAmount = amount
+                .trim()
+                .replace(/^(?:₦|ngn)\s*/i, "")
+                .replace(/[\s,]+/g, "");
               const match = /^(0|[1-9][0-9]{0,7})(?:\.([0-9]{1,2}))?$/.exec(cleanedAmount);
-              if (!match) throw Error("Enter a positive NGN amount with at most two decimal places.");
+              if (!match)
+                throw new ClientValidationError(
+                  "Enter a positive NGN amount with at most two decimal places.",
+                );
               const kobo = BigInt(match[1]!) * 100n + BigInt((match[2] ?? "").padEnd(2, "0"));
               if (kobo <= 0n || kobo > BigInt(order.refundableKobo))
-                throw Error("The amount must fit within the unreserved balance.");
+                throw new ClientValidationError(
+                  "The amount must fit within the available refundable balance.",
+                );
               // A request is these details under this version: another version is another request.
               const fingerprint = JSON.stringify([reason, String(kobo), refundTerms.version]);
               if (refundKey.current?.fingerprint !== fingerprint)

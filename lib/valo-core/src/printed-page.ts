@@ -46,6 +46,8 @@ export const LIVE_PURCHASE_NOTICE =
 export type RenderMode =
   | "business_draft"
   | "business_finished"
+  | "customer_statement"
+  | "manual_template_pdf"
   | "template_sample"
   | "purchase_receipt"
   | "purchase_receipt_live"
@@ -60,6 +62,8 @@ export const guide = (mode: RenderMode) =>
   mode === "guidance" || mode === "guidance_draft" || mode === "practical_guide" || mode === "rule_sheet";
 /** A customer's own document, as a marked draft or as a finished file. */
 export const customer = (mode: RenderMode) => mode === "business_draft" || mode === "business_finished";
+const usesBrandStationery = (mode: RenderMode) =>
+  customer(mode) || mode === "customer_statement" || mode === "manual_template_pdf";
 /** A named part's name and the rest of its text, or nothing when the block is not one. */
 export function guidePart(mode: RenderMode, block: { id: string; type: string; text: string }) {
   if (!guide(mode) || block.type !== "paragraph" || !block.id.startsWith(GUIDE_PART_PREFIX)) return null;
@@ -81,7 +85,9 @@ export const noticeFor = (mode: RenderMode) =>
             ? GUIDANCE_NOTICE
             : mode === "guidance_draft"
               ? GUIDANCE_DRAFT_NOTICE
-              : mode === "business_finished"
+              : mode === "business_finished" ||
+                  mode === "customer_statement" ||
+                  mode === "manual_template_pdf"
                 ? FINISHED_NOTICE
                 : DRAFT_NOTICE;
 type Fields = Record<keyof typeof DOCUMENT_FIELD_LABELS, string>;
@@ -92,13 +98,17 @@ type Fields = Record<keyof typeof DOCUMENT_FIELD_LABELS, string>;
 export const savedLine = (mode: RenderMode, revision: number) =>
   mode === "purchase_receipt_live"
     ? "Valo · Purchase receipt"
-    : mode === "rule_sheet"
-      ? `Valo · Rule version ${revision}`
-      : guide(mode)
-        ? `Valo · Guide version ${revision}`
-        : customer(mode)
-          ? `Valo · Saved version ${revision}`
-          : `Valo · Saved revision ${revision}`;
+    : mode === "customer_statement"
+      ? "Valo · Customer statement"
+      : mode === "manual_template_pdf"
+        ? `Valo · Template edition v${revision}`
+        : mode === "rule_sheet"
+          ? `Valo · Rule version ${revision}`
+          : guide(mode)
+            ? `Valo · Guide version ${revision}`
+            : customer(mode)
+              ? `Valo · Saved version ${revision}`
+              : `Valo · Saved revision ${revision}`;
 /**
  * A document's own fields as its file prints them, each with its name. A document made from
  * questions prints its note alone: its other fields are answers, printed with their questions.
@@ -125,6 +135,15 @@ export function printedFields(
       if (!raw) return [];
       const value = key === "issueDate" ? printedCalendarDate(raw) : raw;
       return [[label, value] as const];
+    });
+  }
+  if (mode === "customer_statement" || mode === "manual_template_pdf") {
+    const names = ["issuerName", "recipientName", "documentNumber", "issueDate", "dueDate", "notes"] as const;
+    return names.flatMap((name) => {
+      const raw = fields[name]?.trim() ?? "";
+      if (!raw) return [];
+      const value = name === "issueDate" || name === "dueDate" ? printedCalendarDate(raw) : raw;
+      return [[DOCUMENT_FIELD_LABELS[name], value] as const];
     });
   }
   if (!customer(mode)) return guided ? [["Notes", fields.notes]] : Object.entries(fields);
@@ -253,7 +272,7 @@ export function printedPage(
   mode: RenderMode = "business_draft",
 ) {
   const { title, content } = document;
-  const branded = customer(mode) && Boolean(content.formatting.stationery);
+  const branded = usesBrandStationery(mode) && Boolean(content.formatting.stationery);
   const brandedSale = branded && content.blocks.some((b) => /^valo-guided-v1:TPL-0[123]:form$/.test(b.id));
   const finished = mode === "business_finished";
   const blocks = guidedRenderableBlocks(content).flatMap((source): PrintedBlock[] => {
@@ -265,7 +284,9 @@ export function printedPage(
     return lines.length ? [{ ...block, text: lines.join("\n") }] : [];
   });
   return {
-    ...(customer(mode) && content.formatting.stationery ? { stationery: content.formatting.stationery } : {}),
+    ...(usesBrandStationery(mode) && content.formatting.stationery
+      ? { stationery: content.formatting.stationery }
+      : {}),
     notice: noticeFor(mode),
     title,
     savedLine: savedLine(mode, revision),

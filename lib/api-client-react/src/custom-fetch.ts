@@ -431,3 +431,54 @@ export async function customFetch<T = unknown>(
     cancellation.dispose();
   }
 }
+
+/**
+ * Authenticated `fetch` wrapper for binary downloads and Web Share calls.
+ * Attaches the active Clerk Bearer token (when registered) and retries once with a freshly minted
+ * token on 401 so idle tabs recover seamlessly instead of failing with an authentication error.
+ */
+export async function fetchWithAuth(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+  const accountScope = captureRequestScope();
+  const headers = mergeHeaders(isRequest(input) ? input.headers : undefined, init.headers);
+  const explicitAuth = headers.has("authorization");
+  const tokenGetter = explicitAuth ? null : _authTokenGetter;
+  const attachedToken = tokenGetter ? await tokenGetter() : null;
+  if (attachedToken) headers.set("authorization", `Bearer ${attachedToken}`);
+
+  assertRequestScope(accountScope);
+  const cancellation = combineRequestSignals(
+    init.signal,
+    isRequest(input) ? input.signal : undefined,
+    accountScope?.signal,
+  );
+  try {
+    let response = await fetch(input, { ...init, headers, signal: cancellation.signal });
+    assertRequestScope(accountScope);
+    const replayable =
+      typeof init.body === "string" || (init.body == null && (!isRequest(input) || input.body == null));
+    if (
+      response.status === 401 &&
+      attachedToken &&
+      tokenGetter &&
+      tokenGetter === _authTokenGetter &&
+      replayable
+    ) {
+      cancellation.signal.throwIfAborted();
+      const refreshed = await tokenGetter({ skipCache: true });
+      assertRequestScope(accountScope);
+      cancellation.signal.throwIfAborted();
+      if (refreshed && refreshed !== attachedToken && tokenGetter === _authTokenGetter) {
+        const retryHeaders = new Headers(headers);
+        retryHeaders.set("authorization", `Bearer ${refreshed}`);
+        response = await fetch(input, { ...init, headers: retryHeaders, signal: cancellation.signal });
+        assertRequestScope(accountScope);
+      }
+    }
+    if (response.status === 401 && !explicitAuth && tokenGetter === _authTokenGetter) {
+      accountScope?.onUnauthorized?.();
+    }
+    return response;
+  } finally {
+    cancellation.dispose();
+  }
+}

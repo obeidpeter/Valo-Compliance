@@ -150,7 +150,8 @@ export default async function Pricing() {
 
       {bundles.length > 0 && (
         <section
-          className="mt-12"
+          id="bundles"
+          className="mt-12 scroll-mt-24"
           aria-labelledby="pricing-bundles-heading"
           data-testid="section-pricing-bundles"
         >
@@ -204,7 +205,10 @@ export default async function Pricing() {
                   </ul>
                 </div>
                 <div className="pt-2">
-                  <PublicLink href="/workspace/purchases#bundle-choices" className="btn btn-primary btn-sm">
+                  <PublicLink
+                    href="/workspace/purchases?view=bundles#bundle-choices"
+                    className="btn btn-primary btn-sm"
+                  >
                     View bundle in purchases <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </PublicLink>
                 </div>
